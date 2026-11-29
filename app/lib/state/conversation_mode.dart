@@ -775,6 +775,9 @@ class ConversationMode {
       if (done) out.finish();
     });
     voiceLog('Antwort: erste Worte nach ${firstMs < 0 ? '–' : _sec(firstMs)}, fertig nach ${_sec(sw.elapsedMilliseconds)}');
+    // erster hörbarer Ton (die Sprachausgabe startet beim ersten fertigen Satz)
+    final snd = out.firstSoundMs;
+    if (snd >= 0 && timing.value.isNotEmpty) timing.value = '${timing.value} · ${isEnglish ? 'first sound after' : 'erster Ton nach'} ${_sec(snd)}';
     final tips = <String>[
       if (_sttSlow) 'Spracherkennung langsam → im Systemcheck „Canary“ laden (viel schneller)',
       if (firstMs > 6000) 'Antwort langsam → kleineres Sprachmodell (z. B. Gemma 4 E2B)',

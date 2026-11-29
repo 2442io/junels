@@ -14,6 +14,12 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.82.0', [
+    'Gespräch: Die Stimme beginnt schon, während der erste Satz noch berechnet wird – der erste Ton kommt deutlich früher',
+    'Kein Wechsel mehr zwischen zwei Stimmen: Fällt die gewählte Stimme aus, wird sie erst neu gestartet, danach spricht eine installierte Piper-Stimme statt der Gerätestimme',
+    'Kürzeres Puffern vor dem Sprechen (höchstens 1,5 statt 5 Sekunden)',
+    'Pocket-TTS-Pakete halb so groß (118 MB) und etwas schneller; Anzeige „erster Ton nach …“ im Gespräch',
+  ]),
   ('1.81.0', [
     'Pocket TTS: 27 eingebaute Sprecher zur Auswahl (Einstellungen → Stimme → Sprecher) – jeder spricht die Sprache des Pakets; beim Wechsel gibt es gleich eine Hörprobe',
   ]),

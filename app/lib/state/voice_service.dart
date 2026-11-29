@@ -169,6 +169,14 @@ class SpeechOutput {
   Completer<void>? _playDone;
   bool _loopRunning = false;
   bool _buffered = false; // Antwort hat schon einmal gepuffert
+  DateTime _answerStart = DateTime.now();
+  int _failures = 0;
+
+  /// Zeit vom Start der Antwort bis zum ersten hörbaren Ton (ms, -1 = noch nicht) – für die Anzeige.
+  int firstSoundMs = -1;
+
+  /// Ersatzstimme, wenn die gewählte ausfällt (statt der Gerätestimme), z. B. Piper.
+  String? Function()? fallbackDir;
 
   String? voiceDir; // Piper-Ordner oder null = Systemstimme
   String language = 'de';
@@ -209,6 +217,9 @@ class SpeechOutput {
   /// Startet eine neue Ausgabe; danach [add] und am Ende [finish].
   void begin() {
     stop();
+    _answerStart = DateTime.now();
+    firstSoundMs = -1;
+    _failures = 0;
     _buffered = false;
     _finished = false;
     _drained = Completer<void>();
@@ -217,7 +228,10 @@ class SpeechOutput {
   void add(String sentence) {
     final text = normalizeForSpeech(sentence, language: language);
     if (text.trim().isEmpty) return;
-    _queue.add(_QueueItem(text));
+    final item = _QueueItem(text);
+    // Nichts spielt und nichts liegt bereit: den Satz in Teilen erzeugen, damit der Ton sofort beginnt
+    if (!speaking.value && _queue.every((q) => q.ready == null)) item.part = Completer<_Clip?>();
+    _queue.add(item);
     _prefetch();
     _kick();
   }
@@ -227,7 +241,7 @@ class SpeechOutput {
   void _prefetch() {
     for (final q in _queue.take(_lookahead)) {
       if (q.clip != null) continue;
-      q.clip = _synth(q.text)
+      q.clip = _synth(q.text, part: q.part)
         ..then((c) => q.ready = c, onError: (_) {});
     }
   }
@@ -242,7 +256,8 @@ class SpeechOutput {
     if (msPerChar > 65 * 2.2) return;
     final start = DateTime.now();
     var logged = false;
-    while (gen == _generation && DateTime.now().difference(start).inMilliseconds < 5000) {
+    // höchstens kurz warten – lieber eine kleine Pause später als lange Stille am Anfang
+    while (gen == _generation && DateTime.now().difference(start).inMilliseconds < 1500) {
       var ahead = current.seconds;
       var i = 0;
       for (; i < _queue.length; i++) {
@@ -364,12 +379,30 @@ class SpeechOutput {
         continue;
       }
       final item = _queue.removeAt(0);
-      final clipF = item.clip ??= _synth(item.text);
+      final clipF = item.clip ??= _synth(item.text, part: item.part);
       // nächste Sätze schon erzeugen, während dieser spielt
       _prefetch();
+      final part = item.part;
+      if (part != null) {
+        // erster Teil ist meist nach einem Bruchteil der Zeit da → sofort abspielen
+        final first = await Future.any([part.future, clipF.then((_) => null)]);
+        if (gen != _generation) break;
+        if (first != null) {
+          speaking.value = true;
+          _markSound();
+          _buffered = true; // läuft schon – nicht mehr puffern
+          await _play(first);
+          unawaited(File(first.path!).delete().then((_) {}, onError: (_) {}));
+          if (gen != _generation) break;
+        }
+        final rest = await clipF;
+        if (gen != _generation) break;
+        if (first != null && (rest == null || rest.path == null)) continue; // ganzer Satz war schon im ersten Teil
+      }
       final clip = await clipF;
       if (gen != _generation) break;
       speaking.value = true;
+      if (clip != null) _markSound();
       if (clip == null) {
         await _speakSystem(item.text); // Piper nicht verfügbar → Systemstimme
       } else {
@@ -387,26 +420,42 @@ class SpeechOutput {
     }
   }
 
+  void _markSound() {
+    if (firstSoundMs < 0) firstSoundMs = DateTime.now().difference(_answerStart).inMilliseconds;
+  }
+
   /// Erzeugt der Reihe nach: Der Sprach-Prozess bekommt den nächsten Satz erst, wenn der vorige fertig ist.
   /// So warten nach einem Unterbrechen höchstens ein, nicht mehrere veraltete Sätze.
   Future<void> _chain = Future.value();
 
-  Future<_Clip?> _synth(String text) {
+  Future<_Clip?> _synth(String text, {Completer<_Clip?>? part}) {
     final gen = _generation;
-    final f = _chain.then((_) => gen == _generation ? _synthNow(text) : Future<_Clip?>.value(null));
+    final f = _chain.then((_) => gen == _generation ? _synthNow(text, part: part) : Future<_Clip?>.value(null));
     _chain = f.then((_) {}, onError: (_) {});
     return f;
   }
 
-  Future<_Clip?> _synthNow(String text) async {
+  Future<_Clip?> _synthNow(String text, {Completer<_Clip?>? part, bool retry = true}) async {
     final dir = voiceDir;
-    if (dir == null) return null;
+    if (dir == null) {
+      if (part != null && !part.isCompleted) part.complete(null);
+      return null;
+    }
     try {
       final w = await _worker(dir);
       final path = '${tempDir.path}/tts_${DateTime.now().microsecondsSinceEpoch}_${text.hashCode & 0xffff}.wav';
       final sw = Stopwatch()..start();
-      final c = await w.synth(text, path, speed).timeout(const Duration(seconds: 45),
-          onTimeout: () => throw Exception('Piper antwortet nicht (Zeitüberschreitung)'));
+      // Teilen lohnt nur, wenn die Stimme schneller als Echtzeit rechnet (sonst entstünde eine Lücke)
+      final rtf = msPerChar <= 0 ? 0.5 : msPerChar / 65;
+      final total = text.length * 0.065;
+      final partSec = part == null || rtf >= 0.9 ? 0.0 : math.max(1.0, total * rtf / (1 + rtf) + 0.4);
+      final c = await w
+          .synth(text, path, speed, partSeconds: partSec < total - 0.8 ? partSec : 0, onPart: (p) {
+            if (part != null && !part.isCompleted) part.complete(p);
+          })
+          .timeout(const Duration(seconds: 45), onTimeout: () => throw Exception('Stimme antwortet nicht (Zeitüberschreitung)'));
+      if (part != null && !part.isCompleted) part.complete(null);
+      _failures = 0;
       engineLabel = 'Piper';
       final ms = sw.elapsedMilliseconds;
       // langsamer als Echtzeit → im Protokoll sichtbar (Grund für Pausen)
@@ -421,10 +470,22 @@ class SpeechOutput {
       }
       return c;
     } catch (e, st) {
-      // Piper defekt → für diese Sitzung auf Systemstimme umschalten
-      voiceLog('Piper-Fehler ($dir): $e\n$st');
-      lastError.value = 'Piper: $e – nutze Systemstimme.';
-      voiceDir = null;
+      voiceLog('Stimmen-Fehler ($dir): $e\n$st');
+      if (part != null && !part.isCompleted) part.complete(null);
+      // Einmal mit frischem Sprach-Prozess wiederholen – nicht gleich die Stimme wechseln
+      if (retry && voiceDir == dir) {
+        await _piper?.dispose();
+        _piper = null;
+        _piperDir = null;
+        return _synthNow(text, retry: false);
+      }
+      // Weiter fehlerhaft: für den Rest auf die Ersatzstimme (Piper) – nicht zwischen Stimmen springen
+      final fb = fallbackDir?.call();
+      if (++_failures >= 1 && voiceDir == dir) {
+        voiceDir = fb != null && fb != dir ? fb : null;
+        lastError.value = 'Stimme ausgefallen ($e) – ${voiceDir == null ? 'nutze Systemstimme' : 'nutze Ersatzstimme'}.';
+        if (voiceDir != null) return _synthNow(text, retry: false);
+      }
       return null;
     }
   }
@@ -575,6 +636,8 @@ class _QueueItem {
   final String text;
   Future<_Clip?>? clip;
   _Clip? ready; // fertig berechnet
+  /// Erster Teil des Satzes (Pocket TTS): spielt schon, während der Rest noch entsteht.
+  Completer<_Clip?>? part;
 }
 
 class _Clip {
@@ -880,12 +943,26 @@ class _TtsWorker {
     return _TtsWorker(iso, send, responses);
   }
 
-  Future<_Clip> synth(String text, String outPath, double speed) async {
+  Future<_Clip> synth(String text, String outPath, double speed,
+      {double partSeconds = 0, void Function(_Clip part)? onPart}) async {
     final id = _id++;
-    final f = _responses.firstWhere((m) => m is Map && m['id'] == id);
-    _send.send({'cmd': 'synth', 'id': id, 'text': text, 'out': outPath, 'speed': speed});
-    final r = await f as Map;
+    StreamSubscription<dynamic>? parts;
+    if (partSeconds > 0 && onPart != null) {
+      parts = _responses.where((m) => m is Map && m['id'] == id && m['part'] != null).listen((m) {
+        final p = m as Map;
+        onPart(_Clip(p['part'] as String, (p['seconds'] as num).toDouble(), p['rate'] as int));
+      });
+    }
+    final f = _responses.firstWhere((m) => m is Map && m['id'] == id && m['part'] == null);
+    _send.send({'cmd': 'synth', 'id': id, 'text': text, 'out': outPath, 'speed': speed, 'partSeconds': partSeconds});
+    final Map r;
+    try {
+      r = await f as Map;
+    } finally {
+      await parts?.cancel();
+    }
     if (r['ok'] != true) throw Exception(r['error'] ?? 'Sprachausgabe fehlgeschlagen');
+    if (r['path'] == null && r['partOnly'] == true) return _Clip(null, 0, 0);
     if (r['path'] == null) throw Exception('Piper hat für „$text“ kein Audio erzeugt');
     return _Clip(r['path'] as String, (r['seconds'] as num).toDouble(), r['rate'] as int);
   }
@@ -1096,13 +1173,41 @@ void _ttsMain(SendPort out) {
         case 'synth':
           final pk = pocket;
           if (pk != null) {
-            final samples = pk.synth(m['text'] as String);
+            final path = m['out'] as String;
+            final rate = pk.sampleRate;
+            final partAt = (((m['partSeconds'] as num?) ?? 0) * rate).round();
+            var sent = 0; // Samples, die schon als erster Teil verschickt sind
+            var gain = 0.0;
+            final buf = <double>[];
+            final samples = pk.synth(m['text'] as String, onChunk: partAt <= 0
+                ? null
+                : (c) {
+                    if (sent > 0) return;
+                    buf.addAll(c);
+                    if (buf.length < partAt) return;
+                    final head = Float32List.fromList(buf);
+                    gain = _gainFor(head);
+                    final p1 = _polishPart(head, rate, gain, start: true);
+                    final ppath = path.replaceFirst('.wav', '_a.wav');
+                    File(ppath).writeAsBytesSync(encodeWav16(p1, rate));
+                    sent = head.length;
+                    out.send({'id': id, 'part': ppath, 'seconds': p1.length / rate, 'rate': rate});
+                  });
+            if (sent > 0 && samples.length <= sent + rate ~/ 50) {
+              out.send({'id': id, 'ok': true, 'path': null, 'partOnly': true});
+              return;
+            }
             if (samples.isEmpty) {
               out.send({'id': id, 'ok': true, 'path': null});
               return;
             }
-            final path = m['out'] as String;
-            final pcm = _polish(samples, pk.sampleRate);
+            final pcm = sent > 0
+                ? _polishPart(Float32List.sublistView(samples, sent), rate, gain, start: false)
+                : _polish(samples, rate);
+            if (pcm.isEmpty) {
+              out.send({'id': id, 'ok': true, 'path': null, 'partOnly': sent > 0});
+              return;
+            }
             File(path).writeAsBytesSync(encodeWav16(pcm, pk.sampleRate));
             out.send({'id': id, 'ok': true, 'path': path, 'seconds': pcm.length / pk.sampleRate, 'rate': pk.sampleRate});
             return;
@@ -1133,6 +1238,44 @@ void _ttsMain(SendPort out) {
       out.send({'id': id, 'ok': false, 'error': e.toString()});
     }
   });
+}
+
+double _gainFor(Float32List s) {
+  var peak = 0.0;
+  for (final v in s) {
+    final a = v.abs();
+    if (a > peak) peak = a;
+  }
+  return peak < 1e-4 ? 1.0 : math.min(3.0, 0.89 / peak);
+}
+
+/// Teilstück eines Satzes: gleiche Lautstärke wie der Rest, nur außen kürzen/einblenden
+/// (an der Schnittstelle nichts abschneiden, sonst fehlt ein Stück Wort).
+Float32List _polishPart(Float32List s, int rate, double gain, {required bool start}) {
+  if (s.isEmpty) return s;
+  var a = 0, b = s.length - 1;
+  const thr = 0.008;
+  if (start) {
+    while (a < s.length && s[a].abs() < thr) {
+      a++;
+    }
+    a = math.max(0, a - (rate * 0.02).round());
+  } else {
+    while (b > 0 && s[b].abs() < thr) {
+      b--;
+    }
+    b = math.min(s.length - 1, b + (rate * 0.14).round());
+  }
+  if (b <= a) return Float32List(0);
+  final out = Float32List.fromList(s.sublist(a, b + 1));
+  final fade = math.min((rate * 0.008).round(), out.length ~/ 4);
+  for (var i = 0; i < out.length; i++) {
+    var g = gain;
+    if (start && i < fade) g *= i / fade;
+    if (!start && i >= out.length - fade) g *= (out.length - 1 - i) / fade;
+    out[i] = (out[i] * g).clamp(-1.0, 1.0);
+  }
+  return out;
 }
 
 /// Klang aufbereiten: Stille am Anfang/Ende kürzen (weniger Pausen zwischen Sätzen),

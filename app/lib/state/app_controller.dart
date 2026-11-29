@@ -370,6 +370,15 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       voiceLogFile = File('${storage.documentsDir.path}/junels_log.txt');
       voice = VoiceService(await getTemporaryDirectory());
       Timer? speedSave;
+      voice.output.fallbackDir = () {
+        // Ersatz, falls die gewählte Stimme ausfällt: eine installierte Piper-Stimme der Sprache
+        final lang = voice.output.language;
+        for (final e in modelCatalog.where((e) => e.kind == ModelKind.tts && e.id.startsWith('piper') && e.language == lang)) {
+          final p = settings.installed[e.id];
+          if (p != null && Directory(p).existsSync()) return p;
+        }
+        return null;
+      };
       voice.output.voiceName = () => (settings.ttsVoiceId ?? '').startsWith('pocket') ? settings.pocketVoice : '';
       voice.output.onSpeed = (m) {
         settings.voiceSpeed
