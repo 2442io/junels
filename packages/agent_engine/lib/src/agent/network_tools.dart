@@ -783,7 +783,9 @@ String pageExcerpt(String html, String query, {int max = 900}) {
   scored.sort((a, b) => b.$1.compareTo(a.$1));
   final pick = scored.take(6).map((e) => e.$2).toList()..sort();
   final b = StringBuffer();
+  final seen = <String>{};
   for (final i in pick) {
+    if (!seen.add(parts[i])) continue; // doppelte Sätze (Seitenkopf/-fuß) nur einmal
     if (b.length + parts[i].length > max) break;
     b.writeln(parts[i]);
   }

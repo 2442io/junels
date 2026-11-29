@@ -14,6 +14,12 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.84.1', [
+    'Börsenkurse in ca. 1 Sekunde: „Was kostet die Apple-Aktie?“ beantwortet Junels direkt mit Yahoo Finance (Kurs, Veränderung zum Vortag, Börse, Uhrzeit) – auch Bitcoin',
+    'Websuche repariert: DuckDuckGo hatte das Seitenlayout geändert, dadurch kamen nur noch Schlagzeilen aus Google News ohne Inhalt. Jetzt wieder echte Treffer mit Auszügen (z. B. Kurse, Gewinnzahlen)',
+    'Google-News-Karten zeigen das Logo der Quelle statt eines leeren Bildes',
+    'Interne Anweisungen an das Modell stehen nicht mehr im Chat (der Satz „Behaupte nicht, …“ war eine Anleitung für das Modell und hätte nie angezeigt werden dürfen)',
+  ]),
   ('1.84.0', [
     'Gemma 4 E2B und E4B sind zurück im Katalog und am Handy die Empfehlung – für Handy-Prozessoren gebaut und dort schneller und zuverlässiger mit Werkzeugen als Qwen',
     'Kurze Fragen nach aktuellen Werten („Was kostet die Apple-Aktie?“, Lottozahlen, Ergebnisse) suchen sofort im Web; das Modell schreibt nur noch die Antwort aus den Fundstellen – ohne minutenlangen Planungsschritt',
