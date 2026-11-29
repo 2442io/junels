@@ -180,15 +180,19 @@ class WebSearchTool extends AgentTool {
     final hits = <SearchHit>[];
     final blocks = html.split('class="result__body"').skip(1);
     for (final b in blocks) {
-      final a = RegExp(r'class="result__a"[^>]*href="([^"]+)"[^>]*>(.*?)</a>', dotAll: true).firstMatch(b);
-      if (a == null) continue;
-      var href = htmlDecode(a.group(1)!);
+      // Attribut-Reihenfolge egal (DuckDuckGo stellt href mal vor, mal nach class)
+      final tag = RegExp(r'<a\b[^>]*class="[^"]*result__a[^"]*"[^>]*>(.*?)</a>', dotAll: true).firstMatch(b);
+      if (tag == null) continue;
+      final hrefM = RegExp(r'href="([^"]+)"').firstMatch(tag.group(0)!);
+      if (hrefM == null) continue;
+      final a = (hrefM.group(1)!, tag.group(1)!);
+      var href = htmlDecode(a.$1);
       final uddg = RegExp(r'[?&]uddg=([^&]+)').firstMatch(href);
       if (uddg != null) href = Uri.decodeComponent(uddg.group(1)!);
       if (href.startsWith('//')) href = 'https:$href';
       if (href.contains('duckduckgo.com/y.js')) continue; // Anzeigen
-      final sn = RegExp(r'class="result__snippet"[^>]*>(.*?)</a>', dotAll: true).firstMatch(b);
-      hits.add(SearchHit(htmlToText(a.group(2)!), href, sn == null ? '' : htmlToText(sn.group(1)!)));
+      final sn = RegExp(r'class="[^"]*result__snippet[^"]*"[^>]*>(.*?)</(?:a|div|span)>', dotAll: true).firstMatch(b);
+      hits.add(SearchHit(htmlToText(a.$2), href, sn == null ? '' : htmlToText(sn.group(1)!)));
     }
     return hits;
   }
@@ -211,9 +215,12 @@ class WebSearchTool extends AgentTool {
   static List<SearchHit> parseBing(String html) {
     final hits = <SearchHit>[];
     for (final b in html.split('<li class="b_algo"').skip(1)) {
-      final a = RegExp(r'<h2[^>]*>\s*<a[^>]*href="([^"]+)"[^>]*>(.*?)</a>', dotAll: true).firstMatch(b);
-      if (a == null) continue;
-      var href = htmlDecode(a.group(1)!);
+      final h2 = RegExp(r'<h2\b[^>]*>(.*?)</h2>', dotAll: true).firstMatch(b)?.group(1) ?? '';
+      final at = RegExp(r'<a\b([^>]*)>(.*?)</a>', dotAll: true).firstMatch(h2);
+      final hm = at == null ? null : RegExp(r'href="([^"]+)"').firstMatch(at.group(1)!);
+      if (at == null || hm == null) continue;
+      final a = (hm.group(1)!, at.group(2)!);
+      var href = htmlDecode(a.$1);
       // Bing-Weiterleitung (…/ck/a?…&u=a1<base64>) auflösen
       final u = RegExp(r'[?&]u=a1([^&]+)').firstMatch(href);
       if (u != null) {
@@ -227,7 +234,7 @@ class WebSearchTool extends AgentTool {
       }
       if (!href.startsWith('http')) continue; // Video-/Bilder-Blöcke von Bing
       final sn = RegExp(r'<p[^>]*>(.*?)</p>', dotAll: true).firstMatch(b);
-      hits.add(SearchHit(htmlToText(a.group(2)!), href, sn == null ? '' : htmlToText(sn.group(1)!)));
+      hits.add(SearchHit(htmlToText(a.$2), href, sn == null ? '' : htmlToText(sn.group(1)!)));
     }
     return hits;
   }

@@ -16,10 +16,12 @@ Future<void> main() async {
   ]) {
     try {
       final h = await httpGetText(u);
-      final i = h.indexOf('<body');
       print('ROH ${u.host}: ${h.length} Zeichen; result__body=${h.contains('result__body')} b_algo=${h.contains('b_algo')} '
           'anomaly=${h.contains('anomaly')} captcha=${h.toLowerCase().contains('captcha')}');
-      print('ROH ${u.host} body: ${h.substring(i < 0 ? 0 : i, (i < 0 ? 0 : i) + 1500 > h.length ? h.length : (i < 0 ? 0 : i) + 1500).replaceAll('\n', ' ')}');
+      final k = h.indexOf(u.host.contains('bing') ? 'b_algo' : 'result__body');
+      if (k > 0) print('ROH ${u.host} block: ${h.substring(k, (k + 1500).clamp(0, h.length)).replaceAll('\n', ' ')}');
+      final hits = u.host.contains('bing') ? WebSearchTool.parseBing(h) : WebSearchTool.parseDuckDuckGo(h);
+      print('ROH ${u.host}: ${hits.length} Treffer: ${hits.take(3).map((x) => '${x.title} <${x.url}>').join(' ; ')}');
     } catch (err) {
       print('ROH ${u.host}: FEHLER $err');
     }
