@@ -14,6 +14,10 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.87.0', [
+    'Auswertung: neuer Abschnitt „Gedächtnis & Schnellantworten“ – Erinnerungen gesamt, im Systemprompt, angeheftet und neu; wie oft der Agent nachgeschlagen und etwas gefunden hat; wie viele Tokens der kürzere Systemprompt je Antwort spart',
+    'Schnellantworten (Wetter, Börsenkurse, direkte Websuche, Nachrichten) mit Anzahl und Durchschnittszeit, im Vergleich zu normalen Antworten',
+  ]),
   ('1.86.0', [
     'Gedächtnis lernt, was wichtig ist: Erinnerungen, die oft zu deinen Fragen passen, rücken automatisch in den Systemprompt; der Rest bleibt gespeichert und der Agent sucht ihn bei Bedarf (neues Werkzeug „Erinnerungen“)',
     'Kürzerer Systemprompt: höchstens ca. 900 Zeichen Erinnerungen statt bis zu 2.000 – schnellerer Start, vor allem am Handy',

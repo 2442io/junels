@@ -227,6 +227,7 @@ class ChatEntry {
     List<Map<String, String>>? actions,
     DateTime? time,
     this.via,
+    this.fast,
     this.cloudOffer = false,
     this.skill,
     this.view,
@@ -264,6 +265,9 @@ class ChatEntry {
   /// Wer geantwortet hat, wenn nicht das lokale Modell (z. B. „Cloud · Claude“).
   String? via;
 
+  /// Schnellantwort ohne (bzw. mit verkürztem) Modelldurchlauf: wetter, kurs, websuche, nachrichten …
+  String? fast;
+
   /// Lokale Antwort hat nicht geklappt – „Mit Cloud beantworten“ anbieten.
   bool cloudOffer;
 
@@ -286,6 +290,7 @@ class ChatEntry {
   Map<String, Object?> toJson() => {
         'role': role,
         if (via != null) 'via': via,
+        if (fast != null) 'fast': fast,
         if (cloudOffer) 'cloudOffer': true,
         if (skill != null) 'skill': skill,
         if (view != null) 'view': view,
@@ -324,6 +329,7 @@ class ChatEntry {
         viaVoice: j['voice'] as bool? ?? false,
         time: DateTime.tryParse(j['time'] as String? ?? ''),
         via: j['via'] as String?,
+        fast: j['fast'] as String?,
         skill: j['skill'] as String?,
         cloudOffer: j['cloudOffer'] as bool? ?? false,
         view: j['view'] as String?,

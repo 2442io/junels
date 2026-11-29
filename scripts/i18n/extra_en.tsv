@@ -106,3 +106,22 @@ Nicht mehr anheften	Unpin
 Anheften – immer im Systemprompt	Pin – always in system prompt
 Oft gebrauchte und angeheftete Erinnerungen stehen im Systemprompt; die übrigen sucht der Agent bei Bedarf.	Frequently used and pinned memories are in the system prompt; the agent looks up the rest when needed.
 Versionen & Update	Versions & update
+Gedächtnis & Schnellantworten	Memory & quick answers
+Gedächtnis	Memory
+Erinnerungen gespeichert	Memories stored
+davon im Systemprompt	of which in system prompt
+angeheftet	pinned
+neu in den letzten 4 Wochen	new in the last 4 weeks
+vom Agenten nachgeschlagen	looked up by the agent
+gefunden	found
+Systemprompt kürzer (je Antwort)	Shorter system prompt (per answer)
+gleich	same
+Schnellantworten	Quick answers
+Noch keine – Wetter, Börsenkurse und kurze Nachschlagefragen werden direkt beantwortet.	None yet – weather, stock prices and short lookup questions are answered directly.
+Wetter	Weather
+Börsenkurse	Stock prices
+Direkte Websuche	Direct web search
+Nachrichten	News
+Shop-Suche	Shop search
+Webseite direkt	Web page directly
+zum Vergleich: normale Antworten	for comparison: regular answers

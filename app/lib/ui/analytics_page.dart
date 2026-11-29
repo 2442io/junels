@@ -2,6 +2,7 @@
 
 import 'package:flutter/material.dart';
 
+import '../state/app_controller.dart';
 import '../state/app_scope.dart';
 import '../state/native_files.dart';
 import '../state/usage_stats.dart';
@@ -61,6 +62,7 @@ class AnalyticsPage extends StatelessWidget {
         _Section(tr('Funktionen'), child: _Bars(s.topFeatures, c.blue)),
         _Section(tr('Gesparte Zeit nach Art'), child: _Bars(s.topSaved, c.mint, hours: true)),
         if (s.topSkills.isNotEmpty) _Section('Skills', child: _Bars(s.topSkills, c.amber)),
+        _Section(tr('Gedächtnis & Schnellantworten'), child: _MemoryFast(app: app, s: s)),
         _Section(tr('Tageszeit'), child: _Hours(s.hours)),
         const SizedBox(height: 8),
         Text((tr('Ersparnis: grobe Schätzung je Antwort (z. B. Web-Recherche 8 min, Word-Dokument 25 min, Präsentation 40 min, ') + tr('Mitschrift 1,5 × Gesprächsdauer, einfache Antwort 2 min). Tokens aus Tempo × Dauer.')),
@@ -210,5 +212,71 @@ class _Hours extends StatelessWidget {
           ),
       ]),
     );
+  }
+}
+
+/// Gedächtnis (Bestand, Nachschlagen, gesparter Platz im Systemprompt) und Schnellantworten (Anzahl, Tempo).
+class _MemoryFast extends StatelessWidget {
+  const _MemoryFast({required this.app, required this.s});
+  final AppController app;
+  final UsageStats s;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final c = AppColors.of(context);
+    final m = app.memory;
+    final all = m.confirmedNotes;
+    final core = m.core();
+    final pinned = all.where((n) => n.pinned).length;
+    final newChars = core.fold<int>(0, (a, n) => a + n.text.length + 3);
+    final oldChars = m.legacyPromptChars();
+    final savedTok = ((oldChars - newChars) / 3.5).round();
+    final recent = all.where((n) => DateTime.now().difference(n.created).inDays < 28).length;
+    String secs(int ms) => ms < 10000 ? '${(ms / 1000).toStringAsFixed(1).replaceAll('.', ',')} s' : '${(ms / 1000).round()} s';
+    Widget line(IconData i, String a, String b) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(i, size: 18, color: c.muted),
+            const SizedBox(width: 10),
+            Expanded(child: Text(a, style: t.bodyMedium)),
+            const SizedBox(width: 8),
+            Text(b, style: t.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
+          ]),
+        );
+    final fastTotal = s.fast.values.fold<int>(0, (a, v) => a + v.$1);
+    final slowAvg = s.slowCount == 0 ? 0 : s.slowMs ~/ s.slowCount;
+    final rows = s.fast.entries.toList()..sort((a, b) => b.value.$1.compareTo(a.value.$1));
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(tr('Gedächtnis'), style: t.titleSmall),
+      line(Icons.bookmark_border, tr('Erinnerungen gespeichert'), '${all.length}'),
+      line(Icons.article_outlined, tr('davon im Systemprompt'), '${core.length}${pinned > 0 ? ' (${tr('angeheftet')}: $pinned)' : ''}'),
+      line(Icons.fiber_new_outlined, tr('neu in den letzten 4 Wochen'), '$recent'),
+      line(Icons.manage_search, tr('vom Agenten nachgeschlagen'),
+          m.recalls == 0 ? '0' : '${m.recalls}× · ${(m.recallHits * 100 / m.recalls).round()} % ${tr('gefunden')}'),
+      if (oldChars > 0)
+        line(Icons.compress, tr('Systemprompt kürzer (je Antwort)'), savedTok > 0 ? '−$savedTok Tokens' : tr('gleich')),
+      const SizedBox(height: 14),
+      Text(tr('Schnellantworten'), style: t.titleSmall),
+      if (fastTotal == 0)
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(tr('Noch keine – Wetter, Börsenkurse und kurze Nachschlagefragen werden direkt beantwortet.'),
+              style: t.bodySmall?.copyWith(color: c.muted)),
+        )
+      else ...[
+        for (final e in rows)
+          line(
+              switch (e.key) {
+                'wetter' => Icons.wb_sunny_outlined,
+                'kurs' => Icons.show_chart,
+                'nachrichten' => Icons.newspaper,
+                _ => Icons.travel_explore,
+              },
+              tr(UsageStats.fastLabels[e.key] ?? e.key),
+              '${e.value.$1}× · Ø ${secs(e.value.$2 ~/ e.value.$1)}'),
+        if (slowAvg > 0) line(Icons.hourglass_bottom, tr('zum Vergleich: normale Antworten'), 'Ø ${secs(slowAvg)}'),
+      ],
+    ]);
   }
 }

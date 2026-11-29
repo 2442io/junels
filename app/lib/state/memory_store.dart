@@ -98,7 +98,36 @@ class MemoryStore {
   final List<MemoryNote> notes = [];
   static const maxNotes = 60;
 
+  /// Wie oft der Agent nachgeschlagen hat (recall_memory) und wie oft er etwas fand.
+  int recalls = 0, recallHits = 0;
+  File get _statsFile => File('${file.path}.stats');
+
+  Future<void> recordRecall(bool hit) async {
+    recalls++;
+    if (hit) recallHits++;
+    try {
+      await _statsFile.writeAsString(jsonEncode({'r': recalls, 'h': recallHits}));
+    } catch (_) {}
+  }
+
+  /// Zeichen, die das alte Verfahren (neueste Einträge bis 2.000 Zeichen) in den Prompt gelegt hätte.
+  int legacyPromptChars() {
+    var n = 0;
+    for (final m in confirmedNotes.reversed) {
+      if (n + m.text.length + 3 > 2000) break;
+      n += m.text.length + 3;
+    }
+    return n;
+  }
+
   Future<void> load() async {
+    try {
+      if (await _statsFile.exists()) {
+        final j = jsonDecode(await _statsFile.readAsString()) as Map;
+        recalls = (j['r'] as num?)?.toInt() ?? 0;
+        recallHits = (j['h'] as num?)?.toInt() ?? 0;
+      }
+    } catch (_) {}
     notes.clear();
     try {
       if (await file.exists()) {

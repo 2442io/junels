@@ -438,6 +438,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         RecallMemoryTool((q) async {
           final hits = memory.search(q);
           if (hits.isNotEmpty) await memory.markUsed(hits);
+          await memory.recordRecall(hits.isNotEmpty);
           return [for (final h in hits) h.text];
         }),
         HistorySearchTool(_searchHistory),
@@ -1587,7 +1588,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
               : 'Zu „$name“ finde ich keinen Börsenkurs – das Unternehmen ist offenbar nicht an der Börse notiert.';
       conv.entries
         ..add(ChatEntry(role: 'user', text: input.trim()))
-        ..add(ChatEntry(role: 'assistant', text: text));
+        ..add(ChatEntry(role: 'assistant', text: text, fast: 'kurs', durationMs: sw.elapsedMilliseconds));
       conv.updated = DateTime.now();
       await storage.saveConversation(conv);
       notifyListeners();
@@ -1623,7 +1624,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     Future<void> reply(String text, {String? error}) async {
       conv.entries
         ..add(ChatEntry(role: 'user', text: input.trim()))
-        ..add(ChatEntry(role: 'assistant', text: error == null ? text : '', error: error));
+        ..add(ChatEntry(role: 'assistant', text: error == null ? text : '', error: error, fast: 'wetter', durationMs: sw.elapsedMilliseconds));
       conv.updated = DateTime.now();
       await storage.saveConversation(conv);
       notifyListeners();
@@ -5624,6 +5625,13 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     final direct = calc == null && docs.isEmpty && !runner.isStopped ? directTool(input.trim(), gateText, runTools) : null;
     if (direct != null) {
       final (tool, args) = direct;
+      answer.fast = switch (tool.name) {
+        'weather' => 'wetter',
+        'news' => 'nachrichten',
+        'web_search' => 'websuche',
+        'site_search' => 'shopsuche',
+        _ => 'seite',
+      };
       final log = StepLog(step: 1)
         ..tool = tool.name
         ..args = args

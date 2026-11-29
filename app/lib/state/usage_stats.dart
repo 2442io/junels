@@ -82,6 +82,17 @@ class UsageStats {
   final features = <String, int>{};
   final skills = <String, int>{};
   final savedBy = <String, double>{};
+  final fast = <String, (int, int)>{}; // Schnellantwort-Art → (Anzahl, Summe ms)
+  int slowMs = 0, slowCount = 0; // normale Antworten zum Vergleich
+
+  static const fastLabels = {
+    'wetter': 'Wetter',
+    'kurs': 'Börsenkurse',
+    'websuche': 'Direkte Websuche',
+    'nachrichten': 'Nachrichten',
+    'shopsuche': 'Shop-Suche',
+    'seite': 'Webseite direkt',
+  };
 
   static String isoWeek(DateTime d) {
     final day = DateTime.utc(d.year, d.month, d.day);
@@ -134,6 +145,13 @@ class UsageStats {
         s.answers++;
         if (e.origin != null) s.automations++;
         final ms = e.durationMs ?? 0;
+        if (e.fast != null) {
+          final o = s.fast[e.fast!] ?? (0, 0);
+          s.fast[e.fast!] = (o.$1 + 1, o.$2 + ms);
+        } else if (ms > 0 && e.origin == null) {
+          s.slowMs += ms;
+          s.slowCount++;
+        }
         s.agentHours += ms / 3600000;
         final tps = e.tokensPerSecond ?? 0;
         if (tps > 0 && ms > 0) s.tokens += (ms / 1000 * tps).round();
