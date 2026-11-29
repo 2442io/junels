@@ -277,17 +277,22 @@ class SpeechOutput {
     }
   }
 
+  /// Eingebaute Stimme eines Pakets (Pocket TTS), null = Vorgabe des Pakets.
+  String? Function()? voiceName;
+
   Future<_TtsWorker> _worker(String dir) async {
-    if (_piper != null && _piperDir == dir) return _piper!;
-    if (_starting != null && _piperDir == dir) return _starting!;
+    final name = voiceName?.call() ?? '';
+    final key = '$dir|$name';
+    if (_piper != null && _piperDir == key) return _piper!;
+    if (_starting != null && _piperDir == key) return _starting!;
     await _piper?.dispose();
     _piper = null;
-    _piperDir = dir;
-    final f = _starting = _TtsWorker.start(dir).timeout(const Duration(seconds: 60),
+    _piperDir = key;
+    final f = _starting = _TtsWorker.start(dir, voice: name).timeout(const Duration(seconds: 60),
         onTimeout: () => throw Exception('Piper-Stimme lädt nicht (Zeitüberschreitung)'));
     try {
       final w = await f;
-      if (_piperDir == dir) {
+      if (_piperDir == key) {
         _piper = w;
       } else {
         unawaited(w.dispose());
@@ -853,7 +858,7 @@ class _TtsWorker {
   final Stream<dynamic> _responses;
   int _id = 1;
 
-  static Future<_TtsWorker> start(String voiceDir) async {
+  static Future<_TtsWorker> start(String voiceDir, {String voice = ''}) async {
     final rp = ReceivePort();
     final errors = ReceivePort();
     final iso = await Isolate.spawn(_ttsMain, rp.sendPort, debugName: 'piper', onError: errors.sendPort);
@@ -863,7 +868,7 @@ class _TtsWorker {
       if (!crash.isCompleted) crash.complete({'id': 0, 'ok': false, 'error': 'Absturz im Sprach-Prozess: $e'});
     });
     final send = await Future.any([responses.first, crash.future.then((m) => throw Exception(m['error']))]) as SendPort;
-    send.send({'cmd': 'load', 'id': 0, 'dir': voiceDir});
+    send.send({'cmd': 'load', 'id': 0, 'dir': voiceDir, 'voice': voice});
     final r = await Future.any([
       responses.firstWhere((m) => m is Map && m['id'] == 0).then((m) => m as Map),
       crash.future,
@@ -1018,7 +1023,8 @@ void _ttsMain(SendPort out) {
           // Pocket TTS (Kyutai): eigenes Modell über llama.cpp statt sherpa-onnx
           if (PocketTts.isPocketDir(dir.path)) {
             final threads = math.max(2, math.min(4, Platform.numberOfProcessors ~/ 2));
-            pocket = PocketTts.load(dir.path, threads: threads);
+            final v = (m['voice'] as String?) ?? '';
+            pocket = PocketTts.load(dir.path, threads: threads, voice: v.isEmpty ? null : v);
             final probe = pocket!.synth('Test.');
             if (probe.isEmpty) {
               out.send({'id': id, 'ok': false, 'error': 'Pocket-Stimme geladen, erzeugt aber kein Audio'});

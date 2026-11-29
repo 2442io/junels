@@ -14,6 +14,9 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.81.0', [
+    'Pocket TTS: 27 eingebaute Sprecher zur Auswahl (Einstellungen → Stimme → Sprecher) – jeder spricht die Sprache des Pakets; beim Wechsel gibt es gleich eine Hörprobe',
+  ]),
   ('1.80.0', [
     'Neue Standardstimme: Pocket TTS von Kyutai (Deutsch „Jürgen“, Englisch „Alba“) – natürlicher und schneller als Echtzeit auf dem Prozessor. Am Mac wird sie beim ersten Gespräch automatisch eingerichtet, am Handy per Knopf',
     'Ist das Gerät zu langsam für Pocket TTS, wechselt Junels automatisch zur leichteren Piper-Stimme',

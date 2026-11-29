@@ -370,6 +370,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       voiceLogFile = File('${storage.documentsDir.path}/junels_log.txt');
       voice = VoiceService(await getTemporaryDirectory());
       Timer? speedSave;
+      voice.output.voiceName = () => (settings.ttsVoiceId ?? '').startsWith('pocket') ? settings.pocketVoice : '';
       voice.output.onSpeed = (m) {
         settings.voiceSpeed
           ..clear()
@@ -1200,6 +1201,25 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       _ => null,
     };
     return modelCatalog.where((e) => e.id == alt).firstOrNull;
+  }
+
+  /// Eingebaute Stimmen von Pocket TTS (gleich in allen Sprachpaketen).
+  static const pocketVoices = [
+    'juergen', 'alba', 'anna', 'azelma', 'bill_boerst', 'caro_davy', 'charles', 'cosette', 'daan', 'eponine',
+    'estelle', 'eve', 'fantine', 'george', 'giovanni', 'jane', 'javert', 'jean', 'lola', 'marius', 'mary',
+    'michael', 'paul', 'peter_yearsley', 'rafael', 'stuart_bell', 'vera',
+  ];
+
+  /// Anzeigename einer Pocket-Stimme („peter_yearsley“ → „Peter Yearsley“, „juergen“ → „Jürgen“).
+  static String pocketVoiceLabel(String v) {
+    if (v == 'juergen') return 'Jürgen';
+    return v.split('_').map((w) => w.isEmpty ? w : w[0].toUpperCase() + w.substring(1)).join(' ');
+  }
+
+  Future<void> setPocketVoice(String v) async {
+    settings.pocketVoice = v;
+    await storage.saveSettings(settings);
+    notifyListeners();
   }
 
   int _slowVoiceHits = 0;

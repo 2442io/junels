@@ -861,4 +861,7 @@ const enStrings = <String, String>{
   'Zu wenig Arbeitsspeicher für ein zweites Modell – das Hauptmodell antwortet.': 'Not enough memory for a second model – the main model answers.',
   'Lade Gesprächsmodell im Hintergrund …': 'Downloading conversation model in the background …',
   'Gesprächsmodell konnte nicht geladen werden – das Hauptmodell antwortet.': 'Conversation model could not be loaded – the main model answers.',
+  'Sprecher': 'Speaker',
+  'Vorgabe des Pakets': 'Package default',
+  'Pocket TTS: natürlich und schnell. Unter „Sprecher“ gibt es 27 eingebaute Stimmen – alle sprechen die Sprache des Pakets.': 'Pocket TTS: natural and fast. Under “Speaker” there are 27 built-in voices – all speak the package\'s language.',
 };

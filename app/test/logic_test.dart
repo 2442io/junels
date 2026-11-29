@@ -517,6 +517,11 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
       final k = modelCatalog.firstWhere((e) => e.id == 'kokoro-de-martin');
       expect(k.folderName, 'kokoro-de-martin');
     });
+    test('Sprechernamen lesbar', () {
+      expect(AppController.pocketVoiceLabel('juergen'), 'Jürgen');
+      expect(AppController.pocketVoiceLabel('peter_yearsley'), 'Peter Yearsley');
+      expect(AppController.pocketVoices.toSet().length, AppController.pocketVoices.length);
+    });
     test('Gesprächsmodell ist im Katalog und klein', () {
       for (final id in AppController.voiceModelIds) {
         final e = modelCatalog.firstWhere((e) => e.id == id);

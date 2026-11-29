@@ -852,6 +852,21 @@ class _VoiceSection extends StatelessWidget {
             ],
             onChanged: (v) => app.setVoiceSettings(ttsVoiceId: v),
           )),
+          if ((app.settings.ttsVoiceId ?? '').startsWith('pocket') && app.ttsVoicePath != null)
+            _row(context, tr('Sprecher'), DropdownButton<String>(
+              value: app.settings.pocketVoice,
+              isDense: true,
+              underline: const SizedBox(),
+              items: [
+                DropdownMenuItem(value: '', child: Text(tr('Vorgabe des Pakets'))),
+                for (final v in AppController.pocketVoices)
+                  DropdownMenuItem(value: v, child: Text(AppController.pocketVoiceLabel(v))),
+              ],
+              onChanged: (v) async {
+                await app.setPocketVoice(v ?? '');
+                await app.speakText(tr('Hallo! So klinge ich. Um 14:30 Uhr sind es z. B. 21 °C – ca. 5 % wärmer als gestern.'));
+              },
+            )),
           if (app.settings.ttsVoiceId == '__system__' || app.ttsVoicePath == null)
             _row(
               context,
@@ -875,6 +890,7 @@ class _VoiceSection extends StatelessWidget {
                     if (app.voice.output.engineLabel == 'Systemstimme') {
                       return tr('Zuletzt sprach die Systemstimme (die gewählte Stimme war nicht verfügbar).');
                     }
+                    if (id.startsWith('pocket')) return tr('Pocket TTS: natürlich und schnell. Unter „Sprecher“ gibt es 27 eingebaute Stimmen – alle sprechen die Sprache des Pakets.');
                     if (id.startsWith('kokoro')) return tr('Kokoro: die natürlichste Stimme.');
                     if (id == 'piper-de-thorsten-high') return tr('Thorsten HD: klar und schnell.');
                     return tr('Klingt es blechern? Im Systemcheck „Kokoro Deutsch – Martin/Victoria“ oder „Thorsten HD“ laden – deutlich natürlicher.');

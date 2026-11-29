@@ -468,6 +468,7 @@ class AppSettings {
     this.voiceModel = true,
     this.voiceModelId,
     this.pocketOffered = false,
+    this.pocketVoice = '',
     this.voiceNearField = true,
     this.voiceSmartVad = true,
     this.homeCity = '',
@@ -539,7 +540,7 @@ class AppSettings {
   static const deviceKeys = [
     'contextSize', 'contextAuto', 'lastModelId', 'autoLoadLastModel', 'enabledTools', 'darkMode', 'uiStyle', 'appLanguage', 'guard', 'sttModelId',
     'ttsVoiceId', 'systemVoice', 'sttLanguage', 'autoSpeak', 'sendAfterVoice', 'voiceManualEnd', 'voiceWakeWord',
-    'voiceBargeIn', 'routing', 'autoModel', 'hybridFirst', 'hybridTarget', 'voicePauseMs', 'voiceSmartTurn', 'voiceBackchannel', 'voiceModel', 'voiceModelId', 'pocketOffered', 'voiceNearField',
+    'voiceBargeIn', 'routing', 'autoModel', 'hybridFirst', 'hybridTarget', 'voicePauseMs', 'voiceSmartTurn', 'voiceBackchannel', 'voiceModel', 'voiceModelId', 'pocketOffered', 'pocketVoice', 'voiceNearField',
     'voiceSmartVad', 'activeProfileId', 'allowedApps',
   ];
 
@@ -600,6 +601,7 @@ class AppSettings {
   bool voiceBackchannel; // kurze Rückmeldung („Okay, Moment.“), wenn die Antwort dauert
   bool voiceModel; // Gesprächsmodus: eigenes kleines Modell für schnelle Antworten (komplexe Fragen → Hauptmodell)
   String? voiceModelId; // gewähltes Gesprächsmodell (null = automatisch)
+  String pocketVoice; // eingebaute Pocket-TTS-Stimme ('' = Vorgabe des Pakets)
   bool pocketOffered; // neue Standardstimme (Pocket TTS) wurde schon eingerichtet/angeboten
   int voicePauseMs; // Gesprächsmodus: so lange Pause beendet die Äußerung
   bool voiceNearField; // Gesprächsmodus: leisere Stimmen im Hintergrund ignorieren
@@ -671,6 +673,7 @@ class AppSettings {
         'voiceModel': voiceModel,
         'voiceModelId': voiceModelId,
         'pocketOffered': pocketOffered,
+        'pocketVoice': pocketVoice,
         'voiceNearField': voiceNearField,
         'voiceSmartVad': voiceSmartVad,
         'homeCity': homeCity,
@@ -745,6 +748,7 @@ class AppSettings {
         voiceModel: j['voiceModel'] as bool? ?? true,
         voiceModelId: j['voiceModelId'] as String?,
         pocketOffered: j['pocketOffered'] as bool? ?? false,
+        pocketVoice: j['pocketVoice'] as String? ?? '',
         voiceNearField: j['voiceNearField'] as bool? ?? true,
         voiceSmartVad: j['voiceSmartVad'] as bool? ?? true,
         homeCity: j['homeCity'] as String? ?? '',
