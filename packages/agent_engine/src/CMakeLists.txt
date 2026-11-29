@@ -100,7 +100,7 @@ if(AE_WITH_SD AND EXISTS "${SD_CPP_DIR}/CMakeLists.txt")
   set(AE_HAVE_SD ON)
 endif()
 
-add_library(agent_engine SHARED agent_engine.cpp stt_engine.cpp ${AE_SD_SOURCES})
+add_library(agent_engine SHARED agent_engine.cpp stt_engine.cpp tts_engine.cpp ${AE_SD_SOURCES})
 target_link_libraries(agent_engine PRIVATE llama mtmd whisper_lib)
 if(AE_HAVE_SD)
   target_link_libraries(agent_engine PRIVATE stable-diffusion)

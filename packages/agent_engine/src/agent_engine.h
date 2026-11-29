@@ -161,3 +161,35 @@ AE_API int64_t  ae_free_disk(const char * path);
 }
 #endif
 #endif
+
+// ---------------------------------------------------------------------------
+// Sprachausgabe: Pocket TTS (Kyutai) über libmtmd
+// ---------------------------------------------------------------------------
+#ifndef AGENT_ENGINE_TTS_H
+#define AGENT_ENGINE_TTS_H
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef struct ae_tts ae_tts;
+
+// model_path: pocket-tts-*.gguf, mmproj_path: mmproj-pocket-tts-*.gguf,
+// voice: Name einer eingebauten Stimme ("" = erste) oder Pfad einer Sprachprobe (.wav/.mp3).
+AE_API ae_tts * ae_tts_create(const char * model_path, const char * mmproj_path, const char * voice,
+                              int32_t n_threads, int32_t use_gpu, char * err, int32_t err_len);
+AE_API void     ae_tts_destroy(ae_tts * t);
+AE_API const char * ae_tts_voice(ae_tts * t);
+AE_API int32_t  ae_tts_sample_rate(ae_tts * t);
+AE_API int32_t  ae_tts_voices(ae_tts * t, char * buf, int32_t buf_len);
+// Startet einen Satz (temp < 0 = Vorgabe des Modells, seed < 0 = zufällig). 0 = ok.
+AE_API int32_t  ae_tts_begin(ae_tts * t, const char * text, float temp, int32_t seed);
+// Bis zu max_steps Schritte (~80 ms Audio je Schritt). Neuer Ton in *out_pcm/*out_n.
+// Rückgabe: Samples (>= 0) oder AE_DONE (fertig, ggf. mit Rest) / AE_ERROR.
+AE_API int32_t  ae_tts_next(ae_tts * t, int32_t max_steps, const float ** out_pcm, int32_t * out_n);
+AE_API void     ae_tts_stop(ae_tts * t);   // thread-sicher
+AE_API const char * ae_tts_last_error(ae_tts * t);
+
+#ifdef __cplusplus
+}
+#endif
+#endif
