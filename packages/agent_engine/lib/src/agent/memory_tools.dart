@@ -34,6 +34,32 @@ class RememberTool extends AgentTool {
   }
 }
 
+/// Sucht in den gespeicherten Erinnerungen über den Nutzer (die nicht im Systemprompt stehen).
+class RecallMemoryTool extends AgentTool {
+  RecallMemoryTool(this.recall);
+  final Future<List<String>> Function(String query) recall;
+
+  @override
+  String get name => 'recall_memory';
+  @override
+  String get title => 'Erinnerungen';
+  @override
+  String get keywords => 'erinnerung merken gemerkt weißt du noch mein meine wohnort familie vorliebe';
+  @override
+  String get description => 'Sucht in den gespeicherten Erinnerungen über den Nutzer (Personen, Vorlieben, Routinen, Fakten).';
+  @override
+  List<ToolParam> get params => const [ToolParam('query', ParamType.string, 'Stichwörter, z. B. „Tochter Geburtstag“')];
+
+  @override
+  Future<String> run(Map<String, dynamic> args, ToolContext ctx) async {
+    final q = (args['query'] ?? '').toString().trim();
+    if (q.isEmpty) throw ToolException('query ist leer');
+    final hits = await recall(q);
+    if (hits.isEmpty) return 'Keine passende Erinnerung zu „$q“. Frag den Nutzer, wenn es wichtig ist.';
+    return 'Erinnerungen zu „$q“:\n${hits.map((h) => '- $h').join('\n')}';
+  }
+}
+
 /// Durchsucht frühere Gespräche (Text- und Sprachchats).
 class HistorySearchTool extends AgentTool {
   HistorySearchTool(this.search);

@@ -61,6 +61,7 @@ class _KnowledgePageState extends State<KnowledgePage> {
     final kb = app.knowledge;
     final busy = app.knowledgeProgress != null;
     String date(DateTime d) => '${d.day}.${d.month}.${d.year}';
+    final core = app.memory.core().toSet();
 
     return Scaffold(
       appBar: JAppBar(title: Text(tr('Wissen & Gedächtnis'))),
@@ -219,6 +220,14 @@ class _KnowledgePageState extends State<KnowledgePage> {
                     ),
                   ),
               ],
+              if (app.memory.confirmedNotes.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    tr('Oft gebrauchte und angeheftete Erinnerungen stehen im Systemprompt; die übrigen sucht der Agent bei Bedarf.'),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
               for (final cat in MemoryNote.categories.entries)
                 if (app.memory.notes.any((n) => n.confirmed && n.category == cat.key)) ...[
                   Padding(
@@ -238,8 +247,17 @@ class _KnowledgePageState extends State<KnowledgePage> {
                             },
                             size: 20),
                         title: Text(n.text),
-                        subtitle: Text(date(n.created)),
+                        subtitle: Text([
+                          date(n.created),
+                          if (n.uses > 0) '${n.uses}× ${tr('gebraucht')}',
+                          if (core.contains(n)) tr('im Systemprompt'),
+                        ].join(' · ')),
                         trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                          IconButton(
+                            tooltip: n.pinned ? tr('Nicht mehr anheften') : tr('Anheften – immer im Systemprompt'),
+                            icon: Icon(n.pinned ? Icons.push_pin : Icons.push_pin_outlined, size: 18),
+                            onPressed: () => app.setMemoryPinned(n, !n.pinned),
+                          ),
                           PopupMenuButton<String>(
                             tooltip: tr('Bereich ändern'),
                             icon: const Icon(Icons.label_outline, size: 18),

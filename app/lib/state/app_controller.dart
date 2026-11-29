@@ -435,6 +435,11 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
               ? 'Vorgemerkt: „$f“ – der Nutzer bestätigt es unter Wissen & Gedächtnis, dann gilt es.'
               : 'Gemerkt: $f';
         }),
+        RecallMemoryTool((q) async {
+          final hits = memory.search(q);
+          if (hits.isNotEmpty) await memory.markUsed(hits);
+          return [for (final h in hits) h.text];
+        }),
         HistorySearchTool(_searchHistory),
         KnowledgeSearchTool(knowledge),
         CreateDocumentTool(out),
@@ -641,7 +646,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   List<AgentTool> get activeTools => activeProfile.useTools
       ? [
           ...tools
-              .where((t) => settings.enabledTools.contains(t.name))
+              // recall_memory gehört zum Gedächtnis: an, wenn „remember“ an ist
+              .where((t) => settings.enabledTools.contains(t.name == 'recall_memory' ? 'remember' : t.name))
               .where((t) => t.name != 'knowledge_search' || !knowledge.isEmpty)
               .where(_toolAvailableHere),
           ...mcpTools,
@@ -1452,6 +1458,11 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     if (confirm != null) settings.memoryConfirm = confirm;
     if (sensitive != null) settings.memorySensitive = sensitive;
     await storage.saveSettings(settings);
+    notifyListeners();
+  }
+
+  Future<void> setMemoryPinned(MemoryNote n, bool pinned) async {
+    await memory.setPinned(n, pinned);
     notifyListeners();
   }
 
@@ -2885,7 +2896,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     if (imageModel != null && activeTools.any((t) => t.name.startsWith('create_')) && !systemPromptCustom) {
       system.write('\nFür Bilder in Folien/Dokumenten schreibe ![kurze englische Bildbeschreibung](auto) – sie werden automatisch erzeugt.');
     }
-    final mem = memory.promptBlock();
+    final mem = memory.promptBlock(canRecall: activeTools.any((t) => t.name == 'recall_memory'));
     if (mem.isNotEmpty) system.write('\n\n$mem');
     if (activeTools.any((t) => t.name == 'remember')) {
       system.write('\nWenn der Nutzer etwas Wichtiges über sich erzählt oder dich bittet, '
@@ -5290,6 +5301,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           true);
       return;
     }
+    // Gedächtnis: Erinnerungen, die zur Frage passen, zählen als gebraucht – oft gebrauchte rücken in den Systemprompt
+    if (!headless) unawaited(memory.noteUsage(input));
     // Einfache Wetterfrage: direkt Open-Meteo, fertiger Satz – kein Sprachmodell, ~1 s statt Minuten
     if (skill == null && !headless && withDocs == null && attachments.isEmpty && await _quickWeather(conv, input, onAnswer)) return;
     // Börsenkurs: direkt Yahoo Finance, fertiger Satz – kein Sprachmodell, keine Websuche

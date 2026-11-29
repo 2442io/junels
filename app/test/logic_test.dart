@@ -539,4 +539,38 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
       }
     });
   });
+
+  group('Gedächtnis: oft Gebrauchtes rückt in den Systemprompt', () {
+    test('Kern, Suche, Gebrauch, Anheften', () async {
+      final d = Directory.systemTemp.createTempSync('mem');
+      final m = MemoryStore(File('${d.path}/m.json'));
+      final old = DateTime(2026, 1, 1);
+      for (var i = 0; i < 30; i++) {
+        m.notes.add(MemoryNote('Notiz Nummer $i über Thema$i mit etwas Text dazu', old));
+      }
+      m.notes.add(MemoryNote('Tochter Lena hat am 3. Mai Geburtstag', old, 'person'));
+      m.notes.add(MemoryNote('Wohnt in Wien Ottakring', old));
+      final now = DateTime(2026, 11, 29);
+      expect(m.core(now: now).any((n) => n.text.contains('Lena')), isFalse);
+      // zweimal über die Tochter gesprochen → nach vorne
+      await m.noteUsage('Was schenke ich Lena zum Geburtstag?', now: now);
+      await m.noteUsage('Lena Geburtstag Feier planen', now: now);
+      expect(m.core(now: now).first.text, contains('Lena'));
+      // Suche findet auch, was nicht im Prompt steht
+      expect(m.search('Ottakring').single.text, contains('Wien'));
+      // Angeheftet steht immer drin
+      final pin = m.notes.firstWhere((n) => n.text.contains('Nummer 7 '));
+      await m.setPinned(pin, true);
+      expect(m.core(now: now).first, same(pin));
+      // Block nennt die übrigen und verweist auf recall_memory
+      expect(m.promptBlock(), contains('recall_memory'));
+      expect(m.promptBlock().length, lessThan(1400));
+      // gespeichert und wieder geladen: Zähler bleiben
+      final m2 = MemoryStore(File('${d.path}/m.json'));
+      await m2.load();
+      expect(m2.notes.firstWhere((n) => n.text.contains('Lena')).uses, 2);
+      expect(m2.notes.firstWhere((n) => n.text.contains('Nummer 7 ')).pinned, isTrue);
+      d.deleteSync(recursive: true);
+    });
+  });
 }

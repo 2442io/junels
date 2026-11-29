@@ -883,4 +883,9 @@ const enStrings = <String, String>{
   'Auf Standard zurücksetzen': 'Reset to default',
   'Vollständig ansehen, wie ihn das Modell bekommt': 'View in full, as the model receives it',
   'inkl. Erinnerungen – ohne Werkzeugbeschreibungen': 'incl. memories – without tool descriptions',
+  'gebraucht': 'used',
+  'im Systemprompt': 'in system prompt',
+  'Nicht mehr anheften': 'Unpin',
+  'Anheften – immer im Systemprompt': 'Pin – always in system prompt',
+  'Oft gebrauchte und angeheftete Erinnerungen stehen im Systemprompt; die übrigen sucht der Agent bei Bedarf.': 'Frequently used and pinned memories are in the system prompt; the agent looks up the rest when needed.',
 };
