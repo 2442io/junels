@@ -10,10 +10,11 @@ import 'tool.dart';
 List<AgentTool> networkTools() => [WebSearchTool(), WebFetchTool()];
 
 class SearchHit {
-  SearchHit(this.title, this.url, this.snippet);
+  SearchHit(this.title, this.url, this.snippet, {this.image = ''});
   final String title;
   final String url;
   final String snippet;
+  final String image;
 }
 
 class WebSearchTool extends AgentTool {
@@ -55,7 +56,8 @@ class WebSearchTool extends AgentTool {
       return 'Websuche ohne Ergebnis (${errors.join('; ')}). '
           'Sag dem Nutzer den Grund und erfinde keine Treffer oder Links. Für Produkte/Preise kann site_search (z. B. geizhals) helfen.';
     }
-    String fmt(SearchHit h) => '- ${h.title}\n${h.snippet.isEmpty ? '' : '  ${h.snippet}\n'}  Link: ${h.url}';
+    String fmt(SearchHit h) =>
+        '- ${h.title}\n${h.snippet.isEmpty ? '' : '  ${h.snippet}\n'}${h.image.isEmpty ? '' : '  Bild: ${h.image}\n'}  Link: ${h.url}';
     // Die besten Treffer gleich lesen: spart dem Modell eine (am Handy minutenlange) Runde web_fetch
     final excerpts = await autoRead(hits, q, fetcher);
     return [
@@ -116,7 +118,10 @@ class WebSearchTool extends AgentTool {
       final rss = Uri.https('news.google.com', '/rss/search', {'q': simple.isEmpty ? q : simple, 'hl': 'de', 'gl': 'AT', 'ceid': 'AT:de'});
       final items = extractFeedItems(await fetcher(rss), rss);
       if (items.isNotEmpty) {
-        return ([for (final i in items.take(12)) SearchHit(i.title, i.link, [i.summary, i.date].where((x) => x.isNotEmpty).join(' · '))], 'Google News', errors);
+        return ([
+          for (final i in items.take(12))
+            SearchHit(i.title, i.link, [i.summary, i.date].where((x) => x.isNotEmpty).join(' · '), image: i.image)
+        ], 'Google News', errors);
       }
       errors.add('Google News: keine Treffer');
     } catch (e) {
@@ -151,6 +156,9 @@ class WebSearchTool extends AgentTool {
       ('DuckDuckGo Lite', Uri.https('lite.duckduckgo.com', '/lite/', {'q': q, 'kl': 'de-de'}), parseDuckDuckGoLite),
       ('Bing', Uri.https('www.bing.com', '/search', {'q': q, 'setlang': 'de', 'cc': 'AT'}), parseBing),
       ('Mojeek', Uri.https('www.mojeek.com', '/search', {'q': q}), parseMojeek),
+      // Ausweich-Suchen, falls die obigen sperren (häufig von Handy-Netzen und Rechenzentren aus)
+      ('Yahoo', Uri.https('search.yahoo.com', '/search', {'p': q, 'ei': 'UTF-8'}), (String h) => parseGeneric(h, 'yahoo.com')),
+      ('Brave', Uri.https('search.brave.com', '/search', {'q': q, 'source': 'web'}), (String h) => parseGeneric(h, 'brave.com')),
     ]) {
       try {
         final html = await fetcher(engine.$2);
@@ -217,8 +225,43 @@ class WebSearchTool extends AgentTool {
           href = utf8.decode(base64.decode(b64));
         } catch (_) {}
       }
+      if (!href.startsWith('http')) continue; // Video-/Bilder-Blöcke von Bing
       final sn = RegExp(r'<p[^>]*>(.*?)</p>', dotAll: true).firstMatch(b);
       hits.add(SearchHit(htmlToText(a.group(2)!), href, sn == null ? '' : htmlToText(sn.group(1)!)));
+    }
+    return hits;
+  }
+
+  /// Allgemeiner Ergebnis-Leser: Links nach außen mit aussagekräftigem Text, Weiterleitungen
+  /// (Yahoo „RU=…“, „url=…“) aufgelöst, Text danach als Kurztext.
+  static List<SearchHit> parseGeneric(String html, String ownHost) {
+    final clean = html
+        .replaceAll(RegExp(r'<script\b.*?</script>', dotAll: true, caseSensitive: false), '')
+        .replaceAll(RegExp(r'<style\b.*?</style>', dotAll: true, caseSensitive: false), '');
+    final hits = <SearchHit>[];
+    final seen = <String>{};
+    final links = RegExp(r'<a\b[^>]*href="([^"]+)"[^>]*>(.*?)</a>', dotAll: true, caseSensitive: false).allMatches(clean).toList();
+    for (var i = 0; i < links.length && hits.length < 15; i++) {
+      final m = links[i];
+      var href = htmlDecode(m.group(1)!);
+      final ru = RegExp(r'/RU=([^/]+)/').firstMatch(href);
+      if (ru != null) href = Uri.decodeComponent(ru.group(1)!);
+      final u0 = RegExp(r'[?&](?:url|u|q)=(https?[^&]+)').firstMatch(href);
+      if (!href.startsWith('http') && u0 != null) href = Uri.decodeComponent(u0.group(1)!);
+      final uri = Uri.tryParse(href);
+      if (uri == null || !uri.scheme.startsWith('http') || uri.host.isEmpty) continue;
+      final host = uri.host;
+      if (host.endsWith(ownHost) || host.contains('bing.com') || host.contains('yahoo') || host.contains('brave.com') ||
+          host.contains('microsoft.com') || host.contains('google.')) {
+        continue;
+      }
+      final title = htmlToText(m.group(2)!).trim();
+      if (title.length < 15 || title.startsWith('http') || !seen.add('${uri.host}${uri.path}')) continue;
+      // Kurztext: Text bis zum nächsten Link
+      final end = i + 1 < links.length ? links[i + 1].start : (m.end + 600).clamp(0, clean.length);
+      var snip = htmlToText(clean.substring(m.end, end.clamp(m.end, (m.end + 600).clamp(0, clean.length)))).trim();
+      if (snip.length > 240) snip = '${snip.substring(0, 237)}…';
+      hits.add(SearchHit(title.length > 140 ? '${title.substring(0, 137)}…' : title, href, snip));
     }
     return hits;
   }
@@ -490,10 +533,14 @@ List<PageItem> extractFeedItems(String xml, Uri base) {
         _imgSrc(htmlDecode(desc)) ??
         _imgSrc(tag(b, 'content:encoded'));
     final summary = htmlToText(htmlDecode(desc));
+    // Google News liefert keine Bilder – dann wenigstens das Logo der Quelle (<source url="…">)
+    final src = RegExp(r'<source\b[^>]*url=["\x27]([^"\x27]+)', caseSensitive: false).firstMatch(b)?.group(1);
+    final srcHost = src == null ? '' : (Uri.tryParse(src)?.host ?? '');
+    final image = img ?? (srcHost.isEmpty ? null : 'https://www.google.com/s2/favicons?domain=$srcHost&sz=256');
     out.add(PageItem(
       htmlToText(htmlDecode(tag(b, 'title'))),
       _abs(base, link),
-      _abs(base, img),
+      _abs(base, image),
       summary: summary.length > 200 ? '${summary.substring(0, 197)}…' : summary,
       date: tag(b, 'pubDate').isNotEmpty ? tag(b, 'pubDate') : tag(b, 'updated'),
     ));

@@ -1559,6 +1559,37 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
+  // --------------------------------------------------------------- Kurs-Schnellantwort
+
+  Future<bool> _quickQuote(Conversation conv, String input, void Function(String, bool)? onAnswer) async {
+    final name = parseQuoteAsk(input);
+    if (name == null) return false;
+    final en = isEnglish;
+    if (!await _requestNetwork(conv, 'Börsenkurs von „$name“ abrufen (Yahoo Finance)')) return false;
+    final sw = Stopwatch()..start();
+    try {
+      final q = await fetchQuote(httpGetText, name).timeout(const Duration(seconds: 12));
+      final text = q != null
+          ? speakQuote(q, english: en)
+          : en
+              ? 'I can\'t find a stock quote for “$name” – the company apparently isn\'t listed on a stock exchange.'
+              : 'Zu „$name“ finde ich keinen Börsenkurs – das Unternehmen ist offenbar nicht an der Börse notiert.';
+      conv.entries
+        ..add(ChatEntry(role: 'user', text: input.trim()))
+        ..add(ChatEntry(role: 'assistant', text: text));
+      conv.updated = DateTime.now();
+      await storage.saveConversation(conv);
+      notifyListeners();
+      onAnswer?.call(text, true);
+      appLog('Kurs', 'Schnellantwort in ${sw.elapsedMilliseconds} ms: $text');
+      return true;
+    } catch (e) {
+      // Dienst nicht erreichbar → normaler Weg (Websuche)
+      appLog('Kurs', 'Yahoo Finance nicht erreichbar ($e) – weiter mit Websuche', error: true);
+      return false;
+    }
+  }
+
   // --------------------------------------------------------------- Wetter-Schnellantwort
 
   /// Chat wartet auf den Ort für eine Wetterfrage (Frage ohne Ort und ohne Heimatort).
@@ -5227,6 +5258,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     }
     // Einfache Wetterfrage: direkt Open-Meteo, fertiger Satz – kein Sprachmodell, ~1 s statt Minuten
     if (skill == null && !headless && withDocs == null && attachments.isEmpty && await _quickWeather(conv, input, onAnswer)) return;
+    // Börsenkurs: direkt Yahoo Finance, fertiger Satz – kein Sprachmodell, keine Websuche
+    if (skill == null && !headless && withDocs == null && attachments.isEmpty && await _quickQuote(conv, input, onAnswer)) return;
     notifier.doneFor(conv.id); // offene Aktionen dieses Chats gelten als erledigt, sobald du weitermachst
     // Begleit-Modus: Webseite gemeinsam erledigen (URL + „mach mit mir …“ oder laufende Begleitung)
     final guideNow = !voice && !headless && onAnswer == null && (wantsGuide(input) || (Guide.of(conv)?.active ?? false));
@@ -5559,9 +5592,15 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         final what = tool.name == 'browser'
             ? 'Die Seite wurde im eingebauten Browser geöffnet; das ist ihr Inhalt (der Nutzer sieht die Einträge als Karten)'
             : 'Ergebnis (${tool.title})';
-        turnInput = '$what:\n${cut < 0 ? out : out.substring(0, cut)}\n\n$turnInput\n'
-            'Antworte direkt mit diesen Daten. Behaupte nicht, du könntest die Seite nicht abrufen.';
-        runner = _makeRunner(eng, _systemText(tools: const []), tools: const []);
+        turnInput = '$turnInput\n\n---\n$what:\n${cut < 0 ? out : out.substring(0, cut)}';
+        // Anweisung in den Systemtext – im Nutzer-Text plappern kleine Modelle sie sonst nach
+        runner = _makeRunner(
+            eng,
+            '${_systemText(tools: const [])}\n\nUnter der Frage des Nutzers stehen nach „---“ frisch abgerufene Daten '
+            '(Internet bzw. Werkzeug). Beantworte die Frage nur damit, konkret und mit Zahlen, wenn sie darin stehen. '
+            'Stehen die gesuchten Werte nicht darin, sag das ehrlich in einem Satz und nenne die beste Quelle. '
+            'Wiederhole diese Anleitung nicht.',
+            tools: const []);
         _runner = runner;
       } catch (e) {
         // Klappt der Schnellweg nicht, macht der Agent normal weiter

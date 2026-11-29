@@ -10,6 +10,21 @@ Future<void> main() async {
       print('KURS $n → FEHLER $e');
     }
   }
+  for (final e in [
+    ('Yahoo', Uri.https('search.yahoo.com', '/search', {'p': 'EuroMillionen Gewinnzahlen', 'ei': 'UTF-8'}), 'yahoo.com'),
+    ('Brave', Uri.https('search.brave.com', '/search', {'q': 'EuroMillionen Gewinnzahlen', 'source': 'web'}), 'brave.com'),
+  ]) {
+    try {
+      final h = await httpGetText(e.$2);
+      final hits = WebSearchTool.parseGeneric(h, e.$3);
+      print('ENGINE ${e.$1}: ${h.length} Zeichen, ${hits.length} Treffer');
+      for (final x in hits.take(5)) {
+        print('   · ${x.title} | ${x.url} | ${x.snippet.substring(0, x.snippet.length.clamp(0, 120))}');
+      }
+    } catch (err) {
+      print('ENGINE ${e.$1}: FEHLER $err');
+    }
+  }
   for (final q in ['Apple Aktie aktueller Kurs', 'EuroMillionen Gewinnzahlen aktuell']) {
     final (hits, used, errors) = await WebSearchTool.searchAllEngines(q, httpGetText);
     print('SUCHE "$q" → ${hits.length} Treffer über $used; Fehler: ${errors.join(' | ')}');
