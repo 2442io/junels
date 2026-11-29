@@ -91,6 +91,29 @@ const modelCatalog = <CatalogEntry>[
     vision: true,
   ),
   CatalogEntry(
+    id: 'gemma-4-e2b',
+    kind: ModelKind.llm,
+    name: 'Gemma 4 E2B',
+    description: 'Googles Modell fürs Handy: schnell auf dem Prozessor, gutes Deutsch, nutzt Werkzeuge zuverlässig. Standard am Handy.',
+    url: 'https://huggingface.co/lmstudio-community/gemma-4-E2B-it-GGUF/resolve/main/gemma-4-E2B-it-Q4_K_M.gguf',
+    fileName: 'gemma-4-E2B-it-Q4_K_M.gguf',
+    sizeBytes: 3430 * _mb,
+    minClass: DeviceClass.m,
+    vision: true,
+  ),
+  CatalogEntry(
+    id: 'gemma-4-e4b',
+    kind: ModelKind.llm,
+    name: 'Gemma 4 E4B',
+    description: 'Größeres Handy-Modell von Google, sehr natürliche Sprache – Standard auf Handys mit viel Arbeitsspeicher.',
+    url: 'https://huggingface.co/lmstudio-community/gemma-4-E4B-it-GGUF/resolve/main/gemma-4-E4B-it-Q4_K_M.gguf',
+    fileName: 'gemma-4-E4B-it-Q4_K_M.gguf',
+    sizeBytes: 5340 * _mb,
+    minClass: DeviceClass.l,
+    vision: true,
+  ),
+
+  CatalogEntry(
     id: 'qwen3.5-9b',
     kind: ModelKind.llm,
     name: 'Qwen 3.5 9B',
@@ -256,6 +279,14 @@ List<Recommendation> recommendFor(ModelKind kind, DeviceProfile device,
     final pref = device.isMobile ? 'canary-de' : 'parakeet-v3';
     best = entries.where((e) => e.id == pref && runs(e)).firstOrNull ??
         entries.where((e) => e.id == 'canary-de' && runs(e)).firstOrNull;
+  }
+  // Sprachmodell am Handy: Gemma 4 E-Modelle sind für Handy-Prozessoren gebaut und dort deutlich
+  // schneller und zuverlässiger mit Werkzeugen als gleich große Qwen-Modelle
+  if (kind == ModelKind.llm && device.isMobile) {
+    for (final id in [if (device.deviceClass.index >= DeviceClass.l.index) 'gemma-4-e4b', 'gemma-4-e2b']) {
+      best = entries.where((e) => e.id == id && runs(e)).firstOrNull;
+      if (best != null) break;
+    }
   }
   // Stimme: Desktop Pocket TTS (natürlich, schneller als Echtzeit); Handy Piper – rechnet neben dem
   // Sprachmodell flüssig (Pocket bremst dort die Antwort, weil beide denselben Prozessor teilen)

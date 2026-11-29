@@ -520,6 +520,13 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
         expect(modelCatalog.any((e) => e.id == id), isFalse, reason: '$id ist ausgemustert');
       }
     });
+    test('Nachschlagefragen gehen direkt in die Websuche', () {
+      expect(AppController.isLookupQuestion('Was kostet die Apple Aktie aktuell?'), isTrue);
+      expect(AppController.isLookupQuestion('wie sind die aktuelle Lotto zahlen für euromillionen?'), isTrue);
+      expect(AppController.isLookupQuestion('Wer hat gestern das Spiel gewonnen?'), isTrue);
+      expect(AppController.isLookupQuestion('Schreib eine Mail an Anna über den Preis'), isFalse);
+      expect(AppController.isLookupQuestion('Erklär mir, wie Photosynthese funktioniert'), isFalse);
+    });
     test('Sprechernamen lesbar', () {
       expect(AppController.pocketVoiceLabel('juergen'), 'Jürgen');
       expect(AppController.pocketVoiceLabel('peter_yearsley'), 'Peter Yearsley');

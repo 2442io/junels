@@ -14,6 +14,10 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.84.0', [
+    'Gemma 4 E2B und E4B sind zurück im Katalog und am Handy die Empfehlung – für Handy-Prozessoren gebaut und dort schneller und zuverlässiger mit Werkzeugen als Qwen',
+    'Kurze Fragen nach aktuellen Werten („Was kostet die Apple-Aktie?“, Lottozahlen, Ergebnisse) suchen sofort im Web; das Modell schreibt nur noch die Antwort aus den Fundstellen – ohne minutenlangen Planungsschritt',
+  ]),
   ('1.83.2', [
     'Websuche liest die zwei besten Treffer gleich mit und gibt dem Agenten die passenden Stellen (z. B. die Gewinnzahlen) – keine extra Runde mehr pro Seite',
     'Schleifenbremse: höchstens 2 Suchen pro Antwort, dieselbe Suche wird nicht wiederholt – danach antwortet der Agent mit dem, was er gefunden hat',

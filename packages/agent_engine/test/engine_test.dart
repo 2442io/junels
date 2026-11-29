@@ -1300,7 +1300,7 @@ Future<void> main() async {
     check(best(ModelKind.tts, m) == 'pocket-de', 'Stimme → Pocket TTS (Standard)');
     check(best(ModelKind.tts, s) == 'piper-de-thorsten', 'schwaches Gerät → Piper Thorsten');
     check(best(ModelKind.tts, phone12) == 'piper-de-thorsten', 'Handy → Piper (rechnet neben dem Sprachmodell flüssig)');
-    check(modelCatalog.where((e) => e.kind == ModelKind.llm).length <= 5, 'schlanker Katalog: höchstens 5 Sprachmodelle');
+    check(modelCatalog.where((e) => e.kind == ModelKind.llm).length <= 6, 'schlanker Katalog: höchstens 6 Sprachmodelle');
     final noSpace = recommendFor(ModelKind.llm, l, freeDiskBytes: 1 * gb);
     check(noSpace.firstWhere((r) => r.entry.id == 'qwen3.5-9b').suitability == Suitability.noSpace,
         'zu wenig Speicher erkannt');
@@ -1316,7 +1316,7 @@ Future<void> main() async {
     check(pr.first.suitability == Suitability.recommended &&
             DeviceProfile.estimateRuntimeBytes(pr.first.entry.sizeBytes) <= phone.memoryBudget((3.6 * gb).round()),
         'Handy: Empfehlung passt in den Speicher (${pr.first.entry.id})');
-    check(pr.first.entry.id == 'qwen3.5-4b', 'Handy: Empfehlung fällt auf die M-Empfehlung zurück');
+    check(pr.first.entry.id == 'gemma-4-e2b', 'Handy: Gemma 4 E2B empfohlen (für Handy-Prozessoren gebaut)');
     check(modelCatalog.map((e) => e.id).toSet().length == modelCatalog.length, 'IDs eindeutig');
     check(modelCatalog.every((e) => e.url.startsWith('https://') && e.url.endsWith(e.fileName)),
         'URLs enden auf Dateiname');

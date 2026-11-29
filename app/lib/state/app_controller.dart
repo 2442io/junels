@@ -838,7 +838,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   /// Aus dem Katalog genommene Modelle (überholt oder doppelt) – werden beim Start entfernt,
   /// sofern sie nicht gerade benutzt werden.
   static const retiredModelIds = {
-    'qwen2.5-1.5b', 'gemma-4-e2b', 'gemma-4-e4b', 'gemma-4-12b', // Sprachmodelle: Qwen 3.5 deckt das ab
+    'qwen2.5-1.5b', 'gemma-4-12b', // Sprachmodelle: Qwen 3.5 / Gemma 4 E2B/E4B decken das ab
     'whisper-base', 'whisper-small', 'whisper-turbo', // Spracherkennung: Canary/Parakeet sind schneller
     'kokoro-de-martin', 'kokoro-de-victoria', 'piper-de-thorsten-high', 'piper-de-eva', 'piper-de-ramona',
     'piper-de-karlsson', 'piper-de-pavoque', 'piper-de-kerstin', // Stimmen: Pocket (Mac) bzw. Piper Thorsten (Handy)
@@ -3278,7 +3278,27 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     if (useNews) {
       return (news!, {'topic': _newsTopicOf(input, gate), 'source': _newsSourceOf(input) == 'auto' ? _newsSourceOf(gate) : _newsSourceOf(input), 'count': 6});
     }
+    // Kurze Frage nach einem aktuellen Wert (Kurs, Preis, Ergebnis, Lottozahlen) → sofort suchen;
+    // das Modell schreibt nur noch die Antwort aus den Auszügen (kein langer Planungsschritt)
+    final search = find('web_search');
+    if (search != null && isLookupQuestion(input)) {
+      return (search, {'query': input.trim().replaceAll(RegExp(r'[?!.]+$'), '')});
+    }
     return null;
+  }
+
+  static final _lookupNoun = RegExp(
+      r'\b(kurs\w*|aktie\w*|börse\w*|preis\w*|kostet|spielstand|zahlen|gewinnzahlen|ergebnis\w*|gewonnen|'
+      r'gewinner|tabelle|lotto|euromillion\w*|wechselkurs|bitcoin|benzinpreis|öffnungszeit\w*|'
+      r'price|stock|score|result\w*|won|winner|exchange rate)\b',
+      caseSensitive: false);
+  static final _questionForm =
+      RegExp(r'^(was|wie|wer|wo|wann|welche\w*|gibt es|hat|ist|sind|what|how|who|where|when|which|is|are|did)\b|\?\s*$', caseSensitive: false);
+
+  /// Kurze Frage nach einem aktuellen Wert, die eine Websuche direkt beantwortet.
+  static bool isLookupQuestion(String input) {
+    final t = input.trim();
+    return t.length <= 120 && _lookupNoun.hasMatch(t) && _questionForm.hasMatch(t) && !_otherIntent.hasMatch(t);
   }
 
   static const _siteWord = r'([a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:de|at|com|ch|net|org|eu|io|fyi|li|info|app|dev|ai|co|shop)|amazon|ebay|willhaben|geizhals|idealo|'
@@ -5520,7 +5540,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         else
           d,
     ];
-    // Schnellweg: reine Wetter- oder Nachrichtenfrage → Werkzeug sofort, das Modell schreibt nur noch die Antwort
+    // Schnellweg: reine Wetter-, Nachrichten- oder Nachschlagefrage → Werkzeug sofort, das Modell schreibt nur noch die Antwort
     final direct = calc == null && docs.isEmpty && !runner.isStopped ? directTool(input.trim(), gateText, runTools) : null;
     if (direct != null) {
       final (tool, args) = direct;
