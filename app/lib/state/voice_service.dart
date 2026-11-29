@@ -336,6 +336,23 @@ class SpeechOutput {
     await done;
   }
 
+  /// Einen bestimmten Satz nicht (weiter) sprechen – z. B. die Internet-Frage, wenn schon per Knopf beantwortet.
+  void drop(String text) {
+    _queue.removeWhere((q) => q.text == text);
+    if (_current == text) {
+      final p = _playDone;
+      if (p != null && !p.isCompleted) p.complete();
+      try {
+        _player.stop();
+      } catch (_) {}
+      try {
+        _system?.stop();
+      } catch (_) {}
+    }
+  }
+
+  String? _current;
+
   void stop() {
     _generation++;
     // schon erzeugte bzw. noch entstehende Sätze wegräumen
@@ -379,6 +396,7 @@ class SpeechOutput {
         continue;
       }
       final item = _queue.removeAt(0);
+      _current = item.text;
       final clipF = item.clip ??= _synth(item.text, part: item.part);
       // nächste Sätze schon erzeugen, während dieser spielt
       _prefetch();

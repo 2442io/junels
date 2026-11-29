@@ -1224,6 +1224,14 @@ Future<void> main() async {
     check(parseWeatherAsk('Schreib eine Mail über das Wetter') == null, 'mehr als Wetter → Modell');
     check(parseWeatherAsk('Wie geht es dir?') == null, 'keine Wetterfrage');
     check(placeReply('Wien Österreich.') == 'Wien Österreich' && placeReply('Wie geht es dir?') == null, 'Ortsangabe erkannt');
+    final asked = <String>[];
+    Future<String> fakeGeo(Uri u) async {
+      final q = u.queryParameters['name']!;
+      asked.add(q);
+      return q == 'Wien' ? '{"results":[{"name":"Wien","latitude":48.2,"longitude":16.37}]}' : '{}';
+    }
+    final pl = await geocodePlace(fakeGeo, 'Wien Österreich.');
+    check(pl?['name'] == 'Wien', '„Wien Österreich“ → Wien (Varianten: $asked)');
     final w = {
       'current': {'temperature_2m': 7.4, 'weather_code': 2},
       'daily': {

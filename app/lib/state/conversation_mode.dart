@@ -397,7 +397,8 @@ class ConversationMode {
     final c = _consent = Completer<NetworkChoice>();
     askTitle.value = 'Internet erlauben? Sag „Ja“ oder „Nein“.';
     consentPrompt.value = purpose;
-    const msg = 'Dafür brauche ich das Internet. Darf ich? Sag ja oder nein.';
+    final msg = isEnglish ? 'I need the internet for that. May I? Say yes or no.' : 'Dafür brauche ich das Internet. Darf ich? Sag ja oder nein.';
+    _consentMsg = msg;
     // ungefähre Sprechdauer: so lange gilt Gehörtes als Echo der eigenen Frage
     _consentSpokenUntil = DateTime.now().add(Duration(milliseconds: 600 + msg.length * 75));
     app.voice.output.add(msg);
@@ -412,7 +413,9 @@ class ConversationMode {
     return r;
   }
 
-  /// Antwort per Knopf (oder Stimme).
+  String? _consentMsg;
+
+  /// Antwort per Knopf (oder Stimme) – sofort weiter: Frage nicht zu Ende vorlesen, Anzeige auf „denkt nach“.
   void answerConsent(NetworkChoice choice) {
     final y = _yesNo;
     if (y != null && !y.isCompleted) {
@@ -420,7 +423,14 @@ class ConversationMode {
       return;
     }
     final c = _consent;
-    if (c != null && !c.isCompleted) c.complete(choice);
+    if (c != null && !c.isCompleted) {
+      voiceLog('Internet-Frage beantwortet: $choice');
+      c.complete(choice);
+      consentPrompt.value = null;
+      final m = _consentMsg;
+      if (m != null) app.voice.output.drop(m);
+      if (active && choice != NetworkChoice.deny) state.value = ConvState.thinking;
+    }
   }
 
   Future<void> _consentFromSpeech(Float32List pcm) async {

@@ -14,6 +14,10 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.83.1', [
+    'Wetter: Ortsangaben wie „Wien Österreich“ oder „Graz, Steiermark“ werden jetzt gefunden (vorher „Ort nicht gefunden“ → Agent behauptete, keinen Zugriff zu haben)',
+    'Internet-Frage im Gespräch: Nach „Ja“ (Knopf oder Stimme) hört die Frage sofort auf, und die Anzeige springt gleich auf „Denke nach …“',
+  ]),
   ('1.83.0', [
     'Wetter in ca. 1 Sekunde: Wetterfragen („Wie wird das Wetter morgen?“, „Regnet es in Graz?“) beantwortet Junels direkt mit Open-Meteo – ohne Umweg über das Sprachmodell',
     'Ohne Ort fragt Junels einmal „Für welchen Ort?“ und merkt sich die Antwort als Heimatort',

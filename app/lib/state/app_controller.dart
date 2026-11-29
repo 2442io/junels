@@ -1601,17 +1601,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       return true;
     }
     try {
-      Map<String, dynamic>? place;
-      // „Wien Österreich“ findet Open-Meteo nicht immer – dann nur den ersten Teil
-      for (final q in {loc, loc.split(RegExp(r'[\s,]+')).first}) {
-        final geo = jsonDecode(await httpGetText(Uri.https('geocoding-api.open-meteo.com', '/v1/search',
-            {'name': q, 'count': '1', 'language': en ? 'en' : 'de', 'format': 'json'}))) as Map<String, dynamic>;
-        final r = (geo['results'] as List?)?.cast<Map<String, dynamic>>();
-        if (r != null && r.isNotEmpty) {
-          place = r.first;
-          break;
-        }
-      }
+      final place = await geocodePlace(httpGetText, loc, lang: en ? 'en' : 'de');
       if (place == null) {
         _weatherNeedsPlace[conv.id] = ask;
         await reply(en ? 'I couldn\'t find “$loc”. Which place do you mean?' : 'Den Ort „$loc“ finde ich nicht. Welchen Ort meinst du?');

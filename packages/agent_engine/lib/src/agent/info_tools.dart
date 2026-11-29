@@ -4,6 +4,7 @@
 import 'dart:convert';
 
 import 'network_tools.dart';
+import 'quick_weather.dart';
 import 'tool.dart';
 
 // ------------------------------------------------------------------ Wetter
@@ -57,11 +58,8 @@ class WeatherTool extends AgentTool {
     // Immer mindestens eine Woche – „Wetter am Dienstag“ soll ohne zweiten Aufruf gehen
     final days = (int.tryParse('${args['days'] ?? 7}') ?? 7).clamp(7, 14);
     await ctx.ensureNetwork('Wetter für „$loc“ abrufen (Open-Meteo)');
-    final geo = jsonDecode(await fetcher(Uri.https('geocoding-api.open-meteo.com', '/v1/search',
-        {'name': loc, 'count': '1', 'language': 'de', 'format': 'json'}))) as Map<String, dynamic>;
-    final r = (geo['results'] as List?)?.cast<Map<String, dynamic>>();
-    if (r == null || r.isEmpty) return 'Ort „$loc“ nicht gefunden.';
-    final place = r.first;
+    final place = await geocodePlace(fetcher, loc);
+    if (place == null) return 'Ort „$loc“ nicht gefunden – frag nach einem anderen Ortsnamen (das Internet funktioniert).';
     final w = jsonDecode(await fetcher(Uri.https('api.open-meteo.com', '/v1/forecast', {
       'latitude': '${place['latitude']}',
       'longitude': '${place['longitude']}',

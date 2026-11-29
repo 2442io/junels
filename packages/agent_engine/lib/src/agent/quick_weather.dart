@@ -2,6 +2,8 @@
 // Satz bauen – ohne Sprachmodell. Eine einfache Wetterfrage braucht so ~1 s statt einer
 // Werkzeug-Runde mit dem Modell.
 
+import 'dart:convert';
+
 import 'info_tools.dart';
 
 class WeatherAsk {
@@ -160,4 +162,24 @@ String _toEnglish(String de) {
     'schweres Gewitter mit Hagel': 'severe thunderstorms with hail',
   };
   return m[de] ?? de;
+}
+
+/// Ort bei Open-Meteo suchen. Die Suche kennt nur Ortsnamen – „Wien Österreich“ oder
+/// „Graz, Steiermark“ findet sie nicht, darum nacheinander kürzere Varianten probieren.
+Future<Map<String, dynamic>?> geocodePlace(Future<String> Function(Uri) fetch, String loc, {String lang = 'de'}) async {
+  final clean = loc.trim().replaceAll(RegExp(r'[.!?]+$'), '');
+  final variants = <String>{
+    clean,
+    clean.split(',').first.trim(),
+    clean.replaceAll(RegExp(r'\b(österreich|oesterreich|deutschland|schweiz|austria|germany|switzerland|italien|italy)\b',
+            caseSensitive: false), '').replaceAll(RegExp(r'[\s,]+$'), '').trim(),
+    clean.split(RegExp(r'[\s,]+')).first,
+  }..removeWhere((v) => v.length < 2);
+  for (final q in variants) {
+    final geo = jsonDecode(await fetch(Uri.https('geocoding-api.open-meteo.com', '/v1/search',
+        {'name': q, 'count': '1', 'language': lang, 'format': 'json'}))) as Map<String, dynamic>;
+    final r = (geo['results'] as List?)?.cast<Map<String, dynamic>>();
+    if (r != null && r.isNotEmpty) return r.first;
+  }
+  return null;
 }
