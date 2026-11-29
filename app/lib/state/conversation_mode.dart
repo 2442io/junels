@@ -390,6 +390,7 @@ class ConversationMode {
     return r;
   }
   Completer<NetworkChoice>? _consent;
+  bool _consentReasked = false;
   DateTime _consentSpokenUntil = DateTime.fromMillisecondsSinceEpoch(0);
 
   Future<NetworkChoice> _askConsentByVoice(String purpose) async {
@@ -401,7 +402,8 @@ class ConversationMode {
     _consentSpokenUntil = DateTime.now().add(Duration(milliseconds: 600 + msg.length * 75));
     app.voice.output.add(msg);
     voiceLog('Frage nach Internet: $purpose');
-    final r = await c.future.timeout(const Duration(seconds: 45), onTimeout: () {
+    _consentReasked = false;
+    final r = await c.future.timeout(const Duration(seconds: 20), onTimeout: () {
       voiceLog('Keine Antwort auf die Internet-Frage – abgelehnt');
       return NetworkChoice.deny;
     });
@@ -429,13 +431,20 @@ class ConversationMode {
       final text = (await stt.transcribe(padded, language: _language, threads: app.device.threads)).text.trim().toLowerCase();
       // eigenes Echo („Darf ich? Sag ja oder nein“) nicht als Antwort werten
       if (text.isEmpty || text.contains('darf ich') || text.contains('soll ich') || (text.contains(' ja') && text.contains('nein'))) return;
-      final no = RegExp(r'\b(nein|nee|ne|nicht|lieber nicht|lass|stopp?|abbrechen|kein)\b').hasMatch(text);
-      final yes = RegExp(r'\b(ja|jo|jep|jawohl|klar|gern|gerne|okay|ok|erlaub\w*|mach|darfst|passt|sicher|bitte)\b').hasMatch(text);
+      final no = RegExp(r'\b(nein|nee|ne|nicht|lieber nicht|lass|stopp?|abbrechen|kein|no|nope)\b').hasMatch(text);
+      final yes = RegExp(r'\b(ja|jo|jep|jawohl|klar|gern|gerne|okay|ok|erlaub\w*|mach|darfst|passt|sicher|bitte|jetzt|immer|los|geht|yes|yeah|yep|sure|go)\b')
+          .hasMatch(text);
       voiceLog('Antwort auf Internet-Frage: "$text"');
       if (no) {
         answerConsent(NetworkChoice.deny);
       } else if (yes) {
         answerConsent(NetworkChoice.chat);
+      } else if (!_consentReasked && (_consent != null || _yesNo != null)) {
+        // nicht verstanden: einmal kurz nachfragen statt stumm zu warten
+        _consentReasked = true;
+        const again = 'Ja oder nein?';
+        _consentSpokenUntil = DateTime.now().add(Duration(milliseconds: 600 + again.length * 75));
+        app.voice.output.add(isEnglish ? 'Yes or no?' : again);
       }
     } catch (e) {
       voiceLog('Internet-Frage: Erkennung fehlgeschlagen: $e');
@@ -713,6 +722,7 @@ class ConversationMode {
         await Future<void>.delayed(const Duration(milliseconds: 100));
       }
     }
+    app.applyPendingVoiceSwitch();
     final out = app.voice.output
       ..voiceDir = app.ttsVoicePath
       ..systemVoice = app.settings.systemVoice

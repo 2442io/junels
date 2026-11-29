@@ -1,0 +1,163 @@
+// Schnellantwort fürs Wetter: Frage erkennen, Open-Meteo direkt abfragen und einen fertigen
+// Satz bauen – ohne Sprachmodell. Eine einfache Wetterfrage braucht so ~1 s statt einer
+// Werkzeug-Runde mit dem Modell.
+
+import 'info_tools.dart';
+
+class WeatherAsk {
+  const WeatherAsk({this.location, this.day});
+
+  /// Ort aus der Frage (null = Heimatort).
+  final String? location;
+
+  /// Tage ab heute (0 = heute, 1 = morgen …); null = jetzt/allgemein.
+  final int? day;
+
+  WeatherAsk withLocation(String l) => WeatherAsk(location: l, day: day);
+}
+
+final _weatherWord = RegExp(
+    r'\b(wetter\w*|regne[nt]\w*|regen\w*|schnei\w*|schnee|gewitter|temperatur\w*|wie (warm|kalt|heiß)|sonnig|'
+    r'schirm|weather|rain\w*|snow\w*|forecast|temperature|how (warm|cold|hot))\b',
+    caseSensitive: false);
+
+// Mehr als nur das Wetter gewünscht → normaler Weg über das Modell
+final _moreThanWeather = RegExp(
+    r'\b(mail|e-mail|schreib|schick|send|whatsapp|kalender|termin|erinner|vergleich\w*|tabelle|liste|plan|'
+    r'warum|wieso|erklär|klima|statistik|durchschnitt|letzte[nr]? (woche|monat|jahr)|gestern|'
+    r'compare|explain|why|email|write)\b',
+    caseSensitive: false);
+
+const _deWeekdays = ['montag', 'dienstag', 'mittwoch', 'donnerstag', 'freitag', 'samstag', 'sonntag'];
+const _enWeekdays = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+
+const _notPlaces = {
+  'morgen', 'heute', 'übermorgen', 'uebermorgen', 'der', 'die', 'das', 'den', 'dem', 'diesem', 'dieser', 'nächster',
+  'nächste', 'naechste', 'woche', 'wochenende', 'tomorrow', 'today', 'the', 'this', 'next', 'week', 'weekend',
+  'ordnung', 'zukunft', 'mich', 'uns', 'dich', 'mein', 'meine', 'meinem', 'meiner', 'my', 'me', 'us',
+  ..._deWeekdays, ..._enWeekdays,
+};
+
+/// Erkennt eine einfache Wetterfrage („Wie wird das Wetter morgen?“, „Regnet es in Graz?“).
+/// null = keine (reine) Wetterfrage.
+WeatherAsk? parseWeatherAsk(String text, {DateTime? now}) {
+  final t = text.trim();
+  if (t.isEmpty || t.length > 140 || !_weatherWord.hasMatch(t) || _moreThanWeather.hasMatch(t)) return null;
+  if (t.startsWith('/')) return null;
+  return WeatherAsk(location: weatherPlaceIn(t), day: weatherDayIn(t, now: now));
+}
+
+/// Tag aus der Frage: heute 0, morgen 1, übermorgen 2, Wochentag → nächster solcher Tag.
+int? weatherDayIn(String text, {DateTime? now}) {
+  final t = text.toLowerCase();
+  final today = (now ?? DateTime.now()).weekday; // 1 = Montag
+  if (RegExp(r'übermorgen|uebermorgen|day after tomorrow').hasMatch(t)) return 2;
+  if (RegExp(r'\b(morgen|tomorrow)\b').hasMatch(t) && !RegExp(r'\b(heute|today)\b').hasMatch(t)) return 1;
+  if (RegExp(r'\b(heute|today|tonight|heute abend)\b').hasMatch(t)) return 0;
+  if (RegExp(r'wochenende|weekend').hasMatch(t)) return today >= 6 ? 0 : 6 - today;
+  for (var i = 0; i < 7; i++) {
+    if (RegExp('\\b(${_deWeekdays[i]}|${_enWeekdays[i]})\\b').hasMatch(t)) return (i + 1 - today) % 7;
+  }
+  return null;
+}
+
+/// Ort aus der Frage („in Graz“, „für Wien Österreich“, „bei Salzburg“), null = keiner genannt.
+String? weatherPlaceIn(String text) {
+  final m = RegExp(
+          r"\b(?:in|im|für|fuer|bei|nach|um|at|for|near)\s+((?:[A-ZÄÖÜ][\wäöüßÄÖÜ'’.-]*)(?:[\s-]+(?:am|an der|im|bei|ob der|[A-ZÄÖÜ][\wäöüßÄÖÜ'’.-]*)){0,3})")
+      .allMatches(text);
+  for (final x in m) {
+    var p = x.group(1)!.trim().replaceAll(RegExp(r'[.,!?]+$'), '');
+    final words = p.split(RegExp(r'\s+'));
+    // Zeitwörter am Ende abschneiden („in Graz morgen“)
+    while (words.isNotEmpty &&
+        (_notPlaces.contains(words.last.toLowerCase()) || const {'am', 'an', 'im', 'bei', 'ob'}.contains(words.last.toLowerCase()))) {
+      words.removeLast();
+    }
+    if (words.isEmpty || _notPlaces.contains(words.first.toLowerCase())) continue;
+    p = words.join(' ');
+    if (p.length >= 2) return p;
+  }
+  return null;
+}
+
+/// Antwort auf eine reine Ortsangabe („Wien“, „Wien, Österreich“) – kurz und ohne Fragewort.
+String? placeReply(String text) {
+  final t = text.trim().replaceAll(RegExp(r'[.!?]+$'), '');
+  if (t.isEmpty || t.length > 50) return null;
+  final words = t.split(RegExp(r'[\s,]+')).where((w) => w.isNotEmpty).toList();
+  if (words.length > 4) return null;
+  if (RegExp(r'\b(wie|was|wann|warum|wer|nein|ja|danke|stopp|how|what|why|no|yes)\b', caseSensitive: false).hasMatch(t)) {
+    return null;
+  }
+  // „in Wien“ / „ich bin in Wien“
+  final inPlace = weatherPlaceIn(t);
+  if (inPlace != null) return inPlace;
+  if (words.length > 3) return null;
+  return words.map((w) => w.isEmpty ? w : w[0].toUpperCase() + w.substring(1)).join(' ');
+}
+
+String _n(Object? v) => v == null ? '–' : (v as num).round().toString();
+
+/// Fertiger Satz zum Vorlesen (und Anzeigen) aus den Open-Meteo-Daten.
+String speakWeather(Map<String, dynamic> place, Map<String, dynamic> w, int? day, {bool english = false, DateTime? now}) {
+  final name = place['name'] ?? '';
+  final d = w['daily'] as Map<String, dynamic>?;
+  final c = w['current'] as Map<String, dynamic>?;
+  String text(int? code) {
+    final de = weatherText(code);
+    return english ? _toEnglish(de) : de;
+  }
+
+  String dayPart(int i) {
+    if (d == null || i >= (d['time'] as List).length) return '';
+    final min = _n(d['temperature_2m_min'][i]), max = _n(d['temperature_2m_max'][i]);
+    final rain = _n(d['precipitation_probability_max'][i]);
+    final code = (d['weather_code'][i] as num?)?.toInt();
+    return english
+        ? '${text(code)}, $min to $max degrees, $rain percent chance of rain'
+        : '${text(code)}, $min bis $max Grad, Regenrisiko $rain Prozent';
+  }
+
+  String label(int i) {
+    if (i == 0) return english ? 'Today' : 'Heute';
+    if (i == 1) return english ? 'Tomorrow' : 'Morgen';
+    if (i == 2) return english ? 'The day after tomorrow' : 'Übermorgen';
+    final dt = DateTime.tryParse((d!['time'] as List)[i] as String);
+    if (dt == null) return '';
+    return english ? 'On ${_enWeekdays[dt.weekday - 1][0].toUpperCase()}${_enWeekdays[dt.weekday - 1].substring(1)}'
+        : 'Am ${_deWeekdays[dt.weekday - 1][0].toUpperCase()}${_deWeekdays[dt.weekday - 1].substring(1)}';
+  }
+
+  if (day != null && day >= 0) {
+    final part = dayPart(day);
+    if (part.isNotEmpty) return '${label(day)} in $name: $part.';
+  }
+  final now0 = c == null
+      ? ''
+      : english
+          ? 'Right now in $name: ${_n(c['temperature_2m'])} degrees, ${text((c['weather_code'] as num?)?.toInt())}.'
+          : 'Gerade in $name: ${_n(c['temperature_2m'])} Grad, ${text((c['weather_code'] as num?)?.toInt())}.';
+  final today = dayPart(0);
+  final tomorrow = dayPart(1);
+  return [
+    if (now0.isNotEmpty) now0,
+    if (today.isNotEmpty) english ? 'Today: $today.' : 'Heute: $today.',
+    if (tomorrow.isNotEmpty) english ? 'Tomorrow: $tomorrow.' : 'Morgen: $tomorrow.',
+  ].join(' ');
+}
+
+String _toEnglish(String de) {
+  const m = {
+    'klar': 'clear', 'überwiegend klar': 'mostly clear', 'teils bewölkt': 'partly cloudy', 'bedeckt': 'overcast',
+    'Nebel': 'fog', 'Raureif-Nebel': 'freezing fog', 'leichter Niesel': 'light drizzle', 'Nieselregen': 'drizzle',
+    'starker Niesel': 'heavy drizzle', 'gefrierender Niesel': 'freezing drizzle', 'leichter Regen': 'light rain',
+    'Regen': 'rain', 'starker Regen': 'heavy rain', 'gefrierender Regen': 'freezing rain',
+    'leichter Schneefall': 'light snow', 'Schneefall': 'snow', 'starker Schneefall': 'heavy snow',
+    'Schneegriesel': 'snow grains', 'leichte Regenschauer': 'light showers', 'Regenschauer': 'showers',
+    'heftige Regenschauer': 'heavy showers', 'Schneeschauer': 'snow showers', 'starke Schneeschauer': 'heavy snow showers',
+    'Gewitter': 'thunderstorms', 'Gewitter mit Hagel': 'thunderstorms with hail',
+    'schweres Gewitter mit Hagel': 'severe thunderstorms with hail',
+  };
+  return m[de] ?? de;
+}

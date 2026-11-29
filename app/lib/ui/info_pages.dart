@@ -14,6 +14,13 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.83.0', [
+    'Wetter in ca. 1 Sekunde: Wetterfragen („Wie wird das Wetter morgen?“, „Regnet es in Graz?“) beantwortet Junels direkt mit Open-Meteo – ohne Umweg über das Sprachmodell',
+    'Ohne Ort fragt Junels einmal „Für welchen Ort?“ und merkt sich die Antwort als Heimatort',
+    'Internet-Frage im Gespräch: versteht mehr Antworten („nur jetzt“, „passt“, „los“), fragt bei Unklarem einmal nach und wartet höchstens 20 statt 45 Sekunden',
+    'Stimme wechselt nicht mehr mitten in einer Antwort; am Handy ist Piper Standard (Pocket TTS bremste dort das Sprachmodell), am Mac Pocket TTS',
+    'Aufgeräumt: 15 überholte Modelle aus dem Katalog genommen (Gemma 4 E2B/E4B/12B, Qwen 2.5, Whisper base/small/voll, Kokoro, weitere Piper-Stimmen) – nicht benutzte Downloads werden automatisch gelöscht',
+  ]),
   ('1.82.0', [
     'Gespräch: Die Stimme beginnt schon, während der erste Satz noch berechnet wird – der erste Ton kommt deutlich früher',
     'Kein Wechsel mehr zwischen zwei Stimmen: Fällt die gewählte Stimme aus, wird sie erst neu gestartet, danach spricht eine installierte Piper-Stimme statt der Gerätestimme',

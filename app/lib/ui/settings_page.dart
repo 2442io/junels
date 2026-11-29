@@ -891,9 +891,8 @@ class _VoiceSection extends StatelessWidget {
                       return tr('Zuletzt sprach die Systemstimme (die gewählte Stimme war nicht verfügbar).');
                     }
                     if (id.startsWith('pocket')) return tr('Pocket TTS: natürlich und schnell. Unter „Sprecher“ gibt es 27 eingebaute Stimmen – alle sprechen die Sprache des Pakets.');
-                    if (id.startsWith('kokoro')) return tr('Kokoro: die natürlichste Stimme.');
-                    if (id == 'piper-de-thorsten-high') return tr('Thorsten HD: klar und schnell.');
-                    return tr('Klingt es blechern? Im Systemcheck „Kokoro Deutsch – Martin/Victoria“ oder „Thorsten HD“ laden – deutlich natürlicher.');
+                    if (app.device.isMobile) return tr('Piper: rechnet neben dem Sprachmodell flüssig – am Handy die schnellste Wahl.');
+                    return tr('Natürlicher klingt Pocket TTS – im Systemcheck laden.');
                   }(),
                   style: t.bodySmall,
                 ),

@@ -514,8 +514,11 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
       final p = modelCatalog.firstWhere((e) => e.id == 'pocket-de');
       expect(p.folderName, 'pocket-de');
       expect(p.kind, ModelKind.tts);
-      final k = modelCatalog.firstWhere((e) => e.id == 'kokoro-de-martin');
-      expect(k.folderName, 'kokoro-de-martin');
+      final k = modelCatalog.firstWhere((e) => e.id == 'piper-de-thorsten');
+      expect(k.folderName, 'vits-piper-de_DE-thorsten-medium');
+      for (final id in AppController.retiredModelIds) {
+        expect(modelCatalog.any((e) => e.id == id), isFalse, reason: '$id ist ausgemustert');
+      }
     });
     test('Sprechernamen lesbar', () {
       expect(AppController.pocketVoiceLabel('juergen'), 'Jürgen');

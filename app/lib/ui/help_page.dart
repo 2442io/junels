@@ -482,7 +482,7 @@ Auswahl und Optionen unter Einstellungen → Sprache.''',
     title: 'Gesprächsmodus',
     summary: 'Freihändig sprechen – der Agent antwortet mit Stimme.',
     shot: 'conversation',
-    keywords: 'gespräch freihändig name weckwort unterbrechen kreis stimme kokoro piper vorlesen',
+    keywords: 'gespräch freihändig name weckwort unterbrechen kreis stimme pocket piper vorlesen',
     body: '''Starte das Gespräch über das Wellen-Symbol. Der Kreis in der Mitte zeigt den Zustand: Er pulsiert, während der Agent zuhört, denkt oder spricht.
 
 - **Tipp auf den Kreis** = „Fertig – antworten“ bzw. Unterbrechen.
@@ -491,7 +491,7 @@ Auswahl und Optionen unter Einstellungen → Sprache.''',
 - **Freigaben** (Internet, E-Mail senden) werden gesprochen gestellt und mit „Ja“ oder „Nein“ beantwortet.
 - Deine Frage wird nur am Bildschirm gezeigt, nie vorgelesen.
 
-**Stimmen**: Kokoro Martin und Victoria (sehr natürlich) sowie Piper-Stimmen – im Systemcheck unter Stimmen laden. Unter Einstellungen → Sprache kannst du probehören.
+**Stimmen**: Am Mac Pocket TTS (sehr natürlich, 27 Sprecher), am Handy Piper Thorsten (am schnellsten neben dem Sprachmodell) – im Systemcheck unter Stimmen laden. Unter Einstellungen → Sprache kannst du probehören.
 
 **Schneller und flüssiger**: Die Stimme wird beim Start des Gesprächs geladen, die nächsten Sätze entstehen schon, während der vorige gesprochen wird. Braucht der Agent das Internet, sagt er kurz „Moment …“. Abkürzungen, Uhrzeiten, Grad, Prozent und Euro werden ausgesprochen. Mit Bluetooth-Kopfhörern oder im Auto bleibt die Wiedergabe in voller Qualität (kein Telefonmodus).''',
   ),

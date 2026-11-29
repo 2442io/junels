@@ -65,7 +65,7 @@ class SystemCheckPage extends StatelessWidget {
               _KindSection(
                 app: app,
                 kind: ModelKind.tts,
-                title: tr('Stimme – Kokoro / Piper (optional)'),
+                title: tr('Stimme – Pocket / Piper (optional)'),
                 subtitle: tr('Zum Vorlesen der Antworten.'),
                 icon: Icons.record_voice_over_outlined,
               ),

@@ -1213,6 +1213,33 @@ Future<void> main() async {
     });
   }
 
+  await group('Wetter-Schnellantwort', () async {
+    final now = DateTime(2026, 11, 29); // Sonntag
+    final a = parseWeatherAsk('Wie wird das Wetter morgen?', now: now)!;
+    check(a.location == null && a.day == 1, 'morgen ohne Ort → Heimatort, Tag 1');
+    final b = parseWeatherAsk('Regnet es heute in Graz?', now: now)!;
+    check(b.location == 'Graz' && b.day == 0, 'Ort und heute');
+    check(parseWeatherAsk('Wetter in Wien Österreich am Dienstag', now: now)!.location == 'Wien Österreich', 'Ort ohne „am Dienstag“');
+    check(parseWeatherAsk('Wetter in Wien Österreich am Dienstag', now: now)!.day == 2, 'Dienstag ab Sonntag = 2');
+    check(parseWeatherAsk('Schreib eine Mail über das Wetter') == null, 'mehr als Wetter → Modell');
+    check(parseWeatherAsk('Wie geht es dir?') == null, 'keine Wetterfrage');
+    check(placeReply('Wien Österreich.') == 'Wien Österreich' && placeReply('Wie geht es dir?') == null, 'Ortsangabe erkannt');
+    final w = {
+      'current': {'temperature_2m': 7.4, 'weather_code': 2},
+      'daily': {
+        'time': ['2026-11-29', '2026-11-30', '2026-12-01'],
+        'weather_code': [2, 61, 0],
+        'temperature_2m_min': [1.2, 3.0, -1.0],
+        'temperature_2m_max': [8.6, 9.4, 5.0],
+        'precipitation_probability_max': [10, 80, 0],
+      },
+    };
+    final t = speakWeather({'name': 'Wien'}, w, 1);
+    check(t == 'Morgen in Wien: leichter Regen, 3 bis 9 Grad, Regenrisiko 80 Prozent.', 'Satz für morgen: $t');
+    check(speakWeather({'name': 'Wien'}, w, null).startsWith('Gerade in Wien: 7 Grad'), 'ohne Tag: jetzt + heute + morgen');
+    check(speakWeather({'name': 'Vienna'}, w, 1, english: true).contains('light rain, 3 to 9 degrees'), 'Englisch');
+  });
+
   await group('Katalog: Empfehlungen je Gerät', () async {
     const gb = 1 << 30;
     final s = DeviceProfile.detect(totalMemoryOverride: 4 * gb, cpuOverride: 8);
@@ -1235,6 +1262,8 @@ Future<void> main() async {
     check(best(ModelKind.stt, l) == 'parakeet-v3', 'L Desktop → Parakeet');
     check(best(ModelKind.tts, m) == 'pocket-de', 'Stimme → Pocket TTS (Standard)');
     check(best(ModelKind.tts, s) == 'piper-de-thorsten', 'schwaches Gerät → Piper Thorsten');
+    check(best(ModelKind.tts, phone12) == 'piper-de-thorsten', 'Handy → Piper (rechnet neben dem Sprachmodell flüssig)');
+    check(modelCatalog.where((e) => e.kind == ModelKind.llm).length <= 5, 'schlanker Katalog: höchstens 5 Sprachmodelle');
     final noSpace = recommendFor(ModelKind.llm, l, freeDiskBytes: 1 * gb);
     check(noSpace.firstWhere((r) => r.entry.id == 'qwen3.5-9b').suitability == Suitability.noSpace,
         'zu wenig Speicher erkannt');
@@ -1245,7 +1274,7 @@ Future<void> main() async {
     final phone = DeviceProfile.detect(totalMemoryOverride: (10.9 * gb).round(), cpuOverride: 8, mobileOverride: true);
     final pr = recommendFor(ModelKind.llm, phone, freeDiskBytes: 100 * gb, availableMemory: (3.6 * gb).round());
     Suitability su(String id) => pr.firstWhere((r) => r.entry.id == id).suitability;
-    check(su('qwen3.5-9b') == Suitability.tooBig && su('gemma-4-12b') == Suitability.tooBig,
+    check(su('qwen3.5-9b') == Suitability.tooBig && su('gemma-4-26b-a4b') == Suitability.tooBig,
         'Handy: zu große Modelle nach Arbeitsspeicher ausgegraut');
     check(pr.first.suitability == Suitability.recommended &&
             DeviceProfile.estimateRuntimeBytes(pr.first.entry.sizeBytes) <= phone.memoryBudget((3.6 * gb).round()),

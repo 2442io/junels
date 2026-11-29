@@ -46,9 +46,10 @@ class WeatherTool extends AgentTool {
   Future<String> run(Map<String, dynamic> args, ToolContext ctx) async {
     var loc = (args['location'] ?? '').toString().trim();
     // Platzhalter des Modells („Heimatort“, „hier“, „mein Ort“) = Heimatort
-    if (RegExp(r'^(heimat\w*|hier|zuhause|zu hause|mein(em)? ort|aktuelle[rn]? ort|standort|unbekannt|none|null)$',
-            caseSensitive: false)
-        .hasMatch(loc)) {
+    if (RegExp(r'^(hier|zuhause|zu hause|mein(em)? ort|aktuelle[rn]? ort|standort|unbekannt|none|null|home|here)$',
+                caseSensitive: false)
+            .hasMatch(loc) ||
+        RegExp(r'heimat|nutzer|benutzer|wohnort|user|standort', caseSensitive: false).hasMatch(loc)) {
       loc = '';
     }
     if (loc.isEmpty) loc = _defaultLocation().trim();

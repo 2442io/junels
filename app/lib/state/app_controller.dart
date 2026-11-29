@@ -501,6 +501,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         settings.activeProfileId = profiles.first.id;
       }
       models = await storage.loadModels();
+      unawaited(_pruneRetiredModels());
       prompts = await storage.loadPrompts();
       var migrated = false;
       for (final p in prompts) {
@@ -834,6 +835,75 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     return (added: added, errors: errors);
   }
 
+  /// Aus dem Katalog genommene Modelle (überholt oder doppelt) – werden beim Start entfernt,
+  /// sofern sie nicht gerade benutzt werden.
+  static const retiredModelIds = {
+    'qwen2.5-1.5b', 'gemma-4-e2b', 'gemma-4-e4b', 'gemma-4-12b', // Sprachmodelle: Qwen 3.5 deckt das ab
+    'whisper-base', 'whisper-small', 'whisper-turbo', // Spracherkennung: Canary/Parakeet sind schneller
+    'kokoro-de-martin', 'kokoro-de-victoria', 'piper-de-thorsten-high', 'piper-de-eva', 'piper-de-ramona',
+    'piper-de-karlsson', 'piper-de-pavoque', 'piper-de-kerstin', // Stimmen: Pocket (Mac) bzw. Piper Thorsten (Handy)
+  };
+
+  Future<void> _pruneRetiredModels() async {
+    var freed = 0;
+    final names = <String>[];
+    Future<void> rm(String path) async {
+      try {
+        final d = Directory(path);
+        if (d.existsSync()) {
+          freed += d.listSync(recursive: true).whereType<File>().fold<int>(0, (n, f) => n + f.lengthSync());
+          await d.delete(recursive: true);
+          return;
+        }
+        final f = File(path);
+        if (f.existsSync()) {
+          freed += f.lengthSync();
+          await f.delete();
+        }
+      } catch (_) {}
+    }
+
+    String? installedOf(String id) {
+      final p = settings.installed[id];
+      return p != null && (File(p).existsSync() || Directory(p).existsSync()) ? p : null;
+    }
+
+    // Gewählte Stimme/Spracherkennung ausgemustert: auf die installierte Nachfolgerin wechseln
+    if (retiredModelIds.contains(settings.ttsVoiceId)) {
+      final next = ['pocket-de', 'piper-de-thorsten'].where((id) => installedOf(id) != null).firstOrNull;
+      if (next != null) settings.ttsVoiceId = next;
+    }
+    if (retiredModelIds.contains(settings.sttModelId)) {
+      final next = [device.isMobile ? 'canary-de' : 'parakeet-v3', 'canary-de', 'parakeet-v3', 'whisper-turbo-q5']
+          .where((id) => installedOf(id) != null)
+          .firstOrNull;
+      if (next != null) settings.sttModelId = next;
+    }
+    for (final id in retiredModelIds) {
+      final p = settings.installed[id];
+      if (p == null || id == settings.ttsVoiceId || id == settings.sttModelId) continue;
+      await rm(p);
+      settings.installed.remove(id);
+      names.add(id);
+    }
+    // Sprachmodelle: nur löschen, was nicht dein zuletzt benutztes Modell ist
+    for (final m in [...models]) {
+      if (!retiredModelIds.contains(m.catalogId) || m.id == settings.lastModelId || loadedModel?.id == m.id) continue;
+      if (settings.fastModelId == m.id || settings.strongModelId == m.id) continue;
+      await rm(m.path);
+      models.removeWhere((x) => x.id == m.id);
+      names.add(m.displayName);
+    }
+    if (names.isEmpty) return;
+    await storage.saveModels(models);
+    await storage.saveSettings(settings);
+    appLog('Modelle', 'Aufgeräumt: ${names.join(', ')} – ${(freed / (1 << 20)).round()} MB frei');
+    statusMessage = isEnglish
+        ? 'Removed ${names.length} unused models (${(freed / (1 << 30)).toStringAsFixed(1)} GB freed)'
+        : '${names.length} nicht mehr benötigte Modelle entfernt (${(freed / (1 << 30)).toStringAsFixed(1)} GB frei)';
+    notifyListeners();
+  }
+
   Future<void> deleteModel(StoredModel m) async {
     if (loadedModel?.id == m.id) await unloadModel();
     models.removeWhere((x) => x.id == m.id);
@@ -984,10 +1054,10 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         final en = appLang == 'en';
         final weak = prof.deviceClass == DeviceClass.s;
         final pref = en
-            ? [if (!weak) 'pocket-en', 'piper-en-amy']
+            ? [if (!weak && !mobile) 'pocket-en', 'piper-en-amy']
             : mobile
-                ? [if (!weak) 'pocket-de', 'piper-de-thorsten', 'kokoro-de-victoria']
-                : [if (!weak) 'pocket-de', 'kokoro-de-martin', 'kokoro-de-victoria', 'piper-de-thorsten'];
+                ? ['piper-de-thorsten'] // Handy: Piper – rechnet neben dem Sprachmodell flüssig
+                : [if (!weak) 'pocket-de', 'piper-de-thorsten'];
         pick = [for (final id in pref) ...modelCatalog.where((e) => e.id == id && runsHere(e))].firstOrNull;
       } else {
         final recs = recommendFor(kind, prof, freeDiskBytes: freeDisk, availableMemory: avail);
@@ -1204,9 +1274,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     final ms = voice.output.speedByDir[p] ?? 0;
     if (ms < 85) return null; // deutsche Sprache ≈ 65 ms Ton je Zeichen → ab ~1,3× langsamer
     final alt = switch (id) {
-      'pocket-de' || 'kokoro-de-martin' || 'piper-de-thorsten-high' => 'piper-de-thorsten',
+      'pocket-de' => 'piper-de-thorsten',
       'pocket-en' => 'piper-en-amy',
-      'kokoro-de-victoria' => 'piper-de-kerstin',
       _ => null,
     };
     return modelCatalog.where((e) => e.id == alt).firstOrNull;
@@ -1247,17 +1316,27 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     if (++_slowVoiceHits < 3) return;
     final alt = fasterVoice;
     if (alt == null || settings.installed[alt.id] == null) return; // Hinweis im Gespräch bietet den Download an
-    appLog('Stimme', 'Pocket TTS zu langsam auf diesem Gerät (${ms.round()} ms/Zeichen) – wechsle zu ${alt.name}');
+    appLog('Stimme', 'Pocket TTS zu langsam auf diesem Gerät (${ms.round()} ms/Zeichen) – ab der nächsten Antwort ${alt.name}');
     _slowVoiceHits = 0;
-    settings.ttsVoiceId = alt.id;
+    // nicht mitten in einer Antwort wechseln (sonst springt die Stimme) – erst vor der nächsten
+    _voiceSwitchTo = alt.id;
+  }
+
+  String? _voiceSwitchTo;
+
+  /// Vor einer neuen Antwort: vorgemerkten Stimmwechsel (Gerät zu langsam) anwenden.
+  void applyPendingVoiceSwitch() {
+    final id = _voiceSwitchTo;
+    if (id == null) return;
+    _voiceSwitchTo = null;
+    settings.ttsVoiceId = id;
     unawaited(storage.saveSettings(settings));
-    voice.output.voiceDir = ttsVoicePath;
     notifyListeners();
   }
 
   /// Neue Standardstimme (Pocket TTS) für diese Sprache, solange sie noch nicht eingerichtet ist.
   CatalogEntry? get newDefaultVoice {
-    if (settings.pocketOffered || device.deviceClass == DeviceClass.s) return null;
+    if (settings.pocketOffered || device.deviceClass == DeviceClass.s || device.isMobile) return null;
     final id = appLang == 'en' ? 'pocket-en' : 'pocket-de';
     if (settings.ttsVoiceId == id) return null;
     return modelCatalog.where((e) => e.id == id).firstOrNull;
@@ -1478,6 +1557,86 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     knowledge.removeSource(s.id);
     await knowledge.save();
     notifyListeners();
+  }
+
+  // --------------------------------------------------------------- Wetter-Schnellantwort
+
+  /// Chat wartet auf den Ort für eine Wetterfrage (Frage ohne Ort und ohne Heimatort).
+  final _weatherNeedsPlace = <String, WeatherAsk>{};
+
+  Future<bool> _quickWeather(Conversation conv, String input, void Function(String, bool)? onAnswer) async {
+    var ask = parseWeatherAsk(input);
+    final waiting = _weatherNeedsPlace.remove(conv.id);
+    var newHome = false;
+    if (ask == null && waiting != null) {
+      // Antwort auf „Für welchen Ort?“ – als Heimatort merken
+      final p = placeReply(input);
+      if (p == null) return false;
+      ask = waiting.withLocation(p);
+      newHome = settings.homeCity.trim().isEmpty;
+    }
+    if (ask == null) return false;
+    final sw = Stopwatch()..start();
+    final en = isEnglish;
+    Future<void> reply(String text, {String? error}) async {
+      conv.entries
+        ..add(ChatEntry(role: 'user', text: input.trim()))
+        ..add(ChatEntry(role: 'assistant', text: error == null ? text : '', error: error));
+      conv.updated = DateTime.now();
+      await storage.saveConversation(conv);
+      notifyListeners();
+      onAnswer?.call(error ?? text, true);
+    }
+
+    var loc = (ask.location ?? '').trim();
+    if (loc.isEmpty) loc = settings.homeCity.trim();
+    if (loc.isEmpty) {
+      _weatherNeedsPlace[conv.id] = ask;
+      await reply(en ? 'For which place? For example: Vienna.' : 'Für welchen Ort? Zum Beispiel: Wien.');
+      return true;
+    }
+    if (!await _requestNetwork(conv, 'Wetter für „$loc“ abrufen (Open-Meteo)')) {
+      await reply(en ? 'Without internet I can\'t get the weather. Tap “Online” to allow it.'
+          : 'Ohne Internet kann ich das Wetter nicht abrufen. Tippe auf „Online“, um es zu erlauben.');
+      return true;
+    }
+    try {
+      Map<String, dynamic>? place;
+      // „Wien Österreich“ findet Open-Meteo nicht immer – dann nur den ersten Teil
+      for (final q in {loc, loc.split(RegExp(r'[\s,]+')).first}) {
+        final geo = jsonDecode(await httpGetText(Uri.https('geocoding-api.open-meteo.com', '/v1/search',
+            {'name': q, 'count': '1', 'language': en ? 'en' : 'de', 'format': 'json'}))) as Map<String, dynamic>;
+        final r = (geo['results'] as List?)?.cast<Map<String, dynamic>>();
+        if (r != null && r.isNotEmpty) {
+          place = r.first;
+          break;
+        }
+      }
+      if (place == null) {
+        _weatherNeedsPlace[conv.id] = ask;
+        await reply(en ? 'I couldn\'t find “$loc”. Which place do you mean?' : 'Den Ort „$loc“ finde ich nicht. Welchen Ort meinst du?');
+        return true;
+      }
+      final w = jsonDecode(await httpGetText(Uri.https('api.open-meteo.com', '/v1/forecast', {
+        'latitude': '${place['latitude']}',
+        'longitude': '${place['longitude']}',
+        'current': 'temperature_2m,weather_code',
+        'daily': 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max',
+        'timezone': 'auto',
+        'forecast_days': '7',
+      }))) as Map<String, dynamic>;
+      var text = speakWeather(place, w, ask.day, english: en);
+      if (newHome) {
+        await setHomeCity('${place['name']}');
+        text += en ? ' I\'ll remember ${place['name']} as your home town.' : ' Ich merke mir ${place['name']} als deinen Heimatort.';
+      }
+      appLog('Wetter', 'Schnellantwort in ${sw.elapsedMilliseconds} ms: $text');
+      await reply(text);
+    } catch (e) {
+      appLog('Wetter', 'Schnellantwort fehlgeschlagen: $e', error: true);
+      await reply('', error: en ? 'Weather service not reachable right now.' : 'Der Wetterdienst ist gerade nicht erreichbar.');
+    }
+    return true;
   }
 
   // --------------------------------------------------------------- Internet
@@ -3873,7 +4032,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   /// Bevorzugte Gesprächsmodelle (klein, schnell, können Werkzeuge).
-  static const voiceModelIds = ['qwen3.5-2b', 'gemma-4-e2b', 'qwen2.5-1.5b'];
+  static const voiceModelIds = ['qwen3.5-2b'];
 
   CatalogEntry get voiceModelEntry => modelCatalog.firstWhere((e) => e.id == voiceModelIds.first);
 
@@ -5054,6 +5213,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           true);
       return;
     }
+    // Einfache Wetterfrage: direkt Open-Meteo, fertiger Satz – kein Sprachmodell, ~1 s statt Minuten
+    if (skill == null && !headless && withDocs == null && attachments.isEmpty && await _quickWeather(conv, input, onAnswer)) return;
     notifier.doneFor(conv.id); // offene Aktionen dieses Chats gelten als erledigt, sobald du weitermachst
     // Begleit-Modus: Webseite gemeinsam erledigen (URL + „mach mit mir …“ oder laufende Begleitung)
     final guideNow = !voice && !headless && onAnswer == null && (wantsGuide(input) || (Guide.of(conv)?.active ?? false));
