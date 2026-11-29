@@ -33,6 +33,7 @@ jobs:
           pip install numpy safetensors sentencepiece huggingface_hub faster-whisper
           pip install -e third_party/llama.cpp/gguf-py
           pip install -r third_party/llama.cpp/requirements/requirements-convert_hf_to_gguf.txt --extra-index-url https://download.pytorch.org/whl/cpu || true
+          pip install -U 'protobuf>=5.28'
       - name: Engine bauen
         run: |
           cmake -S packages/agent_engine/src -B build-linux -DCMAKE_BUILD_TYPE=Release -DAE_WITH_SD=OFF > /dev/null
