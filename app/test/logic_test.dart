@@ -495,4 +495,33 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
       expect(a.addFile('references/gross.md', 'x' * (Skill.maxFileBytes + 1)), isFalse);
     });
   });
+
+  group('Pocket TTS', () {
+    test('Paketordner wird erkannt (auch eine Ebene tiefer)', () {
+      final d = Directory.systemTemp.createTempSync('pocket');
+      expect(PocketTts.isPocketDir(d.path), isFalse);
+      final sub = Directory('${d.path}/pocket-de')..createSync();
+      File('${sub.path}/model.gguf').writeAsStringSync('x');
+      expect(PocketTts.isPocketDir(d.path), isFalse);
+      File('${sub.path}/mmproj.gguf').writeAsStringSync('x');
+      File('${sub.path}/voice.txt').writeAsStringSync('juergen\n');
+      final f = PocketTts.filesIn(d.path)!;
+      expect(f.$1.endsWith('model.gguf'), isTrue);
+      expect(f.$3, 'juergen');
+      d.deleteSync(recursive: true);
+    });
+    test('Ordnername der Stimmenpakete (.tar und .tar.bz2)', () {
+      final p = modelCatalog.firstWhere((e) => e.id == 'pocket-de');
+      expect(p.folderName, 'pocket-de');
+      expect(p.kind, ModelKind.tts);
+      final k = modelCatalog.firstWhere((e) => e.id == 'kokoro-de-martin');
+      expect(k.folderName, 'kokoro-de-martin');
+    });
+    test('Gesprächsmodell ist im Katalog und klein', () {
+      for (final id in AppController.voiceModelIds) {
+        final e = modelCatalog.firstWhere((e) => e.id == id);
+        expect(e.sizeBytes, lessThan(4 << 30));
+      }
+    });
+  });
 }

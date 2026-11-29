@@ -101,7 +101,11 @@ class _ConversationPageState extends State<ConversationPage> {
             padding: const EdgeInsets.only(right: 12),
             child: Center(
               child: Text(
-                app.ttsVoicePath == null ? (app.voiceTooSlow ? tr('Stimme: Gerät (schneller)') : tr('Stimme: System')) : (app.settings.ttsVoiceId ?? '').startsWith('kokoro') ? tr('Stimme: Kokoro') : tr('Stimme: Piper'),
+                app.ttsVoicePath == null ? (app.voiceTooSlow ? tr('Stimme: Gerät (schneller)') : tr('Stimme: System')) : (app.settings.ttsVoiceId ?? '').startsWith('pocket')
+                        ? tr('Stimme: Pocket')
+                        : (app.settings.ttsVoiceId ?? '').startsWith('kokoro')
+                            ? tr('Stimme: Kokoro')
+                            : tr('Stimme: Piper'),
                 style: t.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
               ),
             ),
@@ -247,6 +251,54 @@ class _ConversationPageState extends State<ConversationPage> {
                               child: Text(tm, style: t.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
                             ),
                     ),
+                    if (app.newDefaultVoice != null && app.device.isMobile)
+                      Card(
+                        margin: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(12, 10, 8, 6),
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text(
+                              tr('Neue Standardstimme: Pocket TTS – natürlicher und schneller als bisher.'),
+                              style: t.bodySmall,
+                            ),
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: Wrap(spacing: 4, children: [
+                                TextButton(
+                                  onPressed: () => app.adoptNewDefaultVoice(dismiss: true),
+                                  child: Text(tr('Später')),
+                                ),
+                                TextButton(
+                                  onPressed: app.downloads.containsKey(app.newDefaultVoice!.id) ? null : () => app.adoptNewDefaultVoice(),
+                                  child: Text(app.downloads.containsKey(app.newDefaultVoice!.id)
+                                      ? tr('Lädt …')
+                                      : '${tr('Laden & verwenden')} (${app.newDefaultVoice!.sizeBytes ~/ (1024 * 1024)} MB)'),
+                                ),
+                              ]),
+                            ),
+                          ]),
+                        ),
+                      ),
+                    if (app.voiceModelOffer != null)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(24, 6, 24, 0),
+                        child: OutlinedButton.icon(
+                          icon: const Icon(Icons.bolt, size: 18),
+                          onPressed: app.downloads.containsKey(app.voiceModelOffer!.id) ? null : () => app.downloadVoiceModel(),
+                          label: Text(app.downloads.containsKey(app.voiceModelOffer!.id)
+                              ? tr('Gesprächsmodell lädt …')
+                              : '${tr('Schnelleres Gesprächsmodell laden')} (${app.voiceModelOffer!.sizeLabel})'),
+                        ),
+                      ),
+                    ValueListenableBuilder<String?>(
+                      valueListenable: app.voiceModelNote,
+                      builder: (context, note, _) => note == null
+                          ? const SizedBox.shrink()
+                          : Padding(
+                              padding: const EdgeInsets.fromLTRB(24, 6, 24, 0),
+                              child: Text(note, textAlign: TextAlign.center, style: t.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
+                            ),
+                    ),
                     if (app.fasterVoice != null)
                       Card(
                         margin: const EdgeInsets.fromLTRB(24, 8, 24, 0),
@@ -263,7 +315,7 @@ class _ConversationPageState extends State<ConversationPage> {
                                 onPressed: app.downloads.containsKey(app.fasterVoice!.id) ? null : () => app.switchToFasterVoice(),
                                 child: Text(app.downloads.containsKey(app.fasterVoice!.id)
                                     ? tr('Lädt …')
-                                    : (app.settings.installed[app.fasterVoice!.id] != null ? tr('Verwenden') : 'Laden & verwenden (${app.fasterVoice!.sizeBytes ~/ (1024 * 1024)} MB)')),
+                                    : (app.settings.installed[app.fasterVoice!.id] != null ? tr('Verwenden') : '${tr('Laden & verwenden')} (${app.fasterVoice!.sizeBytes ~/ (1024 * 1024)} MB)')),
                               ),
                             ),
                           ]),
@@ -461,6 +513,15 @@ void _showVoiceSettings(BuildContext context) {
                   onChanged: (v) => app.setVoiceOptions(smartTurn: v),
                 ),
               ],
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(tr('Eigenes Gesprächsmodell')),
+                subtitle: Text(app.voiceResident != null
+                    ? '${tr('Aktiv:')} ${app.voiceResident!.displayName}. ${tr('Einfache Fragen beantwortet das kleine Modell sofort, komplexe das Hauptmodell.')}'
+                    : tr('Ein kleines, schnelles Modell antwortet im Gespräch; komplexe Fragen übernimmt das Hauptmodell. Nur wenn das Gerät genug Speicher hat.')),
+                value: st.voiceModel,
+                onChanged: (v) => app.setVoiceOptions(voiceModel: v),
+              ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text(tr('Kurze Rückmeldung')),

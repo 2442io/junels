@@ -272,6 +272,10 @@ class ConversationMode {
     app.voiceConsentHandler = _askConsentByVoice;
     // Gesprächs-Prompt vorrechnen und Stimme laden → erste Antwort ohne Wartezeit
     unawaited(app.warmUp(voice: true));
+    // eigenes kleines Gesprächsmodell neben dem Hauptmodell (schnellere Antworten)
+    unawaited(app.prepareVoiceModel());
+    // Neue Standardstimme (Pocket TTS): am Desktop einmalig automatisch einrichten
+    if (!app.device.isMobile && app.newDefaultVoice != null) unawaited(app.adoptNewDefaultVoice());
     app.voice.output
       ..voiceDir = app.ttsVoicePath
       ..systemVoice = app.settings.systemVoice
@@ -355,6 +359,7 @@ class ConversationMode {
     if (app.running) app.stop();
     // Whisper freigeben – mehr Speicher fürs Sprachmodell
     unawaited(app.voice.releaseStt());
+    app.releaseVoiceModelLater();
   }
 
   void toggleMute() => muted.value = !muted.value;

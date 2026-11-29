@@ -60,3 +60,18 @@ Schneller Sprecherwechsel	Fast turn-taking
 Erkennt am Satz, ob du fertig bist: antwortet nach kurzer Pause, wartet bei „… und“ länger. Zeigt mit, was du sagst.	Recognizes from your sentence whether you're done: answers after a short pause, waits longer after “… and”. Shows what you're saying as you speak.
 Kurze Rückmeldung	Quick acknowledgment
 „Okay, Moment.“, wenn die Antwort etwas dauert – statt stiller Pause.	“Okay, one sec.” when the answer takes a moment – instead of silence.
+Stimme: Pocket	Voice: Pocket
+Eigenes Gesprächsmodell	Dedicated conversation model
+Aktiv:	Active:
+Einfache Fragen beantwortet das kleine Modell sofort, komplexe das Hauptmodell.	The small model answers simple questions right away; complex ones go to the main model.
+Ein kleines, schnelles Modell antwortet im Gespräch; komplexe Fragen übernimmt das Hauptmodell. Nur wenn das Gerät genug Speicher hat.	A small, fast model answers in conversation; the main model takes over complex questions. Only if the device has enough memory.
+Neue Standardstimme: Pocket TTS – natürlicher und schneller als bisher.	New default voice: Pocket TTS – more natural and faster than before.
+Später	Later
+Laden & verwenden	Download & use
+Gesprächsmodell lädt …	Conversation model downloading …
+Schnelleres Gesprächsmodell laden	Download faster conversation model
+Gerät zu schwach für ein zweites Modell – das Hauptmodell antwortet.	Device too weak for a second model – the main model answers.
+Zu wenig freier Arbeitsspeicher für ein zweites Modell – das Hauptmodell antwortet.	Not enough free memory for a second model – the main model answers.
+Zu wenig Arbeitsspeicher für ein zweites Modell – das Hauptmodell antwortet.	Not enough memory for a second model – the main model answers.
+Lade Gesprächsmodell im Hintergrund …	Downloading conversation model in the background …
+Gesprächsmodell konnte nicht geladen werden – das Hauptmodell antwortet.	Conversation model could not be loaded – the main model answers.

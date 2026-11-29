@@ -38,6 +38,7 @@ export 'src/documents/office_edit.dart';
 export 'src/documents/slide_plan.dart';
 export 'src/downloader.dart';
 export 'src/gguf_header.dart';
+export 'src/pocket_tts.dart';
 export 'src/image_gen.dart';
 export 'src/knowledge.dart';
 export 'src/llama_engine.dart';

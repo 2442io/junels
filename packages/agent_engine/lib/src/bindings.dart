@@ -52,6 +52,14 @@ typedef _ImgProgN = Void Function(Pointer<Int32>, Pointer<Int32>);
 typedef _ImgProgD = void Function(Pointer<Int32>, Pointer<Int32>);
 typedef _StateN = Int32 Function(Pointer<Void>, Pointer<Uint8>);
 typedef _StateD = int Function(Pointer<Void>, Pointer<Uint8>);
+typedef _TtsCreateN = Pointer<Void> Function(Pointer<Uint8>, Pointer<Uint8>, Pointer<Uint8>, Int32, Int32, Pointer<Uint8>, Int32);
+typedef _TtsCreateD = Pointer<Void> Function(Pointer<Uint8>, Pointer<Uint8>, Pointer<Uint8>, int, int, Pointer<Uint8>, int);
+typedef _TtsRateN = Int32 Function(Pointer<Void>);
+typedef _TtsRateD = int Function(Pointer<Void>);
+typedef _TtsBeginN = Int32 Function(Pointer<Void>, Pointer<Uint8>, Float, Int32);
+typedef _TtsBeginD = int Function(Pointer<Void>, Pointer<Uint8>, double, int);
+typedef _TtsNextN = Int32 Function(Pointer<Void>, Int32, Pointer<Pointer<Float>>, Pointer<Int32>);
+typedef _TtsNextD = int Function(Pointer<Void>, int, Pointer<Pointer<Float>>, Pointer<Int32>);
 typedef _MallocN = Pointer<Void> Function(IntPtr);
 typedef _MallocD = Pointer<Void> Function(int);
 typedef _FreeN = Void Function(Pointer<Void>);
@@ -122,6 +130,18 @@ class NativeEngine {
   late final freeBuffer = _lib.lookupFunction<_VoidPtrN, _VoidPtrD>('ae_free');
   late final stateSave = _lib.lookupFunction<_StateN, _StateD>('ae_state_save');
   late final stateLoad = _lib.lookupFunction<_StateN, _StateD>('ae_state_load');
+
+  /// Pocket TTS (Sprachausgabe über libmtmd) – ab Version 1.80 in der Bibliothek.
+  bool get hasTts => _lib.providesSymbol('ae_tts_create');
+  late final ttsCreate = _lib.lookupFunction<_TtsCreateN, _TtsCreateD>('ae_tts_create');
+  late final ttsDestroy = _lib.lookupFunction<_VoidPtrN, _VoidPtrD>('ae_tts_destroy');
+  late final ttsVoice = _lib.lookupFunction<_ErrN, _ErrN>('ae_tts_voice');
+  late final ttsSampleRate = _lib.lookupFunction<_TtsRateN, _TtsRateD>('ae_tts_sample_rate');
+  late final ttsVoices = _lib.lookupFunction<_InfoN, _InfoD>('ae_tts_voices');
+  late final ttsBegin = _lib.lookupFunction<_TtsBeginN, _TtsBeginD>('ae_tts_begin');
+  late final ttsNext = _lib.lookupFunction<_TtsNextN, _TtsNextD>('ae_tts_next');
+  late final ttsStop = _lib.lookupFunction<_VoidPtrN, _VoidPtrD>('ae_tts_stop');
+  late final ttsLastError = _lib.lookupFunction<_ErrN, _ErrN>('ae_tts_last_error');
 
   static NativeEngine? _instance;
 

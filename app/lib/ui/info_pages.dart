@@ -14,6 +14,11 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.80.0', [
+    'Neue Standardstimme: Pocket TTS von Kyutai (Deutsch „Jürgen“, Englisch „Alba“) – natürlicher und schneller als Echtzeit auf dem Prozessor. Am Mac wird sie beim ersten Gespräch automatisch eingerichtet, am Handy per Knopf',
+    'Ist das Gerät zu langsam für Pocket TTS, wechselt Junels automatisch zur leichteren Piper-Stimme',
+    'Eigenes Gesprächsmodell: Im Gesprächsmodus antwortet ein kleines, schnelles Modell (Qwen 3.5 2B) auf einfache Fragen, komplexe übernimmt das Hauptmodell – nur wenn genug Speicher da ist (Gespräch → Einstellungen)',
+  ]),
   ('1.79.0', [
     'Gesprächsmodus flüssiger: Junels erkennt am Satz, ob du fertig bist – antwortet nach kurzer Pause, wartet bei „… und“ länger; die Erkennung läuft schon während der Pause',
     'Live-Untertitel: Was du sagst, erscheint schon beim Sprechen (bei schneller Spracherkennung wie Parakeet/Canary)',

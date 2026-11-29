@@ -59,7 +59,7 @@ class CatalogEntry {
       : '${(sizeBytes / (1 << 20)).round()} MB';
 
   /// Archive entpacken in diesen Ordner (Name ohne .tar.bz2).
-  String get folderName => fileName.replaceAll(RegExp(r'\.tar\.bz2$'), '');
+  String get folderName => fileName.replaceAll(RegExp(r'\.tar(\.bz2)?$'), '');
 }
 
 const _mb = 1 << 20;
@@ -241,6 +241,33 @@ const modelCatalog = <CatalogEntry>[
     desktopOnly: true,
   ),
 
+  // ------------------------------------------------- Stimmen (Pocket TTS, Kyutai)
+  CatalogEntry(
+    id: 'pocket-de',
+    kind: ModelKind.tts,
+    name: 'Pocket TTS Deutsch – Jürgen (männlich)',
+    description: 'Neue, sehr natürliche Stimme von Kyutai (100 M Parameter, CC-BY-4.0). Schneller als Echtzeit '
+        'auf dem Prozessor – Standard für Gespräche. Enthält weitere eingebaute Stimmen.',
+    url: 'https://github.com/2442io/junels/releases/download/stimmen/pocket-de.tar',
+    fileName: 'pocket-de.tar',
+    sizeBytes: 204 * _mb,
+    minClass: DeviceClass.m,
+    idealClass: DeviceClass.m,
+    language: 'de',
+    isArchive: true,
+  ),
+  CatalogEntry(
+    id: 'pocket-en',
+    kind: ModelKind.tts,
+    name: 'Pocket TTS English – Alba (female)',
+    description: 'Natural English voice by Kyutai (100 M parameters, CC-BY-4.0), faster than real time on the CPU.',
+    url: 'https://github.com/2442io/junels/releases/download/stimmen/pocket-en.tar',
+    fileName: 'pocket-en.tar',
+    sizeBytes: 204 * _mb,
+    minClass: DeviceClass.m,
+    language: 'en',
+    isArchive: true,
+  ),
   // ---------------------------------------------------------- Stimmen (Piper)
   CatalogEntry(
     id: 'piper-de-thorsten',

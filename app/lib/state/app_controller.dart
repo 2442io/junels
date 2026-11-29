@@ -376,6 +376,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           ..addAll(m);
         speedSave?.cancel();
         speedSave = Timer(const Duration(seconds: 5), () => unawaited(storage.saveSettings(settings)));
+        _checkVoiceTooSlow();
       };
       memory = MemoryStore(File('${storage.root.path}/memory.json'));
       await memory.load();
@@ -565,6 +566,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     _scheduleTimer?.cancel();
     engine?.dispose();
     strongEngine?.dispose();
+    voiceEngine?.dispose();
+    _voiceIdle?.cancel();
     _swapBack?.cancel();
     _strongIdle?.cancel();
     _typingDebounce?.cancel();
@@ -839,6 +842,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     if (status == EngineStatus.loading || running) return;
     if (remember) _swapBack?.cancel();
     if (strongResident?.id == m.id) await _disposeStrong();
+    if (voiceResident?.id == m.id) await _disposeVoiceModel();
     status = EngineStatus.loading;
     loadStarted = DateTime.now();
     statusMessage = 'Lade ${m.displayName} …';
@@ -894,7 +898,12 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Einstellungen des Gesprächsmodus ändern und speichern.
   Future<void> setVoiceOptions(
-      {bool? manualEnd, int? pauseMs, bool? nearField, bool? smartVad, String? agentName, bool? wakeWord, bool? bargeIn, bool? smartTurn, bool? backchannel}) async {
+      {bool? manualEnd, int? pauseMs, bool? nearField, bool? smartVad, String? agentName, bool? wakeWord, bool? bargeIn, bool? smartTurn, bool? backchannel, bool? voiceModel}) async {
+    if (voiceModel != null) {
+      settings.voiceModel = voiceModel;
+      if (voiceModel && conversation.active) unawaited(prepareVoiceModel());
+      if (!voiceModel) unawaited(_disposeVoiceModel());
+    }
     if (bargeIn != null) settings.voiceBargeIn = bargeIn;
     if (smartTurn != null) settings.voiceSmartTurn = smartTurn;
     if (backchannel != null) settings.voiceBackchannel = backchannel;
@@ -960,9 +969,15 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           r.entry.id == e.id && (r.suitability == Suitability.recommended || r.suitability == Suitability.suitable));
       CatalogEntry? pick;
       if (kind == ModelKind.tts) {
-        // Stimme: am Desktop Kokoro Martin, am Handy die kompakte Kokoro Victoria, sonst Piper
-        // Handy: Piper ist 3–5× schneller als Kokoro (Kokoro stockt auf vielen Handys)
-        final pref = mobile ? ['piper-de-thorsten', 'kokoro-de-victoria'] : ['kokoro-de-martin', 'kokoro-de-victoria', 'piper-de-thorsten'];
+        // Stimme: Pocket TTS (Kyutai) ist Standard – natürlich und schneller als Echtzeit.
+        // Nur auf schwachen Geräten (Klasse S) Piper, das noch weniger rechnet.
+        final en = appLang == 'en';
+        final weak = prof.deviceClass == DeviceClass.s;
+        final pref = en
+            ? [if (!weak) 'pocket-en', 'piper-en-amy']
+            : mobile
+                ? [if (!weak) 'pocket-de', 'piper-de-thorsten', 'kokoro-de-victoria']
+                : [if (!weak) 'pocket-de', 'kokoro-de-martin', 'kokoro-de-victoria', 'piper-de-thorsten'];
         pick = [for (final id in pref) ...modelCatalog.where((e) => e.id == id && runsHere(e))].firstOrNull;
       } else {
         final recs = recommendFor(kind, prof, freeDiskBytes: freeDisk, availableMemory: avail);
@@ -1179,11 +1194,61 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     final ms = voice.output.speedByDir[p] ?? 0;
     if (ms < 85) return null; // deutsche Sprache ≈ 65 ms Ton je Zeichen → ab ~1,3× langsamer
     final alt = switch (id) {
-      'kokoro-de-martin' || 'piper-de-thorsten-high' => 'piper-de-thorsten',
+      'pocket-de' || 'kokoro-de-martin' || 'piper-de-thorsten-high' => 'piper-de-thorsten',
+      'pocket-en' => 'piper-en-amy',
       'kokoro-de-victoria' => 'piper-de-kerstin',
       _ => null,
     };
     return modelCatalog.where((e) => e.id == alt).firstOrNull;
+  }
+
+  int _slowVoiceHits = 0;
+
+  /// Pocket TTS ist Standard – rechnet das Gerät aber wiederholt langsamer als Echtzeit,
+  /// automatisch auf die leichtere Piper-Stimme wechseln (wenn sie schon da ist).
+  void _checkVoiceTooSlow() {
+    final id = settings.ttsVoiceId ?? '';
+    if (!id.startsWith('pocket')) return;
+    final p = ttsVoicePath;
+    final ms = p == null ? 0.0 : (voice.output.speedByDir[p] ?? 0);
+    if (ms < 95) {
+      _slowVoiceHits = 0;
+      return;
+    }
+    if (++_slowVoiceHits < 3) return;
+    final alt = fasterVoice;
+    if (alt == null || settings.installed[alt.id] == null) return; // Hinweis im Gespräch bietet den Download an
+    appLog('Stimme', 'Pocket TTS zu langsam auf diesem Gerät (${ms.round()} ms/Zeichen) – wechsle zu ${alt.name}');
+    _slowVoiceHits = 0;
+    settings.ttsVoiceId = alt.id;
+    unawaited(storage.saveSettings(settings));
+    voice.output.voiceDir = ttsVoicePath;
+    notifyListeners();
+  }
+
+  /// Neue Standardstimme (Pocket TTS) für diese Sprache, solange sie noch nicht eingerichtet ist.
+  CatalogEntry? get newDefaultVoice {
+    if (settings.pocketOffered || device.deviceClass == DeviceClass.s) return null;
+    final id = appLang == 'en' ? 'pocket-en' : 'pocket-de';
+    if (settings.ttsVoiceId == id) return null;
+    return modelCatalog.where((e) => e.id == id).firstOrNull;
+  }
+
+  /// Pocket TTS laden und als Stimme setzen (am Desktop automatisch beim ersten Gespräch).
+  Future<void> adoptNewDefaultVoice({bool dismiss = false}) async {
+    final e = newDefaultVoice;
+    settings.pocketOffered = true;
+    await storage.saveSettings(settings);
+    notifyListeners();
+    if (e == null || dismiss) return;
+    if (settings.installed[e.id] == null) await startDownload(e);
+    if (settings.installed[e.id] != null) {
+      settings.ttsVoiceId = e.id;
+      await storage.saveSettings(settings);
+      if (conversation.active) voice.output.voiceDir = ttsVoicePath;
+      appLog('Stimme', 'Neue Standardstimme ${e.name} eingerichtet');
+      notifyListeners();
+    }
   }
 
   /// Schnellere Stimme laden (falls nötig) und verwenden.
@@ -3155,12 +3220,15 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Rechnet nach dem Laden den System-Prompt vor (oder lädt ihn von der Platte),
   /// damit die erste Antwort sofort beginnt.
-  Future<void> warmUp({bool voice = false}) async {
-    final eng = engine;
-    final m = loadedModel;
-    if (eng == null || m == null || running || warming) return;
-    warming = true;
-    notifyListeners();
+  Future<void> warmUp({bool voice = false, LlamaEngine? on, StoredModel? model}) async {
+    final eng = on ?? engine;
+    final m = on != null ? model : loadedModel;
+    if (eng == null || m == null || running || (warming && on == null)) return;
+    final main = on == null;
+    if (main) {
+      warming = true;
+      notifyListeners();
+    }
     try {
       final r = voice
           ? _makeRunner(eng, _systemText(tools: const []), tools: const [])
@@ -3177,9 +3245,10 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         ok = await eng.loadState(f.path) > 0;
         if (ok) f.setLastModifiedSync(DateTime.now());
       }
-      if (!ok && engine == eng) {
+      bool live() => engine == eng || voiceEngine == eng;
+      if (!ok && live()) {
         await eng.prefill(prompt);
-        if (engine == eng && await eng.saveState(f.path) > 0) {
+        if (live() && await eng.saveState(f.path) > 0) {
           // höchstens 4 Zustände behalten
           final all = dir.listSync().whereType<File>().toList()
             ..sort((a, b) => b.lastModifiedSync().compareTo(a.lastModifiedSync()));
@@ -3193,8 +3262,10 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     } catch (e) {
       debugPrint('Vorberechnung: $e');
     } finally {
-      warming = false;
-      notifyListeners();
+      if (main) {
+        warming = false;
+        notifyListeners();
+      }
     }
   }
 
@@ -3639,6 +3710,19 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   /// Wählt das lokale Modell für eine Anfrage.
   Future<(AgentBackend?, String?)> _localFor(Conversation conv, String input,
       {int docChars = 0, bool forceStrong = false, bool voice = false}) async {
+    // Gespräch: einfache Fragen beantwortet das kleine Gesprächsmodell (schneller erster Satz),
+    // komplexe gehen ans Hauptmodell (bzw. das große Modell der Automatik)
+    final ve = voiceEngine;
+    if (voice && ve != null && !forceStrong) {
+      final a = assessTask(input, docChars: docChars, previousComplex: _complexConv[conv.id] ?? false);
+      _complexConv[conv.id] = a.complex;
+      if (!a.complex) {
+        _touchVoiceModel();
+        appLog('Modellwahl', 'Gespräch – einfach: ${voiceResident?.displayName} ($a)');
+        return (ve as AgentBackend?, _modelLabel(voiceResident));
+      }
+      appLog('Modellwahl', 'Gespräch – komplex: Hauptmodell ($a)');
+    }
     final pair = modelPair;
     if (pair == null) return (engine as AgentBackend?, null);
     final (fast, strong) = pair;
@@ -3735,6 +3819,171 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     if (pair == null || headless || strongEngine != null || loadedModel?.id == pair.$2.id) return;
     final plan = await refreshModelPlan();
     if (plan?.residency == Residency.both && !device.isMobile) await _loadStrongResident(pair.$2);
+  }
+
+  // ------------------------------------------------- Gesprächsmodell (Sprachmodus)
+
+  /// Kleines Modell, das im Gesprächsmodus neben dem Hauptmodell geladen bleibt.
+  LlamaEngine? voiceEngine;
+  StoredModel? voiceResident;
+  Timer? _voiceIdle;
+  bool _loadingVoice = false;
+
+  /// Warum gerade kein eigenes Gesprächsmodell läuft (für die Anzeige), null = läuft oder unnötig.
+  final voiceModelNote = ValueNotifier<String?>(null);
+
+  /// Handy: Gesprächsmodell zum Laden anbieten (statt automatisch).
+  CatalogEntry? voiceModelOffer;
+
+  Future<void> downloadVoiceModel() async {
+    final e = voiceModelOffer ?? voiceModelEntry;
+    await startDownload(e);
+    voiceModelOffer = null;
+    notifyListeners();
+    if (conversation.active) await prepareVoiceModel();
+  }
+
+  /// Bevorzugte Gesprächsmodelle (klein, schnell, können Werkzeuge).
+  static const voiceModelIds = ['qwen3.5-2b', 'gemma-4-e2b', 'qwen2.5-1.5b'];
+
+  CatalogEntry get voiceModelEntry => modelCatalog.firstWhere((e) => e.id == voiceModelIds.first);
+
+  /// Installiertes Gesprächsmodell (gewählt oder automatisch), null = keins.
+  StoredModel? get voiceModel {
+    final chosen = models.where((m) => m.id == settings.voiceModelId).firstOrNull;
+    if (chosen != null) return chosen;
+    for (final id in voiceModelIds) {
+      final m = models.where((m) => m.catalogId == id).firstOrNull;
+      if (m != null) return m;
+    }
+    return null;
+  }
+
+  /// Lohnt ein eigenes Gesprächsmodell? Nur wenn das Hauptmodell deutlich größer ist.
+  bool voiceModelHelps(StoredModel vm) {
+    final main = loadedModel;
+    if (main == null || main.id == vm.id) return false;
+    return main.sizeBytes > vm.sizeBytes * 1.4;
+  }
+
+  /// Zu schwaches Gerät für ein zweites Modell (Grund) – sonst null.
+  String? voiceModelBlocker(StoredModel? vm) {
+    if (device.deviceClass == DeviceClass.s) return tr('Gerät zu schwach für ein zweites Modell – das Hauptmodell antwortet.');
+    if (vm == null) return null;
+    final loaded = engine != null ? DeviceProfile.estimateRuntimeBytes(loadedModel?.sizeBytes ?? 0) : 0;
+    final need = DeviceProfile.estimateRuntimeBytes(vm.sizeBytes);
+    final avail = LlamaEngine.availableMemory();
+    // Reserve für Spracherkennung, Stimme und das System
+    final reserve = (device.isMobile ? 900 : 1200) * (1 << 20);
+    if (avail > 0 && need + reserve > avail) {
+      return tr('Zu wenig freier Arbeitsspeicher für ein zweites Modell – das Hauptmodell antwortet.');
+    }
+    if (loaded + need > device.memoryBudget()) {
+      return tr('Zu wenig Arbeitsspeicher für ein zweites Modell – das Hauptmodell antwortet.');
+    }
+    return null;
+  }
+
+  /// Beim Start des Gesprächs: Gesprächsmodell laden (oder einmalig herunterladen).
+  Future<void> prepareVoiceModel() async {
+    if (!settings.voiceModel || headless || _loadingVoice) return;
+    final vm = voiceModel;
+    if (vm == null) {
+      final e = voiceModelEntry;
+      final big = (loadedModel?.sizeBytes ?? 0) > e.sizeBytes * 1.4;
+      if (!big) {
+        voiceModelNote.value = null; // Hauptmodell ist schon klein und schnell
+        return;
+      }
+      final blocked = voiceModelBlocker(null);
+      if (blocked != null) {
+        voiceModelNote.value = blocked;
+        return;
+      }
+      if (!device.isMobile && !downloads.containsKey(e.id) && (freeDisk < 0 || freeDisk > e.sizeBytes * 2)) {
+        // Am Desktop automatisch: einmal laden, danach immer verfügbar
+        voiceModelNote.value = tr('Lade Gesprächsmodell im Hintergrund …');
+        appLog('Modellwahl', 'Gesprächsmodell ${e.name} wird geladen');
+        await startDownload(e);
+        if (voiceModel != null && conversation.active) return prepareVoiceModel();
+        voiceModelNote.value = null;
+      } else if (device.isMobile) {
+        voiceModelOffer = e; // Handy: nicht ungefragt 1,3 GB laden – Knopf im Gespräch
+        notifyListeners();
+      }
+      return;
+    }
+    if (!voiceModelHelps(vm)) {
+      voiceModelNote.value = null;
+      return _disposeVoiceModel();
+    }
+    if (voiceResident?.id == vm.id && voiceEngine != null) {
+      _voiceIdle?.cancel();
+      return;
+    }
+    final blocked = voiceModelBlocker(vm);
+    if (blocked != null) {
+      appLog('Modellwahl', 'Kein Gesprächsmodell: $blocked');
+      voiceModelNote.value = blocked;
+      return;
+    }
+    _loadingVoice = true;
+    try {
+      final info = await _info(vm);
+      // Gespräche brauchen wenig Kontext: spart Speicher und Rechenzeit
+      final ctx = math.min(_ctxFor(info), device.isMobile ? 4096 : 8192);
+      final sw = Stopwatch()..start();
+      final e = await LlamaEngine.load(device.engineConfig(vm.path, ctx));
+      if (!conversation.active && !settings.voiceModel) {
+        await e.dispose();
+        return;
+      }
+      await voiceEngine?.dispose();
+      voiceEngine = e;
+      voiceResident = vm;
+      voiceModelNote.value = null;
+      appLog('Modellwahl', 'Gesprächsmodell ${vm.displayName} geladen in ${(sw.elapsedMilliseconds / 1000).toStringAsFixed(1)} s');
+      unawaited(warmUp(voice: true, on: e, model: vm));
+    } catch (e) {
+      appLog('Modellwahl', 'Gesprächsmodell konnte nicht geladen werden: $e', error: true);
+      voiceModelNote.value = tr('Gesprächsmodell konnte nicht geladen werden – das Hauptmodell antwortet.');
+    } finally {
+      _loadingVoice = false;
+      _pollMemory();
+      notifyListeners();
+    }
+  }
+
+  /// Gespräch beendet: Gesprächsmodell nach einer Pause freigeben.
+  void releaseVoiceModelLater() => _touchVoiceModel(idle: true);
+
+  void _touchVoiceModel({bool idle = false}) {
+    _voiceIdle?.cancel();
+    if (!idle && conversation.active) return;
+    _voiceIdle = Timer(Duration(minutes: device.isMobile ? 2 : 10), () async {
+      if (conversation.active) return;
+      if (running) return _touchVoiceModel(idle: true);
+      appLog('Modellwahl', 'Gesprächsmodell nach Pause freigegeben');
+      await _disposeVoiceModel();
+      _pollMemory();
+      notifyListeners();
+    });
+  }
+
+  Future<void> _disposeVoiceModel() async {
+    _voiceIdle?.cancel();
+    final e = voiceEngine;
+    voiceEngine = null;
+    voiceResident = null;
+    if (e != null) await e.dispose();
+  }
+
+  Future<void> setVoiceModelId(String? id) async {
+    settings.voiceModelId = id;
+    await storage.saveSettings(settings);
+    if (voiceResident != null && voiceResident!.id != id) await _disposeVoiceModel();
+    if (conversation.active) unawaited(prepareVoiceModel());
+    notifyListeners();
   }
 
   /// Beim Tippen: Sieht die Anfrage komplex aus, das große Modell schon vorbereiten.
@@ -5408,6 +5657,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     _harness?.stop();
     _runner?.stop();
     engine?.stop();
+    voiceEngine?.stop();
+    strongEngine?.stop();
     _imageEngine?.cancel();
   }
 }

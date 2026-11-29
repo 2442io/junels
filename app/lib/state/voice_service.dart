@@ -1002,6 +1002,7 @@ void _ttsMain(SendPort out) {
   final inbox = ReceivePort();
   out.send(inbox.sendPort);
   sherpa.OfflineTts? tts;
+  PocketTts? pocket;
 
   inbox.listen((dynamic msg) {
     final m = msg as Map;
@@ -1009,12 +1010,24 @@ void _ttsMain(SendPort out) {
     try {
       switch (m['cmd']) {
         case 'load':
-          _initSherpa();
           final dir = Directory(m['dir'] as String);
           if (!dir.existsSync()) {
             out.send({'id': id, 'ok': false, 'error': 'Stimmen-Ordner fehlt: ${dir.path}'});
             return;
           }
+          // Pocket TTS (Kyutai): eigenes Modell über llama.cpp statt sherpa-onnx
+          if (PocketTts.isPocketDir(dir.path)) {
+            final threads = math.max(2, math.min(4, Platform.numberOfProcessors ~/ 2));
+            pocket = PocketTts.load(dir.path, threads: threads);
+            final probe = pocket!.synth('Test.');
+            if (probe.isEmpty) {
+              out.send({'id': id, 'ok': false, 'error': 'Pocket-Stimme geladen, erzeugt aber kein Audio'});
+              return;
+            }
+            out.send({'id': id, 'ok': true, 'engine': 'pocket'});
+            return;
+          }
+          _initSherpa();
           // Archiv kann eine zusätzliche Ordnerebene haben → rekursiv suchen
           final files = dir.listSync(recursive: true).whereType<File>().toList();
           final model = files.where((f) => f.path.endsWith('.onnx')).firstOrNull;
@@ -1075,6 +1088,19 @@ void _ttsMain(SendPort out) {
           }
           out.send({'id': id, 'ok': true});
         case 'synth':
+          final pk = pocket;
+          if (pk != null) {
+            final samples = pk.synth(m['text'] as String);
+            if (samples.isEmpty) {
+              out.send({'id': id, 'ok': true, 'path': null});
+              return;
+            }
+            final path = m['out'] as String;
+            final pcm = _polish(samples, pk.sampleRate);
+            File(path).writeAsBytesSync(encodeWav16(pcm, pk.sampleRate));
+            out.send({'id': id, 'ok': true, 'path': path, 'seconds': pcm.length / pk.sampleRate, 'rate': pk.sampleRate});
+            return;
+          }
           final audio = tts!.generate(text: m['text'] as String, speed: (m['speed'] as num).toDouble());
           if (audio.samples.isEmpty || audio.sampleRate <= 0) {
             out.send({'id': id, 'ok': true, 'path': null});
@@ -1093,6 +1119,8 @@ void _ttsMain(SendPort out) {
         case 'dispose':
           tts?.free();
           tts = null;
+          pocket?.dispose();
+          pocket = null;
           inbox.close();
       }
     } catch (e) {

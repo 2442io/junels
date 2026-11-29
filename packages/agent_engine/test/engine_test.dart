@@ -1233,7 +1233,8 @@ Future<void> main() async {
     check(best(ModelKind.stt, phone12) == 'canary-de', 'Handy → Canary (schnell für Gespräche)');
     // Rechner (Linux/macOS) gilt als Desktop → volle Präzision
     check(best(ModelKind.stt, l) == 'parakeet-v3', 'L Desktop → Parakeet');
-    check(best(ModelKind.tts, m) == 'piper-de-thorsten', 'Stimme → Thorsten');
+    check(best(ModelKind.tts, m) == 'pocket-de', 'Stimme → Pocket TTS (Standard)');
+    check(best(ModelKind.tts, s) == 'piper-de-thorsten', 'schwaches Gerät → Piper Thorsten');
     final noSpace = recommendFor(ModelKind.llm, l, freeDiskBytes: 1 * gb);
     check(noSpace.firstWhere((r) => r.entry.id == 'qwen3.5-9b').suitability == Suitability.noSpace,
         'zu wenig Speicher erkannt');

@@ -465,6 +465,9 @@ class AppSettings {
     this.voicePauseMs = 1200,
     this.voiceSmartTurn = true,
     this.voiceBackchannel = true,
+    this.voiceModel = true,
+    this.voiceModelId,
+    this.pocketOffered = false,
     this.voiceNearField = true,
     this.voiceSmartVad = true,
     this.homeCity = '',
@@ -536,7 +539,7 @@ class AppSettings {
   static const deviceKeys = [
     'contextSize', 'contextAuto', 'lastModelId', 'autoLoadLastModel', 'enabledTools', 'darkMode', 'uiStyle', 'appLanguage', 'guard', 'sttModelId',
     'ttsVoiceId', 'systemVoice', 'sttLanguage', 'autoSpeak', 'sendAfterVoice', 'voiceManualEnd', 'voiceWakeWord',
-    'voiceBargeIn', 'routing', 'autoModel', 'hybridFirst', 'hybridTarget', 'voicePauseMs', 'voiceSmartTurn', 'voiceBackchannel', 'voiceNearField',
+    'voiceBargeIn', 'routing', 'autoModel', 'hybridFirst', 'hybridTarget', 'voicePauseMs', 'voiceSmartTurn', 'voiceBackchannel', 'voiceModel', 'voiceModelId', 'pocketOffered', 'voiceNearField',
     'voiceSmartVad', 'activeProfileId', 'allowedApps',
   ];
 
@@ -595,6 +598,9 @@ class AppSettings {
   List<Map<String, dynamic>> providers;
   bool voiceSmartTurn; // Gesprächsmodus: Satzende erkennen → schneller antworten, bei „und …“ länger warten
   bool voiceBackchannel; // kurze Rückmeldung („Okay, Moment.“), wenn die Antwort dauert
+  bool voiceModel; // Gesprächsmodus: eigenes kleines Modell für schnelle Antworten (komplexe Fragen → Hauptmodell)
+  String? voiceModelId; // gewähltes Gesprächsmodell (null = automatisch)
+  bool pocketOffered; // neue Standardstimme (Pocket TTS) wurde schon eingerichtet/angeboten
   int voicePauseMs; // Gesprächsmodus: so lange Pause beendet die Äußerung
   bool voiceNearField; // Gesprächsmodus: leisere Stimmen im Hintergrund ignorieren
   bool voiceSmartVad; // Gesprächsmodus: Silero-Spracherkennung statt nur Lautstärke
@@ -662,6 +668,9 @@ class AppSettings {
         'voicePauseMs': voicePauseMs,
         'voiceSmartTurn': voiceSmartTurn,
         'voiceBackchannel': voiceBackchannel,
+        'voiceModel': voiceModel,
+        'voiceModelId': voiceModelId,
+        'pocketOffered': pocketOffered,
         'voiceNearField': voiceNearField,
         'voiceSmartVad': voiceSmartVad,
         'homeCity': homeCity,
@@ -733,6 +742,9 @@ class AppSettings {
         voicePauseMs: (j['voicePauseMs'] as num?)?.toInt() ?? 1200,
         voiceSmartTurn: j['voiceSmartTurn'] as bool? ?? true,
         voiceBackchannel: j['voiceBackchannel'] as bool? ?? true,
+        voiceModel: j['voiceModel'] as bool? ?? true,
+        voiceModelId: j['voiceModelId'] as String?,
+        pocketOffered: j['pocketOffered'] as bool? ?? false,
         voiceNearField: j['voiceNearField'] as bool? ?? true,
         voiceSmartVad: j['voiceSmartVad'] as bool? ?? true,
         homeCity: j['homeCity'] as String? ?? '',
