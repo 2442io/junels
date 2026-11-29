@@ -38,10 +38,18 @@ jobs:
         run: |
           cmake -S packages/agent_engine/src -B build-linux -DCMAKE_BUILD_TYPE=Release -DAE_WITH_SD=OFF > /dev/null
           cmake --build build-linux --target agent_engine -j 4 2>&1 | tail -3
-      - name: Paket bauen
-        run: python scripts/voices/build_pocket.py ${{ matrix.id }} ${{ matrix.lang }} ${{ matrix.voice }}
-      - name: Prüfen (Tempo, erster Ton, Whisper-Rückerkennung)
-        run: python scripts/voices/test_pocket.py build-linux/libagent_engine.so ${{ matrix.id }} ${{ matrix.code }}
+      - name: Paket bauen (f16 zum Vergleich und q8_0)
+        run: |
+          python scripts/voices/build_pocket.py f16-${{ matrix.id }} ${{ matrix.lang }} ${{ matrix.voice }} f16
+          python scripts/voices/build_pocket.py ${{ matrix.id }} ${{ matrix.lang }} ${{ matrix.voice }} q8_0
+      - name: Tempo f16 (frei / unter Last)
+        run: |
+          python scripts/voices/test_pocket.py build-linux/libagent_engine.so f16-${{ matrix.id }} ${{ matrix.code }} 0 || true
+          python scripts/voices/test_pocket.py build-linux/libagent_engine.so f16-${{ matrix.id }} ${{ matrix.code }} 2 || true
+      - name: Prüfen q8_0 unter Last (Tempo, erster Ton, Whisper-Rückerkennung)
+        run: |
+          python scripts/voices/test_pocket.py build-linux/libagent_engine.so ${{ matrix.id }} ${{ matrix.code }} 0
+          python scripts/voices/test_pocket.py build-linux/libagent_engine.so ${{ matrix.id }} ${{ matrix.code }} 2
       - name: Packen
         run: |
           tar -cf ${{ matrix.id }}.tar ${{ matrix.id }}

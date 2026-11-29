@@ -16,6 +16,7 @@ from pathlib import Path
 from huggingface_hub import list_repo_files, snapshot_download
 
 out, lang, voice = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+outtype = sys.argv[4] if len(sys.argv) > 4 else "f16"
 repo = "kyutai/pocket-tts-without-voice-cloning"
 llama = Path(os.environ.get("LLAMA_DIR", "third_party/llama.cpp"))
 
@@ -34,8 +35,8 @@ print("Quelle:", d, sorted(p.name for p in d.rglob("*"))[:60])
 
 out.mkdir(parents=True, exist_ok=True)
 conv = llama / "convert_hf_to_gguf.py"
-subprocess.check_call([sys.executable, str(conv), str(d), "--outfile", str(out / "model.gguf")])
-subprocess.check_call([sys.executable, str(conv), str(d), "--mmproj", "--outfile", str(out / "mmproj.gguf")])
+subprocess.check_call([sys.executable, str(conv), str(d), "--outtype", outtype, "--outfile", str(out / "model.gguf")])
+subprocess.check_call([sys.executable, str(conv), str(d), "--mmproj", "--outtype", outtype, "--outfile", str(out / "mmproj.gguf")])
 
 (out / "voice.txt").write_text(voice + "\n")
 (out / "LICENSE.txt").write_text(

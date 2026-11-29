@@ -14,6 +14,7 @@ import wave
 import numpy as np
 
 lib_path, d, lang = sys.argv[1], sys.argv[2], sys.argv[3]
+LOAD = int(sys.argv[4]) if len(sys.argv) > 4 else 0  # parallele Rechenlast (simuliert das Sprachmodell)
 TEXT = {
     "de": "Guten Tag! Morgen wird es in Wien sonnig, mit bis zu achtzehn Grad. Möchtest du noch etwas wissen?",
     "en": "Good morning! Tomorrow will be sunny in Vienna, with up to eighteen degrees. Anything else?",
@@ -61,11 +62,21 @@ def speak(text):
     return np.concatenate(pcm) if pcm else np.zeros(0, np.float32), first, time.time() - t0
 
 speak("Hallo." if lang == "de" else "Hello.")  # aufwärmen
+import multiprocessing as mp
+def _burn():
+    x = 0
+    while True:
+        x = (x * 1103515245 + 12345) & 0xFFFFFFFF
+burners = [mp.Process(target=_burn, daemon=True) for _ in range(LOAD)]
+for b in burners:
+    b.start()
 for threads in [2]:
     samples, first, dt = speak(TEXT)
     dur = len(samples) / rate
     print(f"Audio: {dur:.1f} s bei {rate} Hz, erzeugt in {dt:.2f} s (Echtzeitfaktor {dt / max(dur, 0.01):.2f}), "
-          f"erster Ton nach {first * 1000:.0f} ms")
+          f"erster Ton nach {first * 1000:.0f} ms (Last: {LOAD} Kerne belegt)")
+for b in burners:
+    b.terminate()
 assert dur > 2, "kein/zu kurzes Audio"
 with wave.open("probe.wav", "wb") as w:
     w.setnchannels(1); w.setsampwidth(2); w.setframerate(rate)
