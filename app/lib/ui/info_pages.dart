@@ -14,6 +14,13 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.83.2', [
+    'Websuche liest die zwei besten Treffer gleich mit und gibt dem Agenten die passenden Stellen (z. B. die Gewinnzahlen) – keine extra Runde mehr pro Seite',
+    'Schleifenbremse: höchstens 2 Suchen pro Antwort, dieselbe Suche wird nicht wiederholt – danach antwortet der Agent mit dem, was er gefunden hat',
+    'Einfache Fragen werden nicht mehr „geprüft und nachgebessert“ (das hat die Zeit verdoppelt); Nachbessern nur noch, wenn bisher unter 90 Sekunden vergangen sind',
+    'Handy: höchstens 4 Minuten pro Antwort',
+    'Protokoll: unklarer Schritt heißt jetzt „Schritt ohne Werkzeug“ statt „null“',
+  ]),
   ('1.83.1', [
     'Wetter: Ortsangaben wie „Wien Österreich“ oder „Graz, Steiermark“ werden jetzt gefunden (vorher „Ort nicht gefunden“ → Agent behauptete, keinen Zugriff zu haben)',
     'Internet-Frage im Gespräch: Nach „Ja“ (Knopf oder Stimme) hört die Frage sofort auf, und die Anzeige springt gleich auf „Denke nach …“',

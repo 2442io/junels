@@ -39,6 +39,16 @@ class WebSearchTool extends AgentTool {
   Future<String> run(Map<String, dynamic> args, ToolContext ctx) async {
     final q = (args['query'] ?? '').toString().trim();
     if (q.isEmpty) throw ToolException('query ist leer');
+    // Schleifenbremse: dieselbe Suche nochmal oder mehr als 2 Suchen pro Antwort bringen nichts Neues
+    final done = _searches[ctx] ??= <String>[];
+    final key = simplifyQuery(q).toLowerCase();
+    if (done.length >= 2 || done.contains(key)) {
+      ctx.answerNow = true;
+      return 'Keine weitere Suche (schon ${done.length}× gesucht – eine neue Suche liefert dieselben Treffer). '
+          'Antworte JETZT mit dem, was in den Treffern und Auszügen steht. Steht die Antwort dort nicht, sag das kurz '
+          'und nenne die beste Quelle als Link. Lies höchstens noch EINE Seite mit web_fetch, wenn ein Treffer die Antwort sicher enthält.';
+    }
+    done.add(key);
     await ctx.ensureNetwork('Websuche nach „$q“');
     final (hits, used, errors) = await searchAllEngines(q, fetcher);
     if (hits.isEmpty) {
@@ -46,13 +56,47 @@ class WebSearchTool extends AgentTool {
           'Sag dem Nutzer den Grund und erfinde keine Treffer oder Links. Für Produkte/Preise kann site_search (z. B. geizhals) helfen.';
     }
     String fmt(SearchHit h) => '- ${h.title}\n${h.snippet.isEmpty ? '' : '  ${h.snippet}\n'}  Link: ${h.url}';
+    // Die besten Treffer gleich lesen: spart dem Modell eine (am Handy minutenlange) Runde web_fetch
+    final excerpts = await autoRead(hits, q, fetcher);
     return [
-      'Treffer ($used) – lies die passendsten mit web_fetch, bevor du antwortest. '
-          'Der Nutzer sieht die Treffer als Karten.',
+      if (excerpts.isEmpty)
+        'Treffer ($used) – lies die passendsten mit web_fetch, bevor du antwortest. Der Nutzer sieht die Treffer als Karten.'
+      else
+        'Treffer ($used). Der Nutzer sieht die Treffer als Karten. AUSZÜGE der besten Treffer stehen unten – '
+            'beantwortet ein Auszug die Frage, antworte direkt damit (mit Quelle), ohne weitere Suche.',
       for (final h in hits.take(6)) fmt(h),
       if (hits.length > 6) moreCardsMarker.trim(),
       for (final h in hits.skip(6).take(30)) fmt(h),
+      if (excerpts.isNotEmpty) '\nAUSZÜGE:\n${excerpts.join('\n\n')}',
     ].join('\n');
+  }
+
+  static final _searches = Expando<List<String>>();
+
+  /// Liest bis zu zwei der besten Treffer (parallel, mit Zeitlimit) und liefert die Stellen,
+  /// die zur Frage passen. Google-News-Links werden, wenn möglich, in die Original-Adresse übersetzt.
+  static Future<List<String>> autoRead(List<SearchHit> hits, String query, Future<String> Function(Uri) fetcher,
+      {int pages = 2, Duration timeout = const Duration(seconds: 6)}) async {
+    final urls = <Uri>[];
+    for (final h in hits.take(6)) {
+      var u = h.url;
+      if (u.contains('news.google.com/')) u = decodeGoogleNewsUrl(u) ?? '';
+      final uri = Uri.tryParse(u);
+      if (uri == null || !uri.hasScheme || uri.host.isEmpty || WebFetchTool._isPrivateHost(uri.host)) continue;
+      if (urls.any((x) => x.host == uri.host)) continue; // verschiedene Quellen
+      urls.add(uri);
+      if (urls.length >= pages) break;
+    }
+    final out = await Future.wait(urls.map((u) async {
+      try {
+        final html = await fetcher(u).timeout(timeout);
+        final ex = pageExcerpt(html, query);
+        return ex.isEmpty ? null : 'Auszug aus $u:\n$ex';
+      } catch (_) {
+        return null;
+      }
+    }));
+    return out.whereType<String>().toList();
   }
 
   /// Fragt die Suchmaschinen der Reihe nach ab: (Treffer, benutzte Maschine, Fehler).
@@ -636,4 +680,58 @@ List<ResultCard> parseResultCards(String observation) {
   }
   flush();
   return out;
+}
+
+/// Google-News-Link (…/rss/articles/CBMi…) → Original-Adresse, falls sie im Link steckt
+/// (bei älteren Links base64-kodiert). null = nicht auflösbar.
+String? decodeGoogleNewsUrl(String link) {
+  final m = RegExp(r'/articles/([A-Za-z0-9_-]+)').firstMatch(link);
+  if (m == null) return null;
+  var b64 = m.group(1)!;
+  while (b64.length % 4 != 0) {
+    b64 += '=';
+  }
+  try {
+    final s = latin1.decode(base64Url.decode(b64), allowInvalid: true);
+    final i = s.indexOf('http');
+    if (i < 0) return null;
+    var j = i;
+    while (j < s.length && s.codeUnitAt(j) > 0x20 && s.codeUnitAt(j) < 0x7f) {
+      j++;
+    }
+    final url = s.substring(i, j);
+    return Uri.tryParse(url)?.host.isNotEmpty == true ? url : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+/// Stellen einer Seite, die zur Frage passen: Sätze/Zeilen mit Suchwörtern, Zahlen bevorzugt.
+String pageExcerpt(String html, String query, {int max = 900}) {
+  final body = html.replaceAll(RegExp(r'<(script|style|nav|footer|header)[^>]*>.*?</\1>', dotAll: true, caseSensitive: false), ' ');
+  final text = htmlToText(body);
+  final words = WebSearchTool.simplifyQuery(query).toLowerCase().split(RegExp(r'\s+')).where((w) => w.length > 2).toSet();
+  final parts = text
+      .split(RegExp(r'(?<=[.!?])\s+|\n+'))
+      .map((p) => p.trim())
+      .where((p) => p.length >= 20 && p.length <= 400)
+      .toList();
+  final scored = <(int, int)>[];
+  for (var i = 0; i < parts.length; i++) {
+    final l = parts[i].toLowerCase();
+    var sc = 0;
+    for (final w in words) {
+      if (l.contains(w)) sc += 2;
+    }
+    if (RegExp(r'\d').hasMatch(l)) sc += 1;
+    if (sc >= 3) scored.add((sc, i));
+  }
+  scored.sort((a, b) => b.$1.compareTo(a.$1));
+  final pick = scored.take(6).map((e) => e.$2).toList()..sort();
+  final b = StringBuffer();
+  for (final i in pick) {
+    if (b.length + parts[i].length > max) break;
+    b.writeln(parts[i]);
+  }
+  return b.toString().trim();
 }

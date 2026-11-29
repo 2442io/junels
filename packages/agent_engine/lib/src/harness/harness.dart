@@ -181,11 +181,15 @@ class AgentHarness {
             answer.trim().isNotEmpty &&
             !called.any(isAction) &&
             (options.verify == CheckMode.always ||
-                (options.verify == CheckMode.auto && (called.length >= 2 || (planOn && called.isNotEmpty))));
+                // automatisch nur bei mehrteiligen Aufträgen – eine einfache Frage mit zwei Suchen wird nicht geprüft
+                (options.verify == CheckMode.auto &&
+                    ((planOn && called.isNotEmpty) || (called.toSet().length >= 2 && looksComplex(input)))));
         if (verifyOn) {
           final (ok, feedback) = await _check(input, answer, called);
           out.add(AnswerChecked(ok, feedback));
-          if (!ok && feedback.isNotEmpty && !_stopped && sw.elapsed < options.budget.maxTime * 0.8) {
+          // Nachbessern kostet einen ganzen zweiten Durchgang – nur, wenn bisher wenig Zeit verbraucht wurde
+          final late = sw.elapsed > options.budget.maxTime * 0.5 || sw.elapsed > const Duration(seconds: 90);
+          if (!ok && feedback.isNotEmpty && !_stopped && !late) {
             finished = null;
             await pass(again(), [...history, ChatMessage('user', input), ChatMessage('assistant', answer)],
                 'Prüfung deiner Antwort: Es fehlt noch: $feedback\nErgänze oder korrigiere das. Nutze Werkzeuge nur, um fehlende '

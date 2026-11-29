@@ -2849,8 +2849,10 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       'beginne sofort mit der Antwort, sprich nicht über deine Anweisungen. Unverständliche Frage: kurz nachfragen („Meintest du …?“). Sagt der Nutzer „weiter“, setze deine vorige Antwort fort. Du heißt ${settings.agentName}.]';
 
   /// Budget je Auftrag aus dem aktiven Agenten-Profil
-  HarnessBudget get harnessBudget =>
-      HarnessBudget(maxTime: Duration(minutes: activeProfile.maxMinutes), maxTokens: activeProfile.maxTokensK * 1000);
+  /// Handy: höchstens 4 Minuten je Antwort – danach antwortet der Agent mit dem, was er hat.
+  HarnessBudget get harnessBudget => HarnessBudget(
+      maxTime: Duration(minutes: device.isMobile ? math.min(4, activeProfile.maxMinutes) : activeProfile.maxMinutes),
+      maxTokens: activeProfile.maxTokensK * 1000);
 
   AgentRunner _makeRunner(AgentBackend eng, String system,
       {List<AgentTool>? tools, String? requiredTool, Conversation? conv, bool interactive = false}) {
@@ -5680,7 +5682,10 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     } finally {
       if (answer.error != null) appLog('Agent', 'Antwort fehlgeschlagen: ${answer.error}', error: true);
       for (final st in answer.steps) {
-        if (st.isError == true) appLog('Tool', '${st.tool}: ${st.observation ?? ''}', error: true);
+        if (st.isError == true) {
+          appLog('Tool', st.tool == null ? 'Schritt ohne Werkzeug: ${st.observation ?? st.thought ?? ''}' : '${st.tool}: ${st.observation ?? ''}',
+              error: true);
+        }
       }
       final ms = lastStats;
       appLog('Agent', '${voice ? 'Gespräch' : 'Chat'}: ${answer.steps.length} Schritt(e)'

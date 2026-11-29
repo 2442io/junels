@@ -1213,6 +1213,35 @@ Future<void> main() async {
     });
   }
 
+  await group('Websuche: Auszüge und Schleifenbremse', () async {
+    final raw = [8, 19, 34, 43, ...'https://www.weekend.at/news/euromillionen'.codeUnits, 210, 1, 0];
+    final link = 'https://news.google.com/rss/articles/${base64Url.encode(raw).replaceAll('=', '')}?oc=5';
+    check(decodeGoogleNewsUrl(link) == 'https://www.weekend.at/news/euromillionen', 'Google-News-Link aufgelöst');
+    check(decodeGoogleNewsUrl('https://news.google.com/rss/articles/AU_yqLxyz?oc=5') == null, 'neues Format → null');
+    const page = '<html><nav>Menü Lotto</nav><p>Willkommen auf unserer Seite.</p>'
+        '<p>Die EuroMillionen-Gewinnzahlen vom Freitag, 27.11.2026: 4, 12, 23, 38, 41 – Sterne 3 und 9.</p>'
+        '<p>Der Jackpot steigt auf 120 Millionen Euro.</p><script>var x="EuroMillionen 1 2 3";</script></html>';
+    final ex = pageExcerpt(page, 'EuroMillionen aktuelle Gewinnzahlen');
+    check(ex.contains('4, 12, 23, 38, 41') && !ex.contains('var x') && !ex.contains('Willkommen'), 'Auszug mit den Zahlen: $ex');
+    final ctx = ToolContext(requestNetwork: (_) async => true);
+    var calls = 0;
+    final tool = WebSearchTool(fetcher: (u) async {
+      calls++;
+      if (u.host.contains('duckduckgo') && u.path == '/html/') {
+        return '<div class="result__body"><a class="result__a" href="https://lotto.example/em">EuroMillionen Zahlen</a>'
+            '<a class="result__snippet">aktuelle Ziehung</a></div>';
+      }
+      return page;
+    });
+    final r1 = await tool.run({'query': 'EuroMillionen aktuelle Gewinnzahlen'}, ctx);
+    check(r1.contains('AUSZÜGE') && r1.contains('38, 41'), 'Suche liest den besten Treffer gleich mit');
+    final r2 = await tool.run({'query': 'EuroMillionen Gewinnzahlen aktuell'}, ctx);
+    final before = calls;
+    final r3 = await tool.run({'query': 'EuroMillionen Zahlen heute 2026'}, ctx);
+    check(!r2.contains('Keine weitere Suche'), 'zweite, andere Suche ist erlaubt');
+    check(r3.contains('Keine weitere Suche') && calls == before && ctx.answerNow, 'dritte Suche wird nicht mehr ausgeführt');
+  });
+
   await group('Wetter-Schnellantwort', () async {
     final now = DateTime(2026, 11, 29); // Sonntag
     final a = parseWeatherAsk('Wie wird das Wetter morgen?', now: now)!;
