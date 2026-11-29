@@ -178,7 +178,7 @@ class WebSearchTool extends AgentTool {
 
   static List<SearchHit> parseDuckDuckGo(String html) {
     final hits = <SearchHit>[];
-    final blocks = html.split('class="result__body"').skip(1);
+    final blocks = html.split(RegExp(r'class="[^"]*\bresult__body\b[^"]*"')).skip(1);
     for (final b in blocks) {
       // Attribut-Reihenfolge egal (DuckDuckGo stellt href mal vor, mal nach class)
       final tag = RegExp(r'<a\b[^>]*class="[^"]*result__a[^"]*"[^>]*>(.*?)</a>', dotAll: true).firstMatch(b);
@@ -214,7 +214,7 @@ class WebSearchTool extends AgentTool {
 
   static List<SearchHit> parseBing(String html) {
     final hits = <SearchHit>[];
-    for (final b in html.split('<li class="b_algo"').skip(1)) {
+    for (final b in html.split(RegExp(r'<li\b[^>]*class="b_algo\b[^"]*"')).skip(1)) {
       final h2 = RegExp(r'<h2\b[^>]*>(.*?)</h2>', dotAll: true).firstMatch(b)?.group(1) ?? '';
       final at = RegExp(r'<a\b([^>]*)>(.*?)</a>', dotAll: true).firstMatch(h2);
       final hm = at == null ? null : RegExp(r'href="([^"]+)"').firstMatch(at.group(1)!);
