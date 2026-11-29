@@ -140,14 +140,25 @@ class _SidebarState extends State<Sidebar> {
                   const SizedBox(width: 10),
                   Text('Junels', style: t.titleMedium?.copyWith(fontSize: 18, letterSpacing: -0.4)),
                   const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                    decoration: BoxDecoration(
+                  // Tippen auf die Version: Versionsübersicht und Update
+                  Tooltip(
+                    message: tr('Versionen & Update'),
+                    child: InkWell(
                       borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: c.amber.withValues(alpha: 0.6)),
+                      onTap: () {
+                        if (widget.inDrawer) Scaffold.maybeOf(context)?.closeDrawer();
+                        openUpdates(context);
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(color: c.amber.withValues(alpha: 0.6)),
+                        ),
+                        child: Text('v$appVersion',
+                            style: TextStyle(fontFamily: Ui.mono, fontSize: 10.5, color: c.amber, fontWeight: FontWeight.w500)),
+                      ),
                     ),
-                    child: Text('v$appVersion',
-                        style: TextStyle(fontFamily: Ui.mono, fontSize: 10.5, color: c.amber, fontWeight: FontWeight.w500)),
                   ),
                   if (widget.inDrawer) ...[
                     const Spacer(),

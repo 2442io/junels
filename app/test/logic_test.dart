@@ -4,6 +4,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:offline_agent/data/models.dart';
 import 'package:offline_agent/state/app_controller.dart';
+import 'package:offline_agent/state/memory_store.dart';
 import 'package:offline_agent/state/automation.dart';
 import 'package:offline_agent/state/guide.dart';
 import 'package:offline_agent/state/notifications.dart';

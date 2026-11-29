@@ -18,6 +18,7 @@ const changelog = <(String, List<String>)>[
     'Gedächtnis lernt, was wichtig ist: Erinnerungen, die oft zu deinen Fragen passen, rücken automatisch in den Systemprompt; der Rest bleibt gespeichert und der Agent sucht ihn bei Bedarf (neues Werkzeug „Erinnerungen“)',
     'Kürzerer Systemprompt: höchstens ca. 900 Zeichen Erinnerungen statt bis zu 2.000 – schnellerer Start, vor allem am Handy',
     'Wissen & Gedächtnis: Erinnerungen anheften (immer im Systemprompt), Anzeige „im Systemprompt“ und wie oft gebraucht',
+    'Menü: Tippen auf die Versionsnummer öffnet die Versionsübersicht mit Update',
   ]),
   ('1.85.0', [
     'Einstellungen → KI → Systemprompt: den Systemprompt ansehen, bearbeiten, speichern und auf Standard zurücksetzen (je Profil). Zusätzlich lässt sich der vollständige Text ansehen, wie ihn das Modell bekommt',

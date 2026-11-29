@@ -888,4 +888,5 @@ const enStrings = <String, String>{
   'Nicht mehr anheften': 'Unpin',
   'Anheften – immer im Systemprompt': 'Pin – always in system prompt',
   'Oft gebrauchte und angeheftete Erinnerungen stehen im Systemprompt; die übrigen sucht der Agent bei Bedarf.': 'Frequently used and pinned memories are in the system prompt; the agent looks up the rest when needed.',
+  'Versionen & Update': 'Versions & update',
 };
