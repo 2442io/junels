@@ -2822,40 +2822,74 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
 
   /// System-Prompt: Profil + Gedächtnis (+ Gesprächsmodus). Bleibt zwischen Turns gleich,
   /// damit der Präfix-Cache greift; die Wissensbasis-Auszüge kommen in die Nutzernachricht.
+  /// Standard-Systemprompt des aktiven Profils (ohne Erinnerungen, Werkzeugliste und Gesprächsmodus –
+  /// die ergänzt die App automatisch).
+  String defaultSystemPrompt({bool files = true, bool browser = true}) {
+    final b = StringBuffer(activeProfile.systemPrompt.trim());
+    b.write('\n\nREAKTIONEN: Teilt der Nutzer nur etwas mit (keine Frage, kein Auftrag), antworte nur mit einem passenden '
+        'Emoji wie 👍 (im Gesprächsmodus: „Alles klar.“) – ist es für später wichtig, merke es dir vorher. '
+        'Frag nur nach, wenn wirklich etwas Wesentliches fehlt; sonst handle mit sinnvollen Annahmen.');
+    b.write('\n\nQUELLEN: Stütze dich auf Auszüge aus der Wissensbasis, angehängte Dokumente oder '
+        'Webseiten, wenn vorhanden, und nenne sie im Text (Titel oder Adresse). Nutzt du nur dein eigenes '
+        'Wissen, sag das nicht extra – die App ergänzt die Quellenangabe automatisch.');
+    if (files) b.write('\n\nDATEIEN: Wünscht der Nutzer ein Dokument, eine Präsentation, ein Diagramm oder ein Bild, '
+        'erstelle es mit create_document (PDF), create_word (Word), create_excel (Excel-Tabelle), create_presentation, '
+        'create_chart bzw. generate_image. Angehängte oder erstellte Dateien änderst du mit edit_file statt neu. '
+        'Bilder und Diagramme zuerst erzeugen, dann im Dokument/den Folien mit ![](dateiname.png) einbinden. '
+        'Schreibe Inhalte vollständig und gut gegliedert. Beschreibe Folien oder Dokumente nie nur (kein Folienplan, '
+        'keine Anleitung zum Selbermachen) – erstelle die Datei. Links zu Design-Vorlagen oder Beispielbildern nicht öffnen, '
+        'sondern bei create_presentation als vorlage angeben. Die Dateien erscheinen automatisch im Chat – '
+        'in der final_answer nur kurz sagen, was erstellt wurde.');
+    if (browser) b.write('\n\nBROWSER: Nennt der Nutzer eine Webseite oder Adresse, öffne sie mit browser '
+        '(action "open" oder "search") – nicht web_search. Wiederhole keine Suche, die schon nichts gefunden hat. '
+        'Für aktuelle Preise, Flüge, Hotels, Bahn und Verfügbarkeiten öffne mit browser direkt eine passende Seite, z. B. '
+        'https://www.google.com/travel/flights?q=Flights+from+Vienna+to+Toulouse oder https://www.booking.com – '
+        'und lies dort die Preise ab. Gib nicht auf, ohne den Browser versucht zu haben, und verweise nie auf unpassende Seiten '
+        '(z. B. Geizhals ist für Technik, nicht für Flüge).');
+    return b.toString();
+  }
+
+  /// Systemprompt, den der Agent nutzt: eigener Text (Einstellungen → KI → Systemprompt) oder Standard.
+  String get systemPrompt {
+    final own = settings.systemPrompts[activeProfile.id];
+    return own != null && own.trim().isNotEmpty ? own.trim() : defaultSystemPrompt();
+  }
+
+  bool get systemPromptCustom => (settings.systemPrompts[activeProfile.id] ?? '').trim().isNotEmpty;
+
+  Future<void> saveSystemPrompt(String text) async {
+    final t = text.trim();
+    if (t.isEmpty || t == defaultSystemPrompt().trim()) {
+      settings.systemPrompts.remove(activeProfile.id);
+    } else {
+      settings.systemPrompts[activeProfile.id] = t;
+    }
+    await storage.saveSettings(settings);
+    appLog('Einstellungen', systemPromptCustom ? 'Eigener Systemprompt gespeichert (${activeProfile.name})' : 'Systemprompt auf Standard (${activeProfile.name})');
+    notifyListeners();
+  }
+
+  Future<void> resetSystemPrompt() => saveSystemPrompt('');
+
+  /// Vollständiger Text, den das Modell bekommt (für die Vorschau) – ohne Werkzeugbeschreibungen.
+  String systemPromptPreview({bool voice = false}) => _systemText(voice: voice);
+
   String _systemText({bool voice = false, List<AgentTool>? tools}) {
     final activeTools = tools ?? this.activeTools;
-    final profile = activeProfile;
-    final system = StringBuffer(profile.systemPrompt.trim());
+    // Standard: Datei- und Browser-Regeln nur, wenn die Werkzeuge dabei sind (kürzerer Prompt = schnellerer Start)
+    final system = StringBuffer(systemPromptCustom
+        ? systemPrompt
+        : defaultSystemPrompt(
+            files: activeTools.any((t) => t.name.startsWith('create_') || t.name == 'generate_image'),
+            browser: activeTools.any((t) => t.name == 'browser')));
+    if (imageModel != null && activeTools.any((t) => t.name.startsWith('create_')) && !systemPromptCustom) {
+      system.write('\nFür Bilder in Folien/Dokumenten schreibe ![kurze englische Bildbeschreibung](auto) – sie werden automatisch erzeugt.');
+    }
     final mem = memory.promptBlock();
     if (mem.isNotEmpty) system.write('\n\n$mem');
     if (activeTools.any((t) => t.name == 'remember')) {
       system.write('\nWenn der Nutzer etwas Wichtiges über sich erzählt oder dich bittet, '
           'dir etwas zu merken, nutze das Tool remember.');
-    }
-    system.write('\n\nREAKTIONEN: Teilt der Nutzer nur etwas mit (keine Frage, kein Auftrag), antworte nur mit einem passenden '
-        'Emoji wie 👍 (im Gesprächsmodus: „Alles klar.“) – ist es für später wichtig, merke es dir vorher. '
-        'Frag nur nach, wenn wirklich etwas Wesentliches fehlt; sonst handle mit sinnvollen Annahmen.');
-    system.write('\n\nQUELLEN: Stütze dich auf Auszüge aus der Wissensbasis, angehängte Dokumente oder '
-        'Webseiten, wenn vorhanden, und nenne sie im Text (Titel oder Adresse). Nutzt du nur dein eigenes '
-        'Wissen, sag das nicht extra – die App ergänzt die Quellenangabe automatisch.');
-    if (activeTools.any((t) => t.name.startsWith('create_') || t.name == 'generate_image')) {
-      system.write('\n\nDATEIEN: Wünscht der Nutzer ein Dokument, eine Präsentation, ein Diagramm oder ein Bild, '
-          'erstelle es mit create_document (PDF), create_word (Word), create_excel (Excel-Tabelle), create_presentation, '
-          'create_chart bzw. generate_image. Angehängte oder erstellte Dateien änderst du mit edit_file statt neu. '
-          '${imageModel != null ? 'Für Bilder in Folien/Dokumenten schreibe ![kurze englische Bildbeschreibung](auto) – sie werden automatisch erzeugt. ' : ''}'
-          'Bilder und Diagramme zuerst erzeugen, dann im Dokument/den Folien mit ![](dateiname.png) einbinden. '
-          'Schreibe Inhalte vollständig und gut gegliedert. Beschreibe Folien oder Dokumente nie nur (kein Folienplan, '
-          'keine Anleitung zum Selbermachen) – erstelle die Datei. Links zu Design-Vorlagen oder Beispielbildern nicht öffnen, '
-          'sondern bei create_presentation als vorlage angeben. Die Dateien erscheinen automatisch im Chat – '
-          'in der final_answer nur kurz sagen, was erstellt wurde.');
-    }
-    if ((tools ?? activeTools).any((t) => t.name == 'browser')) {
-      system.write('\n\nBROWSER: Nennt der Nutzer eine Webseite oder Adresse, öffne sie mit browser '
-          '(action "open" oder "search") – nicht web_search. Wiederhole keine Suche, die schon nichts gefunden hat. '
-          'Für aktuelle Preise, Flüge, Hotels, Bahn und Verfügbarkeiten öffne mit browser direkt eine passende Seite, z. B. '
-          'https://www.google.com/travel/flights?q=Flights+from+Vienna+to+Toulouse oder https://www.booking.com – '
-          'und lies dort die Preise ab. Gib nicht auf, ohne den Browser versucht zu haben, und verweise nie auf unpassende Seiten '
-          '(z. B. Geizhals ist für Technik, nicht für Flüge).');
     }
     if (voice) {
       system.write('\n\nGESPRÄCHSMODUS: Deine Antwort wird vorgelesen. Antworte wie im persönlichen Gespräch: '

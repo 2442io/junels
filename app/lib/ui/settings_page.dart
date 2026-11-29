@@ -2,6 +2,7 @@
 // links die Bereiche, rechts der Inhalt (auf dem Handy als Liste mit Unterseiten).
 
 import 'guardrails_page.dart' show openGuardrails;
+import 'system_prompt_page.dart' show openSystemPrompt;
 import 'dart:io';
 
 import 'package:agent_engine/agent_engine.dart';
@@ -63,6 +64,10 @@ List<SettingsEntry> settingsEntries(AppController app) => [
           keywords: [tr('KI-Anbieter'), 'OpenAI', 'Anthropic', 'Claude', 'Gemini', 'Ollama', 'On-Prem', 'Hybrid', tr('API-Schlüssel'), 'Routing']),
       SettingsEntry('agent', 'KI', Icons.smart_toy_outlined, tr('Agent & Werkzeuge'), tr('Profil, Persönlichkeit, welche Werkzeuge der Agent nutzt'),
           keywords: [tr('Profil'), tr('Systemprompt'), tr('Werkzeuge'), 'Tools', tr('Websuche'), tr('Wetter')]),
+      SettingsEntry('systemprompt', 'KI', Icons.article_outlined, tr('Systemprompt'),
+          app.systemPromptCustom ? tr('Eigener Text · ansehen, bearbeiten, zurücksetzen') : tr('Standard · ansehen, bearbeiten, zurücksetzen'),
+          keywords: [tr('Systemprompt'), 'System Prompt', tr('Anweisungen'), 'Prompt', tr('Standard')],
+          open: openSystemPrompt),
       SettingsEntry('guard', 'KI', Icons.shield_outlined, 'Guardrails',
           switch (app.guard.level) {
             'strict' => tr('Streng · Leitplanken für den Agenten'),

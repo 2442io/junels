@@ -14,6 +14,9 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.85.0', [
+    'Einstellungen → KI → Systemprompt: den Systemprompt ansehen, bearbeiten, speichern und auf Standard zurücksetzen (je Profil). Zusätzlich lässt sich der vollständige Text ansehen, wie ihn das Modell bekommt',
+  ]),
   ('1.84.1', [
     'Börsenkurse in ca. 1 Sekunde: „Was kostet die Apple-Aktie?“ beantwortet Junels direkt mit Yahoo Finance (Kurs, Veränderung zum Vortag, Börse, Uhrzeit) – auch Bitcoin',
     'Websuche repariert: DuckDuckGo hatte das Seitenlayout geändert, dadurch kamen nur noch Schlagzeilen aus Google News ohne Inhalt. Jetzt wieder echte Treffer mit Auszügen (z. B. Kurse, Gewinnzahlen)',

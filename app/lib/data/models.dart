@@ -479,7 +479,9 @@ class AppSettings {
     this.lastWatchScan = 0,
     this.systemCheckSeen = false,
     Map<String, String>? installed,
+    Map<String, String>? systemPrompts,
   })  : voiceSpeed = voiceSpeed ?? {},
+        systemPrompts = systemPrompts ?? {},
         setups = setups ?? {},
         allowedApps = allowedApps ?? [],
         enabledTools = enabledTools ??
@@ -617,6 +619,9 @@ class AppSettings {
   /// Installierte Sprach-Modelle: Katalog-ID → Pfad (Datei oder Ordner)
   final Map<String, String> installed;
 
+  /// Eigener Systemprompt je Profil (Profil-ID → Text); fehlt der Eintrag, gilt der Standard.
+  final Map<String, String> systemPrompts;
+
   Map<String, Object?> toJson() => {
         'contextSize': contextSize,
         if (feedSeen != null) 'feedSeen': feedSeen!.toIso8601String(),
@@ -684,6 +689,7 @@ class AppSettings {
         'lastWatchScan': lastWatchScan,
         'systemCheckSeen': systemCheckSeen,
         'installed': installed,
+        'systemPrompts': systemPrompts,
         'toolsVersion': toolsVersion,
       };
 
@@ -759,6 +765,7 @@ class AppSettings {
         lastWatchScan: (j['lastWatchScan'] as num?)?.toInt() ?? 0,
         systemCheckSeen: j['systemCheckSeen'] as bool? ?? false,
         installed: (j['installed'] as Map?)?.cast<String, String>(),
+        systemPrompts: (j['systemPrompts'] as Map?)?.cast<String, String>(),
       ).._migrateTools((j['toolsVersion'] as num?)?.toInt() ?? 1);
 
   static const toolsVersion = 17;
