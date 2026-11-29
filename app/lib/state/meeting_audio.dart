@@ -2,6 +2,7 @@
 // Aufnahme als WAV sichern. Alles auf dem Gerät (sherpa-onnx); die Modelle werden einmal geladen.
 
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -61,84 +62,144 @@ class MeetingModels {
     onProgress?.call(1, 'Fertig');
   }
 
-  sherpa.SpeakerEmbeddingExtractor? _extractor;
-  sherpa.AudioTagging? _tagger;
+  // Sprecher- und Geräuscherkennung laufen in einem eigenen Isolate: die Oberfläche bleibt flüssig
+  // und die Spracherkennung arbeitet gleichzeitig am nächsten Abschnitt.
+  Isolate? _iso;
+  SendPort? _send;
+  Stream<dynamic>? _responses;
+  int _id = 1;
   bool _tried = false;
+  Future<bool>? _loading;
+
+  bool get ready => _send != null;
 
   /// Modelle laden (falls vorhanden). Ohne Modelle: keine Sprecher-/Geräuscherkennung.
-  bool load({int threads = 2}) {
-    if (_extractor != null) return true;
-    if (_tried || !installed) return false;
+  Future<bool> load({int threads = 2}) {
+    if (_send != null) return Future.value(true);
+    if (_tried || !installed) return Future.value(false);
+    return _loading ??= _start(threads).whenComplete(() => _loading = null);
+  }
+
+  Future<bool> _start(int threads) async {
     _tried = true;
     try {
-      ensureSherpa();
-      _extractor = sherpa.SpeakerEmbeddingExtractor(
-          config: sherpa.SpeakerEmbeddingExtractorConfig(model: speakerModel.path, numThreads: threads, debug: false));
-      _tagger = sherpa.AudioTagging(
-          config: sherpa.AudioTaggingConfig(
-              model: sherpa.AudioTaggingModelConfig(ced: taggingModel.path, numThreads: threads, debug: false), labels: taggingLabels.path));
-      appLog('Mitschrift', 'Sprecher- und Geräuscherkennung geladen');
+      final rp = ReceivePort();
+      final iso = await Isolate.spawn(_meetingMain, rp.sendPort, debugName: 'mitschrift');
+      final responses = rp.asBroadcastStream();
+      final send = await responses.first.timeout(const Duration(seconds: 20)) as SendPort;
+      send.send({
+        'cmd': 'load',
+        'id': 0,
+        'speaker': speakerModel.path,
+        'tag': taggingModel.path,
+        'labels': taggingLabels.path,
+        'threads': threads,
+      });
+      final r = await responses.firstWhere((m) => m is Map && m['id'] == 0).timeout(const Duration(seconds: 60)) as Map;
+      if (r['ok'] != true) {
+        iso.kill(priority: Isolate.immediate);
+        appLog('Mitschrift', 'Sprecher-/Geräuscherkennung nicht verfügbar: ${r['error']}', error: true);
+        return false;
+      }
+      _iso = iso;
+      _responses = responses;
+      _send = send;
+      appLog('Mitschrift', 'Sprecher- und Geräuscherkennung geladen (eigener Prozess)');
       return true;
     } catch (e) {
       appLog('Mitschrift', 'Sprecher-/Geräuscherkennung nicht verfügbar: $e', error: true);
-      _extractor = null;
-      _tagger = null;
       return false;
     }
   }
 
-  bool get ready => _extractor != null;
-
-  /// Stimm-Fingerabdruck (normiert) oder null
-  Float32List? embed(Float32List pcm) {
-    final x = _extractor;
-    if (x == null || pcm.length < 16000 * 0.8) return null;
+  /// Stimm-Fingerabdruck (normiert) und/oder Geräusche eines Abschnitts – im Hintergrund.
+  Future<(Float32List?, List<(String, double)>)> analyze(Float32List pcm, {bool embed = true, bool tag = true}) async {
+    final send = _send, responses = _responses;
+    if (send == null || responses == null) return (null, const <(String, double)>[]);
+    final id = _id++;
+    final f = responses.firstWhere((m) => m is Map && m['id'] == id);
+    send.send({'cmd': 'analyze', 'id': id, 'embed': embed, 'tag': tag, 'pcm': TransferableTypedData.fromList([pcm])});
     try {
-      final s = x.createStream();
-      s.acceptWaveform(samples: pcm, sampleRate: 16000);
-      s.inputFinished();
-      Float32List? e;
-      if (x.isReady(s)) e = x.compute(s);
-      s.free();
-      if (e == null || e.isEmpty) return null;
-      return _norm(Float32List.fromList(e));
+      final r = await f.timeout(const Duration(seconds: 30)) as Map;
+      final e = r['embed'];
+      final emb = e is TransferableTypedData ? e.materialize().asFloat32List() : null;
+      final tags = [for (final t in (r['tags'] as List? ?? const [])) ('${(t as List)[0]}', (t[1] as num).toDouble())];
+      return (emb == null || emb.isEmpty ? null : _norm(Float32List.fromList(emb)), tags);
     } catch (e) {
-      appLog('Mitschrift', 'Fingerabdruck: $e', error: true);
-      return null;
+      appLog('Mitschrift', 'Analyse: $e', error: true);
+      return (null, const <(String, double)>[]);
     }
   }
 
-  /// Was ist zu hören? (AudioSet-Namen mit Wahrscheinlichkeit)
-  List<(String, double)> tag(Float32List pcm, {int topK = 6}) {
-    final t = _tagger;
-    if (t == null || pcm.length < 16000 * 0.5) return const [];
-    try {
-      // höchstens 10 s aus der Mitte – reicht und bleibt schnell
-      var x = pcm;
-      if (x.length > 160000) {
-        final s = (x.length - 160000) ~/ 2;
-        x = Float32List.sublistView(x, s, s + 160000);
-      }
-      final st = t.createStream();
-      st.acceptWaveform(samples: Float32List.fromList(x), sampleRate: 16000);
-      final r = t.compute(stream: st, topK: topK);
-      st.free();
-      return [for (final e in r) (e.name, e.prob)];
-    } catch (e) {
-      appLog('Mitschrift', 'Geräusche: $e', error: true);
-      return const [];
-    }
-  }
+  Future<List<(String, double)>> tag(Float32List pcm) async => (await analyze(pcm, embed: false)).$2;
 
   void dispose() {
-    try {
-      _extractor?.free();
-      _tagger?.free();
-    } catch (_) {}
-    _extractor = null;
-    _tagger = null;
+    _send?.send({'cmd': 'dispose', 'id': -1});
+    _iso?.kill(priority: Isolate.beforeNextEvent);
+    _iso = null;
+    _send = null;
+    _responses = null;
     _tried = false;
   }
+}
+
+/// Hintergrund-Prozess: Stimm-Fingerabdruck (CAM++) und Geräusche (CED) mit sherpa-onnx.
+void _meetingMain(SendPort out) {
+  final inbox = ReceivePort();
+  out.send(inbox.sendPort);
+  sherpa.SpeakerEmbeddingExtractor? ex;
+  sherpa.AudioTagging? tg;
+  inbox.listen((dynamic msg) {
+    final m = msg as Map;
+    final id = m['id'];
+    try {
+      switch (m['cmd']) {
+        case 'load':
+          ensureSherpa();
+          final threads = m['threads'] as int;
+          ex = sherpa.SpeakerEmbeddingExtractor(
+              config: sherpa.SpeakerEmbeddingExtractorConfig(model: m['speaker'] as String, numThreads: threads, debug: false));
+          tg = sherpa.AudioTagging(
+              config: sherpa.AudioTaggingConfig(
+                  model: sherpa.AudioTaggingModelConfig(ced: m['tag'] as String, numThreads: threads, debug: false), labels: m['labels'] as String));
+          out.send({'id': id, 'ok': true});
+        case 'analyze':
+          final pcm = (m['pcm'] as TransferableTypedData).materialize().asFloat32List();
+          Float32List? emb;
+          final tags = <List<Object>>[];
+          final x = ex;
+          if (m['embed'] == true && x != null && pcm.length >= 16000 * 0.8) {
+            final s = x.createStream();
+            s.acceptWaveform(samples: pcm, sampleRate: 16000);
+            s.inputFinished();
+            if (x.isReady(s)) emb = Float32List.fromList(x.compute(s));
+            s.free();
+          }
+          final t = tg;
+          if (m['tag'] == true && t != null && pcm.length >= 16000 * 0.5) {
+            // höchstens 10 s aus der Mitte – reicht und bleibt schnell
+            var y = pcm;
+            if (y.length > 160000) {
+              final st = (y.length - 160000) ~/ 2;
+              y = Float32List.sublistView(y, st, st + 160000);
+            }
+            final st = t.createStream();
+            st.acceptWaveform(samples: Float32List.fromList(y), sampleRate: 16000);
+            for (final e in t.compute(stream: st, topK: 6)) {
+              tags.add([e.name, e.prob]);
+            }
+            st.free();
+          }
+          out.send({'id': id, 'ok': true, if (emb != null) 'embed': TransferableTypedData.fromList([emb]), 'tags': tags});
+        case 'dispose':
+          ex?.free();
+          tg?.free();
+          inbox.close();
+      }
+    } catch (e) {
+      out.send({'id': id, 'ok': false, 'error': '$e'});
+    }
+  });
 }
 
 Float32List _norm(Float32List v) {

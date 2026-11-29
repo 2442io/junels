@@ -14,6 +14,12 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.79.0', [
+    'Gesprächsmodus flüssiger: Junels erkennt am Satz, ob du fertig bist – antwortet nach kurzer Pause, wartet bei „… und“ länger; die Erkennung läuft schon während der Pause',
+    'Live-Untertitel: Was du sagst, erscheint schon beim Sprechen (bei schneller Spracherkennung wie Parakeet/Canary)',
+    'Kurze Rückmeldung („Okay, Moment.“), wenn die Antwort etwas dauert; Anzeige, wie schnell nach deinem Satzende die Antwort kam',
+    'Mitschrift schneller: nimmt die schnellste installierte Spracherkennung, Sprecher- und Geräuscherkennung laufen im Hintergrund gleichzeitig, kürzere Abschnitte für gleichmäßigen Text',
+  ]),
   ('1.78.0', [
     'Neu: Guardrails (Einstellungen → Guardrails) – Aus, Standard oder Streng, auch je Ordner',
     'Eingang: versteckte Anweisungen in Webseiten, Mails und Dateien werden erkannt; IBAN, Karten, SV-Nummer, Passwörter und API-Schlüssel werden vor Cloud-Modellen geschwärzt',

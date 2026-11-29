@@ -463,6 +463,8 @@ class AppSettings {
     this.cloudId,
     List<Map<String, dynamic>>? providers,
     this.voicePauseMs = 1200,
+    this.voiceSmartTurn = true,
+    this.voiceBackchannel = true,
     this.voiceNearField = true,
     this.voiceSmartVad = true,
     this.homeCity = '',
@@ -534,7 +536,7 @@ class AppSettings {
   static const deviceKeys = [
     'contextSize', 'contextAuto', 'lastModelId', 'autoLoadLastModel', 'enabledTools', 'darkMode', 'uiStyle', 'appLanguage', 'guard', 'sttModelId',
     'ttsVoiceId', 'systemVoice', 'sttLanguage', 'autoSpeak', 'sendAfterVoice', 'voiceManualEnd', 'voiceWakeWord',
-    'voiceBargeIn', 'routing', 'autoModel', 'hybridFirst', 'hybridTarget', 'voicePauseMs', 'voiceNearField',
+    'voiceBargeIn', 'routing', 'autoModel', 'hybridFirst', 'hybridTarget', 'voicePauseMs', 'voiceSmartTurn', 'voiceBackchannel', 'voiceNearField',
     'voiceSmartVad', 'activeProfileId', 'allowedApps',
   ];
 
@@ -591,6 +593,8 @@ class AppSettings {
 
   /// Angebundene Anbieter (ohne Schlüssel – die liegen im Tresor)
   List<Map<String, dynamic>> providers;
+  bool voiceSmartTurn; // Gesprächsmodus: Satzende erkennen → schneller antworten, bei „und …“ länger warten
+  bool voiceBackchannel; // kurze Rückmeldung („Okay, Moment.“), wenn die Antwort dauert
   int voicePauseMs; // Gesprächsmodus: so lange Pause beendet die Äußerung
   bool voiceNearField; // Gesprächsmodus: leisere Stimmen im Hintergrund ignorieren
   bool voiceSmartVad; // Gesprächsmodus: Silero-Spracherkennung statt nur Lautstärke
@@ -656,6 +660,8 @@ class AppSettings {
         if (cloudId != null) 'cloudId': cloudId,
         'providers': providers,
         'voicePauseMs': voicePauseMs,
+        'voiceSmartTurn': voiceSmartTurn,
+        'voiceBackchannel': voiceBackchannel,
         'voiceNearField': voiceNearField,
         'voiceSmartVad': voiceSmartVad,
         'homeCity': homeCity,
@@ -725,6 +731,8 @@ class AppSettings {
         cloudId: j['cloudId'] as String?,
         providers: [for (final m in (j['providers'] as List? ?? const [])) (m as Map).cast<String, dynamic>()],
         voicePauseMs: (j['voicePauseMs'] as num?)?.toInt() ?? 1200,
+        voiceSmartTurn: j['voiceSmartTurn'] as bool? ?? true,
+        voiceBackchannel: j['voiceBackchannel'] as bool? ?? true,
         voiceNearField: j['voiceNearField'] as bool? ?? true,
         voiceSmartVad: j['voiceSmartVad'] as bool? ?? true,
         homeCity: j['homeCity'] as String? ?? '',

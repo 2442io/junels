@@ -12,6 +12,7 @@ import 'package:offline_agent/state/skill_import.dart';
 import 'package:agent_engine/agent_engine.dart';
 import 'package:offline_agent/state/run_stats.dart';
 import 'dart:io';
+import 'package:offline_agent/state/conversation_mode.dart';
 import 'package:offline_agent/state/guardrails.dart';
 import 'package:offline_agent/l10n.dart';
 import 'dart:math' as math;
@@ -127,6 +128,17 @@ void main() {
       w.add(Float32List(16000));
       w.close();
       expect(f.lengthSync(), 44 + 32000);
+    });
+  });
+
+  group('Gesprächsmodus: Satzende', () {
+    test('fertig oder unfertig', () {
+      expect(ConversationMode.soundsComplete('Wie wird das Wetter morgen?'), isTrue);
+      expect(ConversationMode.soundsComplete('Ich möchte nach Wien und'), isFalse);
+      expect(ConversationMode.soundsComplete('Ich brauche eine Liste, äh'), isFalse);
+      expect(ConversationMode.soundsComplete('Schreib mir eine Mail an Anna.'), isTrue);
+      expect(ConversationMode.soundsComplete('Spiel Weihnachtslieder auf Spotify'), isTrue);
+      expect(ConversationMode.soundsComplete('Also die Sache ist,'), isFalse);
     });
   });
 

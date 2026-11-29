@@ -894,8 +894,10 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Einstellungen des Gesprächsmodus ändern und speichern.
   Future<void> setVoiceOptions(
-      {bool? manualEnd, int? pauseMs, bool? nearField, bool? smartVad, String? agentName, bool? wakeWord, bool? bargeIn}) async {
+      {bool? manualEnd, int? pauseMs, bool? nearField, bool? smartVad, String? agentName, bool? wakeWord, bool? bargeIn, bool? smartTurn, bool? backchannel}) async {
     if (bargeIn != null) settings.voiceBargeIn = bargeIn;
+    if (smartTurn != null) settings.voiceSmartTurn = smartTurn;
+    if (backchannel != null) settings.voiceBackchannel = backchannel;
     if (smartVad != null) settings.voiceSmartVad = smartVad;
     if (agentName != null && agentName.trim().isNotEmpty) settings.agentName = agentName.trim();
     if (wakeWord != null) settings.voiceWakeWord = wakeWord;
@@ -1146,6 +1148,17 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     if (id == null) return null;
     final p = settings.installed[id];
     return p != null && (File(p).existsSync() || Directory(p).existsSync()) ? p : null;
+  }
+
+  /// Schnellste installierte Spracherkennung: Parakeet/Canary (sherpa, Ordner) vor Whisper.
+  String? get fastSttModelPath {
+    final cur = sttModelPath;
+    if (cur != null && Directory(cur).existsSync()) return cur;
+    for (final e in modelCatalog.where((e) => e.kind == ModelKind.stt)) {
+      final p = settings.installed[e.id];
+      if (p != null && Directory(p).existsSync()) return p;
+    }
+    return cur;
   }
 
   String? get ttsVoicePath {

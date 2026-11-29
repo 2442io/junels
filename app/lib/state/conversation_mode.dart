@@ -69,6 +69,131 @@ class ConversationMode {
   static const _manualMaxSamples = 16000 * 120;
 
   final _streamer = SentenceStreamer();
+
+  // ---- Flüssiger Sprecherwechsel: kurze Pause → schon erkennen; ist der Satz fertig, gleich antworten,
+  // klingt er unfertig („… und“), noch bis zur eingestellten Sprechpause warten.
+  static const _shortEndMs = 450;
+  final _pending = <Float32List>[];
+  int _pendingGen = 0;
+  DateTime? _speechEndAt;
+  // Live-Untertitel, während gesprochen wird (nur bei schneller Spracherkennung)
+  final _live = <Float32List>[];
+  Timer? _liveTimer;
+  bool _liveBusy = false;
+  double _sttRatio = -1; // Rechenzeit / Audiolänge der letzten Erkennung
+  int _lastFirstMs = 0;
+  Future<void> _sttLock = Future.value();
+
+  bool get _smartTurn => app.settings.voiceSmartTurn && !manualEnd.value;
+
+  /// Erkennung nacheinander (ein Modell, ein Rechenweg)
+  Future<String> _transcribe(Float32List pcm) {
+    final c = Completer<String>();
+    _sttLock = _sttLock.then((_) async {
+      try {
+        final stt = await app.voice.stt(app.sttModelPath!);
+        final padded = Float32List(pcm.length + 4000 + 3200)..setRange(4000, 4000 + pcm.length, pcm);
+        c.complete((await stt.transcribe(padded, language: _language, threads: app.device.threads)).text.trim());
+      } catch (e) {
+        c.completeError(e);
+      }
+    });
+    return c.future;
+  }
+
+  static Float32List _concat(List<Float32List> parts) {
+    final out = Float32List(parts.fold<int>(0, (n, p) => n + p.length));
+    var o = 0;
+    for (final p in parts) {
+      out.setRange(o, o + p.length, p);
+      o += p.length;
+    }
+    return out;
+  }
+
+  /// Klingt der Satz fertig? (Satzzeichen am Ende, nicht „und“, „aber“, „äh“ …)
+  static bool soundsComplete(String t) {
+    final s = t.trim();
+    if (s.isEmpty) return false;
+    final words = s.split(RegExp(r'\s+'));
+    final last = words.last.toLowerCase().replaceAll(RegExp(r'[^\p{L}]', unicode: true), '');
+    const open = {
+      'und', 'oder', 'aber', 'weil', 'dass', 'also', 'äh', 'ähm', 'öhm', 'hm', 'der', 'die', 'das', 'den', 'dem', 'ein', 'eine', 'einen',
+      'mit', 'für', 'zu', 'zum', 'zur', 'in', 'im', 'an', 'auf', 'von', 'bei', 'wenn', 'ob', 'wie', 'sondern', 'sowie', 'dann', 'noch',
+      'and', 'or', 'but', 'because', 'the', 'a', 'to', 'of', 'with', 'for', 'so', 'uh', 'um', 'if',
+    };
+    if (open.contains(last)) return false;
+    if (s.endsWith(',') || s.endsWith('…') || s.endsWith('-') || s.endsWith('–')) return false;
+    if (RegExp(r'[.?!]["“”]?$').hasMatch(s)) return true;
+    // ohne Satzzeichen: Fragen/kurze Befehle mit mind. 3 Wörtern gelten als fertig
+    return words.length >= 3 && RegExp(r'^(wie|was|wer|wo|wann|warum|wieso|welche[rsn]?|kannst|könntest|mach|zeig|sag|spiel|öffne|schreib|such|what|how|who|where|when|why|can|could|please|play|open|show|tell)\b',
+            caseSensitive: false)
+        .hasMatch(s);
+  }
+
+  /// Äußerung (vorläufig) zu Ende: schon erkennen, dann je nach Satz gleich antworten oder kurz weiter zuhören.
+  void _onShortEnd(Float32List pcm) {
+    _speechEndAt = DateTime.now();
+    _pending.add(pcm);
+    _live.clear();
+    final total = _pending.fold<int>(0, (n, p) => n + p.length);
+    if (total > 16000 * 40) _pending.removeAt(0); // nicht endlos sammeln
+    final gen = ++_pendingGen;
+    final all = _concat(_pending);
+    final sw = Stopwatch()..start();
+    final spec = _transcribe(all).then((t) => (t, sw.elapsedMilliseconds));
+    state.value = ConvState.transcribing;
+    unawaited(() async {
+      String text;
+      int ms;
+      try {
+        (text, ms) = await spec;
+      } catch (e) {
+        if (gen != _pendingGen) return;
+        _pending.clear();
+        error.value = 'Spracherkennung: $e';
+        _startListening();
+        return;
+      }
+      if (gen != _pendingGen || !active) return; // weitergesprochen
+      _sttRatio = ms / math.max(1, all.length * 1000 ~/ 16000);
+      if (text.isNotEmpty) userText.value = text;
+      final waited = DateTime.now().difference(_speechEndAt!).inMilliseconds + _shortEndMs;
+      final full = app.settings.voicePauseMs;
+      if (!soundsComplete(text) && waited < full) {
+        // unfertig: noch zuhören – spricht der Nutzer weiter, wird angehängt
+        state.value = ConvState.hearing;
+        await Future<void>.delayed(Duration(milliseconds: full - waited));
+        if (gen != _pendingGen || !active || _vad.inSpeech) return;
+      }
+      final audio = all;
+      _pending.clear();
+      unawaited(_handleUtterance(audio, pre: text, preMs: ms));
+    }());
+  }
+
+  /// Spricht der Nutzer nach einer kurzen Pause weiter: vorläufiges Ende verwerfen, anhängen.
+  void _onSpeechResumed() {
+    if (_pending.isEmpty) return;
+    _pendingGen++;
+    state.value = ConvState.hearing;
+  }
+
+  /// Live-Untertitel: Während gesprochen wird, alle ~0,9 s den bisherigen Text zeigen.
+  void _liveTick() {
+    if (!active || _liveBusy || !_vad.inSpeech || _live.isEmpty) return;
+    if (state.value != ConvState.hearing && state.value != ConvState.listening) return;
+    // nur bei schneller Erkennung (Parakeet/Canary, Whisper auf starkem Gerät)
+    final fast = _sttRatio >= 0 ? _sttRatio < 0.35 : Directory(app.sttModelPath ?? '').existsSync();
+    if (!fast) return;
+    final pcm = _concat([..._pending, ..._live]);
+    if (pcm.length < 16000 * 0.8) return;
+    _liveBusy = true;
+    final gen = _pendingGen;
+    _transcribe(pcm).then((t) {
+      if (gen == _pendingGen && active && _vad.inSpeech && t.isNotEmpty) userText.value = '$t …';
+    }).catchError((_) {}).whenComplete(() => _liveBusy = false);
+  }
   bool _sttSlow = false;
   int _turn = 0; // erhöht sich bei jeder neuen Runde/Unterbrechung
   bool _speakingStarted = false;
@@ -96,7 +221,7 @@ class ConversationMode {
   void applySettings() {
     final st = app.settings;
     _vad
-      ..endSilenceMs = st.voicePauseMs
+      ..endSilenceMs = st.voiceSmartTurn && !st.voiceManualEnd ? math.min(_shortEndMs, st.voicePauseMs) : st.voicePauseMs
       ..nearFieldDb = st.voiceNearField ? 15 : 0
       ..manual = false; // Absender-Modus nimmt selbst auf; VAD nur fürs Unterbrechen
     _vad.classifier = st.voiceSmartVad ? _silero?.call : null;
@@ -161,6 +286,8 @@ class ConversationMode {
     // Manche Android-Geräte beenden die Aufnahme, wenn die Sprachausgabe läuft → neu starten
     _watchdog?.cancel();
     _watchdog = Timer.periodic(const Duration(seconds: 1), (_) => _checkMic());
+    _liveTimer?.cancel();
+    _liveTimer = Timer.periodic(const Duration(milliseconds: 900), (_) => _liveTick());
     voiceLog('Gespräch gestartet (Silero: ${smartVad.value}, Absender-Modus: ${manualEnd.value}, '
         'Pause: ${app.settings.voicePauseMs} ms, Sprache: $_language)');
   }
@@ -212,6 +339,11 @@ class ConversationMode {
   Future<void> stop() async {
     _watchdog?.cancel();
     _watchdog = null;
+    _liveTimer?.cancel();
+    _liveTimer = null;
+    _pending.clear();
+    _live.clear();
+    _pendingGen++;
     app.onConsentAsk = null;
     app.feedTag = null;
     app.voiceConsentHandler = null;
@@ -382,9 +514,17 @@ class ConversationMode {
       if (ev == VadEvent.speechEnd) unawaited(_consentFromSpeech(_vad.takeUtterance()));
       return;
     }
+    if (_vad.inSpeech && !busy) {
+      _live.add(Float32List.fromList(frame));
+      if (_live.length > 1500) _live.removeAt(0);
+    }
     if (ev == VadEvent.speechStart) {
       // Mit Namens-Modus unterbrechen nur der Name oder ein Tipp – Geräusche nicht
       if (busy && _autoBargeIn) _bargeIn('Stimme erkannt');
+      if (!busy) {
+        _onSpeechResumed();
+        _live.clear();
+      }
       if (state.value != ConvState.transcribing && !(busy && !_autoBargeIn)) state.value = ConvState.hearing;
     } else if (ev == VadEvent.speechEnd) {
       final pcm = _vad.takeUtterance();
@@ -392,7 +532,10 @@ class ConversationMode {
         unawaited(_checkInterruptByName(pcm));
       } else if (busy && !_autoBargeIn) {
         // Geräusch/Sprechen während der Antwort: ignorieren (unterbrechen nur per Tipp)
+      } else if (_smartTurn) {
+        _onShortEnd(pcm);
       } else {
+        _speechEndAt = DateTime.now();
         unawaited(_handleUtterance(pcm));
       }
     }
@@ -413,7 +556,7 @@ class ConversationMode {
 
   String _sec(int ms) => '${(ms / 1000).toStringAsFixed(1).replaceAll('.', ',')} s';
 
-  Future<void> _handleUtterance(Float32List pcm) async {
+  Future<void> _handleUtterance(Float32List pcm, {String? pre, int preMs = 0}) async {
     // vorherige Runde sauber beenden lassen
     if (_turnFuture != null) {
       try {
@@ -427,17 +570,16 @@ class ConversationMode {
     final sw = Stopwatch()..start();
     String text;
     try {
-      final stt = await app.voice.stt(app.sttModelPath!);
-      // kurze Stille davor: Whisper verschluckt sonst gern das erste Wort, wenn der Ton direkt mit Sprache beginnt
-      final padded = Float32List(pcm.length + 4000 + 3200)..setRange(4000, 4000 + pcm.length, pcm);
-      text = (await stt.transcribe(padded, language: _language, threads: app.device.threads)).text.trim();
+      // schon während der kurzen Pause erkannt → keine Wartezeit mehr
+      text = pre ?? await _transcribe(pcm);
     } catch (e) {
       error.value = 'Spracherkennung: $e';
       voiceLog('Spracherkennung fehlgeschlagen: $e');
       if (myTurn == _turn) _startListening();
       return;
     }
-    final sttMs = sw.elapsedMilliseconds;
+    final sttMs = pre != null ? preMs : sw.elapsedMilliseconds;
+    if (pre == null) _sttRatio = sttMs / math.max(1, audioMs);
     timing.value = 'Aufnahme ${_sec(audioMs)} · Erkennung ${_sec(sttMs)}';
     voiceLog('Erkannt (${_sec(audioMs)} Audio in ${_sec(sttMs)}): "$text"');
     _sttSlow = sttMs > 3000;
@@ -576,6 +718,19 @@ class ConversationMode {
     final sw = Stopwatch()..start();
     var firstMs = -1;
     var saidWait = false;
+    final endAt = _speechEndAt;
+    // Dauert die erste Antwort erfahrungsgemäß länger: kurz und natürlich Bescheid geben, statt stumm zu warten
+    if (app.settings.voiceBackchannel && _lastFirstMs > 1800) {
+      Timer(const Duration(milliseconds: 1100), () {
+        if (myTurn != _turn || _speakingStarted || saidWait || !active) return;
+        saidWait = true;
+        const de = ['Okay, Moment.', 'Gute Frage.', 'Mal sehen.', 'Einen Moment.', 'Okay.'];
+        const en = ['Okay, one sec.', 'Good question.', 'Let me see.', 'One moment.', 'Okay.'];
+        final list = isEnglish ? en : de;
+        out.add(list[(myTurn + DateTime.now().second) % list.length]);
+        if (state.value == ConvState.thinking) state.value = ConvState.speaking;
+      });
+    }
     final sk = pendingSkill.value;
     if (sk != null) {
       pendingSkill.value = null;
@@ -601,7 +756,10 @@ class ConversationMode {
       if (done && !_speakingStarted && full.trim().isNotEmpty && onlyPreamble(full, text)) full = isEnglish ? "Sorry, I didn't quite catch that. Could you say it again?" : voiceNotUnderstood;
       if (firstMs < 0 && full.trim().isNotEmpty) {
         firstMs = sw.elapsedMilliseconds;
-        timing.value = 'Aufnahme ${_sec(audioMs)} · Erkennung ${_sec(sttMs)} · erste Worte nach ${_sec(firstMs)}';
+        _lastFirstMs = firstMs;
+        final total = endAt == null ? null : DateTime.now().difference(endAt).inMilliseconds;
+        timing.value = 'Aufnahme ${_sec(audioMs)} · Erkennung ${_sec(sttMs)} · erste Worte nach ${_sec(firstMs)}'
+            '${total == null ? '' : ' · Antwort ${_sec(total)} nach deinem Satzende'}';
       }
       agentText.value = full;
       for (final s in _streamer.feed(full, done: done)) {

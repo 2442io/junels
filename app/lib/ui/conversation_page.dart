@@ -453,7 +453,21 @@ void _showVoiceSettings(BuildContext context) {
                   onChanged: (v) => app.setVoiceOptions(pauseMs: v.round()),
                 ),
                 Text(tr('Länger = mehr Zeit zum Überlegen, ohne dass der Agent dazwischenredet.'), style: t.bodySmall),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(tr('Schneller Sprecherwechsel')),
+                  subtitle: Text(tr('Erkennt am Satz, ob du fertig bist: antwortet nach kurzer Pause, wartet bei „… und“ länger. Zeigt mit, was du sagst.')),
+                  value: st.voiceSmartTurn,
+                  onChanged: (v) => app.setVoiceOptions(smartTurn: v),
+                ),
               ],
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(tr('Kurze Rückmeldung')),
+                subtitle: Text(tr('„Okay, Moment.“, wenn die Antwort etwas dauert – statt stiller Pause.')),
+                value: st.voiceBackchannel,
+                onChanged: (v) => app.setVoiceOptions(backchannel: v),
+              ),
               const SizedBox(height: 8),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,

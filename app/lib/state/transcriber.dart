@@ -140,7 +140,8 @@ class MeetingTranscriber extends ChangeNotifier {
   Timer? _tick;
 
   // Abschnitte: kurze Pausen beenden einen Abschnitt (Sprecherwechsel), höchstens 20 s am Stück
-  final _vad = VoiceActivityDetector(endSilenceMs: 650, maxUtteranceMs: 20000, preRollMs: 500);
+  final _vad = VoiceActivityDetector(endSilenceMs: 600, maxUtteranceMs: 14000, preRollMs: 500);
+  String? _model;
   final _queue = <(Duration, Float32List, bool)>[]; // (Beginn, Ton, Hintergrund?)
   Future<void>? _worker;
 
@@ -196,7 +197,7 @@ class MeetingTranscriber extends ChangeNotifier {
           notifyListeners();
         },
       );
-      models.load(threads: math.max(1, app.device.threads ~/ 2));
+      await models.load(threads: math.max(1, app.device.threads ~/ 2));
     } catch (e) {
       error = 'Laden fehlgeschlagen: $e';
     }
@@ -209,7 +210,9 @@ class MeetingTranscriber extends ChangeNotifier {
   Future<void> start() async {
     if (active) return;
     error = null;
-    final model = app.sttModelPath;
+    // die schnellste installierte Spracherkennung (Parakeet/Canary vor Whisper)
+    final model = app.fastSttModelPath ?? app.sttModelPath;
+    _model = model;
     if (model == null) {
       error = 'Für die Mitschrift wird ein Whisper-Modell gebraucht (Einstellungen → Systemcheck → Sprache).';
       notifyListeners();
@@ -223,7 +226,7 @@ class MeetingTranscriber extends ChangeNotifier {
         ..classifier = silero?.call
         ..reset();
       silero?.reset();
-      models.load(threads: math.max(1, app.device.threads ~/ 2));
+      unawaited(models.load(threads: math.max(1, app.device.threads ~/ 2)));
       lines.clear();
       speakers.clear();
       _speakers.reset();
@@ -321,14 +324,17 @@ class MeetingTranscriber extends ChangeNotifier {
       notifyListeners();
       try {
         if (background) {
-          final kind = soundKind(models.tag(pcm));
+          final kind = soundKind(await models.tag(pcm));
           if (kind != null) _addEvent(at, end, kind.$1, kind.$2, '');
         } else if (secs >= 0.4) {
-          final sound = models.ready ? soundKind(models.tag(pcm)) : null;
-          final stt = await app.voice.stt(app.sttModelPath!);
+          // Spracherkennung und Sprecher-/Geräuscherkennung laufen gleichzeitig (eigene Prozesse)
+          final ana = models.ready ? models.analyze(pcm) : null;
+          final stt = await app.voice.stt(_model ?? app.sttModelPath!);
           // kurze Stille davor: Whisper verschluckt sonst gern das erste Wort
           final padded = Float32List(pcm.length + 4000 + 3200)..setRange(4000, 4000 + pcm.length, pcm);
           var text = ConversationMode.collapseRepeats((await stt.transcribe(padded, language: _language(), threads: app.device.threads)).text.trim());
+          final (emb, tags) = ana == null ? (null, const <(String, double)>[]) : await ana;
+          final sound = tags.isEmpty ? null : soundKind(tags);
           final marker = whisperMarker(text);
           if (marker?.$1 == 'skip') {
             text = '';
@@ -341,7 +347,6 @@ class MeetingTranscriber extends ChangeNotifier {
             _addEvent(at, end, 'music', sound.$2, text.replaceAll(RegExp(r'[♪*]'), '').trim());
           } else if (text.isNotEmpty) {
             var who = -1;
-            final emb = models.ready ? models.embed(pcm) : null;
             if (emb != null) {
               who = _speakers.assign(emb, seconds: secs, previous: _lastSpeaker);
               while (speakers.length <= who) {
