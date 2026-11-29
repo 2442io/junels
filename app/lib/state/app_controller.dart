@@ -182,7 +182,12 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Eingebauter Browser, den der Agent bedient.
   late final BrowserService browser =
-      BrowserService(confirmer: (t, d) => deviceBridge.confirm(t, d), currentChat: () => current?.id, outDir: () => outputsDir);
+      BrowserService(
+          confirmer: (t, d) => deviceBridge.confirm(t, d),
+          currentChat: () => current?.id,
+          outDir: () => outputsDir,
+          rejectCookies: () => settings.browserRejectCookies,
+          visualActions: () => settings.browserShowActions);
 
   /// Web-Jobs (planen → im Browser ausführen → prüfen)
   late final WebJobs webJobs = WebJobs(this);
@@ -1458,6 +1463,12 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> setMemoryOptions({bool? confirm, bool? sensitive}) async {
     if (confirm != null) settings.memoryConfirm = confirm;
     if (sensitive != null) settings.memorySensitive = sensitive;
+    await storage.saveSettings(settings);
+    notifyListeners();
+  }
+
+  /// Einstellungen speichern und Oberfläche neu zeichnen (für einfache Schalter).
+  Future<void> saveSettingsNow() async {
     await storage.saveSettings(settings);
     notifyListeners();
   }
@@ -3391,6 +3402,20 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       if (d.intersection(words).length >= 2) return true;
     }
     return false;
+  }
+
+  /// Seiten für /recherche: in der Anfrage genannte („site:heise.de“, „auf golem.de und heise.de“) haben Vorrang,
+  /// sonst die gespeicherte Liste.
+  static List<String> researchSitesFor(String input, List<String> saved) {
+    final found = <String>{};
+    for (final m in RegExp(r'(?:site:)?\b((?:[a-z0-9-]+\.)+(?:at|de|com|ch|org|net|io|eu|info|gv\.at|ac\.at|co\.uk|fr|it|nl|ai|dev))\b',
+            caseSensitive: false)
+        .allMatches(input)) {
+      final d = m.group(1)!.toLowerCase().replaceFirst(RegExp(r'^www\.'), '');
+      if (!d.contains('@')) found.add(d);
+    }
+    if (found.isNotEmpty) return found.toList();
+    return [for (final s in saved) if (s.trim().isNotEmpty) s.trim().toLowerCase().replaceFirst(RegExp(r'^https?://(www\.)?'), '').replaceAll(RegExp(r'/.*$'), '')];
   }
 
   /// Allgemeine Wissensfrage (keine aktuellen Daten, nichts Persönliches, kein Auftrag) – das Modell kann sie direkt beantworten.
@@ -5561,6 +5586,16 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       final rest = turnInput.replaceFirst(RegExp(r'^\s*/[a-z0-9äöüß-]+\s*', caseSensitive: false), '').trim();
       turnInput = '${skill.brief()}\nAufgabe des Nutzers: '
           '${rest.isEmpty || skillTask.isEmpty ? (noHistory ? '(geplanter Lauf – niemand kann antworten: leg direkt mit der Anleitung los, ohne Rückfragen)' : '(keine weiteren Angaben – frag nach dem Nötigen oder leg mit der Anleitung los)\n$rest') : rest}';
+    }
+    // /recherche: nur bestimmte Seiten (in der Anfrage genannt oder unter Einstellungen → Browser & Recherche)
+    if (skill?.slug == 'recherche') {
+      final sites = researchSitesFor(input, settings.researchSites);
+      if (sites.isNotEmpty) {
+        turnInput = '$turnInput\n\n[NUR DIESE SEITEN DURCHSUCHEN: ${sites.join(', ')}. Suche je Seite mit site_search (site, query) '
+            'oder web_search mit „site:<domain> …“. Andere Quellen nicht verwenden. Lies die besten Treffer mit web_fetch '
+            'und nenne zu jeder Angabe die Seite. Findet sich auf diesen Seiten nichts, sag das.]';
+        appLog('Recherche', 'Nur auf: ${sites.join(', ')}');
+      }
     }
     if (view.isNotEmpty && calc == null) turnInput = '$turnInput\n\n${OutputView.instruction(view)}';
     final system = _systemText(tools: runTools);

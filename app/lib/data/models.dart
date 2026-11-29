@@ -486,7 +486,11 @@ class AppSettings {
     this.systemCheckSeen = false,
     Map<String, String>? installed,
     Map<String, String>? systemPrompts,
+    this.browserRejectCookies = true,
+    this.browserShowActions = true,
+    List<String>? researchSites,
   })  : voiceSpeed = voiceSpeed ?? {},
+        researchSites = researchSites ?? [],
         systemPrompts = systemPrompts ?? {},
         setups = setups ?? {},
         allowedApps = allowedApps ?? [],
@@ -628,6 +632,15 @@ class AppSettings {
   /// Eigener Systemprompt je Profil (Profil-ID → Text); fehlt der Eintrag, gilt der Standard.
   final Map<String, String> systemPrompts;
 
+  /// Browser: Cookie-Banner automatisch ablehnen.
+  bool browserRejectCookies;
+
+  /// Browser: Zeiger, Klicks, Tippen, Scrollen sichtbar machen (Seite klappt dabei auf).
+  bool browserShowActions;
+
+  /// /recherche: nur diese Seiten durchsuchen (leer = ganzes Web).
+  final List<String> researchSites;
+
   Map<String, Object?> toJson() => {
         'contextSize': contextSize,
         if (feedSeen != null) 'feedSeen': feedSeen!.toIso8601String(),
@@ -696,6 +709,9 @@ class AppSettings {
         'systemCheckSeen': systemCheckSeen,
         'installed': installed,
         'systemPrompts': systemPrompts,
+        'browserRejectCookies': browserRejectCookies,
+        'browserShowActions': browserShowActions,
+        'researchSites': researchSites,
         'toolsVersion': toolsVersion,
       };
 
@@ -772,6 +788,9 @@ class AppSettings {
         systemCheckSeen: j['systemCheckSeen'] as bool? ?? false,
         installed: (j['installed'] as Map?)?.cast<String, String>(),
         systemPrompts: (j['systemPrompts'] as Map?)?.cast<String, String>(),
+        browserRejectCookies: j['browserRejectCookies'] as bool? ?? true,
+        browserShowActions: j['browserShowActions'] as bool? ?? true,
+        researchSites: (j['researchSites'] as List?)?.cast<String>(),
       ).._migrateTools((j['toolsVersion'] as num?)?.toInt() ?? 1);
 
   static const toolsVersion = 17;

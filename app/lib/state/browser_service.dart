@@ -13,7 +13,60 @@ import 'background_work.dart';
 import 'voice_service.dart' show appLog;
 
 class BrowserService extends ChangeNotifier implements BrowserDriver {
-  BrowserService({required this.confirmer, required this.currentChat, this.outDir});
+  BrowserService({required this.confirmer, required this.currentChat, this.outDir, this.rejectCookies, this.visualActions});
+
+  /// Cookie-Banner automatisch ablehnen (Einstellung).
+  final bool Function()? rejectCookies;
+
+  /// Zeiger, Klicks, Tippen und Scrollen in der Seite zeigen (Einstellung).
+  final bool Function()? visualActions;
+
+  @override
+  bool get showActions => visualActions?.call() ?? true;
+
+  /// Seiten, auf denen ein Cookie-Banner abgelehnt wurde (für Anzeige/Protokoll).
+  final rejectedCookies = <String>[];
+
+  @override
+  void showActivity(String text) {
+    setActivity(text);
+    // Agent arbeitet: Seite aufklappen, damit man sieht, was passiert
+    if (showActions && !expanded && _c != null) {
+      expanded = true;
+      notifyListeners();
+    }
+  }
+
+  int _cookieGen = 0;
+
+  /// Nach dem Laden einer Seite: Einwilligungs-Banner ablehnen (sie erscheinen oft erst nach einer Weile).
+  Future<void> _rejectCookies(String pageUrl) async {
+    if (!(rejectCookies?.call() ?? true)) return;
+    final gen = ++_cookieGen;
+    for (final wait in const [400, 1200, 2500]) {
+      await Future<void>.delayed(Duration(milliseconds: wait));
+      if (gen != _cookieGen || _c == null) return;
+      try {
+        final r = await _c!.runJavaScriptReturningResult(cookieRejectJs);
+        var raw = r is String ? r : jsonEncode(r);
+        if (raw.startsWith('"')) raw = jsonDecode(raw) as String; // Android liefert den Text in Anführungszeichen
+        final m = jsonDecode(raw);
+        final label = m is Map ? m['clicked'] : null;
+        if (label != null) {
+          final host = Uri.tryParse(pageUrl)?.host ?? pageUrl;
+          rejectedCookies.add(host);
+          appLog('Browser', 'Cookie-Banner auf $host abgelehnt („$label“)');
+          setActivity('Cookie-Banner abgelehnt');
+          if (showActions) {
+            try {
+              await _c!.runJavaScript(browserSayJs('Cookie-Banner abgelehnt („$label“)'));
+            } catch (_) {}
+          }
+          return;
+        }
+      } catch (_) {}
+    }
+  }
 
   /// Ordner für heruntergeladene Dateien (Rechnungen …)
   final Directory Function()? outDir;
@@ -252,6 +305,7 @@ return JSON.stringify({state:'ok',type:d.type,disp:d.disp,len:d.data.length});})
         final l = _loaded;
         if (l != null && !l.isCompleted) l.complete();
         if (recording) unawaited(_injectRecorder());
+        unawaited(_rejectCookies(u));
         notifyListeners();
       },
       onWebResourceError: (e) {

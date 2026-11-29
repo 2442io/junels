@@ -521,6 +521,12 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
         expect(modelCatalog.any((e) => e.id == id), isFalse, reason: '$id ist ausgemustert');
       }
     });
+    test('Recherche-Seiten: genannte vor gespeicherten', () {
+      expect(AppController.researchSitesFor('/recherche KI-Agenten auf heise.de und golem.de', ['derstandard.at']), ['heise.de', 'golem.de']);
+      expect(AppController.researchSitesFor('/recherche site:www.orf.at Wahl', const []), ['orf.at']);
+      expect(AppController.researchSitesFor('/recherche Strompreise', ['https://www.e-control.at/x']), ['e-control.at']);
+      expect(AppController.researchSitesFor('/recherche Strompreise', const []), isEmpty);
+    });
     test('Wissensfragen beantwortet zuerst das Modell', () {
       expect(AppController.isKnowledgeQuestion('wie viele berge mit der höhe 4000 Meter gibt es in österreich?'), isTrue);
       expect(AppController.isKnowledgeQuestion('Wer war Mozart?'), isTrue);

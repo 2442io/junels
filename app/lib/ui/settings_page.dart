@@ -3,6 +3,7 @@
 
 import 'guardrails_page.dart' show openGuardrails;
 import 'system_prompt_page.dart' show openSystemPrompt;
+import 'browser_settings_page.dart' show openBrowserSettings;
 import 'dart:io';
 
 import 'package:agent_engine/agent_engine.dart';
@@ -91,6 +92,11 @@ List<SettingsEntry> settingsEntries(AppController app) => [
       SettingsEntry('mydata', tr('Alltag'), Icons.badge_outlined, tr('Meine Daten'),
           app.settings.myData.isEmpty ? tr('Name, Adresse, E-Mail, Kundennummern – zum Ausfüllen von Formularen') : '${app.settings.myData.length} Angaben · zum Ausfüllen',
           keywords: [tr('Formular'), tr('Ausfüllen'), tr('Adresse'), tr('Kundennummer'), 'Autofill'], open: openMyData),
+      SettingsEntry('browser', tr('Verbindungen'), Icons.public, tr('Browser & Recherche'),
+          '${app.settings.browserRejectCookies ? tr('Cookie-Banner ablehnen') : tr('Cookie-Banner nicht ablehnen')} · '
+              '${app.settings.researchSites.isEmpty ? tr('Recherche im ganzen Web') : '${tr('Recherche auf')} ${app.settings.researchSites.length} ${tr('Seiten')}'}',
+          keywords: ['Browser', 'Cookie', 'Cookies', tr('Ablehnen'), tr('Recherche'), tr('Seiten'), tr('sichtbar'), tr('Mauszeiger')],
+          open: openBrowserSettings),
       SettingsEntry('sites', tr('Verbindungen'), Icons.verified_user_outlined, tr('Websites & Freigaben'),
           tr('Was Junels im Browser frei darf: ausfüllen, absenden, nie zahlen'),
           keywords: ['Browser', tr('Web-Job'), tr('Freigabe'), tr('Absenden'), tr('Rückfrage'), 'Website'], open: openSitePolicy),

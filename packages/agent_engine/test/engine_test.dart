@@ -2565,6 +2565,11 @@ class _MapSource implements SyncSource {
 }
 
 class _FakeBrowser implements BrowserDriver {
+  @override
+  bool get showActions => false;
+  final activities = <String>[];
+  @override
+  void showActivity(String text) => activities.add(text);
   final opened = <String>[];
   final scripts = <String>[];
   bool shown = false, allow = true, captcha = false;

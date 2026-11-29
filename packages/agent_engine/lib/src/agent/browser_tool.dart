@@ -1,3 +1,4 @@
+import 'browser_visual.dart';
 import 'dart:convert';
 
 import 'network_tools.dart';
@@ -26,6 +27,12 @@ abstract class BrowserDriver {
 
   /// Nutzer übernimmt selbst (Captcha, Anmeldung); kehrt zurück, wenn er „Weiter“ tippt.
   Future<bool> handOver(String message);
+
+  /// Was der Agent gerade tut (Leiste in der App).
+  void showActivity(String text) {}
+
+  /// Zeiger, Klick und Tippen in der Seite sichtbar machen.
+  bool get showActions => true;
 }
 
 /// Liest die Seite: nummerierte Elemente, Text und Produkt-/Ergebnis-Karten.
@@ -364,7 +371,7 @@ class BrowserTool extends AgentTool {
       'Bedient einen echten Browser, den der Nutzer sieht. action: "open" (target = Adresse), "search" (target = Webseite, '
       'text = Suchbegriffe; sucht über das Suchfeld der Seite), "click" (target = Nummer), "type" (target = Nummer, text; '
       'Enter nur bei Suchfeldern), "select" (target = Nummer, text = Option), "check" (Häkchen, text = ja/nein), '
-      '"scroll" (target = "down"/"up"), "back", "read", "form" (liest alle Formularfelder als F1, F2 … mit Beschriftung, '
+      '"scroll" (target = "down"/"up"), "next" (nächste Ergebnisseite / „Weiter“), "back", "read", "form" (liest alle Formularfelder als F1, F2 … mit Beschriftung, '
       'Pflicht, Hinweis, ob ausgefüllt), "mark" (target = F-Nummer, text = kurze Erklärung: hebt das Feld für den Nutzer hervor), '
       '"collect" (sammelt alle Einträge der Ergebnisliste über mehrere Seiten als Tabelle; target = Seitenzahl, z. B. 3; '
       'text = "details" öffnet zusätzlich die Detailseiten, "neu" liefert nur bisher nicht gesehene Einträge), '
@@ -377,7 +384,7 @@ class BrowserTool extends AgentTool {
   @override
   List<ToolParam> get params => const [
         ToolParam('action', ParamType.enumeration, 'Was tun',
-            values: ['open', 'search', 'click', 'type', 'select', 'check', 'scroll', 'back', 'read', 'form', 'mark', 'collect', 'autofill', 'download']),
+            values: ['open', 'search', 'click', 'type', 'select', 'check', 'scroll', 'next', 'back', 'read', 'form', 'mark', 'collect', 'autofill', 'download']),
         ToolParam('target', ParamType.string, 'Adresse, Webseite oder Nummer des Elements'),
         ToolParam('text', ParamType.string, 'Text zum Eingeben oder Suchbegriffe (sonst leer)'),
       ];
@@ -411,6 +418,7 @@ class BrowserTool extends AgentTool {
         return r;
       case 'search':
         if (text.trim().isEmpty) throw ToolException('text (Suchbegriffe) fehlt');
+        d.showActivity('sucht auf ${_short(target, 30)} nach „${_short(text)}“');
         final r = await _search(d, target, text.trim());
         // Genug Treffer → direkt antworten statt weiterzuklicken
         if (parseResultCards(r).length >= 3) ctx.answerNow = true;
@@ -436,7 +444,24 @@ class BrowserTool extends AgentTool {
             return 'Der Nutzer hat den Klick auf „$label“ abgelehnt. Frag, wie es weitergehen soll.';
           }
         }
+        final submit = _riskyLabel.hasMatch(label) || '${el['type'] ?? ''}' == 'submit';
+        await _point(d, el, submit ? 'sendet ab: „${_short(label)}“' : 'klickt „${_short(label)}“');
+        await _clickFx(d);
         await _act(d, _actJs(_num(el['id']), 'click', '', false, _attr(el)));
+      case 'next' || 'weiter':
+        final n = _decode(await d.eval(browserNextButtonJs));
+        if (n['ok'] != true) return 'Keine „Weiter“-/Nächste-Seite-Schaltfläche gefunden. ${await _snapshot(d)}';
+        if (n['nav'] != true) {
+          final el = <String, dynamic>{'id': 1, 'label': n['label']};
+          d.showActivity('blättert weiter: „${_short(n['label'])}“');
+          if (d.showActions) {
+            await d.eval(browserPointJs('data-jnext', 1, 'blättert weiter'));
+            await Future<void>.delayed(const Duration(milliseconds: 650));
+            await _clickFx(d);
+          }
+          await _act(d, _actJs(1, 'click', '', false, 'data-jnext'));
+          el.clear();
+        }
       case 'type' || 'fill':
         final el = await _element(d, target);
         if (el['secret'] != 1) {
@@ -450,16 +475,27 @@ class BrowserTool extends AgentTool {
           return _attr(el) == 'data-jfid' ? await _form(d, note: 'Der Nutzer hat ${el['id']} selbst ausgefüllt.') : _snapshot(d, note: 'Der Nutzer hat das Feld selbst ausgefüllt.');
         }
         // Enter nur bei Suchfeldern – in Formularen würde Enter vorzeitig absenden
+        await _point(d, el, 'tippt in „${_short(el['label'] ?? 'Feld')}“');
+        if (d.showActions && text.isNotEmpty) {
+          try {
+            await d.eval(browserTypeFxJs(_attr(el), _num(el['id']), text));
+            await Future<void>.delayed(Duration(milliseconds: typingMs(text).clamp(200, 1900)));
+          } catch (_) {}
+        }
         await _act(d, _actJs(_num(el['id']), 'type', text, el['search'] == 1, _attr(el)));
         if (_attr(el) == 'data-jfid') return _form(d, note: '${el['id']} eingetragen.');
       case 'select':
         final el = await _element(d, target);
         final noSel = await _denied('fill', '${el['label'] ?? ''}');
         if (noSel != null) return noSel;
+        await _point(d, el, 'wählt „${_short(text)}“');
+        await _clickFx(d);
         await _act(d, _actJs(_num(el['id']), 'select', text, false, _attr(el)));
         if (_attr(el) == 'data-jfid') return _form(d, note: '${el['id']}: „$text“ gewählt.');
       case 'check':
         final el = await _element(d, target);
+        await _point(d, el, 'setzt Häkchen bei „${_short(el['label'] ?? '')}“');
+        await _clickFx(d);
         await _act(d, _actJs(_num(el['id']), 'check', text, false, _attr(el)));
         if (_attr(el) == 'data-jfid') return _form(d, note: '${el['id']}: Häkchen ${RegExp(r'^(nein|no|false|aus|0)$', caseSensitive: false).hasMatch(text.trim()) ? 'entfernt' : 'gesetzt'}.');
       case 'form' || 'formular':
@@ -471,6 +507,12 @@ class BrowserTool extends AgentTool {
         ctx.answerNow = true;
         return r;
       case 'download' || 'herunterladen':
+        d.showActivity('lädt herunter${text.trim().isEmpty ? '' : ': ${_short(text)}'}');
+        if (d.showActions) {
+          try {
+            await d.eval(browserSayJs('lädt herunter${text.trim().isEmpty ? '' : ': ${_short(text)}'}'));
+          } catch (_) {}
+        }
         return _download(d, target, text, ctx);
       case 'mark' || 'zeigen':
         final el = await _element(d, target.toUpperCase().startsWith('F') ? target : 'F$target');
@@ -480,9 +522,13 @@ class BrowserTool extends AgentTool {
             'Sag dem Nutzer kurz, was er dort eintragen soll.';
       case 'scroll':
         final up = target.toLowerCase().contains('up') || target.toLowerCase().contains('hoch');
-        await d.eval('(function(){window.scrollBy(0,${up ? '-' : ''}Math.round(innerHeight*0.8));return "{}";})()');
-        await Future<void>.delayed(const Duration(milliseconds: 400));
+        d.showActivity(up ? 'scrollt nach oben' : 'scrollt nach unten');
+        await d.eval(d.showActions
+            ? browserScrollFxJs(up)
+            : '(function(){window.scrollBy(0,${up ? '-' : ''}Math.round(innerHeight*0.8));return "{}";})()');
+        await Future<void>.delayed(Duration(milliseconds: d.showActions ? 700 : 400));
       case 'back':
+        d.showActivity('geht zurück');
         await d.back();
       case 'read' || 'snapshot':
         break;
@@ -523,9 +569,39 @@ class BrowserTool extends AgentTool {
     if (field == null) {
       return _format(snap, note: 'Kein Suchfeld gefunden. Such selbst einen passenden Link oder Knopf (z. B. Lupe) und klicke ihn.');
     }
+    await _point(d, field, 'tippt „${_short(q)}“ ins Suchfeld');
+    if (d.showActions) {
+      try {
+        await d.eval(browserTypeFxJs('data-jid', field['id'] as int, q));
+        await Future<void>.delayed(Duration(milliseconds: typingMs(q).clamp(200, 1900)));
+      } catch (_) {}
+    }
     await _act(d, _actJs(field['id'] as int, 'type', q, true));
     await d.settle();
     return _snapshot(d, note: 'Suchfeld [${field['id']}] ausgefüllt und abgeschickt.');
+  }
+
+  /// Zeigen, was gleich passiert: Leiste, Zeiger zum Element, Umrandung. Danach kurz warten, damit man es sieht.
+  static Future<void> _point(BrowserDriver d, Map<String, dynamic> el, String status) async {
+    d.showActivity(status);
+    if (!d.showActions) return;
+    try {
+      await d.eval(browserPointJs(_attr(el), _num(el['id']), status));
+      await Future<void>.delayed(const Duration(milliseconds: 650));
+    } catch (_) {}
+  }
+
+  static Future<void> _clickFx(BrowserDriver d) async {
+    if (!d.showActions) return;
+    try {
+      await d.eval(browserClickFxJs);
+      await Future<void>.delayed(const Duration(milliseconds: 220));
+    } catch (_) {}
+  }
+
+  static String _short(Object? s, [int n = 40]) {
+    final t = (s ?? '').toString().replaceAll(RegExp(r'\s+'), ' ').trim();
+    return t.length > n ? '${t.substring(0, n - 1)}…' : t;
   }
 
   static Future<void> _act(BrowserDriver d, String js) async {

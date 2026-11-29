@@ -14,6 +14,12 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.89.0', [
+    'Browser lehnt Cookie-Banner automatisch ab („Alle ablehnen“ / „Nur notwendige“ – OneTrust, Didomi, Cookiebot, Usercentrics u. a.)',
+    'Sichtbar, was im Browser passiert: Mauszeiger fährt zum Element, Klick-Welle, Text wird Buchstabe für Buchstabe getippt, sanftes Scrollen, Statuszeile „klickt …“, „tippt …“, „sendet ab …“, „blättert weiter“, „lädt herunter …“ – die Seite klappt dabei auf',
+    'Neue Browser-Aktion „next“: blättert zur nächsten Ergebnisseite',
+    '/recherche: Seiten festlegen, die durchsucht werden (Einstellungen → Browser & Recherche) oder direkt in der Anfrage nennen („auf heise.de und golem.de“)',
+  ]),
   ('1.88.0', [
     'Erst das Modell fragen: Reine Wissensfragen („Wie viele Berge über 4.000 m gibt es in Österreich?“) beantwortet das Modell sofort aus seinem Wissen – ohne Werkzeuge und ohne langes Nachdenken. Ist es unsicher, sucht Junels direkt im Web und antwortet mit den Fundstellen',
     'Das Skill-Werkzeug ist nur noch dabei, wenn ein eigener Skill zur Anfrage passt – kleine Modelle hielten es sonst für eine Suche',
