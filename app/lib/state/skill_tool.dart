@@ -102,9 +102,13 @@ class SkillLoadTool extends AgentTool {
   Future<String> run(Map<String, dynamic> args, ToolContext ctx) async {
     final n = '${args['name'] ?? ''}'.trim().replaceFirst(RegExp(r'^/'), '');
     final s = library.byCommand(n) ?? library.enabled.where((x) => x.name.toLowerCase() == n.toLowerCase()).firstOrNull;
-    if (s == null) throw ToolException('Skill „$n“ gibt es nicht. Vorhanden: ${library.enabled.map((x) => x.command).join(', ')}');
+    if (s == null) {
+      throw ToolException('Skill „$n“ gibt es nicht – „skill“ ist kein Suchwerkzeug. Beantworte die Frage direkt '
+          'oder nutze web_search. Vorhandene Skills: ${library.enabled.map((x) => x.command).join(', ')}');
+    }
     final aktion = '${args['aktion'] ?? 'laden'}'.trim().toLowerCase();
-    if (aktion.startsWith('datei') || '${args['pfad'] ?? ''}'.trim().isNotEmpty && aktion != 'laden') {
+    // Nur „datei“ liest eine Datei – alles andere (auch „suche“) lädt die Anleitung
+    if (aktion.startsWith('datei')) {
       final p = '${args['pfad'] ?? ''}'.trim().replaceFirst(RegExp(r'^(\./|/)+'), '');
       final text = s.files[p] ?? s.files.entries.where((e) => e.key.endsWith('/$p') || e.key.split('/').last == p).firstOrNull?.value;
       if (text == null) {

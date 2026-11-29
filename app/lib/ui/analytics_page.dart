@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../state/app_controller.dart';
 import '../state/app_scope.dart';
 import '../state/native_files.dart';
+import '../state/sync_service.dart';
 import '../state/usage_stats.dart';
 import 'theme.dart';
 import '../l10n.dart';
@@ -63,6 +64,7 @@ class AnalyticsPage extends StatelessWidget {
         _Section(tr('Gesparte Zeit nach Art'), child: _Bars(s.topSaved, c.mint, hours: true)),
         if (s.topSkills.isNotEmpty) _Section('Skills', child: _Bars(s.topSkills, c.amber)),
         _Section(tr('Gedächtnis & Schnellantworten'), child: _MemoryFast(app: app, s: s)),
+        if (sync.config.serverUrl.isNotEmpty) _Section(tr('Alle Geräte (Agent-API)'), child: _ServerStats(sync: sync)),
         _Section(tr('Tageszeit'), child: _Hours(s.hours)),
         const SizedBox(height: 8),
         Text((tr('Ersparnis: grobe Schätzung je Antwort (z. B. Web-Recherche 8 min, Word-Dokument 25 min, Präsentation 40 min, ') + tr('Mitschrift 1,5 × Gesprächsdauer, einfache Antwort 2 min). Tokens aus Tempo × Dauer.')),
@@ -278,5 +280,80 @@ class _MemoryFast extends StatelessWidget {
         if (slowAvg > 0) line(Icons.hourglass_bottom, tr('zum Vergleich: normale Antworten'), 'Ø ${secs(slowAvg)}'),
       ],
     ]);
+  }
+}
+
+/// Was der Admin-Bereich am Server zeigt, auch hier: Summe aller Geräte, Geräte, gespeicherte Daten.
+class _ServerStats extends StatefulWidget {
+  const _ServerStats({required this.sync});
+  final SyncService sync;
+
+  @override
+  State<_ServerStats> createState() => _ServerStatsState();
+}
+
+class _ServerStatsState extends State<_ServerStats> {
+  late Future<Map<String, dynamic>?> _f = widget.sync.serverOverview();
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final c = AppColors.of(context);
+    Widget row(String a, String b) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 3),
+          child: Row(children: [
+            Expanded(child: Text(a, style: t.bodyMedium)),
+            Text(b, style: t.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
+          ]),
+        );
+    String size(num b) => b >= 1 << 20 ? '${(b / (1 << 20)).toStringAsFixed(1).replaceAll('.', ',')} MB' : '${(b / 1024).ceil()} KB';
+    String when(num ts) {
+      if (ts <= 0) return '–';
+      final d = DateTime.fromMillisecondsSinceEpoch(ts.toInt() * 1000);
+      return '${d.day}.${d.month}. ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+    }
+
+    return FutureBuilder<Map<String, dynamic>?>(
+      future: _f,
+      builder: (context, snap) {
+        if (snap.connectionState != ConnectionState.done) {
+          return const Padding(padding: EdgeInsets.all(8), child: LinearProgressIndicator());
+        }
+        final o = snap.data;
+        if (o == null) {
+          return Text(tr('Server nicht erreichbar oder nicht angemeldet.'), style: t.bodySmall?.copyWith(color: c.muted));
+        }
+        final st = o['stats'] as Map<String, dynamic>?;
+        final k = (st?['kpi'] as Map?) ?? const {};
+        final devices = (o['devices'] as List?) ?? const [];
+        final perDev = (st?['devices'] as List?) ?? const [];
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (st == null)
+            Text(tr('Noch keine Auswertung am Server – „Im Admin-Bereich anzeigen“ unten einschalten.'),
+                style: t.bodySmall?.copyWith(color: c.muted))
+          else ...[
+            row(tr('Arbeitszeit gespart (alle Geräte)'), UsageStats.fmtHours(((k['savedHours'] ?? 0) as num).toDouble())),
+            row(tr('Anfragen (alle Geräte)'), UsageStats.fmtNum(((k['messages'] ?? 0) as num).toInt())),
+            row(tr('Tokens (alle Geräte, ca.)'), UsageStats.fmtNum(((k['tokens'] ?? 0) as num).toInt())),
+            for (final d in perDev)
+              row('  · ${(d as Map)['n']}', '${UsageStats.fmtNum(((d['messages'] ?? 0) as num).toInt())} · ${UsageStats.fmtHours(((d['savedHours'] ?? 0) as num).toDouble())}'),
+          ],
+          const SizedBox(height: 8),
+          row(tr('Geräte'), '${devices.length}'),
+          for (final d in devices.take(6))
+            row('  · ${(d as Map)['name'] ?? '?'}', '${tr('Abgleich')} ${when((d['last'] ?? 0) as num)}'),
+          row(tr('Verschlüsselt gespeichert'), size(((o['bytes'] ?? 0) as num))),
+          row(tr('Letzte Änderung'), when(((o['lastChange'] ?? 0) as num))),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: () => setState(() => _f = widget.sync.serverOverview()),
+              icon: const Icon(Icons.refresh, size: 18),
+              label: Text(tr('Aktualisieren')),
+            ),
+          ),
+        ]);
+      },
+    );
   }
 }

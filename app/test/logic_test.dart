@@ -521,6 +521,16 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
         expect(modelCatalog.any((e) => e.id == id), isFalse, reason: '$id ist ausgemustert');
       }
     });
+    test('Wissensfragen beantwortet zuerst das Modell', () {
+      expect(AppController.isKnowledgeQuestion('wie viele berge mit der höhe 4000 Meter gibt es in österreich?'), isTrue);
+      expect(AppController.isKnowledgeQuestion('Wer war Mozart?'), isTrue);
+      expect(AppController.isKnowledgeQuestion('Warum ist der Himmel blau'), isTrue);
+      expect(AppController.isKnowledgeQuestion('Was kostet die Apple Aktie aktuell?'), isFalse);
+      expect(AppController.isKnowledgeQuestion('Wie wird das Wetter morgen?'), isFalse);
+      expect(AppController.isKnowledgeQuestion('Schreib mir eine Mail an Anna'), isFalse);
+      expect(AppController.isKnowledgeQuestion('Was steht in meinem Kalender?'), isFalse);
+      expect(AppController.isKnowledgeQuestion('Was sind die neuesten KI-Modelle 2026?'), isFalse);
+    });
     test('Nachschlagefragen gehen direkt in die Websuche', () {
       expect(AppController.isLookupQuestion('Was kostet die Apple Aktie aktuell?'), isTrue);
       expect(AppController.isLookupQuestion('wie sind die aktuelle Lotto zahlen für euromillionen?'), isTrue);

@@ -14,6 +14,12 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.88.0', [
+    'Erst das Modell fragen: Reine Wissensfragen („Wie viele Berge über 4.000 m gibt es in Österreich?“) beantwortet das Modell sofort aus seinem Wissen – ohne Werkzeuge und ohne langes Nachdenken. Ist es unsicher, sucht Junels direkt im Web und antwortet mit den Fundstellen',
+    'Das Skill-Werkzeug ist nur noch dabei, wenn ein eigener Skill zur Anfrage passt – kleine Modelle hielten es sonst für eine Suche',
+    'Auswertung → „Alle Geräte“: zeigt, was auch der Admin-Bereich zeigt – Summe aller Geräte, Zeile je Gerät, Geräte mit letztem Abgleich, gespeicherte Datenmenge',
+    'Gedächtnis- und Schnellantwort-Zahlen gehen jetzt auch an die Agent-API (ab Server v10) und erscheinen im Admin-Bereich',
+  ]),
   ('1.87.0', [
     'Auswertung: neuer Abschnitt „Gedächtnis & Schnellantworten“ – Erinnerungen gesamt, im Systemprompt, angeheftet und neu; wie oft der Agent nachgeschlagen und etwas gefunden hat; wie viele Tokens der kürzere Systemprompt je Antwort spart',
     'Schnellantworten (Wetter, Börsenkurse, direkte Websuche, Nachrichten) mit Anzahl und Durchschnittszeit, im Vergleich zu normalen Antworten',

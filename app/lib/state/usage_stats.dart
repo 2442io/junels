@@ -84,6 +84,8 @@ class UsageStats {
   final savedBy = <String, double>{};
   final fast = <String, (int, int)>{}; // Schnellantwort-Art → (Anzahl, Summe ms)
   int slowMs = 0, slowCount = 0; // normale Antworten zum Vergleich
+  // Gedächtnis (Zahlen, keine Inhalte)
+  int memTotal = 0, memCore = 0, memPinned = 0, memRecent = 0, recalls = 0, recallHits = 0, memSavedTokens = 0;
 
   static const fastLabels = {
     'wetter': 'Wetter',
@@ -92,6 +94,7 @@ class UsageStats {
     'nachrichten': 'Nachrichten',
     'shopsuche': 'Shop-Suche',
     'seite': 'Webseite direkt',
+    'wissen': 'Wissensfragen direkt',
   };
 
   static String isoWeek(DateTime d) {
@@ -205,6 +208,16 @@ class UsageStats {
     }
     if (start != null) s.usageHours += last!.difference(start).inSeconds / 3600 + 2 / 60;
     s.activeDays = days.length;
+    final m = app.memory;
+    final core = m.core();
+    s
+      ..memTotal = m.confirmedNotes.length
+      ..memCore = core.length
+      ..memPinned = m.confirmedNotes.where((n) => n.pinned).length
+      ..memRecent = m.confirmedNotes.where((n) => DateTime.now().difference(n.created).inDays < 28).length
+      ..recalls = m.recalls
+      ..recallHits = m.recallHits
+      ..memSavedTokens = math.max(0, ((m.legacyPromptChars() - core.fold<int>(0, (a, n) => a + n.text.length + 3)) / 3.5).round());
     return s;
   }
 
@@ -257,6 +270,17 @@ class UsageStats {
       'features': [for (final e in topFeatures) {'n': e.key, 'v': e.value}],
       'saved': [for (final e in topSaved) {'n': e.key, 'v': r1(e.value.toDouble())}],
       'skills': [for (final e in topSkills) {'n': e.key, 'v': e.value}],
+      'memory': {
+        'total': memTotal,
+        'core': memCore,
+        'pinned': memPinned,
+        'recent': memRecent,
+        'recalls': recalls,
+        'hits': recallHits,
+        'savedTokens': memSavedTokens,
+      },
+      'fast': [for (final e in fast.entries) {'n': e.key, 'c': e.value.$1, 'ms': e.value.$2}],
+      'slow': {'c': slowCount, 'ms': slowMs},
     };
   }
 

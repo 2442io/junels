@@ -3364,6 +3364,95 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     return null;
   }
 
+  static final _personal = RegExp(r'\b(mein\w*|ich|mir|mich|wir|uns|unser\w*|my|me|our)\b', caseSensitive: false);
+  static final _timely = RegExp(
+      r'\b(aktuell\w*|heute|heutig\w*|jetzt|gerade|morgen|gestern|neueste\w*|neuigkeit\w*|derzeit|momentan|zurzeit|'
+      r'diese[nrs]? (woche|monat|jahr)|letzte[nrs]? (woche|tag|monat|jahr)|20[2-9]\d|today|now|latest|current\w*|tomorrow|yesterday)\b',
+      caseSensitive: false);
+  static final _actionVerb = RegExp(
+      r'^(schreib|erstell|mach|such|öffne|schick|send|plan|übersetz|fass|analysier|berechne|rechne|formulier|korrigier|'
+      r'write|create|make|search|open|send|translate|summari)|\b(schreib|erstelle|übersetze|zusammenfass|tabelle|präsentation|dokument)\b',
+      caseSensitive: false);
+  static final _askForm = RegExp(
+      r'^(was|wie|wer|wo|wann|warum|wieso|weshalb|welche\w*|gibt es|ist|sind|kann|können|erklär\w*|what|how|who|where|when|why|which|is|are|can)\b|\?\s*$',
+      caseSensitive: false);
+
+  /// Passt ein eigener Skill zur Anfrage? (Name/Befehl genannt oder mehrere Stichwörter aus der Beschreibung)
+  /// Sonst bleibt das Skill-Werkzeug weg – kleine Modelle halten es sonst für eine Suche.
+  bool _skillFits(String input) {
+    final l = input.toLowerCase();
+    final words = {for (final w in l.split(RegExp(r'[^\p{L}\d]+', unicode: true))) if (w.length >= 5) w.substring(0, 5)};
+    for (final sk in skillLoadTool.catalog) {
+      if (l.contains(sk.name.toLowerCase()) || l.contains(sk.command.toLowerCase().replaceFirst('/', ''))) return true;
+      final d = {
+        for (final w in '${sk.name} ${sk.specDescription}'.toLowerCase().split(RegExp(r'[^\p{L}\d]+', unicode: true)))
+          if (w.length >= 5) w.substring(0, 5)
+      };
+      if (d.intersection(words).length >= 2) return true;
+    }
+    return false;
+  }
+
+  /// Allgemeine Wissensfrage (keine aktuellen Daten, nichts Persönliches, kein Auftrag) – das Modell kann sie direkt beantworten.
+  static bool isKnowledgeQuestion(String input) {
+    final t = input.trim();
+    if (t.isEmpty || t.length > 200 || t.startsWith('/') || t.contains('http')) return false;
+    if (!_askForm.hasMatch(t)) return false;
+    if (_personal.hasMatch(t) || _timely.hasMatch(t) || _actionVerb.hasMatch(t) || _otherIntent.hasMatch(t)) return false;
+    if (isLookupQuestion(t) || _weatherIntent.hasMatch(t) || _newsIntent.hasMatch(t)) return false;
+    return true;
+  }
+
+  static final _unsure = RegExp(
+      r'^\W*SUCHE\b|keine (spezifischen |genauen |aktuellen |verlässlichen )?(daten|informationen|angaben)|'
+      r'(weiß|kenne) ich (leider )?nicht|nicht (in meinem|verfügbar|bekannt)|kann ich (leider )?nicht (sagen|beantworten|sicher)|'
+      r'keinen zugriff|i (don.t|do not) (know|have)|not sure|no (specific |current )?(data|information)',
+      caseSensitive: false);
+
+  /// Wissensfrage ohne Werkzeuge beantworten (streamt in [answer]). false = Modell unsicher → suchen.
+  Future<bool> _askKnowledge(AgentBackend eng, List<ChatMessage> history, String input, ChatEntry answer,
+      void Function(String, bool)? onAnswer) async {
+    final mem = memory.promptBlock(canRecall: false);
+    final sys = '${activeProfile.systemPrompt.trim()}${mem.isEmpty ? '' : '\n\n$mem'}\n\n'
+        '${isEnglish ? 'Answer in English.' : 'Antworte auf Deutsch.'} Beantworte die Frage direkt aus deinem Wissen – '
+        'konkret, mit Zahlen und Namen, knapp (1–5 Sätze). Keine Werkzeuge, kein Nachdenken in der Antwort. '
+        'Bist du dir nicht sicher oder braucht die Antwort aktuelle Daten (Preise, Kurse, Ergebnisse, Nachrichten, Termine), '
+        'antworte nur mit dem Wort SUCHE.';
+    final msgs = [
+      ChatMessage('system', sys),
+      ...history.length > 6 ? history.sublist(history.length - 6) : history,
+      ChatMessage('user', input.trim()),
+    ];
+    final buf = StringBuffer();
+    try {
+      await for (final ev in eng.generate(skipThinking(await eng.formatChat(msgs)),
+          sampling: const SamplingParams(temperature: 0.3), maxTokens: 350)) {
+        if (ev is TokenEvent) {
+          buf.write(ev.text);
+          final t = cleanModelText(buf.toString(), streaming: true).trim();
+          // erst anzeigen, wenn klar ist, dass es nicht „SUCHE“ wird
+          if (t.length > 12 && !_unsure.hasMatch(t)) {
+            answer.text = t;
+            onAnswer?.call(t, false);
+            notifyListeners();
+          }
+        }
+      }
+    } catch (e) {
+      appLog('Agent', 'Wissensfrage: $e', error: true);
+      answer.text = '';
+      return false;
+    }
+    final t = cleanModelText(buf.toString()).trim();
+    if (t.length < 3 || _unsure.hasMatch(t)) {
+      answer.text = '';
+      notifyListeners();
+      return false;
+    }
+    answer.text = t;
+    return true;
+  }
+
   static final _lookupNoun = RegExp(
       r'\b(kurs\w*|aktie\w*|börse\w*|preis\w*|kostet|spielstand|zahlen|gewinnzahlen|ergebnis\w*|gewonnen|'
       r'gewinner|tabelle|lotto|euromillion\w*|wechselkurs|bitcoin|benzinpreis|öffnungszeit\w*|'
@@ -5416,7 +5505,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       // Zusatzdateien des Skills (references/ …) erst bei Bedarf lesen
       if (skill.files.isNotEmpty) list = [...list, skillLoadTool];
       runTools = list;
-    } else if (quickCalc(input) == null && skillLoadTool.catalog.isNotEmpty && !runTools.any((t) => t.name == 'skill')) {
+    } else if (quickCalc(input) == null && _skillFits(input) && !runTools.any((t) => t.name == 'skill')) {
       // Katalog der eigenen Skills (nur Name + Zweck); die Anleitung lädt das Modell erst, wenn eine passt
       runTools = [...runTools, skillLoadTool];
     }
@@ -5622,7 +5711,25 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           d,
     ];
     // Schnellweg: reine Wetter-, Nachrichten- oder Nachschlagefrage → Werkzeug sofort, das Modell schreibt nur noch die Antwort
-    final direct = calc == null && docs.isEmpty && !runner.isStopped ? directTool(input.trim(), gateText, runTools) : null;
+    var direct = calc == null && docs.isEmpty && !runner.isStopped ? directTool(input.trim(), gateText, runTools) : null;
+    // Erst das Modell fragen: reine Wissensfrage → ohne Werkzeuge, kurzer Prompt, sofort Antwort.
+    // Weiß es das nicht sicher, gezielt suchen (Websuche mit Auszügen) – kein langes Herumprobieren.
+    var knowledgeDone = false;
+    if (direct == null && calc == null && docs.isEmpty && skill == null && !runner.isStopped && isKnowledgeQuestion(input)) {
+      final kSw = Stopwatch()..start();
+      if (await _askKnowledge(eng, history, input, answer, onAnswer)) {
+        knowledgeDone = true;
+        answer.fast = 'wissen';
+        answer.steps.add(StepLog(step: 1)
+          ..thought = isEnglish ? 'Answered from the model\'s own knowledge.' : 'Aus dem Wissen des Modells beantwortet.'
+          ..durationMs = kSw.elapsedMilliseconds);
+        appLog('Agent', 'Wissensfrage direkt beantwortet in ${kSw.elapsedMilliseconds} ms');
+      } else {
+        final search = runTools.where((t) => t.name == 'web_search').firstOrNull;
+        if (search != null) direct = (search, {'query': input.trim().replaceAll(RegExp(r'[?!.]+$'), '')});
+        appLog('Agent', 'Modell unsicher (${kSw.elapsedMilliseconds} ms) – ${search != null ? 'suche direkt im Web' : 'weiter mit Werkzeugen'}');
+      }
+    }
     if (direct != null) {
       final (tool, args) = direct;
       answer.fast = switch (tool.name) {
@@ -5681,7 +5788,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     });
     _harness = harness;
     try {
-      await for (final ev in harness.run(
+      if (!knowledgeDone) await for (final ev in harness.run(
           first: firstRunner,
           again: () => _makeRunner(eng, firstRunner.systemPrompt, tools: firstRunner.tools, requiredTool: firstRunner.requiredTool),
           history: history,
