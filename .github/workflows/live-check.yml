@@ -1,0 +1,14 @@
+name: Live-Check
+on:
+  workflow_dispatch:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dart-lang/setup-dart@v1
+      - name: Webdienste prüfen
+        working-directory: packages/agent_engine
+        run: |
+          dart pub get
+          dart run tool/live_check.dart
