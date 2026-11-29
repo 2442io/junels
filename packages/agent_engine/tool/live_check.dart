@@ -10,6 +10,20 @@ Future<void> main() async {
       print('KURS $n → FEHLER $e');
     }
   }
+  for (final u in [
+    Uri.https('html.duckduckgo.com', '/html/', {'q': 'EuroMillionen Gewinnzahlen', 'kl': 'de-de'}),
+    Uri.https('www.bing.com', '/search', {'q': 'EuroMillionen Gewinnzahlen', 'setlang': 'de', 'cc': 'AT'}),
+  ]) {
+    try {
+      final h = await httpGetText(u);
+      final i = h.indexOf('<body');
+      print('ROH ${u.host}: ${h.length} Zeichen; result__body=${h.contains('result__body')} b_algo=${h.contains('b_algo')} '
+          'anomaly=${h.contains('anomaly')} captcha=${h.toLowerCase().contains('captcha')}');
+      print('ROH ${u.host} body: ${h.substring(i < 0 ? 0 : i, (i < 0 ? 0 : i) + 1500 > h.length ? h.length : (i < 0 ? 0 : i) + 1500).replaceAll('\n', ' ')}');
+    } catch (err) {
+      print('ROH ${u.host}: FEHLER $err');
+    }
+  }
   for (final e in [
     ('Yahoo', Uri.https('search.yahoo.com', '/search', {'p': 'EuroMillionen Gewinnzahlen', 'ei': 'UTF-8'}), 'yahoo.com'),
     ('Brave', Uri.https('search.brave.com', '/search', {'q': 'EuroMillionen Gewinnzahlen', 'source': 'web'}), 'brave.com'),
