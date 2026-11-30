@@ -14,6 +14,11 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.90.5', [
+    'Sprachausgabe: Datum, Uhrzeit und Zahlen werden ausgeschrieben – „1.12. um 16:30“ wird zu „ersten Dezember um sechzehn Uhr dreißig“. Vorher wurde „1.12.“ als Uhrzeit „1 Uhr 12“ gelesen, und die Stimme stolperte über Ziffern',
+    'Telefonnummern Ziffer für Ziffer, Tausenderpunkte und Kommazahlen richtig',
+    'Anruf-Assistent: Antwort wird in einem Stück gesprochen – keine Pausen mehr zwischen den Sätzen',
+  ]),
   ('1.90.4', [
     'Mac: Sätze laufen über einen eigenen Player (AVAudioPlayer). Der bisherige hing, solange das Mikrofon lief – daher das Stocken, auch in 1.90.1 noch',
     'Anruf-Assistent redet nicht mehr dazwischen: Spricht das Gegenüber weiter, während Junels überlegt, verwirft Junels die Antwort und hört zu. Klingt ein Satz unfertig, wartet Junels kurz',

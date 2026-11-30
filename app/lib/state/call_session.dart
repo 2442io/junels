@@ -254,11 +254,15 @@ class CallSession {
             lines.value = List.of(lines.value);
           }
         }
-        for (final s in _sentences.feed(r.spoken, done: done)) {
-          out.add(s);
-          turn.value = CallTurn.speaking;
+        // Am Telefon die ganze (kurze) Antwort in einem Stück sprechen: keine Lücken zwischen den Sätzen,
+        // weil die Stimme nicht mehr gleichzeitig mit dem Sprachmodell rechnen muss
+        if (done) {
+          if (r.spoken.isNotEmpty) {
+            out.add(r.spoken);
+            turn.value = CallTurn.speaking;
+          }
+          out.finish();
         }
-        if (done) out.finish();
       });
     } catch (e) {
       error.value = '$e';

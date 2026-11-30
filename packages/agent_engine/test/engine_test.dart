@@ -1593,8 +1593,21 @@ Future<void> main() async {
     final st = SentenceStreamer();
     check(st.feed('Es sind z. ').isEmpty, 'Streaming wartet nach „z.“');
     final n = normalizeForSpeech('Um 14:30 sind es z. B. 21 °C, ca. 5 % mehr – 3–5 km/h (leicht) & sonnig 🌞');
-    check(n.contains('14 Uhr 30') && n.contains('zum Beispiel') && n.contains('21 Grad') && n.contains('circa') &&
-        n.contains('5 Prozent') && n.contains('3 bis 5 Kilometer pro Stunde') && n.contains(' und ') && !n.contains('🌞'), 'normalisiert ($n)');
+    check(n.contains('vierzehn Uhr dreißig') && n.contains('zum Beispiel') && n.contains('einundzwanzig Grad') && n.contains('circa') &&
+        n.contains('fünf Prozent') && n.contains('drei bis fünf Kilometer pro Stunde') && n.contains(' und ') && !n.contains('🌞'), 'normalisiert ($n)');
+  });
+
+  await group('Gesprochene Ausgabe: Datum, Uhrzeit, Zahlen', () async {
+    String n(String x) => normalizeForSpeech(x);
+    check(n('Dienstag, 1.12. um 16:30 Uhr') == 'Dienstag, ersten Dezember um sechzehn Uhr dreißig', n('Dienstag, 1.12. um 16:30 Uhr'));
+    check(n('am 3. Dezember 2026 um 9 Uhr') == 'am dritten Dezember zweitausendsechsundzwanzig um neun Uhr', n('am 3. Dezember 2026 um 9 Uhr'));
+    check(n('Termin: 24.12.2026, 10.15 Uhr') == 'Termin: vierundzwanzigsten Dezember zweitausendsechsundzwanzig, zehn Uhr fünfzehn', n('Termin: 24.12.2026, 10.15 Uhr'));
+    check(n('Es kostet 3,5 Euro und dauert 45 Minuten') == 'Es kostet drei Komma fünf Euro und dauert fünfundvierzig Minuten', n('Es kostet 3,5 Euro und dauert 45 Minuten'));
+    check(n('Rückruf unter 0664 1234567').contains('null sechs sechs vier eins zwei drei'), n('Rückruf unter 0664 1234567'));
+    check(n('rund 1.500 Leute') == 'rund eintausendfünfhundert Leute', n('rund 1.500 Leute'));
+    check(germanNumber(101) == 'einhunderteins' && germanNumber(1971) == 'eintausendneunhunderteinundsiebzig' && germanNumber(31) == 'einunddreißig', 'Zahlwörter');
+    check(germanOrdinal(1) == 'ersten' && germanOrdinal(20) == 'zwanzigsten' && germanOrdinal(31) == 'einunddreißigsten', 'Ordnungszahlen');
+    check(normalizeForSpeech('at 4:30 pm', language: 'en').contains('4:30'), 'Englisch bleibt unverändert');
   });
 
   await group('Watchlist: Suchanfrage, Intervalle', () async {

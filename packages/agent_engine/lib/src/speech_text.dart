@@ -183,11 +183,24 @@ String normalizeForSpeech(String s, {String language = 'de'}) {
     for (final e in _abbrevSpoken.entries) {
       t = t.replaceAll(RegExp('(?<![\\p{L}])${e.key}', unicode: true), e.value);
     }
-    // Uhrzeiten: 14:30 → 14 Uhr 30, 9:00 Uhr → 9 Uhr
-    t = t.replaceAllMapped(RegExp(r'\b([01]?\d|2[0-3])[:.]([0-5]\d)(\s*Uhr)?\b'), (m) {
-      final min = int.parse(m.group(2)!);
-      return '${int.parse(m.group(1)!)} Uhr${min == 0 ? '' : ' $min'}';
+    // Datum zuerst (sonst wird „1.12.“ zur Uhrzeit „1 Uhr 12“): 1.12.2026 → ersten Dezember zweitausendsechsundzwanzig
+    t = t.replaceAllMapped(RegExp(r'\b([0-3]?\d)\.\s?(1[0-2]|0?[1-9])\.(?:\s?(\d{4})\b)?'), (m) {
+      final d = int.parse(m.group(1)!), mo = int.parse(m.group(2)!);
+      if (d < 1 || d > 31) return m.group(0)!;
+      return '${germanOrdinal(d)} ${_months[mo - 1]}${m.group(3) == null ? '' : ' ${germanNumber(int.parse(m.group(3)!))}'}';
     });
+    t = t.replaceAllMapped(RegExp('\\b([0-3]?\\d)\\.\\s+(${_months.join('|')})\\b'), (m) {
+      final d = int.parse(m.group(1)!);
+      return d < 1 || d > 31 ? m.group(0)! : '${germanOrdinal(d)} ${m.group(2)}';
+    });
+    // Uhrzeiten: 14:30 → vierzehn Uhr dreißig, 9:00 Uhr → neun Uhr (Punkt nur mit „Uhr“ dahinter)
+    String time(Match m) {
+      final h = int.parse(m.group(1)!), min = int.parse(m.group(2)!);
+      return '${germanNumber(h)} Uhr${min == 0 ? '' : ' ${germanNumber(min)}'}';
+    }
+    t = t.replaceAllMapped(RegExp(r'\b([01]?\d|2[0-3])\.([0-5]\d)\s*Uhr\b'), time);
+    t = t.replaceAllMapped(RegExp(r'\b([01]?\d|2[0-3]):([0-5]\d)(\s*Uhr)?\b'), time);
+    t = t.replaceAllMapped(RegExp(r'\b([01]?\d|2[0-3])\s*Uhr\b'), (m) => '${germanNumber(int.parse(m.group(1)!))} Uhr');
     // Temperaturen, Prozent, Währung
     t = t.replaceAllMapped(RegExp(r'(-?\d+(?:[.,]\d+)?)\s?°\s?C\b'), (m) => '${m.group(1)!.replaceFirst('-', 'minus ')} Grad');
     t = t.replaceAll(RegExp(r'°'), ' Grad');
@@ -202,6 +215,24 @@ String normalizeForSpeech(String s, {String language = 'de'}) {
       t = t.replaceAllMapped(RegExp('(\\d)\\s?${RegExp.escape(e.key)}(?![\\p{L}])', unicode: true), (m) => '${m.group(1)} ${e.value}');
     }
     t = t.replaceAll('&', ' und ');
+    // Tausenderpunkte: 1.000 → 1000
+    t = t.replaceAll(RegExp(r'(?<=\d)\.(?=\d{3}(?!\d))'), '');
+    // Übrige Zahlen als Wörter (neuronale Stimmen lesen Ziffern oft holprig): 3,5 → drei Komma fünf;
+    // lange Ziffernfolgen (Telefonnummern) Ziffer für Ziffer
+    t = t.replaceAllMapped(RegExp(r'(?<![\d.,])(\d+),(\d+)(?![\d.,])'), (m) {
+      final i = int.tryParse(m.group(1)!);
+      if (i == null || i > 999999) return m.group(0)!;
+      return '${germanNumber(i)} Komma ${m.group(2)!.split('').map((c) => germanNumber(int.parse(c))).join(' ')}';
+    });
+    t = t.replaceAllMapped(RegExp(r'(?<![\d,])(\d+)\.(?=\s+\p{L})(?![\d])', unicode: true), (m) {
+      final i = int.parse(m.group(1)!);
+      return i >= 1 && i <= 99 ? germanOrdinal(i) : m.group(0)!; // „der 3. Versuch“ → dritten
+    });
+    t = t.replaceAllMapped(RegExp(r'(?<![\d.,])\d+(?![\d,])'), (m) {
+      final d = m.group(0)!;
+      if (d.length > 6 || (d.length > 1 && d.startsWith('0'))) return d.split('').map((c) => germanNumber(int.parse(c))).join(' ');
+      return germanNumber(int.parse(d));
+    });
   } else {
     t = t.replaceAll('&', ' and ');
   }
@@ -211,4 +242,35 @@ String normalizeForSpeech(String s, {String language = 'de'}) {
   t = t.replaceAll(RegExp(r'["„“”«»]'), '');
   t = t.replaceAll(RegExp(r'\s*,\s*(,\s*)+'), ', ').replaceAll(RegExp(r'\s+'), ' ').replaceAll(RegExp(r'^[,\s]+'), '').trim();
   return t;
+}
+
+const _months = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+const _ones = ['null', 'eins', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben', 'acht', 'neun', 'zehn', 'elf', 'zwölf', 'dreizehn',
+  'vierzehn', 'fünfzehn', 'sechzehn', 'siebzehn', 'achtzehn', 'neunzehn'];
+const _tens = ['', '', 'zwanzig', 'dreißig', 'vierzig', 'fünfzig', 'sechzig', 'siebzig', 'achtzig', 'neunzig'];
+
+/// 0 … 999 999 auf Deutsch ausgeschrieben (2026 → zweitausendsechsundzwanzig).
+String germanNumber(int n) {
+  if (n < 0) return 'minus ${germanNumber(-n)}';
+  if (n < 20) return _ones[n];
+  if (n < 100) {
+    final o = n % 10;
+    return o == 0 ? _tens[n ~/ 10] : '${o == 1 ? 'ein' : _ones[o]}und${_tens[n ~/ 10]}';
+  }
+  if (n < 1000) {
+    final h = n ~/ 100, r = n % 100;
+    return '${h == 1 ? 'ein' : _ones[h]}hundert${r == 0 ? '' : germanNumber(r)}';
+  }
+  if (n < 1000000) {
+    final k = n ~/ 1000, r = n % 1000;
+    return '${k == 1 ? 'ein' : germanNumber(k)}tausend${r == 0 ? '' : germanNumber(r)}';
+  }
+  return '$n';
+}
+
+/// Ordnungszahl im Dativ/Akkusativ („am ersten“, „den dritten“, „zum zwanzigsten“).
+String germanOrdinal(int n) {
+  const special = {1: 'ersten', 3: 'dritten', 7: 'siebten', 8: 'achten'};
+  if (special.containsKey(n)) return special[n]!;
+  return n < 20 ? '${germanNumber(n)}ten' : '${germanNumber(n)}sten';
 }
