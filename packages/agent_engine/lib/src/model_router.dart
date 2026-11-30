@@ -98,7 +98,7 @@ ModelPlan planResidency(DeviceProfile d, GgufInfo fast, int ctxFast, GgufInfo st
     return ModelPlan(Residency.fastOnly, need, budget, 'Das große Modell passt nicht in den Speicher (${gb(b.requiredBytes)} von ${gb(budget)}).');
   }
   if (need <= budget * 0.75) {
-    return ModelPlan(Residency.both, need, budget, 'Beide Modelle bleiben geladen (${gb(need)} von ${gb(budget)}) – kein Warten beim Wechsel.');
+    return ModelPlan(Residency.both, need, budget, 'Beide Modelle passen nebeneinander in den Speicher (${gb(need)} von ${gb(budget)}) – das starke wird bei Bedarf dazugeladen.');
   }
   return ModelPlan(Residency.swap, need, budget,
       'Für beide zusammen reicht der Speicher nicht (${gb(need)} von ${gb(budget)}) – das große Modell wird bei Bedarf geladen und danach wieder freigegeben.');

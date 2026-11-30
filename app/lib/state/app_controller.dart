@@ -967,7 +967,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       }
       appLog('Modell', '${m.displayName} geladen in ${(sw.elapsedMilliseconds / 1000).toStringAsFixed(1)} s, '
           'Context ${engine!.contextSize}, ${device.threads} Threads');
-      if (!headless) unawaited(warmUp().then((_) => _preloadStrongIfRoomy()));
+      // Großes Modell NICHT auf Verdacht vorladen – es wird bei der ersten komplexen Aufgabe geladen (~1 s)
+      if (!headless) unawaited(warmUp());
     } catch (e) {
       engine = null;
       loadedModel = null;
@@ -4186,7 +4187,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   /// Großes Modell nach längerer Pause freigeben (Speicher und Akku schonen).
   void _touchStrong() {
     _strongIdle?.cancel();
-    _strongIdle = Timer(Duration(minutes: device.isMobile ? 5 : 30), () async {
+    _strongIdle = Timer(Duration(minutes: device.isMobile ? 5 : 10), () async {
       if (running) return _touchStrong();
       appLog('Modellwahl', '${strongResident?.displayName} nach Pause freigegeben');
       await _disposeStrong();
@@ -4206,12 +4207,13 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     });
   }
 
-  /// Desktop mit genug Speicher: großes Modell im Hintergrund vorladen.
-  Future<void> _preloadStrongIfRoomy() async {
-    final pair = modelPair;
-    if (pair == null || headless || strongEngine != null || loadedModel?.id == pair.$2.id) return;
-    final plan = await refreshModelPlan();
-    if (plan?.residency == Residency.both && !device.isMobile) await _loadStrongResident(pair.$2);
+  /// Großes Modell freigeben, wenn es gerade nichts tut (z. B. vor einem Anruf: Speicher für Stimme und Erkennung).
+  Future<void> freeStrongModel() async {
+    if (strongEngine == null || running) return;
+    appLog('Modellwahl', '${strongResident?.displayName} freigegeben (Anruf)');
+    await _disposeStrong();
+    _pollMemory();
+    notifyListeners();
   }
 
   // ------------------------------------------------- Gesprächsmodell (Sprachmodus)
@@ -4410,7 +4412,6 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     if (!settings.autoModel) await _disposeStrong();
     await refreshModelPlan();
     notifyListeners();
-    unawaited(_preloadStrongIfRoomy());
   }
 
   /// Erzeugt die Antwort an [index] neu.

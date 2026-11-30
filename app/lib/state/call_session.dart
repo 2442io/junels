@@ -99,6 +99,7 @@ class CallSession {
     _started = DateTime.now();
     app.settings.callName = brief.myName.trim();
     unawaited(app.saveSettingsNow());
+    unawaited(app.freeStrongModel());
     final busy = await _busy();
     _msgs
       ..clear()
