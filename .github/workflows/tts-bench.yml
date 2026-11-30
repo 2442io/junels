@@ -24,7 +24,7 @@ jobs:
           git clone -q --depth 1 --recurse-submodules --shallow-submodules https://github.com/CrispStrobe/CrispASR crisp
           cd crisp
           cmake -B build -DCMAKE_BUILD_TYPE=Release > /dev/null
-          cmake --build build -j 4 --target crispasr 2>&1 | tail -3
+          set -o pipefail; cmake --build build -j 4 --target crispasr-cli 2>&1 | tail -3
           ls -la build/bin/
           cat VERSION || true
       - name: Vergleich
