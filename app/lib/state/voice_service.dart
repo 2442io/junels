@@ -10,7 +10,7 @@ import 'dart:math' as math;
 import 'package:agent_engine/agent_engine.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart' show rootBundle, MethodChannel, MissingPluginException;
+import 'package:flutter/services.dart' show rootBundle, MethodChannel, EventChannel, MissingPluginException;
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:record/record.dart';
 import 'package:sherpa_onnx/sherpa_onnx.dart' as sherpa;
@@ -53,7 +53,48 @@ class MicStream {
   AudioRecorder? _rec;
   StreamSubscription<Uint8List>? _sub;
   int _rate = 16000;
-  bool get running => _sub != null;
+  bool get running => _sub != null || _nsub != null;
+
+  // Mac: Apples Sprachverarbeitung (Aufnahme + Wiedergabe in einer Engine) → echte Echo-Unterdrückung
+  static const _device = MethodChannel('junels/device');
+  static const _micEvents = EventChannel('junels/mic');
+  StreamSubscription<dynamic>? _nsub;
+  static bool _nativeAec = true;
+
+  /// Läuft gerade die Echo-Unterdrückung (Mac: Sprachverarbeitung, sonst die des Systems)?
+  bool echoCancelling = false;
+
+  void _levelOf(Float32List f) {
+    if (f.isEmpty) return;
+    var sum = 0.0;
+    for (final v in f) {
+      sum += v * v;
+    }
+    final db = 20 * math.log(math.sqrt(sum / f.length) + 1e-9) / math.ln10;
+    level.value = ((db + 60) / 60).clamp(0.0, 1.0);
+  }
+
+  Future<bool> _startNative(void Function(Float32List frame16k) onFrame) async {
+    try {
+      await _device.invokeMethod<bool>('voiceStart');
+      lastFrameAt = DateTime.now();
+      _nsub = _micEvents.receiveBroadcastStream().listen((d) {
+        if (d is! Float32List) return;
+        lastFrameAt = DateTime.now();
+        _levelOf(d);
+        onFrame(d);
+      });
+      echoCancelling = true;
+      voiceLog('Mikrofon: Mac-Sprachverarbeitung mit Echo-Unterdrückung');
+      return true;
+    } on MissingPluginException {
+      _nativeAec = false;
+    } catch (e) {
+      _nativeAec = false;
+      voiceLog('Mac-Sprachverarbeitung nicht verfügbar: $e – nehme die normale Aufnahme');
+    }
+    return false;
+  }
 
   /// Zeitpunkt des letzten Audio-Blocks (zum Erkennen eines hängenden Mikrofons).
   DateTime lastFrameAt = DateTime.now();
@@ -69,6 +110,8 @@ class MicStream {
     if (!await r.hasPermission()) {
       throw Exception('Kein Zugriff auf das Mikrofon. Bitte in den Systemeinstellungen erlauben.');
     }
+    echoCancelling = false;
+    if (Platform.isMacOS && echoCancel && _nativeAec && await _startNative(onFrame)) return;
     Stream<Uint8List>? stream;
     Object? lastError;
     // Manche Geräte (v. a. macOS) lehnen 16 kHz oder Echo-Unterdrückung ab → Varianten probieren
@@ -92,6 +135,7 @@ class MicStream {
           androidConfig: const AndroidRecordConfig(manageBluetooth: false),
         ));
         _rate = rate;
+        echoCancelling = aec;
         break;
       } catch (e) {
         lastError = e;
@@ -122,6 +166,14 @@ class MicStream {
   }
 
   Future<void> stop() async {
+    final ns = _nsub;
+    if (ns != null) {
+      _nsub = null;
+      await ns.cancel();
+      try {
+        await _device.invokeMethod<bool>('voiceStop');
+      } catch (_) {}
+    }
     final s = _sub;
     _sub = null;
     level.value = 0;

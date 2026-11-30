@@ -14,6 +14,11 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.94.0', [
+    'Mac: echte Echo-Unterdrückung im Gesprächsmodus und beim Anruf-Assistenten. Aufnahme und Wiedergabe laufen jetzt gemeinsam über Apples Sprachverarbeitung (wie FaceTime) – Junels hört seine eigene Stimme nicht mehr über den Lautsprecher',
+    'Dadurch kannst du Junels auch am Mac leichter ins Wort fallen (die Schwelle während er spricht ist deutlich niedriger)',
+    'Klappt die Sprachverarbeitung auf einem Mac nicht, nimmt Junels automatisch die bisherige Aufnahme (steht im Protokoll)',
+  ]),
   ('1.93.0', [
     'Neue Startseite: Schnellstart (Gespräch, Anrufen lassen, Recherche, Skills), Ideen nach Themen (Alltag, Recherche, Erstellen, Automatisieren), deine Skills mit Kurzbeschreibung und ein Tipp, der wechselt',
     'Ideen setzen den Text jetzt ins Eingabefeld (anpassen, dann senden) – der Pfeil auf der Karte schickt sofort ab. Skills starten mit „/befehl“',

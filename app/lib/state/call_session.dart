@@ -8,7 +8,6 @@
 //  abgehoben → Begrüßung („KI-Assistent im Auftrag von …“) → Anliegen → zuhören → antworten … → Ergebnis
 
 import 'dart:async';
-import 'dart:io';
 
 import 'package:agent_engine/agent_engine.dart';
 import 'package:flutter/foundation.dart';
@@ -115,7 +114,7 @@ class CallSession {
     // Mikrofon VOR der ersten Ausgabe starten: Startet es während der Wiedergabe, hängt am Mac der Player
     // (Ton bricht ab und setzt neu an – klang wie Stottern)
     await app.voice.stopSpeaking();
-    await app.voice.mic.start(_onFrame, echoCancel: !Platform.isMacOS);
+    await app.voice.mic.start(_onFrame, echoCancel: true);
     await out.warmUp();
     // Begrüßung sofort (fester Satz), parallel denkt das Modell schon über das Anliegen nach
     final hello = callGreeting(brief, english: isEnglish);

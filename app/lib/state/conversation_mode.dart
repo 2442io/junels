@@ -286,7 +286,7 @@ class ConversationMode {
     _followUntil = DateTime.now().add(const Duration(seconds: 30));
     needsName.value = false;
     state.value = ConvState.listening;
-    await app.voice.mic.start(_onFrame, echoCancel: !Platform.isMacOS);
+    await app.voice.mic.start(_onFrame, echoCancel: true);
     // Manche Android-Geräte beenden die Aufnahme, wenn die Sprachausgabe läuft → neu starten
     _watchdog?.cancel();
     _watchdog = Timer.periodic(const Duration(seconds: 1), (_) => _checkMic());
@@ -305,7 +305,7 @@ class ConversationMode {
     _restartingMic = true;
     voiceLog('Mikrofon liefert nichts mehr – starte neu');
     try {
-      await app.voice.mic.start(_onFrame, echoCancel: !Platform.isMacOS);
+      await app.voice.mic.start(_onFrame, echoCancel: true);
     } catch (e) {
       error.value = 'Mikrofon: $e';
     } finally {
@@ -518,9 +518,10 @@ class ConversationMode {
   void _onFrame(Float32List frame) {
     if (!active || muted.value) return;
     final s = state.value;
-    // Während der Agent spricht, höhere Schwelle (Echo der eigenen Stimme)
-    // macOS ohne Echo-Unterdrückung (sie würde die Wiedergabe stummschalten) → noch höhere Schwelle
-    _vad.extraMarginDb = s == ConvState.speaking ? (Platform.isMacOS ? 18 : 12) : 0;
+    // Während der Agent spricht, höhere Schwelle (Rest-Echo der eigenen Stimme).
+    // Mit Echo-Unterdrückung reicht wenig, ohne (Mac-Ersatzweg) braucht es viel
+    final aec = app.voice.mic.echoCancelling;
+    _vad.extraMarginDb = s == ConvState.speaking ? (aec ? 8 : (Platform.isMacOS ? 18 : 12)) : 0;
     final ev = _vad.add(frame);
     voiced.value = _vad.inSpeech;
 

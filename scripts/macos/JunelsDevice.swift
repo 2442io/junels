@@ -12,6 +12,7 @@ enum JunelsDevice {
   static func register(_ controller: FlutterViewController) {
     let ch = FlutterMethodChannel(name: "junels/device", binaryMessenger: controller.engine.binaryMessenger)
     channel = ch
+    FlutterEventChannel(name: "junels/mic", binaryMessenger: controller.engine.binaryMessenger).setStreamHandler(JunelsVoiceIO.shared)
     startNetworkMonitor()
     ch.setMethodCallHandler { call, result in
       let a = call.arguments as? [String: Any] ?? [:]
@@ -398,9 +399,24 @@ enum JunelsDevice {
       // ---- Sprachausgabe: ein fertiger Satz (WAV) – AVAudioPlayer startet sofort und meldet das Ende zuverlässig
       case "playClip":
         guard let path = a["path"] as? String else { result(false); return }
-        JunelsAudio.play(path, result)
+        // Läuft die Sprachverarbeitung (Gespräch), über dieselbe Audio-Engine spielen – nur dann kennt die
+        // Echo-Unterdrückung den Ton und zieht ihn aus dem Mikrofon heraus
+        if JunelsVoiceIO.shared.running { JunelsVoiceIO.shared.play(path, result) } else { JunelsAudio.play(path, result) }
       case "stopClip":
+        JunelsVoiceIO.shared.stopPlay()
         JunelsAudio.stop()
+        result(true)
+      // ---- Mikrofon mit Apples Sprachverarbeitung (Echo-Unterdrückung wie bei FaceTime)
+      case "voiceStart":
+        do {
+          try JunelsVoiceIO.shared.start()
+          result(true)
+        } catch {
+          JunelsVoiceIO.shared.stop()
+          result(FlutterError(code: "voice", message: error.localizedDescription, details: nil))
+        }
+      case "voiceStop":
+        JunelsVoiceIO.shared.stop()
         result(true)
       case "setQuickActions":
         let items = a["items"] as? [[String: String]] ?? []
@@ -581,5 +597,127 @@ final class JunelsAudio: NSObject, AVAudioPlayerDelegate {
 
   func audioPlayerDecodeErrorDidOccur(_ p: AVAudioPlayer, error: Error?) {
     if p === player { finish(false) }
+  }
+}
+
+/// Aufnahme und Wiedergabe in EINER Audio-Engine mit eingeschalteter Sprachverarbeitung:
+/// macOS kennt so den abgespielten Ton und entfernt ihn aus dem Mikrofon (Echo-Unterdrückung).
+/// Mikrofon-Blöcke gehen als 16-kHz-Mono-Float an Dart (EventChannel „junels/mic“).
+final class JunelsVoiceIO: NSObject, FlutterStreamHandler {
+  static let shared = JunelsVoiceIO()
+  private var engine = AVAudioEngine()
+  private let player = AVAudioPlayerNode()
+  private var attached = false
+  private var sink: FlutterEventSink?
+  private var converter: AVAudioConverter?
+  private(set) var running = false
+  private var pending: FlutterResult?
+  private var token = 0
+  private let outFormat = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16000, channels: 1, interleaved: false)!
+
+  func onListen(withArguments arguments: Any?, eventSink events: @escaping FlutterEventSink) -> FlutterError? {
+    sink = events
+    return nil
+  }
+
+  func onCancel(withArguments arguments: Any?) -> FlutterError? {
+    sink = nil
+    return nil
+  }
+
+  func start() throws {
+    if running { return }
+    engine = AVAudioEngine()
+    attached = false
+    let input = engine.inputNode
+    try input.setVoiceProcessingEnabled(true)
+    if #available(macOS 14.0, *) {
+      // andere Programme nicht leiser drehen
+      input.voiceProcessingOtherAudioDuckingConfiguration =
+        AVAudioVoiceProcessingOtherAudioDuckingConfiguration(enableAdvancedDucking: false, duckingLevel: .min)
+    }
+    engine.attach(player)
+    attached = true
+    engine.connect(player, to: engine.mainMixerNode, format: nil)
+    let inFormat = input.outputFormat(forBus: 0)
+    guard inFormat.sampleRate > 0, let conv = AVAudioConverter(from: inFormat, to: outFormat) else {
+      throw NSError(domain: "junels", code: 1, userInfo: [NSLocalizedDescriptionKey: "Mikrofonformat nicht nutzbar (\(inFormat))"])
+    }
+    conv.downmix = true
+    converter = conv
+    input.installTap(onBus: 0, bufferSize: 2048, format: inFormat) { [weak self] buf, _ in
+      self?.forward(buf)
+    }
+    engine.prepare()
+    try engine.start()
+    running = true
+  }
+
+  func stop() {
+    stopPlay()
+    if attached || running {
+      engine.inputNode.removeTap(onBus: 0)
+      engine.stop()
+      try? engine.inputNode.setVoiceProcessingEnabled(false)
+    }
+    running = false
+    converter = nil
+  }
+
+  private func forward(_ buf: AVAudioPCMBuffer) {
+    guard let conv = converter, sink != nil else { return }
+    let cap = AVAudioFrameCount(Double(buf.frameLength) * 16000.0 / buf.format.sampleRate + 64)
+    guard let out = AVAudioPCMBuffer(pcmFormat: outFormat, frameCapacity: cap) else { return }
+    var fed = false
+    var err: NSError?
+    conv.convert(to: out, error: &err) { _, status in
+      if fed {
+        status.pointee = .noDataNow
+        return nil
+      }
+      fed = true
+      status.pointee = .haveData
+      return buf
+    }
+    guard err == nil, out.frameLength > 0, let ch = out.floatChannelData else { return }
+    let data = Data(bytes: ch[0], count: Int(out.frameLength) * MemoryLayout<Float>.size)
+    DispatchQueue.main.async { [weak self] in
+      self?.sink?(FlutterStandardTypedData(float32: data))
+    }
+  }
+
+  func play(_ path: String, _ result: @escaping FlutterResult) {
+    stopPlay()
+    do {
+      let file = try AVAudioFile(forReading: URL(fileURLWithPath: path))
+      engine.disconnectNodeOutput(player)
+      engine.connect(player, to: engine.mainMixerNode, format: file.processingFormat)
+      token += 1
+      let my = token
+      pending = result
+      player.scheduleFile(file, at: nil, completionCallbackType: .dataPlayedBack) { [weak self] _ in
+        DispatchQueue.main.async {
+          guard let self = self, self.token == my else { return }
+          self.finish(true)
+        }
+      }
+      if !engine.isRunning { try engine.start() }
+      player.play()
+    } catch {
+      pending = nil
+      result(FlutterError(code: "audio", message: error.localizedDescription, details: nil))
+    }
+  }
+
+  func stopPlay() {
+    token += 1
+    if attached { player.stop() }
+    finish(false)
+  }
+
+  private func finish(_ ok: Bool) {
+    let r = pending
+    pending = nil
+    r?(ok)
   }
 }
