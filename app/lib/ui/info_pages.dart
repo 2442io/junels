@@ -14,6 +14,9 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.95.2', [
+    'Mac: Der Schlüsselbund fragt nur noch einmal pro Update nach dem Passwort statt für jedes gespeicherte Geheimnis. Alle Geheimnisse liegen jetzt in einem Eintrag (einmalige Übernahme der alten Einträge)',
+  ]),
   ('1.95.1', [
     'Startseite am Handy: Ideen und Skills liegen nebeneinander zum Wischen statt untereinander – deutlich weniger Scrollen',
   ]),
