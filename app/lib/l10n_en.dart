@@ -996,4 +996,8 @@ const enStrings = <String, String>{
   'Vorlage löschen?': 'Delete template?',
   'Vorlage einsetzen': 'Use template',
   'Aus der Vorlage': 'From template',
+  'Wunschzeit (optional)': 'Preferred time (optional)',
+  'Flexibel: andere freie Zeiten annehmen': 'Flexible: accept other free times',
+  'Junels schaut in deinen Kalender und nimmt auch Angebote außerhalb der Wunschzeit, wenn du dann frei bist.': 'Junels checks your calendar and also accepts offers outside the preferred time if you are free then.',
+  'Junels nimmt auch Angebote außerhalb der Wunschzeit an.': 'Junels also accepts offers outside the preferred time.',
 };

@@ -178,7 +178,25 @@ class SpeechOutput {
   /// Ersatzstimme, wenn die gewählte ausfällt (statt der Gerätestimme), z. B. Piper.
   String? Function()? fallbackDir;
 
-  String? voiceDir; // Piper-Ordner oder null = Systemstimme
+  String? _voiceDir;
+
+  /// Piper/Pocket-Ordner oder null = Systemstimme. Jeder Wechsel steht im Protokoll (Stimme springt sonst unbemerkt).
+  String? get voiceDir => _voiceDir;
+  set voiceDir(String? d) {
+    if (d != _voiceDir) {
+      String name(String? p) => p == null ? 'Systemstimme' : p.split(RegExp(r'[/\\]')).where((x) => x.isNotEmpty).last;
+      if (_voiceDir != null || d == null) voiceLog('Stimme: ${name(_voiceDir)} → ${name(d)}\n${StackTrace.current.toString().split('\n').skip(1).take(3).join('\n')}');
+      _voiceDir = d;
+    }
+  }
+
+  /// Zuletzt gesprochene Sätze (für die Echo-Erkennung: das Mikrofon hört den Lautsprecher mit).
+  final _spoken = <(DateTime, String)>[];
+  List<String> recentSpoken([Duration within = const Duration(seconds: 40)]) {
+    final since = DateTime.now().subtract(within);
+    _spoken.removeWhere((e) => e.$1.isBefore(since));
+    return [for (final e in _spoken) e.$2];
+  }
 
   /// Sätze nie in Teilen ausgeben (Telefon: lieber minimal später, dafür ohne Lücke mitten im Satz).
   bool wholeSentences = false;
@@ -231,6 +249,7 @@ class SpeechOutput {
   void add(String sentence) {
     final text = normalizeForSpeech(sentence, language: language);
     if (text.trim().isEmpty) return;
+    _spoken.add((DateTime.now(), sentence));
     final item = _QueueItem(text);
     // Nichts spielt und nichts liegt bereit: den Satz in Teilen erzeugen, damit der Ton sofort beginnt
     if (!wholeSentences && !speaking.value && _queue.every((q) => q.ready == null)) item.part = Completer<_Clip?>();

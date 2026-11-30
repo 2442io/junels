@@ -1329,10 +1329,9 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     if (++_slowVoiceHits < 3) return;
     final alt = fasterVoice;
     if (alt == null || settings.installed[alt.id] == null) return; // Hinweis im Gespräch bietet den Download an
-    appLog('Stimme', 'Pocket TTS zu langsam auf diesem Gerät (${ms.round()} ms/Zeichen) – ab der nächsten Antwort ${alt.name}');
-    _slowVoiceHits = 0;
-    // nicht mitten in einer Antwort wechseln (sonst springt die Stimme) – erst vor der nächsten
-    _voiceSwitchTo = alt.id;
+    // Nie selbst die Stimme wechseln – ein Stimmwechsel mitten im Gespräch erschreckt. Nur im Protokoll vermerken;
+    // die Gesprächsseite bietet die schnellere Stimme als Vorschlag an.
+    if (_slowVoiceHits == 3) appLog('Stimme', 'Pocket TTS rechnet hier langsam (${ms.round()} ms/Zeichen) – ${alt.name} wäre schneller (nur Vorschlag)');
   }
 
   String? _voiceSwitchTo;

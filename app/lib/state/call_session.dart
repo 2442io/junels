@@ -73,16 +73,18 @@ class CallSession {
     await app.deviceBridge.dial(n);
   }
 
-  /// Belegte Zeiten der nächsten drei Wochen aus dem Kalender (bleibt am Gerät).
-  Future<List<String>> _busy() async {
-    if (!DeviceBridge.supported) return const [];
+  /// Kalender der nächsten zwei Wochen (bleibt am Gerät): belegte Zeiten und freie Lücken.
+  Future<(List<String>, List<String>)> _calendar() async {
+    if (!DeviceBridge.supported) return (const <String>[], const <String>[]);
     try {
       final now = DateTime.now();
-      final ev = await app.deviceBridge.calendarList(now, now.add(const Duration(days: 21)));
-      return [for (final e in ev.take(40)) formatEvent(e)];
+      final ev = await app.deviceBridge.calendarList(now, now.add(const Duration(days: 15)));
+      final free = freeSlots(ev, now);
+      voiceLog('Anruf: Kalender gelesen – ${ev.length} Termine, ${free.length} Tage mit freien Zeiten');
+      return ([for (final e in ev.take(40)) formatEvent(e)], free);
     } catch (e) {
       voiceLog('Anruf: Kalender nicht lesbar: $e');
-      return const [];
+      return (const <String>[], const <String>[]);
     }
   }
 
@@ -100,10 +102,10 @@ class CallSession {
     app.settings.callName = brief.myName.trim();
     unawaited(app.saveSettingsNow());
     unawaited(app.freeStrongModel());
-    final busy = await _busy();
+    final (busy, free) = await _calendar();
     _msgs
       ..clear()
-      ..add(ChatMessage('system', callSystemPrompt(brief, DateTime.now(), busy: busy)));
+      ..add(ChatMessage('system', callSystemPrompt(brief, DateTime.now(), busy: busy, free: free)));
     final out = app.voice.output
       ..voiceDir = app.ttsVoicePath
       ..systemVoice = app.settings.systemVoice

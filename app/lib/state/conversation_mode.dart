@@ -440,7 +440,15 @@ class ConversationMode {
       final padded = Float32List(pcm.length + 4000 + 3200)..setRange(4000, 4000 + pcm.length, pcm);
       final text = (await stt.transcribe(padded, language: _language, threads: app.device.threads)).text.trim().toLowerCase();
       // eigenes Echo („Darf ich? Sag ja oder nein“) nicht als Antwort werten
-      if (text.isEmpty || text.contains('darf ich') || text.contains('soll ich') || (text.contains(' ja') && text.contains('nein'))) return;
+      if (text.isEmpty ||
+          text.contains('darf ich') ||
+          text.contains('soll ich') ||
+          (RegExp(r'\bja\b').hasMatch(text) && text.contains('nein')) ||
+          (RegExp(r'\byes\b').hasMatch(text) && RegExp(r'\bno\b').hasMatch(text)) ||
+          withoutEcho(text, app.voice.output.recentSpoken(const Duration(seconds: 15))) == null) {
+        voiceLog('Internet-Frage: eigenes Echo ignoriert: "$text"');
+        return;
+      }
       final no = RegExp(r'\b(nein|nee|ne|nicht|lieber nicht|lass|stopp?|abbrechen|kein|no|nope)\b').hasMatch(text);
       final yes = RegExp(r'\b(ja|jo|jep|jawohl|klar|gern|gerne|okay|ok|erlaub\w*|mach|darfst|passt|sicher|bitte|jetzt|immer|los|geht|yes|yeah|yep|sure|go)\b')
           .hasMatch(text);
@@ -618,6 +626,15 @@ class ConversationMode {
         // „Regenbogen ? ? ?“ → „Regenbogen?“
         .replaceAllMapped(RegExp(r'\s*([?!.])(?:\s*[?!.])+'), (m) => m.group(1)!)
         .replaceAllMapped(RegExp(r'\s+([?!.,])'), (m) => m.group(1)!);
+    // Eigene Stimme über den Lautsprecher mitgehört → nicht darauf antworten (sonst Endlosschleife mit sich selbst)
+    final own = withoutEcho(text, app.voice.output.recentSpoken());
+    if (own == null) {
+      voiceLog('Eigenes Echo ignoriert: "$text"');
+      _startListening();
+      return;
+    }
+    if (own != text) voiceLog('Echo abgeschnitten: "$text" → "$own"');
+    text = own;
     if (_wake) {
       final rest = stripWakeName(text, agentName);
       if (rest == null && !_followOpen) {

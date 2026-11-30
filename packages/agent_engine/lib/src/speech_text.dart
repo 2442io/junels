@@ -274,3 +274,35 @@ String germanOrdinal(int n) {
   if (special.containsKey(n)) return special[n]!;
   return n < 20 ? '${germanNumber(n)}ten' : '${germanNumber(n)}sten';
 }
+
+List<String> _echoTokens(String s) => normalizeForSpeech(s)
+    .toLowerCase()
+    .replaceAll(RegExp(r'[^\p{L}\p{N}\s]', unicode: true), ' ')
+    .split(RegExp(r'\s+'))
+    .where((w) => w.isNotEmpty)
+    .toList();
+
+/// Eigenes Echo aus dem Gehörten entfernen: Am Lautsprecher hört das Mikrofon die eigene Antwort mit.
+/// [spoken] = zuletzt gesprochene Sätze. Liefert null, wenn das Gehörte (fast) nur Echo ist,
+/// sonst den Rest (ein vorne angehängtes Echo wird abgeschnitten). Kurze Antworten („Ja“) bleiben immer.
+String? withoutEcho(String heard, Iterable<String> spoken) {
+  final vocab = <String>{for (final s in spoken) ..._echoTokens(s)};
+  if (vocab.isEmpty) return heard;
+  final words = heard.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+  bool echoWord(String w) {
+    final t = _echoTokens(w);
+    return t.isNotEmpty && t.every(vocab.contains);
+  }
+
+  final flags = [for (final w in words) echoWord(w)];
+  final all = _echoTokens(heard);
+  final hits = all.where(vocab.contains).length;
+  if (words.length >= 3 && all.isNotEmpty && hits / all.length >= 0.75) return null;
+  // vorne angehängtes Echo („… Anfang Januar. Mann, das ist ja kalt“) abschneiden
+  var lead = 0;
+  while (lead < words.length && flags[lead]) {
+    lead++;
+  }
+  if (lead >= 4 && lead < words.length) return words.sublist(lead).join(' ');
+  return heard;
+}

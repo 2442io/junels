@@ -89,8 +89,18 @@ Future<void> main() async {
     check(q2 != null && q2.who == '+43 720 339660', 'Zusammengesetztes Wort (Friseurtermin) + Nummer: ${q2?.who}');
     check(parseCallRequest('Kannst du beim Italiener anrufen und einen Tisch reservieren?') != null, 'Tisch reservieren');
     check(parseCallRequest('Ruf Anna an') == null && parseCallRequest('Trag den Termin ein') == null, 'nur Anrufen bzw. nur Termin → kein Anruf-Assistent');
+    final ev = [
+      CalendarEvent('Zahnarzt', DateTime(2026, 12, 1, 10, 0), DateTime(2026, 12, 1, 11, 30)),
+      CalendarEvent('Urlaub', DateTime(2026, 12, 3), DateTime(2026, 12, 4), allDay: true),
+    ];
+    final free = freeSlots(ev, now, days: 5);
+    check(free.any((l) => l == 'Di 1.12.: 8:00–10:00, 11:30–18:00'), 'Lücke um den Zahnarzt: $free');
+    check(!free.any((l) => l.startsWith('Do 3.12.')) && free.first.startsWith('Mo 30.11.: 14:00'), 'Urlaubstag fehlt, heute erst ab +2 h');
+    final pf = callSystemPrompt(b, now, free: free);
+    check(pf.contains('FREI LAUT KALENDER') && pf.contains('keine harte Grenze') && pf.contains('Wiederhole nie'), 'flexibel + Kalender im Prompt');
+    check(callSystemPrompt(CallBrief(goal: 'x', windows: 'y', flexible: false), now).contains('Sag nur einen Termin zu'), 'streng, wenn nicht flexibel');
     final j = CallBrief.fromJson(b.toJson());
-    check(j.who == b.who && j.windows == b.windows && j.myName == 'Christoph', 'Auftrag speichern/laden');
+    check(j.who == b.who && j.windows == b.windows && j.myName == 'Christoph' && j.flexible, 'Auftrag speichern/laden');
   });
 
   await group('QR-Code', () async {
@@ -1608,6 +1618,19 @@ Future<void> main() async {
     check(germanNumber(101) == 'einhunderteins' && germanNumber(1971) == 'eintausendneunhunderteinundsiebzig' && germanNumber(31) == 'einunddreißig', 'Zahlwörter');
     check(germanOrdinal(1) == 'ersten' && germanOrdinal(20) == 'zwanzigsten' && germanOrdinal(31) == 'einunddreißigsten', 'Ordnungszahlen');
     check(normalizeForSpeech('at 4:30 pm', language: 'en').contains('4:30'), 'Englisch bleibt unverändert');
+  });
+
+  await group('Gesprochene Ausgabe: eigenes Echo erkennen', () async {
+    const said = ['Es wird in den nächsten Tagen durchgehend kalt bleiben.', 'Die nächste Wärmewelle kommt wahrscheinlich erst Anfang Januar.'];
+    check(withoutEcho('Es wird in den nächsten Tagen durchgehend kalt bleiben.', said) == null, 'reines Echo verworfen');
+    check(withoutEcho('Es wird in den nächsten Tag bleiben, kommt erst Anfang Januar.', said) == null, 'verstümmeltes Echo verworfen');
+    check(withoutEcho('Ja.', said) == 'Ja.' && withoutEcho('Danke', said) == 'Danke', 'kurze Antworten bleiben');
+    check(withoutEcho('Wann wird es das nächste Mal wieder warm?', said) != null, 'echte Frage mit gleichen Wörtern bleibt');
+    final r = withoutEcho('durchgehend kalt bleiben Anfang Januar. Mann, ist das ungemütlich draußen', said);
+    check(r == 'Mann, ist das ungemütlich draußen', 'Echo vorne abgeschnitten: $r');
+    check(withoutEcho('ja oder nein', ['Dafür brauche ich das Internet. Darf ich? Sag ja oder nein.']) == null, 'Echo der Internet-Frage');
+    check(withoutEcho('Ja, du darfst', ['Dafür brauche ich das Internet. Darf ich? Sag ja oder nein.']) != null, 'Zustimmung bleibt');
+    check(withoutEcho('Am 2. Dezember', ['Am zweiten Dezember um acht Uhr?']) == null, 'Zahlen werden gleich normalisiert');
   });
 
   await group('Watchlist: Suchanfrage, Intervalle', () async {

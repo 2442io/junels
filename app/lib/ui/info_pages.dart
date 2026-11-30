@@ -14,6 +14,13 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.92.0', [
+    'Gesprächsmodus: Junels erkennt seine eigene Stimme, wenn das Mikrofon den Lautsprecher mithört, und antwortet nicht mehr darauf. Das war die Ursache, warum er denselben Satz immer wieder sagte und dich nicht ausreden ließ',
+    'Internet-Freigabe per Stimme: Das Echo der eigenen Frage („… ja oder nein?“) wurde als „nein“ gewertet. Jetzt zählt nur deine Antwort',
+    'Keine automatischen Stimmwechsel mehr. Ist die Stimme langsam, gibt es nur einen Vorschlag. Jeder Stimmwechsel steht jetzt im Protokoll',
+    'Anruf-Assistent flexibel: Die Wunschzeit ist nur noch eine Vorliebe. Junels liest deinen Kalender, kennt deine freien Zeiten der nächsten zwei Wochen und nimmt passende Angebote an – kein Beharren auf einer Uhrzeit, keine Schleifen mehr',
+    'Schalter „Flexibel“ im Anruf-Assistenten (Standard an, wird in Vorlagen mitgespeichert)',
+  ]),
   ('1.91.0', [
     'Anruf-Assistent: Vorlagen – ausgefüllte Angaben mit „Als Vorlage speichern“ ablegen und mit einem Tipp wieder einsetzen (✕ am Chip löscht sie)',
     'Sagst du „Ruf beim Friseur an …“ und es gibt eine passende Vorlage, kommen Nummer, Name, Zeitfenster und Angaben automatisch daraus',

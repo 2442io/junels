@@ -171,6 +171,7 @@ class _CallPageState extends State<CallPage> {
       _win.text = b.windows;
       if (b.myName.isNotEmpty) _name.text = b.myName;
       _details.text = b.details;
+      call.brief.flexible = b.flexible;
       _lookup = null;
     });
   }
@@ -282,7 +283,7 @@ class _CallPageState extends State<CallPage> {
   Widget _setup(BuildContext context) {
     final t = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
-    final ready = _goal.text.trim().isNotEmpty && _win.text.trim().isNotEmpty;
+    final ready = _goal.text.trim().isNotEmpty && (_win.text.trim().isNotEmpty || call.brief.flexible);
     final mac = Platform.isMacOS;
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -296,7 +297,17 @@ class _CallPageState extends State<CallPage> {
         if (_lookup != null)
           Padding(padding: const EdgeInsets.only(bottom: 12, left: 4), child: Text(_lookup!, style: t.bodySmall)),
         _field(_goal, tr('Worum geht es?'), hint: tr('z. B. Termin zum Haareschneiden, ca. 45 Minuten'), lines: 3),
-        _field(_win, tr('Wann passt es dir?'), hint: tr('z. B. Di oder Do ab 16 Uhr, nicht vor dem 5.12.'), lines: 2),
+        _field(_win, call.brief.flexible ? tr('Wunschzeit (optional)') : tr('Wann passt es dir?'),
+            hint: tr('z. B. Di oder Do ab 16 Uhr, nicht vor dem 5.12.'), lines: 2),
+        SwitchListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+          value: call.brief.flexible,
+          onChanged: (v) => setState(() => call.brief.flexible = v),
+          title: Text(tr('Flexibel: andere freie Zeiten annehmen')),
+          subtitle: Text(DeviceBridge.supported
+              ? tr('Junels schaut in deinen Kalender und nimmt auch Angebote außerhalb der Wunschzeit, wenn du dann frei bist.')
+              : tr('Junels nimmt auch Angebote außerhalb der Wunschzeit an.')),
+        ),
         _field(_name, tr('In wessen Auftrag? (dein Name)'), hint: tr('z. B. Christoph Huber')),
         _field(_details, tr('Was darf Junels angeben? (optional)'), hint: tr('z. B. Rückrufnummer, Versicherung, Stammkunde'), lines: 2),
         Card(
