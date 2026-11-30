@@ -930,4 +930,5 @@ const enStrings = <String, String>{
   'Recherche im ganzen Web': 'Research the whole web',
   'Recherche auf': 'Research on',
   'Seiten': 'sites',
+  'Überspringen': 'Skip',
 };

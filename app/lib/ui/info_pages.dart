@@ -14,6 +14,9 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.89.1', [
+    'Web-Jobs: neben Pause, Fortsetzen und Abbrechen jetzt auch „Überspringen“ – der aktuelle Schritt wird abgebrochen bzw. als übersprungen markiert und es geht mit dem nächsten weiter',
+  ]),
   ('1.89.0', [
     'Browser lehnt Cookie-Banner automatisch ab („Alle ablehnen“ / „Nur notwendige“ – OneTrust, Didomi, Cookiebot, Usercentrics u. a.)',
     'Sichtbar, was im Browser passiert: Mauszeiger fährt zum Element, Klick-Welle, Text wird Buchstabe für Buchstabe getippt, sanftes Scrollen, Statuszeile „klickt …“, „tippt …“, „sendet ab …“, „blättert weiter“, „lädt herunter …“ – die Seite klappt dabei auf',

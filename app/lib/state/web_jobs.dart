@@ -22,6 +22,7 @@ class WebJobs extends ChangeNotifier {
   final List<WebJob> jobs = [];
   final Map<String, Completer<void>> _stop = {};
   final Set<String> _pause = {};
+  final Set<String> _skip = {};
   final Map<String, Completer<String>> _waiters = {};
 
   File get _file => File('${app.storage.root.path}/jobs.json');
@@ -111,6 +112,28 @@ class WebJobs extends ChangeNotifier {
     unawaited(_run(j, skill: skill, params: const {}, resume: true));
   }
 
+  /// Aktuellen Schritt überspringen und mit dem nächsten weitermachen (läuft er gerade, wird er abgebrochen).
+  Future<void> skip(WebJob j) async {
+    if (j.finished || j.steps.isEmpty) return;
+    if (j.active) {
+      _skip.add(j.id);
+      final s = _stop[j.id];
+      if (s != null && !s.isCompleted) s.complete();
+      app.browser.finishHandOver(false);
+      _touch(j);
+      return;
+    }
+    // pausiert oder Problem: Schritt als übersprungen markieren und weiterlaufen
+    final i = j.current.clamp(0, j.steps.length - 1);
+    j.steps[i]
+      ..status = 'übersprungen'
+      ..note = 'übersprungen';
+    j.current = i + 1;
+    appLog('Jobs', '${j.title}: Schritt ${i + 1} übersprungen');
+    await _save();
+    await resume(j);
+  }
+
   void cancel(WebJob j) {
     _pause.add(j.id);
     final s = _stop[j.id];
@@ -175,7 +198,7 @@ class WebJobs extends ChangeNotifier {
         }
         j.current = i;
         final step = j.steps[i];
-        if (step.status == 'ok') continue;
+        if (step.status == 'ok' || step.status == 'übersprungen') continue;
         step.status = 'läuft';
         _touch(j);
         var (ok, note, answer) = (false, '', '');
@@ -201,13 +224,22 @@ class WebJobs extends ChangeNotifier {
               : jobStepPrompt(j, i);
           answer = await _agentStep(j, entry, skill, prompt, output: finalStep ? j.output : '');
           (ok, note) = stepOutcome(answer);
-          if (!ok && !_pause.contains(j.id)) {
+          if (!ok && !_pause.contains(j.id) && !_skip.contains(j.id)) {
             // Prüfen → anders versuchen
             step.note = 'zweiter Versuch: $note';
             _touch(j);
             answer = await _agentStep(j, entry, skill, jobStepPrompt(j, i, retryHint: note), output: finalStep ? j.output : '');
             (ok, note) = stepOutcome(answer);
           }
+        }
+        if (_skip.remove(j.id)) {
+          step
+            ..status = 'übersprungen'
+            ..note = 'übersprungen';
+          appLog('Jobs', '${j.title}: Schritt ${i + 1} übersprungen');
+          _touch(j);
+          await _save();
+          continue;
         }
         if (_pause.contains(j.id)) {
           step.status = 'offen';

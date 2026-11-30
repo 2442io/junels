@@ -3,6 +3,8 @@
 import 'package:agent_engine/agent_engine.dart' show WebJob, SitePolicy;
 import 'package:flutter/material.dart';
 
+import '../l10n.dart';
+
 import '../state/app_controller.dart';
 import '../state/app_scope.dart';
 import '../state/native_files.dart';
@@ -122,7 +124,12 @@ class JobPanel extends StatelessWidget {
               TextButton.icon(onPressed: () => _showBrowser(app), icon: const Icon(Icons.visibility_outlined, size: 18), label: const Text('Zusehen')),
             ],
             if (j.status == 'pausiert' || j.status == 'problem')
-              TextButton.icon(onPressed: () => app.webJobs.resume(j), icon: const Icon(Icons.play_arrow, size: 18), label: const Text('Fortsetzen')),
+              TextButton.icon(onPressed: () => app.webJobs.resume(j), icon: const Icon(Icons.play_arrow, size: 18), label: Text(tr('Fortsetzen'))),
+            if (!j.finished && j.steps.isNotEmpty && j.status != 'plant')
+              TextButton.icon(
+                  onPressed: () => app.webJobs.skip(j),
+                  icon: const Icon(Icons.skip_next, size: 18),
+                  label: Text(tr('Überspringen'))),
             if (!j.finished)
               TextButton.icon(
                   onPressed: () => app.webJobs.cancel(j),
