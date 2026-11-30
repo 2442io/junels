@@ -14,6 +14,9 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.95.1', [
+    'Startseite am Handy: Ideen und Skills liegen nebeneinander zum Wischen statt untereinander – deutlich weniger Scrollen',
+  ]),
   ('1.95.0', [
     'Startseite auf breiten Bildschirmen nebeneinander: Begrüßung als eine Zeile mit Status rechts, darunter Schnellstart, dann Ideen links und Skills mit Tipp rechts – am Mac ohne Scrollen',
     'Am Handy und in schmalen Fenstern bleibt die Startseite untereinander',

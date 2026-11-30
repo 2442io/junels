@@ -322,9 +322,11 @@ class _WelcomeViewState extends State<WelcomeView> {
         child: LayoutBuilder(
           key: ValueKey(_topic),
           builder: (context, box) {
-            final n = cols ?? (box.maxWidth >= 640 ? 3 : (box.maxWidth >= 380 ? 2 : 1));
-            final w = (box.maxWidth - (n - 1) * 10) / n;
-            return Wrap(spacing: 10, runSpacing: 10, children: [
+            final n = cols ?? (box.maxWidth >= 640 ? 3 : 1);
+            // schmal (Handy): Karten nebeneinander zum Wischen statt untereinander → weniger Scrollen
+            final swipe = cols == null && box.maxWidth < 640;
+            final w = swipe ? math.min(260.0, box.maxWidth * 0.78) : (box.maxWidth - (n - 1) * 10) / n;
+            return _flow(swipe, 10, [
               for (final idea in topic.ideas)
                 SizedBox(
                   width: w,
@@ -378,9 +380,10 @@ class _WelcomeViewState extends State<WelcomeView> {
           action: TextButton(onPressed: () => openSection(context, AppSection.skills), child: Text('${tr('Alle')} (${all.length})'))),
       const SizedBox(height: 10),
       LayoutBuilder(builder: (context, box) {
-        final n = cols ?? (box.maxWidth >= 640 ? 3 : (box.maxWidth >= 380 ? 2 : 1));
-        final w = (box.maxWidth - (n - 1) * 8) / n;
-        return Wrap(spacing: 8, runSpacing: 8, children: [
+        final n = cols ?? (box.maxWidth >= 640 ? 3 : 1);
+        final swipe = cols == null && box.maxWidth < 640;
+        final w = swipe ? math.min(240.0, box.maxWidth * 0.72) : (box.maxWidth - (n - 1) * 8) / n;
+        return _flow(swipe, 8, [
           for (final s in list)
             SizedBox(
               width: w,
@@ -408,6 +411,18 @@ class _WelcomeViewState extends State<WelcomeView> {
         ]);
       }),
     ]);
+  }
+
+  /// Raster (umbrechend) oder Wischleiste (eine Zeile, seitlich scrollbar).
+  Widget _flow(bool swipe, double gap, List<Widget> items) {
+    if (!swipe) return Wrap(spacing: gap, runSpacing: gap, children: items);
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      clipBehavior: Clip.none,
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        for (var i = 0; i < items.length; i++) ...[if (i > 0) SizedBox(width: gap), items[i]],
+      ]),
+    );
   }
 
   String _pitch(Skill s) {
