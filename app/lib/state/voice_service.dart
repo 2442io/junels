@@ -179,6 +179,9 @@ class SpeechOutput {
   String? Function()? fallbackDir;
 
   String? voiceDir; // Piper-Ordner oder null = Systemstimme
+
+  /// Sätze nie in Teilen ausgeben (Telefon: lieber minimal später, dafür ohne Lücke mitten im Satz).
+  bool wholeSentences = false;
   String language = 'de';
   double speed = 1.0;
 
@@ -230,7 +233,7 @@ class SpeechOutput {
     if (text.trim().isEmpty) return;
     final item = _QueueItem(text);
     // Nichts spielt und nichts liegt bereit: den Satz in Teilen erzeugen, damit der Ton sofort beginnt
-    if (!speaking.value && _queue.every((q) => q.ready == null)) item.part = Completer<_Clip?>();
+    if (!wholeSentences && !speaking.value && _queue.every((q) => q.ready == null)) item.part = Completer<_Clip?>();
     _queue.add(item);
     _prefetch();
     _kick();
@@ -546,7 +549,14 @@ class SpeechOutput {
       if (p > Duration.zero) started = true;
     });
     try {
-      await player.play(DeviceFileSource(clip.path!)).timeout(const Duration(seconds: 4));
+      try {
+        await player.play(DeviceFileSource(clip.path!)).timeout(const Duration(seconds: 4));
+      } on TimeoutException {
+        // macOS: play() meldet sich manchmal nicht zurück, obwohl der Ton schon läuft –
+        // dann NICHT abbrechen und neu starten (das klang wie Stottern/Wiederholen)
+        if (!started) rethrow;
+        voiceLog('Wiedergabe läuft, Player meldete den Start verspätet – spiele weiter');
+      }
       // Läuft die Wiedergabe wirklich? (Zustand „playing“ oder Position bewegt sich)
       final sw = Stopwatch()..start();
       while (!started && !done.isCompleted && gen == _generation && sw.elapsedMilliseconds < 1500) {

@@ -55,7 +55,7 @@ class CallSession {
   ValueNotifier<double> get level => app.voice.mic.level;
 
   final _vad = VoiceActivityDetector(endSilenceMs: 900, maxUtteranceMs: 25000, preRollMs: 500, marginDb: 10);
-  final _streamer = SentenceStreamer();
+  final _sentences = WholeSentences();
   final List<ChatMessage> _msgs = [];
   DateTime _deafUntil = DateTime.fromMillisecondsSinceEpoch(0);
   DateTime? _started;
@@ -106,8 +106,14 @@ class CallSession {
     final out = app.voice.output
       ..voiceDir = app.ttsVoicePath
       ..systemVoice = app.settings.systemVoice
+      ..wholeSentences = true
       ..language = _lang;
     unawaited(app.voice.stt(stt)); // Spracherkennung vorladen
+    // Mikrofon VOR der ersten Ausgabe starten: Startet es während der Wiedergabe, hängt am Mac der Player
+    // (Ton bricht ab und setzt neu an – klang wie Stottern)
+    await app.voice.stopSpeaking();
+    await app.voice.mic.start(_onFrame, echoCancel: !Platform.isMacOS);
+    await out.warmUp();
     // Begrüßung sofort (fester Satz), parallel denkt das Modell schon über das Anliegen nach
     final hello = callGreeting(brief, english: isEnglish);
     _addLine(true, hello);
@@ -116,7 +122,6 @@ class CallSession {
     out.add(hello);
     turn.value = CallTurn.speaking;
     voiceLog('Anruf gestartet: ${brief.who} · ${brief.goal}');
-    await app.voice.mic.start(_onFrame, echoCancel: !Platform.isMacOS);
     await _reply(isEnglish
         ? '(The call was answered and you have greeted them. Now state your request briefly.)'
         : '(Es wurde abgehoben und du hast schon gegrüßt. Bring jetzt kurz dein Anliegen vor.)',
@@ -188,7 +193,7 @@ class CallSession {
     _msgs.add(ChatMessage('user', heard));
     final out = app.voice.output;
     if (!continueOutput) out.begin();
-    _streamer.reset();
+    _sentences.reset();
     final line = CallLine(true, '');
     var shown = false;
     CallReply? last;
@@ -206,7 +211,7 @@ class CallSession {
             lines.value = List.of(lines.value);
           }
         }
-        for (final s in _streamer.feed(r.spoken, done: done)) {
+        for (final s in _sentences.feed(r.spoken, done: done)) {
           out.add(s);
           turn.value = CallTurn.speaking;
         }
@@ -245,7 +250,9 @@ class CallSession {
     _gen++;
     endReason = reason.isEmpty ? tr('Beendet') : reason;
     phase.value = CallPhase.ended;
-    app.voice.output.stop();
+    app.voice.output
+      ..stop()
+      ..wholeSentences = false;
     if (app.running) app.stop();
     await app.voice.mic.stop();
     unawaited(app.voice.releaseStt());
@@ -301,5 +308,29 @@ class CallSession {
 
   void dispose() {
     if (live) unawaited(end(reason: tr('Fenster geschlossen')));
+  }
+}
+
+/// Gibt nur ganze Sätze weiter (kein Start am Komma) – am Telefon klingt das ruhiger.
+class WholeSentences {
+  int _done = 0;
+  void reset() => _done = 0;
+
+  List<String> feed(String text, {bool done = false}) {
+    if (text.length <= _done) return const [];
+    final rest = text.substring(_done);
+    var cut = done ? rest.length : -1;
+    if (!done) {
+      for (final m in RegExp(r'[.!?](?=\s)').allMatches(rest)) {
+        // „z. B.“, „ca.“, Datumsangaben („3. Dezember“) sind kein Satzende
+        final before = rest.substring(0, m.start);
+        if (RegExp(r'(\b(z|B|ca|bzw|Dr|Nr|Str|usw|etc)|\d)$').hasMatch(before)) continue;
+        cut = m.end;
+      }
+    }
+    if (cut <= 0) return const [];
+    _done += cut;
+    final chunk = rest.substring(0, cut).trim();
+    return chunk.isEmpty ? const [] : [chunk];
   }
 }

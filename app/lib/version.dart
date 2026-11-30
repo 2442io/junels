@@ -1,3 +1,3 @@
 // Automatisch aus pubspec.yaml erzeugt (scripts/patch_platforms.py).
-const appVersion = '1.90.0';
-const appBuild = '136';
+const appVersion = '1.90.1';
+const appBuild = '137';

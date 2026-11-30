@@ -14,6 +14,10 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.90.1', [
+    'Stimme stottert nicht mehr: Am Mac meldete sich der Player manchmal verspätet, obwohl der Ton schon lief – Junels brach dann ab und setzte den Satz neu an. Jetzt spielt er einfach weiter (auch im Gesprächsmodus)',
+    'Anruf-Assistent: Mikrofon startet vor der ersten Ansage (startete es mitten in der Wiedergabe, hing am Mac der Player) und Junels spricht nur ganze Sätze – keine Pausen mehr mitten im Satz',
+  ]),
   ('1.90.0', [
     'Neu: Anruf-Assistent – Junels telefoniert für dich und vereinbart einen Termin. „Ruf beim Friseur an und mach mir einen Termin für Dienstag ab 16 Uhr“ öffnet ihn vorausgefüllt',
     'Junels stellt sich am Telefon als KI-Assistent vor, sagt nur Termine in deinen Zeitfenstern zu, lässt belegte Zeiten aus deinem Kalender aus und gibt nur frei gegebene Daten weiter',
