@@ -15,7 +15,7 @@ CANDS = {
     "qwen3-tts-0.6b": (["--backend", "qwen3-tts", "-m", "auto", "-l", "de"], "Apache-2.0"),
     "kartoffelbox-turbo": (["--backend", "kartoffelbox-turbo", "-m", "auto", "-l", "de"], "MIT"),
     "supertonic-3": (["--backend", "supertonic", "-m", "auto", "-l", "de", "--voice", "M1"], "OpenRAIL-M"),
-    "cosyvoice3-0.5b": (["--backend", "cosyvoice3-tts", "-m", "auto", "-tl", "de", "--voice", "fleurs-de"], "Apache-2.0"),
+    "cosyvoice3-0.5b": (["--backend", "cosyvoice3-tts", "-m", "auto", "-tl", "de", "--voice", "zero_shot"], "Apache-2.0"),
     "pocket-tts (heute)": (["--backend", "pocket-tts", "-m", "auto", "-l", "de"], "CC-BY-4.0"),
 }
 only = sys.argv[2:]
