@@ -678,7 +678,7 @@ Welcher Anbieter geantwortet hat, steht unter jeder Antwort.''',
 Die Einschätzung braucht kein zusätzliches Modell und kostet praktisch nichts.
 
 **Speicher schonen**
-- **Genug Arbeitsspeicher** (meist am Mac): beide bleiben geladen, der Wechsel ist sofort. Das große Modell wird nach 30 Minuten Pause freigegeben.
+- **Genug Arbeitsspeicher** (meist am Mac): das große Modell wird bei der ersten komplexen Aufgabe dazugeladen (ca. 1 s) und bleibt dann neben dem schnellen geladen. Nach 10 Minuten Pause wird es freigegeben.
 - **Wenig Arbeitsspeicher** (meist am Handy): es ist nur eines geladen. Erkennt Junels schon **beim Tippen** eine komplexe Anfrage, lädt es das große Modell im Voraus – meist ist es fertig, bevor du sendest. Nach ein paar Minuten Pause geht es zurück zum schnellen Modell.
 
 Unter jeder Antwort steht, welches Modell geantwortet hat. Einstellen und Modelle selbst festlegen: Einstellungen → Lokale Modelle → Automatische Modellwahl.''',
