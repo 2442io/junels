@@ -983,4 +983,10 @@ const enStrings = <String, String>{
   '3. Junels stellt sich als KI-Assistent vor, sagt nur Termine in deinen Zeitfenstern zu und meldet das Ergebnis.': '3. Junels introduces itself as an AI assistant, only accepts appointments within your time windows and reports the result.',
   'In ein Telefonat auf demselben Handy kann keine App hineinsprechen.': 'No app can speak into a call on the same phone.',
   'Anruf-Assistent: Junels telefoniert für dich': 'Call assistant: Junels makes the call for you',
+  'Mit dem Handy wählen': 'Dial with your phone',
+  'Über iPhone (FaceTime)': 'Via iPhone (FaceTime)',
+  'Hier wählen': 'Dial here',
+  '1. „Mit dem Handy wählen“: QR-Code mit der Handy-Kamera scannen, anrufen, auf Lautsprecher schalten und das Handy neben den Mac legen. Wer ein iPhone hat, kann auch über FaceTime wählen.': '1. “Dial with your phone”: scan the QR code with your phone camera, call, switch to speaker and place the phone next to the Mac. With an iPhone you can also dial via FaceTime.',
+  '1. Ruf mit einem anderen Telefon an (QR-Code scannen), schalte auf Lautsprecher und leg es neben dieses Gerät.': '1. Call from another phone (scan the QR code), switch to speaker and place it next to this device.',
+  'Mit der Kamera scannen → Anrufen → Lautsprecher an → Handy neben den Mac legen.': 'Scan with the camera → call → speaker on → place the phone next to the Mac.',
 };

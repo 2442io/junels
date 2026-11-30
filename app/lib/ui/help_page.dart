@@ -486,7 +486,7 @@ Auswahl und Optionen unter Einstellungen → Sprache.''',
 
 **Ablauf**
 1. Anliegen, Zeitfenster und deinen Namen prüfen. Die Nummer kommt aus dem Adressbuch oder du trägst sie ein.
-2. Wählen: am Mac über dein iPhone (FaceTime), sonst mit einem anderen Telefon auf Lautsprecher neben dem Gerät.
+2. Wählen: „Mit dem Handy wählen“ zeigt die Nummer als QR-Code – mit der Handy-Kamera scannen, anrufen, auf Lautsprecher schalten und das Handy neben das Gerät legen. Mit iPhone geht es am Mac auch über FaceTime.
 3. Sobald jemand abhebt: „Abgehoben – Junels spricht“.
 4. Junels stellt sich als KI-Assistent vor, bringt das Anliegen vor und sagt nur Termine in deinen Zeitfenstern zu. Belegte Zeiten aus deinem Kalender lässt es aus.
 5. Danach: Ergebnis und Mitschrift als Chat, Termin mit einem Tipp in den Kalender.

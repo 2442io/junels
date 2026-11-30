@@ -14,6 +14,9 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.90.2', [
+    'Anruf-Assistent am Mac ohne iPhone: „Mit dem Handy wählen“ zeigt die Nummer groß und als QR-Code – mit der Handy-Kamera scannen, anrufen, Lautsprecher an, fertig. FaceTime gibt es nur noch als eigene Option',
+  ]),
   ('1.90.1', [
     'Stimme stottert nicht mehr: Am Mac meldete sich der Player manchmal verspätet, obwohl der Ton schon lief – Junels brach dann ab und setzte den Satz neu an. Jetzt spielt er einfach weiter (auch im Gesprächsmodus)',
     'Anruf-Assistent: Mikrofon startet vor der ersten Ansage (startete es mitten in der Wiedergabe, hing am Mac der Player) und Junels spricht nur ganze Sätze – keine Pausen mehr mitten im Satz',

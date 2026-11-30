@@ -9,6 +9,9 @@ import '../l10n.dart';
 import '../state/app_scope.dart';
 import '../state/call_session.dart';
 import '../state/device_bridge.dart';
+import 'package:flutter/services.dart';
+
+import 'qr_view.dart';
 import 'system_check.dart';
 
 Future<void> openCallAssistant(BuildContext context, [CallBrief? brief]) async {
@@ -130,6 +133,38 @@ class _CallPageState extends State<CallPage> {
         ),
       );
 
+  /// Nummer groß + QR-Code (tel:) zum Abscannen mit dem Handy – kein iPhone nötig.
+  Future<void> _showDialPad(BuildContext context) async {
+    final nr = call.brief.number;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr('Mit dem Handy wählen')),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          QrView('tel:$nr'),
+          const SizedBox(height: 12),
+          SelectableText(_pretty(nr), style: Theme.of(ctx).textTheme.headlineSmall),
+          const SizedBox(height: 8),
+          Text(tr('Mit der Kamera scannen → Anrufen → Lautsprecher an → Handy neben den Mac legen.'),
+              textAlign: TextAlign.center, style: Theme.of(ctx).textTheme.bodySmall),
+        ]),
+        actions: [
+          TextButton.icon(
+            onPressed: () => Clipboard.setData(ClipboardData(text: nr)),
+            icon: const Icon(Icons.copy, size: 18),
+            label: Text(tr('Kopieren')),
+          ),
+          FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Fertig'))),
+        ],
+      ),
+    );
+  }
+
+  static String _pretty(String nr) {
+    final m = RegExp(r'^\+(\d{2})(\d{3})(\d+)$').firstMatch(nr);
+    return m == null ? nr : '+${m.group(1)} ${m.group(2)} ${m.group(3)}';
+  }
+
   Widget _setup(BuildContext context) {
     final t = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
@@ -158,8 +193,8 @@ class _CallPageState extends State<CallPage> {
               const SizedBox(height: 6),
               for (final step in [
                 mac
-                    ? tr('1. „Wählen“ ruft über dein iPhone an (FaceTime) – der Ton läuft dann über den Mac. Oder ruf mit dem Handy an und leg es auf Lautsprecher neben den Mac.')
-                    : tr('1. Ruf mit einem anderen Telefon an, schalte auf Lautsprecher und leg es neben dieses Gerät.'),
+                    ? tr('1. „Mit dem Handy wählen“: QR-Code mit der Handy-Kamera scannen, anrufen, auf Lautsprecher schalten und das Handy neben den Mac legen. Wer ein iPhone hat, kann auch über FaceTime wählen.')
+                    : tr('1. Ruf mit einem anderen Telefon an (QR-Code scannen), schalte auf Lautsprecher und leg es neben dieses Gerät.'),
                 tr('2. Sobald jemand abhebt: „Abgehoben – Junels spricht“.'),
                 tr('3. Junels stellt sich als KI-Assistent vor, sagt nur Termine in deinen Zeitfenstern zu und meldet das Ergebnis.'),
                 if (!mac) tr('In ein Telefonat auf demselben Handy kann keine App hineinsprechen.'),
@@ -170,8 +205,18 @@ class _CallPageState extends State<CallPage> {
         ),
         const SizedBox(height: 16),
         Wrap(spacing: 10, runSpacing: 10, children: [
+          OutlinedButton.icon(
+            onPressed: _nr.text.trim().isEmpty
+                ? null
+                : () {
+                    _sync();
+                    _showDialPad(context);
+                  },
+            icon: const Icon(Icons.qr_code_2),
+            label: Text(tr('Mit dem Handy wählen')),
+          ),
           if (DeviceBridge.supported)
-            OutlinedButton.icon(
+            TextButton.icon(
               onPressed: _nr.text.trim().isEmpty
                   ? null
                   : () {
@@ -179,7 +224,7 @@ class _CallPageState extends State<CallPage> {
                       call.dial();
                     },
               icon: const Icon(Icons.dialpad),
-              label: Text(tr('Wählen')),
+              label: Text(mac ? tr('Über iPhone (FaceTime)') : tr('Hier wählen')),
             ),
           FilledButton.icon(
             onPressed: ready

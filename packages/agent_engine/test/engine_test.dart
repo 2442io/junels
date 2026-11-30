@@ -90,6 +90,21 @@ Future<void> main() async {
     check(j.who == b.who && j.windows == b.windows && j.myName == 'Christoph', 'Auftrag speichern/laden');
   });
 
+  await group('QR-Code', () async {
+    final q = QrCode.encode('tel:+43720339660');
+    check(q.version == 2 && q.size == 25, 'Telefonnummer passt in Version 2 (${q.size}×${q.size})');
+    bool finder(int x0, int y0) => q.dark(x0, y0) && q.dark(x0 + 6, y0 + 6) && !q.dark(x0 + 1, y0 + 1) && q.dark(x0 + 3, y0 + 3);
+    check(finder(0, 0) && finder(q.size - 7, 0) && finder(0, q.size - 7), 'drei Suchmuster in den Ecken');
+    check(QrCode.encode('x' * 200).version == 10, 'lange Texte: Version 10');
+    var threw = false;
+    try {
+      QrCode.encode('x' * 300);
+    } on ArgumentError {
+      threw = true;
+    }
+    check(threw, 'zu lang → Fehler statt kaputtem Code');
+  });
+
   await group('Agent-Test-Satz: Auswertung', () async {
     // Skript-Modell ruft das Wetter auf und antwortet mit den Testdaten
     final be = ScriptedBackend([
