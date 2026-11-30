@@ -1,0 +1,306 @@
+// Anruf-Assistent: Auftrag prüfen, wählen, Junels spricht, Ergebnis in den Kalender.
+
+import 'dart:io';
+
+import 'package:agent_engine/agent_engine.dart' show CallBrief;
+import 'package:flutter/material.dart';
+
+import '../l10n.dart';
+import '../state/app_scope.dart';
+import '../state/call_session.dart';
+import '../state/device_bridge.dart';
+import 'system_check.dart';
+
+Future<void> openCallAssistant(BuildContext context, [CallBrief? brief]) async {
+  final app = AppScope.read(context);
+  final b = brief ?? CallBrief(myName: app.settings.callName);
+  if (b.myName.isEmpty) b.myName = app.settings.callName;
+  if (app.sttModelPath == null) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(tr('Für den Anruf-Assistenten zuerst eine Spracherkennung laden.')),
+      action: SnackBarAction(label: tr('Systemcheck'), onPressed: () => openSystemCheck(context)),
+    ));
+    return;
+  }
+  await Navigator.of(context).push(MaterialPageRoute<void>(fullscreenDialog: true, builder: (_) => CallPage(brief: b)));
+}
+
+class CallPage extends StatefulWidget {
+  const CallPage({super.key, required this.brief});
+  final CallBrief brief;
+
+  @override
+  State<CallPage> createState() => _CallPageState();
+}
+
+class _CallPageState extends State<CallPage> {
+  late final CallSession call = CallSession(AppScope.read(context), widget.brief);
+  late final _who = TextEditingController(text: widget.brief.who);
+  late final _nr = TextEditingController(text: widget.brief.number);
+  late final _goal = TextEditingController(text: widget.brief.goal);
+  late final _win = TextEditingController(text: widget.brief.windows);
+  late final _name = TextEditingController(text: widget.brief.myName);
+  late final _details = TextEditingController(text: widget.brief.details);
+  String? _lookup;
+
+  @override
+  void initState() {
+    super.initState();
+    // Nummer aus dem Adressbuch, wenn nur ein Name angegeben ist
+    if (widget.brief.number.isEmpty && widget.brief.who.isNotEmpty) WidgetsBinding.instance.addPostFrameCallback((_) => _findNumber());
+  }
+
+  @override
+  void dispose() {
+    call.dispose();
+    for (final c in [_who, _nr, _goal, _win, _name, _details]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  void _sync() {
+    final b = call.brief
+      ..who = _who.text.trim()
+      ..number = _nr.text.trim()
+      ..goal = _goal.text.trim()
+      ..windows = _win.text.trim()
+      ..myName = _name.text.trim()
+      ..details = _details.text.trim();
+    b.number = b.number.replaceAll(RegExp(r'[^\d+]'), '');
+  }
+
+  Future<void> _findNumber() async {
+    if (!DeviceBridge.supported || _who.text.trim().isEmpty) return;
+    try {
+      final hits = await AppScope.read(context).deviceBridge.contacts(_who.text.trim());
+      final h = hits.where((c) => c.phones.isNotEmpty).firstOrNull;
+      if (!mounted) return;
+      setState(() {
+        if (h != null) {
+          _nr.text = h.phones.first;
+          _lookup = '${tr('Aus dem Adressbuch')}: ${h.name}';
+        } else {
+          _lookup = tr('Nicht im Adressbuch – bitte Nummer eintragen.');
+        }
+      });
+    } catch (_) {}
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<CallPhase>(
+      valueListenable: call.phase,
+      builder: (context, phase, _) => Scaffold(
+        appBar: AppBar(
+          title: Text(tr('Anruf-Assistent')),
+          actions: [
+            if (phase == CallPhase.live)
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(backgroundColor: Colors.red.shade700),
+                  onPressed: () => call.end(reason: tr('Von dir beendet')),
+                  icon: const Icon(Icons.call_end, size: 18),
+                  label: Text(tr('Beenden')),
+                ),
+              ),
+          ],
+        ),
+        body: SafeArea(
+          child: switch (phase) {
+            CallPhase.setup => _setup(context),
+            CallPhase.live => _live(context),
+            CallPhase.ended => _ended(context),
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _field(TextEditingController c, String label, {String? hint, int lines = 1, TextInputType? type, Widget? suffix}) => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: TextField(
+          controller: c,
+          minLines: 1,
+          maxLines: lines,
+          keyboardType: type,
+          onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(labelText: label, hintText: hint, border: const OutlineInputBorder(), suffixIcon: suffix),
+        ),
+      );
+
+  Widget _setup(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+    final ready = _goal.text.trim().isNotEmpty && _win.text.trim().isNotEmpty;
+    final mac = Platform.isMacOS;
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        _field(_who, tr('Wen anrufen?'), hint: tr('z. B. Friseur Haarmonie'),
+            suffix: DeviceBridge.supported
+                ? IconButton(tooltip: tr('Im Adressbuch suchen'), icon: const Icon(Icons.contacts_outlined), onPressed: _findNumber)
+                : null),
+        _field(_nr, tr('Telefonnummer'), type: TextInputType.phone),
+        if (_lookup != null)
+          Padding(padding: const EdgeInsets.only(bottom: 12, left: 4), child: Text(_lookup!, style: t.bodySmall)),
+        _field(_goal, tr('Worum geht es?'), hint: tr('z. B. Termin zum Haareschneiden, ca. 45 Minuten'), lines: 3),
+        _field(_win, tr('Wann passt es dir?'), hint: tr('z. B. Di oder Do ab 16 Uhr, nicht vor dem 5.12.'), lines: 2),
+        _field(_name, tr('In wessen Auftrag? (dein Name)'), hint: tr('z. B. Christoph Huber')),
+        _field(_details, tr('Was darf Junels angeben? (optional)'), hint: tr('z. B. Rückrufnummer, Versicherung, Stammkunde'), lines: 2),
+        Card(
+          color: scheme.secondaryContainer.withValues(alpha: 0.5),
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(tr('So geht’s'), style: t.titleSmall),
+              const SizedBox(height: 6),
+              for (final step in [
+                mac
+                    ? tr('1. „Wählen“ ruft über dein iPhone an (FaceTime) – der Ton läuft dann über den Mac. Oder ruf mit dem Handy an und leg es auf Lautsprecher neben den Mac.')
+                    : tr('1. Ruf mit einem anderen Telefon an, schalte auf Lautsprecher und leg es neben dieses Gerät.'),
+                tr('2. Sobald jemand abhebt: „Abgehoben – Junels spricht“.'),
+                tr('3. Junels stellt sich als KI-Assistent vor, sagt nur Termine in deinen Zeitfenstern zu und meldet das Ergebnis.'),
+                if (!mac) tr('In ein Telefonat auf demselben Handy kann keine App hineinsprechen.'),
+              ])
+                Padding(padding: const EdgeInsets.only(bottom: 4), child: Text(step, style: t.bodySmall)),
+            ]),
+          ),
+        ),
+        const SizedBox(height: 16),
+        Wrap(spacing: 10, runSpacing: 10, children: [
+          if (DeviceBridge.supported)
+            OutlinedButton.icon(
+              onPressed: _nr.text.trim().isEmpty
+                  ? null
+                  : () {
+                      _sync();
+                      call.dial();
+                    },
+              icon: const Icon(Icons.dialpad),
+              label: Text(tr('Wählen')),
+            ),
+          FilledButton.icon(
+            onPressed: ready
+                ? () {
+                    _sync();
+                    call.start();
+                  }
+                : null,
+            icon: const Icon(Icons.record_voice_over_outlined),
+            label: Text(tr('Abgehoben – Junels spricht')),
+          ),
+        ]),
+        if (!ready)
+          Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(tr('Anliegen und Zeitfenster ausfüllen.'), style: t.bodySmall?.copyWith(color: scheme.error))),
+      ],
+    );
+  }
+
+  Widget _live(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+    return Column(children: [
+      ValueListenableBuilder<CallTurn>(
+        valueListenable: call.turn,
+        builder: (_, turn, __) => Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+          color: turn == CallTurn.speaking ? scheme.primaryContainer : scheme.surfaceContainerHighest,
+          child: Row(children: [
+            Icon(turn == CallTurn.speaking ? Icons.record_voice_over : Icons.hearing, color: scheme.primary),
+            const SizedBox(width: 10),
+            Expanded(child: Text(turn.label, style: t.titleMedium)),
+            if (turn == CallTurn.listening || turn == CallTurn.hearing)
+              ValueListenableBuilder<double>(
+                valueListenable: call.level,
+                builder: (_, lv, __) => SizedBox(width: 60, child: LinearProgressIndicator(value: lv.clamp(0, 1))),
+              ),
+          ]),
+        ),
+      ),
+      ValueListenableBuilder<String?>(
+        valueListenable: call.error,
+        builder: (_, e, __) => e == null
+            ? const SizedBox.shrink()
+            : Padding(padding: const EdgeInsets.all(8), child: Text(e, style: t.bodySmall?.copyWith(color: scheme.error))),
+      ),
+      Expanded(
+        child: ValueListenableBuilder<List<CallLine>>(
+          valueListenable: call.lines,
+          builder: (_, lines, __) => ListView(
+            reverse: true,
+            padding: const EdgeInsets.all(12),
+            children: [
+              for (final l in lines.reversed)
+                Align(
+                  alignment: l.agent ? Alignment.centerRight : Alignment.centerLeft,
+                  child: Container(
+                    constraints: const BoxConstraints(maxWidth: 520),
+                    margin: const EdgeInsets.symmetric(vertical: 4),
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: l.agent ? scheme.primaryContainer : scheme.surfaceContainerHigh,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(l.text),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(children: [
+          Expanded(
+            child: OutlinedButton.icon(
+              onPressed: call.takeOver,
+              icon: const Icon(Icons.pan_tool_outlined),
+              label: Text(tr('Ich übernehme')),
+            ),
+          ),
+        ]),
+      ),
+    ]);
+  }
+
+  Widget _ended(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final o = call.outcome;
+    final app = AppScope.read(context);
+    return ListView(padding: const EdgeInsets.all(16), children: [
+      Icon(o?.booked == true ? Icons.event_available : Icons.call_end, size: 48),
+      const SizedBox(height: 12),
+      Text(
+        o?.booked == true ? tr('Termin vereinbart') : (o != null ? tr('Kein Termin') : call.endReason),
+        style: t.headlineSmall,
+        textAlign: TextAlign.center,
+      ),
+      const SizedBox(height: 8),
+      if (o != null) Text(o.toString(), textAlign: TextAlign.center),
+      const SizedBox(height: 20),
+      if (o?.booked == true && DeviceBridge.supported)
+        FilledButton.icon(
+          onPressed: call.addToCalendar,
+          icon: const Icon(Icons.event),
+          label: Text(tr('In den Kalender eintragen')),
+        ),
+      const SizedBox(height: 8),
+      OutlinedButton.icon(
+        onPressed: () {
+          final c = call.savedTo;
+          final nav = Navigator.of(context);
+          if (c != null) app.selectConversation(c);
+          nav.popUntil((r) => r.isFirst);
+          app.showChatRequest.value++;
+        },
+        icon: const Icon(Icons.chat_outlined),
+        label: Text(tr('Mitschrift ansehen')),
+      ),
+    ]);
+  }
+}

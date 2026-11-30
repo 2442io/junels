@@ -66,6 +66,30 @@ Future<void> main() async {
     }
   });
 
+  await group('Anruf-Assistent', () async {
+    final now = DateTime(2026, 11, 30, 12, 0); // Montag
+    final b = CallBrief(who: 'Friseur Haarmonie', goal: 'Termin zum Haareschneiden', windows: 'Di oder Do ab 16 Uhr', myName: 'Christoph');
+    final p = callSystemPrompt(b, now, busy: ['Do 3.12. 17:00–18:00 Zahnarzt']);
+    check(p.contains('Termin zum Haareschneiden') && p.contains('Di oder Do ab 16 Uhr') && p.contains('Zahnarzt'), 'Prompt enthält Auftrag, Zeitfenster, Belegtes');
+    check(p.contains('Dienstag 1.12.2026 = 2026-12-01') && p.contains('Montag 30.11.2026 = 2026-11-30 (heute)'), 'Kalenderblatt mit Wochentagen');
+    check(callGreeting(b).contains('KI-Assistent') && callGreeting(b).contains('Christoph'), 'Begrüßung nennt KI und Auftraggeber');
+    var r = parseCallReply('Perfekt, dann Dienstag, 1. Dezember um 16:30. Danke und auf Wiederhören!\n[[TERMIN 2026-12-01 16:30 | 45 | Haarmonie Wien | Waschen, Schneiden]] [[AUFLEGEN]]');
+    check(r.spoken == 'Perfekt, dann Dienstag, 1. Dezember um 16:30. Danke und auf Wiederhören!', 'Marker nicht vorgelesen: "${r.spoken}"');
+    check(r.hangUp && r.outcome!.booked && r.outcome!.begin == DateTime(2026, 12, 1, 16, 30) && r.outcome!.minutes == 45, 'Termin + Auflegen erkannt');
+    check(r.outcome!.place == 'Haarmonie Wien' && r.outcome!.note == 'Waschen, Schneiden', 'Ort und Notiz');
+    r = parseCallReply('Schade, dann versuche ich es ein andermal. [[KEIN_TERMIN ausgebucht bis Jänner]][[AUFLEGEN]]');
+    check(!r.outcome!.booked && r.outcome!.failure == 'ausgebucht bis Jänner' && r.hangUp, 'Kein Termin mit Grund');
+    r = parseCallReply('Gerne, Dienstag passt. [[TER');
+    check(r.spoken == 'Gerne, Dienstag passt.' && r.outcome == null, 'halber Marker beim Streamen abgeschnitten');
+    check(parseCallReply('Wann hätten Sie Zeit?').outcome == null && !parseCallReply('Wann hätten Sie Zeit?').hangUp, 'normale Antwort ohne Ergebnis');
+    final q = parseCallRequest('Ruf beim Friseur Haarmonie an und mach mir einen Termin für nächste Woche Dienstag ab 16 Uhr');
+    check(q != null && q.who == 'Friseur Haarmonie' && q.goal.contains('Termin'), 'Wunsch erkannt: ${q?.who}');
+    check(q != null && q.windows.contains('Dienstag') && q.windows.contains('16'), 'Zeitfenster übernommen: ${q?.windows}');
+    check(parseCallRequest('Ruf Anna an') == null && parseCallRequest('Trag den Termin ein') == null, 'nur Anrufen bzw. nur Termin → kein Anruf-Assistent');
+    final j = CallBrief.fromJson(b.toJson());
+    check(j.who == b.who && j.windows == b.windows && j.myName == 'Christoph', 'Auftrag speichern/laden');
+  });
+
   await group('Agent-Test-Satz: Auswertung', () async {
     // Skript-Modell ruft das Wetter auf und antwortet mit den Testdaten
     final be = ScriptedBackend([

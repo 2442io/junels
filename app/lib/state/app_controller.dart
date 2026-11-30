@@ -4767,6 +4767,32 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
+  /// Anruf-Assistent: eine Antwort am Telefon – immer mit dem Modell am Gerät (privat, ohne Werkzeuge).
+  Future<String> callTurn(List<ChatMessage> msgs, void Function(String text, bool done) onText) async {
+    if (!await _ensureEngine()) throw Exception('Kein Sprachmodell geladen.');
+    final eng = engine!;
+    return _exclusive('anruf', () async {
+      final buf = StringBuffer();
+      try {
+        await for (final ev in eng.generate(skipThinking(await eng.formatChat(msgs)),
+            sampling: const SamplingParams(temperature: 0.4, topP: 0.9), maxTokens: 220)) {
+          if (ev is TokenEvent) {
+            buf.write(ev.text);
+            onText(cleanModelText(buf.toString()), false);
+          }
+        }
+      } catch (e) {
+        appLog('Anruf', 'Antwort: $e', error: true);
+      }
+      final t = cleanModelText(buf.toString()).trim();
+      onText(t, true);
+      return t;
+    });
+  }
+
+  /// Öffnet den Anruf-Assistenten (von der Oberfläche gesetzt).
+  void Function(CallBrief brief)? openCallAssistant;
+
   /// Einfache Textantwort für Hintergrund-Aufgaben (Zusammenfassen, Prozesse erzeugen).
   Future<String> automationText(String prompt, {String? grammar, int maxTokens = 600}) async {
     final eng = await _automationBackend();
@@ -5420,6 +5446,23 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     }
     // Gedächtnis: Erinnerungen, die zur Frage passen, zählen als gebraucht – oft gebrauchte rücken in den Systemprompt
     if (!headless) unawaited(memory.noteUsage(input));
+    // „Ruf beim … an und mach einen Termin“ → Anruf-Assistent (vorausgefüllt, der Nutzer bestätigt)
+    final callAsk = skill == null && !headless && openCallAssistant != null ? parseCallRequest(input) : null;
+    if (callAsk != null) {
+      callAsk.myName = settings.callName;
+      final txt = isEnglish
+          ? 'I opened the call assistant. Check the details and when it suits you – then dial, and I\'ll do the talking.'
+          : 'Ich habe den Anruf-Assistenten geöffnet. Prüf kurz Anliegen und Zeitfenster – dann wählen, und ich übernehme das Gespräch.';
+      conv.entries
+        ..add(ChatEntry(role: 'user', text: input.trim()))
+        ..add(ChatEntry(role: 'assistant', text: txt));
+      conv.updated = DateTime.now();
+      await storage.saveConversation(conv);
+      notifyListeners();
+      onAnswer?.call(txt, true);
+      openCallAssistant!(callAsk);
+      return;
+    }
     // Einfache Wetterfrage: direkt Open-Meteo, fertiger Satz – kein Sprachmodell, ~1 s statt Minuten
     if (skill == null && !headless && withDocs == null && attachments.isEmpty && await _quickWeather(conv, input, onAnswer)) return;
     // Börsenkurs: direkt Yahoo Finance, fertiger Satz – kein Sprachmodell, keine Websuche

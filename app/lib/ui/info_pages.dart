@@ -14,6 +14,12 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.90.0', [
+    'Neu: Anruf-Assistent – Junels telefoniert für dich und vereinbart einen Termin. „Ruf beim Friseur an und mach mir einen Termin für Dienstag ab 16 Uhr“ öffnet ihn vorausgefüllt',
+    'Junels stellt sich am Telefon als KI-Assistent vor, sagt nur Termine in deinen Zeitfenstern zu, lässt belegte Zeiten aus deinem Kalender aus und gibt nur frei gegebene Daten weiter',
+    'Wählen am Mac über das iPhone (FaceTime) oder mit einem Telefon auf Lautsprecher daneben; „Ich übernehme“ jederzeit',
+    'Danach: Ergebnis und Mitschrift als Chat, Termin mit einem Tipp in den Kalender',
+  ]),
   ('1.89.2', [
     'Hybrid korrigiert: Nach „Ganzer Chat“ bei der Cloud-Freigabe ging jede weitere Frage dieses Chats direkt an die Cloud. Jetzt antwortet immer zuerst das Gerät (bzw. On-Prem); die Cloud kommt nur als Rückfall – die Freigabe spart nur die Rückfrage',
     'Rückfall auch, wenn das Gerät selbst sagt, dass es die Antwort nicht weiß („keine Daten“, „weiß ich nicht“) – nicht nur bei Fehlern',

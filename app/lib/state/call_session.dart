@@ -1,0 +1,305 @@
+// Anruf-Assistent: Junels führt ein Telefonat (z. B. Termin vereinbaren).
+//
+// Stufe 1 (ohne Telefon-Anbieter): Das Telefonat läuft auf einem Telefon im Lautsprecher-Modus
+// bzw. am Mac über das iPhone (FaceTime). Junels hört über das Mikrofon zu und spricht über den
+// Lautsprecher. Abwechselnd sprechen: Während Junels spricht, wird nicht zugehört (sonst hört
+// es seine eigene Stimme über das Telefon).
+//
+//  abgehoben → Begrüßung („KI-Assistent im Auftrag von …“) → Anliegen → zuhören → antworten … → Ergebnis
+
+import 'dart:async';
+import 'dart:io';
+
+import 'package:agent_engine/agent_engine.dart';
+import 'package:flutter/foundation.dart';
+
+import '../data/models.dart' show Conversation, ChatEntry, newId;
+import '../l10n.dart';
+import 'app_controller.dart';
+import 'device_bridge.dart';
+import 'voice_service.dart' show voiceLog;
+
+enum CallPhase { setup, live, ended }
+
+enum CallTurn { listening, hearing, transcribing, thinking, speaking }
+
+extension CallTurnLabel on CallTurn {
+  String get label => switch (this) {
+        CallTurn.listening => tr('Hört zu …'),
+        CallTurn.hearing => tr('Gegenüber spricht …'),
+        CallTurn.transcribing => tr('Versteht …'),
+        CallTurn.thinking => tr('Überlegt …'),
+        CallTurn.speaking => tr('Spricht …'),
+      };
+}
+
+class CallLine {
+  CallLine(this.agent, this.text);
+  final bool agent;
+  String text;
+}
+
+class CallSession {
+  CallSession(this.app, this.brief);
+  final AppController app;
+  final CallBrief brief;
+
+  final phase = ValueNotifier<CallPhase>(CallPhase.setup);
+  final turn = ValueNotifier<CallTurn>(CallTurn.listening);
+  final lines = ValueNotifier<List<CallLine>>([]);
+  final error = ValueNotifier<String?>(null);
+  CallOutcome? outcome;
+  String endReason = '';
+  Conversation? savedTo;
+
+  ValueNotifier<double> get level => app.voice.mic.level;
+
+  final _vad = VoiceActivityDetector(endSilenceMs: 900, maxUtteranceMs: 25000, preRollMs: 500, marginDb: 10);
+  final _streamer = SentenceStreamer();
+  final List<ChatMessage> _msgs = [];
+  DateTime _deafUntil = DateTime.fromMillisecondsSinceEpoch(0);
+  DateTime? _started;
+  int _gen = 0;
+  bool _hangUp = false;
+  Future<void> _sttLock = Future.value();
+
+  bool get live => phase.value == CallPhase.live;
+  String get _lang => isEnglish ? 'en' : 'de';
+
+  /// Nummer wählen (Telefon-App bzw. am Mac FaceTime/iPhone).
+  Future<void> dial() async {
+    final n = brief.number.trim();
+    if (n.isEmpty || !DeviceBridge.supported) return;
+    await app.deviceBridge.dial(n);
+  }
+
+  /// Belegte Zeiten der nächsten drei Wochen aus dem Kalender (bleibt am Gerät).
+  Future<List<String>> _busy() async {
+    if (!DeviceBridge.supported) return const [];
+    try {
+      final now = DateTime.now();
+      final ev = await app.deviceBridge.calendarList(now, now.add(const Duration(days: 21)));
+      return [for (final e in ev.take(40)) formatEvent(e)];
+    } catch (e) {
+      voiceLog('Anruf: Kalender nicht lesbar: $e');
+      return const [];
+    }
+  }
+
+  /// Abgehoben: Agent übernimmt.
+  Future<void> start() async {
+    if (live) return;
+    error.value = null;
+    final stt = app.sttModelPath;
+    if (stt == null) {
+      error.value = tr('Für den Anruf-Assistenten wird eine Spracherkennung gebraucht (Einstellungen → Sprache).');
+      return;
+    }
+    phase.value = CallPhase.live;
+    _started = DateTime.now();
+    app.settings.callName = brief.myName.trim();
+    unawaited(app.saveSettingsNow());
+    final busy = await _busy();
+    _msgs
+      ..clear()
+      ..add(ChatMessage('system', callSystemPrompt(brief, DateTime.now(), busy: busy)));
+    final out = app.voice.output
+      ..voiceDir = app.ttsVoicePath
+      ..systemVoice = app.settings.systemVoice
+      ..language = _lang;
+    unawaited(app.voice.stt(stt)); // Spracherkennung vorladen
+    // Begrüßung sofort (fester Satz), parallel denkt das Modell schon über das Anliegen nach
+    final hello = callGreeting(brief, english: isEnglish);
+    _addLine(true, hello);
+    _msgs.add(ChatMessage('assistant', hello));
+    out.begin();
+    out.add(hello);
+    turn.value = CallTurn.speaking;
+    voiceLog('Anruf gestartet: ${brief.who} · ${brief.goal}');
+    await app.voice.mic.start(_onFrame, echoCancel: !Platform.isMacOS);
+    await _reply(isEnglish
+        ? '(The call was answered and you have greeted them. Now state your request briefly.)'
+        : '(Es wurde abgehoben und du hast schon gegrüßt. Bring jetzt kurz dein Anliegen vor.)',
+        continueOutput: true);
+  }
+
+  void _addLine(bool agent, String text) {
+    lines.value = [...lines.value, CallLine(agent, text)];
+  }
+
+  void _onFrame(Float32List frame) {
+    if (!live) return;
+    final t = turn.value;
+    // Abwechselnd: nicht zuhören, solange Junels spricht/denkt (und kurz danach – Nachhall übers Telefon)
+    if (t == CallTurn.speaking || t == CallTurn.thinking || t == CallTurn.transcribing || DateTime.now().isBefore(_deafUntil)) {
+      return;
+    }
+    final ev = _vad.add(frame);
+    if (ev == VadEvent.speechStart) turn.value = CallTurn.hearing;
+    if (ev == VadEvent.speechEnd) {
+      final pcm = _vad.takeUtterance();
+      if (pcm.length < 16000 * 0.35) {
+        turn.value = CallTurn.listening;
+        return;
+      }
+      unawaited(_heard(pcm));
+    }
+  }
+
+  Future<void> _heard(Float32List pcm) async {
+    turn.value = CallTurn.transcribing;
+    String text;
+    try {
+      text = await _transcribe(pcm);
+    } catch (e) {
+      error.value = '${tr('Spracherkennung')}: $e';
+      _listen();
+      return;
+    }
+    if (!live) return;
+    // Rauschen/Füllwörter ohne Inhalt ignorieren
+    if (text.replaceAll(RegExp(r'[^\p{L}\p{N}]', unicode: true), '').length < 2 || RegExp(r'^\[.*\]$|^\(.*\)$').hasMatch(text.trim())) {
+      _listen();
+      return;
+    }
+    _addLine(false, text);
+    voiceLog('Anruf – Gegenüber: $text');
+    await _reply(text);
+  }
+
+  Future<String> _transcribe(Float32List pcm) {
+    final c = Completer<String>();
+    _sttLock = _sttLock.then((_) async {
+      try {
+        final stt = await app.voice.stt(app.sttModelPath!);
+        final padded = Float32List(pcm.length + 4000 + 3200)..setRange(4000, 4000 + pcm.length, pcm);
+        c.complete((await stt.transcribe(padded, language: _lang, threads: app.device.threads)).text.trim());
+      } catch (e) {
+        c.completeError(e);
+      }
+    });
+    return c.future;
+  }
+
+  /// Antwort erzeugen und satzweise sprechen.
+  Future<void> _reply(String heard, {bool continueOutput = false}) async {
+    final my = ++_gen;
+    turn.value = continueOutput ? CallTurn.speaking : CallTurn.thinking;
+    _msgs.add(ChatMessage('user', heard));
+    final out = app.voice.output;
+    if (!continueOutput) out.begin();
+    _streamer.reset();
+    final line = CallLine(true, '');
+    var shown = false;
+    CallReply? last;
+    try {
+      await app.callTurn(List.of(_msgs), (raw, done) {
+        if (my != _gen || !live) return;
+        final r = parseCallReply(raw);
+        last = r;
+        if (r.spoken.isNotEmpty) {
+          line.text = r.spoken;
+          if (!shown) {
+            shown = true;
+            lines.value = [...lines.value, line];
+          } else {
+            lines.value = List.of(lines.value);
+          }
+        }
+        for (final s in _streamer.feed(r.spoken, done: done)) {
+          out.add(s);
+          turn.value = CallTurn.speaking;
+        }
+        if (done) out.finish();
+      });
+    } catch (e) {
+      error.value = '$e';
+    }
+    if (my != _gen || !live) return;
+    final r = last;
+    _msgs.add(ChatMessage('assistant', r?.spoken ?? ''));
+    if (r?.outcome != null) outcome = r!.outcome;
+    if (r?.hangUp == true) _hangUp = true;
+    await out.done;
+    if (my != _gen || !live) return;
+    if (_hangUp) {
+      await end(reason: outcome?.booked == true ? tr('Termin vereinbart') : tr('Gespräch beendet'));
+      return;
+    }
+    _listen();
+  }
+
+  void _listen() {
+    if (!live) return;
+    _vad.reset();
+    // Nachhall des eigenen Satzes übers Telefon abwarten
+    _deafUntil = DateTime.now().add(const Duration(milliseconds: 450));
+    turn.value = CallTurn.listening;
+  }
+
+  /// Nutzer übernimmt selbst: Junels verstummt sofort.
+  Future<void> takeOver() => end(reason: tr('Du hast übernommen'));
+
+  Future<void> end({String reason = ''}) async {
+    if (phase.value == CallPhase.ended) return;
+    _gen++;
+    endReason = reason.isEmpty ? tr('Beendet') : reason;
+    phase.value = CallPhase.ended;
+    app.voice.output.stop();
+    if (app.running) app.stop();
+    await app.voice.mic.stop();
+    unawaited(app.voice.releaseStt());
+    voiceLog('Anruf beendet: $endReason · ${outcome ?? 'ohne Ergebnis'}');
+    await _save();
+  }
+
+  /// Termin in den Kalender (der Kalender fragt noch einmal nach).
+  Future<void> addToCalendar() async {
+    final o = outcome;
+    if (o == null || !o.booked || !DeviceBridge.supported) return;
+    final mins = o.minutes > 0 ? o.minutes : brief.durationMinutes;
+    final who = brief.who.trim();
+    await app.deviceBridge.calendarInsert(CalendarEvent(
+      who.isNotEmpty ? '${tr('Termin')} – $who' : (brief.goal.trim().isEmpty ? tr('Termin') : brief.goal.trim()),
+      o.begin!,
+      o.begin!.add(Duration(minutes: mins)),
+      location: o.place,
+      notes: [if (o.note.isNotEmpty) o.note, tr('Vereinbart vom Anruf-Assistenten'), if (brief.number.isNotEmpty) brief.number].join('\n'),
+    ));
+  }
+
+  /// Mitschrift + Ergebnis als eigenen Chat ablegen.
+  Future<void> _save() async {
+    final now = DateTime.now();
+    final c = Conversation(id: newId(), title: '📞 ${brief.who.trim().isEmpty ? tr('Anruf') : brief.who.trim()}');
+    final secs = _started == null ? 0 : now.difference(_started!).inSeconds;
+    c.entries.add(ChatEntry(
+        role: 'user',
+        text: '${tr('Anruf-Auftrag')}: ${brief.goal}\n${tr('Wann es passt')}: ${brief.windows}'
+            '${brief.number.isEmpty ? '' : '\n${tr('Nummer')}: ${brief.number}'}'));
+    final o = outcome;
+    final head = o == null
+        ? '**${tr('Ergebnis')}:** ${tr('keines gemeldet')} ($endReason)'
+        : o.booked
+            ? '**${tr('Termin vereinbart')}:** ${_fmt(o.begin!)}${o.place.isEmpty ? '' : ' · ${o.place}'}${o.note.isEmpty ? '' : ' · ${o.note}'}'
+            : '**${tr('Kein Termin')}:** ${o.failure.isEmpty ? endReason : o.failure}';
+    final b = StringBuffer('$head\n\n_${tr('Dauer')}: ${secs ~/ 60}:${(secs % 60).toString().padLeft(2, '0')} min_\n\n**${tr('Mitschrift')}**\n');
+    for (final l in lines.value) {
+      b.writeln('- ${l.agent ? 'Junels' : (brief.who.trim().isEmpty ? tr('Gegenüber') : brief.who.trim())}: ${l.text}');
+    }
+    c.entries.add(ChatEntry(role: 'assistant', text: b.toString().trim()));
+    app.conversations.insert(0, c);
+    await app.storage.saveConversation(c);
+    savedTo = c;
+    app.refreshUi();
+  }
+
+  static String _fmt(DateTime d) {
+    const wd = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+    return '${wd[d.weekday - 1]} ${d.day}.${d.month}.${d.year}, ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+  }
+
+  void dispose() {
+    if (live) unawaited(end(reason: tr('Fenster geschlossen')));
+  }
+}

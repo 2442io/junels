@@ -476,6 +476,28 @@ Jede gesendete Nachricht steht danach unter **Aktivitäten**.''',
 Auswahl und Optionen unter Einstellungen → Sprache.''',
   ),
   HelpArticle(
+    id: 'call-assistant',
+    category: 'Sprache',
+    icon: Icons.phone_forwarded_outlined,
+    title: 'Anruf-Assistent',
+    summary: 'Junels telefoniert für dich und vereinbart einen Termin.',
+    keywords: 'anruf anrufen telefonieren termin vereinbaren friseur arzt reservierung telefon',
+    body: '''Sag zum Beispiel: „Ruf beim Friseur Haarmonie an und mach mir einen Termin für Dienstag ab 16 Uhr.“ Oder im Gespräch oben auf das Telefon-Symbol tippen.
+
+**Ablauf**
+1. Anliegen, Zeitfenster und deinen Namen prüfen. Die Nummer kommt aus dem Adressbuch oder du trägst sie ein.
+2. Wählen: am Mac über dein iPhone (FaceTime), sonst mit einem anderen Telefon auf Lautsprecher neben dem Gerät.
+3. Sobald jemand abhebt: „Abgehoben – Junels spricht“.
+4. Junels stellt sich als KI-Assistent vor, bringt das Anliegen vor und sagt nur Termine in deinen Zeitfenstern zu. Belegte Zeiten aus deinem Kalender lässt es aus.
+5. Danach: Ergebnis und Mitschrift als Chat, Termin mit einem Tipp in den Kalender.
+
+**Gut zu wissen**
+- Junels gibt nur weiter, was du unter „Was darf Junels angeben?“ einträgst, und stimmt keinen Kosten oder Verträgen zu.
+- „Ich übernehme“ beendet die Ansage sofort – du redest selbst weiter.
+- In ein Telefonat auf demselben Handy kann keine App hineinsprechen (Android und iOS sperren das). Ganz ohne zweites Gerät geht es erst mit Internet-Telefonie (geplant).
+- Alles läuft mit dem Modell am Gerät.''',
+  ),
+  HelpArticle(
     id: 'conversation',
     category: 'Sprache',
     icon: Icons.graphic_eq,

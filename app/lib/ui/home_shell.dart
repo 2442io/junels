@@ -23,6 +23,7 @@ import '../state/notifications.dart';
 import 'notify_style.dart';
 import 'theme.dart';
 import 'transcribe_page.dart';
+import 'call_page.dart';
 import '../l10n.dart';
 
 /// Fragt, ob der Agent ins Internet darf.
@@ -121,6 +122,10 @@ class _HomeShellState extends State<HomeShell> {
     app.showChatRequest.addListener(() {
       if (mounted) _go(AppSection.chat);
     });
+    // „Ruf beim … an und mach einen Termin“ → Anruf-Assistent
+    app.openCallAssistant = (b) {
+      if (mounted) openCallAssistant(context, b);
+    };
     app.pendingLaunch.addListener(() => _launch(app));
     if (app.pendingLaunch.value != null) WidgetsBinding.instance.addPostFrameCallback((_) => _launch(app));
     if (app.needsSystemCheck) {
@@ -174,6 +179,8 @@ class _HomeShellState extends State<HomeShell> {
     app.pendingLaunch.value = null;
     if (a == 'conversation') {
       openConversation(context);
+    } else if (a == 'call') {
+      openCallAssistant(context);
     } else if (a == 'selftest') {
       openSelfTest(context);
     } else if (a.startsWith('watch:') && app.watchlist.items.any((w) => w.id == a.substring(6))) {

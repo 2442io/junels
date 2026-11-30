@@ -21,6 +21,7 @@ export 'src/agent/browser_tool.dart';
 export 'src/agent/web_job.dart';
 export 'src/agent/answer_cleanup.dart';
 export 'src/agent/device_tools.dart';
+export 'src/agent/call_script.dart';
 export 'src/agent/ics.dart';
 export 'src/agent/tool.dart';
 export 'src/agent/output_view.dart';

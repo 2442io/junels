@@ -444,6 +444,7 @@ class AppSettings {
     this.sendAfterVoice = true,
     this.voiceManualEnd = false,
     this.agentName = 'Junels',
+    this.callName = '',
     this.voiceWakeWord = true,
     this.voiceBargeIn = false,
     this.memoryConfirm = true,
@@ -566,6 +567,7 @@ class AppSettings {
   bool sendAfterVoice; // nach Spracheingabe sofort senden
   bool voiceManualEnd; // Gesprächsmodus: Ende per "Fertig"-Taste statt Sprechpause
   String agentName; // Name, auf den der Agent im Gespräch hört
+  String callName; // Anruf-Assistent: in wessen Auftrag (zuletzt verwendet)
   bool voiceWakeWord; // Gesprächsmodus: nur reagieren, wenn der Name fällt
   bool voiceBargeIn; // Gesprächsmodus: Reinreden unterbricht die Antwort (sonst nur Tipp/Name)
   bool memoryConfirm; // neue Gedächtnis-Einträge erst nach Bestätigung verwenden
@@ -667,6 +669,7 @@ class AppSettings {
         'sendAfterVoice': sendAfterVoice,
         'voiceManualEnd': voiceManualEnd,
         'agentName': agentName,
+        if (callName.isNotEmpty) 'callName': callName,
         'voiceWakeWord': voiceWakeWord,
         'voiceBargeIn': voiceBargeIn,
         'memoryConfirm': memoryConfirm,
@@ -745,6 +748,7 @@ class AppSettings {
         autoSpeak: j['autoSpeak'] as bool? ?? false,
         sendAfterVoice: j['sendAfterVoice'] as bool? ?? true,
         voiceManualEnd: j['voiceManualEnd'] as bool? ?? false,
+        callName: (j['callName'] as String?) ?? '',
         agentName: (j['agentName'] as String?)?.trim().isNotEmpty == true ? (j['agentName'] as String).trim() : 'Junels',
         voiceWakeWord: j['voiceWakeWord'] as bool? ?? true,
         voiceBargeIn: j['voiceBargeIn'] as bool? ?? false,

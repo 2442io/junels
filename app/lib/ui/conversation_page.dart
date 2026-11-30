@@ -11,6 +11,7 @@ import '../state/app_controller.dart' show NetworkChoice;
 import '../state/app_scope.dart';
 import '../state/conversation_mode.dart';
 import 'internet_menu.dart';
+import 'call_page.dart';
 import 'system_check.dart';
 import '../l10n.dart';
 
@@ -92,6 +93,14 @@ class _ConversationPageState extends State<ConversationPage> {
           AiModeMenu(compact: MediaQuery.sizeOf(context).width < 600, target: app.conversation.target),
           const SizedBox(width: 6),
           const InternetMenu(),
+          IconButton(
+            tooltip: tr('Anruf-Assistent: Junels telefoniert für dich'),
+            icon: const Icon(Icons.phone_forwarded_outlined),
+            onPressed: () async {
+              await conv.stop();
+              if (context.mounted) await openCallAssistant(context);
+            },
+          ),
           IconButton(
             tooltip: tr('Einstellungen'),
             icon: const Icon(Icons.tune),
