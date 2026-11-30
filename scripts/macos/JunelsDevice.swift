@@ -395,6 +395,13 @@ enum JunelsDevice {
         } catch {
           result(FlutterError(code: "file", message: error.localizedDescription, details: nil))
         }
+      // ---- Sprachausgabe: ein fertiger Satz (WAV) – AVAudioPlayer startet sofort und meldet das Ende zuverlässig
+      case "playClip":
+        guard let path = a["path"] as? String else { result(false); return }
+        JunelsAudio.play(path, result)
+      case "stopClip":
+        JunelsAudio.stop()
+        result(true)
       case "setQuickActions":
         let items = a["items"] as? [[String: String]] ?? []
         quickActions = items.map { ($0["id"] ?? "", $0["label"] ?? "") }
@@ -533,5 +540,46 @@ final class JunelsServices: NSObject {
     default:  // frage, ask
       if q.isEmpty { JunelsDevice.launch("newchat") } else { JunelsDevice.shareText(q, send: true) }
     }
+  }
+}
+
+/// Wiedergabe der Sätze am Mac (statt AVPlayer, der beim gleichzeitigen Aufnehmen hängen blieb).
+final class JunelsAudio: NSObject, AVAudioPlayerDelegate {
+  static let shared = JunelsAudio()
+  var player: AVAudioPlayer?
+  var pending: FlutterResult?
+
+  static func play(_ path: String, _ result: @escaping FlutterResult) {
+    shared.finish(false)
+    do {
+      let p = try AVAudioPlayer(contentsOf: URL(fileURLWithPath: path))
+      p.delegate = shared
+      shared.player = p
+      shared.pending = result
+      p.prepareToPlay()
+      if !p.play() { shared.finish(false) }
+    } catch {
+      result(FlutterError(code: "audio", message: error.localizedDescription, details: nil))
+    }
+  }
+
+  static func stop() {
+    shared.player?.stop()
+    shared.finish(false)
+  }
+
+  func finish(_ ok: Bool) {
+    let r = pending
+    pending = nil
+    player = nil
+    r?(ok)
+  }
+
+  func audioPlayerDidFinishPlaying(_ p: AVAudioPlayer, successfully flag: Bool) {
+    if p === player { finish(flag) }
+  }
+
+  func audioPlayerDecodeErrorDidOccur(_ p: AVAudioPlayer, error: Error?) {
+    if p === player { finish(false) }
   }
 }

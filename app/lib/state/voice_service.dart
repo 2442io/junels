@@ -10,7 +10,7 @@ import 'dart:math' as math;
 import 'package:agent_engine/agent_engine.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter/services.dart' show rootBundle, MethodChannel, MissingPluginException;
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:record/record.dart';
 import 'package:sherpa_onnx/sherpa_onnx.dart' as sherpa;
@@ -343,6 +343,7 @@ class SpeechOutput {
   void drop(String text) {
     _queue.removeWhere((q) => q.text == text);
     if (_current == text) {
+      if (Platform.isMacOS && _nativeClips) unawaited(_device.invokeMethod<void>('stopClip').catchError((_) {}));
       final p = _playDone;
       if (p != null && !p.isCompleted) p.complete();
       try {
@@ -356,8 +357,12 @@ class SpeechOutput {
 
   String? _current;
 
+  static const _device = MethodChannel('junels/device');
+  bool _nativeClips = true;
+
   void stop() {
     _generation++;
+    if (Platform.isMacOS && _nativeClips) unawaited(_device.invokeMethod<void>('stopClip').catchError((_) {}));
     // schon erzeugte bzw. noch entstehende Sätze wegräumen
     for (final q in _queue) {
       q.clip?.then((c) {
@@ -533,6 +538,24 @@ class SpeechOutput {
   /// Spielt den Satz ab. Startet die Wiedergabe nicht wirklich (Player hängt nach einem Abbruch –
   /// dann stand „Ich spreche …“ da, aber man hörte nichts), wird der Player neu erzeugt und noch einmal versucht.
   Future<bool> _play(_Clip clip, {bool retry = true}) async {
+    // Mac: eigener Player (AVAudioPlayer) – der Standard-Player hing, wenn gleichzeitig das Mikrofon lief
+    if (Platform.isMacOS && _nativeClips) {
+      final gen = _generation;
+      try {
+        final ok = await _device
+            .invokeMethod<bool>('playClip', {'path': clip.path})
+            .timeout(Duration(milliseconds: (clip.seconds * 1000).round() + 3000), onTimeout: () {
+          unawaited(_device.invokeMethod<void>('stopClip').catchError((_) {}));
+          return false;
+        });
+        return ok == true || gen != _generation;
+      } on MissingPluginException {
+        _nativeClips = false;
+      } catch (e) {
+        voiceLog('Wiedergabe (Mac) fehlgeschlagen: $e – nehme den Standard-Player');
+        _nativeClips = false;
+      }
+    }
     await _ensureContext();
     final gen = _generation;
     final done = _playDone = Completer<void>();

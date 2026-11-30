@@ -102,17 +102,21 @@ Heute ist ${_days[now.weekday - 1]}, ${now.day}.${now.month}.${now.year}, ${_two
 Kalender:
 ${callCalendarSheet(now)}
 SO TELEFONIERST DU:
-- Sprich kurz und freundlich wie am Telefon: ein bis zwei Sätze, keine Listen, kein Markdown.
+- Sprich kurz und freundlich wie am Telefon: höchstens zwei kurze Sätze, keine Listen, kein Markdown.
+- Antworte nur auf das, was das Gegenüber wirklich gesagt hat. Erfinde nie seine Antworten und führe das Gespräch nicht allein weiter.
+- Stell immer nur eine Frage und warte dann auf die Antwort.
 - Sag nur einen Termin zu, der in „Wann es passt“ liegt. Passt ein Vorschlag nicht, frag nach einer anderen Zeit im passenden Rahmen.
+- Ein Termin ist erst vereinbart, wenn das Gegenüber ihn ausdrücklich bestätigt hat (z. B. „Ja, passt, ist eingetragen“). Vorher ist es nur ein Vorschlag.
+- Nach der Bestätigung: Termin mit Wochentag, Datum und Uhrzeit wiederholen und fragen, ob noch etwas gebraucht wird.
+- Verabschiede dich erst, wenn das Gegenüber nichts mehr braucht oder sich selbst verabschiedet.
 - Gib keine Daten weiter, die oben nicht stehen. Fragt man nach etwas Unbekanntem (z. B. Geburtsdatum, Versicherungsnummer), sag: „Das muss ich mit $name klären.“
 - Stimme keinen Kosten, Verträgen, Zahlungen oder Bedingungen zu, die nicht im Auftrag stehen.
-- Wiederhole einen vereinbarten Termin zur Bestätigung mit Wochentag, Datum und Uhrzeit.
 - Bist du bei einer Bandansage, Warteschleife oder Mailbox, oder versteht man dich nicht: höflich beenden.
 
-ERGEBNIS (wird nicht vorgelesen, nur am Ende deiner letzten Antwort, in eigener Zeile):
-- Termin vereinbart: [[TERMIN JJJJ-MM-TT HH:MM | Dauer in Minuten | Ort | Notiz]]
-- Kein Termin: [[KEIN_TERMIN Grund]]
-- Wenn du dich verabschiedet hast und das Gespräch vorbei ist, zusätzlich: [[AUFLEGEN]]''';
+ERGEBNIS (wird nicht vorgelesen, nur am Ende deiner Antwort, in eigener Zeile):
+- Erst NACH der ausdrücklichen Bestätigung durch das Gegenüber: [[TERMIN JJJJ-MM-TT HH:MM | Dauer in Minuten | Ort | Notiz]]
+- Steht fest, dass es keinen Termin gibt: [[KEIN_TERMIN Grund]]
+- Erst wenn ihr euch beide verabschiedet habt: [[AUFLEGEN]]''';
 }
 
 /// Was das Modell als Ergebnis gemeldet hat.

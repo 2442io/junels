@@ -14,6 +14,12 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.90.4', [
+    'Mac: Sätze laufen über einen eigenen Player (AVAudioPlayer). Der bisherige hing, solange das Mikrofon lief – daher das Stocken, auch in 1.90.1 noch',
+    'Anruf-Assistent redet nicht mehr dazwischen: Spricht das Gegenüber weiter, während Junels überlegt, verwirft Junels die Antwort und hört zu. Klingt ein Satz unfertig, wartet Junels kurz',
+    'Termin gilt erst, wenn das Gegenüber ausdrücklich zustimmt („Ja, passt“). Ohne Antwort des Gegenübers wird kein Ergebnis übernommen',
+    'Kein vorschnelles Auflegen mehr: Junels fragt, ob noch etwas gebraucht wird, und beendet erst, wenn danach 5 Sekunden Ruhe ist',
+  ]),
   ('1.90.3', [
     'Anruf-Assistent erkennt jetzt auch „Friseurtermin“, „Arzttermin“, „Tisch reservieren“ und Nummern statt Namen – vorher landete so ein Wunsch beim normalen Agenten, der nur die Telefon-App öffnete',
     'Android: kein „Hier wählen“ mehr – in ein Telefonat auf demselben Handy kann keine App hineinsprechen. Gewählt wird mit einem zweiten Telefon (QR-Code)',

@@ -17,6 +17,7 @@ import '../data/models.dart' show Conversation, ChatEntry, newId;
 import '../l10n.dart';
 import 'app_controller.dart';
 import 'device_bridge.dart';
+import 'conversation_mode.dart' show ConversationMode;
 import 'voice_service.dart' show voiceLog;
 
 enum CallPhase { setup, live, ended }
@@ -54,13 +55,12 @@ class CallSession {
 
   ValueNotifier<double> get level => app.voice.mic.level;
 
-  final _vad = VoiceActivityDetector(endSilenceMs: 900, maxUtteranceMs: 25000, preRollMs: 500, marginDb: 10);
+  final _vad = VoiceActivityDetector(endSilenceMs: 1100, maxUtteranceMs: 25000, preRollMs: 500, marginDb: 10);
   final _sentences = WholeSentences();
   final List<ChatMessage> _msgs = [];
   DateTime _deafUntil = DateTime.fromMillisecondsSinceEpoch(0);
   DateTime? _started;
   int _gen = 0;
-  bool _hangUp = false;
   Future<void> _sttLock = Future.value();
 
   bool get live => phase.value == CallPhase.live;
@@ -124,7 +124,7 @@ class CallSession {
     voiceLog('Anruf gestartet: ${brief.who} · ${brief.goal}');
     await _reply(isEnglish
         ? '(The call was answered and you have greeted them. Now state your request briefly.)'
-        : '(Es wurde abgehoben und du hast schon gegrüßt. Bring jetzt kurz dein Anliegen vor.)',
+        : '(Es wurde abgehoben und du hast schon gegrüßt. Bring jetzt in einem Satz dein Anliegen vor, stell eine Frage und warte auf die Antwort.)',
         continueOutput: true);
   }
 
@@ -135,23 +135,42 @@ class CallSession {
   void _onFrame(Float32List frame) {
     if (!live) return;
     final t = turn.value;
-    // Abwechselnd: nicht zuhören, solange Junels spricht/denkt (und kurz danach – Nachhall übers Telefon)
-    if (t == CallTurn.speaking || t == CallTurn.thinking || t == CallTurn.transcribing || DateTime.now().isBefore(_deafUntil)) {
-      return;
-    }
+    // Während Junels spricht nicht zuhören (sonst hört es seine eigene Stimme übers Telefon)
+    if (t == CallTurn.speaking || DateTime.now().isBefore(_deafUntil)) return;
     final ev = _vad.add(frame);
-    if (ev == VadEvent.speechStart) turn.value = CallTurn.hearing;
+    if (ev == VadEvent.speechStart) {
+      _speechAt = DateTime.now();
+      // Gegenüber redet weiter, während Junels noch überlegt → nicht dazwischenreden: Antwort verwerfen, weiter zuhören
+      if (t == CallTurn.thinking || t == CallTurn.transcribing) _yield();
+      turn.value = CallTurn.hearing;
+    }
     if (ev == VadEvent.speechEnd) {
       final pcm = _vad.takeUtterance();
       if (pcm.length < 16000 * 0.35) {
-        turn.value = CallTurn.listening;
+        if (turn.value == CallTurn.hearing) turn.value = CallTurn.listening;
         return;
       }
       unawaited(_heard(pcm));
     }
   }
 
+  DateTime _speechAt = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// Bisher Gehörtes, das noch nicht beantwortet wurde (Gegenüber hat weitergeredet).
+  String _carry = '';
+
+  /// Gegenüber spricht wieder: laufende Antwort abbrechen, das Gehörte für später aufheben.
+  void _yield() {
+    _gen++;
+    if (app.running) app.stop();
+    app.voice.output.stop();
+    if (_msgs.isNotEmpty && _msgs.last.role == 'user') _carry = _msgs.removeLast().content;
+    voiceLog('Anruf: Gegenüber spricht weiter – warte');
+  }
+
   Future<void> _heard(Float32List pcm) async {
+    final my = _gen;
+    final heardAt = _speechAt;
     turn.value = CallTurn.transcribing;
     String text;
     try {
@@ -164,12 +183,25 @@ class CallSession {
     if (!live) return;
     // Rauschen/Füllwörter ohne Inhalt ignorieren
     if (text.replaceAll(RegExp(r'[^\p{L}\p{N}]', unicode: true), '').length < 2 || RegExp(r'^\[.*\]$|^\(.*\)$').hasMatch(text.trim())) {
-      _listen();
+      if (turn.value == CallTurn.transcribing) _listen();
       return;
     }
     _addLine(false, text);
     voiceLog('Anruf – Gegenüber: $text');
-    await _reply(text);
+    _heardCount++;
+    final full = _carry.isEmpty ? text : '$_carry $text';
+    _carry = '';
+    // Satz klingt unfertig („… und“, „am Dienstag um“) → kurz weiter zuhören, ob noch etwas kommt
+    if (!ConversationMode.soundsComplete(full)) {
+      _carry = full;
+      turn.value = CallTurn.listening;
+      await Future<void>.delayed(const Duration(milliseconds: 1400));
+      if (!live || _speechAt != heardAt || _carry != full) return; // es kam noch etwas – das übernimmt die nächste Runde
+      _carry = '';
+    }
+    if (my != _gen && _speechAt != heardAt) return;
+    _lastHeard = full;
+    await _reply(full);
   }
 
   Future<String> _transcribe(Float32List pcm) {
@@ -184,6 +216,17 @@ class CallSession {
       }
     });
     return c.future;
+  }
+
+  int _heardCount = 0;
+  String _lastHeard = '';
+
+  /// Hat das Gegenüber zugestimmt (und nicht abgelehnt)?
+  static bool confirms(String heard) {
+    final t = heard.toLowerCase();
+    if (RegExp(r'\b(nein|leider|geht nicht|nicht möglich|ausgebucht|voll|erst wieder|schlecht)\b').hasMatch(t)) return false;
+    return RegExp(r'\b(ja|jawohl|jo|passt|gerne?|okay|ok|in ordnung|eingetragen|notiert|gebucht|perfekt|gut|genau|abgemacht|fix|machen wir|bis dann)\b')
+        .hasMatch(t);
   }
 
   /// Antwort erzeugen und satzweise sprechen.
@@ -223,16 +266,42 @@ class CallSession {
     if (my != _gen || !live) return;
     final r = last;
     _msgs.add(ChatMessage('assistant', r?.spoken ?? ''));
-    if (r?.outcome != null) outcome = r!.outcome;
-    if (r?.hangUp == true) _hangUp = true;
+    // Ergebnis nur, wenn das Gegenüber wirklich etwas gesagt und zugestimmt hat – sonst hat das Modell es sich ausgedacht
+    final o = r?.outcome;
+    var hangUp = r?.hangUp == true;
+    if (o != null) {
+      if (_heardCount == 0) {
+        voiceLog('Anruf: Ergebnis ignoriert – Gegenüber hat noch nichts gesagt');
+        hangUp = false;
+      } else if (o.booked && !confirms(_lastHeard)) {
+        voiceLog('Anruf: Termin nur vorgeschlagen, noch nicht bestätigt („$_lastHeard“) – warte auf Bestätigung');
+        _proposed = o;
+        hangUp = false;
+      } else {
+        outcome = o;
+      }
+    } else if (_proposed != null && confirms(_lastHeard) && _heardCount > 0) {
+      // Bestätigung kam nach dem Vorschlag
+      outcome = _proposed;
+    }
+    if (hangUp && _heardCount == 0) hangUp = false;
     await out.done;
     if (my != _gen || !live) return;
-    if (_hangUp) {
-      await end(reason: outcome?.booked == true ? tr('Termin vereinbart') : tr('Gespräch beendet'));
+    if (hangUp) {
+      // Nicht einfach auflegen: kurz warten, ob das Gegenüber noch etwas sagt
+      _listen();
+      final stamp = _speechAt;
+      await Future<void>.delayed(const Duration(seconds: 5));
+      if (!live || my != _gen) return;
+      if (_speechAt == stamp && turn.value == CallTurn.listening) {
+        await end(reason: outcome?.booked == true ? tr('Termin vereinbart') : tr('Gespräch beendet'));
+      }
       return;
     }
     _listen();
   }
+
+  CallOutcome? _proposed;
 
   void _listen() {
     if (!live) return;
