@@ -490,7 +490,9 @@ class AppSettings {
     this.browserRejectCookies = true,
     this.browserShowActions = true,
     List<String>? researchSites,
+    List<Map<String, dynamic>>? callTemplates,
   })  : voiceSpeed = voiceSpeed ?? {},
+        callTemplates = callTemplates ?? [],
         researchSites = researchSites ?? [],
         systemPrompts = systemPrompts ?? {},
         setups = setups ?? {},
@@ -643,6 +645,9 @@ class AppSettings {
   /// /recherche: nur diese Seiten durchsuchen (leer = ganzes Web).
   final List<String> researchSites;
 
+  /// Anruf-Assistent: gespeicherte Vorlagen ({label, who, number, goal, windows, myName, details, durationMinutes})
+  final List<Map<String, dynamic>> callTemplates;
+
   Map<String, Object?> toJson() => {
         'contextSize': contextSize,
         if (feedSeen != null) 'feedSeen': feedSeen!.toIso8601String(),
@@ -715,6 +720,7 @@ class AppSettings {
         'browserRejectCookies': browserRejectCookies,
         'browserShowActions': browserShowActions,
         'researchSites': researchSites,
+        if (callTemplates.isNotEmpty) 'callTemplates': callTemplates,
         'toolsVersion': toolsVersion,
       };
 
@@ -795,6 +801,9 @@ class AppSettings {
         browserRejectCookies: j['browserRejectCookies'] as bool? ?? true,
         browserShowActions: j['browserShowActions'] as bool? ?? true,
         researchSites: (j['researchSites'] as List?)?.cast<String>(),
+        callTemplates: [
+          for (final t in (j['callTemplates'] as List?) ?? const []) if (t is Map) Map<String, dynamic>.from(t),
+        ],
       ).._migrateTools((j['toolsVersion'] as num?)?.toInt() ?? 1);
 
   static const toolsVersion = 17;

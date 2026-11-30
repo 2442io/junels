@@ -491,6 +491,10 @@ Auswahl und Optionen unter Einstellungen → Sprache.''',
 4. Junels stellt sich als KI-Assistent vor, bringt das Anliegen vor und sagt nur Termine in deinen Zeitfenstern zu. Belegte Zeiten aus deinem Kalender lässt es aus.
 5. Danach: Ergebnis und Mitschrift als Chat, Termin mit einem Tipp in den Kalender.
 
+**Vorlagen**
+- „Als Vorlage speichern“ legt die ausgefüllten Angaben unter einem Namen ab. Ein Tipp auf die Vorlage setzt sie wieder ein, ✕ löscht sie.
+- Nennst du beim Wunsch einen Namen, zu dem es eine Vorlage gibt („Ruf beim Friseur an …“), übernimmt Junels Nummer, Name, Zeitfenster und Angaben automatisch.
+
 **Gut zu wissen**
 - Junels gibt nur weiter, was du unter „Was darf Junels angeben?“ einträgst, und stimmt keinen Kosten oder Verträgen zu.
 - „Ich übernehme“ beendet die Ansage sofort – du redest selbst weiter.

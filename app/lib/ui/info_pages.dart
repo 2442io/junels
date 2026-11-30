@@ -14,6 +14,10 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.91.0', [
+    'Anruf-Assistent: Vorlagen – ausgefüllte Angaben mit „Als Vorlage speichern“ ablegen und mit einem Tipp wieder einsetzen (✕ am Chip löscht sie)',
+    'Sagst du „Ruf beim Friseur an …“ und es gibt eine passende Vorlage, kommen Nummer, Name, Zeitfenster und Angaben automatisch daraus',
+  ]),
   ('1.90.6', [
     'Das starke Modell wird nicht mehr auf Verdacht beim Start mitgeladen, sondern erst bei der ersten komplexen Aufgabe (dauert ca. 1 s). Nach 10 statt 30 Minuten Pause wird es wieder freigegeben – spart viele GB Speicher',
     'Anruf-Assistent gibt ein ungenutztes starkes Modell vor dem Gespräch frei',

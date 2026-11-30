@@ -50,7 +50,11 @@ class _CallPageState extends State<CallPage> {
   void initState() {
     super.initState();
     // Nummer aus dem Adressbuch, wenn nur ein Name angegeben ist
-    if (widget.brief.number.isEmpty && widget.brief.who.isNotEmpty) WidgetsBinding.instance.addPostFrameCallback((_) => _findNumber());
+    if (widget.brief.number.isEmpty && widget.brief.who.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!_fromTemplate()) _findNumber();
+      });
+    }
   }
 
   @override
@@ -71,6 +75,27 @@ class _CallPageState extends State<CallPage> {
       ..myName = _name.text.trim()
       ..details = _details.text.trim();
     b.number = b.number.replaceAll(RegExp(r'[^\d+]'), '');
+  }
+
+  /// „Ruf beim Friseur an …“ und es gibt eine passende Vorlage → Nummer, Name, Angaben daraus übernehmen.
+  bool _fromTemplate() {
+    final who = _who.text.trim().toLowerCase();
+    if (who.isEmpty) return false;
+    for (final t in _templates) {
+      final l = '${t['label']}'.toLowerCase(), w = '${t['who'] ?? ''}'.toLowerCase();
+      if (l == who || w == who || (w.isNotEmpty && (w.contains(who) || who.contains(w)))) {
+        final b = CallBrief.fromJson(t);
+        setState(() {
+          if (_nr.text.trim().isEmpty) _nr.text = b.number;
+          if (_name.text.trim().isEmpty) _name.text = b.myName;
+          if (_details.text.trim().isEmpty) _details.text = b.details;
+          if (_win.text.trim().isEmpty) _win.text = b.windows;
+          _lookup = '${tr('Aus der Vorlage')}: ${t['label']}';
+        });
+        return true;
+      }
+    }
+    return false;
   }
 
   Future<void> _findNumber() async {
@@ -133,6 +158,95 @@ class _CallPageState extends State<CallPage> {
         ),
       );
 
+  // ------------------------------------------------- Vorlagen
+
+  List<Map<String, dynamic>> get _templates => AppScope.read(context).settings.callTemplates;
+
+  void _apply(Map<String, dynamic> t) {
+    final b = CallBrief.fromJson(t);
+    setState(() {
+      _who.text = b.who;
+      _nr.text = b.number;
+      _goal.text = b.goal;
+      _win.text = b.windows;
+      if (b.myName.isNotEmpty) _name.text = b.myName;
+      _details.text = b.details;
+      _lookup = null;
+    });
+  }
+
+  Future<void> _saveTemplate() async {
+    _sync();
+    final app = AppScope.read(context);
+    final ctrl = TextEditingController(text: call.brief.who.isNotEmpty ? call.brief.who : call.brief.goal);
+    final label = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr('Als Vorlage speichern')),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          decoration: InputDecoration(labelText: tr('Name der Vorlage'), hintText: tr('z. B. Friseur')),
+          onSubmitted: (v) => Navigator.pop(ctx, v),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Abbrechen'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text), child: Text(tr('Speichern'))),
+        ],
+      ),
+    );
+    final name = label?.trim() ?? '';
+    if (name.isEmpty || !mounted) return;
+    final list = app.settings.callTemplates;
+    list.removeWhere((t) => '${t['label']}'.toLowerCase() == name.toLowerCase());
+    list.insert(0, {'label': name, ...call.brief.toJson()});
+    await app.saveSettingsNow();
+    if (!mounted) return;
+    setState(() {});
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${tr('Vorlage gespeichert')}: $name')));
+  }
+
+  Future<void> _deleteTemplate(Map<String, dynamic> t) async {
+    final app = AppScope.read(context);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr('Vorlage löschen?')),
+        content: Text('${t['label']}'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Abbrechen'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Löschen'))),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    app.settings.callTemplates.remove(t);
+    await app.saveSettingsNow();
+    if (mounted) setState(() {});
+  }
+
+  Widget _templateRow(BuildContext context) {
+    final list = _templates;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        for (final t in list)
+          InputChip(
+            avatar: const Icon(Icons.bookmark_outline, size: 18),
+            label: Text('${t['label']}'),
+            tooltip: tr('Vorlage einsetzen'),
+            onPressed: () => _apply(t),
+            onDeleted: () => _deleteTemplate(t),
+          ),
+        ActionChip(
+          avatar: const Icon(Icons.bookmark_add_outlined, size: 18),
+          label: Text(tr('Als Vorlage speichern')),
+          onPressed: _goal.text.trim().isEmpty && _who.text.trim().isEmpty ? null : _saveTemplate,
+        ),
+      ]),
+    );
+  }
+
   /// Nummer groß + QR-Code (tel:) zum Abscannen mit dem Handy – kein iPhone nötig.
   Future<void> _showDialPad(BuildContext context) async {
     final nr = call.brief.number;
@@ -173,6 +287,7 @@ class _CallPageState extends State<CallPage> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        _templateRow(context),
         _field(_who, tr('Wen anrufen?'), hint: tr('z. B. Friseur Haarmonie'),
             suffix: DeviceBridge.supported
                 ? IconButton(tooltip: tr('Im Adressbuch suchen'), icon: const Icon(Icons.contacts_outlined), onPressed: _findNumber)
