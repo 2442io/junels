@@ -1,0 +1,36 @@
+name: TTS-Vergleich
+
+# Testet freie Stimmen-Kandidaten (Deutsch) über CrispASR: Tempo, Größe, Verständlichkeit.
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: 'Nur diese Kandidaten (Teilstring, mit Leerzeichen getrennt)'
+        required: false
+        default: ''
+
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: pip install soundfile faster-whisper
+      - name: CrispASR bauen
+        run: |
+          git clone -q --depth 1 https://github.com/CrispStrobe/CrispASR crisp
+          cd crisp
+          cmake -B build -DCMAKE_BUILD_TYPE=Release > /dev/null
+          cmake --build build -j 4 --target crispasr 2>&1 | tail -3
+          ls -la build/bin/
+          cat VERSION || true
+      - name: Vergleich
+        run: python scripts/voices/tts_bench.py crisp/build/bin/crispasr ${{ github.event.inputs.only }}
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: tts-hoerproben
+          path: tts-out/
