@@ -394,7 +394,7 @@ class _ModelPill extends StatelessWidget {
     final t = Theme.of(context).textTheme;
     final m = app.loadedModel;
     final (color, state) = switch (app.status) {
-      EngineStatus.ready => (c.mint, 'bereit'),
+      EngineStatus.ready => (c.mint, tr('bereit')),
       EngineStatus.loading => (c.amber, tr('lädt …')),
       EngineStatus.error => (c.red, tr('Fehler')),
       _ => (c.faint, tr('nicht geladen')),
@@ -419,7 +419,7 @@ class _ModelPill extends StatelessWidget {
                   style: t.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis),
-              MonoText(m == null ? tr('Tippen zum Einrichten') : 'lokal · $state${route == null ? '' : ' · $route'}', size: 10.5),
+              MonoText(m == null ? tr('Tippen zum Einrichten') : '${tr('lokal')} · $state${route == null ? '' : ' · $route'}', size: 10.5),
             ]),
           ),
           Icon(Icons.chevron_right, size: 18, color: c.faint),
@@ -487,7 +487,7 @@ class _ChatRowState extends State<_ChatRow> {
                 if (styleMark(context, icon: conv.icon, color: conv.color) case final m?) ...[m, const SizedBox(width: 10)],
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(conv.title,
+                    Text(tr(conv.title),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -495,7 +495,7 @@ class _ChatRowState extends State<_ChatRow> {
                             color: scheme.onSurface,
                             fontWeight: widget.selected ? FontWeight.w600 : FontWeight.w400)),
                     const SizedBox(height: 1),
-                    MonoText('${_date(conv.updated)} · ${conv.entries.length ~/ 2} Nachr.', size: 10.5, color: c.faint),
+                    MonoText('${_date(conv.updated)} · ${conv.entries.length ~/ 2} ${tr('Nachr.')}', size: 10.5, color: c.faint),
                   ]),
                 ),
                 if (widget.running)

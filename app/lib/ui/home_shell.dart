@@ -417,14 +417,14 @@ class _TitleBar extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(app.current?.title ?? tr('Neuer Chat'),
+          Text(tr(app.current?.title ?? 'Neuer Chat'),
               style: t.titleMedium?.copyWith(fontSize: 16.5), overflow: TextOverflow.ellipsis),
           const SizedBox(height: 2),
           Row(children: [
             Container(width: 7, height: 7, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
             const SizedBox(width: 6),
             Flexible(
-              child: MonoText('$label · ${app.activeProfile.name}${route == null ? '' : ' · $route'}', size: 11),
+              child: MonoText('$label · ${tr(app.activeProfile.name)}${route == null ? '' : ' · $route'}', size: 11),
             ),
           ]),
         ],

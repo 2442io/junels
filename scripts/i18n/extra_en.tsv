@@ -224,3 +224,102 @@ Wunschzeit (optional)	Preferred time (optional)
 Flexibel: andere freie Zeiten annehmen	Flexible: accept other free times
 Junels schaut in deinen Kalender und nimmt auch Angebote außerhalb der Wunschzeit, wenn du dann frei bist.	Junels checks your calendar and also accepts offers outside the preferred time if you are free then.
 Junels nimmt auch Angebote außerhalb der Wunschzeit an.	Junels also accepts offers outside the preferred time.
+Mein Tag	My day
+Was steht heute an?	What's on today?
+Erinnern	Remind
+Erinnere mich morgen um 9 Uhr an den Anruf beim Steuerberater.	Remind me tomorrow at 9 am to call the tax advisor.
+Kochen	Cooking
+Was kann ich mit Nudeln, Spinat und Feta kochen?	What can I cook with pasta, spinach and feta?
+Übersetzen	Translate
+Übersetze ins Englische: Vielen Dank für das nette Gespräch.	Translate into German: Thank you for the nice conversation.
+Recherche	Research
+Börse	Stocks
+Wie steht die Apple-Aktie?	How is Apple stock doing?
+Vergleichen	Compare
+Vergleiche Wärmepumpe und Gasheizung für ein Einfamilienhaus.	Compare a heat pump and a gas boiler for a family home.
+Firmen-Dossier	Company dossier
+Erstelle ein kurzes Dossier über die Firma Fronius.	Create a short dossier on the company Fronius.
+Reise	Trip
+Plane ein Wochenende in Triest mit Zuganreise ab Wien.	Plan a weekend in Trieste travelling by train from Vienna.
+Dokument	Document
+Schreib ein einseitiges Handout zum Thema Datenschutz im Verein.	Write a one-page handout on data protection for a club.
+Schreib eine höfliche Absage für ein Meeting am Freitag.	Write a polite decline for a meeting on Friday.
+Diagramm	Chart
+Zeichne ein Balkendiagramm: Jänner 120, Februar 95, März 140.	Draw a bar chart: January 120, February 95, March 140.
+Code	Code
+Schreib ein Python-Skript, das alle PDFs in einem Ordner zusammenführt.	Write a Python script that merges all PDFs in a folder.
+Fasse die angehängte Datei in fünf Punkten zusammen.	Summarize the attached file in five points.
+Wochenvorschau	Week preview
+Beobachten	Watch
+Sag mir Bescheid, wenn auf willhaben ein neues E-Bike unter 1.500 € auftaucht.	Let me know when a new e-bike under €1,500 shows up on willhaben.
+Preisalarm	Price alert
+Melde dich, wenn die Sony WH-1000XM5 unter 250 € fallen.	Tell me when the Sony WH-1000XM5 drop below €250.
+Anrufen lassen	Have it call
+Ruf beim Friseur an und mach mir einen Termin für nächste Woche.	Call the hairdresser and book me an appointment for next week.
+Belege	Receipts
+Sammle meine Rechnungen vom letzten Monat für die Steuer.	Collect my invoices from last month for taxes.
+Termin finden	Find a slot
+Such einen freien Termin beim Hautarzt in Wien.	Find a free appointment with a dermatologist in Vienna.
+Sag im Gespräch einfach „Junels, …“ – du kannst jederzeit unterbrechen.	In a conversation just say “Junels, …” – you can interrupt at any time.
+Tipp „/“ ins Eingabefeld, um einen Skill direkt aufzurufen.	Type “/” in the input field to call a skill directly.
+Der Anruf-Assistent telefoniert für dich und trägt den Termin in deinen Kalender ein.	The call assistant makes the call for you and adds the appointment to your calendar.
+Häng PDFs, Bilder oder Tabellen an – Junels liest sie direkt am Gerät.	Attach PDFs, images or spreadsheets – Junels reads them right on your device.
+Was Junels sich merken soll, sag einfach: „Merk dir, dass …“.	To have Junels remember something, just say: “Remember that …”.
+Geplante Aufgaben laufen automatisch – z. B. jeden Morgen ein Tagesüberblick.	Scheduled tasks run automatically – e.g. a daily overview every morning.
+Alles läuft lokal. Internet nutzt Junels nur, wenn du es erlaubst.	Everything runs locally. Junels only uses the internet when you allow it.
+Im Eingabefeld – anpassen und senden	In the input field – adjust and send
+Läuft auf deinem Gerät · deine Daten bleiben bei dir	Runs on your device · your data stays with you
+Woran arbeiten wir?	What are we working on?
+Frag etwas, häng eine Datei an, sprich mit mir – oder gib mir eine Aufgabe.	Ask something, attach a file, talk to me – or give me a task.
+Alles lokal	All local
+Einfach losreden	Just start talking
+Junels telefoniert für dich	Junels makes the call
+Gründlich im Web suchen	Search the web thoroughly
+Automatisieren und planen	Automate and schedule
+Ideen zum Ausprobieren	Ideas to try
+Tippen setzt den Text ins Eingabefeld	Tap to put the text in the input field
+Gleich senden	Send now
+Skills – fertige Abläufe für dich	Skills – ready-made workflows
+Nächster Tipp	Next tip
+Metriken	Metrics
+Hier erscheinen Dokumente, Tabellen, Code und Diagramme, die Junels in diesem Chat für dich erstellt.	Documents, tables, code and charts that Junels creates for you in this chat appear here.
+Gespeichert	Saved
+Speichern fehlgeschlagen	Saving failed
+Generierung	Generation
+Erstes Token	First token
+Wiederverwendet	Reused
+RAM der App	App RAM
+Noch verfügbar	Still available
+Kein Modell geladen.	No model loaded.
+bereit	ready
+lokal	local
+Nachr.	msgs
+Aktuelles im Web suchen und vergleichen	Search and compare what's current on the web
+Folien zu jedem Thema – mit Recherche und Design	Slides on any topic – with research and design
+Termine, Wetter und Offenes auf einen Blick	Appointments, weather and open items at a glance
+Bester Preis für ein Produkt	Best price for a product
+Freien Termin bei Arzt, Amt oder Werkstatt finden	Find a free slot at a doctor, office or garage
+Bericht, Handout oder PDF aus deinen Stichpunkten	Report, handout or PDF from your notes
+Zug, Flug und Hotel vergleichen	Compare train, flight and hotel
+Erinnert dich zur richtigen Zeit	Reminds you at the right time
+Gespräche und Meetings mitschreiben	Transcribe conversations and meetings
+Alles Wichtige über eine Firma	Everything important about a company
+Schritt für Schritt durch Amtswege und Webseiten	Step by step through official procedures and websites
+Neue Inserate auf willhaben melden	Report new listings on willhaben
+Rechnungen sammeln – für die Steuer	Collect invoices – for taxes
+Verträge kündigen, Fristen im Blick	Cancel contracts, keep deadlines in view
+Online-Formulare mit deinen Daten ausfüllen	Fill in online forms with your data
+Was ist noch offen?	What's still open?
+Musik abspielen, Apps öffnen	Play music, open apps
+Tagesüberblick	Daily overview
+Begleiten	Guide me
+Liegengebliebenes	Open items
+Preis-Scout	Price scout
+Inserate-Wächter	Listings watcher
+Reise-Vergleich	Trip comparison
+Formular-Ausfüller	Form filler
+Belege-Sammler	Receipt collector
+Kündigung & Verträge	Cancellations & contracts
+Termin-Sucher	Appointment finder
+Musik & Apps	Music & apps
+Allgemeiner Assistent	General assistant

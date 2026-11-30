@@ -6,6 +6,8 @@ import 'dart:io';
 import 'package:agent_engine/agent_engine.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+
+import '../l10n.dart';
 import 'package:flutter/services.dart';
 
 import '../state/app_controller.dart';
@@ -25,8 +27,8 @@ class InspectorPanel extends StatelessWidget {
         children: [
           TabBar(
             tabs: [
-              Tab(text: 'Artefakte (${app.artifacts.length})'),
-              const Tab(text: 'Metriken'),
+              Tab(text: '${tr('Artefakte')} (${app.artifacts.length})'),
+              Tab(text: tr('Metriken')),
             ],
           ),
           Expanded(
@@ -58,7 +60,7 @@ class _ArtifactList extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Text(
-            'Hier erscheinen Dokumente, Tabellen, Code und Diagramme, die Junels in diesem Chat für dich erstellt.',
+            tr('Hier erscheinen Dokumente, Tabellen, Code und Diagramme, die Junels in diesem Chat für dich erstellt.'),
             textAlign: TextAlign.center,
             style: TextStyle(color: scheme.onSurfaceVariant),
           ),
@@ -122,9 +124,9 @@ class _ArtifactCard extends StatelessWidget {
       );
       if (path == null) return;
       if (Platform.isMacOS) await File(path).writeAsBytes(bytes);
-      messenger.showSnackBar(SnackBar(content: Text('Gespeichert: $name')));
+      messenger.showSnackBar(SnackBar(content: Text('${tr('Gespeichert')}: $name')));
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('Speichern fehlgeschlagen: $e')));
+      messenger.showSnackBar(SnackBar(content: Text('${tr('Speichern fehlgeschlagen')}: $e')));
     }
   }
 
@@ -156,7 +158,7 @@ class _ArtifactCard extends StatelessWidget {
                   onPressed: () {
                     Clipboard.setData(ClipboardData(text: artifact.content));
                     ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Kopiert'), duration: Duration(seconds: 1)));
+                        SnackBar(content: Text(tr('Kopiert')), duration: const Duration(seconds: 1)));
                   },
                 ),
                 IconButton(
@@ -206,7 +208,7 @@ class _Metrics extends StatelessWidget {
           children: [
             Expanded(
                 child: _Tile(
-                    label: 'Generierung',
+                    label: tr('Generierung'),
                     value: app.lastTokensPerSecond == null ? '–' : app.lastTokensPerSecond!.toStringAsFixed(1),
                     unit: 'Tokens/s')),
             const SizedBox(width: 10),
@@ -222,13 +224,13 @@ class _Metrics extends StatelessWidget {
           children: [
             Expanded(
                 child: _Tile(
-                    label: 'Erstes Token',
+                    label: tr('Erstes Token'),
                     value: s == null || s.timeToFirstTokenMs < 0 ? '–' : (s.timeToFirstTokenMs / 1000).toStringAsFixed(2),
                     unit: 's')),
             const SizedBox(width: 10),
             Expanded(
                 child: _Tile(
-                    label: 'Wiederverwendet',
+                    label: tr('Wiederverwendet'),
                     value: s == null ? '–' : '${s.reusedTokens}',
                     unit: 'Tokens aus Cache')),
           ],
@@ -241,21 +243,21 @@ class _Metrics extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         _BarRow(
-          label: 'RAM der App',
+          label: tr('RAM der App'),
           detail: '${mb(app.processMemory)} (Spitze ${mb(app.peakProcessMemory)})',
           value: app.device.totalMemory <= 0 ? 0 : app.processMemory / app.device.totalMemory,
           warn: app.availableMemory > 0 && app.availableMemory < 300 * 1024 * 1024,
         ),
         Padding(
           padding: const EdgeInsets.only(top: 4),
-          child: Text('Noch verfügbar: ${gb(app.availableMemory)} von ${gb(app.device.totalMemory)}',
+          child: Text('${tr('Noch verfügbar')}: ${gb(app.availableMemory)} / ${gb(app.device.totalMemory)}',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
         ),
         const SizedBox(height: 20),
-        Text('Modell', style: Theme.of(context).textTheme.titleSmall),
+        Text(tr('Modell'), style: Theme.of(context).textTheme.titleSmall),
         const SizedBox(height: 6),
         if (info == null)
-          Text('Kein Modell geladen.', style: TextStyle(color: scheme.onSurfaceVariant))
+          Text(tr('Kein Modell geladen.'), style: TextStyle(color: scheme.onSurfaceVariant))
         else ...[
           _kv(context, 'Beschreibung', info.description),
           _kv(context, 'Parameter', '${(info.parameters / 1e9).toStringAsFixed(2)} Mrd.'),

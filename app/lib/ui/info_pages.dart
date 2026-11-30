@@ -14,6 +14,11 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.93.0', [
+    'Neue Startseite: Schnellstart (Gespräch, Anrufen lassen, Recherche, Skills), Ideen nach Themen (Alltag, Recherche, Erstellen, Automatisieren), deine Skills mit Kurzbeschreibung und ein Tipp, der wechselt',
+    'Ideen setzen den Text jetzt ins Eingabefeld (anpassen, dann senden) – der Pfeil auf der Karte schickt sofort ab. Skills starten mit „/befehl“',
+    'Englisch: Startseite, Artefakte/Metriken, Modellstatus, Chat-Titel und Skill-Namen werden jetzt übersetzt (vorher blieben die Ideen auf Deutsch, weil sie nur einmal beim Start übersetzt wurden)',
+  ]),
   ('1.92.0', [
     'Gesprächsmodus: Junels erkennt seine eigene Stimme, wenn das Mikrofon den Lautsprecher mithört, und antwortet nicht mehr darauf. Das war die Ursache, warum er denselben Satz immer wieder sagte und dich nicht ausreden ließ',
     'Internet-Freigabe per Stimme: Das Echo der eigenen Frage („… ja oder nein?“) wurde als „nein“ gewertet. Jetzt zählt nur deine Antwort',

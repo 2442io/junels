@@ -1,5 +1,6 @@
 // Mitte: Streaming-Chat mit aufklappbarem Thought Log und Eingabefeld.
 
+import 'welcome_view.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -120,7 +121,7 @@ class _ChatViewState extends State<ChatView> {
       children: [
         Expanded(
           child: entries.isEmpty
-              ? _EmptyState(app: app)
+              ? WelcomeView(app: app)
               : Stack(children: [
                   Positioned.fill(
                     child: NotificationListener<ScrollNotification>(
@@ -856,96 +857,6 @@ class _LiveStatusState extends State<_LiveStatus> {
           child: Text('$label …$el', style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
         ),
       ]),
-    );
-  }
-}
-
-// ---------------------------------------------------------------- Leerzustand
-
-class _EmptyState extends StatelessWidget {
-  const _EmptyState({required this.app});
-  final AppController app;
-
-  static final _ideas = <(IconData, String, String)>[
-    (Icons.wb_sunny_outlined, tr('Wetter'), tr('Wie wird das Wetter morgen in Wien?')),
-    (Icons.newspaper, tr('Nachrichten'), tr('Was sind die wichtigsten Tech-News heute?')),
-    (Icons.slideshow_outlined, tr('Präsentation'), tr('Erstelle eine Präsentation mit 5 Folien über die Vorteile lokaler KI.')),
-    (Icons.travel_explore, tr('Im Web suchen'), tr('Such auf geizhals.at nach einem leisen Staubsauger-Roboter.')),
-    (Icons.calculate_outlined, tr('Rechnen'), tr('Was sind 15 % von 2.340 €?')),
-    (Icons.schedule, tr('Automatisieren'), tr('Schick mir jeden Montag um 8 Uhr eine Wochenvorschau meiner Termine.')),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
-    final c = AppColors.of(context);
-    final noModel = app.models.isEmpty && !app.canChat;
-    final hour = DateTime.now().hour;
-    final greet = hour < 11 ? tr('Guten Morgen') : (hour < 18 ? tr('Hallo') : tr('Guten Abend'));
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 32, 20, 24),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 720),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const BrandMark(size: 52),
-              const SizedBox(height: 18),
-              Text(noModel ? tr('Willkommen bei Junels') : (isEnglish ? '$greet! What are we working on?' : '$greet! Woran arbeiten wir?'),
-                  style: t.headlineSmall?.copyWith(fontSize: 26), textAlign: TextAlign.center),
-              const SizedBox(height: 8),
-              Text(
-                noModel
-                    ? (tr('Dein KI-Agent läuft auf diesem Gerät. Der Systemcheck prüft dein Gerät und lädt das passende Modell – ') + tr('oder du bindest einen eigenen Server bzw. Cloud-Anbieter an.'))
-                    : app.canChat
-                        ? (isEnglish
-                            ? 'Ask something, attach a file or give a task. ${app.routingLabel == null ? 'Everything runs locally.' : app.routingLabel!}'
-                            : 'Frag etwas, häng eine Datei an oder gib einen Auftrag. ${app.routingLabel == null ? 'Alles läuft lokal.' : app.routingLabel!}')
-                        : tr('Wähle ein Modell, um zu starten.'),
-                textAlign: TextAlign.center,
-                style: t.bodyLarge?.copyWith(color: c.muted),
-              ),
-              TextButton.icon(
-                onPressed: () => app.setLanguage(isEnglish ? 'de' : 'en'),
-                icon: const Icon(Icons.translate, size: 16),
-                label: Text(isEnglish ? 'Auf Deutsch umstellen' : 'Switch to English'),
-              ),
-              const SizedBox(height: 14),
-              if (noModel || !app.canChat)
-                Wrap(spacing: 10, runSpacing: 10, alignment: WrapAlignment.center, children: [
-                  FilledButton.icon(
-                    onPressed: () => openSystemCheck(context),
-                    icon: const Icon(Icons.speed_outlined, size: 18),
-                    label: Text(tr('Systemcheck & Modell laden')),
-                  ),
-                ])
-              else
-                LayoutBuilder(builder: (context, box) {
-                  final cols = box.maxWidth >= 560 ? 3 : 2;
-                  final w = (box.maxWidth - (cols - 1) * 10) / cols;
-                  return Wrap(spacing: 10, runSpacing: 10, children: [
-                    for (final (icon, title, text) in _ideas)
-                      SizedBox(
-                        width: w,
-                        child: Panel(
-                          padding: const EdgeInsets.all(14),
-                          onTap: () => app.send(text),
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Icon(icon, size: 20, color: c.mint),
-                            const SizedBox(height: 10),
-                            Text(title, style: t.titleSmall),
-                            const SizedBox(height: 4),
-                            Text(text, maxLines: 2, overflow: TextOverflow.ellipsis, style: t.bodySmall),
-                          ]),
-                        ),
-                      ),
-                  ]);
-                }),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }
