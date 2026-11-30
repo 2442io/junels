@@ -126,15 +126,18 @@ class _WelcomeViewState extends State<WelcomeView> {
     final greet = hour < 11 ? tr('Guten Morgen') : (hour < 18 ? tr('Hallo') : tr('Guten Abend'));
     return LayoutBuilder(builder: (context, box) {
       final wide = box.maxWidth >= 640;
+      // Breit (Mac, Tablet quer): Ideen und Skills nebeneinander – alles auf einen Blick, ohne Scrollen
+      final split = box.maxWidth >= 980;
+      final ready = !noModel && app.canChat;
       return Center(
         child: SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(wide ? 28 : 16, wide ? 36 : 20, wide ? 28 : 16, 24),
+          padding: EdgeInsets.fromLTRB(wide ? 28 : 16, split ? 20 : (wide ? 32 : 20), wide ? 28 : 16, 16),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 860),
+            constraints: BoxConstraints(maxWidth: split ? 1120 : 860),
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              _hero(context, greet, noModel, wide),
-              const SizedBox(height: 22),
-              if (noModel || !app.canChat)
+              split ? _heroRow(context, greet, noModel) : _hero(context, greet, noModel, wide),
+              SizedBox(height: split ? 16 : 22),
+              if (!ready)
                 Center(
                   child: FilledButton.icon(
                     onPressed: () => openSystemCheck(context),
@@ -142,16 +145,31 @@ class _WelcomeViewState extends State<WelcomeView> {
                     label: Text(tr('Systemcheck & Modell laden')),
                   ),
                 )
-              else ...[
+              else if (split) ...[
                 _quickActions(context, wide),
-                const SizedBox(height: 26),
+                const SizedBox(height: 20),
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Expanded(flex: 11, child: _ideas(context, wide, cols: 2)),
+                  const SizedBox(width: 24),
+                  Expanded(
+                    flex: 9,
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      _skills(context, wide, cols: 1, max: 6),
+                      const SizedBox(height: 12),
+                      _tipCard(context),
+                    ]),
+                  ),
+                ]),
+              ] else ...[
+                _quickActions(context, wide),
+                const SizedBox(height: 24),
                 _ideas(context, wide),
-                const SizedBox(height: 26),
+                const SizedBox(height: 24),
                 _skills(context, wide),
-                const SizedBox(height: 18),
+                const SizedBox(height: 16),
                 _tipCard(context),
               ],
-              SizedBox(height: t.bodySmall?.fontSize ?? 12),
+              const SizedBox(height: 14),
               Center(child: Text(tr('Läuft auf deinem Gerät · deine Daten bleiben bei dir'), style: t.bodySmall?.copyWith(color: c.faint))),
             ]),
           ),
@@ -160,12 +178,51 @@ class _WelcomeViewState extends State<WelcomeView> {
     });
   }
 
+  /// Begrüßung als eine Zeile: Logo, Gruß und Untertitel links, Status rechts.
+  Widget _heroRow(BuildContext context, String greet, bool noModel) {
+    final t = Theme.of(context).textTheme;
+    final c = AppColors.of(context);
+    return Row(children: [
+      const BrandMark(size: 48),
+      const SizedBox(width: 16),
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(noModel ? tr('Willkommen bei Junels') : '$greet! ${tr('Woran arbeiten wir?')}',
+              style: t.headlineSmall?.copyWith(fontSize: 26, fontWeight: FontWeight.w700, letterSpacing: -0.3)),
+          const SizedBox(height: 4),
+          Text(tr('Frag etwas, häng eine Datei an, sprich mit mir – oder gib mir eine Aufgabe.'),
+              style: t.bodyMedium?.copyWith(color: c.muted)),
+        ]),
+      ),
+      const SizedBox(width: 16),
+      Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.end, children: _pills(context)),
+    ]);
+  }
+
+  List<Widget> _pills(BuildContext context) {
+    final c = AppColors.of(context);
+    final model = app.loadedModel?.displayName;
+    return [
+      if (model != null) _Pill(icon: Icons.memory, color: c.mint, text: model),
+      _Pill(
+        icon: app.routingLabel == null ? Icons.lock_outline : Icons.cloud_queue,
+        color: app.routingLabel == null ? c.mint : c.blue,
+        text: app.routingLabel == null ? tr('Alles lokal') : app.routingLabel!,
+      ),
+      _Pill(
+        icon: Icons.translate,
+        color: c.violet,
+        text: isEnglish ? 'Auf Deutsch umstellen' : 'Switch to English',
+        onTap: () => app.setLanguage(isEnglish ? 'de' : 'en'),
+      ),
+    ];
+  }
+
   // ------------------------------------------------- Begrüßung
 
   Widget _hero(BuildContext context, String greet, bool noModel, bool wide) {
     final t = Theme.of(context).textTheme;
     final c = AppColors.of(context);
-    final model = app.loadedModel?.displayName;
     return Column(children: [
       const BrandMark(size: 56),
       const SizedBox(height: 16),
@@ -185,21 +242,7 @@ class _WelcomeViewState extends State<WelcomeView> {
         style: t.bodyLarge?.copyWith(color: c.muted),
       ),
       const SizedBox(height: 14),
-      Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
-        if (model != null)
-          _Pill(icon: Icons.memory, color: c.mint, text: model),
-        _Pill(
-          icon: app.routingLabel == null ? Icons.lock_outline : Icons.cloud_queue,
-          color: app.routingLabel == null ? c.mint : c.blue,
-          text: app.routingLabel == null ? tr('Alles lokal') : app.routingLabel!,
-        ),
-        _Pill(
-          icon: Icons.translate,
-          color: c.violet,
-          text: isEnglish ? 'Auf Deutsch umstellen' : 'Switch to English',
-          onTap: () => app.setLanguage(isEnglish ? 'de' : 'en'),
-        ),
-      ]),
+      Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: _pills(context)),
     ]);
   }
 
@@ -247,7 +290,7 @@ class _WelcomeViewState extends State<WelcomeView> {
 
   // ------------------------------------------------- Ideen nach Themen
 
-  Widget _ideas(BuildContext context, bool wide) {
+  Widget _ideas(BuildContext context, bool wide, {int? cols}) {
     final t = Theme.of(context).textTheme;
     final c = AppColors.of(context);
     final topics = _topics;
@@ -279,8 +322,8 @@ class _WelcomeViewState extends State<WelcomeView> {
         child: LayoutBuilder(
           key: ValueKey(_topic),
           builder: (context, box) {
-            final cols = box.maxWidth >= 640 ? 3 : (box.maxWidth >= 380 ? 2 : 1);
-            final w = (box.maxWidth - (cols - 1) * 10) / cols;
+            final n = cols ?? (box.maxWidth >= 640 ? 3 : (box.maxWidth >= 380 ? 2 : 1));
+            final w = (box.maxWidth - (n - 1) * 10) / n;
             return Wrap(spacing: 10, runSpacing: 10, children: [
               for (final idea in topic.ideas)
                 SizedBox(
@@ -319,7 +362,7 @@ class _WelcomeViewState extends State<WelcomeView> {
 
   // ------------------------------------------------- Skills
 
-  Widget _skills(BuildContext context, bool wide) {
+  Widget _skills(BuildContext context, bool wide, {int? cols, int? max}) {
     final t = Theme.of(context).textTheme;
     final c = AppColors.of(context);
     final all = app.skills.enabled;
@@ -328,16 +371,16 @@ class _WelcomeViewState extends State<WelcomeView> {
     final order = _skillPitch.keys.toList();
     int rank(Skill s) => order.contains(s.id) ? order.indexOf(s.id) : 999;
     final list = [...all.where((s) => !s.builtin), ...all.where((s) => s.builtin).toList()..sort((a, b) => rank(a).compareTo(rank(b)))]
-        .take(wide ? 9 : 6)
+        .take(max ?? (wide ? 9 : 6))
         .toList();
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       _SectionTitle(tr('Skills – fertige Abläufe für dich'),
           action: TextButton(onPressed: () => openSection(context, AppSection.skills), child: Text('${tr('Alle')} (${all.length})'))),
       const SizedBox(height: 10),
       LayoutBuilder(builder: (context, box) {
-        final cols = box.maxWidth >= 640 ? 3 : (box.maxWidth >= 380 ? 2 : 1);
-        final w = (box.maxWidth - (cols - 1) * 10) / cols;
-        return Wrap(spacing: 10, runSpacing: 10, children: [
+        final n = cols ?? (box.maxWidth >= 640 ? 3 : (box.maxWidth >= 380 ? 2 : 1));
+        final w = (box.maxWidth - (n - 1) * 8) / n;
+        return Wrap(spacing: 8, runSpacing: 8, children: [
           for (final s in list)
             SizedBox(
               width: w,

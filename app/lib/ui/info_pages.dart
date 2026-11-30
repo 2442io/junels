@@ -14,6 +14,10 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.95.0', [
+    'Startseite auf breiten Bildschirmen nebeneinander: Begrüßung als eine Zeile mit Status rechts, darunter Schnellstart, dann Ideen links und Skills mit Tipp rechts – am Mac ohne Scrollen',
+    'Am Handy und in schmalen Fenstern bleibt die Startseite untereinander',
+  ]),
   ('1.94.0', [
     'Mac: echte Echo-Unterdrückung im Gesprächsmodus und beim Anruf-Assistenten. Aufnahme und Wiedergabe laufen jetzt gemeinsam über Apples Sprachverarbeitung (wie FaceTime) – Junels hört seine eigene Stimme nicht mehr über den Lautsprecher',
     'Dadurch kannst du Junels auch am Mac leichter ins Wort fallen (die Schwelle während er spricht ist deutlich niedriger)',
