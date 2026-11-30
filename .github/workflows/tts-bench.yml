@@ -21,7 +21,7 @@ jobs:
       - run: pip install soundfile faster-whisper
       - name: CrispASR bauen
         run: |
-          git clone -q --depth 1 https://github.com/CrispStrobe/CrispASR crisp
+          git clone -q --depth 1 --recurse-submodules --shallow-submodules https://github.com/CrispStrobe/CrispASR crisp
           cd crisp
           cmake -B build -DCMAKE_BUILD_TYPE=Release > /dev/null
           cmake --build build -j 4 --target crispasr 2>&1 | tail -3
