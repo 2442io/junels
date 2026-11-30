@@ -316,20 +316,30 @@ class WebJobs extends ChangeNotifier {
   Future<List<String>> _plan(WebJob j, Skill? skill) async {
     final hint = skill == null || skill.instructions.trim().isEmpty ? '' : '\nAnleitung des Skills:\n${skill.instructions.trim()}';
     final cloud = app.cloudProvider;
-    final useCloud = cloud != null && (app.settings.routing == 'cloud' || (app.settings.routing == 'hybrid' && app.settings.hybridTarget == 'cloud'));
-    try {
-      final text = await app.automationAgent(jobPlanPrompt('${j.goal}$hint'),
-          allowInternet: useCloud,
-          conv: app.feed,
-          entry: ChatEntry(role: 'assistant'),
-          provider: useCloud ? cloud.id : '',
-          source: 'job',
-          noTools: true);
-      return parsePlan(text);
-    } catch (e) {
-      appLog('Jobs', 'Planen: $e', error: true);
-      return const [];
+    // Cloud: direkt. Hybrid: zuerst am Gerät planen, nur wenn das nichts Brauchbares ergibt, mit der Cloud.
+    final hybridCloud = cloud != null && app.settings.routing == 'hybrid' && app.settings.hybridTarget == 'cloud';
+    Future<List<String>> plan(bool useCloud) async {
+      try {
+        final text = await app.automationAgent(jobPlanPrompt('${j.goal}$hint'),
+            allowInternet: useCloud,
+            conv: app.feed,
+            entry: ChatEntry(role: 'assistant'),
+            provider: useCloud ? cloud!.id : '',
+            source: 'job',
+            noTools: true);
+        return parsePlan(text);
+      } catch (e) {
+        appLog('Jobs', 'Planen: $e', error: true);
+        return const [];
+      }
     }
+
+    if (cloud != null && app.settings.routing == 'cloud') return plan(true);
+    final local = await plan(false);
+    if (local.length >= 2 || !hybridCloud) return local;
+    appLog('Jobs', 'Plan am Gerät zu dünn – plane mit der Cloud');
+    final remote = await plan(true);
+    return remote.isEmpty ? local : remote;
   }
 
   /// Einen Schritt mit dem Agenten (Browser + Web-Werkzeuge) ausführen

@@ -3986,7 +3986,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       'onprem' => onPremProvider == null ? 'On-Prem nicht eingerichtet' : 'On-Prem · ${onPremProvider!.name}',
       'cloud' => cloudProvider == null ? 'Cloud nicht eingerichtet' : 'Cloud · ${cloudProvider!.name}',
       'hybrid' => escalatesToCloud(c)
-          ? (c?.cloudAllowed == true ? 'Cloud freigegeben' : 'Gerät → Cloud nach Freigabe')
+          ? (c?.cloudAllowed == true ? 'Gerät → Cloud (freigegeben)' : 'Gerät → Cloud nach Freigabe')
           : 'Gerät → On-Prem',
       _ => null,
     };
@@ -4026,7 +4026,9 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     if (guideCloud && cloudProvider != null) return remote(cloudProvider, true);
     // forceCloud = Rückfall/Knopf „Mit … beantworten“
     if (forceCloud) return toCloud || r == 'cloud' ? remote(cloudProvider, true) : remote(onPremProvider, false);
-    if (r == 'cloud' || (r == 'hybrid' && toCloud && conv.cloudAllowed)) return remote(cloudProvider, true);
+    // Hybrid heißt immer: zuerst Gerät (bzw. On-Prem), die Cloud nur als Rückfall – auch wenn sie für den Chat
+    // freigegeben ist (die Freigabe spart nur die Rückfrage beim Rückfall)
+    if (r == 'cloud') return remote(cloudProvider, true);
     if (r == 'onprem' || (r == 'hybrid' && routing == null && hybridFirstOf(conv) == 'onprem')) return remote(onPremProvider, false);
     final (e, v) = await _localFor(conv, input, docChars: docChars, forceStrong: forceStrong, voice: voice);
     return (e, v, false);
@@ -6060,7 +6062,9 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     // Hybrid: Gerät hat nicht geklappt → On-Prem direkt bzw. Cloud nach Freigabe
     final esc = escalationProvider(conv);
     if (!usedCloud && via?.startsWith('On-Prem') != true && esc != null && !headless) {
-      final failed = answer.error != null || answer.text.trim().isEmpty;
+      // „gescheitert“ = Fehler, leer – oder das Modell sagt selbst, dass es die Antwort nicht weiß
+      final head = answer.text.trim().length > 300 ? answer.text.trim().substring(0, 300) : answer.text.trim();
+      final failed = answer.error != null || head.isEmpty || (answer.reaction == null && _unsure.hasMatch(head));
       answer.cloudOffer = true;
       final toCloud = escalatesToCloud(conv);
       final ask = cloudConsentHandler;

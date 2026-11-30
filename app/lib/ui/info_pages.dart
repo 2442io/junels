@@ -14,6 +14,11 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.89.2', [
+    'Hybrid korrigiert: Nach „Ganzer Chat“ bei der Cloud-Freigabe ging jede weitere Frage dieses Chats direkt an die Cloud. Jetzt antwortet immer zuerst das Gerät (bzw. On-Prem); die Cloud kommt nur als Rückfall – die Freigabe spart nur die Rückfrage',
+    'Rückfall auch, wenn das Gerät selbst sagt, dass es die Antwort nicht weiß („keine Daten“, „weiß ich nicht“) – nicht nur bei Fehlern',
+    'Web-Jobs im Hybrid-Modus planen zuerst am Gerät, die Cloud nur, wenn der Plan zu dünn ist',
+  ]),
   ('1.89.1', [
     'Web-Jobs: neben Pause, Fortsetzen und Abbrechen jetzt auch „Überspringen“ – der aktuelle Schritt wird abgebrochen bzw. als übersprungen markiert und es geht mit dem nächsten weiter',
   ]),
