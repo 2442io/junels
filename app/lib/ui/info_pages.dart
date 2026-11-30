@@ -14,6 +14,10 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.90.3', [
+    'Anruf-Assistent erkennt jetzt auch „Friseurtermin“, „Arzttermin“, „Tisch reservieren“ und Nummern statt Namen – vorher landete so ein Wunsch beim normalen Agenten, der nur die Telefon-App öffnete',
+    'Android: kein „Hier wählen“ mehr – in ein Telefonat auf demselben Handy kann keine App hineinsprechen. Gewählt wird mit einem zweiten Telefon (QR-Code)',
+  ]),
   ('1.90.2', [
     'Anruf-Assistent am Mac ohne iPhone: „Mit dem Handy wählen“ zeigt die Nummer groß und als QR-Code – mit der Handy-Kamera scannen, anrufen, Lautsprecher an, fertig. FaceTime gibt es nur noch als eigene Option',
   ]),

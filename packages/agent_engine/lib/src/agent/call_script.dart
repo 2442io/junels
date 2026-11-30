@@ -185,7 +185,8 @@ CallBrief? parseCallRequest(String text) {
   final t = text.trim();
   final low = t.toLowerCase();
   final call = RegExp(r'\b(ruf|rufe|anrufen|telefonier\w*|call)\b').hasMatch(low);
-  final book = RegExp(r'\b(termin\w*|reservier\w*|buch\w*|vereinbar\w*|ausmach\w*|appointment|book|reserve)\b').hasMatch(low);
+  // auch Zusammensetzungen: Friseurtermin, Arzttermin, Tischreservierung
+  final book = RegExp(r'termin|reservier|\bbuch\w*|vereinbar|ausmach|\bappointment|\bbook|\breserv').hasMatch(low);
   if (!call || !book) return null;
   // „ruf (beim|bei|die|den) X an“ → X
   var who = '';

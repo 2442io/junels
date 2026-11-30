@@ -215,7 +215,8 @@ class _CallPageState extends State<CallPage> {
             icon: const Icon(Icons.qr_code_2),
             label: Text(tr('Mit dem Handy wählen')),
           ),
-          if (DeviceBridge.supported)
+          // Am Android-Handy selbst zu wählen bringt nichts: in dieses Telefonat kann Junels nicht hineinsprechen
+          if (DeviceBridge.supported && mac)
             TextButton.icon(
               onPressed: _nr.text.trim().isEmpty
                   ? null
@@ -224,7 +225,7 @@ class _CallPageState extends State<CallPage> {
                       call.dial();
                     },
               icon: const Icon(Icons.dialpad),
-              label: Text(mac ? tr('Über iPhone (FaceTime)') : tr('Hier wählen')),
+              label: Text(tr('Über iPhone (FaceTime)')),
             ),
           FilledButton.icon(
             onPressed: ready

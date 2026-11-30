@@ -85,6 +85,9 @@ Future<void> main() async {
     final q = parseCallRequest('Ruf beim Friseur Haarmonie an und mach mir einen Termin für nächste Woche Dienstag ab 16 Uhr');
     check(q != null && q.who == 'Friseur Haarmonie' && q.goal.contains('Termin'), 'Wunsch erkannt: ${q?.who}');
     check(q != null && q.windows.contains('Dienstag') && q.windows.contains('16'), 'Zeitfenster übernommen: ${q?.windows}');
+    final q2 = parseCallRequest('Ruf +43 720 339660 an und vereinbare einen Friseurtermin am Donnerstag');
+    check(q2 != null && q2.who == '+43 720 339660', 'Zusammengesetztes Wort (Friseurtermin) + Nummer: ${q2?.who}');
+    check(parseCallRequest('Kannst du beim Italiener anrufen und einen Tisch reservieren?') != null, 'Tisch reservieren');
     check(parseCallRequest('Ruf Anna an') == null && parseCallRequest('Trag den Termin ein') == null, 'nur Anrufen bzw. nur Termin → kein Anruf-Assistent');
     final j = CallBrief.fromJson(b.toJson());
     check(j.who == b.who && j.windows == b.windows && j.myName == 'Christoph', 'Auftrag speichern/laden');
