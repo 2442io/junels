@@ -111,8 +111,9 @@ class _HomeShellState extends State<HomeShell> {
   void _onReady(AppController app) {
     if (_firstRunHandled) return;
     _firstRunHandled = true;
-    app.consentHandler = (purpose) => askNetworkConsent(context, purpose);
-    app.cloudConsentHandler = (reason) => askCloudConsent(context, reason);
+    // Im Chat als Karte fragen; ist der Chat nicht zu sehen, als Dialog
+    app.consentHandler = (purpose) => app.askInChat('internet', purpose, () => askNetworkConsent(context, purpose));
+    app.cloudConsentHandler = (reason) => app.askInChat('cloud', reason, () => askCloudConsent(context, reason));
     app.deviceBridge.confirmHandler = (title, detail) => _confirm(title, detail);
     app.choiceHandler = (title, detail) => _choice(title, detail);
     // /mitschrift (oder Schnellmenü): Aufnahme-Seite öffnen

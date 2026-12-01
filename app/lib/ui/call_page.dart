@@ -13,6 +13,7 @@ import 'package:flutter/services.dart';
 
 import 'qr_view.dart';
 import 'system_check.dart';
+import 'theme.dart';
 
 Future<void> openCallAssistant(BuildContext context, [CallBrief? brief]) async {
   final app = AppScope.read(context);
@@ -122,18 +123,6 @@ class _CallPageState extends State<CallPage> {
       builder: (context, phase, _) => Scaffold(
         appBar: AppBar(
           title: Text(tr('Anruf-Assistent')),
-          actions: [
-            if (phase == CallPhase.live)
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: FilledButton.icon(
-                  style: FilledButton.styleFrom(backgroundColor: Colors.red.shade700),
-                  onPressed: () => call.end(reason: tr('Von dir beendet')),
-                  icon: const Icon(Icons.call_end, size: 18),
-                  label: Text(tr('Beenden')),
-                ),
-              ),
-          ],
         ),
         body: SafeArea(
           child: switch (phase) {
@@ -239,9 +228,9 @@ class _CallPageState extends State<CallPage> {
             onPressed: () => _apply(t),
             onDeleted: () => _deleteTemplate(t),
           ),
-        ActionChip(
-          avatar: const Icon(Icons.bookmark_add_outlined, size: 18),
-          label: Text(tr('Als Vorlage speichern')),
+        IconButton.outlined(
+          tooltip: tr('Als Vorlage speichern'),
+          icon: const Icon(Icons.bookmark_add_outlined, size: 20),
           onPressed: _goal.text.trim().isEmpty && _who.text.trim().isEmpty ? null : _saveTemplate,
         ),
       ]),
@@ -330,40 +319,48 @@ class _CallPageState extends State<CallPage> {
           ),
         ),
         const SizedBox(height: 16),
-        Wrap(spacing: 10, runSpacing: 10, children: [
-          OutlinedButton.icon(
-            onPressed: _nr.text.trim().isEmpty
+        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          RoundAction(
+            icon: Icons.qr_code_2,
+            label: tr('Wählen'),
+            tooltip: tr('Mit dem Handy wählen'),
+            onTap: _nr.text.trim().isEmpty
                 ? null
                 : () {
                     _sync();
                     _showDialPad(context);
                   },
-            icon: const Icon(Icons.qr_code_2),
-            label: Text(tr('Mit dem Handy wählen')),
           ),
           // Am Android-Handy selbst zu wählen bringt nichts: in dieses Telefonat kann Junels nicht hineinsprechen
-          if (DeviceBridge.supported && mac)
-            TextButton.icon(
-              onPressed: _nr.text.trim().isEmpty
+          if (DeviceBridge.supported && mac) ...[
+            const SizedBox(width: 28),
+            RoundAction(
+              icon: Icons.dialpad,
+              label: 'FaceTime',
+              tooltip: tr('Über iPhone (FaceTime)'),
+              onTap: _nr.text.trim().isEmpty
                   ? null
                   : () {
                       _sync();
                       call.dial();
                     },
-              icon: const Icon(Icons.dialpad),
-              label: Text(tr('Über iPhone (FaceTime)')),
             ),
-          FilledButton.icon(
-            onPressed: ready
+          ],
+          const SizedBox(width: 28),
+          RoundAction(
+            icon: Icons.call,
+            label: tr('Junels spricht'),
+            tooltip: tr('Abgehoben – Junels spricht'),
+            color: AppColors.of(context).mint,
+            onTap: ready
                 ? () {
                     _sync();
                     call.start();
                   }
                 : null,
-            icon: const Icon(Icons.record_voice_over_outlined),
-            label: Text(tr('Abgehoben – Junels spricht')),
           ),
         ]),
+        const SizedBox(height: 8),
         if (!ready)
           Padding(
               padding: const EdgeInsets.only(top: 8),
@@ -426,14 +423,15 @@ class _CallPageState extends State<CallPage> {
         ),
       ),
       Padding(
-        padding: const EdgeInsets.all(12),
-        child: Row(children: [
-          Expanded(
-            child: OutlinedButton.icon(
-              onPressed: call.takeOver,
-              icon: const Icon(Icons.pan_tool_outlined),
-              label: Text(tr('Ich übernehme')),
-            ),
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
+        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          RoundAction(icon: Icons.pan_tool_outlined, label: tr('Übernehmen'), tooltip: tr('Ich übernehme'), onTap: call.takeOver),
+          const SizedBox(width: 36),
+          RoundAction(
+            icon: Icons.call_end,
+            label: tr('Beenden'),
+            color: AppColors.of(context).red,
+            onTap: () => call.end(reason: tr('Von dir beendet')),
           ),
         ]),
       ),
@@ -458,8 +456,8 @@ class _CallPageState extends State<CallPage> {
       if (o?.booked == true && DeviceBridge.supported)
         FilledButton.icon(
           onPressed: call.addToCalendar,
-          icon: const Icon(Icons.event),
-          label: Text(tr('In den Kalender eintragen')),
+          icon: const Icon(Icons.event_available),
+          label: Text(tr('In den Kalender')),
         ),
       const SizedBox(height: 8),
       OutlinedButton.icon(
@@ -473,6 +471,44 @@ class _CallPageState extends State<CallPage> {
         icon: const Icon(Icons.chat_outlined),
         label: Text(tr('Mitschrift ansehen')),
       ),
+    ]);
+  }
+}
+
+/// Runder Telefon-Knopf mit kurzer Beschriftung darunter (wie in der Telefon-App).
+class RoundAction extends StatelessWidget {
+  const RoundAction({super.key, required this.icon, required this.label, this.onTap, this.color, this.tooltip});
+  final IconData icon;
+  final String label;
+  final String? tooltip;
+  final VoidCallback? onTap;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final filled = color != null;
+    final on = onTap != null;
+    final bg = filled ? (on ? color! : color!.withValues(alpha: 0.35)) : c.raised;
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      Tooltip(
+        message: tooltip ?? label,
+        child: Material(
+          color: bg,
+          shape: CircleBorder(side: filled ? BorderSide.none : BorderSide(color: c.borderStrong)),
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: onTap,
+            child: SizedBox(
+              width: 60,
+              height: 60,
+              child: Icon(icon, size: 26, color: filled ? Colors.white : (on ? null : c.faint), semanticLabel: tooltip ?? label),
+            ),
+          ),
+        ),
+      ),
+      const SizedBox(height: 6),
+      Text(label, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: on ? null : c.faint)),
     ]);
   }
 }

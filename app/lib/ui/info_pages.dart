@@ -14,6 +14,13 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.96.0', [
+    'Statuszeile beim Warten: was Junels gerade tut (versteht, sucht im Web, liest, schreibt …), seit wie vielen Sekunden – und „Abbrechen“ direkt daneben. Ab 10 Sekunden wird sie gelb',
+    'Internet- und Cloud-Freigabe als Karte im Chat statt als Fenster darüber: „Einmal erlauben“, „Für diesen Chat“ oder „Nein“. Ist der Chat gerade nicht zu sehen, kommt wie bisher das Fenster',
+    'Unter der letzten Antwort: zwei bis drei passende nächste Schritte (z. B. „Sag mir Bescheid, wenn der Preis fällt“) – ein Tipp setzt sie ins Eingabefeld',
+    'Quellen als blaue Chips; ein Tipp öffnet die Webseite',
+    'Anruf-Assistent: runde Symbol-Knöpfe wie beim Telefon (Wählen, Junels spricht, Übernehmen, Beenden); Vorlage speichern als Lesezeichen-Symbol',
+  ]),
   ('1.95.2', [
     'Mac: Der Schlüsselbund fragt nur noch einmal pro Update nach dem Passwort statt für jedes gespeicherte Geheimnis. Alle Geheimnisse liegen jetzt in einem Eintrag (einmalige Übernahme der alten Einträge)',
   ]),

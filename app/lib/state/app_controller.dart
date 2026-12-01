@@ -304,6 +304,28 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Wird von der Oberfläche gesetzt: fragt den Nutzer nach Internetzugriff.
   Future<NetworkChoice> Function(String purpose)? consentHandler;
+
+  /// Offene Entscheidung, die als Karte im Chatverlauf steht (statt eines Dialogs über dem Chat).
+  final pendingDecision = ValueNotifier<ChatDecision?>(null);
+
+  /// Fragt im Chat (Karte); ist der Chat gerade nicht zu sehen, über [fallback] (Dialog).
+  Future<NetworkChoice> askInChat(String kind, String text, Future<NetworkChoice> Function() fallback) async {
+    pendingDecision.value?.answer(NetworkChoice.deny);
+    final d = ChatDecision(kind, text);
+    pendingDecision.value = d;
+    notifyListeners();
+    await Future<void>.delayed(const Duration(milliseconds: 600));
+    NetworkChoice r;
+    if (!d.seen && !d.done.isCompleted) {
+      if (pendingDecision.value == d) pendingDecision.value = null;
+      r = await fallback();
+    } else {
+      r = await d.done.future;
+    }
+    if (pendingDecision.value == d) pendingDecision.value = null;
+    notifyListeners();
+    return r;
+  }
   bool _turnInternetAllowed = false;
 
   // Engine
@@ -6142,6 +6164,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void stop() {
+    pendingDecision.value?.answer(NetworkChoice.deny);
     _harness?.stop();
     _runner?.stop();
     engine?.stop();
@@ -6185,5 +6208,20 @@ class _SeenFile implements SeenStore {
     try {
       await _f.writeAsString(jsonEncode(a));
     } catch (_) {}
+  }
+}
+
+/// Eine Frage an den Nutzer im Chatverlauf (Internet, Cloud).
+class ChatDecision {
+  ChatDecision(this.kind, this.text);
+  final String kind; // internet | cloud
+  final String text;
+  final done = Completer<NetworkChoice>();
+
+  /// Die Karte wurde angezeigt (sonst fragt die App per Dialog).
+  bool seen = false;
+
+  void answer(NetworkChoice c) {
+    if (!done.isCompleted) done.complete(c);
   }
 }

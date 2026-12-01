@@ -15,6 +15,7 @@ import '../data/models.dart';
 import '../state/app_controller.dart';
 import '../state/app_scope.dart';
 import '../state/skills.dart';
+import '../state/native_files.dart';
 import '../state/smtp.dart';
 import '../state/vault.dart';
 import '../state/voice_service.dart';
@@ -134,7 +135,9 @@ class _ChatViewState extends State<ChatView> {
                           itemBuilder: (context, i) {
                             if (i == entries.length) {
                               return Center(
-                                child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 820), child: const _LiveStatus()),
+                                child: ConstrainedBox(
+                                    constraints: const BoxConstraints(maxWidth: 820),
+                                    child: const Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [_DecisionSlot(), _LiveStatus()])),
                               );
                             }
                             final e = entries[i];
@@ -826,39 +829,79 @@ class _LiveStatusState extends State<_LiveStatus> {
       if (mounted) setState(() {});
     });
     final since = app.runningHere ? app.runStarted : (loading ? app.loadStarted : null);
-    String label;
-    if (loading) {
-      label = tr('Modell wird geladen');
-    } else if (app.runningHere) {
-      final last = app.current?.entries.lastOrNull;
-      final step = last?.steps.lastOrNull;
-      if (last == null) {
-        label = tr('Agent arbeitet');
-      } else if (last.text.isNotEmpty) {
-        label = tr('Schreibt die Antwort');
-      } else if (step?.tool != null && step!.observation == null) {
-        label = 'Nutzt ${step.tool}';
-      } else if (last.steps.isNotEmpty) {
-        label = 'Denkt nach (Schritt ${last.steps.length + 1})';
-      } else {
-        label = tr('Liest die Anfrage');
-      }
-    } else {
-      label = tr('Modell wird vorbereitet');
-    }
-    final el = since == null ? '' : ' · ${formatDuration(DateTime.now().difference(since).inMilliseconds)}';
-    final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.only(top: 6, bottom: 8),
-      child: Row(children: [
-        SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: scheme.primary)),
-        const SizedBox(width: 10),
-        Flexible(
-          child: Text('$label …$el', style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
-        ),
-      ]),
+    return ValueListenableBuilder<ChatDecision?>(
+      valueListenable: app.pendingDecision,
+      builder: (context, d, _) {
+        final last = app.current?.entries.lastOrNull;
+        final label = loading
+            ? tr('Modell wird geladen')
+            : app.runningHere
+                ? (last == null ? tr('Agent arbeitet') : _phase(last, d != null))
+                : tr('Modell wird vorbereitet');
+        final secs = since == null ? 0 : DateTime.now().difference(since).inSeconds;
+        final c = AppColors.of(context);
+        final t = Theme.of(context).textTheme;
+        final slow = secs >= 10 || d != null;
+        final col = slow ? c.amber : c.mint;
+        return Container(
+          margin: const EdgeInsets.only(top: 6, bottom: 8),
+          padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
+          decoration: BoxDecoration(
+            color: slow ? c.amberSoft.withValues(alpha: 0.6) : c.panel,
+            borderRadius: BorderRadius.circular(Ui.r),
+            border: Border.all(color: slow ? c.amber.withValues(alpha: 0.35) : c.border),
+          ),
+          child: Row(children: [
+            d != null
+                ? Icon(Icons.front_hand_outlined, size: 16, color: col)
+                : SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: col)),
+            const SizedBox(width: 10),
+            Flexible(
+              child: Text(label, style: t.bodyMedium?.copyWith(fontWeight: FontWeight.w600), overflow: TextOverflow.ellipsis),
+            ),
+            if (since != null) ...[
+              const SizedBox(width: 8),
+              Text('· ${formatDuration(secs * 1000)}', style: t.labelSmall?.copyWith(color: c.muted, fontFamily: Ui.mono)),
+            ],
+            const Spacer(),
+            if (app.runningHere)
+              TextButton.icon(
+                style: TextButton.styleFrom(foregroundColor: c.red, visualDensity: VisualDensity.compact),
+                onPressed: app.stop,
+                icon: const Icon(Icons.stop_circle_outlined, size: 18),
+                label: Text(tr('Abbrechen')),
+              )
+            else
+              const SizedBox(height: 36),
+          ]),
+        );
+      },
     );
   }
+
+  String _phase(ChatEntry e, bool deciding) {
+    if (deciding) return tr('Wartet auf deine Freigabe');
+    if (e.text.isNotEmpty) return tr('Schreibt die Antwort');
+    final tool = e.steps.isEmpty ? null : e.steps.last.tool;
+    final done = e.steps.isNotEmpty && e.steps.last.observation != null;
+    if (tool == null) return e.steps.isEmpty ? tr('Versteht die Frage') : tr('Überlegt');
+    final t = tool.toLowerCase();
+    final what = t.contains('search')
+        ? tr('Sucht im Web')
+        : t.contains('fetch') || t.contains('read') || t.contains('browser')
+            ? tr('Liest Webseiten')
+            : t.contains('memory') || t.contains('recall')
+                ? tr('Erinnert sich')
+                : t.contains('skill')
+                    ? tr('Nutzt einen Skill')
+                    : t.contains('calc') || t.contains('python') || t.contains('code')
+                        ? tr('Rechnet')
+                        : t.contains('weather')
+                            ? tr('Holt das Wetter')
+                            : '${tr('Nutzt')} $tool';
+    return done ? tr('Wertet aus') : what;
+  }
+
 }
 
 // ------------------------------------------------------------------ Nachrichten
@@ -1017,21 +1060,12 @@ class _AssistantMessage extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (entry.steps.isNotEmpty) _ThoughtLog(steps: entry.steps, live: live && entry.text.isEmpty),
+          if (entry.steps.isNotEmpty) _ThoughtLog(steps: entry.steps, live: false),
           // Web-Job: Fortschritt live (läuft unabhängig vom Chat weiter)
           if ((entry.originId ?? '').startsWith('job:'))
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Panel(padding: const EdgeInsets.fromLTRB(12, 10, 8, 4), child: JobPanel(jobId: entry.originId!.substring(4))),
-            ),
-          if (waiting)
-            Padding(
-              padding: EdgeInsets.symmetric(vertical: 8),
-              child: Row(children: [
-                SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
-                SizedBox(width: 10),
-                Text(tr('Verarbeite Prompt …')),
-              ]),
             ),
           if (entry.text.isNotEmpty && shaped)
             AnswerBody(
@@ -1069,6 +1103,8 @@ class _AssistantMessage extends StatelessWidget {
             ),
           if (entry.files.isNotEmpty) FileGallery(entry.files),
           if (!live && entry.sources.isNotEmpty) _Sources(entry.sources),
+          if (!live && entry.text.isNotEmpty && entry.error == null && index == (AppScope.of(context).current?.entries.length ?? 0) - 1)
+            _FollowUps(entry: entry),
           if (!live &&
               entry.cloudOffer &&
               (entry.via == null || entry.via!.startsWith('Lokal')) &&
@@ -1208,7 +1244,7 @@ class _Sources extends StatelessWidget {
         runSpacing: 4,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          Text(tr('Quellen:'), style: t.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
+          Text(tr('Quellen'), style: t.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
           for (final r in sources)
             Tooltip(
               message: r.url ?? r.label,
@@ -1220,11 +1256,17 @@ class _Sources extends StatelessWidget {
                   constraints: const BoxConstraints(maxWidth: 220),
                   child: Text(label(r), overflow: TextOverflow.ellipsis, style: t.labelSmall),
                 ),
+                backgroundColor: r.kind == 'web' ? AppColors.of(context).blueSoft : null,
+                side: r.kind == 'web' ? BorderSide(color: AppColors.of(context).blue.withValues(alpha: 0.3)) : null,
                 onPressed: r.url == null
                     ? null
                     : () {
+                        if (r.kind == 'web' && r.url!.startsWith('http')) {
+                          NativeFiles.openUrl(r.url!);
+                          return;
+                        }
                         Clipboard.setData(ClipboardData(text: r.url!));
-                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Adresse kopiert: ${r.url}'), duration: const Duration(seconds: 2)));
+                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${tr('Adresse kopiert')}: ${r.url}'), duration: const Duration(seconds: 2)));
                       },
               ),
             ),
@@ -2230,4 +2272,105 @@ void _saveAsSkill(BuildContext context, int index) {
     knowledge: 'Beispiel-Frage: $q\n\nBeispiel-Ergebnis:\n${answer.text.length > 1200 ? '${answer.text.substring(0, 1200)}…' : answer.text}',
   );
   Navigator.of(context).push(MaterialPageRoute(builder: (_) => SkillEditor(draft: draft)));
+}
+
+// ---------------------------------------------------------------- Statuszeile, Entscheidung, Nachfassen
+
+/// Offene Frage an den Nutzer (Internet, Cloud) als Karte im Verlauf.
+class _DecisionSlot extends StatelessWidget {
+  const _DecisionSlot();
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context);
+    return ValueListenableBuilder<ChatDecision?>(
+      valueListenable: app.pendingDecision,
+      builder: (context, d, _) {
+        if (d == null || d.done.isCompleted) return const SizedBox.shrink();
+        d.seen = true;
+        final c = AppColors.of(context);
+        final t = Theme.of(context).textTheme;
+        final cloud = d.kind == 'cloud';
+        return Container(
+          margin: const EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: c.raised,
+            borderRadius: BorderRadius.circular(Ui.r + 2),
+            border: Border.all(color: c.amber.withValues(alpha: 0.55), width: 1.5),
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(color: c.blueSoft, borderRadius: BorderRadius.circular(10)),
+                child: Icon(cloud ? Icons.cloud_upload_outlined : Icons.public, color: c.blue, size: 20),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(cloud ? tr('Cloud-Anbieter verwenden?') : tr('Darf Junels ins Internet?'), style: t.titleMedium),
+                  const SizedBox(height: 3),
+                  Text(d.text, style: t.bodyMedium?.copyWith(color: c.muted)),
+                  const SizedBox(height: 3),
+                  Text(
+                    cloud
+                        ? tr('Dabei gehen deine Frage, der bisherige Chatverlauf und gefundene Inhalte an den Anbieter.')
+                        : tr('Gesendet wird nur diese Anfrage – das Sprachmodell läuft weiter lokal.'),
+                    style: t.bodySmall?.copyWith(color: c.faint),
+                  ),
+                ]),
+              ),
+            ]),
+            const SizedBox(height: 12),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              FilledButton(onPressed: () => d.answer(NetworkChoice.once), child: Text(tr('Einmal erlauben'))),
+              OutlinedButton(onPressed: () => d.answer(NetworkChoice.chat), child: Text(tr('Für diesen Chat'))),
+              TextButton(onPressed: () => d.answer(NetworkChoice.deny), child: Text(cloud ? tr('Nein, lokal bleiben') : tr('Nein, nur lokal'))),
+            ]),
+          ]),
+        );
+      },
+    );
+  }
+}
+
+/// Zwei bis drei passende nächste Schritte unter der letzten Antwort – ein Tipp setzt sie ins Eingabefeld.
+class _FollowUps extends StatelessWidget {
+  const _FollowUps({required this.entry});
+  final ChatEntry entry;
+
+  List<String> _pick() {
+    final text = entry.text;
+    final out = <String>[];
+    final web = entry.sources.any((r) => r.kind == 'web');
+    if (RegExp(r'\d+[.,]?\d*\s?€|EUR\b|Preis', caseSensitive: false).hasMatch(text) && web) {
+      out.add(tr('Sag mir Bescheid, wenn der Preis fällt.'));
+    }
+    if (web) out.add(tr('Such noch genauer dazu.'));
+    if (text.length > 700) out.add(tr('Fasse das in drei Sätzen zusammen.'));
+    if (text.contains('|') && text.contains('---')) out.add(tr('Mach daraus ein Dokument zum Herunterladen.'));
+    if (text.length > 1200 && out.length < 3) out.add(tr('Mach daraus eine Präsentation.'));
+    if (out.length < 2) out.add(tr('Erklär das genauer.'));
+    if (out.length < 3 && text.length < 700) out.add(tr('Gib mir ein Beispiel.'));
+    return out.take(3).toList();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final items = _pick();
+    final c = AppColors.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Wrap(spacing: 8, runSpacing: 8, children: [
+        for (final f in items)
+          ActionChip(
+            avatar: Icon(Icons.subdirectory_arrow_right, size: 16, color: c.mint),
+            label: Text(f),
+            onPressed: () => AppScope.read(context).pendingInput.value = f,
+          ),
+      ]),
+    );
+  }
 }
