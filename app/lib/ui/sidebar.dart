@@ -59,8 +59,10 @@ class _SidebarState extends State<Sidebar> {
     final chats = q.isEmpty
         ? normal
         : app.conversations
-            .where((c) =>
-                c.title.toLowerCase().contains(q) || c.entries.any((e) => e.text.toLowerCase().contains(q)))
+            .where((c) => c.private
+                // private Chats: nur über den Titel, und nur wenn gerade entsperrt
+                ? !app.isLocked(c) && c.title.toLowerCase().contains(q)
+                : c.title.toLowerCase().contains(q) || c.entries.any((e) => e.text.toLowerCase().contains(q)))
             .toList();
     final visible = _showAll || q.isNotEmpty ? chats.take(200).toList() : chats.take(12).toList();
     final pinned = normal.where((c) => c.pinned).toList();
@@ -484,10 +486,11 @@ class _ChatRowState extends State<_ChatRow> {
             child: Padding(
               padding: const EdgeInsets.fromLTRB(10, 7, 4, 7),
               child: Row(children: [
-                if (styleMark(context, icon: conv.icon, color: conv.color) case final m?) ...[m, const SizedBox(width: 10)],
+                if (conv.private) ...[Icon(Icons.lock_outline, size: 16, color: AppColors.of(context).violet), const SizedBox(width: 8)]
+                else if (styleMark(context, icon: conv.icon, color: conv.color) case final m?) ...[m, const SizedBox(width: 10)],
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(tr(conv.title),
+                    Text(AppScope.of(context).isLocked(conv) ? tr('Privater Chat') : tr(conv.title),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -530,7 +533,13 @@ class _ChatRowState extends State<_ChatRow> {
       context: context,
       builder: (ctx) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          ListTile(title: Text(conv.title, maxLines: 1, overflow: TextOverflow.ellipsis)),
+          ListTile(title: Text(app.isLocked(conv) ? tr('Privater Chat') : conv.title, maxLines: 1, overflow: TextOverflow.ellipsis)),
+          ListTile(
+            leading: Icon(conv.private ? Icons.lock_open_outlined : Icons.lock_outline),
+            title: Text(conv.private ? tr('Privat-Modus aufheben') : tr('Privat machen')),
+            subtitle: conv.private ? null : Text(tr('Öffnen nur mit Fingerabdruck oder Gerätecode')),
+            onTap: () => Navigator.pop(ctx, 'private'),
+          ),
           ListTile(
             leading: Icon(conv.pinned ? Icons.push_pin_outlined : Icons.push_pin),
             title: Text(conv.pinned ? tr('Lösen') : tr('Anheften')),
@@ -555,6 +564,9 @@ class _ChatRowState extends State<_ChatRow> {
     switch (r) {
       case 'pin':
         await app.setPinned(conv, !conv.pinned);
+      case 'private':
+        final err = await app.setPrivate(conv, !conv.private);
+        if (err != null && context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
       case 'style':
         final r = await pickStyle(context, title: conv.title, icon: conv.icon, color: conv.color);
         if (r != null) await app.setChatStyle(conv, icon: r.$1, color: r.$2);

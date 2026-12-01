@@ -353,6 +353,7 @@ class Conversation {
     this.routing,
     this.hybridTarget,
     this.pinned = false,
+    this.private = false,
     this.folder,
     this.icon,
     this.color,
@@ -375,6 +376,7 @@ class Conversation {
   String? routing; // KI-Modus nur für diesen Chat (null = Einstellung)
   String? hybridTarget; // Hybrid: danach onprem | cloud (null = Einstellung)
   bool pinned; // oben angeheftet
+  bool private; // privat: Öffnen nur nach Fingerabdruck/Gerätecode
   String? folder; // Ordner/Projekt in der Seitenleiste
   String? icon; // Symbol in der Seitenleiste (Schlüssel aus chatIcons)
   String? color; // Farbmarke (Schlüssel aus tagColors)
@@ -393,6 +395,7 @@ class Conversation {
         if (routing != null) 'routing': routing,
         if (hybridTarget != null) 'hybridTarget': hybridTarget,
         if (pinned) 'pinned': true,
+        if (private) 'private': true,
         if (folder != null) 'folder': folder,
         if (icon != null) 'icon': icon,
         if (color != null) 'color': color,
@@ -412,6 +415,7 @@ class Conversation {
         routing: j['routing'] as String?,
         hybridTarget: j['hybridTarget'] as String?,
         pinned: j['pinned'] as bool? ?? false,
+        private: j['private'] as bool? ?? false,
         folder: j['folder'] as String?,
         icon: j['icon'] as String?,
         color: j['color'] as String?,

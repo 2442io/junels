@@ -110,6 +110,9 @@ class _ChatViewState extends State<ChatView> {
     if (app.runningHere) _scrollToBottom();
     if (isFeed && app.feedUnread > 0) WidgetsBinding.instance.addPostFrameCallback((_) => app.markFeedSeen());
 
+    // Privater Chat: erst nach Fingerabdruck / Gerätecode
+    if (app.isLocked(app.current)) return _LockedChat(key: ValueKey(app.current!.id), conv: app.current!);
+
     // Sammlung „Ergebnisse“: Karten statt Chat-Verlauf, keine Eingabe (Nachfragen je Karte)
     if (isFeed) {
       return Column(children: [
@@ -2371,6 +2374,75 @@ class _FollowUps extends StatelessWidget {
             onPressed: () => AppScope.read(context).pendingInput.value = f,
           ),
       ]),
+    );
+  }
+}
+
+// ---------------------------------------------------------------- Privater Chat (gesperrt)
+
+class _LockedChat extends StatefulWidget {
+  const _LockedChat({super.key, required this.conv});
+  final Conversation conv;
+
+  @override
+  State<_LockedChat> createState() => _LockedChatState();
+}
+
+class _LockedChatState extends State<_LockedChat> {
+  String? _error;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // beim Öffnen gleich nach Fingerabdruck / Code fragen
+    WidgetsBinding.instance.addPostFrameCallback((_) => _unlock());
+  }
+
+  Future<void> _unlock() async {
+    if (_busy || !mounted) return;
+    setState(() => _busy = true);
+    final err = await AppScope.read(context).unlockChat(widget.conv);
+    if (mounted) setState(() {
+      _busy = false;
+      _error = err;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final t = Theme.of(context).textTheme;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Container(
+              width: 72,
+              height: 72,
+              decoration: BoxDecoration(color: c.violetSoft, shape: BoxShape.circle),
+              child: Icon(Icons.lock_outline, size: 34, color: c.violet),
+            ),
+            const SizedBox(height: 16),
+            Text(tr('Privater Chat'), style: t.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 6),
+            Text(tr('Zum Öffnen und Weiterschreiben mit Fingerabdruck oder Gerätecode bestätigen.'),
+                textAlign: TextAlign.center, style: t.bodyMedium?.copyWith(color: c.muted)),
+            if (_error != null) ...[
+              const SizedBox(height: 10),
+              Text(_error!, textAlign: TextAlign.center, style: t.bodySmall?.copyWith(color: c.red)),
+            ],
+            const SizedBox(height: 18),
+            FilledButton.icon(
+              onPressed: _busy ? null : _unlock,
+              icon: const Icon(Icons.fingerprint),
+              label: Text(tr('Entsperren')),
+            ),
+          ]),
+        ),
+      ),
     );
   }
 }

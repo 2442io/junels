@@ -476,6 +476,25 @@ Jede gesendete Nachricht steht danach unter **Aktivitäten**.''',
 Auswahl und Optionen unter Einstellungen → Sprache.''',
   ),
   HelpArticle(
+    id: 'private-chats',
+    category: 'Chat',
+    icon: Icons.lock_outline,
+    title: 'Private Chats',
+    summary: 'Chats, die sich nur mit Fingerabdruck oder Gerätecode öffnen lassen.',
+    keywords: 'privat sperre fingerabdruck touch id passwort schützen geheim',
+    body: '''Im Chat-Menü (··· neben dem Chat) „Privat machen“ wählen und bestätigen.
+
+**So schützt Junels private Chats**
+- Öffnen und Weiterschreiben erst nach Fingerabdruck, Gesicht oder Gerätecode (Mac: Touch ID oder Passwort).
+- Wechselst du in einen anderen Chat oder ist die App länger als 30 Sekunden im Hintergrund, ist der Chat wieder gesperrt.
+- In der Seitenleiste steht nur „Privater Chat“ mit Schloss.
+- Daraus kommt nichts ins Gedächtnis, und der Agent durchsucht private Chats nie.
+
+**Gut zu wissen**
+- Ohne eingerichtete Gerätesperre (PIN, Muster, Passwort) lassen sich Chats nicht privat machen.
+- Der Schutz gilt in der App. Auf der Festplatte liegen die Chats wie alle anderen im geschützten App-Ordner.''',
+  ),
+  HelpArticle(
     id: 'call-assistant',
     category: 'Sprache',
     icon: Icons.phone_forwarded_outlined,

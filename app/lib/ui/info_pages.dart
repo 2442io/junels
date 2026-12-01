@@ -14,6 +14,11 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.97.0', [
+    'Private Chats: im Chat-Menü „Privat machen“. Öffnen und Weiterschreiben nur nach Fingerabdruck, Gesicht oder Gerätecode (Mac: Touch ID oder Passwort)',
+    'Gesperrt wieder beim Wechsel in einen anderen Chat und nach 30 Sekunden im Hintergrund. In der Seitenleiste steht nur „Privater Chat“ mit Schloss',
+    'Aus privaten Chats kommt nichts ins Gedächtnis, der Agent durchsucht sie nie, und die Chat-Suche findet sie nur über den Titel, wenn sie entsperrt sind',
+  ]),
   ('1.96.0', [
     'Statuszeile beim Warten: was Junels gerade tut (versteht, sucht im Web, liest, schreibt …), seit wie vielen Sekunden – und „Abbrechen“ direkt daneben. Ab 10 Sekunden wird sie gelb',
     'Internet- und Cloud-Freigabe als Karte im Chat statt als Fenster darüber: „Einmal erlauben“, „Für diesen Chat“ oder „Nein“. Ist der Chat gerade nicht zu sehen, kommt wie bisher das Fenster',

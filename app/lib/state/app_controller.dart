@@ -25,6 +25,7 @@ import 'app_control.dart';
 import 'loose_ends.dart';
 import 'conversation_mode.dart';
 import 'browser_service.dart';
+import 'device_auth.dart';
 import 'device_bridge.dart';
 import 'guide.dart';
 import 'notifications.dart';
@@ -449,6 +450,10 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         ...builtinTools(),
         ...networkTools(),
         RememberTool((f, category) async {
+          // Private Chats: nichts ins Gedächtnis
+          if (conversations.where((c) => c.id == runningConvId).firstOrNull?.private ?? current?.private ?? false) {
+            return 'Nicht gespeichert: Das ist ein privater Chat – daraus kommt nichts ins Gedächtnis.';
+          }
           // Sensible Themen nur, wenn ausdrücklich erlaubt
           if (!settings.memorySensitive && MemoryNote.sensitive.hasMatch(f)) {
             return 'Nicht gespeichert: sensibles Thema (Gesundheit, Finanzen, Religion, Politik …). '
@@ -1458,7 +1463,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
 
   List<String> _searchHistory(String query) => searchConversations(query, [
         for (final c in conversations)
-          if (c.id != current?.id)
+          if (c.id != current?.id && !c.private) // private Chats durchsucht der Agent nie
             (
               title: c.title,
               date: c.updated,
@@ -2373,6 +2378,53 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
 
   // ---------------------------------------------------------------- Anheften & Ordner
 
+  // ---------------------------------------------------------------- Private Chats
+
+  /// Private Chats, die in dieser Sitzung entsperrt wurden. Gesperrt wieder beim Wechsel in einen anderen Chat
+  /// und wenn die App in den Hintergrund geht.
+  final Set<String> _unlocked = {};
+
+  bool isLocked(Conversation? c) => c != null && c.private && !_unlocked.contains(c.id);
+
+  /// Fingerabdruck / Gerätecode abfragen. Liefert eine Fehlermeldung oder null bei Erfolg.
+  Future<String?> unlockChat(Conversation c) async {
+    if (!c.private || _unlocked.contains(c.id)) return null;
+    final r = await DeviceAuth.confirm(tr('Privaten Chat öffnen'));
+    if (r == DeviceAuthResult.ok) {
+      _unlocked.add(c.id);
+      notifyListeners();
+      return null;
+    }
+    return switch (r) {
+      DeviceAuthResult.noLock => tr('Auf diesem Gerät ist keine Gerätesperre eingerichtet. Ohne Sperre lässt sich der Chat nicht schützen.'),
+      DeviceAuthResult.unsupported => tr('Private Chats lassen sich auf diesem Gerät nicht öffnen (keine Bestätigung per Fingerabdruck oder Code möglich).'),
+      _ => null,
+    };
+  }
+
+  void lockPrivateChats() {
+    if (_unlocked.isEmpty) return;
+    _unlocked.clear();
+    notifyListeners();
+  }
+
+  /// Chat privat machen (Bestätigung per Fingerabdruck/Code) oder wieder öffentlich.
+  Future<String?> setPrivate(Conversation c, bool private) async {
+    final r = await DeviceAuth.confirm(private ? tr('Chat privat machen') : tr('Privat-Modus aufheben'));
+    if (r == DeviceAuthResult.noLock) {
+      return tr('Auf diesem Gerät ist keine Gerätesperre eingerichtet. Ohne Sperre lässt sich der Chat nicht schützen.');
+    }
+    if (r == DeviceAuthResult.unsupported) {
+      return tr('Private Chats lassen sich auf diesem Gerät nicht öffnen (keine Bestätigung per Fingerabdruck oder Code möglich).');
+    }
+    if (r != DeviceAuthResult.ok) return null;
+    c.private = private;
+    if (private) _unlocked.add(c.id);
+    await storage.saveConversation(c);
+    notifyListeners();
+    return null;
+  }
+
   Future<void> setPinned(Conversation c, bool pinned) async {
     c.pinned = pinned;
     await storage.saveConversation(c);
@@ -2503,6 +2555,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void selectConversation(Conversation c) {
+    // Wechsel in einen anderen Chat: private Chats wieder sperren
+    if (current?.id != c.id) _unlocked.removeWhere((id) => id != c.id);
     current = c;
     notifyListeners();
   }

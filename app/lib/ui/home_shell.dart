@@ -108,6 +108,32 @@ class _HomeShellState extends State<HomeShell> {
   bool _focus = false; // Fokus-Modus: nur der Chat
   bool _firstRunHandled = false;
 
+  // Private Chats sperren, sobald die App in den Hintergrund geht (Handy) bzw. ausgeblendet wird (Mac)
+  AppLifecycleListener? _life;
+
+  @override
+  void initState() {
+    super.initState();
+    // kurz weg (Foto, Datei wählen, Bestätigung) zählt nicht – erst nach 30 s im Hintergrund wieder sperren
+    DateTime? hiddenAt;
+    void back() {
+      final h = hiddenAt;
+      hiddenAt = null;
+      if (h != null && DateTime.now().difference(h).inSeconds >= 30) AppScope.read(context).lockPrivateChats();
+    }
+    _life = AppLifecycleListener(
+      onHide: () => hiddenAt ??= DateTime.now(),
+      onShow: back,
+      onResume: back,
+    );
+  }
+
+  @override
+  void dispose() {
+    _life?.dispose();
+    super.dispose();
+  }
+
   void _onReady(AppController app) {
     if (_firstRunHandled) return;
     _firstRunHandled = true;
@@ -418,7 +444,7 @@ class _TitleBar extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(tr(app.current?.title ?? 'Neuer Chat'),
+          Text(app.isLocked(app.current) ? tr('Privater Chat') : tr(app.current?.title ?? 'Neuer Chat'),
               style: t.titleMedium?.copyWith(fontSize: 16.5), overflow: TextOverflow.ellipsis),
           const SizedBox(height: 2),
           Row(children: [

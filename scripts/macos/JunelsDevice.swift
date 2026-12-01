@@ -407,6 +407,17 @@ enum JunelsDevice {
         JunelsAudio.stop()
         result(true)
       // ---- Mikrofon mit Apples Sprachverarbeitung (Echo-Unterdrückung wie bei FaceTime)
+      // ---- Privater Chat: Touch ID oder Mac-Passwort
+      case "authenticate":
+        let ctx = LAContext()
+        var err: NSError?
+        guard ctx.canEvaluatePolicy(.deviceOwnerAuthentication, error: &err) else {
+          result("nolock")
+          return
+        }
+        ctx.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: a["reason"] as? String ?? "Privaten Chat öffnen") { ok, _ in
+          DispatchQueue.main.async { result(ok ? "ok" : "cancel") }
+        }
       case "voiceStart":
         do {
           try JunelsVoiceIO.shared.start()

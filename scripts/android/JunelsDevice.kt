@@ -53,6 +53,7 @@ object JunelsDevice {
     const val REQ_PERMISSION = 7301
     const val REQ_PHOTO = 7302
     const val REQ_FOLDER = 7303
+    const val REQ_AUTH = 7304
 
     var pending: MethodChannel.Result? = null
     var pendingPermission: Pair<String, () -> Unit>? = null
@@ -95,6 +96,11 @@ object JunelsDevice {
                 val p = photoPath
                 photoPath = null
                 if (resultCode == Activity.RESULT_OK && p != null && File(p).length() > 0) r?.success(p) else r?.success(null)
+                return true
+            }
+            REQ_AUTH -> {
+                pending = null
+                r?.success(if (resultCode == Activity.RESULT_OK) "ok" else "cancel")
                 return true
             }
             REQ_FOLDER -> {
@@ -399,6 +405,18 @@ object JunelsDevice {
                     photoPath = f.absolutePath
                     @Suppress("DEPRECATION")
                     activity.startActivityForResult(intent, REQ_PHOTO)
+                }
+                // Privater Chat: Fingerabdruck / Gesicht / Gerätecode (Bildschirm der Gerätesperre)
+                "authenticate" -> {
+                    if (activity == null) return result.error("auth", "App nicht sichtbar", null)
+                    val km = ctx.getSystemService(Context.KEYGUARD_SERVICE) as android.app.KeyguardManager
+                    if (!km.isDeviceSecure) return result.success("nolock")
+                    @Suppress("DEPRECATION")
+                    val i = km.createConfirmDeviceCredentialIntent(call.argument<String>("title") ?: "Junels", call.argument<String>("reason") ?: "")
+                        ?: return result.success("nolock")
+                    pending = result
+                    @Suppress("DEPRECATION")
+                    activity.startActivityForResult(i, REQ_AUTH)
                 }
                 "pickFolder" -> {
                     if (activity == null) return result.error("folder", "App nicht sichtbar", null)
