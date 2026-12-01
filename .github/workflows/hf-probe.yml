@@ -1,0 +1,13 @@
+name: hf-probe
+on:
+  workflow_dispatch:
+    inputs:
+      repo:
+        required: true
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          curl -s "https://huggingface.co/api/models/${{ inputs.repo }}/tree/main?recursive=true" | python3 -c "import sys,json; [print(f['path'], f.get('size') or (f.get('lfs') or {}).get('size')) for f in json.load(sys.stdin) if f['type']=='file']"
+          curl -s "https://huggingface.co/${{ inputs.repo }}/raw/main/README.md" | head -150
