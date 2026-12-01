@@ -404,7 +404,8 @@ class ConversationMode {
     app.voice.output.add(msg);
     voiceLog('Frage nach Internet: $purpose');
     _consentReasked = false;
-    final r = await c.future.timeout(const Duration(seconds: 20), onTimeout: () {
+    // Zeit ab Ende der Frage: vorher kann noch der Rest der Antwort laufen
+    final r = await c.future.timeout(const Duration(seconds: 35), onTimeout: () {
       voiceLog('Keine Antwort auf die Internet-Frage – abgelehnt');
       return NetworkChoice.deny;
     });
@@ -434,11 +435,17 @@ class ConversationMode {
   }
 
   Future<void> _consentFromSpeech(Float32List pcm) async {
-    if (DateTime.now().isBefore(_consentSpokenUntil) || pcm.length < 16000 * 0.25) return;
+    // Kein Zeitfenster mehr: ein schnelles „Ja“ direkt nach der Frage ging sonst still verloren.
+    // Echo der eigenen Frage fangen die Text-Prüfungen unten ab.
+    if (pcm.length < 16000 * 0.2) return;
     try {
       final stt = await app.voice.stt(app.sttModelPath!);
       final padded = Float32List(pcm.length + 4000 + 3200)..setRange(4000, 4000 + pcm.length, pcm);
-      final text = (await stt.transcribe(padded, language: _language, threads: app.device.threads)).text.trim().toLowerCase();
+      final text = (await stt.transcribe(padded, language: _language, threads: app.device.threads))
+          .text
+          .trim()
+          .toLowerCase()
+          .replaceAll(RegExp('[áàâ]'), 'a'); // „já“ (falsch erkannte Sprache) ist auch ein Ja
       // eigenes Echo („Darf ich? Sag ja oder nein“) nicht als Antwort werten
       if (text.isEmpty ||
           text.contains('darf ich') ||

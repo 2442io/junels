@@ -4195,7 +4195,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     // Gespräch: einfache Fragen beantwortet das kleine Gesprächsmodell (schneller erster Satz),
     // komplexe gehen ans Hauptmodell (bzw. das große Modell der Automatik)
     final ve = voiceEngine;
-    if (voice && ve != null && !forceStrong) {
+    if (voice && ve != null && !forceStrong && (voiceResident == null || voiceModelHelps(voiceResident!))) {
       final a = assessTask(input, docChars: docChars, previousComplex: _complexConv[conv.id] ?? false);
       _complexConv[conv.id] = a.complex;
       if (!a.complex) {
@@ -4342,11 +4342,29 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     return null;
   }
 
-  /// Lohnt ein eigenes Gesprächsmodell? Nur wenn das Hauptmodell deutlich größer ist.
+  /// Gemessenes Tempo der Hauptmodelle (Tokens/s), je Modell.
+  final Map<String, double> _mainSpeed = {};
+
+  /// Lohnt ein eigenes Gesprächsmodell? Nur wenn das Hauptmodell deutlich größer ist –
+  /// und nicht am Computer, wenn das Hauptmodell ohnehin schnell genug zum Sprechen ist
+  /// (das kleine 2B-Modell wiederholt sich und versteht Rückfragen schlecht).
   bool voiceModelHelps(StoredModel vm) {
     final main = loadedModel;
     if (main == null || main.id == vm.id) return false;
+    if (!device.isMobile && (_mainSpeed[main.id] ?? settings.modelSpeeds[main.id] ?? 0) >= 6) return false;
     return main.sizeBytes > vm.sizeBytes * 1.4;
+  }
+
+  void _noteMainSpeed(double tps) {
+    final m = loadedModel;
+    if (m == null || tps <= 0 || tps > 1500) return;
+    final old = _mainSpeed[m.id];
+    final v = old == null ? tps : old * 0.7 + tps * 0.3;
+    _mainSpeed[m.id] = v;
+    if ((settings.modelSpeeds[m.id] ?? 0).round() != v.round()) {
+      settings.modelSpeeds[m.id] = v;
+      unawaited(storage.saveSettings(settings));
+    }
   }
 
   /// Zu schwaches Gerät für ein zweites Modell (Grund) – sonst null.
@@ -6039,6 +6057,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
             lastStats = stats;
             // Cloud ohne Streaming liefert unsinnige Raten (z. B. 175000 Tokens/s) → nicht anzeigen
             if (stats.generatedTokens > 2) lastTokensPerSecond = stats.tokensPerSecond > 1500 ? null : stats.tokensPerSecond;
+            if (stats.generatedTokens > 8 && identical(eng0, engine)) _noteMainSpeed(stats.tokensPerSecond);
             answer.tokensPerSecond = lastTokensPerSecond;
           case FinalAnswer(:final text, :final truncated, thought: final finalThought):
             answer

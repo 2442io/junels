@@ -1304,10 +1304,17 @@ void _ttsMain(SendPort out) {
             final samples = pk.synth(m['text'] as String, onChunk: partAt <= 0
                 ? null
                 : (c) {
-                    if (sent > 0) return;
+                    if (sent != 0) return;
                     buf.addAll(c);
-                    if (buf.length < partAt) return;
-                    final head = Float32List.fromList(buf);
+                    // erst teilen, wenn hinter der Wunschstelle genug Ton liegt, um eine Wortpause zu finden
+                    final look = rate * 7 ~/ 10;
+                    if (buf.length < partAt + look) return;
+                    final cut = _quietCut(buf, partAt, partAt + look, rate);
+                    if (cut < 0) {
+                      sent = -1; // keine Pause gefunden → nicht mitten im Wort trennen, ganzer Satz am Stück
+                      return;
+                    }
+                    final head = Float32List.fromList(buf.sublist(0, cut));
                     gain = _gainFor(head);
                     final p1 = _polishPart(head, rate, gain, start: true);
                     final ppath = path.replaceFirst('.wav', '_a.wav');
@@ -1315,6 +1322,7 @@ void _ttsMain(SendPort out) {
                     sent = head.length;
                     out.send({'id': id, 'part': ppath, 'seconds': p1.length / rate, 'rate': rate});
                   });
+            if (sent < 0) sent = 0;
             if (sent > 0 && samples.length <= sent + rate ~/ 50) {
               out.send({'id': id, 'ok': true, 'path': null, 'partOnly': true});
               return;
@@ -1373,6 +1381,25 @@ double _gainFor(Float32List s) {
 
 /// Teilstück eines Satzes: gleiche Lautstärke wie der Rest, nur außen kürzen/einblenden
 /// (an der Schnittstelle nichts abschneiden, sonst fehlt ein Stück Wort).
+/// Stelle zum Teilen eines Satzes: Mitte der ersten ruhigen Lücke (≥ 60 ms leise) zwischen [from] und [to].
+/// −1 = keine Wortpause gefunden (dann nicht teilen – sonst fehlt am Übergang eine Silbe).
+int _quietCut(List<double> s, int from, int to, int rate) {
+  var peak = 0.0;
+  for (var i = 0; i < math.min(s.length, to); i++) {
+    final a = s[i].abs();
+    if (a > peak) peak = a;
+  }
+  if (peak < 1e-4) return -1;
+  final thr = peak * 0.04;
+  final win = rate * 6 ~/ 100; // 60 ms
+  var run = 0;
+  for (var i = from; i < math.min(s.length, to); i++) {
+    run = s[i].abs() < thr ? run + 1 : 0;
+    if (run >= win) return i - win ~/ 2;
+  }
+  return -1;
+}
+
 Float32List _polishPart(Float32List s, int rate, double gain, {required bool start}) {
   if (s.isEmpty) return s;
   var a = 0, b = s.length - 1;

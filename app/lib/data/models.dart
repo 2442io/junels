@@ -493,6 +493,7 @@ class AppSettings {
     this.systemCheckSeen = false,
     Map<String, String>? installed,
     Map<String, String>? systemPrompts,
+    Map<String, double>? modelSpeeds,
     this.browserRejectCookies = true,
     this.browserShowActions = true,
     List<String>? researchSites,
@@ -501,6 +502,7 @@ class AppSettings {
         callTemplates = callTemplates ?? [],
         researchSites = researchSites ?? [],
         systemPrompts = systemPrompts ?? {},
+        modelSpeeds = modelSpeeds ?? {},
         setups = setups ?? {},
         allowedApps = allowedApps ?? [],
         enabledTools = enabledTools ??
@@ -562,7 +564,7 @@ class AppSettings {
     'contextSize', 'contextAuto', 'lastModelId', 'autoLoadLastModel', 'enabledTools', 'darkMode', 'uiStyle', 'appLanguage', 'guard', 'sttModelId',
     'ttsVoiceId', 'systemVoice', 'sttLanguage', 'autoSpeak', 'sendAfterVoice', 'voiceManualEnd', 'voiceWakeWord',
     'voiceBargeIn', 'routing', 'autoModel', 'hybridFirst', 'hybridTarget', 'voicePauseMs', 'voiceSmartTurn', 'voiceBackchannel', 'voiceModel', 'voiceModelId', 'pocketOffered', 'pocketVoice', 'voiceNearField',
-    'voiceSmartVad', 'activeProfileId', 'allowedApps',
+    'voiceSmartVad', 'activeProfileId', 'allowedApps', 'modelSpeeds',
   ];
 
   /// Momentaufnahme der gerätebezogenen Einstellungen.
@@ -641,6 +643,8 @@ class AppSettings {
 
   /// Eigener Systemprompt je Profil (Profil-ID → Text); fehlt der Eintrag, gilt der Standard.
   final Map<String, String> systemPrompts;
+  /// Gemessenes Tempo je Modell (Tokens/s) – entscheidet, ob im Gespräch ein kleineres Modell nötig ist.
+  final Map<String, double> modelSpeeds;
 
   /// Browser: Cookie-Banner automatisch ablehnen.
   bool browserRejectCookies;
@@ -723,6 +727,7 @@ class AppSettings {
         'systemCheckSeen': systemCheckSeen,
         'installed': installed,
         'systemPrompts': systemPrompts,
+        'modelSpeeds': modelSpeeds,
         'browserRejectCookies': browserRejectCookies,
         'browserShowActions': browserShowActions,
         'researchSites': researchSites,
@@ -804,6 +809,7 @@ class AppSettings {
         systemCheckSeen: j['systemCheckSeen'] as bool? ?? false,
         installed: (j['installed'] as Map?)?.cast<String, String>(),
         systemPrompts: (j['systemPrompts'] as Map?)?.cast<String, String>(),
+        modelSpeeds: {for (final e in ((j['modelSpeeds'] as Map?) ?? {}).entries) '${e.key}': (e.value as num).toDouble()},
         browserRejectCookies: j['browserRejectCookies'] as bool? ?? true,
         browserShowActions: j['browserShowActions'] as bool? ?? true,
         researchSites: (j['researchSites'] as List?)?.cast<String>(),

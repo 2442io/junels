@@ -14,6 +14,11 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.98.1', [
+    'Gespräch am Mac: Ist das Hauptmodell schnell genug (z. B. Gemma 26B oder Muse Glimmer), antwortet es selbst statt des kleinen 2B-Modells – keine wiederholten Sätze und Verwechslungen mehr',
+    'Stimme: Sätze werden nur noch in einer Wortpause geteilt – vorher konnte am Übergang eine Silbe oder ein Wort fehlen',
+    'Internet-Freigabe per Stimme: ein schnelles „Ja“ direkt nach der Frage geht nicht mehr verloren, mehr Zeit zum Antworten',
+  ]),
   ('1.98.0', [
     'Neues Modell für Macs ab 32 GB: Muse Glimmer 30B von Meta (Apache 2.0) – stark bei Werkzeugen und mehrstufigen Aufgaben, versteht Bilder',
     'Langsamer als Gemma 26B, deshalb nur auf Wunsch unter Modelle; Gemma bleibt die Empfehlung',
