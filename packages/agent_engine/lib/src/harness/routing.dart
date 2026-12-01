@@ -99,6 +99,9 @@ class ToolRouter {
     // Nur bei App-/Musik-Wunsch – nicht bei jedem „such“ (Flugsuche!) oder „Beispiel“
     'control_app': RegExp(r'spotify|\bapp\b|öffne|starte|\bspiel(e|en)?\b|abspielen|\bplay\b|pause|nächste[rns]? (lied|titel|song)|lauter|leiser|'
         r'musik|playlist|podcast|youtube|\bhör\w* (mir|mal|musik|was)|jazz|\bsong|\blied\b|album|künstler|\bband\b'),
+    // Mac bedienen (nur wenn Apps dafür freigegeben sind – sonst gibt es das Werkzeug gar nicht)
+    'computer': RegExp(r'klick|tipp\w* (in|ein)|fenster|ausfüll|bedien|menü|knopf|schaltfläche|bildschirm|\bapp\b|öffne|starte|'
+        r'programm|\bmac\b|notiz|finder|einstellung|markier|kopier|einfüg|speicher\w* (die|das|den|unter)|schreib\w* (in|ins)'),
     'mail_inbox': RegExp(r'\bmails?\b|e-?mails?|posteingang|inbox|unbeantwortet|ungelesen|nachrichten von|hat .* geschrieben|liegengeblieben|unerledigt'),
     'find_loose_ends': RegExp(r'liegengeblieben|liegen geblieben|unerledigt|was (ist|hab ich|habe ich) (noch )?(offen|vergessen)|offene (punkte|aufgaben|sachen|dinge|themen)|nachfassen|was steht (noch )?aus'),
     'edit_file': RegExp(r'folie\s*\d|abschnitt|kapitel|zelle|spalte|\bblatt\b|zeilen? (an|hinzu|ein)|\d+ statt \d+|überarbeit|änder|ersetz|lösch|einfüg|füg .* (ein|hinzu)|korrigier|tausch|umschreib|kürz|ergänz'),

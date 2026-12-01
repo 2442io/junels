@@ -1,5 +1,7 @@
 // Freigabeliste: Welche Apps darf Junels öffnen und steuern?
 
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import '../state/app_control.dart';
@@ -74,6 +76,34 @@ class _AppsPageState extends State<AppsPage> {
     // Musik-/Video-Apps: Suchen gleich erlauben; Bank/Shop nie
     a.links = !a.sensitive && searchLinkFor(a.id, 'x', android: true) != null;
     await app.saveAllowedApps([...app.allowedApps, a]);
+  }
+
+  /// Junels Helfer starten und die Mac-Freigaben anfragen.
+  Future<void> _setupComputer() async {
+    final app = AppScope.read(context);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final p = await app.computerHelper.permissions(ask: true, screen: true);
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          icon: const Icon(Icons.mouse_outlined),
+          title: const Text('Bildschirm bedienen einrichten'),
+          content: Text(
+            'Das übernimmt der „Junels Helfer“ – ein kleines Programm in Junels. Er braucht in '
+            'Systemeinstellungen → Datenschutz & Sicherheit zwei Freigaben:\n\n'
+            '${p.accessibility ? '✓' : '○'} Bedienungshilfen (klicken und tippen)\n'
+            '${p.screen ? '✓' : '○'} Bildschirmaufnahme (nur für Bildschirmfotos)\n\n'
+            'Beides kannst du dort jederzeit wieder entziehen. Während Junels steuert, siehst du oben einen Hinweis; '
+            'Esc bricht sofort ab.',
+          ),
+          actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
+        ),
+      );
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('Junels Helfer: $e')));
+    }
   }
 
   @override
@@ -158,6 +188,23 @@ class _AppsPageState extends State<AppsPage> {
                                   save();
                                 },
                         ),
+                        if (Platform.isMacOS)
+                          SwitchListTile(
+                            dense: true,
+                            contentPadding: EdgeInsets.zero,
+                            title: const Text('Bildschirm bedienen (Beta)'),
+                            subtitle: Text(a.sensitive
+                                ? 'Bei Bank/Shop/Zahlung gesperrt'
+                                : 'Junels liest das Fenster, klickt und tippt – nie Passwörter, Senden/Kaufen/Löschen nur nach Rückfrage'),
+                            value: a.computer && !a.sensitive,
+                            onChanged: a.sensitive
+                                ? null
+                                : (v) async {
+                                    a.computer = v;
+                                    await save();
+                                    if (v && context.mounted) await _setupComputer();
+                                  },
+                          ),
                         SwitchListTile(
                           dense: true,
                           contentPadding: EdgeInsets.zero,

@@ -418,6 +418,26 @@ enum JunelsDevice {
         ctx.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: a["reason"] as? String ?? "Privaten Chat öffnen") { ok, _ in
           DispatchQueue.main.async { result(ok ? "ok" : "cancel") }
         }
+      // ---- Computer bedienen: Junels Helfer (ohne Sandbox) starten bzw. beenden
+      case "helperStart", "helperQuit":
+        let helper = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/Junels Helfer.app")
+        guard FileManager.default.fileExists(atPath: helper.path) else { result(FlutterError(code: "helper", message: "Junels Helfer fehlt in dieser Version", details: nil)); return }
+        var c = URLComponents()
+        c.scheme = "junels-helfer"
+        c.host = call.method == "helperQuit" ? "quit" : "start"
+        c.queryItems = [
+          URLQueryItem(name: "port", value: "\(a["port"] as? Int ?? 0)"),
+          URLQueryItem(name: "token", value: a["token"] as? String ?? ""),
+          URLQueryItem(name: "parent", value: "\(ProcessInfo.processInfo.processIdentifier)"),
+        ]
+        let cfg = NSWorkspace.OpenConfiguration()
+        cfg.activates = false
+        cfg.addsToRecentItems = false
+        NSWorkspace.shared.open([c.url!], withApplicationAt: helper, configuration: cfg) { _, err in
+          DispatchQueue.main.async {
+            if let e = err { result(FlutterError(code: "helper", message: e.localizedDescription, details: nil)) } else { result(true) }
+          }
+        }
       case "voiceStart":
         do {
           try JunelsVoiceIO.shared.start()

@@ -26,6 +26,7 @@ import 'loose_ends.dart';
 import 'conversation_mode.dart';
 import 'browser_service.dart';
 import 'device_auth.dart';
+import 'computer_use.dart';
 import 'device_bridge.dart';
 import 'guide.dart';
 import 'notifications.dart';
@@ -483,6 +484,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         LooseEndsTool(this),
         MailInboxTool(imapAccount),
         appControlTool,
+        computerTool,
         guideTool,
         SkillCreateTool(
           available: () => [for (final t in activeTools) if (t.name != 'skill_erstellen' && t.name != 'skill') (t.name, t.title)],
@@ -680,7 +682,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       ? [
           ...tools
               // recall_memory gehört zum Gedächtnis: an, wenn „remember“ an ist
-              .where((t) => settings.enabledTools.contains(t.name == 'recall_memory' ? 'remember' : t.name))
+              .where((t) => t.name == 'computer' || settings.enabledTools.contains(t.name == 'recall_memory' ? 'remember' : t.name))
               .where((t) => t.name != 'knowledge_search' || !knowledge.isEmpty)
               .where(_toolAvailableHere),
           ...mcpTools,
@@ -693,6 +695,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   bool _toolAvailableHere(AgentTool t) {
     if (_phoneTools.contains(t.name)) return DeviceBridge.supported;
     if (_macFileTools.contains(t.name)) return Platform.isMacOS && settings.grantedFolders.isNotEmpty;
+    if (t.name == 'computer') return Platform.isMacOS && allowedApps.any((a) => a.computer && !a.sensitive);
     return true;
   }
 
@@ -2179,6 +2182,20 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     return 'Als Vorlage „Leitfaden: $name“ gespeichert';
   }
 
+  final computerHelper = ComputerHelper();
+  late final ComputerTool computerTool = ComputerTool(
+    helper: computerHelper,
+    allowed: () => allowedApps,
+    confirm: (text) async =>
+        await askInChat('computer', text, () async => NetworkChoice.deny) != NetworkChoice.deny,
+    unattended: () {
+      final c = conversations.where((c) => c.id == runningConvId).firstOrNull;
+      return headless || (c != null && isRoutineChat(c));
+    },
+    describeImage: (path, q) => _visionQuery([path], q),
+    tempDir: getTemporaryDirectory,
+  );
+
   late final AppControlTool appControlTool = AppControlTool(
     allowed: () => allowedApps,
     launch: deviceBridge.launchApp,
@@ -3037,7 +3054,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     final gLevel = guardLevelFor(conv ?? current);
     final gs = gLevel == 'off' ? null : GuardSession(level: gLevel, config: guard, interactive: interactive && !headless);
     if (gs != null) system = '$system${Guard.systemText(guard, gLevel)}';
-    final browsing = (tools ?? activeTools).any((t) => t.name == 'browser');
+    final browsing = (tools ?? activeTools).any((t) => t.name == 'browser' || t.name == 'computer');
     // Skill nennt genau eine Seite („auf amazon.de suchen“): Websuche auf diese Seite beschränken
     var sites = skillSites(system);
     Future<String?> guardFn(String tool, Map<String, dynamic> args) async {
@@ -3057,7 +3074,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       systemPrompt: system,
       tools: tools ?? activeTools,
       // Im Browser braucht der Agent mehrere Klicks
-      maxSteps: browsing ? math.max(profile.maxSteps, 12) : profile.maxSteps,
+      maxSteps: browsing ? math.max(profile.maxSteps, (tools ?? activeTools).any((t) => t.name == 'computer') ? 20 : 12) : profile.maxSteps,
       // Platz für ganze Dokumente in einem Tool-Aufruf
       maxTokensPerStep: (eng.contextSize ~/ 3).clamp(256, 4096),
       observationLimit: device.deviceClass == DeviceClass.s ? (browsing ? 1800 : 1000) : (browsing ? 3000 : 2000),

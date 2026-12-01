@@ -12,9 +12,47 @@ flutter build macos --release
 APP="$(find build/macos/Build/Products/Release -maxdepth 1 -name '*.app' | head -1)"
 [ -n "$APP" ] || { echo "App nicht gefunden"; exit 1; }
 
+# ---- Junels Helfer (Computer bedienen): eigenes kleines Programm OHNE Sandbox, liegt in der App
+HELP="$APP/Contents/Helpers/Junels Helfer.app"
+rm -rf "$HELP"
+mkdir -p "$HELP/Contents/MacOS"
+HTMP="$(mktemp -d)"
+SDK="$(xcrun --sdk macosx --show-sdk-path)"
+for arch in arm64 x86_64; do
+  xcrun swiftc -O -sdk "$SDK" -target "$arch-apple-macos12.0" \
+    -o "$HTMP/helper-$arch" "$ROOT/scripts/macos/helper/JunelsHelper.swift"
+done
+lipo -create "$HTMP/helper-arm64" "$HTMP/helper-x86_64" -output "$HELP/Contents/MacOS/JunelsHelfer"
+rm -rf "$HTMP"
+cat > "$HELP/Contents/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>CFBundleIdentifier</key><string>io.t24.offlineAgent.helper</string>
+  <key>CFBundleName</key><string>Junels Helfer</string>
+  <key>CFBundleDisplayName</key><string>Junels Helfer</string>
+  <key>CFBundleExecutable</key><string>JunelsHelfer</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>$VER</string>
+  <key>CFBundleVersion</key><string>$VER</string>
+  <key>LSMinimumSystemVersion</key><string>12.0</string>
+  <key>LSUIElement</key><true/>
+  <key>CFBundleURLTypes</key><array><dict>
+    <key>CFBundleURLName</key><string>Junels Helfer</string>
+    <key>CFBundleURLSchemes</key><array><string>junels-helfer</string></array>
+  </dict></array>
+</dict></plist>
+PLIST
+echo "==> Junels Helfer gebaut"
+
 if [ -n "${DEVELOPER_ID:-}" ]; then
   echo "==> Signiere mit $DEVELOPER_ID"
-  codesign --force --deep --options runtime --timestamp \
+  # Helfer zuerst und ohne Sandbox – nicht mit --deep (das gäbe ihm die Sandbox der App)
+  codesign --force --options runtime --timestamp -s "$DEVELOPER_ID" "$HELP"
+  find "$APP/Contents/Frameworks" -maxdepth 1 \( -name "*.framework" -o -name "*.dylib" \) | while read -r f; do
+    codesign --force --options runtime --timestamp -s "$DEVELOPER_ID" "$f"
+  done
+  codesign --force --options runtime --timestamp \
     --entitlements macos/Runner/Release.entitlements -s "$DEVELOPER_ID" "$APP"
 fi
 
@@ -25,6 +63,7 @@ if [ -z "${DEVELOPER_ID:-}" ] && [ -n "${MAC_SIGN_IDENTITY:-}" ]; then
   find "$APP/Contents/Frameworks" -maxdepth 1 \( -name "*.framework" -o -name "*.dylib" \) | while read -r f; do
     codesign --force --sign "$MAC_SIGN_IDENTITY" "$f"
   done
+  codesign --force --sign "$MAC_SIGN_IDENTITY" "$HELP"
   codesign --force --sign "$MAC_SIGN_IDENTITY" --entitlements macos/Runner/Release.entitlements "$APP"
   codesign --verify --verbose "$APP" || echo "Warnung: Signaturprüfung meldet Probleme"
   codesign -d -r- "$APP" 2>&1 | tail -1

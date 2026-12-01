@@ -14,6 +14,11 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.99.0', [
+    'Neu (Beta, Mac): Junels bedient freigegebene Apps – Fenster lesen, klicken, tippen, Tasten, Bildschirmfoto. Einschalten unter Apps steuern → „Bildschirm bedienen“',
+    'Dafür gibt es den „Junels Helfer“: kleines Programm ohne Sandbox, nur von Junels nutzbar; Junels selbst bleibt in der Sandbox',
+    'Schutz: nie Passwörter oder Kontonummern, Senden/Kaufen/Löschen nur nach Rückfrage, Esc bricht sofort ab, Hinweis „Junels steuert den Mac“',
+  ]),
   ('1.98.4', [
     'Skills, die eine bestimmte Seite nennen (z. B. „auf amazon.de suchen“): die Websuche bleibt auf dieser Seite',
     'Skill-Anleitung lädt auch, wenn das Modell sie als „Datei“ ohne Pfad anfordert',

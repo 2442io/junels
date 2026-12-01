@@ -7,23 +7,25 @@ import 'package:agent_engine/agent_engine.dart';
 
 /// Eine freigegebene App.
 class AllowedApp {
-  AllowedApp({required this.name, required this.id, this.links = false, this.confirm = false, this.inAutomation = false});
+  AllowedApp({required this.name, required this.id, this.links = false, this.confirm = false, this.inAutomation = false, this.computer = false});
   String name;
   final String id; // Android: Paketname, Mac: Bundle-ID
   bool links; // Suchen/Links in der App öffnen
   bool confirm; // vor jeder Aktion fragen
   bool inAutomation; // auch in Prozessen/geplanten Aufgaben (ohne dich)
+  bool computer; // Mac: Fenster lesen, klicken und tippen (Computer bedienen)
 
   /// Banking, Bezahlen, Shopping, Lieferdienste: nur öffnen, nie Links.
   bool get sensitive => sensitiveApp('$name $id');
 
-  Map<String, Object> toJson() => {'name': name, 'id': id, 'links': links, 'confirm': confirm, 'auto': inAutomation};
+  Map<String, Object> toJson() => {'name': name, 'id': id, 'links': links, 'confirm': confirm, 'auto': inAutomation, if (computer) 'computer': true};
   factory AllowedApp.fromJson(Map<String, dynamic> j) => AllowedApp(
         name: j['name'] as String? ?? '',
         id: j['id'] as String? ?? '',
         links: j['links'] as bool? ?? false,
         confirm: j['confirm'] as bool? ?? false,
         inAutomation: j['auto'] as bool? ?? false,
+        computer: j['computer'] as bool? ?? false,
       );
 }
 

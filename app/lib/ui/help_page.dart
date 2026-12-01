@@ -476,6 +476,31 @@ Jede gesendete Nachricht steht danach unter **Aktivitäten**.''',
 Auswahl und Optionen unter Einstellungen → Sprache.''',
   ),
   HelpArticle(
+    id: 'computer-use',
+    category: 'Verbindungen',
+    icon: Icons.mouse_outlined,
+    title: 'Mac bedienen lassen (Beta)',
+    summary: 'Junels liest Fenster freigegebener Apps, klickt und tippt – wie ein Assistent am Mac.',
+    keywords: 'computer use bedienen klicken tippen fenster helfer bedienungshilfen bildschirmaufnahme automatisieren',
+    body: '''**Einschalten**
+Einstellungen → Erweiterungen → Apps steuern → App freigeben → „Bildschirm bedienen (Beta)“.
+Beim ersten Mal fragt macOS nach zwei Freigaben für den „Junels Helfer“: Bedienungshilfen (klicken und tippen) und Bildschirmaufnahme (nur für Bildschirmfotos).
+
+**So arbeitet Junels**
+- Es liest das Fenster als Liste von Knöpfen und Feldern mit Nummern und wählt dann gezielt „klick 12“ oder „tipp in 7“. Das ist schneller und genauer als Bildschirmfotos.
+- Nur wenn eine App keine solche Liste liefert, macht es ein Bildschirmfoto und lässt es vom Bildmodell beschreiben.
+- Oben am Bildschirm steht „Junels steuert den Mac“. **Esc bricht sofort ab.**
+
+**Schutz**
+- Nur Apps mit „Bildschirm bedienen“ – Bank-, Bezahl- und Shopping-Apps nie.
+- Passwörter, PINs, TANs, Karten- und Kontonummern tippt Junels nie.
+- Vor Senden, Kaufen, Löschen, Bestätigen und der Eingabetaste fragt Junels nach.
+- Nicht in Prozessen oder geplanten Aufgaben – nur, wenn du selbst dabei bist.
+
+**Warum ein eigener Helfer?**
+Junels selbst bleibt in Apples Sandbox. Klicken und Tippen übernimmt ein kleines Programm ohne Sandbox, das nur Junels benutzen darf und das sich beendet, sobald Junels endet. Die Freigaben kannst du in den Systemeinstellungen jederzeit entziehen.''',
+  ),
+  HelpArticle(
     id: 'private-chats',
     category: 'Chat',
     icon: Icons.lock_outline,
