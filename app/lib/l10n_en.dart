@@ -1149,4 +1149,6 @@ const enStrings = <String, String>{
   'Vergisst du ihn, lassen sich private Chats nicht mehr öffnen.': 'If you forget it, private chats can no longer be opened.',
   'Code wiederholen': 'Repeat code',
   'Festlegen': 'Set',
+  'Mac bedienen (Beta)': 'Control the Mac (beta)',
+  'Junels Helfer starten, Freigaben erteilen – dann klickt und tippt Junels in freigegebenen Apps': 'Start the Junels Helper and grant permissions – then Junels clicks and types in allowed apps',
 };

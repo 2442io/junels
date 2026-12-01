@@ -372,6 +372,13 @@ class SettingsBody extends StatelessWidget {
                 : '${app.connections.items.length} Zugänge',
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ConnectionsPage())),
           ),
+          if (Platform.isMacOS)
+            _NavTile(
+              icon: Icons.mouse_outlined,
+              title: tr('Mac bedienen (Beta)'),
+              subtitle: tr('Junels Helfer starten, Freigaben erteilen – dann klickt und tippt Junels in freigegebenen Apps'),
+              onTap: () => openAppsPage(context),
+            ),
           _NavTile(
             icon: Icons.apps,
             title: tr('Apps steuern'),

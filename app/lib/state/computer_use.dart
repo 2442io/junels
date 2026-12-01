@@ -22,6 +22,12 @@ class ComputerHelper {
 
   static bool get supported => Platform.isMacOS;
 
+  /// Läuft der Helfer gerade?
+  Future<bool> get running async => _started && await _ping();
+
+  /// Von Hand starten (Einstellungen) – startet sonst automatisch beim ersten Einsatz.
+  Future<void> start() => _ensure();
+
   Future<void> _ensure() async {
     if (_started && await _ping()) return;
     final r = Random.secure();

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../state/app_control.dart';
 import '../state/app_scope.dart';
+import '../state/native_files.dart';
 import 'theme.dart';
 import 'quick_nav.dart';
 
@@ -146,6 +147,7 @@ class _AppsPageState extends State<AppsPage> {
                     ),
                   ]),
                 ),
+                if (Platform.isMacOS) ...[const SizedBox(height: 10), const _HelperPanel()],
                 const SizedBox(height: 16),
                 if (list.isEmpty)
                   const Panel(child: EmptyHint(icon: Icons.apps, title: 'Noch keine App freigegeben', text: 'Tippe auf „App freigeben“, z. B. für Spotify.')),
@@ -235,6 +237,121 @@ class _AppsPageState extends State<AppsPage> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Mac: Junels Helfer (für „Bildschirm bedienen“) – Status, starten, Freigaben.
+class _HelperPanel extends StatefulWidget {
+  const _HelperPanel();
+  @override
+  State<_HelperPanel> createState() => _HelperPanelState();
+}
+
+class _HelperPanelState extends State<_HelperPanel> {
+  bool? _running;
+  bool _ax = false, _screen = false, _busy = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _refresh();
+  }
+
+  Future<void> _refresh() async {
+    final h = AppScope.read(context).computerHelper;
+    final r = await h.running;
+    var ax = false, sc = false;
+    if (r) {
+      try {
+        final p = await h.permissions();
+        ax = p.accessibility;
+        sc = p.screen;
+      } catch (_) {}
+    }
+    if (mounted) setState(() {
+      _running = r;
+      _ax = ax;
+      _screen = sc;
+    });
+  }
+
+  Future<void> _start() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final h = AppScope.read(context).computerHelper;
+      await h.start();
+      await h.permissions(ask: true, screen: true);
+    } catch (e) {
+      _error = '$e';
+    }
+    await _refresh();
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final t = Theme.of(context).textTheme;
+    Widget row(bool ok, String label) => Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Row(children: [
+            Icon(ok ? Icons.check_circle : Icons.radio_button_unchecked, size: 16, color: ok ? c.mint : c.muted),
+            const SizedBox(width: 8),
+            Expanded(child: Text(label, style: t.bodySmall)),
+          ]),
+        );
+    final running = _running ?? false;
+    return Panel(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Icon(Icons.mouse_outlined, color: c.violet),
+          const SizedBox(width: 10),
+          Expanded(child: Text('Mac bedienen (Beta) – Junels Helfer', style: t.titleSmall)),
+          if (_running != null)
+            StatusChip(running ? 'läuft' : 'aus', color: running ? c.mint : c.muted, soft: running ? c.mintSoft : c.raised, dense: true),
+        ]),
+        const SizedBox(height: 6),
+        Text(
+          'Damit Junels in freigegebenen Apps klicken und tippen kann, braucht es den Junels Helfer. Er startet von selbst, '
+          'sobald Junels eine App bedienen soll, und endet mit Junels. Beim ersten Mal hier starten und die zwei Freigaben erteilen.',
+          style: t.bodySmall,
+        ),
+        row(running, 'Helfer läuft'),
+        row(_ax, 'Bedienungshilfen (klicken und tippen)'),
+        row(_screen, 'Bildschirmaufnahme (nur für Bildschirmfotos)'),
+        if (_error != null) ...[
+          const SizedBox(height: 6),
+          Text(_error!, style: t.bodySmall?.copyWith(color: c.red)),
+        ],
+        const SizedBox(height: 10),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          FilledButton.icon(
+            onPressed: _busy ? null : _start,
+            icon: _busy
+                ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.play_arrow),
+            label: Text(running ? 'Freigaben prüfen' : 'Helfer starten'),
+          ),
+          OutlinedButton.icon(
+            onPressed: () => NativeFiles.openUrl('x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility'),
+            icon: const Icon(Icons.settings_outlined),
+            label: const Text('Bedienungshilfen öffnen'),
+          ),
+          OutlinedButton.icon(
+            onPressed: () => NativeFiles.openUrl('x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture'),
+            icon: const Icon(Icons.screenshot_monitor_outlined),
+            label: const Text('Bildschirmaufnahme öffnen'),
+          ),
+          TextButton(onPressed: _refresh, child: const Text('Aktualisieren')),
+        ]),
+        const SizedBox(height: 6),
+        Text('Danach bei einer App unten „Bildschirm bedienen (Beta)“ einschalten.', style: t.bodySmall?.copyWith(color: c.muted)),
+      ]),
     );
   }
 }

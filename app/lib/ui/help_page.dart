@@ -482,9 +482,13 @@ Auswahl und Optionen unter Einstellungen → Sprache.''',
     title: 'Mac bedienen lassen (Beta)',
     summary: 'Junels liest Fenster freigegebener Apps, klickt und tippt – wie ein Assistent am Mac.',
     keywords: 'computer use bedienen klicken tippen fenster helfer bedienungshilfen bildschirmaufnahme automatisieren',
-    body: '''**Einschalten**
-Einstellungen → Erweiterungen → Apps steuern → App freigeben → „Bildschirm bedienen (Beta)“.
-Beim ersten Mal fragt macOS nach zwei Freigaben für den „Junels Helfer“: Bedienungshilfen (klicken und tippen) und Bildschirmaufnahme (nur für Bildschirmfotos).
+    body: '''**Einschalten (einmalig)**
+1. Einstellungen → Erweiterungen → **Mac bedienen (Beta)**.
+2. Oben im Kasten „Junels Helfer“ auf **Helfer starten** tippen. macOS fragt nach zwei Freigaben für „Junels Helfer“: **Bedienungshilfen** (klicken und tippen) und **Bildschirmaufnahme** (nur für Bildschirmfotos). In den Systemeinstellungen beide einschalten – die Knöpfe daneben öffnen die richtige Stelle.
+3. **Aktualisieren** – alle drei Punkte sollten einen Haken haben.
+4. Darunter eine App freigeben (z. B. Notizen) und bei ihr **Bildschirm bedienen (Beta)** einschalten.
+
+Danach startet der Helfer von selbst, sobald Junels eine App bedienen soll – du musst ihn nicht jedes Mal starten. Er endet mit Junels.
 
 **So arbeitet Junels**
 - Es liest das Fenster als Liste von Knöpfen und Feldern mit Nummern und wählt dann gezielt „klick 12“ oder „tipp in 7“. Das ist schneller und genauer als Bildschirmfotos.

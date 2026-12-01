@@ -14,6 +14,10 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.99.1', [
+    'Mac bedienen: eigener Eintrag unter Erweiterungen mit Kasten „Junels Helfer“ – Status, Knopf „Helfer starten“, direkte Wege zu den Freigaben in den Systemeinstellungen',
+    'Hilfe „Mac bedienen lassen“ erklärt die Einrichtung Schritt für Schritt',
+  ]),
   ('1.99.0', [
     'Neu (Beta, Mac): Junels bedient freigegebene Apps – Fenster lesen, klicken, tippen, Tasten, Bildschirmfoto. Einschalten unter Apps steuern → „Bildschirm bedienen“',
     'Dafür gibt es den „Junels Helfer“: kleines Programm ohne Sandbox, nur von Junels nutzbar; Junels selbst bleibt in der Sandbox',
