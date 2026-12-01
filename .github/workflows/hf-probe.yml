@@ -4,10 +4,17 @@ on:
     inputs:
       repo:
         required: true
+      file:
+        required: false
 jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - run: |
           curl -s "https://huggingface.co/api/models/${{ inputs.repo }}/tree/main?recursive=true" | python3 -c "import sys,json; [print(f['path'], f.get('size') or (f.get('lfs') or {}).get('size')) for f in json.load(sys.stdin) if f['type']=='file']"
-          curl -s "https://huggingface.co/${{ inputs.repo }}/raw/main/README.md" | head -150
+          curl -s "https://huggingface.co/${{ inputs.repo }}/raw/main/README.md" | grep -n -i -A3 "template\|reasoning\|effort\|tool call\|<|" | head -120
+      - if: inputs.file != ''
+        run: |
+          curl -sL -r 0-41943039 -o head.gguf "https://huggingface.co/${{ inputs.repo }}/resolve/main/${{ inputs.file }}"
+          python3 scripts/gguf_kv.py head.gguf
