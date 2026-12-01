@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:agent_engine/agent_engine.dart' show McpServerConfig;
 
 import 'models.dart';
+import 'private_crypt.dart';
 
 class Storage {
   Storage._(this.root, this.documentsDir);
@@ -143,7 +144,7 @@ class Storage {
         final j = await _readJson(f);
         if (j is Map<String, dynamic>) {
           try {
-            list.add(Conversation.fromJson(j));
+            list.add(await _fromDisk(j));
           } catch (_) {}
         }
       }
@@ -152,8 +153,39 @@ class Storage {
     return list;
   }
 
-  Future<void> saveConversation(Conversation c) =>
-      _writeJson(File('${chatsDir.path}/${c.id}.json'), c.toJson());
+  Future<void> saveConversation(Conversation c) async =>
+      _writeJson(File('${chatsDir.path}/${c.id}.json'), await _toDisk(c));
+
+  /// Private Chats liegen verschlüsselt auf der Platte: außen nur, was die Seitenleiste
+  /// zum Sortieren braucht – Titel, Verlauf und Ergebnisse stehen im verschlüsselten Teil.
+  Future<Map<String, Object?>> _toDisk(Conversation c) async {
+    final j = c.toJson();
+    if (!c.private || !PrivateCrypt.available) return j;
+    final outer = <String, Object?>{
+      'id': c.id,
+      'title': 'Privater Chat',
+      'updated': j['updated'],
+      'private': true,
+      if (c.pinned) 'pinned': true,
+      if (c.folder != null) 'folder': c.folder,
+    };
+    final blob = c.sealedBlob;
+    if (blob != null && c.entries.isEmpty) return outer..['sealed'] = blob; // nicht lesbar → unverändert lassen
+    final sealed = await PrivateCrypt.seal(jsonEncode(j));
+    if (sealed == null) throw const FileSystemException('Schlüssel für private Chats nicht verfügbar – nicht gespeichert');
+    c.sealedBlob = null;
+    return outer..['sealed'] = sealed;
+  }
+
+  Future<Conversation> _fromDisk(Map<String, dynamic> j) async {
+    final sealed = j['sealed'];
+    if (sealed is! String) return Conversation.fromJson(j);
+    final plain = await PrivateCrypt.open(sealed);
+    if (plain != null) return Conversation.fromJson((jsonDecode(plain) as Map).cast<String, dynamic>())..private = true;
+    return Conversation.fromJson(j)
+      ..private = true
+      ..sealedBlob = sealed;
+  }
 
   Future<void> deleteConversation(String id) async {
     final f = File('${chatsDir.path}/$id.json');

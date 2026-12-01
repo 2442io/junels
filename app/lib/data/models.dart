@@ -382,6 +382,8 @@ class Conversation {
   String? color; // Farbmarke (Schlüssel aus tagColors)
   Map<String, dynamic>? guide; // Begleitung durch eine Webseite (Ziel, Plan, aktueller Schritt)
   String? view; // Ausgabeformat für diesen Chat (OutputView), null = automatisch
+  /// Privater Chat, der sich nicht entschlüsseln ließ: Originaldaten unverändert behalten, nie überschreiben.
+  String? sealedBlob;
 
   Map<String, Object?> toJson() => {
         'id': id,

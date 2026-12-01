@@ -14,6 +14,10 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.97.1', [
+    'Private Chats werden verschlüsselt gespeichert (Schlüssel im Schlüsselbund bzw. Android-Keystore) – auch die Titel',
+    'Ohne Bildschirmsperre am Gerät schützt ein eigener App-Code die privaten Chats, mit Wartezeit nach Fehlversuchen',
+  ]),
   ('1.97.0', [
     'Private Chats: im Chat-Menü „Privat machen“. Öffnen und Weiterschreiben nur nach Fingerabdruck, Gesicht oder Gerätecode (Mac: Touch ID oder Passwort)',
     'Gesperrt wieder beim Wechsel in einen anderen Chat und nach 30 Sekunden im Hintergrund. In der Seitenleiste steht nur „Privater Chat“ mit Schloss',

@@ -27,6 +27,62 @@ import 'call_page.dart';
 import '../l10n.dart';
 
 /// Fragt, ob der Agent ins Internet darf.
+/// App-Code für private Chats (nur wenn das Gerät keine Bildschirmsperre hat).
+Future<String?> askAppPin(BuildContext context, {required bool create}) {
+  final a = TextEditingController(), b = TextEditingController();
+  String? error;
+  return showDialog<String>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
+      void done() {
+        final pin = a.text.trim();
+        if (pin.length < 4) return set(() => error = tr('Mindestens 4 Ziffern.'));
+        if (create && pin != b.text.trim()) return set(() => error = tr('Die Codes stimmen nicht überein.'));
+        Navigator.pop(ctx, pin);
+      }
+
+      InputDecoration deco(String label) => InputDecoration(labelText: label, errorText: null);
+      return AlertDialog(
+        icon: const Icon(Icons.pin_outlined),
+        title: Text(create ? tr('App-Code festlegen') : tr('App-Code eingeben')),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (create) ...[
+            Text(tr('Dieses Gerät hat keine Bildschirmsperre. Lege einen Code fest, der deine privaten Chats schützt.')),
+            const SizedBox(height: 4),
+            Text(tr('Vergisst du ihn, lassen sich private Chats nicht mehr öffnen.'),
+                style: Theme.of(ctx).textTheme.bodySmall),
+            const SizedBox(height: 12),
+          ],
+          TextField(
+            controller: a,
+            autofocus: true,
+            obscureText: true,
+            keyboardType: TextInputType.number,
+            decoration: deco(tr('Code')),
+            onSubmitted: (_) => create ? null : done(),
+          ),
+          if (create)
+            TextField(
+              controller: b,
+              obscureText: true,
+              keyboardType: TextInputType.number,
+              decoration: deco(tr('Code wiederholen')),
+              onSubmitted: (_) => done(),
+            ),
+          if (error != null) ...[
+            const SizedBox(height: 8),
+            Text(error!, style: TextStyle(color: Theme.of(ctx).colorScheme.error)),
+          ],
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Abbrechen'))),
+          FilledButton(onPressed: done, child: Text(create ? tr('Festlegen') : tr('Öffnen'))),
+        ],
+      );
+    }),
+  );
+}
+
 Future<NetworkChoice> askNetworkConsent(BuildContext context, String purpose) async {
   final r = await showDialog<NetworkChoice>(
     context: context,
@@ -138,6 +194,7 @@ class _HomeShellState extends State<HomeShell> {
     if (_firstRunHandled) return;
     _firstRunHandled = true;
     // Im Chat als Karte fragen; ist der Chat nicht zu sehen, als Dialog
+    app.pinPrompt = (create) => askAppPin(context, create: create);
     app.consentHandler = (purpose) => app.askInChat('internet', purpose, () => askNetworkConsent(context, purpose));
     app.cloudConsentHandler = (reason) => app.askInChat('cloud', reason, () => askCloudConsent(context, reason));
     app.deviceBridge.confirmHandler = (title, detail) => _confirm(title, detail);

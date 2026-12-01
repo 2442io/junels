@@ -490,9 +490,14 @@ Auswahl und Optionen unter Einstellungen → Sprache.''',
 - In der Seitenleiste steht nur „Privater Chat“ mit Schloss.
 - Daraus kommt nichts ins Gedächtnis, und der Agent durchsucht private Chats nie.
 
-**Gut zu wissen**
-- Ohne eingerichtete Gerätesperre (PIN, Muster, Passwort) lassen sich Chats nicht privat machen.
-- Der Schutz gilt in der App. Auf der Festplatte liegen die Chats wie alle anderen im geschützten App-Ordner.''',
+**Verschlüsselt gespeichert**
+- Titel, Verlauf und Ergebnisse privater Chats liegen verschlüsselt auf dem Gerät. Der Schlüssel steckt im Schlüsselbund (Mac) bzw. im Android-Keystore, nie in einer Datei.
+- Eine Sicherung enthält sie verschlüsselt. Auf einem anderen Gerät lassen sie sich daraus nicht öffnen; dafür gibt es den Abgleich.
+
+**Ohne Bildschirmsperre**
+- Hat das Gerät keine Sperre (PIN, Muster, Passwort), legst du beim ersten Mal einen eigenen App-Code fest.
+- Nach 5 falschen Versuchen musst du warten, jedes weitere Mal länger.
+- Den Code nicht vergessen – ohne ihn lassen sich private Chats nicht mehr öffnen.''',
   ),
   HelpArticle(
     id: 'call-assistant',

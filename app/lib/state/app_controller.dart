@@ -2387,19 +2387,38 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   bool isLocked(Conversation? c) => c != null && c.private && !_unlocked.contains(c.id);
 
   /// Fingerabdruck / Gerätecode abfragen. Liefert eine Fehlermeldung oder null bei Erfolg.
-  Future<String?> unlockChat(Conversation c) async {
-    if (!c.private || _unlocked.contains(c.id)) return null;
-    final r = await DeviceAuth.confirm(tr('Privaten Chat öffnen'));
-    if (r == DeviceAuthResult.ok) {
-      _unlocked.add(c.id);
-      notifyListeners();
+  /// Fragt nach dem App-Code (UI setzt das). [create]: neuen Code festlegen. null = abgebrochen.
+  Future<String?> Function(bool create)? pinPrompt;
+
+  /// Fingerabdruck / Gerätecode – ohne Bildschirmsperre der eigene App-Code.
+  /// Rückgabe: null = bestätigt, '' = abgebrochen, sonst Fehlermeldung.
+  Future<String?> _confirmOwner(String reason) async {
+    final r = await DeviceAuth.confirm(reason);
+    if (r == DeviceAuthResult.ok) return null;
+    if (r == DeviceAuthResult.cancelled) return '';
+    final ask = pinPrompt;
+    if (ask == null) return tr('Private Chats lassen sich auf diesem Gerät nicht öffnen (keine Bestätigung per Fingerabdruck oder Code möglich).');
+    if (!await AppPin.isSet) {
+      final pin = await ask(true);
+      if (pin == null) return '';
+      await AppPin.set(pin);
       return null;
     }
-    return switch (r) {
-      DeviceAuthResult.noLock => tr('Auf diesem Gerät ist keine Gerätesperre eingerichtet. Ohne Sperre lässt sich der Chat nicht schützen.'),
-      DeviceAuthResult.unsupported => tr('Private Chats lassen sich auf diesem Gerät nicht öffnen (keine Bestätigung per Fingerabdruck oder Code möglich).'),
-      _ => null,
-    };
+    final wait = AppPin.waitSeconds;
+    if (wait > 0) return tr('Zu viele falsche Versuche. Bitte in {s} Sekunden erneut versuchen.').replaceAll('{s}', '$wait');
+    final pin = await ask(false);
+    if (pin == null) return '';
+    return await AppPin.check(pin) ? null : tr('Falscher Code.');
+  }
+
+  Future<String?> unlockChat(Conversation c) async {
+    if (!c.private || _unlocked.contains(c.id)) return null;
+    final err = await _confirmOwner(tr('Privaten Chat öffnen'));
+    if (err == null) {
+      _unlocked.add(c.id);
+      notifyListeners();
+    }
+    return err == null || err.isEmpty ? null : err;
   }
 
   void lockPrivateChats() {
@@ -2410,14 +2429,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Chat privat machen (Bestätigung per Fingerabdruck/Code) oder wieder öffentlich.
   Future<String?> setPrivate(Conversation c, bool private) async {
-    final r = await DeviceAuth.confirm(private ? tr('Chat privat machen') : tr('Privat-Modus aufheben'));
-    if (r == DeviceAuthResult.noLock) {
-      return tr('Auf diesem Gerät ist keine Gerätesperre eingerichtet. Ohne Sperre lässt sich der Chat nicht schützen.');
-    }
-    if (r == DeviceAuthResult.unsupported) {
-      return tr('Private Chats lassen sich auf diesem Gerät nicht öffnen (keine Bestätigung per Fingerabdruck oder Code möglich).');
-    }
-    if (r != DeviceAuthResult.ok) return null;
+    final err = await _confirmOwner(private ? tr('Chat privat machen') : tr('Privat-Modus aufheben'));
+    if (err != null) return err.isEmpty ? null : err;
     c.private = private;
     if (private) _unlocked.add(c.id);
     await storage.saveConversation(c);
