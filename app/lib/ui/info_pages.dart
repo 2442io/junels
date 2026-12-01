@@ -14,9 +14,10 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
-  ('1.98.3', [
+  ('1.98.4', [
     'Skills, die eine bestimmte Seite nennen (z. B. „auf amazon.de suchen“): die Websuche bleibt auf dieser Seite',
     'Skill-Anleitung lädt auch, wenn das Modell sie als „Datei“ ohne Pfad anfordert',
+    'Automatische Modellwahl: Muse Glimmer wird nicht mehr als „schnelles“ Modell eingeplant (es rechnet dicht und ist viel langsamer als Gemma 26B) – einfache Fragen und Skills laufen wieder auf Gemma',
   ]),
   ('1.98.2', [
     'Gespräch auf starken Macs (ab 16 GB): immer das Hauptmodell, nie mehr das kleine 2B-Modell',

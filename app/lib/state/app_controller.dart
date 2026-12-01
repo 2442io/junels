@@ -4172,13 +4172,18 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   /// Schnelles und starkes Modell (null = keine automatische Wahl möglich/gewünscht).
+  static const _slowDense = {'muse-glimmer-30b'};
+
   (StoredModel, StoredModel)? get modelPair {
     if (!settings.autoModel) return null;
     final f = models.where((m) => m.id == settings.fastModelId).firstOrNull;
     final st = models.where((m) => m.id == settings.strongModelId).firstOrNull;
     if (f != null && st != null && f.id != st.id) return (f, st);
     final budget = device.memoryBudget();
-    final auto = pickModelPair<StoredModel>(models, (m) => m.sizeBytes,
+    // Dicht gerechnete Großmodelle (Muse Glimmer) sind viel langsamer als gleich große MoE-Modelle –
+    // nie automatisch einplanen (sonst bekommt das „schnelle“ Modell die einfachen Fragen und Skills)
+    final pool = models.where((m) => !_slowDense.contains(m.catalogId)).toList();
+    final auto = pickModelPair<StoredModel>(pool.length >= 2 ? pool : models, (m) => m.sizeBytes,
         fits: (m) => DeviceProfile.estimateRuntimeBytes(m.sizeBytes) <= budget);
     if (auto == null) return null;
     return (f ?? auto.$1, st ?? auto.$2);
