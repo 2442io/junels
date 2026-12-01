@@ -664,7 +664,22 @@ class ConversationMode {
     await _startTurn(text, myTurn, sttMs, audioMs);
   }
 
+  /// „Stopp“, „Junels stopp“, „hör auf“ … – reiner Halt-Befehl, keine Frage ans Modell.
+  static bool isStopCommand(String text, String name) {
+    final rest = stripWakeName(text, name) ?? text;
+    return RegExp(r'^(bitte\s+)?(stopp?|halt|ruhe|still|sei still|hör auf|hoer auf|aufhören|aufhoeren|genug|abbrechen|stop it)[\s.!,]*(bitte)?[\s.!]*$',
+            caseSensitive: false)
+        .hasMatch(rest.trim());
+  }
+
   Future<void> _startTurn(String text, int myTurn, int sttMs, int audioMs) async {
+    if (isStopCommand(text, agentName)) {
+      voiceLog('Halt-Befehl: "$text"');
+      app.voice.output.stop();
+      if (app.running) app.stop();
+      _startListening();
+      return;
+    }
     error.value = null;
     needsName.value = false;
     userText.value = text;
@@ -682,8 +697,12 @@ class ConversationMode {
       final sw = Stopwatch()..start();
       final stt = await app.voice.stt(app.sttModelPath!);
       final text = collapseRepeats((await stt.transcribe(pcm, language: _language, threads: app.device.threads)).text.trim());
-      final rest = stripWakeName(text, agentName);
       final s = state.value;
+      // „Stopp“ allein unterbricht auch ohne Namen – außer es ist das eigene Echo
+      final stop = (s == ConvState.speaking || s == ConvState.thinking) &&
+          isStopCommand(text, agentName) &&
+          withoutEcho(text, app.voice.output.recentSpoken(const Duration(seconds: 15))) != null;
+      final rest = stop ? '' : stripWakeName(text, agentName);
       if (rest == null || (s != ConvState.speaking && s != ConvState.thinking)) {
         if (text.isNotEmpty) voiceLog('Während der Antwort gehört, ohne Namen – weiter: "$text"');
         return;

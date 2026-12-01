@@ -14,6 +14,11 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.98.2', [
+    'Gespräch auf starken Macs (ab 16 GB): immer das Hauptmodell, nie mehr das kleine 2B-Modell',
+    '„Stopp“, „hör auf“, „Junels stopp“ halten die Antwort sofort an – auch ohne Namen und ohne dass das Modell gefragt wird',
+    'Mac: Echo-Unterdrückung startet zuverlässiger (zweiter Versuch bei Fehler -10875)',
+  ]),
   ('1.98.1', [
     'Gespräch am Mac: Ist das Hauptmodell schnell genug (z. B. Gemma 26B oder Muse Glimmer), antwortet es selbst statt des kleinen 2B-Modells – keine wiederholten Sätze und Verwechslungen mehr',
     'Stimme: Sätze werden nur noch in einer Wortpause geteilt – vorher konnte am Übergang eine Silbe oder ein Wort fehlen',

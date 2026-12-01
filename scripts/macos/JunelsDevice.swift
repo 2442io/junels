@@ -617,7 +617,7 @@ final class JunelsAudio: NSObject, AVAudioPlayerDelegate {
 final class JunelsVoiceIO: NSObject, FlutterStreamHandler {
   static let shared = JunelsVoiceIO()
   private var engine = AVAudioEngine()
-  private let player = AVAudioPlayerNode()
+  private var player = AVAudioPlayerNode()
   private var attached = false
   private var sink: FlutterEventSink?
   private var converter: AVAudioConverter?
@@ -636,11 +636,36 @@ final class JunelsVoiceIO: NSObject, FlutterStreamHandler {
     return nil
   }
 
+  /// Fehler -10875 (Initialisierung) kommt vor, wenn ein Rest der letzten Sitzung noch hängt oder das
+  /// Ausgabegerät gerade wechselt: einmal sauber neu aufsetzen und kurz warten, dann erneut versuchen.
   func start() throws {
     if running { return }
+    do {
+      try startOnce()
+    } catch {
+      teardown()
+      Thread.sleep(forTimeInterval: 0.35)
+      try startOnce()
+    }
+  }
+
+  private func teardown() {
+    if attached || running {
+      engine.inputNode.removeTap(onBus: 0)
+      engine.stop()
+      try? engine.inputNode.setVoiceProcessingEnabled(false)
+    }
+    engine.reset()
+    attached = false
+    running = false
+  }
+
+  private func startOnce() throws {
     engine = AVAudioEngine()
+    player = AVAudioPlayerNode() // ein Knoten gehört genau zu einer Engine – nie den alten weiterverwenden
     attached = false
     let input = engine.inputNode
+    _ = engine.outputNode // Ausgabe zuerst anlegen: Sprachverarbeitung braucht beide Seiten
     try input.setVoiceProcessingEnabled(true)
     if #available(macOS 14.0, *) {
       // andere Programme nicht leiser drehen

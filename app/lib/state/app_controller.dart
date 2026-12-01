@@ -4351,6 +4351,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   bool voiceModelHelps(StoredModel vm) {
     final main = loadedModel;
     if (main == null || main.id == vm.id) return false;
+    if (!device.isMobile && device.deviceClass.index >= DeviceClass.l.index) return false; // starker Computer: immer das Hauptmodell
     if (!device.isMobile && (_mainSpeed[main.id] ?? settings.modelSpeeds[main.id] ?? 0) >= 6) return false;
     return main.sizeBytes > vm.sizeBytes * 1.4;
   }
