@@ -3038,6 +3038,20 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     final gs = gLevel == 'off' ? null : GuardSession(level: gLevel, config: guard, interactive: interactive && !headless);
     if (gs != null) system = '$system${Guard.systemText(guard, gLevel)}';
     final browsing = (tools ?? activeTools).any((t) => t.name == 'browser');
+    // Skill nennt genau eine Seite („auf amazon.de suchen“): Websuche auf diese Seite beschränken
+    var sites = skillSites(system);
+    Future<String?> guardFn(String tool, Map<String, dynamic> args) async {
+      if (tool == 'skill') {
+        final n = '${args['name'] ?? ''}'.trim().replaceFirst(RegExp(r'^/'), '');
+        final sk = skills.byCommand(n) ?? skills.enabled.where((x) => x.name.toLowerCase() == n.toLowerCase()).firstOrNull;
+        if (sk != null) sites = skillSites(sk.brief());
+      }
+      if (tool == 'web_search' && sites.length == 1) {
+        final q = '${args['query'] ?? ''}'.trim();
+        if (q.isNotEmpty && !q.contains('site:')) args['query'] = '$q site:${sites.first}';
+      }
+      return gs == null ? null : _guardTool(gs, tool, args);
+    }
     return AgentRunner(
       engine: eng,
       systemPrompt: system,
@@ -3050,9 +3064,21 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       sampling: SamplingParams(temperature: profile.temperature.clamp(0.0, 0.5), topP: 0.9),
       chatSampling: SamplingParams(temperature: profile.temperature),
       requiredTool: requiredTool,
-      guard: gs == null ? null : (tool, args) => _guardTool(gs, tool, args),
+      guard: guardFn,
       inspect: gs == null ? null : (tool, obs) => _guardInspect(gs, tool, obs),
     );
+  }
+
+  /// Webseiten, die eine Skill-Anleitung nennt (nur aus dem Skill-Teil des Prompts).
+  static List<String> skillSites(String text) {
+    final i = text.indexOf('[SKILL „');
+    if (i < 0) return const [];
+    final found = <String>{};
+    for (final m in RegExp(r'\b(?:www\.)?([a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:de|at|ch|com|net|org|eu|io|it|fr|co\.uk))\b', caseSensitive: false)
+        .allMatches(text.substring(i))) {
+      found.add(m.group(1)!.toLowerCase());
+    }
+    return found.toList();
   }
 
   static String? requiredToolFor(String text, {bool hasFiles = false}) => ToolRouter.requiredToolFor(text, hasFiles: hasFiles);

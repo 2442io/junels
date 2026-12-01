@@ -108,8 +108,9 @@ class SkillLoadTool extends AgentTool {
     }
     final aktion = '${args['aktion'] ?? 'laden'}'.trim().toLowerCase();
     // Nur „datei“ liest eine Datei – alles andere (auch „suche“) lädt die Anleitung
-    if (aktion.startsWith('datei')) {
-      final p = '${args['pfad'] ?? ''}'.trim().replaceFirst(RegExp(r'^(\./|/)+'), '');
+    final p = '${args['pfad'] ?? ''}'.trim().replaceFirst(RegExp(r'^(\./|/)+'), '');
+    // „datei“ ohne Pfad: das Modell meint die Anleitung selbst
+    if (aktion.startsWith('datei') && p.isNotEmpty && p.toLowerCase() != 'skill.md') {
       final text = s.files[p] ?? s.files.entries.where((e) => e.key.endsWith('/$p') || e.key.split('/').last == p).firstOrNull?.value;
       if (text == null) {
         throw ToolException('Datei „$p“ nicht im Skill. Vorhanden: ${s.files.keys.join(', ')}');

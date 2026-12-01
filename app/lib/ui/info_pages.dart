@@ -14,6 +14,10 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.98.3', [
+    'Skills, die eine bestimmte Seite nennen (z. B. „auf amazon.de suchen“): die Websuche bleibt auf dieser Seite',
+    'Skill-Anleitung lädt auch, wenn das Modell sie als „Datei“ ohne Pfad anfordert',
+  ]),
   ('1.98.2', [
     'Gespräch auf starken Macs (ab 16 GB): immer das Hauptmodell, nie mehr das kleine 2B-Modell',
     '„Stopp“, „hör auf“, „Junels stopp“ halten die Antwort sofort an – auch ohne Namen und ohne dass das Modell gefragt wird',
