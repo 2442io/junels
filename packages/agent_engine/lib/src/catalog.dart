@@ -139,6 +139,20 @@ const modelCatalog = <CatalogEntry>[
     vision: true,
   ),
 
+  CatalogEntry(
+    id: 'muse-glimmer-30b',
+    kind: ModelKind.llm,
+    name: 'Muse Glimmer 30B (Meta)',
+    description: 'Metas Agenten-Modell (Apache 2.0): stark bei Werkzeugen und mehrstufigen Aufgaben, versteht Bilder. '
+        'Dicht gerechnet, daher deutlich langsamer als Gemma 26B – für schwierige Aufgaben, nicht für Sprache. Für Macs ab 32 GB.',
+    url: 'https://huggingface.co/meta-models/Muse-Glimmer-30B-GGUF/resolve/main/Muse-Glimmer-30B-KQuant-17GB-Q4_K_M.gguf',
+    fileName: 'Muse-Glimmer-30B-KQuant-17GB-Q4_K_M.gguf',
+    sizeBytes: 15981 * _mb,
+    minClass: DeviceClass.xl,
+    desktopOnly: true,
+    vision: true,
+  ),
+
   // ---------------------------------------------------------- Bildgenerierung
   CatalogEntry(
     id: 'sd-turbo',

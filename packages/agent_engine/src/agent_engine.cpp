@@ -84,6 +84,8 @@ struct ae_engine {
     std::vector<llama_token_data> cand;
     llama_batch_ext *   batch = nullptr;
 
+    llama_token eom = -1;              // Muse Glimmer: <|eom|> beendet für uns die Antwort (Kanalwechsel nicht anzeigen)
+
     int32_t n_ctx   = 0;
     int32_t n_batch = 0;
 
@@ -265,6 +267,10 @@ ae_engine * ae_create(const char * model_path, int32_t n_ctx, int32_t n_threads,
     e->model   = model;
     e->ctx     = ctx;
     e->vocab   = llama_model_get_vocab(model);
+    {
+        auto t = tokenize(e->vocab, "<|eom|>", false);
+        if (t.size() == 1 && llama_vocab_get_attr(e->vocab, t[0]) & LLAMA_TOKEN_ATTR_CONTROL) e->eom = t[0];
+    }
     e->n_ctx   = (int32_t) llama_n_ctx(ctx);
     e->n_batch = std::min(e->n_ctx, 512);
     e->batch   = llama_batch_ext_init(ctx);
@@ -327,6 +333,24 @@ int32_t ae_format_chat(ae_engine * e, const char ** roles, const char ** content
             o += "<|turn>" + role + "\n" + trim(contents[i]) + "<turn|>\n";
         }
         if (add_assistant) o += "<|turn>model\n<|channel>thought\n<channel|>";  // ohne Denkmodus
+        return copy_out(o, out, out_len);
+    }
+
+    // Muse Glimmer (Meta, ATEM-Kanäle: <|start|>rolle<|message|>…<|eot|>) – llama_chat_apply_template kennt es nicht.
+    // Denkkanal (to=self) lässt sich nicht abschalten → Antwortkanal (to=user) direkt vorgeben, wie bei Gemma/Qwen ohne Denkmodus.
+    if (t.find("<|start|>") != std::string::npos && t.find("to=self") != std::string::npos) {
+        std::string o, sys;
+        for (int32_t i = 0; i < n_msg; i++)
+            if (std::string(roles[i]) == "system") sys += (sys.empty() ? "" : "\n\n") + std::string(contents[i]);
+        if (sys.empty()) sys = "You are a helpful AI assistant.";
+        o += "<|start|>system<|message|>" + sys + "\n\nReasoning strength: low.\n\n# Valid recipients: \"self\", \"user\".<|eot|>";
+        for (int32_t i = 0; i < n_msg; i++) {
+            const std::string role = roles[i];
+            if (role == "system") continue;
+            if (role == "assistant") o += "<|start|>assistant to=user<|message|>" + std::string(contents[i]) + "<|eot|>";
+            else o += "<|start|>user<|message|>" + std::string(contents[i]) + "<|eot|>";
+        }
+        if (add_assistant) o += "<|start|>assistant to=user<|message|>";
         return copy_out(o, out, out_len);
     }
 
@@ -574,7 +598,7 @@ int32_t ae_next(ae_engine * e, char * buf, int32_t buf_len) {
     }
     if (e->ttft_ms < 0) e->ttft_ms = ms_since(e->t_begin);
 
-    if (llama_vocab_is_eog(e->vocab, tok)) {
+    if (llama_vocab_is_eog(e->vocab, tok) || tok == e->eom) {
         e->finished = true;
         e->gen_ms = ms_since(e->t_gen_start);
         return ae_next(e, buf, buf_len);

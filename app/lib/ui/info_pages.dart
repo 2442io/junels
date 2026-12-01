@@ -14,6 +14,10 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.98.0', [
+    'Neues Modell für Macs ab 32 GB: Muse Glimmer 30B von Meta (Apache 2.0) – stark bei Werkzeugen und mehrstufigen Aufgaben, versteht Bilder',
+    'Langsamer als Gemma 26B, deshalb nur auf Wunsch unter Modelle; Gemma bleibt die Empfehlung',
+  ]),
   ('1.97.1', [
     'Private Chats werden verschlüsselt gespeichert (Schlüssel im Schlüsselbund bzw. Android-Keystore) – auch die Titel',
     'Ohne Bildschirmsperre am Gerät schützt ein eigener App-Code die privaten Chats, mit Wartezeit nach Fehlversuchen',

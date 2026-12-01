@@ -1352,7 +1352,9 @@ Future<void> main() async {
     check(best(ModelKind.tts, m) == 'pocket-de', 'Stimme → Pocket TTS (Standard)');
     check(best(ModelKind.tts, s) == 'piper-de-thorsten', 'schwaches Gerät → Piper Thorsten');
     check(best(ModelKind.tts, phone12) == 'piper-de-thorsten', 'Handy → Piper (rechnet neben dem Sprachmodell flüssig)');
-    check(modelCatalog.where((e) => e.kind == ModelKind.llm).length <= 6, 'schlanker Katalog: höchstens 6 Sprachmodelle');
+    check(modelCatalog.where((e) => e.kind == ModelKind.llm && !e.desktopOnly).length <= 6, 'schlanker Katalog: höchstens 6 Sprachmodelle fürs Handy');
+    check(modelCatalog.where((e) => e.kind == ModelKind.llm).length <= 7, 'insgesamt höchstens 7 Sprachmodelle');
+    check(best(ModelKind.llm, xl) != 'muse-glimmer-30b', 'Muse Glimmer nur auf Wunsch, nicht als Empfehlung');
     final noSpace = recommendFor(ModelKind.llm, l, freeDiskBytes: 1 * gb);
     check(noSpace.firstWhere((r) => r.entry.id == 'qwen3.5-9b').suitability == Suitability.noSpace,
         'zu wenig Speicher erkannt');
