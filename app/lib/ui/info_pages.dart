@@ -14,6 +14,10 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.100.0', [
+    'Neu: Herzschlag – Junels schaut regelmäßig von selbst nach (Prüfliste, z. B. wichtige Mails, nächster Termin, Regen) und meldet sich nur, wenn es etwas gibt',
+    'Einstellbar: wie oft, aktive Stunden, Profil; „Jetzt nachsehen“ zum Ausprobieren; Meldungen unter Ergebnisse, nichts doppelt',
+  ]),
   ('1.99.4', [
     'Profil pro Chat: oben im Chat auf den Profilnamen tippen → Profil nur für diesen Chat wählen, bearbeiten oder neu anlegen',
     'Ordner können ein Profil vorgeben – alle Chats darin nutzen es, solange sie kein eigenes haben',

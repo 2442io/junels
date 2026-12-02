@@ -26,6 +26,7 @@ import 'system_check.dart';
 import 'tasks_page.dart';
 import 'backup_page.dart';
 import 'apps_page.dart';
+import 'heartbeat_page.dart';
 import 'designs_page.dart';
 import 'setups_page.dart';
 import '../state/sync_service.dart' show PrivacyLevel;
@@ -100,6 +101,9 @@ List<SettingsEntry> settingsEntries(AppController app) => [
       SettingsEntry('sites', tr('Verbindungen'), Icons.verified_user_outlined, tr('Websites & Freigaben'),
           tr('Was Junels im Browser frei darf: ausfüllen, absenden, nie zahlen'),
           keywords: ['Browser', tr('Web-Job'), tr('Freigabe'), tr('Absenden'), tr('Rückfrage'), 'Website'], open: openSitePolicy),
+      SettingsEntry('heartbeat', tr('Alltag'), Icons.monitor_heart_outlined, tr('Herzschlag'),
+          app.heartbeat.on ? tr('An · Junels schaut regelmäßig von selbst nach') : tr('Aus · Junels schaut regelmäßig nach und meldet sich, wenn es etwas gibt'),
+          keywords: [tr('Proaktiv'), tr('Prüfliste'), 'Heartbeat', tr('von selbst'), tr('nachsehen')], open: openHeartbeat),
       SettingsEntry('notify', tr('Alltag'), Icons.notifications_outlined, tr('Benachrichtigungen'), tr('Arten an/aus, Ruhezeit, Infos gesammelt'),
           keywords: ['Push', tr('Ruhezeit'), tr('Erinnerung'), tr('Warnung'), tr('Ton')], open: openNotifySettings),
       SettingsEntry('app', tr('Alltag'), Icons.palette_outlined, tr('Darstellung & Designs'), tr('Hell/Dunkel, eigene Designs für Präsentationen und PDFs'),

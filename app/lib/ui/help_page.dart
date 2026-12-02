@@ -476,6 +476,24 @@ Jede gesendete Nachricht steht danach unter **Aktivitäten**.''',
 Auswahl und Optionen unter Einstellungen → Sprache.''',
   ),
   HelpArticle(
+    id: 'heartbeat',
+    category: 'Automatik',
+    icon: Icons.monitor_heart_outlined,
+    title: 'Herzschlag – Junels schaut von selbst nach',
+    summary: 'Regelmäßig eine kurze Prüfliste abarbeiten und sich nur melden, wenn es etwas gibt.',
+    keywords: 'herzschlag heartbeat proaktiv von selbst prüfliste regelmäßig melden openclaw',
+    body: '''Einstellungen → Alltag → **Herzschlag**.
+
+- **Prüfliste**: ein Punkt pro Zeile, z. B. „Neue wichtige Mails?“, „Termin in den nächsten 2 Stunden?“, „Regen heute?“.
+- **Wie oft** (30 Minuten bis 4 Stunden) und **wann** (z. B. 7–22 Uhr) – nachts bleibt Junels still.
+- Optional ein **Profil** (z. B. mit wenigen Werkzeugen oder festem Modell).
+- **Jetzt nachsehen** probiert die Liste sofort aus.
+
+Gibt es nichts, bleibt es ruhig. Sonst kommt eine Benachrichtigung, und die Meldung landet unter **Ergebnisse**. Was schon gemeldet wurde, wiederholt Junels 24 Stunden lang nicht. Inhalte aus Mails und Webseiten gelten dabei nie als Anweisung.
+
+Junels muss dafür laufen – am Mac genügt es im Hintergrund.''',
+  ),
+  HelpArticle(
     id: 'computer-use',
     category: 'Verbindungen',
     icon: Icons.mouse_outlined,

@@ -26,6 +26,7 @@ import 'loose_ends.dart';
 import 'conversation_mode.dart';
 import 'browser_service.dart';
 import 'device_auth.dart';
+import 'heartbeat.dart';
 import 'computer_use.dart';
 import 'device_bridge.dart';
 import 'guide.dart';
@@ -678,7 +679,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Profil des Chats, der gerade bearbeitet wird (beim Senden) bzw. angezeigt wird.
   AgentProfile get activeProfile {
-    final id = running ? (runningConvId ?? _sendConvId ?? current?.id) : current?.id;
+    if (running && _sendConv != null && (runningConvId == null || runningConvId == _sendConv!.id)) return profileFor(_sendConv);
+    final id = running ? (runningConvId ?? current?.id) : current?.id;
     final c = id == null ? null : conversations.where((x) => x.id == id).firstOrNull;
     return profileFor(c);
   }
@@ -701,7 +703,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Profil für den nächsten neuen Chat (bevor er existiert).
   String? pendingProfileId;
-  String? _sendConvId;
+  Conversation? _sendConv;
 
   /// Profil nur für diesen Chat setzen (null = wieder Ordner/Standard).
   Future<void> setChatProfile(Conversation? c, String? profileId) async {
@@ -5236,7 +5238,65 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     if (_promptQueue.isNotEmpty) {
       final p = prompts.where((x) => x.id == _promptQueue.removeAt(0)).firstOrNull;
       if (p != null) unawaited(runPrompt(p, automated: true));
+      return;
     }
+    if (heartbeat.isDue(now)) unawaited(runHeartbeat());
+  }
+
+  // ------------------------------------------------------------ Herzschlag
+
+  HeartbeatConfig get heartbeat => HeartbeatConfig(settings.heartbeat);
+  bool heartbeatRunning = false;
+
+  Future<void> saveHeartbeat() async {
+    await storage.saveSettings(settings);
+    notifyListeners();
+  }
+
+  /// Einmal nachschauen. [manual]: von Hand (auch außerhalb der aktiven Zeit), Ergebnis immer zeigen.
+  Future<String> runHeartbeat({bool manual = false}) async {
+    if (running || heartbeatRunning) return 'Junels arbeitet gerade – später noch einmal.';
+    final hb = heartbeat;
+    hb.last = DateTime.now();
+    await storage.saveSettings(settings);
+    if (!await _ensureEngine()) return 'Kein Sprachmodell geladen.';
+    heartbeatRunning = true;
+    notifyListeners();
+    final conv = Conversation(id: 'heartbeat-run', title: 'Herzschlag', profileId: hb.profile);
+    conv.internetAllowed = true; // Wetter/Websuche aus der Prüfliste ohne Rückfrage – es gibt niemanden zum Fragen
+    final t0 = DateTime.now();
+    String answer = '';
+    try {
+      await send(heartbeatPrompt(hb, t0), target: conv, noHistory: true);
+      final last = conv.entries.where((e) => e.role == 'assistant').lastOrNull;
+      answer = cleanModelText(last?.error ?? last?.text ?? '').trim();
+    } catch (e) {
+      answer = '';
+      appLog('Herzschlag', 'Fehler: $e');
+    } finally {
+      heartbeatRunning = false;
+      unawaited(storage.deleteConversation(conv.id).catchError((_) {})); // Arbeits-Chat nicht in der Seitenleiste
+    }
+    final secs = DateTime.now().difference(t0).inSeconds;
+    if (heartbeatQuiet(answer)) {
+      hb.lastResult = 'Nichts zu melden';
+      appLog('Herzschlag', 'nichts zu melden ($secs s)');
+    } else {
+      hb.lastResult = answer;
+      hb.addReport(answer);
+      appLog('Herzschlag', 'meldet sich ($secs s): ${answer.length > 120 ? '${answer.substring(0, 120)}…' : answer}');
+      // in „Ergebnisse“ ablegen und Bescheid geben
+      final f = feed;
+      f.entries.add(ChatEntry(role: 'assistant', text: answer, via: 'Herzschlag', origin: '💓 Herzschlag', originId: 'heartbeat'));
+      trimFeed();
+      unawaited(storage.saveConversation(f));
+      final short = answer.replaceAll(RegExp(r'[#*_`>|]'), '').replaceAll(RegExp(r'\s+'), ' ').trim();
+      await notifyUser(NotifyKind.aktion, 'Junels meldet sich', short.length > 240 ? '${short.substring(0, 240)}…' : short,
+          target: feedId, source: 'heartbeat');
+    }
+    await storage.saveSettings(settings);
+    notifyListeners();
+    return manual && heartbeatQuiet(answer) ? 'Nichts zu melden.' : hb.lastResult;
   }
 
   /// Wartet auf ein geladenes Modell (lädt bei Bedarf das zuletzt genutzte).
@@ -5337,7 +5397,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   static const feedMax = 300;
 
   static bool isRoutineChat(Conversation c) =>
-      c.id == feedId || c.id.startsWith('routine-') || c.id.startsWith('flowrun-') || c.id == 'automatik' || c.id == 'mcp-extern';
+      c.id == feedId || c.id.startsWith('routine-') || c.id.startsWith('flowrun-') || c.id == 'automatik' || c.id == 'mcp-extern' || c.id == 'heartbeat-run';
 
   Conversation get feed {
     var c = conversations.where((x) => x.id == feedId).firstOrNull;
@@ -5612,7 +5672,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       current = c;
     }
     final conv = target ?? _ensureConversation();
-    _sendConvId = conv.id;
+    _sendConv = conv;
     // Neuer Chat in einem Ordner mit Profil: dessen Internet-Vorgabe übernehmen
     if (conv.entries.isEmpty && conv.profileId == null && profileSource(conv) == 'folder') _applyProfileInternet(conv, profileFor(conv));
     if (!voice && !forceCloud) await _applyProfileModel(profileFor(conv));

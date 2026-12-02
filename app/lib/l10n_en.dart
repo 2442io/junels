@@ -1166,4 +1166,11 @@ const enStrings = <String, String>{
   'Neue und bestehende Chats im Ordner bekommen dieses Profil, solange sie kein eigenes haben': 'New and existing chats in the folder get this profile unless they have their own',
   'Ordner nutzt': 'Folder uses',
   'Neues Profil (Kopie des gewählten)': 'New profile (copy of selected)',
+  'Herzschlag': 'Heartbeat',
+  'An · Junels schaut regelmäßig von selbst nach': 'On · Junels checks in regularly on its own',
+  'Aus · Junels schaut regelmäßig nach und meldet sich, wenn es etwas gibt': 'Off · Junels checks regularly and lets you know when something comes up',
+  'Proaktiv': 'Proactive',
+  'Prüfliste': 'Checklist',
+  'von selbst': 'on its own',
+  'nachsehen': 'check',
 };

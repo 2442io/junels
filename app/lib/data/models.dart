@@ -516,6 +516,7 @@ class AppSettings {
     Map<String, String>? installed,
     Map<String, String>? systemPrompts,
     Map<String, String>? folderProfiles,
+    Map<String, dynamic>? heartbeat,
     Map<String, double>? modelSpeeds,
     this.browserRejectCookies = true,
     this.browserShowActions = true,
@@ -526,6 +527,7 @@ class AppSettings {
         researchSites = researchSites ?? [],
         systemPrompts = systemPrompts ?? {},
         folderProfiles = folderProfiles ?? {},
+        heartbeat = heartbeat ?? {},
         modelSpeeds = modelSpeeds ?? {},
         setups = setups ?? {},
         allowedApps = allowedApps ?? [],
@@ -588,7 +590,7 @@ class AppSettings {
     'contextSize', 'contextAuto', 'lastModelId', 'autoLoadLastModel', 'enabledTools', 'darkMode', 'uiStyle', 'appLanguage', 'guard', 'sttModelId',
     'ttsVoiceId', 'systemVoice', 'sttLanguage', 'autoSpeak', 'sendAfterVoice', 'voiceManualEnd', 'voiceWakeWord',
     'voiceBargeIn', 'routing', 'autoModel', 'hybridFirst', 'hybridTarget', 'voicePauseMs', 'voiceSmartTurn', 'voiceBackchannel', 'voiceModel', 'voiceModelId', 'pocketOffered', 'pocketVoice', 'voiceNearField',
-    'voiceSmartVad', 'activeProfileId', 'allowedApps', 'modelSpeeds',
+    'voiceSmartVad', 'activeProfileId', 'allowedApps', 'modelSpeeds', 'heartbeat',
   ];
 
   /// Momentaufnahme der gerätebezogenen Einstellungen.
@@ -669,6 +671,8 @@ class AppSettings {
   final Map<String, String> systemPrompts;
   /// Ordner → Profil: Chats im Ordner nutzen dieses Profil (wenn sie kein eigenes haben).
   final Map<String, String> folderProfiles;
+  /// Herzschlag: Junels prüft regelmäßig von selbst eine Liste (on, every, from, to, list, profile, last, reports).
+  final Map<String, dynamic> heartbeat;
   /// Gemessenes Tempo je Modell (Tokens/s) – entscheidet, ob im Gespräch ein kleineres Modell nötig ist.
   final Map<String, double> modelSpeeds;
 
@@ -754,6 +758,7 @@ class AppSettings {
         'installed': installed,
         'systemPrompts': systemPrompts,
         'folderProfiles': folderProfiles,
+        'heartbeat': heartbeat,
         'modelSpeeds': modelSpeeds,
         'browserRejectCookies': browserRejectCookies,
         'browserShowActions': browserShowActions,
@@ -837,6 +842,7 @@ class AppSettings {
         installed: (j['installed'] as Map?)?.cast<String, String>(),
         systemPrompts: (j['systemPrompts'] as Map?)?.cast<String, String>(),
         folderProfiles: (j['folderProfiles'] as Map?)?.cast<String, String>(),
+        heartbeat: (j['heartbeat'] as Map?)?.cast<String, dynamic>(),
         modelSpeeds: {for (final e in ((j['modelSpeeds'] as Map?) ?? {}).entries) '${e.key}': (e.value as num).toDouble()},
         browserRejectCookies: j['browserRejectCookies'] as bool? ?? true,
         browserShowActions: j['browserShowActions'] as bool? ?? true,
