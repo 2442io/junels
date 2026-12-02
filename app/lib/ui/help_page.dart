@@ -747,11 +747,17 @@ Unter jeder Antwort steht, welches Modell geantwortet hat. Einstellen und Modell
     title: 'Agent-Profile & Werkzeuge',
     summary: 'Verhalten des Agenten und seine Werkzeuge einstellen.',
     open: 'settings:agent',
-    keywords: 'profil system prompt werkzeuge tools temperatur schritte',
+    keywords: 'profil pro chat ordner system prompt werkzeuge tools temperatur schritte modell internet',
     body: '''Unter Einstellungen → **Agent & Werkzeuge**:
 
 - **Profil** – System-Prompt, Temperatur und maximale Schritte. Mehrere Profile für unterschiedliche Aufgaben.
 - **Werkzeuge** – einzeln ein- und ausschalten: Rechner, Websuche, Webseiten, Browser, Wetter, Nachrichten, Kalender, Kontakte, E-Mail, Dokumente, Diagramme, Bilder und mehr.
+
+**Profil pro Chat**
+Oben im Chat steht neben dem Modell das Profil (z. B. „Allgemeiner Assistent ▾“). Antippen → anderes Profil nur für diesen Chat wählen, bearbeiten oder ein neues anlegen.
+- Liegt der Chat in einem **Ordner**, kannst du das Profil für alle Chats im Ordner festlegen – Chats mit eigenem Profil behalten ihres.
+- Ein Profil kann zusätzlich ein **festes Modell**, **Internet erlaubt/aus** und eine **Auswahl an Werkzeugen** vorgeben. Weniger Werkzeuge = zuverlässigere Antworten bei kleinen Modellen.
+- Reihenfolge: Chat-Profil → Ordner-Profil → Standard aus den Einstellungen.
 
 Werkzeuge mit Internetzugriff fragen vorher nach (je nach Internet-Schalter des Chats).''',
   ),

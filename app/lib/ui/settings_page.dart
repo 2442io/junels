@@ -654,7 +654,7 @@ class _ProfileSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = app.activeProfile;
+    final p = app.defaultProfile;
     final t = Theme.of(context).textTheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -759,7 +759,7 @@ class _ToolSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final enabled = app.activeProfile.useTools;
+    final enabled = app.defaultProfile.useTools;
     final t = Theme.of(context).textTheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -767,7 +767,7 @@ class _ToolSection extends StatelessWidget {
         if (!enabled)
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
-            child: Text('Im Profil „${app.activeProfile.name}“ sind Werkzeuge ausgeschaltet.', style: t.bodySmall),
+            child: Text('Im Profil „${app.defaultProfile.name}“ sind Werkzeuge ausgeschaltet.', style: t.bodySmall),
           ),
         Padding(
           padding: const EdgeInsets.fromLTRB(4, 4, 4, 4),

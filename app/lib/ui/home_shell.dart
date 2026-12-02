@@ -21,6 +21,7 @@ import 'watchlist_page.dart';
 import 'flows_page.dart';
 import '../state/notifications.dart';
 import 'notify_style.dart';
+import 'profile_picker.dart';
 import 'theme.dart';
 import 'transcribe_page.dart';
 import 'call_page.dart';
@@ -507,9 +508,17 @@ class _TitleBar extends StatelessWidget {
           Row(children: [
             Container(width: 7, height: 7, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
             const SizedBox(width: 6),
-            Flexible(
-              child: MonoText('$label · ${tr(app.activeProfile.name)}${route == null ? '' : ' · $route'}', size: 11),
+            Flexible(child: MonoText('$label · ', size: 11)),
+            // Profil dieses Chats – antippen zum Wechseln
+            InkWell(
+              borderRadius: BorderRadius.circular(6),
+              onTap: () => openProfilePicker(context),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                MonoText(tr(app.profileFor(app.current).name), size: 11),
+                Icon(Icons.arrow_drop_down, size: 16, color: c.muted),
+              ]),
             ),
+            if (route != null) Flexible(child: MonoText(' · $route', size: 11)),
           ]),
         ],
       ),

@@ -75,6 +75,9 @@ class AgentProfile {
     this.verify = true,
     this.useTools = true,
     this.builtin = false,
+    this.tools,
+    this.modelId,
+    this.internet,
   });
 
   final String id;
@@ -92,6 +95,15 @@ class AgentProfile {
   bool useTools;
   final bool builtin;
 
+  /// Nur diese Werkzeuge (Namen); null = alle eingeschalteten.
+  List<String>? tools;
+
+  /// Fester Modell-Wunsch (StoredModel.id); null = automatisch.
+  String? modelId;
+
+  /// Internet in Chats mit diesem Profil: true = immer erlaubt, false = immer aus, null = wie eingestellt.
+  bool? internet;
+
   Map<String, Object> toJson() => {
         'id': id,
         'name': name,
@@ -103,6 +115,9 @@ class AgentProfile {
         'verify': verify,
         'useTools': useTools,
         'builtin': builtin,
+        if (tools != null) 'tools': tools!,
+        if (modelId != null) 'modelId': modelId!,
+        if (internet != null) 'internet': internet!,
       };
 
   factory AgentProfile.fromJson(Map<String, dynamic> j) => AgentProfile(
@@ -116,6 +131,9 @@ class AgentProfile {
         verify: j['verify'] as bool? ?? true,
         useTools: j['useTools'] as bool? ?? true,
         builtin: j['builtin'] as bool? ?? false,
+        tools: (j['tools'] as List?)?.cast<String>(),
+        modelId: j['modelId'] as String?,
+        internet: j['internet'] as bool?,
       );
 
   static List<AgentProfile> defaults() => [
@@ -359,6 +377,7 @@ class Conversation {
     this.color,
     this.guide,
     this.view,
+    this.profileId,
   })  : entries = entries ?? [],
         artifacts = artifacts ?? [],
         updated = updated ?? DateTime.now();
@@ -382,6 +401,7 @@ class Conversation {
   String? color; // Farbmarke (Schlüssel aus tagColors)
   Map<String, dynamic>? guide; // Begleitung durch eine Webseite (Ziel, Plan, aktueller Schritt)
   String? view; // Ausgabeformat für diesen Chat (OutputView), null = automatisch
+  String? profileId; // Profil nur für diesen Chat (null = Ordner-Profil bzw. Standard)
   /// Privater Chat, der sich nicht entschlüsseln ließ: Originaldaten unverändert behalten, nie überschreiben.
   String? sealedBlob;
 
@@ -403,6 +423,7 @@ class Conversation {
         if (color != null) 'color': color,
         if (guide != null) 'guide': guide,
         if (view != null) 'view': view,
+        if (profileId != null) 'profileId': profileId,
       };
 
   factory Conversation.fromJson(Map<String, dynamic> j) => Conversation(
@@ -423,6 +444,7 @@ class Conversation {
         color: j['color'] as String?,
         guide: (j['guide'] as Map?)?.cast<String, dynamic>(),
         view: j['view'] as String?,
+        profileId: j['profileId'] as String?,
       );
 }
 
@@ -493,6 +515,7 @@ class AppSettings {
     this.systemCheckSeen = false,
     Map<String, String>? installed,
     Map<String, String>? systemPrompts,
+    Map<String, String>? folderProfiles,
     Map<String, double>? modelSpeeds,
     this.browserRejectCookies = true,
     this.browserShowActions = true,
@@ -502,6 +525,7 @@ class AppSettings {
         callTemplates = callTemplates ?? [],
         researchSites = researchSites ?? [],
         systemPrompts = systemPrompts ?? {},
+        folderProfiles = folderProfiles ?? {},
         modelSpeeds = modelSpeeds ?? {},
         setups = setups ?? {},
         allowedApps = allowedApps ?? [],
@@ -643,6 +667,8 @@ class AppSettings {
 
   /// Eigener Systemprompt je Profil (Profil-ID → Text); fehlt der Eintrag, gilt der Standard.
   final Map<String, String> systemPrompts;
+  /// Ordner → Profil: Chats im Ordner nutzen dieses Profil (wenn sie kein eigenes haben).
+  final Map<String, String> folderProfiles;
   /// Gemessenes Tempo je Modell (Tokens/s) – entscheidet, ob im Gespräch ein kleineres Modell nötig ist.
   final Map<String, double> modelSpeeds;
 
@@ -727,6 +753,7 @@ class AppSettings {
         'systemCheckSeen': systemCheckSeen,
         'installed': installed,
         'systemPrompts': systemPrompts,
+        'folderProfiles': folderProfiles,
         'modelSpeeds': modelSpeeds,
         'browserRejectCookies': browserRejectCookies,
         'browserShowActions': browserShowActions,
@@ -809,6 +836,7 @@ class AppSettings {
         systemCheckSeen: j['systemCheckSeen'] as bool? ?? false,
         installed: (j['installed'] as Map?)?.cast<String, String>(),
         systemPrompts: (j['systemPrompts'] as Map?)?.cast<String, String>(),
+        folderProfiles: (j['folderProfiles'] as Map?)?.cast<String, String>(),
         modelSpeeds: {for (final e in ((j['modelSpeeds'] as Map?) ?? {}).entries) '${e.key}': (e.value as num).toDouble()},
         browserRejectCookies: j['browserRejectCookies'] as bool? ?? true,
         browserShowActions: j['browserShowActions'] as bool? ?? true,

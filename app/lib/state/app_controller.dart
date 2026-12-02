@@ -672,8 +672,78 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
 
   // --------------------------------------------------------------- Getter
 
-  AgentProfile get activeProfile =>
+  /// Standard-Profil (Einstellungen) – gilt, wo Chat und Ordner nichts anderes festlegen.
+  AgentProfile get defaultProfile =>
       profiles.firstWhere((p) => p.id == settings.activeProfileId, orElse: () => profiles.first);
+
+  /// Profil des Chats, der gerade bearbeitet wird (beim Senden) bzw. angezeigt wird.
+  AgentProfile get activeProfile {
+    final id = running ? (runningConvId ?? _sendConvId ?? current?.id) : current?.id;
+    final c = id == null ? null : conversations.where((x) => x.id == id).firstOrNull;
+    return profileFor(c);
+  }
+
+  /// Chat-Profil → Ordner-Profil → Standard. Für einen neuen, noch leeren Chat: die Vorauswahl.
+  AgentProfile profileFor(Conversation? c) {
+    final id = c == null
+        ? pendingProfileId
+        : c.profileId ?? (c.folder == null ? null : settings.folderProfiles[c.folder]);
+    return profiles.where((p) => p.id == id).firstOrNull ?? defaultProfile;
+  }
+
+  /// Woher kommt das Profil des Chats? 'chat', 'folder' oder 'default'.
+  String profileSource(Conversation? c) {
+    if (c == null) return pendingProfileId == null ? 'default' : 'chat';
+    if (c.profileId != null && profiles.any((p) => p.id == c.profileId)) return 'chat';
+    if (c.folder != null && profiles.any((p) => p.id == settings.folderProfiles[c.folder])) return 'folder';
+    return 'default';
+  }
+
+  /// Profil für den nächsten neuen Chat (bevor er existiert).
+  String? pendingProfileId;
+  String? _sendConvId;
+
+  /// Profil nur für diesen Chat setzen (null = wieder Ordner/Standard).
+  Future<void> setChatProfile(Conversation? c, String? profileId) async {
+    if (c == null) {
+      pendingProfileId = profileId;
+      notifyListeners();
+      return;
+    }
+    c.profileId = profileId;
+    _applyProfileInternet(c, profileFor(c));
+    await storage.saveConversation(c);
+    appLog('Profil', 'Chat „${c.title}“: ${profileFor(c).name}');
+    notifyListeners();
+  }
+
+  /// Profil für alle Chats eines Ordners (null = keins).
+  Future<void> setFolderProfile(String folder, String? profileId) async {
+    if (profileId == null) {
+      settings.folderProfiles.remove(folder);
+    } else {
+      settings.folderProfiles[folder] = profileId;
+    }
+    await storage.saveSettings(settings);
+    appLog('Profil', 'Ordner „$folder“: ${profileId == null ? 'Standard' : profileFor(null).name}');
+    notifyListeners();
+  }
+
+  void _applyProfileInternet(Conversation c, AgentProfile p) {
+    if (p.internet == null) return;
+    c.internetOff = p.internet == false;
+    c.internetAllowed = p.internet == true;
+  }
+
+  /// Profil verlangt ein bestimmtes Modell: vor der Antwort laden (falls vorhanden und noch nicht geladen).
+  Future<void> _applyProfileModel(AgentProfile p) async {
+    final id = p.modelId;
+    if (id == null || loadedModel?.id == id || running) return;
+    final m = models.where((x) => x.id == id).firstOrNull;
+    if (m == null) return;
+    appLog('Profil', '„${p.name}“ möchte ${m.displayName} – lade');
+    await loadModel(m, remember: false);
+  }
 
   bool get needsSystemCheck => !settings.systemCheckSeen && models.isEmpty;
 
@@ -681,6 +751,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   List<AgentTool> get activeTools => activeProfile.useTools
       ? [
           ...tools
+              .where((t) => activeProfile.tools == null || activeProfile.tools!.contains(t.name == 'recall_memory' ? 'remember' : t.name))
               // recall_memory gehört zum Gedächtnis: an, wenn „remember“ an ist
               .where((t) => t.name == 'computer' || settings.enabledTools.contains(t.name == 'recall_memory' ? 'remember' : t.name))
               .where((t) => t.name != 'knowledge_search' || !knowledge.isEmpty)
@@ -2603,7 +2674,9 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   Conversation _ensureConversation() {
     var c = current;
     if (c == null) {
-      c = Conversation(id: newId());
+      c = Conversation(id: newId(), profileId: pendingProfileId);
+      pendingProfileId = null;
+      if (c.profileId != null) _applyProfileInternet(c, profileFor(c));
       conversations.insert(0, c);
       current = c;
       // bereits gewählte Anhänge übernehmen
@@ -5539,6 +5612,10 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       current = c;
     }
     final conv = target ?? _ensureConversation();
+    _sendConvId = conv.id;
+    // Neuer Chat in einem Ordner mit Profil: dessen Internet-Vorgabe übernehmen
+    if (conv.entries.isEmpty && conv.profileId == null && profileSource(conv) == 'folder') _applyProfileInternet(conv, profileFor(conv));
+    if (!voice && !forceCloud) await _applyProfileModel(profileFor(conv));
     // „/job <Auftrag>“: beliebigen Auftrag als Web-Job erledigen lassen
     final jobCmd = RegExp(r'^/(job|erledige)\s+(.+)$', caseSensitive: false, dotAll: true).firstMatch(input.trim());
     if (jobCmd != null && !headless && !voice) {

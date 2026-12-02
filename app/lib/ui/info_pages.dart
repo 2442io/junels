@@ -14,6 +14,11 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.99.4', [
+    'Profil pro Chat: oben im Chat auf den Profilnamen tippen → Profil nur für diesen Chat wählen, bearbeiten oder neu anlegen',
+    'Ordner können ein Profil vorgeben – alle Chats darin nutzen es, solange sie kein eigenes haben',
+    'Profile können jetzt auch ein festes Modell, Internet erlaubt/aus und eine Auswahl an Werkzeugen festlegen; bis zu 30 Schritte',
+  ]),
   ('1.99.3', [
     'Bessere Werkzeugwahl: unbekannte Namen („Was ist Snaff.ai?“, „Was kann Mouse Bot?“) werden nachgeschlagen statt erfunden',
     'Erkannt auch ohne Schlüsselwort: „gerade“, „derzeit“, Öffnungszeiten, Kurse, Spielergebnisse, Sperren · Wetter („Wird es warm?“) · Timer und Wecker · Postfach · „Hab ich Zeit?“ · „Mal mir …“',

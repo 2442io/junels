@@ -5,7 +5,8 @@ import 'package:flutter/material.dart';
 import '../data/models.dart';
 import '../state/app_scope.dart';
 
-Future<void> editProfile(BuildContext context, AgentProfile profile) async {
+/// [makeDefault]: nach dem Speichern als Standard-Profil setzen (Einstellungen); aus dem Chat heraus nicht.
+Future<void> editProfile(BuildContext context, AgentProfile profile, {bool makeDefault = true}) async {
   final app = AppScope.read(context);
   final result = await showDialog<AgentProfile?>(
     context: context,
@@ -17,7 +18,7 @@ Future<void> editProfile(BuildContext context, AgentProfile profile) async {
     return;
   }
   await app.saveProfile(result);
-  await app.selectProfile(result.id);
+  if (makeDefault) await app.selectProfile(result.id);
 }
 
 class _ProfileDialog extends StatefulWidget {
@@ -37,6 +38,9 @@ class _ProfileDialogState extends State<_ProfileDialog> {
   late int _tokensK = widget.profile.maxTokensK;
   late bool _verify = widget.profile.verify;
   late bool _tools = widget.profile.useTools;
+  late String? _model = widget.profile.modelId;
+  late bool? _internet = widget.profile.internet;
+  late Set<String>? _toolSet = widget.profile.tools?.toSet();
 
   @override
   void dispose() {
@@ -74,6 +78,31 @@ class _ProfileDialogState extends State<_ProfileDialog> {
                 value: _tools,
                 onChanged: (v) => setState(() => _tools = v),
               ),
+              const SizedBox(height: 4),
+              DropdownButtonFormField<String?>(
+                initialValue: _model,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Modell'),
+                items: [
+                  const DropdownMenuItem(value: null, child: Text('Automatisch (empfohlen)')),
+                  for (final m in AppScope.read(context).models)
+                    DropdownMenuItem(value: m.id, child: Text(m.displayName, overflow: TextOverflow.ellipsis)),
+                ],
+                onChanged: (v) => setState(() => _model = v),
+              ),
+              const SizedBox(height: 10),
+              Text('Internet', style: t.bodyMedium),
+              const SizedBox(height: 6),
+              SegmentedButton<int>(
+                segments: const [
+                  ButtonSegment(value: 0, label: Text('Wie eingestellt')),
+                  ButtonSegment(value: 1, label: Text('Erlaubt')),
+                  ButtonSegment(value: 2, label: Text('Aus')),
+                ],
+                selected: {_internet == null ? 0 : (_internet! ? 1 : 2)},
+                onSelectionChanged: (v) => setState(() => _internet = switch (v.first) { 1 => true, 2 => false, _ => null }),
+              ),
+              const SizedBox(height: 12),
               Text('Temperatur: ${_temp.toStringAsFixed(1)}', style: t.bodyMedium),
               Slider(
                 value: _temp,
@@ -84,12 +113,29 @@ class _ProfileDialogState extends State<_ProfileDialog> {
                 onChanged: (v) => setState(() => _temp = v),
               ),
               if (_tools) ...[
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Alle eingeschalteten Werkzeuge'),
+                  subtitle: const Text('Aus: nur die ausgewählten – kleine Modelle arbeiten mit wenigen Werkzeugen zuverlässiger'),
+                  value: _toolSet == null,
+                  onChanged: (v) => setState(() => _toolSet = v ? null : {'web_search', 'read_file', 'calculator'}),
+                ),
+                if (_toolSet != null)
+                  Wrap(spacing: 6, runSpacing: 6, children: [
+                    for (final tool in AppScope.read(context).tools.where((x) => x.name != 'recall_memory'))
+                      FilterChip(
+                        label: Text(tool.title),
+                        selected: _toolSet!.contains(tool.name),
+                        onSelected: (v) => setState(() => v ? _toolSet!.add(tool.name) : _toolSet!.remove(tool.name)),
+                      ),
+                  ]),
+                const SizedBox(height: 10),
                 Text('Max. Agenten-Schritte: $_steps', style: t.bodyMedium),
                 Slider(
-                  value: _steps.toDouble(),
+                  value: _steps.toDouble().clamp(1, 30),
                   min: 1,
-                  max: 15,
-                  divisions: 14,
+                  max: 30,
+                  divisions: 29,
                   label: '$_steps',
                   onChanged: (v) => setState(() => _steps = v.round()),
                 ),
@@ -148,6 +194,9 @@ class _ProfileDialogState extends State<_ProfileDialog> {
                 verify: _verify,
                 useTools: _tools,
                 builtin: p.builtin,
+                modelId: _model,
+                internet: _internet,
+                tools: _toolSet?.toList(),
               ),
             );
           },
