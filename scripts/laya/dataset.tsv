@@ -1,0 +1,103 @@
+text	intent	lookup
+Hallo, wie geht's dir?	chat	0
+Erklär mir, wie Photosynthese funktioniert.	chat	0
+Was ist der Unterschied zwischen Virus und Bakterie?	chat	0
+Schreib mir ein kurzes Gedicht über den Herbst.	chat	0
+Wie viele Kontinente gibt es?	chat	0
+Übersetze "Guten Morgen" ins Spanische.	chat	0
+Was bedeutet Resilienz?	chat	0
+Gib mir drei Ideen für ein Abendessen mit Kindern.	chat	0
+Formuliere diese Mail höflicher: Ich brauche das bis morgen.	chat	0
+Wer hat die Relativitätstheorie entwickelt?	chat	0
+Wann begann der Zweite Weltkrieg?	chat	0
+Erklär mir Rekursion wie einem Fünfjährigen.	chat	0
+Was ist 17 mal 23?	chat	0
+Danke, das hat geholfen!	chat	0
+Fass mir den Text oben in drei Sätzen zusammen.	chat	0
+Was ist ein guter Name für eine Katze?	chat	0
+Warum ist der Himmel blau?	chat	0
+Wie schreibt man ein gutes Bewerbungsschreiben?	chat	0
+Was ist die Hauptstadt von Australien?	chat	0
+Kannst du mir Python-Listen erklären?	chat	0
+Was kann Mouse Bot?	web	1
+Wer ist der aktuelle Bundeskanzler von Österreich?	web	1
+Wie steht der Bitcoin-Kurs gerade?	web	1
+Was kostet ein Tesla Model 3 derzeit in Österreich?	web	1
+Was gibt's Neues bei OpenAI?	web	1
+Wer hat gestern das Spiel Rapid gegen Austria gewonnen?	web	1
+Hat das Café Central am Sonntag offen?	web	1
+Was ist Snaff.ai?	web	1
+Gibt es schon ein Update für macOS 27?	web	1
+Welche Filme laufen diese Woche im Kino?	web	1
+Was ist Laya von NandhaKishor?	web	1
+Wie heißt der neue CEO von Intel?	web	1
+Was sagen die Nachrichten heute über die Wahl?	web	1
+Wie viel Einwohner hat Wien aktuell?	web	1
+Was ist Muse Glimmer?	web	1
+Ist die A23 gerade gesperrt?	web	1
+Welche Version von Flutter ist die neueste?	web	1
+Was ist der Leitzins der EZB?	web	1
+Gibt es neue Infos zum iPhone 18?	web	1
+Was ist Krokodil-Coin?	web	1
+Spiel Musik auf Spotify.	app	0
+Lies mir vor, was gerade in Chrome offen ist.	app	0
+Öffne Notizen und schreib: Milch, Brot, Eier.	app	0
+Mach Spotify leiser.	app	0
+Klick in Chrome auf den Anmelde-Knopf.	app	0
+Welche Tabs hab ich in Chrome offen?	app	0
+Starte Safari und geh auf orf.at.	app	0
+Füll das Formular im Browserfenster mit meinem Namen aus.	app	0
+Nächster Titel bitte.	app	0
+Schließ das Popup in Pages.	app	0
+Speicher das Dokument in Pages unter Rechnung.	app	0
+Scroll in Chrome ganz nach unten.	app	0
+Was steht in der markierten Zeile in Numbers?	app	0
+Pausier die Musik.	app	0
+Was hab ich morgen für Termine?	calendar	0
+Trag mir Freitag 14 Uhr Zahnarzt ein.	calendar	0
+Bin ich am Donnerstag Nachmittag frei?	calendar	0
+Wann ist mein nächstes Meeting?	calendar	0
+Verschieb den Termin mit Anna auf nächste Woche.	calendar	0
+Was steht diese Woche noch an?	calendar	0
+Plan mir ein Treffen mit Stefan am Montag Vormittag.	calendar	0
+Hab ich heute noch was?	calendar	0
+Hab ich neue Mails?	mail	0
+Was hat mir Markus geschrieben?	mail	0
+Welche Mails sind noch unbeantwortet?	mail	0
+Schreib eine Mail an Lisa, dass ich später komme.	mail	0
+Fass meinen Posteingang zusammen.	mail	0
+Gibt es was Wichtiges im Postfach?	mail	0
+Antworte auf die letzte Nachricht von der Bank, dass ich zurückrufe.	mail	0
+Ist die Rechnung von A1 schon gekommen?	mail	0
+Erinnere mich in einer Stunde ans Wäsche aufhängen.	reminder	0
+Weck mich morgen um 6.	reminder	0
+Erinnere mich am Abend, Mama anzurufen.	reminder	0
+Stell einen Timer auf 10 Minuten.	reminder	0
+Vergiss nicht, mich an die Steuer zu erinnern, nächsten Montag.	reminder	0
+Sag mir Bescheid, wenn es 17 Uhr ist.	reminder	0
+Mal mir einen Fuchs im Schnee.	image	0
+Erstell ein Logo für mein Café.	image	0
+Ich brauch ein Bild von einem Leuchtturm bei Sonnenuntergang.	image	0
+Generier ein Titelbild für meinen Blogartikel über KI.	image	0
+Zeichne eine Katze im Weltraum.	image	0
+Mach mir eine Illustration für eine Geburtstagseinladung.	image	0
+Wie wird das Wetter morgen in Wien?	weather	1
+Brauch ich heute einen Regenschirm?	weather	1
+Wird es am Wochenende warm?	weather	1
+Schneit es in Innsbruck gerade?	weather	1
+Wie kalt wird es heute Nacht?	weather	1
+Soll ich heute eine Jacke mitnehmen?	weather	1
+Fass das angehängte PDF zusammen.	file	0
+Was steht in der Datei vertrag.docx über die Kündigung?	file	0
+Such in meinen Unterlagen nach der Versicherungsnummer.	file	0
+Welche Zahlen stehen in der Tabelle umsatz.csv?	file	0
+Lies die Präsentation und mach Notizen.	file	0
+Ändere in der Präsentation Folie 3 die Überschrift.	file	0
+Was steht in meinen Notizen zum Projekt Junels?	file	0
+Vergleiche die beiden Angebote im Anhang.	file	0
+Merk dir, dass ich vegetarisch esse.	memory	0
+Merk dir meinen Hochzeitstag: 12. Juni.	memory	0
+Was weißt du über mich?	memory	0
+Vergiss bitte, was ich über meinen Job gesagt habe.	memory	0
+Mein Lieblingsessen ist Gulasch, behalt das.	memory	0
+Wie heißt mein Bruder nochmal?	memory	0

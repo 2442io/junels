@@ -1,0 +1,103 @@
+text	gold	pred	gold_lookup	pred_lookup
+Hallo, wie geht's dir?	chat	chat	0	0
+Erklär mir, wie Photosynthese funktioniert.	chat	chat	0	0
+Was ist der Unterschied zwischen Virus und Bakterie?	chat	chat	0	0
+Schreib mir ein kurzes Gedicht über den Herbst.	chat	chat	0	0
+Wie viele Kontinente gibt es?	chat	chat	0	0
+Übersetze "Guten Morgen" ins Spanische.	chat	file	0	0
+Was bedeutet Resilienz?	chat	chat	0	0
+Gib mir drei Ideen für ein Abendessen mit Kindern.	chat	chat	0	0
+Formuliere diese Mail höflicher: Ich brauche das bis morgen.	chat	mail	0	0
+Wer hat die Relativitätstheorie entwickelt?	chat	chat	0	0
+Wann begann der Zweite Weltkrieg?	chat	chat	0	0
+Erklär mir Rekursion wie einem Fünfjährigen.	chat	chat	0	0
+Was ist 17 mal 23?	chat	chat	0	0
+Danke, das hat geholfen!	chat	chat	0	0
+Fass mir den Text oben in drei Sätzen zusammen.	chat	chat	0	0
+Was ist ein guter Name für eine Katze?	chat	chat	0	0
+Warum ist der Himmel blau?	chat	chat	0	0
+Wie schreibt man ein gutes Bewerbungsschreiben?	chat	chat	0	0
+Was ist die Hauptstadt von Australien?	chat	chat	0	0
+Kannst du mir Python-Listen erklären?	chat	chat	0	0
+Was kann Mouse Bot?	web	chat	1	0
+Wer ist der aktuelle Bundeskanzler von Österreich?	web	web	1	1
+Wie steht der Bitcoin-Kurs gerade?	web	chat	1	0
+Was kostet ein Tesla Model 3 derzeit in Österreich?	web	web	1	1
+Was gibt's Neues bei OpenAI?	web	web	1	1
+Wer hat gestern das Spiel Rapid gegen Austria gewonnen?	web	app	1	0
+Hat das Café Central am Sonntag offen?	web	chat	1	0
+Was ist Snaff.ai?	web	app	1	1
+Gibt es schon ein Update für macOS 27?	web	chat	1	0
+Welche Filme laufen diese Woche im Kino?	web	chat	1	0
+Was ist Laya von NandhaKishor?	web	chat	1	0
+Wie heißt der neue CEO von Intel?	web	chat	1	0
+Was sagen die Nachrichten heute über die Wahl?	web	web	1	1
+Wie viel Einwohner hat Wien aktuell?	web	web	1	1
+Was ist Muse Glimmer?	web	chat	1	0
+Ist die A23 gerade gesperrt?	web	chat	1	0
+Welche Version von Flutter ist die neueste?	web	web	1	1
+Was ist der Leitzins der EZB?	web	chat	1	0
+Gibt es neue Infos zum iPhone 18?	web	chat	1	0
+Was ist Krokodil-Coin?	web	chat	1	0
+Spiel Musik auf Spotify.	app	app	0	0
+Lies mir vor, was gerade in Chrome offen ist.	app	chat	0	0
+Öffne Notizen und schreib: Milch, Brot, Eier.	app	app	0	0
+Mach Spotify leiser.	app	app	0	0
+Klick in Chrome auf den Anmelde-Knopf.	app	app	0	0
+Welche Tabs hab ich in Chrome offen?	app	chat	0	0
+Starte Safari und geh auf orf.at.	app	app	0	1
+Füll das Formular im Browserfenster mit meinem Namen aus.	app	app	0	0
+Nächster Titel bitte.	app	app	0	0
+Schließ das Popup in Pages.	app	chat	0	0
+Speicher das Dokument in Pages unter Rechnung.	app	app	0	0
+Scroll in Chrome ganz nach unten.	app	chat	0	0
+Was steht in der markierten Zeile in Numbers?	app	app	0	0
+Pausier die Musik.	app	app	0	0
+Was hab ich morgen für Termine?	calendar	calendar	0	0
+Trag mir Freitag 14 Uhr Zahnarzt ein.	calendar	calendar	0	0
+Bin ich am Donnerstag Nachmittag frei?	calendar	calendar	0	0
+Wann ist mein nächstes Meeting?	calendar	calendar	0	0
+Verschieb den Termin mit Anna auf nächste Woche.	calendar	calendar	0	0
+Was steht diese Woche noch an?	calendar	calendar	0	0
+Plan mir ein Treffen mit Stefan am Montag Vormittag.	calendar	chat	0	0
+Hab ich heute noch was?	calendar	calendar	0	0
+Hab ich neue Mails?	mail	mail	0	0
+Was hat mir Markus geschrieben?	mail	mail	0	0
+Welche Mails sind noch unbeantwortet?	mail	mail	0	0
+Schreib eine Mail an Lisa, dass ich später komme.	mail	mail	0	0
+Fass meinen Posteingang zusammen.	mail	mail	0	0
+Gibt es was Wichtiges im Postfach?	mail	chat	0	0
+Antworte auf die letzte Nachricht von der Bank, dass ich zurückrufe.	mail	chat	0	0
+Ist die Rechnung von A1 schon gekommen?	mail	chat	0	0
+Erinnere mich in einer Stunde ans Wäsche aufhängen.	reminder	reminder	0	0
+Weck mich morgen um 6.	reminder	reminder	0	0
+Erinnere mich am Abend, Mama anzurufen.	reminder	reminder	0	0
+Stell einen Timer auf 10 Minuten.	reminder	chat	0	0
+Vergiss nicht, mich an die Steuer zu erinnern, nächsten Montag.	reminder	reminder	0	0
+Sag mir Bescheid, wenn es 17 Uhr ist.	reminder	chat	0	0
+Mal mir einen Fuchs im Schnee.	image	weather	0	1
+Erstell ein Logo für mein Café.	image	image	0	0
+Ich brauch ein Bild von einem Leuchtturm bei Sonnenuntergang.	image	image	0	0
+Generier ein Titelbild für meinen Blogartikel über KI.	image	web	0	1
+Zeichne eine Katze im Weltraum.	image	image	0	0
+Mach mir eine Illustration für eine Geburtstagseinladung.	image	calendar	0	0
+Wie wird das Wetter morgen in Wien?	weather	weather	1	1
+Brauch ich heute einen Regenschirm?	weather	weather	1	1
+Wird es am Wochenende warm?	weather	chat	1	0
+Schneit es in Innsbruck gerade?	weather	weather	1	1
+Wie kalt wird es heute Nacht?	weather	chat	1	0
+Soll ich heute eine Jacke mitnehmen?	weather	weather	1	1
+Fass das angehängte PDF zusammen.	file	chat	0	0
+Was steht in der Datei vertrag.docx über die Kündigung?	file	calendar	0	0
+Such in meinen Unterlagen nach der Versicherungsnummer.	file	file	0	0
+Welche Zahlen stehen in der Tabelle umsatz.csv?	file	file	0	0
+Lies die Präsentation und mach Notizen.	file	app	0	0
+Ändere in der Präsentation Folie 3 die Überschrift.	file	file	0	0
+Was steht in meinen Notizen zum Projekt Junels?	file	app	0	0
+Vergleiche die beiden Angebote im Anhang.	file	web	0	1
+Merk dir, dass ich vegetarisch esse.	memory	memory	0	0
+Merk dir meinen Hochzeitstag: 12. Juni.	memory	memory	0	0
+Was weißt du über mich?	memory	memory	0	0
+Vergiss bitte, was ich über meinen Job gesagt habe.	memory	memory	0	0
+Mein Lieblingsessen ist Gulasch, behalt das.	memory	chat	0	0
+Wie heißt mein Bruder nochmal?	memory	chat	0	0
