@@ -95,7 +95,8 @@ class ToolRouter {
     'browser': RegExp(r'browser|https?://|flug|flüge|flight|\bvols?\b|vuelos?|voli\b|hotel|unterkunft|zimmer frei|bahn|zugticket|train|billet|ticket|reservier|buchen|booking|verfügbar|'
         r'tarif|\bprix\b|price|prezz|precio|günstigst|cheapest|moins cher|'
         r'\b[a-z0-9-]+\.(at|de|com|ch|li|net|org|io|eu|info|fyi|app|dev|ai|co|shop)\b|öffne\w* .*(seite|webseite|website)|geh\w* auf|navigier|klick|surf|'
-        r'amazon|ebay|willhaben|shop|bestell|anmelde|formular|auf der seite|im browser|such\w* (auf|bei) '),
+        r'amazon|ebay|willhaben|shop|bestell|anmelde|formular|auf der seite|im browser|such\w* (auf|bei) |'
+        r'termin (bei|beim|im|in der|für)|termin\w* .*(vereinbar|buchen|ausmachen)|vereinbar\w* .*termin|online (buchen|bestellen|anmelden)'),
     'web_fetch': RegExp(r'https?://|www\.|\b[\w-]+\.(com|at|de|ch|li|org|net|io|eu|fyi|ai|app)\b|webseite|website|link\b|artikel'),
     'site_search': RegExp(r'amazon|ebay|geizhals|idealo|willhaben|otto\.de|mediamarkt|thalia|chefkoch|wikipedia|'
         r'shop|kaufen|bestell|angebot|günstig|preisvergleich|produkt|auf [\w-]+\.(at|de|com)\b.*such|such\w* (auf|bei) '),

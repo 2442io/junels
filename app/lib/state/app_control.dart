@@ -197,6 +197,12 @@ class AppControlTool extends AgentTool {
     final action = (args['aktion'] ?? 'oeffnen').toString();
     final query = (args['suche'] ?? '').toString();
     final (app, link, q) = check((args['app'] ?? '').toString(), action, query);
+    // Webbrowser nur öffnen hilft nicht: Aufgaben auf Webseiten erledigt Junels im eigenen Browser
+    if (isWebBrowser(app.id) && action == 'oeffnen' && q.isEmpty) {
+      throw ToolException('Nur ${app.name} zu öffnen erledigt nichts. Für Aufgaben auf Webseiten (Termin buchen, Formular, '
+          'Bestellung, Suche auf einer Seite) nimm das Werkzeug „browser“ und erledige den Auftrag dort Schritt für Schritt '
+          '(Seite öffnen, Formular ausfüllen; vor dem Absenden fragt Junels nach). Ruf control_app dafür nicht erneut auf.');
+    }
     if (action == 'abspielen' && q.isNotEmpty && !android && isMusicApp(app.id)) {
       await ctx.ensureNetwork('Spotify-Link zu „$q“ suchen');
     }
@@ -218,6 +224,11 @@ class AppControlTool extends AgentTool {
     ctx.answerNow = true;
     return execute(app, action, link, query: q);
   }
+
+  static bool isWebBrowser(String id) => const {
+        'com.google.chrome', 'com.apple.safari', 'org.mozilla.firefox', 'com.microsoft.edgemac', 'company.thebrowser.browser',
+        'com.brave.browser', 'com.operasoftware.opera', 'com.android.chrome', 'org.mozilla.firefox_beta', 'com.sec.android.app.sbrowser',
+      }.contains(id.toLowerCase());
 
   static String _label(String a) => switch (a) {
         'oeffnen' => 'Öffnen',

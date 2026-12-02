@@ -14,6 +14,9 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.100.1', [
+    'Web-Aufgaben („Vereinbare einen Termin bei Fressnapf“, „in Chrome bestellen“): Junels erledigt sie im eigenen Browser, statt nur Chrome zu öffnen und aufzuhören',
+  ]),
   ('1.100.0', [
     'Neu: Herzschlag – Junels schaut regelmäßig von selbst nach (Prüfliste, z. B. wichtige Mails, nächster Termin, Regen) und meldet sich nur, wenn es etwas gibt',
     'Einstellbar: wie oft, aktive Stunden, Profil; „Jetzt nachsehen“ zum Ausprobieren; Meldungen unter Ergebnisse, nichts doppelt',

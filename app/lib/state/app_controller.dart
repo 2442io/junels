@@ -3182,8 +3182,17 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         hasImages: hasImages, hasDocs: hasDocs);
     // Mac bedienen: Nennt die Nachricht eine dafür freigegebene App („was ist in Chrome offen?“), gehört das Werkzeug dazu
     final comp = all.where((t) => t.name == 'computer').firstOrNull;
-    if (comp != null && !picked.contains(comp) && mentionsComputerApp(input)) return [...picked, comp];
-    return picked;
+    var out = picked;
+    if (comp != null && !picked.contains(comp) && mentionsComputerApp(input)) out = [...out, comp];
+    // App-Wunsch, der eigentlich eine Web-Aufgabe ist („Termin bei Fressnapf“, „in Chrome bestellen“): eigener Browser dazu
+    final br = all.where((t) => t.name == 'browser').firstOrNull;
+    if (br != null && !out.contains(br) && out.any((t) => t.name == 'control_app' || t.name == 'computer') &&
+        RegExp(r'chrome|safari|firefox|browser|webseite|website|termin (bei|beim|im)|vereinbar|buchen|bestell|reservier|anmeld|formular',
+                caseSensitive: false)
+            .hasMatch(input)) {
+      out = [...out, br];
+    }
+    return out;
   }
 
   /// Nennt [text] eine App, die Junels bedienen darf (Name oder letzter Teil der Bundle-ID)?
