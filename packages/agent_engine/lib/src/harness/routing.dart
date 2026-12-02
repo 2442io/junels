@@ -38,7 +38,37 @@ class ToolRouter {
     for (final e in _ownData.entries) {
       if (e.value.hasMatch(text)) return e.key;
     }
+    // „Was ist Snaff.ai?“, „Was kann Mouse Bot?“: unbekannter Name → nachschlagen statt erfinden
+    if (asksAboutName(text)) return 'web_search';
     return null;
+  }
+
+  static final _nameQuestion = RegExp(
+      r'^\s*(was|wer|wie)\s+(ist|sind|war|kann|macht|bedeutet|heißt|funktioniert|kostet)\s+(?:(?:der|die|das|ein|eine)\s+)?(.+?)[\s?!.]*$',
+      caseSensitive: false);
+
+  /// Fragt [text] nach einem Eigennamen, Produkt oder Projekt? Erkennbar an zwei großgeschriebenen Wörtern nacheinander
+  /// („Muse Glimmer“), Binnen-Großbuchstaben („NandhaKishor“), Punkt („Snaff.ai“), Bindestrich („Krokodil-Coin“)
+  /// oder Ziffern („iPhone 18“). Ein einzelnes Hauptwort („Was ist Resilienz?“) zählt nicht.
+  static bool asksAboutName(String text) {
+    final m = _nameQuestion.firstMatch(text.trim());
+    if (m == null) return false;
+    final rest = m.group(3)!.trim();
+    if (rest.split(RegExp(r'\s+')).length > 6) return false; // ganze Sätze sind keine Namen
+    final words = rest.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+    // zwei großgeschriebene Wörter direkt hintereinander („Muse Glimmer“) – nicht „Hauptstadt von Australien“
+    // (deutsche Hauptwörter sind ohnehin groß)
+    for (var i = 0; i + 1 < words.length; i++) {
+      if (words.length <= 4 && RegExp(r'^[A-ZÄÖÜ]').hasMatch(words[i]) && RegExp(r'^[A-ZÄÖÜ]').hasMatch(words[i + 1])) return true;
+    }
+    if (words.any((w) => RegExp(r'[a-zäöü][A-ZÄÖÜ]').hasMatch(w))) return true; // iPhone, NandhaKishor
+    if (words.any((w) => RegExp(r'^[\wÄÖÜäöü]+\.[a-z]{2,4}$').hasMatch(w))) return true; // snaff.ai
+    if (words.any((w) => RegExp(r'^[A-ZÄÖÜ][\wäöü]*-[A-Za-zÄÖÜ]').hasMatch(w))) return true; // Krokodil-Coin
+    // „Pixel 9“, „Galaxy S25“ – aber keine Rechnung („17,5 % von 2.340 Euro“)
+    if (words.length <= 3 && !rest.contains('%') && words.any((w) => RegExp(r'^[A-ZÄÖÜ]').hasMatch(w)) && words.any((w) => RegExp(r'^[A-Za-z]*\d+[A-Za-z]*$').hasMatch(w))) {
+      return true;
+    }
+    return false;
   }
 
   /// Eigene Daten des Nutzers – ohne Werkzeug kann das Modell nur raten (erfundene Termine o. Ä.)
@@ -73,24 +103,30 @@ class ToolRouter {
         r'flug|flüge|flight|\bvols?\b|hotel|tarif|\bprix\b|price|prezz|precio|actuel|current|latest|'
         r'such(e|en)? (im|nach|mal|mir)|such mir|finde (mir|im)|recherch|'
         r'angebot|kaufen|empfehl\w* .*(produkt|marke)|vergleich|test(sieger|bericht)|'
-        r'aktuell|neueste|letzte woche|börse|aktienkurs|wechselkurs|was kostet|preis von|wer ist (der|die) (aktuelle|neue)'),
+        r'aktuell|neueste|letzte woche|börse|aktienkurs|wechselkurs|was kostet|preis von|wer ist (der|die) (aktuelle|neue)|'
+        // Dinge, die sich ändern – ohne das Wort „suchen“
+        r'\bgerade\b|derzeit|zurzeit|momentan|neue[rnsm]? (ceo|chef\w*|version|infos?|update|modell)|update für|'
+        r'\bkurs\b|bitcoin|krypto|leitzins|inflation|gewonnen|(hat|haben) .* gespielt|spielstand|ergebnis(se)? (von|vom|der)|kino|läuft .* (im|in)|'
+        r'\b(hat|haben|ist|sind)\b .*\b(offen|geöffnet)\b|öffnungszeit|gesperrt|\bstau\b|verkehrslage|einwohner'),
     // Wortgrenzen: „Regenbogen“, „Windows“, „Jackett“ sind keine Wetterfragen
-    'weather': RegExp(r'wetter|weather|forecast|temperature|\brain(ing|y)?\b|\bregen\b|regnet|regenschirm|temperatur|\d+\s*grad\b|\bgrad (wird|hat|haben)|\bschnee\b|schneit|sonnig|'
-        r'\bwind(ig)?\b|gewitter|\bschirm\b|\bjacke\b|vorhersage'),
+    'weather': RegExp(r'wetter|weather|forecast|temperature|\brain(ing|y)?\b|\bregen\b|regnet|regnen|regenschirm|temperatur|\d+\s*grad\b|\bgrad (wird|hat|haben)|\bschnee\b|schneit|sonnig|'
+        r'\bwind(ig)?\b|gewitter|\bschirm\b|\bjacke\b|vorhersage|'
+        r'(wird|ist|bleibt) es .*(warm|kalt|heiß|sonnig|nass|frostig)|wie (warm|kalt|heiß) (wird|ist)|\bfrost\b|hitze'),
     'news': RegExp(r'news|nachrichten|schlagzeilen|neuigkeiten|neues (zu|von|aus|über|bei|in)|was gibt.s neues|was gibt es neues|meldungen|presse|morgen-übersicht'),
     'contacts_search': RegExp(r'nummer von|telefonnummer|handynummer|e-?mail-?adresse von|adresse von|kontakt'),
     'compose_email': RegExp(r'e-?mail|\bmail\b|mail an|mailen'),
     'compose_whatsapp': RegExp(r'whats ?app|\bwa\b'),
     'call_phone': RegExp(r'ruf\w* .*\ban\b|anrufen|telefonier|\banruf'),
-    'calendar_add': RegExp(r'termin|kalender|eintragen|trag .* ein|meeting|besprechung|einladung|veranstaltung|plakat|flyer'),
-    'calendar_list': RegExp(r'termin|kalender|was steht|was hab ich|habe ich (heute|morgen)|agenda|tagesplan|morgen-übersicht|bin ich (frei|verfügbar)'),
+    'calendar_add': RegExp(r'termin|kalender|eintragen|trag .* ein|plan\w* .*(treffen|meeting|termin)|treffen mit|verabred|meeting|besprechung|einladung|veranstaltung|plakat|flyer'),
+    'calendar_list': RegExp(r'termin|kalender|was steht (heute|morgen|übermorgen|diese|nächste|noch|an\b)|was steht .* an\b|'
+        r'treffen mit|nächste[sn]? (meeting|besprechung)|hab\w* ich .*\bzeit\b|hab ich (heute|morgen|.*) noch was|was hab ich|habe ich (heute|morgen)|agenda|tagesplan|morgen-übersicht|bin ich (frei|verfügbar)'),
     'file_search': RegExp(r'datei|dateien|ordner|dokumente? (finden|suchen)|finde .*\.(pdf|docx?|xlsx?|jpg|png)|downloads|schreibtisch'),
     'file_rename': RegExp(r'umbenenn|benenn|dateinamen?'),
     'file_move': RegExp(r'verschieb|sortier|aufräumen|ordne|in den ordner'),
     'calculator': RegExp(r'\d\s*(%|prozent|[+*/^×÷]|mal\b|geteilt|plus|minus|hoch)|rechne|berechne|wurzel|zins'),
     'datetime': RegExp(r'uhrzeit|wie spät|datum|wochentag|welcher tag|kalenderwoche|wie lange (noch )?bis|in \d+ tagen'),
-    'remember': RegExp(r'merk dir|merke dir|vergiss|behalte|notier dir|erinnere dich|was weißt du über mich'),
-    'send_notification': RegExp(r'erinner|wecker|benachrichtig|push|in \d+ (minuten|stunden)|um \d{1,2}[:.]\d{2}|morgen um'),
+    'remember': RegExp(r'merk dir|merke dir|vergiss|behalt|notier dir|erinnere dich|was weißt du über mich|wie (heißt|alt ist) mein|mein(e)? lieblings'),
+    'send_notification': RegExp(r'erinner|wecker|weck mich|timer|stoppuhr|bescheid (geben|sagen)|sag mir bescheid|benachrichtig|push|in \d+ (minuten|stunden)|um \d{1,2}[:.]\d{2}|morgen um'),
     'save_prompt': RegExp(r'prompt|vorlage|als (prompt|vorlage)|jeden (morgen|tag|montag)|täglich'),
     'create_document': RegExp(r'\bpdf\b|dokument|bericht|report|handout'),
     'create_word': RegExp(r'\bword\b|docx|brief\b|anschreiben|kündigung|vorlage|bearbeitbar'),
@@ -101,13 +137,13 @@ class ToolRouter {
         r'musik|playlist|podcast|youtube|\bhör\w* (mir|mal|musik|was)|jazz|\bsong|\blied\b|album|künstler|\bband\b'),
     // Mac bedienen (nur wenn Apps dafür freigegeben sind – sonst gibt es das Werkzeug gar nicht)
     'computer': RegExp(r'klick|tipp\w* (in|ein)|fenster|ausfüll|bedien|menü|knopf|schaltfläche|bildschirm|\bapp\b|öffne|starte|'
-        r'programm|\bmac\b|notiz|finder|einstellung|markier|kopier|einfüg|speicher\w* (die|das|den|unter)|schreib\w* (in|ins)'),
-    'mail_inbox': RegExp(r'\bmails?\b|e-?mails?|posteingang|inbox|unbeantwortet|ungelesen|nachrichten von|hat .* geschrieben|liegengeblieben|unerledigt'),
+        r'programm|\bmac\b|finder|scroll|popup|pop-up|\btabs?\b|einstellung|markier|kopier|einfüg|speicher\w* (die|das|den|unter)|schreib\w* (in|ins)'),
+    'mail_inbox': RegExp(r'\bmails?\b|e-?mails?|posteingang|postfach|nachricht von|was hat mir .* geschrieben|schon (gekommen|eingetroffen|da)\b|antwort\w* auf (die|seine|ihre|meine) (letzte )?nachricht|inbox|unbeantwortet|ungelesen|nachrichten von|hat .* geschrieben|liegengeblieben|unerledigt'),
     'find_loose_ends': RegExp(r'liegengeblieben|liegen geblieben|unerledigt|was (ist|hab ich|habe ich) (noch )?(offen|vergessen)|offene (punkte|aufgaben|sachen|dinge|themen)|nachfassen|was steht (noch )?aus'),
     'edit_file': RegExp(r'folie\s*\d|abschnitt|kapitel|zelle|spalte|\bblatt\b|zeilen? (an|hinzu|ein)|\d+ statt \d+|überarbeit|änder|ersetz|lösch|einfüg|füg .* (ein|hinzu)|korrigier|tausch|umschreib|kürz|ergänz'),
     'create_chart': RegExp(r'diagramm|chart|grafik|balken|kurve|visualisier'),
     'skill_erstellen': RegExp(r'\bskills?\b|fähigkeit'),
-    'generate_image': RegExp(r'(erstell|generier|mal|zeichne|erzeug)\w* .*\b(bild|foto|illustration|logo|grafik)|bild von|zeichne|male mir'),
+    'generate_image': RegExp(r'(erstell|generier|mal|mach|zeichne|erzeug)\w* .*(bild|foto|illustration|logo|grafik)\b|bild von|zeichne|\bmal\w* mir\b|illustration'),
     'knowledge_search': RegExp(r'wissensbasis|meine(n)? (dokument|unterlagen|quellen|notizen)|laut (dem|der|meinen)|im dokument'),
     'search_history': RegExp(r'früher|letztes mal|haben wir (schon|mal)|hatte ich|verlauf|vorhin|gestern (gesagt|gefragt)'),
     'read_file': RegExp(r'datei|file|\.txt|\.csv|\.md\b'),

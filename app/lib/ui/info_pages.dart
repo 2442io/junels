@@ -14,6 +14,11 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.99.3', [
+    'Bessere Werkzeugwahl: unbekannte Namen („Was ist Snaff.ai?“, „Was kann Mouse Bot?“) werden nachgeschlagen statt erfunden',
+    'Erkannt auch ohne Schlüsselwort: „gerade“, „derzeit“, Öffnungszeiten, Kurse, Spielergebnisse, Sperren · Wetter („Wird es warm?“) · Timer und Wecker · Postfach · „Hab ich Zeit?“ · „Mal mir …“',
+    'Getestet mit 130 Beispielsätzen: richtiges Werkzeug vorher 60 %, jetzt 90 %',
+  ]),
   ('1.99.2', [
     'Mac bedienen: Nennt deine Nachricht eine freigegebene App („Was ist in Chrome offen?“), bekommt Junels das Werkzeug – vorher antwortete es manchmal „kein Zugriff“',
   ]),

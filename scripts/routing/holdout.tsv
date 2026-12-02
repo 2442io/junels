@@ -1,0 +1,29 @@
+text	intent	lookup
+Wie geht es dir heute?	chat	0
+Erklär mir den Unterschied zwischen Zinsen und Rendite.	chat	0
+Schreib einen Glückwunsch zum 50er.	chat	0
+Was ist ein Haiku?	chat	0
+Was ist die Formel für Kreisfläche?	chat	0
+Wer schrieb Faust?	chat	0
+Was ist Perplexity Comet?	web	1
+Was kann Claude Fable?	web	1
+Wer ist momentan Bürgermeister von Graz?	web	1
+Was kostet gerade ein Liter Diesel?	web	1
+Hat der Billa am Feiertag offen?	web	1
+Wie hat Sturm Graz gespielt?	web	1
+Was ist Polymarket?	web	1
+Gibt es schon Neuigkeiten zum Pixel 11?	web	1
+Wie warm wird es morgen?	weather	1
+Wird es heute regnen?	weather	1
+Ist es draußen kalt?	weather	1
+Stell einen Wecker auf 7 Uhr.	reminder	0
+Starte einen Timer für die Nudeln, 8 Minuten.	reminder	0
+Sag mir in 20 Minuten Bescheid.	reminder	0
+Hat mir jemand aus dem Büro geschrieben?	mail	0
+Was ist im Postfach Neues?	mail	0
+Habe ich am Mittwoch Zeit?	calendar	0
+Lass uns ein Treffen mit Julia ausmachen, Dienstag.	calendar	0
+Zeichne mir einen Hund mit Hut.	image	0
+Erstell mir ein Plakat-Motiv für das Sommerfest.	image	0
+Behalt im Kopf, dass meine Tochter Lena heißt.	memory	0
+Wie alt ist meine Tochter?	memory	0
