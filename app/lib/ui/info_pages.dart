@@ -14,6 +14,9 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.99.2', [
+    'Mac bedienen: Nennt deine Nachricht eine freigegebene App („Was ist in Chrome offen?“), bekommt Junels das Werkzeug – vorher antwortete es manchmal „kein Zugriff“',
+  ]),
   ('1.99.1', [
     'Mac bedienen: eigener Eintrag unter Erweiterungen mit Kasten „Junels Helfer“ – Status, Knopf „Helfer starten“, direkte Wege zu den Freigaben in den Systemeinstellungen',
     'Hilfe „Mac bedienen lassen“ erklärt die Einrichtung Schritt für Schritt',

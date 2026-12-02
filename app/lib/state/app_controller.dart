@@ -3101,9 +3101,30 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   static String? requiredToolFor(String text, {bool hasFiles = false}) => ToolRouter.requiredToolFor(text, hasFiles: hasFiles);
 
   /// Werkzeuge passend zur Nachricht (Chat und Gespräch).
-  List<AgentTool> toolsFor(String input, {bool hasImages = false, bool hasDocs = false}) =>
-      ToolRouter.select(activeTools, (t) => (name: t.name, title: t.title, description: t.description), input,
-          hasImages: hasImages, hasDocs: hasDocs);
+  List<AgentTool> toolsFor(String input, {bool hasImages = false, bool hasDocs = false}) {
+    final all = activeTools;
+    final picked = ToolRouter.select(all, (t) => (name: t.name, title: t.title, description: t.description), input,
+        hasImages: hasImages, hasDocs: hasDocs);
+    // Mac bedienen: Nennt die Nachricht eine dafür freigegebene App („was ist in Chrome offen?“), gehört das Werkzeug dazu
+    final comp = all.where((t) => t.name == 'computer').firstOrNull;
+    if (comp != null && !picked.contains(comp) && mentionsComputerApp(input)) return [...picked, comp];
+    return picked;
+  }
+
+  /// Nennt [text] eine App, die Junels bedienen darf (Name oder letzter Teil der Bundle-ID)?
+  bool mentionsComputerApp(String text) {
+    final t = text.toLowerCase();
+    for (final a in allowedApps) {
+      if (!a.computer || a.sensitive) continue;
+      final names = {
+        a.name.toLowerCase(),
+        a.id.split('.').last.toLowerCase(),
+        ...a.name.toLowerCase().split(RegExp(r'\s+')).where((w) => w.length >= 4 && w != 'google' && w != 'microsoft' && w != 'apple'),
+      };
+      if (names.any((n) => n.length >= 3 && RegExp('\\b${RegExp.escape(n)}\\b').hasMatch(t))) return true;
+    }
+    return false;
+  }
 
   @Deprecated('toolsFor verwenden')
   List<AgentTool> voiceToolsFor(String input) => toolsFor(input);
@@ -5951,7 +5972,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     // Erst das Modell fragen: reine Wissensfrage → ohne Werkzeuge, kurzer Prompt, sofort Antwort.
     // Weiß es das nicht sicher, gezielt suchen (Websuche mit Auszügen) – kein langes Herumprobieren.
     var knowledgeDone = false;
-    if (direct == null && calc == null && docs.isEmpty && skill == null && !runner.isStopped && isKnowledgeQuestion(input)) {
+    if (direct == null && calc == null && docs.isEmpty && skill == null && !runner.isStopped && isKnowledgeQuestion(input) &&
+        !runTools.any((t) => t.name == 'computer' || t.name == 'browser' || t.name == 'control_app')) {
       final kSw = Stopwatch()..start();
       if (await _askKnowledge(eng, history, input, answer, onAnswer)) {
         knowledgeDone = true;
