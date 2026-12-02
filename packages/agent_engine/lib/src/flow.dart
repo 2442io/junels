@@ -77,6 +77,8 @@ class FlowNode {
   /// Kurzbeschreibung für die Karte.
   String get summary => switch (type) {
         FlowNodeType.trigger => switch (str('mode', 'manual')) {
+            'schedule' when str('days') == 'interval' =>
+              '${_every((config['every'] as num?)?.toInt() ?? 60)} · ${config['fromHour'] ?? 7}–${config['toHour'] ?? 22} Uhr',
             'schedule' => '${str('days', 'daily') == 'weekdays' ? 'Mo–Fr' : (str('days') == 'weekly' ? 'wöchentlich' : 'täglich')} '
                 '${(config['hour'] ?? 8).toString().padLeft(2, '0')}:${(config['minute'] ?? 0).toString().padLeft(2, '0')}',
             'watch' => str('watchTarget').isNotEmpty
@@ -297,6 +299,13 @@ class Workflow {
   bool dueAt(DateTime now) {
     final t = trigger;
     if (!enabled || t == null || t.str('mode') != 'schedule') return false;
+    // Regelmäßig („alle 60 Minuten, 7–22 Uhr“)
+    if (t.str('days') == 'interval') {
+      if (!_inWindow(t, now)) return false;
+      final every = (t.config['every'] as num?)?.toInt() ?? 60;
+      final last = lastRun;
+      return last == null || now.difference(last).inMinutes >= every;
+    }
     final hour = (t.config['hour'] as num?)?.toInt() ?? 8;
     final minute = (t.config['minute'] as num?)?.toInt() ?? 0;
     final days = t.str('days', 'daily');
@@ -311,9 +320,25 @@ class Workflow {
   }
 
   /// Nächster geplanter Start (null = kein Zeitplan).
+  /// Aktive Stunden eines Intervall-Zeitplans (von–bis, auch über Mitternacht).
+  static bool _inWindow(FlowNode t, DateTime d) {
+    final from = (t.config['fromHour'] as num?)?.toInt() ?? 7, to = (t.config['toHour'] as num?)?.toInt() ?? 22;
+    if (from == to) return true;
+    return from < to ? d.hour >= from && d.hour < to : d.hour >= from || d.hour < to;
+  }
+
   DateTime? nextAfter(DateTime now) {
     final t = trigger;
     if (!enabled || t == null || t.str('mode') != 'schedule') return null;
+    if (t.str('days') == 'interval') {
+      final every = (t.config['every'] as num?)?.toInt() ?? 60;
+      var d = (lastRun ?? now).add(Duration(minutes: every));
+      if (d.isBefore(now)) d = now.add(const Duration(minutes: 1));
+      for (var i = 0; i < 48 && !_inWindow(t, d); i++) {
+        d = DateTime(d.year, d.month, d.day, d.hour + 1);
+      }
+      return d;
+    }
     final hour = (t.config['hour'] as num?)?.toInt() ?? 8;
     final minute = (t.config['minute'] as num?)?.toInt() ?? 0;
     final days = t.str('days', 'daily');

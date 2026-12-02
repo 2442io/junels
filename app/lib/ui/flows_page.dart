@@ -231,6 +231,14 @@ class _FlowsPageState extends State<FlowsPage> {
     await _generate();
   }
 
+  Future<void> _guard() async {
+    final app = AppScope.read(context);
+    final nav = Navigator.of(context);
+    final wf = app.flows.guardFlow(name: 'Aufpassen', on: true);
+    await app.flows.upsert(wf);
+    nav.push(MaterialPageRoute(builder: (_) => FlowEditor(id: wf.id)));
+  }
+
   Future<void> _empty() async {
     final app = AppScope.read(context);
     final nav = Navigator.of(context);
@@ -259,6 +267,7 @@ class _FlowsPageState extends State<FlowsPage> {
           onSelected: (v) {
             if (v == 'describe') _describe();
             if (v == 'watch') showWatchDialog(context);
+            if (v == 'guard') _guard();
             if (v == 'empty') _empty();
           },
           itemBuilder: (_) => const [
@@ -268,6 +277,12 @@ class _FlowsPageState extends State<FlowsPage> {
             PopupMenuItem(
                 value: 'watch',
                 child: ListTile(leading: Icon(Icons.radar), title: Text('Webseite oder Thema beobachten'), subtitle: Text('Melden, wenn sich etwas ändert'))),
+            PopupMenuItem(
+                value: 'guard',
+                child: ListTile(
+                    leading: Icon(Icons.monitor_heart_outlined),
+                    title: Text('Aufpassen (Herzschlag)'),
+                    subtitle: Text('Regelmäßig eine Liste prüfen, nur bei Wichtigem melden'))),
             PopupMenuItem(value: 'empty', child: ListTile(leading: Icon(Icons.add_box_outlined), title: Text('Leerer Prozess'), subtitle: Text('Selbst aus Bausteinen bauen'))),
           ],
           child: narrow
@@ -2178,7 +2193,7 @@ class _NodeInspectorState extends State<_NodeInspector> {
           ),
           const SizedBox(height: 14),
           if (mode == 'schedule') ...[
-            OutlinedButton.icon(
+            if (n.str('days') != 'interval') OutlinedButton.icon(
               icon: const Icon(Icons.schedule, size: 18),
               label: Text('${_two((n.config['hour'] as num?)?.toInt() ?? 8)}:${_two((n.config['minute'] as num?)?.toInt() ?? 0)} Uhr'),
               onPressed: () async {
@@ -2199,11 +2214,43 @@ class _NodeInspectorState extends State<_NodeInspector> {
                 ButtonSegment(value: 'daily', label: Text('Täglich')),
                 ButtonSegment(value: 'weekdays', label: Text('Mo–Fr')),
                 ButtonSegment(value: 'weekly', label: Text('Wöchentl.')),
+                ButtonSegment(value: 'interval', label: Text('Regelmäßig')),
               ],
               selected: {n.str('days', 'daily')},
               showSelectedIcon: false,
               onSelectionChanged: (v) => setState(() => _set('days', v.first)),
             ),
+            if (n.str('days') == 'interval') ...[
+              const SizedBox(height: 10),
+              Row(children: [
+                const Expanded(child: Text('Alle')),
+                DropdownButton<int>(
+                  value: const [15, 30, 60, 120, 240].contains((n.config['every'] as num?)?.toInt()) ? (n.config['every'] as num).toInt() : 60,
+                  items: const [
+                    DropdownMenuItem(value: 15, child: Text('15 Minuten')),
+                    DropdownMenuItem(value: 30, child: Text('30 Minuten')),
+                    DropdownMenuItem(value: 60, child: Text('Stunde')),
+                    DropdownMenuItem(value: 120, child: Text('2 Stunden')),
+                    DropdownMenuItem(value: 240, child: Text('4 Stunden')),
+                  ],
+                  onChanged: (v) => setState(() => _set('every', v ?? 60)),
+                ),
+              ]),
+              Row(children: [
+                const Expanded(child: Text('Nur zwischen')),
+                DropdownButton<int>(
+                  value: (n.config['fromHour'] as num?)?.toInt() ?? 7,
+                  items: [for (var h = 0; h < 24; h++) DropdownMenuItem(value: h, child: Text('$h Uhr'))],
+                  onChanged: (v) => setState(() => _set('fromHour', v ?? 7)),
+                ),
+                const Text('  und  '),
+                DropdownButton<int>(
+                  value: (n.config['toHour'] as num?)?.toInt() ?? 22,
+                  items: [for (var h = 0; h < 24; h++) DropdownMenuItem(value: h, child: Text('$h Uhr'))],
+                  onChanged: (v) => setState(() => _set('toHour', v ?? 22)),
+                ),
+              ]),
+            ],
             if (n.str('days') == 'weekly') ...[
               const SizedBox(height: 10),
               DropdownButtonFormField<int>(
@@ -2511,6 +2558,14 @@ class _NodeInspectorState extends State<_NodeInspector> {
         children.add(_modelPicker(n.config, 'provider', null));
         children.add(const SizedBox(height: 12));
         children.add(OutputViewField(value: n.str('output'), label: 'Ausgabe', onChanged: (v) => setState(() => _set('output', v))));
+        children.add(SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Nur melden, wenn es etwas gibt'),
+          subtitle: const Text('Aufpassen: Gibt es nichts Wichtiges, endet der Ablauf still – keine Nachricht, kein Ergebnis. '
+              'Schon Gemeldetes kommt 24 Stunden nicht noch einmal.'),
+          value: n.config['quiet'] == true,
+          onChanged: (v) => setState(() => _set('quiet', v)),
+        ));
         children.add(SwitchListTile(
           contentPadding: EdgeInsets.zero,
           title: const Text('Als Web-Job im Browser'),

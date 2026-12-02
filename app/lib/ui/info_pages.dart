@@ -14,6 +14,12 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.101.0', [
+    'Herzschlag ist jetzt ein Ablauf: Prozesse → + → „Aufpassen (Herzschlag)“ – mehrere Wächter mit eigener Liste und Zeit möglich. Ein schon eingerichteter Herzschlag wurde übernommen',
+    'Abläufe: neuer Zeitplan „Regelmäßig“ (alle 15 Minuten bis 4 Stunden, nur zwischen bestimmten Uhrzeiten)',
+    'Agent-Baustein „Nur melden, wenn es etwas gibt“: ohne Befund endet der Ablauf still, schon Gemeldetes kommt 24 h nicht noch einmal',
+    'Profil-Knopf direkt über der Eingabe (neben Format): Profil dieses Chats sehen und wechseln',
+  ]),
   ('1.100.1', [
     'Web-Aufgaben („Vereinbare einen Termin bei Fressnapf“, „in Chrome bestellen“): Junels erledigt sie im eigenen Browser, statt nur Chrome zu öffnen und aufzuhören',
   ]),

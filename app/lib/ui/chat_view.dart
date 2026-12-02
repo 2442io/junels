@@ -23,6 +23,7 @@ import 'conversation_page.dart';
 import 'file_views.dart';
 import 'markdown_lite.dart';
 import 'answer_views.dart';
+import 'profile_picker.dart';
 import 'skills_page.dart';
 import 'internet_menu.dart';
 import 'quick_nav.dart';
@@ -1777,6 +1778,8 @@ class _InputBarState extends State<_InputBar> {
                             InternetMenu(),
                             SizedBox(width: 6),
                             OutputViewMenu(),
+                            SizedBox(width: 6),
+                            ProfileChip(),
                           ]),
                         ),
                       ),

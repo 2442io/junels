@@ -16,6 +16,7 @@ import 'app_controller.dart';
 import 'run_stats.dart';
 import 'notifications.dart';
 import 'connections.dart';
+import 'heartbeat.dart';
 import 'voice_service.dart' show appLog;
 
 String _two(int v) => v.toString().padLeft(2, '0');
@@ -583,6 +584,36 @@ class FlowService {
     return wf;
   }
 
+  /// Läufe, bei denen „Aufpassen“ nichts zu melden hatte
+  final Set<String> _quietRun = {};
+
+  /// Prozess „Aufpassen“ (Herzschlag): regelmäßig eine Prüfliste, nur bei Wichtigem melden.
+  Workflow guardFlow({required String name, String list = '', int every = 60, int fromHour = 7, int toHour = 22, bool on = false}) {
+    final wf = Workflow(id: newId(), name: name, description: 'Schaut regelmäßig nach und meldet sich nur, wenn es etwas gibt.');
+    wf.enabled = on;
+    wf.allowInternet = true; // Wetter/Websuche aus der Liste – niemand da, um zu fragen
+    wf.nodes.add(FlowNode(id: 'n1', type: FlowNodeType.trigger, title: 'Regelmäßig', config: {
+      'mode': 'schedule',
+      'days': 'interval',
+      'every': every,
+      'fromHour': fromHour,
+      'toHour': toHour,
+    }));
+    wf.nodes.add(FlowNode(id: 'n2', type: FlowNodeType.agent, title: 'Nachsehen', config: {
+      'prompt': 'Schau kurz nach, ob ich gerade etwas wissen oder tun sollte. Prüfliste:\n${list.trim().isEmpty ? defaultGuardList : list.trim()}',
+      'quiet': true,
+    }));
+    wf.nodes.add(FlowNode(id: 'n3', type: FlowNodeType.notify, title: 'Junels meldet sich', config: {
+      'title': 'Junels meldet sich',
+      'text': '{{vorher}}',
+      'kind': 'aktion',
+    }));
+    wf.connect('n1', 'n2');
+    wf.connect('n2', 'n3');
+    wf.layout();
+    return wf;
+  }
+
   /// Prozess „Beobachten“: Auslöser mit Beobachtung → (Zusammenfassen) → Push.
   Workflow watchFlow({
     required String name,
@@ -961,10 +992,12 @@ class FlowService {
           // Stoppen bricht das Warten sofort ab (der Schritt selbst läuft ggf. im Hintergrund aus)
           final result = await Future.any<String?>([work, cancel.future.then<String?>((_) => throw _Cancelled())]);
           if (result == null) {
-            // Bedingung nicht erfüllt
+            // Bedingung nicht erfüllt (bzw. „Aufpassen“: nichts zu melden)
             skipped.add(n.id);
             out[n.id] = prevText;
-            step.observation = 'Bedingung nicht erfüllt – die folgenden Bausteine werden übersprungen.';
+            step.observation = _quietRun.contains(wf.id)
+                ? 'Nichts zu melden – der Ablauf endet still.'
+                : 'Bedingung nicht erfüllt – die folgenden Bausteine werden übersprungen.';
             _set(wf, n.id, 'skipped');
             continue;
           }
@@ -1031,6 +1064,15 @@ class FlowService {
         unawaited(app.notifyUser(NotifyKind.warnung, '${wf.name} fehlgeschlagen',
             fe == null ? 'Ein Baustein ist fehlgeschlagen.' : '${fe.message} · ${fe.hint}',
             target: 'flow:${wf.id}', source: 'flow:${wf.id}'));
+      }
+      // „Aufpassen“ ohne Befund: kein Eintrag in den Ergebnissen
+      if (_quietRun.remove(wf.id) && !failed && !stopped) {
+        conv.entries.remove(log);
+        conv.updated = DateTime.now();
+        await app.storage.saveConversation(conv);
+        await save();
+        app.refreshUi();
+        return;
       }
       log
         ..text = stopped
@@ -1144,6 +1186,8 @@ class FlowService {
       case FlowNodeType.agent:
         var prompt = Workflow.fill(n.str('prompt'), vars);
         if (!n.str('prompt').contains('{{') && prevText.trim().isNotEmpty) prompt = '$prompt\n\nErgebnis des vorigen Schritts:\n$prevText';
+        final quiet = n.config['quiet'] == true && n.config['job'] != true;
+        if (quiet) prompt = quietPrompt(prompt, n.config);
         // Live-Ansicht: was der Agent gerade tut (Banner im Editor und Schritt im Verlauf)
         final lines = <String>[];
         void progress(String line) {
@@ -1160,7 +1204,7 @@ class FlowService {
           app.refreshUi();
           return app.webJobs.runAndWait(goal: prompt, title: n.title.isEmpty ? wf.name : n.title, output: n.str('output'));
         }
-        return app
+        final answer = await app
             .automationAgent(prompt,
                 allowInternet: wf.allowInternet,
                 conv: conv,
@@ -1172,6 +1216,16 @@ class FlowService {
                 meter: _meters[wf.id])
             .timeout(const Duration(minutes: 10),
                 onTimeout: () => throw Exception('Zeitüberschreitung: Der Agent-Schritt lief über 10 Minuten.'));
+        if (quiet) {
+          if (isQuietAnswer(answer)) {
+            appLog('Prozesse', '${wf.name}: nichts zu melden');
+            _quietRun.add(wf.id);
+            return null; // Ablauf endet still (wie eine nicht erfüllte Bedingung)
+          }
+          rememberReport(n.config, answer);
+          unawaited(upsert(wf));
+        }
+        return answer;
       case FlowNodeType.skill:
         final skill = app.skills.byId(n.str('skill'));
         if (skill == null) throw Exception('Skill „${n.str('skillName', n.str('skill'))}“ nicht gefunden');

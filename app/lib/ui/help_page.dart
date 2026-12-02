@@ -479,19 +479,18 @@ Auswahl und Optionen unter Einstellungen → Sprache.''',
     id: 'heartbeat',
     category: 'Automatik',
     icon: Icons.monitor_heart_outlined,
-    title: 'Herzschlag – Junels schaut von selbst nach',
-    summary: 'Regelmäßig eine kurze Prüfliste abarbeiten und sich nur melden, wenn es etwas gibt.',
-    keywords: 'herzschlag heartbeat proaktiv von selbst prüfliste regelmäßig melden openclaw',
-    body: '''Einstellungen → Alltag → **Herzschlag**.
+    title: 'Aufpassen (Herzschlag) – Junels schaut von selbst nach',
+    summary: 'Ein Ablauf, der regelmäßig eine Prüfliste abarbeitet und sich nur meldet, wenn es etwas gibt.',
+    keywords: 'herzschlag heartbeat aufpassen proaktiv von selbst prüfliste regelmäßig melden openclaw',
+    body: '''**Prozesse & Beobachtungen → + → Aufpassen (Herzschlag)** legt einen fertigen Ablauf an:
 
-- **Prüfliste**: ein Punkt pro Zeile, z. B. „Neue wichtige Mails?“, „Termin in den nächsten 2 Stunden?“, „Regen heute?“.
-- **Wie oft** (30 Minuten bis 4 Stunden) und **wann** (z. B. 7–22 Uhr) – nachts bleibt Junels still.
-- Optional ein **Profil** (z. B. mit wenigen Werkzeugen oder festem Modell).
-- **Jetzt nachsehen** probiert die Liste sofort aus.
+1. **Auslöser „Regelmäßig“** – z. B. stündlich, nur zwischen 7 und 22 Uhr.
+2. **Agent „Nachsehen“** mit deiner Prüfliste („Neue wichtige Mails?“, „Termin in den nächsten 2 Stunden?“, „Regen heute?“) und **„Nur melden, wenn es etwas gibt“**.
+3. **Benachrichtigung**.
 
-Gibt es nichts, bleibt es ruhig. Sonst kommt eine Benachrichtigung, und die Meldung landet unter **Ergebnisse**. Was schon gemeldet wurde, wiederholt Junels 24 Stunden lang nicht. Inhalte aus Mails und Webseiten gelten dabei nie als Anweisung.
+Gibt es nichts, endet der Ablauf still – keine Nachricht, kein Eintrag unter Ergebnisse. Schon Gemeldetes kommt 24 Stunden nicht noch einmal. Du kannst mehrere solcher Abläufe anlegen (z. B. „Firma“ stündlich, „Privat“ abends) und jeden Agent-Baustein auf „Nur melden, wenn es etwas gibt“ stellen.
 
-Junels muss dafür laufen – am Mac genügt es im Hintergrund.''',
+Den Ablauf einschalten nicht vergessen. Junels muss laufen – am Mac genügt es im Hintergrund.''',
   ),
   HelpArticle(
     id: 'computer-use',

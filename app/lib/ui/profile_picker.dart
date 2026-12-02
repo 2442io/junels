@@ -123,3 +123,42 @@ class _ProfilePicker extends StatelessWidget {
     );
   }
 }
+
+/// Knopf über der Eingabe (neben Gerät · Fragen · Format): zeigt und wechselt das Profil dieses Chats.
+class ProfileChip extends StatelessWidget {
+  const ProfileChip({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context);
+    final c = AppColors.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final own = app.profileSource(app.current) != 'default';
+    return Tooltip(
+      message: tr('Profil für diesen Chat'),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(99),
+        onTap: () => openProfilePicker(context),
+        child: Container(
+          height: 38,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          decoration: BoxDecoration(
+            color: own ? scheme.primaryContainer : scheme.surface,
+            borderRadius: BorderRadius.circular(99),
+            border: Border.all(color: own ? scheme.primary.withValues(alpha: 0.5) : c.border),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(Icons.badge_outlined, size: 18, color: own ? scheme.primary : scheme.onSurface),
+            const SizedBox(width: 6),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 160),
+              child: Text(tr(app.profileFor(app.current).name),
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: own ? scheme.primary : scheme.onSurface)),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
