@@ -14,6 +14,10 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.102.2', [
+    'Aussprache: Mail-Adressen mit Bindestrich-Domains („hilfe@id-austria.gv.at“ → hilfe ät I De Austria Punkt Ge Fau Punkt A Te), Wortteile wie „E-Mail-Adresse“ oder „YouTube-Kanal“',
+    '„(Quelle: …)“ wird nicht mehr vorgelesen',
+  ]),
   ('1.102.1', [
     'Bessere Aussprache: rund 100 englische Wörter und Marken (YouTube, Manhunt, Google, iPhone, WhatsApp, Update, Meeting …) klingen jetzt richtig',
     'Domains und Mail-Adressen werden verständlich gesprochen („orf.at“ → O Er Eff Punkt A Te, „youtube.com“ → Juhtjuhb Punkt komm); Abkürzungen wie KI, ORF, PDF buchstabiert',

@@ -6,6 +6,7 @@ String cleanForSpeech(String md) {
   s = s.replaceAll(RegExp(r'```.*$', dotAll: true), ' '); // unvollständiger Codeblock
   s = s.replaceAllMapped(RegExp(r'\[([^\]]+)\]\([^)]+\)'), (m) => m[1]!);
   s = s.replaceAllMapped(RegExp(r'https?://([^/\s]+)\S*'), (m) => m[1]!);
+  s = s.replaceAll(RegExp(r'\s*\(\s*(Quellen?|Source)\s*:[^)]*\)', caseSensitive: false), ''); // „(Quelle: …)“ nicht vorlesen
   s = s.replaceAll(RegExp(r'^\s*\|.*\|\s*$', multiLine: true), ' ');
   s = s.replaceAll(RegExp(r'^#{1,6}\s*', multiLine: true), '');
   s = s.replaceAll(RegExp(r'^\s*[-*+]\s+', multiLine: true), '');
@@ -221,8 +222,12 @@ String _speakDomain(String host) {
     } else if (last) {
       out.add(_tldSpoken[p] ?? _spell(p));
     } else {
-      out.add(_englishSpoken[p] ??
-          (p.length <= 3 || !RegExp(r'[aeiouäöü]').hasMatch(p) ? _spell(p) : p.split('-').join(' ')));
+      // Teile mit Bindestrich einzeln: „id-austria“ → I De Austria
+      out.add(p
+          .split('-')
+          .where((x) => x.isNotEmpty)
+          .map((x) => _englishSpoken[x] ?? (x.length <= 3 || !RegExp(r'[aeiouäöü]').hasMatch(x) ? _spell(x) : x))
+          .join(' '));
     }
   }
   return out.join(' Punkt ');
@@ -250,7 +255,16 @@ String _speakForeign(String t) {
   t = t.replaceAllMapped(RegExp(r'(?<![\p{L}\d-])([A-Za-z][A-Za-z-]*[A-Za-z])(?![\p{L}\d-])', unicode: true), (m) {
     final w = m.group(1)!;
     if (_spellOut.contains(w)) return _spell(w);
-    return _englishSpoken[w.toLowerCase()] ?? w;
+    final hit = _englishSpoken[w.toLowerCase()];
+    if (hit != null) return hit;
+    // zusammengesetzt: „E-Mail-Adresse“, „YouTube-Kanal“ → Teile einzeln
+    if (w.contains('-')) {
+      final parts = w.split('-');
+      if (parts.length == 2 && parts[0].length == 1 && _englishSpoken.containsKey(w.toLowerCase())) return _englishSpoken[w.toLowerCase()]!;
+      final joined = w.toLowerCase().startsWith('e-mail') ? 'I-Mehl${w.substring(6)}' : w;
+      return joined.split('-').map((x) => _spellOut.contains(x) ? _spell(x) : (_englishSpoken[x.toLowerCase()] ?? x)).join('-');
+    }
+    return w;
   });
   return t;
 }
@@ -324,6 +338,7 @@ String normalizeForSpeech(String s, {String language = 'de'}) {
   t = t.replaceAll(RegExp(r'\s*[()\[\]]\s*'), ', ');
   t = t.replaceAllMapped(RegExp(r'(\p{L})/(\p{L})', unicode: true), (m) => '${m.group(1)} ${language == 'en' ? 'or' : 'oder'} ${m.group(2)}');
   t = t.replaceAll(RegExp(r'["„“”«»]'), '');
+  t = t.replaceAllMapped(RegExp(r'\s*,\s*([.!?])'), (m) => m.group(1)!);
   t = t.replaceAll(RegExp(r'\s*,\s*(,\s*)+'), ', ').replaceAll(RegExp(r'\s+'), ' ').replaceAll(RegExp(r'^[,\s]+'), '').trim();
   return t;
 }
