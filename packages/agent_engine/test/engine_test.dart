@@ -2015,6 +2015,10 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
     check(cleanModelText('assistant\nIch sehe keinen Knopf.') == 'Ich sehe keinen Knopf.', 'Rollenname „assistant“ am Anfang weg');
     check(cleanModelText('Modelle für dich: drei') == 'Modelle für dich: drei', 'normales Wort bleibt');
     check(cleanModelText('assis', streaming: true) == '', 'Streaming: halber Rollenname versteckt');
+    check(locationField([{'id': 1, 'kind': 'input', 'label': 'address', 'type': 'search'}])?['id'] == 1, 'Ortssuche: Feld „address“ erkannt');
+    check(locationField([{'id': 1, 'kind': 'input', 'label': 'E-Mail-Adresse', 'type': 'email'}, {'id': 2, 'kind': 'input', 'label': 'Suche', 'type': 'search'}]) == null, 'Ortssuche: Mail-/Suchfeld nicht verwechselt');
+    check(locationField([{'id': 3, 'kind': 'input', 'label': '', 'ph': 'PLZ oder Ort', 'type': 'text'}])?['id'] == 3, 'Ortssuche: Platzhalter „PLZ oder Ort“');
+    check(isJunkLink('https://www.google.com/maps/@47,13', 'Fehler bei Google Maps melden'), 'Karten-Fußzeile ist kein Treffer');
     check(cleanModelText('<think>hmm</think>\nAntwort') == 'Antwort', 'Qwen <think>');
     check(cleanModelText('Antwort<end_of_turn>') == 'Antwort', 'Endmarker');
     check(skipThinking('<|turn>user\nhi<turn|>\n<|turn>model\n').endsWith('<|channel>thought\n<channel|>'),

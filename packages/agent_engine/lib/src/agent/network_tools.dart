@@ -610,10 +610,11 @@ List<PageItem> extractPageItems(String html, Uri base) {
 final _junkHost = RegExp(
     r'(^|\.)(apps\.apple\.com|itunes\.apple\.com|play\.google\.com|appgallery\.huawei\.com|appgallery\.cloud\.huawei\.com|'
     r'galaxy\.store|microsoft\.com|facebook\.com|instagram\.com|twitter\.com|x\.com|youtube\.com|tiktok\.com|'
-    r'linkedin\.com|pinterest\.\w+|whatsapp\.com|t\.me|threads\.net)$');
+    r'linkedin\.com|pinterest\.\w+|whatsapp\.com|t\.me|threads\.net|maps\.google\.com)$');
 final _junkTitle = RegExp(
     r'^(app ?store|apple|google play|play store|huawei|appgallery|app gallery|facebook|instagram|youtube|tiktok|'
-    r'impressum|datenschutz\w*|agb|kontakt|cookie\w*|anmelden|login|registrieren|newsletter|hilfe|karriere|presse)\b',
+    r'impressum|datenschutz\w*|agb|kontakt|cookie\w*|anmelden|login|registrieren|newsletter|hilfe|karriere|presse|'
+    r'fehler bei google maps|report a map|nutzungsbedingungen|terms|kurzbefehle|keyboard shortcuts)\b',
     caseSensitive: false);
 
 /// Lesbarer, kurzer Link: Werbe-Weiterleitungen auflösen, Tracking entfernen.

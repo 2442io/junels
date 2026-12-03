@@ -14,6 +14,12 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.103.1', [
+    'Begleiten: Knöpfe werden mit ihrem sichtbaren Text erkannt (bisher bei manchen Seiten nur „Zur # gehen“ – deshalb fand Junels z. B. bei Fressnapf „Termin vereinbaren“ nicht)',
+    'Filial-/Salonsuche: Junels trägt PLZ und Ort aus „Meine Daten“ selbst ins Suchfeld ein, wählt den nächsten Standort und klickt weiter zur Buchung',
+    'Verlangt die Seite unterwegs ein Kundenkonto, übergibt Junels sofort an dich („Weiter“ tippen, dann geht es weiter) statt stehen zu bleiben',
+    'Seite wird beim Start nicht mehr doppelt geladen; Karten-Fußzeilen („Fehler bei Google Maps melden“) erscheinen nicht mehr als Treffer',
+  ]),
   ('1.103.0', [
     'Begleiten handelt selbst: findet den Weg zum Formular allein (Knopf „Termin buchen“, Filiale/Kachel, eingebettetes Buchungsfenster) statt zu beschreiben, was es sieht',
     '„Meine Daten“ (Name, Adresse, E-Mail, Telefon) werden automatisch eingetragen – Junels fragt nur noch, was wirklich fehlt',

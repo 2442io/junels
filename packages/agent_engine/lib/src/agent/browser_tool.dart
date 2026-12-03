@@ -57,7 +57,7 @@ const browserSnapshotJs = r'''
   var ptr=function(x){try{return getComputedStyle(x).cursor==='pointer';}catch(y){return false;}};
   docs.forEach(function(d){
     var mk=new Set(all);
-    var cand=d.querySelectorAll('div,span,li,p,img');
+    var cand=d.querySelectorAll('div,span,li,p,img,h1,h2,h3,h4,h5,td');
     for(var k=0,c=0;k<cand.length&&k<5000&&c<120;k++){
       var e=cand[k];
       if(mk.has(e)||!ptr(e))continue;
@@ -84,7 +84,7 @@ const browserSnapshotJs = r'''
     // Eingabefelder: nie den eingegebenen Wert lesen (Passwörter, persönliche Daten) – nur Beschriftungen
     var isField=(tag==='input'&&!/^(submit|button|image|reset)$/.test(type))||tag==='textarea'||tag==='select';
     var lab=null;try{lab=e.id?e.ownerDocument.querySelector('label[for="'+CSS.escape(e.id)+'"]'):null;}catch(x){}
-    var label=txt(e.getAttribute('aria-label'))||(isField?'':txt(it(e)))||txt(lab?it(lab):'')||txt(e.getAttribute('placeholder'))||txt(e.getAttribute('title'))||(isField?'':txt(e.value))||(img?txt(img.alt):'')||txt(e.getAttribute('name'));
+    var label=(isField?'':txt(it(e)))||txt(e.getAttribute('aria-label'))||txt(lab?it(lab):'')||txt(e.getAttribute('placeholder'))||txt(e.getAttribute('title'))||(isField?'':txt(e.value))||(img?txt(img.alt):'')||txt(e.getAttribute('name'));
     if(!label&&tag!=='input'&&tag!=='textarea'&&tag!=='select')continue;
     n++;e.setAttribute('data-jid',String(n));
     var kind=tag==='a'?'link':(tag==='input'||tag==='textarea'||e.getAttribute('contenteditable')==='true'||e.getAttribute('role')==='searchbox')?'input':tag==='select'?'select':'button';
@@ -96,6 +96,7 @@ const browserSnapshotJs = r'''
       if(type==='password'||ac.indexOf('cc-')===0||ac.indexOf('password')>=0||/card|cvc|cvv|iban|kreditkarte|kartennummer/i.test(o.name+' '+o.ph))o.secret=1;
       if(type==='search'||/such|search|query|^q$|^k$|^s$|^fs$/i.test(o.name+' '+o.ph+' '+label)||e.getAttribute('role')==='searchbox')o.search=1;}
     if(kind==='link')o.href=e.href;
+    if(e.closest&&e.closest('[role=dialog],dialog,[aria-modal="true"]'))o.dlg=1;
     if(kind==='select')o.options=Array.prototype.slice.call(e.options||[]).slice(0,12).map(function(x){return txt(x.text);});
     if(kind==='checkbox'||kind==='radio')o.checked=!!e.checked;
     els.push(o);
@@ -421,6 +422,7 @@ class BrowserTool extends AgentTool {
       '"collect" (sammelt alle Einträge der Ergebnisliste über mehrere Seiten als Tabelle; target = Seitenzahl, z. B. 3; '
       'text = "details" öffnet zusätzlich die Detailseiten, "neu" liefert nur bisher nicht gesehene Einträge), '
       '"autofill" (füllt das Formular aus „Meine Daten“ des Nutzers: Name, Adresse, E-Mail …), '
+      '"locate" (trägt PLZ/Ort aus „Meine Daten“ in eine Orts-/Filialsuche ein und sucht – nie den Nutzer nach seinem Ort fragen), '
       '"download" (target = Nummer eines Links oder Adresse, text = Dateiname: speichert die Datei, z. B. eine Rechnung als PDF). '
       'type/select/check gehen auch mit F-Nummern. Nach jeder Aktion bekommst du die Seite mit nummerierten Elementen [n]. '
       'Nie Passwörter, Ausweis-, Sozialversicherungs- oder Zahlungsdaten eingeben (🔒-Felder trägt der Nutzer ein).';
@@ -429,7 +431,7 @@ class BrowserTool extends AgentTool {
   @override
   List<ToolParam> get params => const [
         ToolParam('action', ParamType.enumeration, 'Was tun',
-            values: ['open', 'search', 'click', 'type', 'select', 'check', 'scroll', 'next', 'back', 'read', 'form', 'mark', 'collect', 'autofill', 'download']),
+            values: ['open', 'search', 'click', 'type', 'select', 'check', 'scroll', 'next', 'back', 'read', 'form', 'mark', 'collect', 'autofill', 'locate', 'download']),
         ToolParam('target', ParamType.string, 'Adresse, Webseite oder Nummer des Elements'),
         ToolParam('text', ParamType.string, 'Text zum Eingeben oder Suchbegriffe (sonst leer)'),
       ];
@@ -547,6 +549,8 @@ class BrowserTool extends AgentTool {
         return _form(d);
       case 'autofill' || 'ausfüllen':
         return _autofill(d);
+      case 'locate' || 'standort':
+        return _locate(d);
       case 'collect' || 'sammeln':
         final r = await _collect(d, int.tryParse(target.replaceAll(RegExp(r'[^0-9]'), '')) ?? 3, text.toLowerCase());
         ctx.answerNow = true;
@@ -706,6 +710,38 @@ class BrowserTool extends AgentTool {
             ? 'Ausfüllen aus „Meine Daten“ hat nicht geklappt.'
             : 'Aus „Meine Daten“ ausgefüllt (die Werte sieht nur der Nutzer): ${done.join(', ')}. '
                 'Prüfe, was noch offen ist; 🔒-Felder trägt der Nutzer selbst ein, absenden tut der Nutzer.');
+  }
+
+  /// Orts-/Filialsuche („Salon in deiner Nähe“, PLZ-Suche): PLZ und Ort aus „Meine Daten“ eintragen und suchen.
+  Future<String> _locate(BrowserDriver d) async {
+    final data = myData?.call() ?? const <String, String>{};
+    final place = [data['plz'] ?? '', data['ort'] ?? ''].map((x) => x.trim()).where((x) => x.isNotEmpty).join(' ');
+    if (place.isEmpty) {
+      return 'In „Meine Daten“ stehen weder PLZ noch Ort. Frag den Nutzer nach PLZ oder Ort und trag es mit action type ins Suchfeld ein.';
+    }
+    final snap = await _read(d);
+    final el = locationField(_lastEls);
+    if (el == null) return _format(snap, note: 'Auf dieser Seite ist kein Orts-Suchfeld (PLZ/Ort/Adresse) zu sehen.');
+    final no = await _denied('fill', 'Ort aus „Meine Daten“ in die Suche eintragen');
+    if (no != null) return no;
+    final id = _num(el['id']);
+    await _point(d, el, 'sucht in deiner Nähe');
+    final before = _sig;
+    await _act(d, _actJs(id, 'type', place, true));
+    await d.settle();
+    await Future<void>.delayed(const Duration(milliseconds: 1500));
+    await _read(d);
+    if (_sig == before) {
+      // Enter hat nichts ausgelöst: den Such-Knopf neben dem Feld drücken
+      try {
+        await d.eval(_searchButtonJs(id));
+        await d.settle();
+        await Future<void>.delayed(const Duration(milliseconds: 1500));
+      } catch (_) {}
+    }
+    return _snapshot(d,
+        note: 'PLZ/Ort aus „Meine Daten“ ins Suchfeld „${el['label']}“ eingetragen und gesucht (den Wert sieht nur der Nutzer). '
+            'Wähl jetzt den passenden Eintrag (der erste ist meist der nächste) und klick dort weiter Richtung Ziel.');
   }
 
   /// Ergebnisliste über mehrere Seiten sammeln (optional mit Detailseiten) → Tabelle
@@ -907,7 +943,7 @@ class BrowserTool extends AgentTool {
         _ => 'Knopf',
       };
       final extra = e['kind'] == 'select' ? ' (${(e['options'] as List?)?.take(6).join(' | ')})' : '';
-      b.writeln('[${e['id']}] $kind „${e['label']}“$extra');
+      b.writeln('[${e['id']}] $kind „${e['label']}“$extra${e['dlg'] == 1 ? ' (im offenen Fenster)' : ''}');
     }
     if (snap['more'] == true) b.writeln('(weiter unten gibt es mehr – action scroll)');
     if (looksLikeLogin(snap)) {
@@ -935,6 +971,33 @@ class BrowserTool extends AgentTool {
     return b.toString().trim();
   }
 }
+
+/// Suchfeld für Ort/PLZ/Adresse (Filial- oder Salonsuche) unter den Elementen einer Seite – kein Mail- oder Geheimfeld.
+Map<String, dynamic>? locationField(List<Map<String, dynamic>> els) {
+  final want = RegExp(r'adress|address|\bplz\b|postleitzahl|\bort\b|standort|stadt|location|\bzip\b|postal|city|umkreis|in deiner nähe|in ihrer nähe|filiale suchen|markt suchen',
+      caseSensitive: false);
+  final not = RegExp(r'mail|newsletter|passwor|rechnungs|liefer|stra(ss|ß)e', caseSensitive: false);
+  for (final e in els) {
+    if (e['kind'] != 'input' || e['secret'] == 1) continue;
+    final t = '${e['label'] ?? ''} ${e['name'] ?? ''} ${e['ph'] ?? ''}';
+    final type = '${e['type'] ?? ''}';
+    if (type == 'email' || type == 'password' || type == 'tel' || type == 'checkbox' || type == 'radio') continue;
+    if (want.hasMatch(t) && !not.hasMatch(t)) return e;
+  }
+  return null;
+}
+
+String _searchButtonJs(int id) => '''
+(function(){
+  var e=document.querySelector('[data-jid="$id"]');if(!e)return "{}";
+  for(var p=e.parentElement,k=0;p&&k<4;p=p.parentElement,k++){
+    var bs=p.querySelectorAll('button,input[type=submit]');
+    for(var i=0;i<bs.length;i++){var b=bs[i];
+      if(b!==e&&!/zurücksetzen|reset|clear|löschen|schließen|close|standort/i.test((b.getAttribute('aria-label')||'')+' '+(b.innerText||''))){b.click();return "{}";}}
+  }
+  return "{}";
+})()
+''';
 
 /// Einen aufgenommenen Schritt abspielen. Gibt null zurück, wenn es geklappt hat, sonst den Grund
 /// (dann springt das Modell ein). [params] füllt Platzhalter wie {suchbegriff}.

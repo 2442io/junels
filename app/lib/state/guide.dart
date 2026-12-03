@@ -247,14 +247,36 @@ class GuideTool extends AgentTool {
     // Formular gleich lesen – sonst selbst den Weg dorthin suchen (Buchungs-Knopf, eingebettetes Fenster)
     var (form, fields) = await _readForm(ctx);
     final path = <String>[];
-    for (var hop = 0; fields.length < 2 && hop < 3; hop++) {
+    _tried.clear();
+    _located = false;
+    for (var hop = 0; fields.length < 2 && hop < 6; hop++) {
       final label = await _stepTowardsForm(g, ctx);
       if (label == null) break;
-      path.add(label);
+      if (label.isNotEmpty) path.add(label);
       (form, fields) = await _readForm(ctx);
     }
     if (path.isNotEmpty) page = await browser.run({'action': 'read', 'target': '', 'text': ''}, ctx);
-    final went = path.isEmpty ? '' : 'Junels hat selbst geklickt: ${path.map((x) => '„$x“').join(' → ')}.\n';
+    var went = path.isEmpty ? '' : 'Junels hat selbst erledigt: ${path.map((x) => '„$x“').join(' → ')}.\n';
+    // Unterwegs kommt eine Anmeldung (Kundenkonto): gleich an den Nutzer übergeben, danach weitermachen
+    var loggedIn = false;
+    if (fields.length < 2 && path.isNotEmpty && _loginWall(page)) {
+      g.setPlan('Zur Buchung finden\nAnmelden oder Konto anlegen (du)\nAngaben & Termin wählen\nPrüfen & absenden (du bestätigst)');
+      g.complete(1);
+      await _store(c, g);
+      final ok = await service.handOver('🙋 Ich bin bis zur Buchung gekommen (${path.join(' → ')}). Bitte melde dich an oder leg ein '
+          'Kundenkonto an – danach tippe auf „Weiter“ und ich mache weiter.');
+      page = await browser.run({'action': 'read', 'target': '', 'text': ''}, ctx);
+      if (!ok || _loginWall(page)) {
+        return '$went$page\n\nSO WEITER: Die Seite verlangt jetzt eine Anmeldung bzw. ein Kundenkonto – das macht der Nutzer selbst. '
+            'Sag in 2 Sätzen, was du schon erledigt hast und dass er sich im Browser anmelden und danach „Weiter“ sagen soll. '
+            'Keine Pläne oder Werkzeugnamen im Text.';
+      }
+      loggedIn = true;
+      g.complete(2);
+      await _store(c, g);
+      went += 'Der Nutzer hat sich angemeldet.\n';
+      (form, fields) = await _readForm(ctx);
+    }
     if (fields.length >= 2) {
       final filled = await _autofill(ctx);
       if (filled.isNotEmpty) (form, fields) = await _readForm(ctx, note: filled);
@@ -277,13 +299,14 @@ class GuideTool extends AgentTool {
           'Sag in 1 Satz, was du schon erledigt hast, und frag dann NUR die Pflichtangaben, die wirklich noch offen sind '
           '(höchstens 3, je mit kurzer Erklärung). Ist nichts mehr offen: begleiten aktion pruefen.';
     }
-    g.setPlan('Zum Formular finden\nAngaben sammeln\nFormular ausfüllen\nPrüfen & absenden (du bestätigst)');
-    if (path.isNotEmpty) g.complete(1);
-    await _store(c, g);
+    if (!loggedIn) {
+      g.setPlan('Zum Formular finden\nAngaben sammeln\nFormular ausfüllen\nPrüfen & absenden (du bestätigst)');
+      await _store(c, g);
+    }
     return 'Begleitung gestartet – der Nutzer sieht die Seite im Browser.\n$went$page\n\n'
         'SO WEITER: Hier ist noch kein Formular. Handle SELBST: klick den Knopf/Link/die Kachel, die zum Ziel „${g.goal}“ führt '
-        '(z. B. „Termin buchen“, „Online-Antrag“, eine Filiale/Leistung, ein „Fenster“-Element = eingebettete Buchung) mit browser click, '
-        'scroll, wenn nichts passt, und lies danach begleiten aktion formular. Beschreib dem Nutzer nicht, was du siehst – tu es. '
+        '(z. B. „Termin buchen“, „Online-Antrag“, eine Filiale/Leistung, ein „Fenster“-Element = eingebettete Buchung) mit browser click; '
+        'gibt es eine Orts-/Filialsuche: browser locate (nimmt PLZ/Ort aus „Meine Daten“); scroll, wenn nichts passt, und lies danach begleiten aktion formular. Beschreib dem Nutzer nicht, was du siehst – tu es. '
         'Frag nur, wenn es mehrere gleich gute Wege gibt. Keine Pläne oder Werkzeugnamen im Text.';
   }
 
@@ -321,45 +344,77 @@ class GuideTool extends AgentTool {
       r'konto|warenkorb|facebook|instagram|youtube|teilen|share|app (laden|herunterladen)|jobs?|karriere',
       caseSensitive: false);
 
-  /// Einen Schritt Richtung Formular selbst gehen: eingebettetes Buchungsfenster öffnen oder den passenden Knopf drücken.
-  Future<String?> _stepTowardsForm(Guide g, ToolContext ctx) async {
-    if (browser.lastElements.isEmpty) {
-      try {
-        await browser.run({'action': 'read', 'target': '', 'text': ''}, ctx);
-      } catch (_) {
-        return null;
-      }
-    }
-    final els = browser.lastElements;
-    Map<String, dynamic>? pick = els.where((e) => e['kind'] == 'frame').firstOrNull;
-    if (pick == null) {
-      final goalStems = [
-        for (final w in g.goal.toLowerCase().split(RegExp(r'[^a-zäöüß0-9]+')))
-          if (w.length >= 5) w.substring(0, w.length > 7 ? 6 : w.length - 1),
-      ];
-      int score(Map<String, dynamic> e) {
-        final l = '${e['label'] ?? ''}';
-        if (l.isEmpty || l.length > 80 || _offWay.hasMatch(l)) return 0;
-        var s = _wayWords.hasMatch(l) ? 3 : 0;
-        final low = l.toLowerCase();
-        s += goalStems.where(low.contains).length;
-        if (s > 0 && e['kind'] == 'button') s++;
-        return s;
-      }
+  final _tried = <String>{};
+  bool _located = false;
 
-      final ranked = [
-        for (final e in els)
-          if (e['kind'] == 'button' || e['kind'] == 'link')
-            if (score(e) >= 3) e,
-      ]..sort((a, b) => score(b) - score(a));
-      pick = ranked.firstOrNull;
-    }
-    if (pick == null) return null;
-    final label = pick['kind'] == 'frame' ? 'Buchungsfenster' : '${pick['label']}';
+  static bool _loginWall(String page) {
+    final low = page.toLowerCase();
+    return RegExp(r'kundenkonto|konto anlegen|konto erstellen|registrier|passwort|id austria').hasMatch(low) &&
+        RegExp(r'anmelden|einloggen|login|log in').hasMatch(low);
+  }
+
+  /// Einen Schritt Richtung Formular selbst gehen: eingebettetes Buchungsfenster öffnen, Ortssuche mit „Meine Daten“
+  /// ausfüllen oder den passenden Knopf drücken. null = nichts Passendes mehr, '' = versucht, aber ohne Wirkung.
+  Future<String?> _stepTowardsForm(Guide g, ToolContext ctx) async {
     try {
-      await browser.run({'action': 'click', 'target': '${pick['id']}', 'text': ''}, ctx);
+      await browser.run({'action': 'read', 'target': '', 'text': ''}, ctx);
     } catch (_) {
       return null;
+    }
+    final els = browser.lastElements;
+    final frame = els.where((e) => e['kind'] == 'frame' && !_tried.contains('frame:${e['href']}')).firstOrNull;
+    if (frame != null) {
+      _tried.add('frame:${frame['href']}');
+      try {
+        await browser.run({'action': 'click', 'target': '${frame['id']}', 'text': ''}, ctx);
+        return 'Buchungsfenster geöffnet';
+      } catch (_) {
+        return '';
+      }
+    }
+    final goalStems = [
+      for (final w in g.goal.toLowerCase().split(RegExp(r'[^a-zäöüß0-9]+')))
+        if (w.length >= 5) w.substring(0, w.length > 7 ? 6 : w.length - 1),
+    ];
+    String key(Map<String, dynamic> e) => '${e['label']}'.toLowerCase().trim();
+    int score(Map<String, dynamic> e) {
+      final l = '${e['label'] ?? ''}';
+      if (l.isEmpty || l.length > 80 || _offWay.hasMatch(l) || _tried.contains(key(e))) return 0;
+      var s = _wayWords.hasMatch(l) ? 3 : 0;
+      final low = l.toLowerCase();
+      s += goalStems.where(low.contains).length;
+      if (s == 0) return 0;
+      if (e['kind'] == 'button') s++;
+      if (e['dlg'] == 1) s += 3; // offenes Fenster (z. B. gewählte Filiale) geht vor
+      if (low.startsWith('jetzt')) s++;
+      final href = '${e['href'] ?? ''}';
+      if (href.contains('#') && Uri.tryParse(href)?.fragment.isNotEmpty == true) s -= 1; // springt nur auf der Seite
+      return s;
+    }
+
+    final ranked = [
+      for (final e in els)
+        if ((e['kind'] == 'button' || e['kind'] == 'link') && score(e) >= 2) e,
+    ]..sort((a, b) => score(b) - score(a));
+    final inDialog = ranked.where((e) => e['dlg'] == 1).firstOrNull;
+    // Orts-/Filialsuche („Salon in deiner Nähe“): PLZ/Ort aus „Meine Daten“ – außer ein offenes Fenster bietet schon den nächsten Schritt
+    if (!_located && inDialog == null && locationField(els) != null) {
+      _located = true;
+      try {
+        final r = await browser.run({'action': 'locate', 'target': '', 'text': ''}, ctx);
+        if (r.startsWith('PLZ/Ort aus')) return 'in deiner Nähe gesucht';
+      } catch (_) {}
+      return '';
+    }
+    final pick = inDialog ?? ranked.firstOrNull;
+    if (pick == null) return null;
+    _tried.add(key(pick));
+    final label = '${pick['label']}';
+    try {
+      final r = await browser.run({'action': 'click', 'target': '${pick['id']}', 'text': ''}, ctx);
+      if (r.startsWith('HINWEIS: Nach dem Klick')) return '';
+    } catch (_) {
+      return '';
     }
     return label.length > 40 ? '${label.substring(0, 39)}…' : label;
   }
@@ -376,8 +431,9 @@ class GuideTool extends AgentTool {
       final url = '${args['url'] ?? ''}'.trim().isNotEmpty ? '${args['url']}'.trim() : (firstUrl(ctx.userRequest) ?? g?.url ?? '');
       if (url.isEmpty) throw ToolException('url fehlt – frag den Nutzer nach der Adresse');
       // schon offen (z. B. von der App gestartet): nicht neu laden, Stand melden
-      if (g != null && g.active && g.url == url && browser.lastForm != null) {
-        return 'Begleitung läuft bereits, die Seite ist offen.\n${g.brief()}\n${formatForm(browser.lastForm!)}';
+      if (g != null && g.active && g.url == url && (browser.lastForm != null || browser.lastElements.isNotEmpty)) {
+        return 'Begleitung läuft bereits, die Seite ist offen – NICHT neu starten.\n${g.brief()}\n'
+            '${await browser.run({'action': 'read', 'target': '', 'text': ''}, ctx)}';
       }
       final goal = '${args['ziel'] ?? ''}'.trim().isNotEmpty
           ? '${args['ziel']}'.trim()
@@ -407,7 +463,7 @@ class GuideTool extends AgentTool {
         await _store(c, g);
         if (fields.isEmpty) {
           final label = await _stepTowardsForm(g, ctx);
-          if (label != null) {
+          if (label != null && label.isNotEmpty) {
             final (f2, fl2) = await _readForm(ctx);
             if (fl2.length >= 2) {
               final filled = await _autofill(ctx);
