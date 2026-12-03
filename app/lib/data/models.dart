@@ -517,6 +517,7 @@ class AppSettings {
     Map<String, String>? systemPrompts,
     Map<String, String>? folderProfiles,
     Map<String, dynamic>? heartbeat,
+    Map<String, String>? pronunciations,
     Map<String, double>? modelSpeeds,
     this.browserRejectCookies = true,
     this.browserShowActions = true,
@@ -528,6 +529,7 @@ class AppSettings {
         systemPrompts = systemPrompts ?? {},
         folderProfiles = folderProfiles ?? {},
         heartbeat = heartbeat ?? {},
+        pronunciations = pronunciations ?? {},
         modelSpeeds = modelSpeeds ?? {},
         setups = setups ?? {},
         allowedApps = allowedApps ?? [],
@@ -673,6 +675,8 @@ class AppSettings {
   final Map<String, String> folderProfiles;
   /// Herzschlag: Junels prüft regelmäßig von selbst eine Liste (on, every, from, to, list, profile, last, reports).
   final Map<String, dynamic> heartbeat;
+  /// Eigene Aussprache für die Stimme: Wort → so sprechen.
+  final Map<String, String> pronunciations;
   /// Gemessenes Tempo je Modell (Tokens/s) – entscheidet, ob im Gespräch ein kleineres Modell nötig ist.
   final Map<String, double> modelSpeeds;
 
@@ -759,6 +763,7 @@ class AppSettings {
         'systemPrompts': systemPrompts,
         'folderProfiles': folderProfiles,
         'heartbeat': heartbeat,
+        'pronunciations': pronunciations,
         'modelSpeeds': modelSpeeds,
         'browserRejectCookies': browserRejectCookies,
         'browserShowActions': browserShowActions,
@@ -843,6 +848,7 @@ class AppSettings {
         systemPrompts: (j['systemPrompts'] as Map?)?.cast<String, String>(),
         folderProfiles: (j['folderProfiles'] as Map?)?.cast<String, String>(),
         heartbeat: (j['heartbeat'] as Map?)?.cast<String, dynamic>(),
+        pronunciations: (j['pronunciations'] as Map?)?.cast<String, String>(),
         modelSpeeds: {for (final e in ((j['modelSpeeds'] as Map?) ?? {}).entries) '${e.key}': (e.value as num).toDouble()},
         browserRejectCookies: j['browserRejectCookies'] as bool? ?? true,
         browserShowActions: j['browserShowActions'] as bool? ?? true,

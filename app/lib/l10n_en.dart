@@ -1174,4 +1174,9 @@ const enStrings = <String, String>{
   'von selbst': 'on its own',
   'nachsehen': 'check',
   'Qwen3-Omni hört direkt (Beta)': 'Qwen3-Omni listens directly (beta)',
+  'Aussprache': 'Pronunciation',
+  'anpassen': 'customize',
+  'eigene': 'custom',
+  'Aussprache anpassen': 'Customize pronunciation',
+  'Eine Zeile pro Wort: so geschrieben = so gesprochen. Schreib es so, wie man es auf Deutsch lesen würde.': 'One line per word: written = spoken. Spell it the way it would be read in German.',
 };

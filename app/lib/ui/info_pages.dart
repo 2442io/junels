@@ -14,6 +14,11 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.102.1', [
+    'Bessere Aussprache: rund 100 englische Wörter und Marken (YouTube, Manhunt, Google, iPhone, WhatsApp, Update, Meeting …) klingen jetzt richtig',
+    'Domains und Mail-Adressen werden verständlich gesprochen („orf.at“ → O Er Eff Punkt A Te, „youtube.com“ → Juhtjuhb Punkt komm); Abkürzungen wie KI, ORF, PDF buchstabiert',
+    'Eigene Aussprache: Einstellungen → Sprache → Aussprache – eine Zeile pro Wort, z. B. „Manhunt = Männhant“',
+  ]),
   ('1.102.0', [
     'Neu (Mac, Beta): Qwen3-Omni 30B hört direkt zu – Einstellungen → Sprache → Erkennung „Qwen3-Omni hört direkt“. Im Test mit echten deutschen Aufnahmen weniger Fehler als Parakeet (4,4 % statt 7 % Wortfehler)',
     'Umschalten jederzeit zwischen Parakeet (schnell) und Qwen3-Omni; antwortet Omni gerade, springt Parakeet beim Zuhören ein',

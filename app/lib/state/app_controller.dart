@@ -561,6 +561,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       await flows.load();
       await _migrateHeartbeat();
       _setupOmniHearing();
+      speechLexicon = settings.pronunciations;
       await webJobs.load();
       // Skills & Abläufe sind eins: jeder Ablauf hat einen Skill (bestehende Prozesse werden beim Update übernommen)
       for (final wf in flows.flows) {
@@ -1493,6 +1494,16 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> markVoiceSlow(bool slow) async {
     settings.slowVoice = slow ? (settings.ttsVoiceId ?? '') : '';
+    await storage.saveSettings(settings);
+    notifyListeners();
+  }
+
+  /// Eigene Aussprache speichern (Zeilen „Wort = so sprechen“).
+  Future<void> setPronunciations(Map<String, String> m) async {
+    settings.pronunciations
+      ..clear()
+      ..addAll(m);
+    speechLexicon = settings.pronunciations;
     await storage.saveSettings(settings);
     notifyListeners();
   }

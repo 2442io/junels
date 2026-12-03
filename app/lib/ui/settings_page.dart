@@ -845,6 +845,11 @@ class _VoiceSection extends StatelessWidget {
             ],
             onChanged: (v) => app.setVoiceSettings(sttModelId: v),
           )),
+          _row(context, tr('Aussprache'), TextButton.icon(
+            icon: const Icon(Icons.record_voice_over_outlined, size: 18),
+            label: Text(app.settings.pronunciations.isEmpty ? tr('anpassen') : '${app.settings.pronunciations.length} ${tr('eigene')}'),
+            onPressed: () => _editPronunciations(context),
+          )),
           _row(context, tr('Sprache'), DropdownButton<String>(
             value: app.settings.sttLanguage,
             isDense: true,
@@ -1157,4 +1162,40 @@ class _AutoModelSectionState extends State<_AutoModelSection> {
       ],
     ]);
   }
+}
+
+/// Eigene Aussprache: eine Zeile pro Wort, „Wort = so sprechen“.
+Future<void> _editPronunciations(BuildContext context) async {
+  final app = AppScope.read(context);
+  final ctrl = TextEditingController(text: app.settings.pronunciations.entries.map((e) => '${e.key} = ${e.value}').join('\n'));
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(tr('Aussprache anpassen')),
+      content: SizedBox(
+        width: 460,
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(tr('Eine Zeile pro Wort: so geschrieben = so gesprochen. Schreib es so, wie man es auf Deutsch lesen würde.'),
+              style: Theme.of(ctx).textTheme.bodySmall),
+          const SizedBox(height: 4),
+          Text('Manhunt = Männhant\nrtb.li = Er Te Be Punkt Ell I\nJunels = Juhnels', style: Theme.of(ctx).textTheme.bodySmall?.copyWith(fontFamily: 'monospace')),
+          const SizedBox(height: 10),
+          TextField(controller: ctrl, minLines: 6, maxLines: 14, decoration: const InputDecoration(border: OutlineInputBorder())),
+        ]),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Abbrechen'))),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Speichern'))),
+      ],
+    ),
+  );
+  if (ok != true) return;
+  final m = <String, String>{};
+  for (final line in ctrl.text.split('\n')) {
+    final i = line.indexOf('=');
+    if (i <= 0) continue;
+    final k = line.substring(0, i).trim(), v = line.substring(i + 1).trim();
+    if (k.isNotEmpty && v.isNotEmpty) m[k] = v;
+  }
+  await app.setPronunciations(m);
 }

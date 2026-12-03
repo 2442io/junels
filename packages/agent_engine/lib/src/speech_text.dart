@@ -172,6 +172,89 @@ const _abbrevSpoken = <String, String>{
   r'sog\.': 'sogenannte',
 };
 
+/// Eigene Aussprache-Regeln des Nutzers (Wort → so sprechen), gesetzt von der App.
+Map<String, String> speechLexicon = {};
+
+/// Englische Wörter und Marken, die deutsche Stimmen (espeak-Phoneme) sonst falsch lesen –
+/// als deutsche Lautschrift geschrieben.
+const _englishSpoken = <String, String>{
+  'youtube': 'Juhtjuhb', 'google': 'Guhgel', 'manhunt': 'Männhant', 'iphone': 'Ei-Fohn', 'ipad': 'Ei-Päd',
+  'macbook': 'Mäckbuck', 'macos': 'Mäck-O-Es', 'whatsapp': 'Wotts-Äpp', 'spotify': 'Spotifei', 'netflix': 'Nettflix',
+  'chrome': 'Krohm', 'firefox': 'Feierfox', 'amazon': 'Ämmesonn', 'facebook': 'Fäisbuck', 'instagram': 'Instagrämm',
+  'tiktok': 'Tick-Tock', 'linkedin': 'Linkt-Inn', 'openai': 'Open-Ei-Ei', 'chatgpt': 'Tschätt-Dschi-Pi-Ti', 'claude': 'Klohd',
+  'anthropic': 'Änthropick', 'microsoft': 'Maikrosoft', 'windows': 'Windous', 'apple': 'Äppel', 'android': 'Ändroid',
+  'github': 'Gitt-Habb', 'gmail': 'Dschi-Mehl', 'outlook': 'Autluck', 'office': 'Offiss', 'powerpoint': 'Pauerpeunt',
+  'zoom': 'Suhm', 'slack': 'Släck', 'notion': 'Nohschn', 'paypal': 'Päipäl', 'ebay': 'Ie-Bäi', 'airbnb': 'Är-Bie-en-Bie',
+  'booking': 'Buhking', 'update': 'Apdäit', 'updates': 'Apdäits', 'download': 'Daunlohd', 'downloads': 'Daunlohds',
+  'upload': 'Aplohd', 'email': 'I-Mehl', 'e-mail': 'I-Mehl', 'e-mails': 'I-Mehls', 'emails': 'I-Mehls', 'mail': 'Mehl',
+  'mails': 'Mehls', 'meeting': 'Mieting', 'meetings': 'Mietings', 'team': 'Tiem', 'teams': 'Tiems', 'laptop': 'Läptop',
+  'app': 'Äpp', 'apps': 'Äpps', 'tab': 'Täbb', 'tabs': 'Täbbs', 'browser': 'Brauser', 'website': 'Webseit',
+  'websites': 'Webseits', 'smartphone': 'Smartfohn', 'online': 'Onlein', 'offline': 'Offlein', 'feedback': 'Fiedbäck',
+  'deadline': 'Dedlein', 'cloud': 'Klaud', 'chat': 'Tschätt', 'chats': 'Tschätts', 'playlist': 'Pläilist', 'game': 'Gehm',
+  'games': 'Gehms', 'gaming': 'Gehming', 'stream': 'Striem', 'streaming': 'Strieming', 'server': 'Sörwer', 'software': 'Softwär',
+  'hardware': 'Hardwär', 'account': 'Äkaunt', 'accounts': 'Äkaunts', 'news': 'Njuhs', 'ok': 'okay', 'safari': 'Safari',
+  'podcast': 'Podkahst', 'livestream': 'Laifstriem', 'shop': 'Schopp', 'shopping': 'Schopping', 'home': 'Hohm',
+  'headset': 'Hedset', 'bluetooth': 'Bluhtuhs', 'wifi': 'Waifai', 'wlan': 'W-Lan', 'junels': 'Juhnels',
+};
+
+/// Abkürzungen, die man buchstabiert.
+const _spellOut = {'KI', 'EU', 'USA', 'BMW', 'ORF', 'PDF', 'URL', 'API', 'CEO', 'CSV', 'SMS', 'HTML', 'XML', 'BBC', 'ÖBB', 'AMS',
+  'ÖAMTC', 'ARD', 'ZDF', 'SUV', 'USB', 'PC', 'TV', 'IT', 'HR', 'FAQ', 'GPS', 'QR', 'AI', 'UI', 'UX', 'ID', 'DSGVO', 'ICE', 'WC'};
+
+const _letterNames = {'A': 'A', 'B': 'Be', 'C': 'Ze', 'D': 'De', 'E': 'E', 'F': 'Eff', 'G': 'Ge', 'H': 'Ha', 'I': 'I', 'J': 'Jott',
+  'K': 'Ka', 'L': 'Ell', 'M': 'Emm', 'N': 'Enn', 'O': 'O', 'P': 'Pe', 'Q': 'Ku', 'R': 'Er', 'S': 'Ess', 'T': 'Te', 'U': 'U',
+  'V': 'Fau', 'W': 'We', 'X': 'Iks', 'Y': 'Üpsilon', 'Z': 'Zett', 'Ä': 'Ä', 'Ö': 'Ö', 'Ü': 'Ü'};
+
+String _spell(String w) => w.toUpperCase().split('').map((c) => _letterNames[c] ?? c).join(' ');
+
+const _tldSpoken = {'com': 'komm', 'net': 'nett', 'org': 'org', 'app': 'Äpp', 'dev': 'Dev', 'shop': 'Schopp', 'info': 'Info'};
+
+/// youtube.com → Juhtjuhb Punkt komm, orf.at → Oh Er Eff Punkt A Te, www.x.de → We We We Punkt …
+String _speakDomain(String host) {
+  final parts = host.toLowerCase().split('.');
+  final out = <String>[];
+  for (var i = 0; i < parts.length; i++) {
+    final p = parts[i];
+    final last = i == parts.length - 1;
+    if (p == 'www') {
+      out.add('We We We');
+    } else if (last) {
+      out.add(_tldSpoken[p] ?? _spell(p));
+    } else {
+      out.add(_englishSpoken[p] ??
+          (p.length <= 3 || !RegExp(r'[aeiouäöü]').hasMatch(p) ? _spell(p) : p.split('-').join(' ')));
+    }
+  }
+  return out.join(' Punkt ');
+}
+
+/// Englisches und Domains aussprechbar machen (vor allen anderen Regeln).
+String _speakForeign(String t) {
+  // Eigene Regeln zuerst – sie gewinnen immer
+  for (final e in speechLexicon.entries) {
+    if (e.key.trim().isEmpty) continue;
+    t = t.replaceAll(RegExp('(?<![\\p{L}\\d])${RegExp.escape(e.key.trim())}(?![\\p{L}\\d])', caseSensitive: false, unicode: true), e.value);
+  }
+  // E-Mail-Adressen und Domains
+  t = t.replaceAllMapped(RegExp(r'\b([\w.+-]+)@([a-z0-9-]+(?:\.[a-z0-9-]+)+)\b', caseSensitive: false),
+      (m) => '${m.group(1)!.replaceAll('.', ' Punkt ')} ät ${_speakDomain(m.group(2)!)}');
+  t = t.replaceAllMapped(RegExp(r'(?<![\w@/])((?:www\.)?[a-z0-9][a-z0-9-]*(?:\.[a-z0-9-]+)*\.(?:[a-z]{2,4}))(?!\w|\.\w)', caseSensitive: false), (m) {
+    final h = m.group(1)!;
+    final tld = h.split('.').last.toLowerCase();
+    // nur echte Endungen, keine Dateinamen oder Abkürzungen („z.B“, „bericht.pdf“)
+    const tlds = {'com', 'de', 'at', 'ch', 'org', 'net', 'io', 'ai', 'eu', 'fyi', 'app', 'dev', 'co', 'uk', 'li', 'it', 'fr', 'es',
+      'nl', 'be', 'us', 'tv', 'me', 'info', 'shop', 'gv'};
+    return tlds.contains(tld) ? _speakDomain(h) : h;
+  });
+  // englische Wörter und Marken
+  t = t.replaceAllMapped(RegExp(r'(?<![\p{L}\d-])([A-Za-z][A-Za-z-]*[A-Za-z])(?![\p{L}\d-])', unicode: true), (m) {
+    final w = m.group(1)!;
+    if (_spellOut.contains(w)) return _spell(w);
+    return _englishSpoken[w.toLowerCase()] ?? w;
+  });
+  return t;
+}
+
 /// Macht einen Satz für die Sprachausgabe (espeak/Piper/Kokoro) gut aussprechbar:
 /// Abkürzungen, Einheiten, Uhrzeiten, Zeichen, Emojis.
 String normalizeForSpeech(String s, {String language = 'de'}) {
@@ -180,6 +263,7 @@ String normalizeForSpeech(String s, {String language = 'de'}) {
   t = t.replaceAll(RegExp(r'[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]', unicode: true), '');
   t = t.replaceAll(RegExp(r'[•·▪►→←↑↓✓✔✗✘]'), ', ');
   if (language != 'en') {
+    t = _speakForeign(t);
     for (final e in _abbrevSpoken.entries) {
       t = t.replaceAll(RegExp('(?<![\\p{L}])${e.key}', unicode: true), e.value);
     }
