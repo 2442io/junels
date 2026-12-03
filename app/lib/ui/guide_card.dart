@@ -144,6 +144,20 @@ class _GuideCardState extends State<GuideCard> {
                     : null,
               ),
               TextButton.icon(
+                icon: Icon(app.settings.browserShowActions ? Icons.visibility_outlined : Icons.notifications_none, size: 18),
+                label: Text(app.settings.browserShowActions ? 'Zusehen' : 'Nur Schritte'),
+                onPressed: () async {
+                  final m = ScaffoldMessenger.of(context);
+                  app.settings.browserShowActions = !app.settings.browserShowActions;
+                  await app.saveSettingsNow();
+                  setState(() {});
+                  m.showSnackBar(SnackBar(
+                      content: Text(app.settings.browserShowActions
+                          ? 'Zusehen: Du siehst Mauszeiger, Klicks und Tippen im Browser.'
+                          : 'Nur Schritte: Junels arbeitet schneller im Hintergrund und meldet sich, wenn du etwas tun musst.')));
+                },
+              ),
+              TextButton.icon(
                 icon: const Icon(Icons.bookmark_add_outlined, size: 18),
                 label: const Text('Als Vorlage'),
                 onPressed: () async {

@@ -739,6 +739,12 @@ String cleanModelText(String raw, {bool streaming = false}) {
   if (close >= 0) t = t.substring(close + '</think>'.length);
   // übrig gebliebene Steuer-Marker
   t = t.replaceAll(RegExp(r'<\|?(channel|turn|im_start|im_end|end_of_turn|start_of_turn|eot_id)\|?>'), '');
+  // Rollenname, der nach einem verschluckten Marker übrig bleibt („assistant\n…“, „model\n…“)
+  t = t.replaceFirst(RegExp(r'^\s*(assistant|model)[ \t]*(\n|:\s)'), '');
+  if (streaming) {
+    final head = t.trimLeft();
+    if (head.length >= 4 && head.length < 10 && 'assistant'.startsWith(head)) return '';
+  }
   return streaming ? t.trimLeft() : t.trim();
 }
 

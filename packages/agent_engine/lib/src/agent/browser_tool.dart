@@ -41,20 +41,49 @@ const browserSnapshotJs = r'''
   var vis=function(e){var r=e.getBoundingClientRect();if(r.width<2||r.height<2)return false;var s=getComputedStyle(e);return s.visibility!=='hidden'&&s.display!=='none'&&s.opacity!=='0';};
   var txt=function(s){return (s||'').replace(/\s+/g,' ').trim();};
   var it=function(e){return e?(e.innerText||e.textContent||''):'';};
-  document.querySelectorAll('[data-jid]').forEach(function(e){e.removeAttribute('data-jid');});
+  // Hauptseite und eingebettete Seiten derselben Herkunft (Buchungs-Widgets stecken oft in iframes)
+  var docs=[document],frames=[];
+  Array.prototype.slice.call(document.querySelectorAll('iframe')).forEach(function(f){
+    var r=f.getBoundingClientRect();if(r.width<160||r.height<120||!vis(f))return;
+    try{var d=f.contentDocument;if(d&&d.body){docs.push(d);return;}}catch(x){}
+    if(f.src&&/^https?:/.test(f.src)&&!/youtube|vimeo|google\.[a-z.]+\/maps|maps\.google|doubleclick|recaptcha|hcaptcha|facebook|twitter|instagram/i.test(f.src))frames.push(f);
+  });
+  docs.forEach(function(d){d.querySelectorAll('[data-jid]').forEach(function(e){e.removeAttribute('data-jid');});});
   var els=[],n=0;
-  var sel='a[href],button,input:not([type=hidden]),select,textarea,[role=button],[role=link],[role=searchbox],[role=tab],[contenteditable=true],summary';
-  var all=Array.prototype.slice.call(document.querySelectorAll(sel)).filter(vis);
+  var sel='a[href],button,input:not([type=hidden]),select,textarea,[role=button],[role=link],[role=searchbox],[role=tab],[role=option],[role=menuitem],[role=checkbox],[role=radio],[role=switch],[role=combobox],[contenteditable=true],summary,[onclick],[tabindex="0"]';
+  var all=[];
+  docs.forEach(function(d){all=all.concat(Array.prototype.slice.call(d.querySelectorAll(sel)).filter(vis));});
+  // Klickbare Kacheln ohne Knopf-Auszeichnung (div/span/li mit Hand-Zeiger) – nur die äußerste
+  var ptr=function(x){try{return getComputedStyle(x).cursor==='pointer';}catch(y){return false;}};
+  docs.forEach(function(d){
+    var mk=new Set(all);
+    var cand=d.querySelectorAll('div,span,li,p,img');
+    for(var k=0,c=0;k<cand.length&&k<5000&&c<120;k++){
+      var e=cand[k];
+      if(mk.has(e)||!ptr(e))continue;
+      var up=false;for(var p=e.parentElement;p&&!up;p=p.parentElement){if(mk.has(p)||ptr(p))up=true;}
+      if(up)continue;
+      if(e.querySelector&&e.querySelector(sel))continue;
+      var t=(e.innerText||e.getAttribute('aria-label')||e.getAttribute('title')||e.getAttribute('alt')||'').replace(/\s+/g,' ').trim();
+      if(!t||t.length>90||!vis(e))continue;
+      all.push(e);c++;
+    }
+  });
   var vh=innerHeight;
-  all.sort(function(a,b){return a.getBoundingClientRect().top-b.getBoundingClientRect().top;});
-  // Erst was im sichtbaren Bereich (und knapp darunter) liegt
-  var near=all.filter(function(e){var t=e.getBoundingClientRect().top;return t>-50&&t<vh*2.2;});
-  for(var i=0;i<near.length&&n<70;i++){
+  var top=function(e){var r=e.getBoundingClientRect().top;var w=e.ownerDocument.defaultView;try{if(w&&w.frameElement)r+=w.frameElement.getBoundingClientRect().top;}catch(x){}return r;};
+  all.sort(function(a,b){return top(a)-top(b);});
+  // Erst was im sichtbaren Bereich (und darunter) liegt
+  var near=all.filter(function(e){var t=top(e);return t>-50&&t<vh*3;});
+  frames.forEach(function(f){n++;f.setAttribute('data-jid',String(n));var h='';try{h=new URL(f.src).host;}catch(x){}
+    els.push({id:n,kind:'frame',label:'Eingebettetes Fenster ('+h+') – Buchung/Formular? Klicken öffnet es direkt',href:f.src});});
+  var dup=new Set();
+  for(var i=0;i<near.length&&n<110;i++){
+    if(dup.has(near[i]))continue;dup.add(near[i]);
     var e=near[i],tag=e.tagName.toLowerCase(),type=(e.getAttribute('type')||'').toLowerCase();
     var img=e.querySelector&&e.querySelector('img');
     // Eingabefelder: nie den eingegebenen Wert lesen (Passwörter, persönliche Daten) – nur Beschriftungen
     var isField=(tag==='input'&&!/^(submit|button|image|reset)$/.test(type))||tag==='textarea'||tag==='select';
-    var lab=e.id?document.querySelector('label[for="'+e.id+'"]'):null;
+    var lab=null;try{lab=e.id?e.ownerDocument.querySelector('label[for="'+CSS.escape(e.id)+'"]'):null;}catch(x){}
     var label=txt(e.getAttribute('aria-label'))||(isField?'':txt(it(e)))||txt(lab?it(lab):'')||txt(e.getAttribute('placeholder'))||txt(e.getAttribute('title'))||(isField?'':txt(e.value))||(img?txt(img.alt):'')||txt(e.getAttribute('name'));
     if(!label&&tag!=='input'&&tag!=='textarea'&&tag!=='select')continue;
     n++;e.setAttribute('data-jid',String(n));
@@ -109,6 +138,7 @@ const browserSnapshotJs = r'''
   }
   var main=document.querySelector('main,[role=main],#content,#main')||document.body;
   var body=txt(it(main));
+  for(var di=1;di<docs.length;di++){try{body+=' | Eingebettet: '+txt(it(docs[di].body)).slice(0,1500);}catch(x){}}
   var captcha=!!document.querySelector('iframe[src*="recaptcha"],iframe[src*="hcaptcha"],iframe[src*="challenges.cloudflare"],#captchacharacters,form[action*="validateCaptcha"]')||/captcha|ich bin kein roboter|i.m not a robot|verify you are human|geben sie die zeichen ein/i.test(body.slice(0,3000));
   return JSON.stringify({url:location.href,title:document.title,els:els,cards:cards,text:body.slice(0,2500),captcha:captcha,more:all.length>near.length,scrollY:Math.round(scrollY),height:document.body?document.body.scrollHeight:0});
 })()
@@ -122,7 +152,8 @@ const browserFormJs = r'''
   var txt=function(s){return (s||'').replace(/\s+/g,' ').trim();};
   var it=function(e){return e?(e.innerText||e.textContent||''):'';};
   var vis=function(e){var r=e.getBoundingClientRect();var s=getComputedStyle(e);return (r.width>1||r.height>1)&&s.visibility!=='hidden'&&s.display!=='none';};
-  document.querySelectorAll('[data-jfid]').forEach(function(e){e.removeAttribute('data-jfid');});
+  var docs=[document];Array.prototype.slice.call(document.querySelectorAll('iframe')).forEach(function(f){try{var d=f.contentDocument;if(d&&d.body&&vis(f))docs.push(d);}catch(x){}});
+  docs.forEach(function(d){d.querySelectorAll('[data-jfid]').forEach(function(e){e.removeAttribute('data-jfid');});});
   var heads=Array.prototype.slice.call(document.querySelectorAll('h1,h2,h3,h4,legend,.section-title,[role=heading]')).filter(vis);
   var sectionOf=function(e){
     var fs=e.closest&&e.closest('fieldset');var lg=fs&&fs.querySelector('legend');if(lg)return txt(it(lg)).slice(0,80);
@@ -131,9 +162,9 @@ const browserFormJs = r'''
   };
   var labelOf=function(e){
     var l='';
-    if(e.id){var lf=document.querySelector('label[for="'+CSS.escape(e.id)+'"]');if(lf)l=txt(it(lf));}
+    if(e.id){var lf=e.ownerDocument.querySelector('label[for="'+CSS.escape(e.id)+'"]');if(lf)l=txt(it(lf));}
     if(!l&&e.closest){var wl=e.closest('label');if(wl)l=txt(it(wl));}
-    if(!l&&e.getAttribute('aria-labelledby')){l=e.getAttribute('aria-labelledby').split(' ').map(function(id){var x=document.getElementById(id);return x?txt(it(x)):'';}).join(' ');}
+    if(!l&&e.getAttribute('aria-labelledby')){l=e.getAttribute('aria-labelledby').split(' ').map(function(id){var x=e.ownerDocument.getElementById(id);return x?txt(it(x)):'';}).join(' ');}
     if(!l)l=txt(e.getAttribute('aria-label'));
     if(!l&&e.closest){var td=e.closest('td,dd,.form-group,.field,.row');
       if(td&&td.tagName==='TD'){var tr=td.parentElement;var cells=Array.prototype.slice.call(tr.children);var k=cells.indexOf(td);
@@ -146,13 +177,13 @@ const browserFormJs = r'''
   };
   var hintOf=function(e){
     var h='';var d=e.getAttribute('aria-describedby');
-    if(d)h=d.split(' ').map(function(id){var x=document.getElementById(id);return x?txt(it(x)):'';}).join(' ');
+    if(d)h=d.split(' ').map(function(id){var x=e.ownerDocument.getElementById(id);return x?txt(it(x)):'';}).join(' ');
     if(!h&&e.title)h=txt(e.title);
     if(!h&&e.parentElement){var n=e.parentElement.querySelector('small,.hint,.help,.helptext,.form-text,.description,.info');if(n)h=txt(it(n));}
     return h.slice(0,200);
   };
   var fields=[],n=0,radios={};
-  var all=Array.prototype.slice.call(document.querySelectorAll('input:not([type=hidden]):not([type=submit]):not([type=button]):not([type=image]):not([type=reset]),select,textarea'));
+  var all=[];docs.forEach(function(d){all=all.concat(Array.prototype.slice.call(d.querySelectorAll('input:not([type=hidden]):not([type=submit]):not([type=button]):not([type=image]):not([type=reset]),select,textarea')));});
   for(var i=0;i<all.length&&fields.length<90;i++){
     var e=all[i];if(!vis(e)||e.disabled)continue;
     var type=(e.getAttribute('type')||e.tagName).toLowerCase();
@@ -201,6 +232,7 @@ String browserMarkJs(int fid, String text) => '''
   document.querySelectorAll('.junels-mark').forEach(function(x){x.remove();});
   document.querySelectorAll('[data-junels-outline]').forEach(function(x){x.style.outline=x.getAttribute('data-junels-outline');x.removeAttribute('data-junels-outline');});
   var e=document.querySelector('[data-jfid="$fid"]');
+  if(!e){var fr=document.querySelectorAll('iframe');for(var i=0;i<fr.length&&!e;i++){try{e=fr[i].contentDocument.querySelector('[data-jfid="$fid"]');}catch(y){}}}
   if(!e)return JSON.stringify({ok:false,error:'Feld F$fid nicht mehr auf der Seite – Formular neu lesen (begleiten aktion formular)'});
   e.scrollIntoView({block:'center'});
   e.setAttribute('data-junels-outline',e.style.outline||'');
@@ -208,7 +240,7 @@ String browserMarkJs(int fid, String text) => '''
   var t=${jsonEncode(text)};
   if(t){var b=document.createElement('div');b.className='junels-mark';b.textContent='💬 '+t;
     b.style.cssText='position:absolute;z-index:2147483647;max-width:320px;background:#8b5cf6;color:#fff;font:14px/1.4 system-ui,sans-serif;padding:8px 10px;border-radius:10px;box-shadow:0 4px 14px rgba(0,0,0,.25)';
-    var r=e.getBoundingClientRect();b.style.left=Math.max(8,r.left+scrollX)+'px';b.style.top=(r.bottom+scrollY+8)+'px';document.body.appendChild(b);}
+    var r=e.getBoundingClientRect();b.style.left=Math.max(8,r.left+scrollX)+'px';b.style.top=(r.bottom+scrollY+8)+'px';e.ownerDocument.body.appendChild(b);}
   try{e.focus({preventScroll:true});}catch(x){}
   return JSON.stringify({ok:true});
 })()
@@ -258,13 +290,26 @@ String formatForm(Map<String, dynamic> f) {
 
 String _actJs(int id, String action, [String text = '', bool submit = false, String attr = 'data-jid']) => '''
 (function(){
-  var e=document.querySelector('[$attr="$id"]');
+  var q=function(s){var x=document.querySelector(s);if(x)return x;var fr=document.querySelectorAll('iframe');
+    for(var i=0;i<fr.length;i++){try{var d=fr[i].contentDocument;x=d&&d.querySelector(s);if(x)return x;}catch(y){}}return null;};
+  var e=q('[$attr="$id"]');
   if(!e)return JSON.stringify({ok:false,error:'Element $id nicht mehr auf der Seite – lies die Seite neu (action read bzw. Formular neu lesen)'});
   if(e.scrollIntoView)e.scrollIntoView({block:'center'});
   var act=${jsonEncode(action)},v=${jsonEncode(text)};
   if(act==='click'){
+    if(e.tagName==='IFRAME'&&e.src){location.href=e.src;return JSON.stringify({ok:true});}
     if(e.tagName==='A'&&e.target==='_blank'&&e.href){location.href=e.href;return JSON.stringify({ok:true});}
-    e.click();return JSON.stringify({ok:true});
+    var tg=e.tagName;
+    if(/^(A|BUTTON|INPUT|LABEL|SUMMARY|SELECT|OPTION)\$/.test(tg)){e.click();return JSON.stringify({ok:true});}
+    // Kacheln/Divs mit eigenen Maus-Handlern: echte Abfolge wie beim Klicken mit der Maus
+    var w=e.ownerDocument.defaultView||window,r=e.getBoundingClientRect(),o={bubbles:true,cancelable:true,view:w,clientX:r.left+r.width/2,clientY:r.top+r.height/2,button:0,buttons:1};
+    try{e.dispatchEvent(new w.PointerEvent('pointerdown',o));}catch(x){}
+    e.dispatchEvent(new w.MouseEvent('mousedown',o));
+    if(e.focus)try{e.focus();}catch(x){}
+    try{e.dispatchEvent(new w.PointerEvent('pointerup',o));}catch(x){}
+    e.dispatchEvent(new w.MouseEvent('mouseup',o));
+    e.dispatchEvent(new w.MouseEvent('click',o));
+    return JSON.stringify({ok:true});
   }
   if(act==='type'){
     if(!(e.tagName==='INPUT'||e.tagName==='TEXTAREA'||e.isContentEditable))return JSON.stringify({ok:false,error:'Element $id ist kein Eingabefeld'});
@@ -536,8 +581,17 @@ class BrowserTool extends AgentTool {
         throw ToolException('Unbekannte action „$action“');
     }
     if (action != 'read' && action != 'snapshot' && action != 'scroll') await d.settle();
-    return _snapshot(d);
+    final before = _sig;
+    var out = await _snapshot(d);
+    if ((action == 'click' || action == 'next' || action == 'weiter') && _sig == before && before.isNotEmpty) {
+      out = 'HINWEIS: Nach dem Klick hat sich auf der Seite nichts sichtbar verändert. Nicht denselben Knopf noch einmal – '
+          'nimm ein anderes Element (z. B. die Kachel/den Text daneben oder ein „Fenster“-Element) oder scroll; '
+          'erst wenn wirklich nichts geht, frag den Nutzer.\n$out';
+    }
+    return out;
   }
+
+  String _sig = '';
 
   static Uri _url(String target) {
     var t = target.trim();
@@ -772,8 +826,12 @@ class BrowserTool extends AgentTool {
 
   List<Map<String, dynamic>> _lastEls = const [];
 
+  /// Elemente der zuletzt gelesenen Seite (für Begleiten: Weg zum Formular selbst finden)
+  List<Map<String, dynamic>> get lastElements => _lastEls;
+
   Future<Map<String, dynamic>> _read(BrowserDriver d) async {
     var snap = _decode(await d.eval(browserSnapshotJs));
+    _sig = '${snap['url']}|${(snap['text'] ?? '').toString().hashCode}|${(snap['els'] as List?)?.length}';
     // Seite noch nicht fertig aufgebaut (oder Browser gerade erst erstellt) → kurz warten, nochmal
     for (var i = 0; i < 3 && ((snap['els'] as List?) ?? const []).isEmpty && (snap['text'] ?? '').toString().length < 40; i++) {
       await Future<void>.delayed(const Duration(milliseconds: 1200));
@@ -838,8 +896,9 @@ class BrowserTool extends AgentTool {
       b.write(formatCardItems(cards.take(5)));
     }
     b.writeln('Elemente:');
-    for (final e in ((snap['els'] as List?) ?? const []).cast<Map<String, dynamic>>().take(40)) {
+    for (final e in ((snap['els'] as List?) ?? const []).cast<Map<String, dynamic>>().take(70)) {
       final kind = switch (e['kind']) {
+        'frame' => 'Fenster',
         'input' => e['search'] == 1 ? 'Suchfeld' : (e['secret'] == 1 ? 'Geheimfeld (nicht ausfüllen)' : 'Eingabe'),
         'link' => 'Link',
         'select' => 'Auswahl',

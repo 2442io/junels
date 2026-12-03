@@ -2012,6 +2012,9 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
     check(cleanModelText('15 % von 2.340 € ist 351 €.<channel|>351 €') == '351 €', 'Gemma 4: nur Text nach <channel|>');
     check(cleanModelText('<|channel>thought\nIch überlege …<channel|>Hallo!') == 'Hallo!', 'Gemma 4: Gedankenblock');
     check(cleanModelText('<|channel>thought\nIch überl', streaming: true) == '', 'Streaming: Gedanke wird nicht gezeigt');
+    check(cleanModelText('assistant\nIch sehe keinen Knopf.') == 'Ich sehe keinen Knopf.', 'Rollenname „assistant“ am Anfang weg');
+    check(cleanModelText('Modelle für dich: drei') == 'Modelle für dich: drei', 'normales Wort bleibt');
+    check(cleanModelText('assis', streaming: true) == '', 'Streaming: halber Rollenname versteckt');
     check(cleanModelText('<think>hmm</think>\nAntwort') == 'Antwort', 'Qwen <think>');
     check(cleanModelText('Antwort<end_of_turn>') == 'Antwort', 'Endmarker');
     check(skipThinking('<|turn>user\nhi<turn|>\n<|turn>model\n').endsWith('<|channel>thought\n<channel|>'),

@@ -25,12 +25,13 @@ const _overlay = r'''
 /// Zeiger zum Element bewegen, Element umranden und in der Statuszeile sagen, was passiert.
 String browserPointJs(String attr, int id, String status) => '''
 (function(){$_overlay
-  var e=document.querySelector('[$attr="$id"]');
+  var e=document.querySelector('[$attr="$id"]'),fe=null;
+  if(!e){var fr=document.querySelectorAll('iframe');for(var i=0;i<fr.length&&!e;i++){try{e=fr[i].contentDocument.querySelector('[$attr="$id"]');if(e)fe=fr[i];}catch(y){}}}
   if(!e)return "{}";
   if(e.scrollIntoView)e.scrollIntoView({block:'center',behavior:'smooth'});
   setTimeout(function(){
-    var r=e.getBoundingClientRect();
-    cur.style.left=Math.round(r.left+Math.min(r.width/2,60))+'px';cur.style.top=Math.round(r.top+Math.min(r.height/2,20))+'px';
+    var r=e.getBoundingClientRect(),ox=0,oy=0;if(fe){var fr2=fe.getBoundingClientRect();ox=fr2.left;oy=fr2.top;}
+    cur.style.left=Math.round(ox+r.left+Math.min(r.width/2,60))+'px';cur.style.top=Math.round(oy+r.top+Math.min(r.height/2,20))+'px';
     var o=e.style.outline,oo=e.style.outlineOffset;e.style.outline='3px solid #34d399';e.style.outlineOffset='2px';
     setTimeout(function(){e.style.outline=o;e.style.outlineOffset=oo;},1800);
   },180);

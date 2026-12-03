@@ -136,10 +136,13 @@ class Guide {
       b.writeln('$mark ${i + 1}. ${s.text}${s.you ? ' (macht der Nutzer)' : ''}');
     }
     if (note.isNotEmpty) b.writeln('Hinweis: $note');
-    b.write('Arbeite am Schritt mit ▶: Seite lesen (browser read), handeln, fehlende Angaben kurz erfragen. '
-        'FORMULAR auf der Seite: begleiten aktion formular (liest alle Felder F1, F2 …). Erkläre jedes Feld in einfachen Worten '
-        '(was gemeint ist, wo man die Angabe findet – z. B. Meldezettel, Reisepass, Lohnzettel). Frag höchstens 3 Angaben auf einmal '
-        'und trag sie mit browser type/select/check (target = F-Nummer) ein. 🔒-Felder (SV-Nummer, Passnummer, IBAN, Passwort) '
+    b.write('Arbeite am Schritt mit ▶ SELBST: Seite lesen (browser read) und handeln – Knöpfe, Links, Kacheln und „Fenster“ '
+        'klickst du selbst (browser click), statt sie dem Nutzer zu beschreiben. Hat ein Klick nichts bewirkt, nimm ein anderes Element. '
+        'FORMULAR auf der Seite: begleiten aktion formular (liest alle Felder F1, F2 …, trägt „Meine Daten“ – Name, Adresse, E-Mail, '
+        'Telefon – automatisch ein). Diese Angaben NIE beim Nutzer erfragen. Erkläre nur die noch offenen Felder in einfachen Worten '
+        '(was gemeint ist, wo man die Angabe findet). Frag höchstens 3 Angaben auf einmal '
+        'und trag sie mit browser type/select/check (target = F-Nummer) ein. Wahlmöglichkeiten (Filiale, Leistung, Termin) '
+        'wählst du passend zum Ziel selbst; frag nur, wenn das Ziel dazu nichts sagt. 🔒-Felder (SV-Nummer, Passnummer, IBAN, Passwort) '
         'trägt der Nutzer selbst ein: begleiten aktion zeigen (nr = F-Nummer, text = Erklärung). Vor dem Absenden: begleiten aktion pruefen. '
         'Ist ein Schritt geschafft: begleiten aktion schritt (nr). Anmeldung, Captcha, Zahlung, Unterschrift: begleiten aktion uebergabe. '
         'Warteschlange/auf etwas warten: begleiten aktion warten. Antworte knapp: was du getan hast und was als Nächstes kommt.');
@@ -241,15 +244,20 @@ class GuideTool extends AgentTool {
       return 'Seite geöffnet – sie verlangt eine Anmeldung:\n$page\n\n'
           'SO WEITER: Ruf begleiten aktion uebergabe auf (text: „Bitte melde dich an, z. B. mit ID Austria – danach mache ich weiter.“).';
     }
-    // Formular gleich lesen
-    String form;
-    try {
-      form = await browser.run({'action': 'form', 'target': '', 'text': ''}, ctx);
-    } catch (_) {
-      form = '';
+    // Formular gleich lesen – sonst selbst den Weg dorthin suchen (Buchungs-Knopf, eingebettetes Fenster)
+    var (form, fields) = await _readForm(ctx);
+    final path = <String>[];
+    for (var hop = 0; fields.length < 2 && hop < 3; hop++) {
+      final label = await _stepTowardsForm(g, ctx);
+      if (label == null) break;
+      path.add(label);
+      (form, fields) = await _readForm(ctx);
     }
-    final fields = ((browser.lastForm?['fields'] as List?) ?? const []).cast<Map>();
+    if (path.isNotEmpty) page = await browser.run({'action': 'read', 'target': '', 'text': ''}, ctx);
+    final went = path.isEmpty ? '' : 'Junels hat selbst geklickt: ${path.map((x) => '„$x“').join(' → ')}.\n';
     if (fields.length >= 2) {
+      final filled = await _autofill(ctx);
+      if (filled.isNotEmpty) (form, fields) = await _readForm(ctx, note: filled);
       final sections = <String>[];
       for (final f in fields) {
         final sec = '${f['section'] ?? ''}'.trim();
@@ -263,17 +271,97 @@ class GuideTool extends AgentTool {
       final open = fields.where((x) => x['required'] == true && x['filled'] != true).length;
       g.note = 'Formular: ${fields.length} Felder, $open Pflichtfelder offen';
       await _store(c, g);
-      return 'Begleitung gestartet – der Nutzer sieht das Formular im Browser.\n$form\n\n'
-          'SO WEITER (keine Pläne, keine Werkzeugnamen im Text): Sag in 1–2 Sätzen, worum es in dem Formular geht und welche '
-          'Unterlagen man bereitlegen sollte. Dann frag gleich die ersten 1–3 offenen Pflichtangaben ab – jede mit kurzer Erklärung, '
-          'wo man sie findet. Sobald der Nutzer antwortet, trägst du sie mit browser type/select/check (target = F-Nummer) ein.';
+      return 'Begleitung gestartet – der Nutzer sieht das Formular im Browser.\n$went$form\n\n'
+          'SO WEITER (keine Pläne, keine Werkzeugnamen im Text): Was aus „Meine Daten“ passt, ist schon eingetragen – NICHT danach '
+          'fragen. Auswahlfelder (Filiale, Leistung, Datum/Uhrzeit …) wählst du passend zum Ziel „${g.goal}“ selbst aus. '
+          'Sag in 1 Satz, was du schon erledigt hast, und frag dann NUR die Pflichtangaben, die wirklich noch offen sind '
+          '(höchstens 3, je mit kurzer Erklärung). Ist nichts mehr offen: begleiten aktion pruefen.';
     }
     g.setPlan('Zum Formular finden\nAngaben sammeln\nFormular ausfüllen\nPrüfen & absenden (du bestätigst)');
+    if (path.isNotEmpty) g.complete(1);
     await _store(c, g);
-    return 'Begleitung gestartet – der Nutzer sieht die Seite im Browser.\n$page\n\n'
-        'SO WEITER: Auf dieser Seite ist noch kein Formular. Gibt es einen Link oder Knopf zum Online-Formular („Online-Antrag“, '
-        '„Formular“, „Jetzt beantragen“, „Weiter“), klick ihn selbst (browser click) und lies dann begleiten aktion formular. '
-        'Frag den Nutzer nur, wenn unklar ist, welcher Weg passt. Keine Pläne oder Werkzeugnamen im Text.';
+    return 'Begleitung gestartet – der Nutzer sieht die Seite im Browser.\n$went$page\n\n'
+        'SO WEITER: Hier ist noch kein Formular. Handle SELBST: klick den Knopf/Link/die Kachel, die zum Ziel „${g.goal}“ führt '
+        '(z. B. „Termin buchen“, „Online-Antrag“, eine Filiale/Leistung, ein „Fenster“-Element = eingebettete Buchung) mit browser click, '
+        'scroll, wenn nichts passt, und lies danach begleiten aktion formular. Beschreib dem Nutzer nicht, was du siehst – tu es. '
+        'Frag nur, wenn es mehrere gleich gute Wege gibt. Keine Pläne oder Werkzeugnamen im Text.';
+  }
+
+  Future<(String, List<Map>)> _readForm(ToolContext ctx, {String note = ''}) async {
+    String form;
+    try {
+      form = await browser.run({'action': 'form', 'target': '', 'text': ''}, ctx);
+    } catch (_) {
+      form = '';
+    }
+    return ('${note.isEmpty ? '' : '$note\n'}$form', ((browser.lastForm?['fields'] as List?) ?? const []).cast<Map>());
+  }
+
+  /// „Meine Daten“ eintragen, bevor der Nutzer gefragt wird. Liefert einen kurzen Hinweis fürs Modell (leer = nichts getan).
+  Future<String> _autofill(ToolContext ctx) async {
+    try {
+      final r = await browser.run({'action': 'autofill', 'target': '', 'text': ''}, ctx);
+      if (r.startsWith('„Meine Daten“ sind noch leer')) {
+        return 'Hinweis: „Meine Daten“ sind leer – sag dem Nutzer am Ende in einem Satz, dass er sie unter Einstellungen → Meine Daten '
+            'einmal hinterlegen kann, dann füllt Junels das künftig selbst aus.';
+      }
+      final first = r.split('\n').first;
+      return first.startsWith('Aus „Meine Daten“') ? first : '';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  static final _wayWords = RegExp(
+      r'termin|buch|reservier|online[- ]?(antrag|formular|termin)|jetzt (beantragen|anfragen|starten)|zum formular|'
+      r'formular|antrag stellen|anfrage|anmeldung starten|weiter zur|vereinbar|book|appointment|schedule',
+      caseSensitive: false);
+  static final _offWay = RegExp(
+      r'google|maps|karte|route|fehler .*melden|melden|cookie|datenschutz|impressum|agb|newsletter|login|anmelden$|einloggen|'
+      r'konto|warenkorb|facebook|instagram|youtube|teilen|share|app (laden|herunterladen)|jobs?|karriere',
+      caseSensitive: false);
+
+  /// Einen Schritt Richtung Formular selbst gehen: eingebettetes Buchungsfenster öffnen oder den passenden Knopf drücken.
+  Future<String?> _stepTowardsForm(Guide g, ToolContext ctx) async {
+    if (browser.lastElements.isEmpty) {
+      try {
+        await browser.run({'action': 'read', 'target': '', 'text': ''}, ctx);
+      } catch (_) {
+        return null;
+      }
+    }
+    final els = browser.lastElements;
+    Map<String, dynamic>? pick = els.where((e) => e['kind'] == 'frame').firstOrNull;
+    if (pick == null) {
+      final goalStems = [
+        for (final w in g.goal.toLowerCase().split(RegExp(r'[^a-zäöüß0-9]+')))
+          if (w.length >= 5) w.substring(0, w.length > 7 ? 6 : w.length - 1),
+      ];
+      int score(Map<String, dynamic> e) {
+        final l = '${e['label'] ?? ''}';
+        if (l.isEmpty || l.length > 80 || _offWay.hasMatch(l)) return 0;
+        var s = _wayWords.hasMatch(l) ? 3 : 0;
+        final low = l.toLowerCase();
+        s += goalStems.where(low.contains).length;
+        if (s > 0 && e['kind'] == 'button') s++;
+        return s;
+      }
+
+      final ranked = [
+        for (final e in els)
+          if (e['kind'] == 'button' || e['kind'] == 'link')
+            if (score(e) >= 3) e,
+      ]..sort((a, b) => score(b) - score(a));
+      pick = ranked.firstOrNull;
+    }
+    if (pick == null) return null;
+    final label = pick['kind'] == 'frame' ? 'Buchungsfenster' : '${pick['label']}';
+    try {
+      await browser.run({'action': 'click', 'target': '${pick['id']}', 'text': ''}, ctx);
+    } catch (_) {
+      return null;
+    }
+    return label.length > 40 ? '${label.substring(0, 39)}…' : label;
   }
 
   @override
@@ -309,18 +397,33 @@ class GuideTool extends AgentTool {
 
     switch (action) {
       case 'formular':
-        final form = await browser.run({'action': 'form', 'target': '', 'text': ''}, ctx);
-        final f = browser.lastForm;
-        final fields = ((f?['fields'] as List?) ?? const []).cast<Map>();
+        var (form, fields) = await _readForm(ctx);
+        if (fields.length >= 2) {
+          final filled = await _autofill(ctx);
+          if (filled.isNotEmpty) (form, fields) = await _readForm(ctx, note: filled);
+        }
         final open = fields.where((x) => x['required'] == true && x['filled'] != true).length;
         g.note = fields.isEmpty ? '' : 'Formular: ${fields.length} Felder, $open Pflichtfelder offen';
         await _store(c, g);
         if (fields.isEmpty) {
-          return '$form\nAuf dieser Seite ist kein Formular. Lies die Seite (browser read) und führe zum Formular (z. B. Link „Online-Antrag“).';
+          final label = await _stepTowardsForm(g, ctx);
+          if (label != null) {
+            final (f2, fl2) = await _readForm(ctx);
+            if (fl2.length >= 2) {
+              final filled = await _autofill(ctx);
+              final (f3, _) = filled.isEmpty ? (f2, fl2) : await _readForm(ctx, note: filled);
+              return 'Junels hat „$label“ geklickt und das Formular gefunden.\n$f3\n\nSO WEITER: „Meine Daten“ sind eingetragen – '
+                  'frag nur, was noch offen ist (höchstens 3 Angaben), Auswahlfelder passend zum Ziel selbst wählen.';
+            }
+            return 'Junels hat „$label“ geklickt.\n${await browser.run({'action': 'read', 'target': '', 'text': ''}, ctx)}\n'
+                'Noch kein Formular – klick weiter selbst Richtung Ziel (browser click), dann begleiten aktion formular.';
+          }
+          return '$form\nAuf dieser Seite ist kein Formular. Lies die Seite (browser read) und klick selbst zum Formular '
+              '(Knopf, Kachel oder „Fenster“-Element) – nicht dem Nutzer beschreiben.';
         }
-        return '$form\n\nSO WEITER: Erkläre in 2–4 Sätzen, worum es in diesem Formular(-schritt) geht und welche Unterlagen man '
-            'bereitlegen sollte. Dann frag die ersten 1–3 offenen Pflichtangaben in einfachen Worten ab (mit kurzer Erklärung, '
-            'wo man sie findet). 🔒-Felder nicht erfragen – mit begleiten aktion zeigen hervorheben, der Nutzer tippt selbst.';
+        return '$form\n\nSO WEITER: Was aus „Meine Daten“ passt, ist schon eingetragen – nicht danach fragen. Sag in 1–2 Sätzen, '
+            'worum es geht, und frag dann nur die noch offenen Pflichtangaben (höchstens 3, mit kurzer Erklärung). '
+            '🔒-Felder nicht erfragen – mit begleiten aktion zeigen hervorheben, der Nutzer tippt selbst.';
       case 'zeigen':
         final nr = '${args['nr'] ?? ''}'.trim().isNotEmpty ? '${args['nr']}'.trim() : text;
         if (nr.isEmpty) throw ToolException('nr (Feld, z. B. F3) fehlt');

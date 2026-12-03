@@ -14,6 +14,14 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.103.0', [
+    'Begleiten handelt selbst: findet den Weg zum Formular allein (Knopf „Termin buchen“, Filiale/Kachel, eingebettetes Buchungsfenster) statt zu beschreiben, was es sieht',
+    '„Meine Daten“ (Name, Adresse, E-Mail, Telefon) werden automatisch eingetragen – Junels fragt nur noch, was wirklich fehlt',
+    'Browser sieht mehr: eingebettete Buchungs-Widgets (iframes), klickbare Kacheln ohne echten Knopf, Seiteninhalt weiter unten; Klicks wie mit der Maus',
+    'Bewirkt ein Klick nichts, merkt Junels das und versucht ein anderes Element statt aufzugeben',
+    'Neuer Schalter auf der Begleit-Karte: „Zusehen“ (Mauszeiger, Klicks, Tippen sichtbar) oder „Nur Schritte“ (schneller, Mitteilung, sobald du etwas tun musst)',
+    'Kein verirrtes „assistant“ mehr am Anfang von Antworten',
+  ]),
   ('1.102.2', [
     'Aussprache: Mail-Adressen mit Bindestrich-Domains („hilfe@id-austria.gv.at“ → hilfe ät I De Austria Punkt Ge Fau Punkt A Te), Wortteile wie „E-Mail-Adresse“ oder „YouTube-Kanal“',
     '„(Quelle: …)“ wird nicht mehr vorgelesen',

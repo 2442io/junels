@@ -45,7 +45,15 @@ class WebJobs extends ChangeNotifier {
     // Wenn Junels übernehmen lässt: Status „wartet“ (und Push, wenn der Nutzer gerade woanders ist)
     app.browser.onHandOver = (msg) {
       final j = running;
-      if (j == null) return;
+      if (j == null) {
+        // Chat/Begleitung im „Nur Schritte“-Modus: Bescheid geben, sobald der Nutzer etwas tun muss
+        final id = app.browser.conversationId;
+        if (msg != null && !app.settings.browserShowActions && id != null) {
+          unawaited(app.notifyUser(NotifyKind.aktion, 'Junels braucht dich kurz', msg.replaceFirst(RegExp(r'^\S+\s'), ''),
+              target: id, source: 'handover:$id'));
+        }
+        return;
+      }
       j.status = msg == null ? 'läuft' : 'wartet';
       _touch(j);
       if (msg != null) {
