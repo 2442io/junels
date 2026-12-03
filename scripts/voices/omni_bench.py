@@ -24,10 +24,9 @@ def save_wav(path, x, sr=16000):
         w.writeframes((np.clip(x, -1, 1) * 32767).astype(np.int16).tobytes())
 
 def load_wav(path):
-    with wave.open(path) as w:
-        sr = w.getframerate(); n = w.getnframes(); ch = w.getnchannels()
-        x = np.frombuffer(w.readframes(n), dtype=np.int16).astype(np.float32) / 32768
-        if ch > 1: x = x.reshape(-1, ch).mean(1)
+    import soundfile as sf
+    x, sr = sf.read(path, dtype="float32", always_2d=True)
+    x = x.mean(1)
     if sr != 16000:
         m = int(len(x) * 16000 / sr)
         x = np.interp(np.linspace(0, len(x) - 1, m), np.arange(len(x)), x).astype(np.float32)

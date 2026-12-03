@@ -16,7 +16,7 @@ jobs:
           df -h /
       - uses: actions/setup-python@v5
         with: { python-version: '3.11' }
-      - run: pip install sherpa-onnx numpy
+      - run: pip install sherpa-onnx numpy soundfile
       - name: llama.cpp (gleiche Version wie Junels)
         run: |
           TAG=$(grep -o 'b[0-9]\{4,6\}' scripts/fetch_llama.sh | head -1)
