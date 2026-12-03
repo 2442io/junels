@@ -560,6 +560,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       await watchlist.load();
       await flows.load();
       await _migrateHeartbeat();
+      _setupOmniHearing();
       await webJobs.load();
       // Skills & Abläufe sind eins: jeder Ablauf hat einen Skill (bestehende Prozesse werden beim Update übernommen)
       for (final wf in flows.flows) {
@@ -1293,6 +1294,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           await storage.saveSettings(settings);
       }
       downloads.remove(e.id);
+      // Qwen3-Omni hört nur mit Projektor – gleich mitladen
+      if (e.id == omniId && settings.installed['mmproj:$omniId'] == null) unawaited(downloadVision(e));
     } on DownloadCancelled {
       downloads.remove(e.id);
     } catch (err) {
@@ -1357,6 +1360,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   String? get sttModelPath {
     final id = settings.sttModelId;
     if (id == null) return null;
+    // „Zuhören: Qwen3-Omni“ – nur am Mac und wenn das Modell da ist, sonst der schnelle Erkenner
+    if (id == 'omni') return omniInstalled ? 'omni' : fastSttModelPath;
     final p = settings.installed[id];
     return p != null && (File(p).existsSync() || Directory(p).existsSync()) ? p : null;
   }
@@ -2905,6 +2910,65 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   /// Fragt das Sprachmodell zu Bildern (lädt bei Bedarf den Projektor).
+  // ------------------------------------------------------------ Qwen3-Omni hört direkt
+
+  static const omniId = 'qwen3-omni-30b';
+
+  /// Qwen3-Omni samt Projektor installiert (nur Mac)?
+  bool get omniInstalled {
+    if (!Platform.isMacOS) return false;
+    final c = modelCatalog.where((e) => e.id == omniId).firstOrNull;
+    return c != null && models.any((m) => m.catalogId == omniId) && settings.installed['mmproj:$omniId'] != null;
+  }
+
+  Transcriber? _omniFallback;
+  bool _omniHearing = false;
+
+  void _setupOmniHearing() {
+    voice.omniHear = _omniHear;
+    voice.omniFallback = () async {
+      final p = fastSttModelPath;
+      if (p == null || !Directory(p).existsSync()) return null;
+      return _omniFallback ??= await SherpaAsr.start(p);
+    };
+  }
+
+  /// Wörtliche Abschrift durch Qwen3-Omni (Ton geht direkt ins Modell, ohne eigenen Erkenner).
+  Future<String> _omniHear(Float32List pcm) async {
+    if (running || _omniHearing) throw StateError('Modell antwortet gerade');
+    // Omni muss das geladene Hauptmodell sein
+    if (loadedModel?.catalogId != omniId) {
+      final m = models.where((x) => x.catalogId == omniId).firstOrNull;
+      if (m == null) throw StateError('Qwen3-Omni nicht installiert');
+      appLog('Sprache', 'Lade Qwen3-Omni zum Zuhören');
+      await loadModel(m, remember: false);
+    }
+    final eng = engine, mm = visionPath;
+    if (eng == null || mm == null) throw StateError('Qwen3-Omni-Projektor fehlt');
+    _omniHearing = true;
+    final dir = await getTemporaryDirectory();
+    final wav = File('${dir.path}/hear_${DateTime.now().microsecondsSinceEpoch}.wav');
+    try {
+      await wav.writeAsBytes(encodeWav16(pcm, 16000));
+      await eng.loadVision(mm);
+      final prompt = await eng.formatChat([
+        ChatMessage('user', '${LlamaEngine.imageMarker}\nSchreib wörtlich auf, was gesagt wird (Sprache wie gesprochen). '
+            'Nur der gesprochene Text, ohne Kommentar. Ist nichts Verständliches zu hören, gib nichts aus.'),
+      ]);
+      final out = StringBuffer();
+      String? error;
+      await for (final ev in eng.generateWithImages(prompt, [wav.path], maxTokens: 200)) {
+        if (ev is TokenEvent) out.write(ev.text);
+        if (ev is DoneEvent && ev.reason == FinishReason.error) error = ev.error;
+      }
+      if (error != null) throw StateError(error);
+      return cleanModelText(out.toString()).trim();
+    } finally {
+      _omniHearing = false;
+      unawaited(wav.delete().catchError((_) => wav));
+    }
+  }
+
   Future<String> _visionQuery(List<String> imagePaths, String question) async {
     final eng = engine;
     final mm = visionPath;

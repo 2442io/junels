@@ -806,7 +806,14 @@ class VoiceService {
     return _silero;
   }
 
+  /// Zuhören mit dem Hauptmodell (Qwen3-Omni). Wirft, wenn das Modell gerade beschäftigt ist.
+  Future<String> Function(Float32List pcm16k)? omniHear;
+
+  /// Ersatz, wenn das Omni-Modell gerade antwortet (Unterbrechen, Rückfragen): schneller Erkenner.
+  Future<Transcriber?> Function()? omniFallback;
+
   Future<Transcriber> stt(String modelPath) async {
+    if (modelPath == 'omni' && omniHear != null) return _OmniStt(omniHear!, omniFallback);
     if (_stt != null && _sttPath == modelPath) return _stt!;
     await _stt?.dispose();
     _stt = null;
@@ -908,6 +915,30 @@ class VoiceService {
 abstract class Transcriber {
   Future<Transcript> transcribe(Float32List pcm16k, {String language = 'auto', int threads = 4});
   Future<void> dispose();
+}
+
+/// Qwen3-Omni hört direkt (über das geladene Hauptmodell). Ist es beschäftigt, übernimmt der schnelle Erkenner.
+class _OmniStt implements Transcriber {
+  _OmniStt(this._hear, this._fallback);
+  final Future<String> Function(Float32List) _hear;
+  final Future<Transcriber?> Function()? _fallback;
+
+  @override
+  Future<Transcript> transcribe(Float32List pcm16k, {String language = 'auto', int threads = 4}) async {
+    final sw = Stopwatch()..start();
+    try {
+      final text = await _hear(pcm16k);
+      return Transcript(text, language == 'auto' ? 'de' : language, sw.elapsed);
+    } catch (e) {
+      final fb = await _fallback?.call();
+      if (fb == null) rethrow;
+      voiceLog('Omni beschäftigt ($e) – schneller Erkenner springt ein');
+      return fb.transcribe(pcm16k, language: language, threads: threads);
+    }
+  }
+
+  @override
+  Future<void> dispose() async {}
 }
 
 class _WhisperStt implements Transcriber {

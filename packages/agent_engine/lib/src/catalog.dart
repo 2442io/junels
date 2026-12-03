@@ -140,6 +140,19 @@ const modelCatalog = <CatalogEntry>[
   ),
 
   CatalogEntry(
+    id: 'qwen3-omni-30b',
+    kind: ModelKind.llm,
+    name: 'Qwen3-Omni 30B (hört direkt)',
+    description: 'Alibabas Omni-Modell (Apache 2.0): versteht Sprache direkt – im Test genauer als Parakeet – und Bilder. '
+        'MoE mit 3 B aktiven Parametern, am Mac ähnlich schnell wie Gemma 26B. Für „Zuhören: Qwen3-Omni“ im Gespräch. Macs ab 32 GB.',
+    url: 'https://huggingface.co/ggml-org/Qwen3-Omni-30B-A3B-Instruct-GGUF/resolve/main/Qwen3-Omni-30B-A3B-Instruct-Q4_K_M.gguf',
+    fileName: 'Qwen3-Omni-30B-A3B-Instruct-Q4_K_M.gguf',
+    sizeBytes: 17698 * _mb,
+    minClass: DeviceClass.xl,
+    desktopOnly: true,
+    vision: true,
+  ),
+  CatalogEntry(
     id: 'muse-glimmer-30b',
     kind: ModelKind.llm,
     name: 'Muse Glimmer 30B (Meta)',

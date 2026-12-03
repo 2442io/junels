@@ -14,6 +14,11 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.102.0', [
+    'Neu (Mac, Beta): Qwen3-Omni 30B hört direkt zu – Einstellungen → Sprache → Erkennung „Qwen3-Omni hört direkt“. Im Test mit echten deutschen Aufnahmen weniger Fehler als Parakeet (4,4 % statt 7 % Wortfehler)',
+    'Umschalten jederzeit zwischen Parakeet (schnell) und Qwen3-Omni; antwortet Omni gerade, springt Parakeet beim Zuhören ein',
+    'Qwen3-Omni lädt seinen Ton- und Bild-Projektor gleich mit; antworten tut es selbst, vorlesen weiter die gewählte Stimme',
+  ]),
   ('1.101.0', [
     'Herzschlag ist jetzt ein Ablauf: Prozesse → + → „Aufpassen (Herzschlag)“ – mehrere Wächter mit eigener Liste und Zeit möglich. Ein schon eingerichteter Herzschlag wurde übernommen',
     'Abläufe: neuer Zeitplan „Regelmäßig“ (alle 15 Minuten bis 4 Stunden, nur zwischen bestimmten Uhrzeiten)',

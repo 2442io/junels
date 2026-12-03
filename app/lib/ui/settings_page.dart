@@ -832,11 +832,17 @@ class _VoiceSection extends StatelessWidget {
           ),
         if (stt.isNotEmpty) ...[
           _row(context, tr('Erkennung'), DropdownButton<String>(
-            value: stt.any((e) => e.id == app.settings.sttModelId) ? app.settings.sttModelId : null,
+            value: stt.any((e) => e.id == app.settings.sttModelId) || (app.settings.sttModelId == 'omni' && app.omniInstalled)
+                ? app.settings.sttModelId
+                : null,
             hint: Text(tr('wählen')),
             isDense: true,
             underline: const SizedBox(),
-            items: [for (final e in stt) DropdownMenuItem(value: e.id, child: Text(e.name.replaceFirst('Whisper ', '')))],
+            items: [
+              for (final e in stt) DropdownMenuItem(value: e.id, child: Text(e.name.replaceFirst('Whisper ', ''))),
+              // Mac: das Sprachmodell hört selbst zu (Qwen3-Omni)
+              if (app.omniInstalled) DropdownMenuItem(value: 'omni', child: Text(tr('Qwen3-Omni hört direkt (Beta)'))),
+            ],
             onChanged: (v) => app.setVoiceSettings(sttModelId: v),
           )),
           _row(context, tr('Sprache'), DropdownButton<String>(

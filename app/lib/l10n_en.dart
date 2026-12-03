@@ -1173,4 +1173,5 @@ const enStrings = <String, String>{
   'Prüfliste': 'Checklist',
   'von selbst': 'on its own',
   'nachsehen': 'check',
+  'Qwen3-Omni hört direkt (Beta)': 'Qwen3-Omni listens directly (beta)',
 };

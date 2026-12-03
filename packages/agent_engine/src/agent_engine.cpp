@@ -655,10 +655,11 @@ int32_t ae_vision_load(ae_engine * e, const char * mmproj_path, int32_t n_thread
     p.image_max_tokens = std::min(e->n_batch, 512);
     e->vision = mtmd_init_from_file(mmproj_path, e->model, p);
     if (!e->vision) { set_err(e, "Projektor-Datei passt nicht zum Modell oder ist beschädigt"); return 0; }
-    if (!mtmd_support_vision(e->vision)) {
+    // Bilder und/oder Ton (Qwen3-Omni hört: Audiodateien laufen über denselben Weg)
+    if (!mtmd_support_vision(e->vision) && !mtmd_support_audio(e->vision)) {
         mtmd_free(e->vision);
         e->vision = nullptr;
-        set_err(e, "Projektor-Datei unterstützt keine Bilder");
+        set_err(e, "Projektor-Datei unterstützt weder Bilder noch Ton");
         return 0;
     }
     return 1;
