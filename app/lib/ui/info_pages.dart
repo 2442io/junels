@@ -14,6 +14,12 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.104.3', [
+    'Begleiten: Was du während der Arbeit oder während einer Übergabe schreibst (z. B. „Registriere dich!“), kommt jetzt sofort beim Agenten an – er macht damit weiter, statt auf „Weiter“ zu warten',
+    'Konto anlegen: Auf Wunsch klickt Junels selbst auf „Konto anlegen“, füllt das Formular mit deinen Daten aus und übergibt nur für Passwort und Absenden',
+    'Bei einer Anmeldeseite fragt Junels zuerst, ob du schon ein Konto hast, und verlässt eine begonnene Buchung nicht mehr über Logo oder Startseite',
+    'Im Verlauf steht bei einem Seitenwechsel die Adresse der neuen Seite; getippte Platzhalter wie „PLZ/Ort aus Meine Daten“ werden als Orts-Suche ausgeführt',
+  ]),
   ('1.104.2', [
     'Geplante Prompts (z. B. Morgen-Übersicht) laufen jetzt in einem eigenen, fortlaufenden Chat – immer demselben – statt in der Sammlung „Ergebnisse“',
     'Begleiten: Junels sieht jetzt alle bedienbaren Elemente der ganzen Seite (mit „weiter unten/oben“) und muss dafür nicht mehr scrollen',

@@ -2055,6 +2055,32 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
           'Pilot: Ziel, Verlauf und Seite stehen im Auftrag');
       check(steps.length == 4 && steps.first.line.contains('Brotkasten') && steps[1].line.startsWith('Übergabe'), 'Pilot: Schritte gemeldet (${steps.length})');
       check(hist.any((h) => h.contains('Übergabe') && h.contains('Weiter')) && hist.last.contains('fragte'), 'Pilot: Verlauf fortgeschrieben');
+      // Nachricht des Nutzers während einer Übergabe: geht in den Verlauf, der Pilot macht damit weiter
+      {
+        final d3 = _FakeBrowser();
+        final notes = <String>[];
+        final h3 = <String>[];
+        final seen = <String>[];
+        var k = 0;
+        final out3 = await WebPilot(
+          browser: BrowserTool(() => d3),
+          ask: (sys, user) async {
+            seen.add(user);
+            return k++ == 0 ? '{"aktion":"uebergabe","text":"Bitte anmelden."}' : '{"aktion":"fertig","text":"ok"}';
+          },
+          handOver: (m) async {
+            notes.add('Registriere dich!');
+            return false;
+          },
+          userNotes: () {
+            final n = [...notes];
+            notes.clear();
+            return n;
+          },
+        ).run(goal: 'x', history: h3, ctx: ToolContext());
+        check(out3.kind == 'fertig' && seen.last.contains('Registriere dich!'), 'Pilot: Antwort während der Übergabe kommt beim Modell an (${out3.kind})');
+        check(parsePilotDecision('{"aktion":"tippen","ziel":"4","text":"PLZ/Ort aus Meine Daten"}')?.action == 'type', 'Pilot: Platzhalter-Text wird erst beim Ausführen umgedeutet');
+      }
       // Leerlauf: derselbe wirkungslose Schritt wird nicht endlos wiederholt
       final d2 = _FakeBrowser();
       final out2 = await WebPilot(

@@ -116,14 +116,17 @@ Aktionen:
 - zurueck: eine Seite zurück
 - oeffnen (text = Adresse): andere Seite öffnen
 - frage (text): NUR wenn eine Entscheidung fehlt, die allein der Nutzer treffen kann (z. B. welcher Termin, welche Leistung, welches Tier) und weder Ziel noch Verlauf sie beantworten. Nenne die Möglichkeiten, die die Seite bietet.
-- uebergabe (text): der Nutzer muss selbst etwas tun – anmelden, Konto anlegen, Passwort, Captcha, bezahlen, unterschreiben. Sag ihm genau, was.
+- uebergabe (text): der Nutzer muss selbst etwas eintippen oder bestätigen – Passwort (auch beim Anmelden), Captcha, Code, bezahlen, unterschreiben. Sag ihm genau, was. Danach machst du weiter.
 - fertig (text): Ziel erreicht oder es geht hier nicht weiter – kurze Zusammenfassung für den Nutzer.
 
 Regeln:
 - Handle, statt zu beschreiben. Solange du selbst weiterkommst, frag nicht.
 - Such den Weg, der den Vorgang wirklich startet (z. B. Standort wählen → Termin/Buchung/Antrag). Preislisten, Leistungsbeschreibungen, Reiter und FAQ sind nur Information.
 - Ein Schritt, der schon „ok“ war, aber nicht weitergeführt hat, wird nicht wiederholt.
-- Verlangt die Seite Anmeldung oder ein Konto: uebergabe (nicht frage).
+- Verlangt die Seite Anmeldung oder Kundenkonto und du weißt nicht, ob der Nutzer eines hat: frage („Hast du schon ein Konto – anmelden oder neu anlegen?“).
+- Sagt der Nutzer „registrieren“ / „Konto anlegen“: klick selbst auf Konto anlegen/Registrieren, fülle das Formular mit meine_daten aus, wähle nötige Felder; das Passwort wählt der Nutzer (uebergabe), das Absenden bestätigt er. Sagt er „anmelden“: Anmeldeseite öffnen, dann uebergabe für E-Mail/Passwort.
+- Bleib in einem begonnenen Vorgang (Buchung, Antrag, Registrierung): nicht über Logo, Startseite oder Menü wieder hinausgehen.
+- Was im Verlauf als „Nutzer“ steht, ist eine Anweisung an dich – führe sie aus.
 - Steht bei einem Schritt im Verlauf „FEHLGESCHLAGEN“ oder „keine Veränderung“, mach etwas ANDERES – nie denselben Schritt noch einmal.
 - Kommst du nach zwei verschiedenen Versuchen nicht weiter, nimm frage und sag dem Nutzer ehrlich, woran es hängt.
 - Cookie-Hinweise: nur notwendige wählen.
@@ -140,6 +143,7 @@ class WebPilot {
     this.onStep,
     this.onThinking,
     this.isStopped,
+    this.userNotes,
     this.maxSteps = 18,
     this.maxPageChars = 7000,
   });
@@ -154,6 +158,17 @@ class WebPilot {
   final void Function(PilotStep step)? onStep;
   final void Function(int nr)? onThinking;
   final bool Function()? isStopped;
+
+  /// Nachrichten, die der Nutzer während der Arbeit geschrieben hat (werden abgeholt und in den Verlauf übernommen)
+  final List<String> Function()? userNotes;
+
+  List<String> _notes(List<String> history) {
+    final n = userNotes?.call() ?? const <String>[];
+    for (final x in n) {
+      history.add('Nutzer (gerade eben): ${_cut(x, 300)}');
+    }
+    return n;
+  }
   final int maxSteps;
 
   /// So viel von der Seite bekommt das Modell (an die Kontextgröße angepasst)
@@ -204,6 +219,7 @@ class WebPilot {
     var n = 0;
     while (n < maxSteps) {
       if (isStopped?.call() ?? false) return PilotOutcome('stopp', '', n);
+      _notes(history);
       onThinking?.call(n + 1);
       var raw = await ask(pilotSystemPrompt, _user(goal, history, page, hint));
       if (isStopped?.call() ?? false) return PilotOutcome('stopp', '', n);
@@ -233,14 +249,19 @@ class WebPilot {
         case 'handover':
           onStep?.call(PilotStep(n, d.thought, 'Übergabe an dich', d.text));
           final ok = await handOver(d.text.isEmpty ? 'Bitte erledige diesen Schritt selbst und tippe dann auf „Weiter“.' : d.text);
-          history.add('$n. Übergabe an den Nutzer (${_cut(d.text, 120)}) → ${ok ? 'Nutzer hat es erledigt und „Weiter“ getippt' : 'Nutzer hat noch nicht reagiert'}');
-          if (!ok) return PilotOutcome('uebergabe', d.text, n);
+          final said = userNotes?.call() ?? const <String>[];
+          history.add('$n. Übergabe an den Nutzer (${_cut(d.text, 120)}) → '
+              '${said.isNotEmpty ? 'Nutzer hat stattdessen geantwortet: ${_cut(said.join(' / '), 300)}' : ok ? 'Nutzer hat es erledigt und „Weiter“ getippt' : 'Nutzer hat noch nicht reagiert'}');
+          if (!ok && said.isEmpty) return PilotOutcome('uebergabe', d.text, n);
           page = await _do({'action': 'read'}, ctx);
           continue;
       }
       // Das Modell „tippt“ den Namen einer Aktion statt echter Angaben → die Aktion selbst ausführen
-      if (d.action == 'type' && RegExp(r'^\W*(mein_?ort|meine_?daten|plz|ort)\W*$', caseSensitive: false).hasMatch(d.text)) {
-        d = PilotDecision(action: d.text.toLowerCase().contains('daten') ? 'autofill' : 'locate', target: d.target, thought: d.thought);
+      final ph = d.text.toLowerCase();
+      if (d.action == 'type' &&
+          RegExp(r'mein(e|en|em)?[ _]?(ort|daten|standort|adresse)|plz ?/ ?ort|^\W*(plz|ort|standort)\W*$|(ort|adresse|standort|daten) des nutzers').hasMatch(ph)) {
+        d = PilotDecision(
+            action: ph.contains('daten') && !RegExp(r'plz|\bort\b|standort').hasMatch(ph) ? 'autofill' : 'locate', target: d.target, thought: d.thought);
       }
       final dd = d;
       final (line, args) = switch (dd.action) {
@@ -284,7 +305,7 @@ class WebPilot {
               : (dd.action == 'autofill' || dd.action == 'locate')
                   ? _cut(note, 160)
                   : _pageUrl(page).isNotEmpty && _pageUrl(page) != lastUrl
-                      ? 'ok – neue Seite: ${_cut(_pageTitle(page), 60)}'
+                      ? 'ok – neue Seite ${Uri.tryParse(_pageUrl(page))?.path ?? ''} (${_cut(_pageTitle(page), 50)})'
                       : (dd.action == 'click' ? 'ok – gleiche Seite, Inhalt hat sich geändert' : 'ok');
       if (_pageUrl(page).isNotEmpty) lastUrl = _pageUrl(page);
       history.add('$n. $line → $short');

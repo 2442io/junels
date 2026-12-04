@@ -5780,7 +5780,12 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       // Im selben Chat: als Kommentar an den laufenden Auftrag geben – der Agent berücksichtigt ihn sofort
       final r = _runner, ans = _runningAnswer, here = current;
       if (!voice && onAnswer == null && r != null && ans != null && here != null && runningConvId == here.id &&
-          withDocs == null && attachments.isEmpty && r.addNote(input.trim())) {
+          withDocs == null && attachments.isEmpty && (_pilotRunning || r.addNote(input.trim()))) {
+        if (_pilotRunning) {
+          // Web-Pilot: die Nachricht geht direkt in den Verlauf; wartet er gerade auf dich, macht er damit weiter
+          _pilotNotes.add(input.trim());
+          browser.finishHandOver(true);
+        }
         final note = ChatEntry(role: 'user', text: input.trim());
         final i = here.entries.indexOf(ans);
         here.entries.insert(i < 0 ? here.entries.length : i, note);
@@ -6614,6 +6619,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   // ------------------------------------------------------------ Web-Pilot (Begleiten)
 
   bool _pilotRunning = false, _pilotStop = false, _pilotNoGrammar = false;
+  final _pilotNotes = <String>[];
 
   /// Eine Entscheidung des Modells holen (kurz, ohne Werkzeuge).
   Future<String> _pilotAsk(AgentBackend eng, String system, String user) async {
@@ -6670,6 +6676,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     await store();
     _pilotRunning = true;
     _pilotStop = false;
+    _pilotNotes.clear();
     appLog('Pilot', 'Start: ${guide.goal}${startUrl == null ? ' (weiter)' : ''}');
     final sw = Stopwatch()..start();
     try {
@@ -6681,6 +6688,11 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         // im Modus „Nur Schritte“ schickt der Browser dabei selbst eine Mitteilung
         handOver: (m) => browser.handOver('🙋 $m'),
         isStopped: () => _pilotStop,
+        userNotes: () {
+          final n = [..._pilotNotes];
+          _pilotNotes.clear();
+          return n;
+        },
         onThinking: (n) {
           browser.showActivity('überlegt den nächsten Schritt');
           notifyListeners();
