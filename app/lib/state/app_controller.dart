@@ -5482,7 +5482,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     final routine = p.schedule != ScheduleKind.off;
     final Conversation conv;
     if (routine) {
-      conv = routineConversation('routine-${p.id}', p.scheduleLabel == 'Nur per Klick' ? p.title : '${p.title} · ${p.timeLabel}');
+      conv = planConversation(p, title);
     } else {
       current = null;
       conv = _ensureConversation();
@@ -5491,7 +5491,6 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     if (p.allowInternet) conv.internetAllowed = true;
     // von Hand gestartet: den Routinen-Chat zeigen
     if (routine && !automated) {
-      feedFilter.value = 'prompt:${p.id}';
       current = conv;
       notifyListeners();
     }
@@ -5542,6 +5541,19 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Früher: ein Chat je Routine. Jetzt landet alles in der Sammlung „Ergebnisse“ (Name bleibt für alte Aufrufer).
   Conversation routineConversation(String id, String title) => feed;
+
+  /// Geplanter Prompt (z. B. Morgen-Übersicht): ein eigener, fortlaufender Chat – immer derselbe.
+  Conversation planConversation(SavedPrompt p, String title) {
+    final id = 'plan-${p.id}';
+    var c = conversations.where((x) => x.id == id).firstOrNull;
+    if (c == null) {
+      c = Conversation(id: id, title: title);
+      conversations.insert(0, c);
+    } else if (c.title != title) {
+      c.title = title;
+    }
+    return c;
+  }
 
   /// Herkunft für Gespräche, die in der Sammlung laufen (Gesprächsmodus ohne offenen Chat)
   ({String origin, String id})? feedTag;
@@ -6664,7 +6676,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       final pilot = WebPilot(
         browser: browserTool,
         maxSteps: 20,
-        maxPageChars: ((eng.contextSize - 1800) * 2.4).clamp(2500, 7000).round(),
+        maxPageChars: ((eng.contextSize - 2500) * 2.4).clamp(2500, 10000).round(),
         ask: (sys, user) => _pilotAsk(eng, sys, user),
         // im Modus „Nur Schritte“ schickt der Browser dabei selbst eine Mitteilung
         handOver: (m) => browser.handOver('🙋 $m'),

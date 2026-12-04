@@ -101,7 +101,7 @@ class PilotOutcome {
 
 const pilotSystemPrompt = '''
 Du bist Junels und erledigst für den Nutzer SELBSTSTÄNDIG eine Aufgabe in einem Browser, den der Nutzer mitverfolgen kann.
-Du bekommst das Ziel, was bisher geschah und die aktuelle Seite. Bedienbare Elemente haben Nummern in [ ].
+Du bekommst das Ziel, was bisher geschah und die aktuelle Seite. Bedienbare Elemente haben Nummern in [ ]. Die Liste zeigt die GANZE Seite: Auch Elemente mit „(weiter unten)“ oder „(weiter oben)“ kannst du direkt anklicken – dafür musst du nicht scrollen.
 Überlege, welcher EINE nächste Schritt dem Ziel am nächsten kommt, und antworte NUR mit einem JSON-Objekt in einer Zeile:
 {"gedanke":"kurz, warum","aktion":"…","ziel":"Nummer","text":"…"}
 
@@ -121,6 +121,9 @@ Aktionen:
 
 Regeln:
 - Handle, statt zu beschreiben. Solange du selbst weiterkommst, frag nicht.
+- Such den Weg, der den Vorgang wirklich startet (z. B. Standort wählen → Termin/Buchung/Antrag). Preislisten, Leistungsbeschreibungen, Reiter und FAQ sind nur Information.
+- Ein Schritt, der schon „ok“ war, aber nicht weitergeführt hat, wird nicht wiederholt.
+- Verlangt die Seite Anmeldung oder ein Konto: uebergabe (nicht frage).
 - Steht bei einem Schritt im Verlauf „FEHLGESCHLAGEN“ oder „keine Veränderung“, mach etwas ANDERES – nie denselben Schritt noch einmal.
 - Kommst du nach zwei verschiedenen Versuchen nicht weiter, nimm frage und sag dem Nutzer ehrlich, woran es hängt.
 - Cookie-Hinweise: nur notwendige wählen.
@@ -158,6 +161,10 @@ class WebPilot {
 
   static String _cut(String s, int n) => s.length > n ? '${s.substring(0, n)}…' : s;
 
+  static final _pageLine = RegExp(r'^Seite: (.*) \((\S+)\)$', multiLine: true);
+  static String _pageUrl(String page) => _pageLine.firstMatch(page)?.group(2)?.split('#').first ?? '';
+  static String _pageTitle(String page) => _pageLine.firstMatch(page)?.group(1) ?? '';
+
   String _user(String goal, List<String> history, String page, String hint) {
     final h = history.length > 16 ? history.sublist(history.length - 16) : history;
     return 'ZIEL: $goal\n\n'
@@ -191,6 +198,8 @@ class WebPilot {
     if (startUrl != null && startUrl.isNotEmpty) history.add('Seite geöffnet: $startUrl');
     final repeats = <String, int>{};
     var lastKey = '';
+    var blanks = 0;
+    var lastUrl = _pageUrl(page);
     var hint = '';
     var n = 0;
     while (n < maxSteps) {
@@ -249,8 +258,12 @@ class WebPilot {
         _ => ('Öffne ${_cut(dd.text.isEmpty ? dd.target : dd.text, 60)}', {'action': 'open', 'target': dd.text.isEmpty ? dd.target : dd.text}),
       };
       if ((dd.action == 'click' || dd.action == 'type' || dd.action == 'select' || dd.action == 'check') && dd.target.isEmpty) {
-        history.add('$n. ${dd.action} ohne Nummer → nicht ausgeführt');
-        hint = 'ACHTUNG: Für diese Aktion brauchst du die Nummer eines Elements aus der Liste (ziel).';
+        history.add('$n. ${dd.action} ohne gültige Nummer → FEHLGESCHLAGEN');
+        hint = 'ACHTUNG: Für diese Aktion brauchst du als ziel die Nummer eines Elements aus der Liste, z. B. "12".';
+        if (++blanks >= 3) {
+          history.add('Junels kam nicht weiter und hat den Nutzer gefragt.');
+          return PilotOutcome('frage', 'Ich finde auf dieser Seite gerade kein passendes Element für den nächsten Schritt. Sag mir bitte, worauf ich klicken soll – oder hilf kurz im Browser nach und schreib dann „weiter“.', n);
+        }
         continue;
       }
       final res = await _do(args, ctx);
@@ -270,7 +283,10 @@ class WebPilot {
               ? 'keine sichtbare Veränderung'
               : (dd.action == 'autofill' || dd.action == 'locate')
                   ? _cut(note, 160)
-                  : 'ok';
+                  : _pageUrl(page).isNotEmpty && _pageUrl(page) != lastUrl
+                      ? 'ok – neue Seite: ${_cut(_pageTitle(page), 60)}'
+                      : (dd.action == 'click' ? 'ok – gleiche Seite, Inhalt hat sich geändert' : 'ok');
+      if (_pageUrl(page).isNotEmpty) lastUrl = _pageUrl(page);
       history.add('$n. $line → $short');
       onStep?.call(PilotStep(n, dd.thought, line, short, args: {for (final e in args.entries) e.key: e.value}, isError: failed));
       // Leerlauf erkennen: derselbe Schritt ohne Wirkung – oder überhaupt derselbe Schritt direkt hintereinander

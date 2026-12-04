@@ -14,6 +14,12 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.104.2', [
+    'Geplante Prompts (z. B. Morgen-Übersicht) laufen jetzt in einem eigenen, fortlaufenden Chat – immer demselben – statt in der Sammlung „Ergebnisse“',
+    'Begleiten: Junels sieht jetzt alle bedienbaren Elemente der ganzen Seite (mit „weiter unten/oben“) und muss dafür nicht mehr scrollen',
+    'Begleiten: Im Verlauf steht, ob ein Klick eine neue Seite gebracht hat; Info-Bereiche (Preise, Reiter, FAQ) werden nicht mehr mehrfach angeklickt',
+    'Begleiten: Findet das Modell kein passendes Element, fragt Junels dich nach drei Versuchen, statt still 20 Schritte zu verbrauchen; bei Anmeldung wird übergeben',
+  ]),
   ('1.104.1', [
     'Begleiten: Junels blieb in einer Schleife hängen („Suche in deiner Nähe“ 20-mal) – jetzt wechselt es nach einem Fehlversuch den Weg und fragt dich spätestens nach dem dritten',
     'Orts-Suche: das Modell nennt das Suchfeld selbst; PLZ/Ort aus „Meine Daten“ landen dort (bisher wurde das Fressnapf-Feld nicht erkannt und einmal sogar der Text „mein_ort“ getippt)',

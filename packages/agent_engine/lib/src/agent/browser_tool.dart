@@ -74,12 +74,17 @@ const browserSnapshotJs = r'''
   all.sort(function(a,b){return top(a)-top(b);});
   // Erst was im sichtbaren Bereich (und darunter) liegt
   var near=all.filter(function(e){var t=top(e);return t>-50&&t<vh*3;});
+  var nearCount=near.length;
+  // danach der Rest der Seite (weiter oben / weiter unten) – anklickbar, ohne erst zu scrollen
+  var nearSet=new Set(near);
+  near=near.concat(all.filter(function(e){return !nearSet.has(e)&&top(e)>=vh*3;})).concat(all.filter(function(e){return !nearSet.has(e)&&top(e)<=-50;}));
   frames.forEach(function(f){n++;f.setAttribute('data-jid',String(n));var h='';try{h=new URL(f.src).host;}catch(x){}
     els.push({id:n,kind:'frame',label:'Eingebettetes Fenster ('+h+') – Buchung/Formular? Klicken öffnet es direkt',href:f.src});});
   var dup=new Set();
   for(var i=0;i<near.length&&n<110;i++){
     if(dup.has(near[i]))continue;dup.add(near[i]);
     var e=near[i],tag=e.tagName.toLowerCase(),type=(e.getAttribute('type')||'').toLowerCase();
+    var tp=top(e);
     var img=e.querySelector&&e.querySelector('img');
     // Eingabefelder: nie den eingegebenen Wert lesen (Passwörter, persönliche Daten) – nur Beschriftungen
     var isField=(tag==='input'&&!/^(submit|button|image|reset)$/.test(type))||tag==='textarea'||tag==='select';
@@ -101,6 +106,7 @@ const browserSnapshotJs = r'''
       var what=/close|schlie|dismiss/i.test(cls)?'Schließen':/expand|toggle|accordion|chevron|arrow|collapse/i.test(cls)?'Auf-/Zuklappen':'Symbol-Knopf';
       label=what+(ctxT?' bei „'+ctxT+'“':'');o.label=label;
     }
+    if(tp<=-50)o.pos='up';else if(tp>=vh)o.pos='down';
     if(kind==='link')o.href=e.href;
     if(e.closest&&e.closest('[role=dialog],dialog,[aria-modal="true"]'))o.dlg=1;
     if(kind==='select')o.options=Array.prototype.slice.call(e.options||[]).slice(0,12).map(function(x){return txt(x.text);});
@@ -147,7 +153,7 @@ const browserSnapshotJs = r'''
   var body=txt(it(main));
   for(var di=1;di<docs.length;di++){try{body+=' | Eingebettet: '+txt(it(docs[di].body)).slice(0,1500);}catch(x){}}
   var captcha=!!document.querySelector('iframe[src*="recaptcha"],iframe[src*="hcaptcha"],iframe[src*="challenges.cloudflare"],#captchacharacters,form[action*="validateCaptcha"]')||/captcha|ich bin kein roboter|i.m not a robot|verify you are human|geben sie die zeichen ein/i.test(body.slice(0,3000));
-  return JSON.stringify({url:location.href,title:document.title,els:els,cards:cards,text:body.slice(0,2500),captcha:captcha,more:all.length>near.length,scrollY:Math.round(scrollY),height:document.body?document.body.scrollHeight:0});
+  return JSON.stringify({url:location.href,title:document.title,els:els,cards:cards,text:body.slice(0,2500),captcha:captcha,more:all.length>nearCount,scrollY:Math.round(scrollY),height:document.body?document.body.scrollHeight:0});
 })()
 ''';
 
@@ -964,7 +970,7 @@ class BrowserTool extends AgentTool {
       b.write(formatCardItems(cards.take(5)));
     }
     b.writeln('Elemente:');
-    for (final e in ((snap['els'] as List?) ?? const []).cast<Map<String, dynamic>>().take(70)) {
+    for (final e in ((snap['els'] as List?) ?? const []).cast<Map<String, dynamic>>().take(95)) {
       final kind = switch (e['kind']) {
         'frame' => 'Fenster',
         'input' => e['search'] == 1 ? 'Suchfeld' : (e['secret'] == 1 ? 'Geheimfeld (nicht ausfüllen)' : 'Eingabe'),
@@ -975,7 +981,8 @@ class BrowserTool extends AgentTool {
         _ => 'Knopf',
       };
       final extra = e['kind'] == 'select' ? ' (${(e['options'] as List?)?.take(6).join(' | ')})' : '';
-      b.writeln('[${e['id']}] $kind „${e['label']}“$extra${e['dlg'] == 1 ? ' (im offenen Fenster)' : ''}');
+      b.writeln('[${e['id']}] $kind „${e['label']}“$extra${e['dlg'] == 1 ? ' (im offenen Fenster)' : ''}'
+          '${e['pos'] == 'up' ? ' (weiter oben)' : e['pos'] == 'down' ? ' (weiter unten)' : ''}');
     }
     if (snap['more'] == true) b.writeln('(weiter unten gibt es mehr – action scroll)');
     if (looksLikeLogin(snap)) {
