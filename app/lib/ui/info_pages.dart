@@ -14,6 +14,13 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.104.1', [
+    'Begleiten: Junels blieb in einer Schleife hängen („Suche in deiner Nähe“ 20-mal) – jetzt wechselt es nach einem Fehlversuch den Weg und fragt dich spätestens nach dem dritten',
+    'Orts-Suche: das Modell nennt das Suchfeld selbst; PLZ/Ort aus „Meine Daten“ landen dort (bisher wurde das Fressnapf-Feld nicht erkannt und einmal sogar der Text „mein_ort“ getippt)',
+    'Antworten des Modells sind jetzt immer gültige Schritte – kein rohes {"gedanke": …} mehr im Chat',
+    'Symbol-Knöpfe ohne Text heißen nicht mehr „Zur # gehen“, sondern z. B. „Auf-/Zuklappen bei Hunderasse S“',
+    '„Meine Daten“ am Mac: Eingaben nach dem ersten automatischen Speichern gingen verloren – behoben; mit Anzeige „Gespeichert um …“ und Knopf „Speichern & schließen“',
+  ]),
   ('1.104.0', [
     'Begleiten neu als echter Agent: Das Modell sieht die Seite und entscheidet jeden Schritt selbst (klicken, tippen, wählen, scrollen, zurück) – so lange, bis das Ziel erreicht ist oder es dich wirklich braucht. Die festen Stichwort-Regeln der letzten Versionen sind entfernt',
     'Junels fragt nur noch, wenn eine Entscheidung fehlt, die nur du treffen kannst, und übergibt bei Anmeldung, Zahlung oder Captcha; deine Antwort im Chat setzt die Arbeit dort fort, wo sie stand',

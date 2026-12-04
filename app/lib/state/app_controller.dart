@@ -6601,16 +6601,30 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
 
   // ------------------------------------------------------------ Web-Pilot (Begleiten)
 
-  bool _pilotRunning = false, _pilotStop = false;
+  bool _pilotRunning = false, _pilotStop = false, _pilotNoGrammar = false;
 
   /// Eine Entscheidung des Modells holen (kurz, ohne Werkzeuge).
   Future<String> _pilotAsk(AgentBackend eng, String system, String user) async {
     final buf = StringBuffer();
-    await for (final ev in eng.generate(
-        skipThinking(await eng.formatChat([ChatMessage('system', system), ChatMessage('user', user)])),
-        sampling: const SamplingParams(temperature: 0.2),
-        maxTokens: 280)) {
-      if (ev is TokenEvent) buf.write(ev.text);
+    final prompt = skipThinking(await eng.formatChat([ChatMessage('system', system), ChatMessage('user', user)]));
+    Future<void> gen(String? grammar) async {
+      buf.clear();
+      await for (final ev in eng.generate(prompt, grammar: grammar, sampling: const SamplingParams(temperature: 0.2), maxTokens: 300)) {
+        if (ev is TokenEvent) buf.write(ev.text);
+      }
+    }
+
+    // Lokales Modell: die Grammatik erzwingt gültiges JSON mit einer erlaubten Aktion
+    if (eng is LlamaEngine && !_pilotNoGrammar) {
+      try {
+        await gen(pilotGrammar());
+      } catch (e) {
+        appLog('Pilot', 'Grammatik nicht nutzbar ($e) – weiter ohne', error: true);
+        _pilotNoGrammar = true;
+        await gen(null);
+      }
+    } else {
+      await gen(null);
     }
     return cleanModelText(buf.toString()).trim();
   }
@@ -6631,10 +6645,14 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       g.history.add('Nutzer: ${said.length > 400 ? '${said.substring(0, 400)}…' : said}');
     }
     final guide = g;
-    Future<void> store() async {
+    // nacheinander speichern – zwei gleichzeitige Schreibvorgänge kämen sich in die Quere
+    Future<void> saving = Future.value();
+    Future<void> store() {
       conv.guide = guide.toJson();
-      await storage.saveConversation(conv);
       notifyListeners();
+      return saving = saving.then((_) => storage.saveConversation(conv)).catchError((Object e) {
+        appLog('Pilot', 'Speichern: $e', error: true);
+      });
     }
 
     await store();

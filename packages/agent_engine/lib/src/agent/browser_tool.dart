@@ -95,6 +95,12 @@ const browserSnapshotJs = r'''
       var ac=(e.getAttribute('autocomplete')||'').toLowerCase();
       if(type==='password'||ac.indexOf('cc-')===0||ac.indexOf('password')>=0||/card|cvc|cvv|iban|kreditkarte|kartennummer/i.test(o.name+' '+o.ph))o.secret=1;
       if(type==='search'||/such|search|query|^q$|^k$|^s$|^fs$/i.test(o.name+' '+o.ph+' '+label)||e.getAttribute('role')==='searchbox')o.search=1;}
+    if(/^zur\s+#\S*\s+gehen$/i.test(label)||(!label&&kind==='button')){
+      var ctxT='';for(var q=e.parentElement,qk=0;q&&qk<3&&!ctxT;q=q.parentElement,qk++){var hh=q.querySelector('h1,h2,h3,h4,h5,[role=heading]');ctxT=hh?txt(it(hh)).slice(0,50):'';}
+      var cls=((e.className&&e.className.baseVal!==undefined?e.className.baseVal:e.className)||'')+' '+(e.getAttribute('data-testid')||'');
+      var what=/close|schlie|dismiss/i.test(cls)?'Schließen':/expand|toggle|accordion|chevron|arrow|collapse/i.test(cls)?'Auf-/Zuklappen':'Symbol-Knopf';
+      label=what+(ctxT?' bei „'+ctxT+'“':'');o.label=label;
+    }
     if(kind==='link')o.href=e.href;
     if(e.closest&&e.closest('[role=dialog],dialog,[aria-modal="true"]'))o.dlg=1;
     if(kind==='select')o.options=Array.prototype.slice.call(e.options||[]).slice(0,12).map(function(x){return txt(x.text);});
@@ -562,7 +568,7 @@ class BrowserTool extends AgentTool {
       case 'autofill' || 'ausfüllen':
         return _autofill(d);
       case 'locate' || 'standort':
-        return _locate(d);
+        return _locate(d, target);
       case 'collect' || 'sammeln':
         final r = await _collect(d, int.tryParse(target.replaceAll(RegExp(r'[^0-9]'), '')) ?? 3, text.toLowerCase());
         ctx.answerNow = true;
@@ -726,7 +732,7 @@ class BrowserTool extends AgentTool {
   }
 
   /// Orts-/Filialsuche („Salon in deiner Nähe“, PLZ-Suche): PLZ und Ort aus „Meine Daten“ eintragen und suchen.
-  Future<String> _locate(BrowserDriver d) async {
+  Future<String> _locate(BrowserDriver d, [String target = '']) async {
     if (_lastUrl.isEmpty) await _read(d);
     final data = await _data('Standort-Suche auf ${_host.isEmpty ? 'dieser Seite' : _host} (PLZ/Ort)');
     if (data == null) return _noData;
@@ -735,8 +741,19 @@ class BrowserTool extends AgentTool {
       return 'In „Meine Daten“ stehen weder PLZ noch Ort. Frag den Nutzer nach PLZ oder Ort und trag es mit action type ins Suchfeld ein.';
     }
     final snap = await _read(d);
-    final el = locationField(_lastEls);
-    if (el == null) return _format(snap, note: 'Auf dieser Seite ist kein Orts-Suchfeld (PLZ/Ort/Adresse) zu sehen.');
+    // Das Modell nennt das Feld (Nummer) – sonst das Feld, das nach Ort/PLZ/Adresse aussieht, sonst das einzige Suchfeld
+    final wanted = RegExp(r'\d+').firstMatch(target)?.group(0);
+    bool usable(Map<String, dynamic> e) =>
+        e['kind'] == 'input' && e['secret'] != 1 && !const {'password', 'email', 'checkbox', 'radio', 'file'}.contains('${e['type'] ?? ''}');
+    final searches = [for (final e in _lastEls) if (usable(e) && e['search'] == 1) e];
+    final el = (wanted == null ? null : _lastEls.where((e) => '${e['id']}' == wanted && usable(e)).firstOrNull) ??
+        locationField(_lastEls) ??
+        (searches.length == 1 ? searches.first : null);
+    if (el == null) {
+      return _format(snap,
+          note: 'FEHLGESCHLAGEN: Kein Orts-Suchfeld gefunden. Gib bei mein_ort die Nummer des Feldes als ziel an – '
+              'oder scrolle, bis das Feld zu sehen ist.');
+    }
     final no = await _denied('fill', 'Ort aus „Meine Daten“ in die Suche eintragen');
     if (no != null) return no;
     final id = _num(el['id']);
@@ -991,7 +1008,7 @@ class BrowserTool extends AgentTool {
 Map<String, dynamic>? locationField(List<Map<String, dynamic>> els) {
   final want = RegExp(r'adress|address|\bplz\b|postleitzahl|\bort\b|standort|stadt|location|\bzip\b|postal|city|umkreis|in deiner nähe|in ihrer nähe|filiale suchen|markt suchen',
       caseSensitive: false);
-  final not = RegExp(r'mail|newsletter|passwor|rechnungs|liefer|stra(ss|ß)e', caseSensitive: false);
+  final not = RegExp(r'mail|newsletter|passwor', caseSensitive: false);
   for (final e in els) {
     if (e['kind'] != 'input' || e['secret'] == 1) continue;
     final t = '${e['label'] ?? ''} ${e['name'] ?? ''} ${e['ph'] ?? ''}';

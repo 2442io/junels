@@ -194,7 +194,11 @@ class DataProfile {
     return keys.map(label).join(', ');
   }
 
-  Map<String, dynamic> toJson() => {'id': id, 'name': name, 'data': data};
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'data': {for (final e in data.entries) if (e.value.trim().isNotEmpty) e.key: e.value.trim()},
+      };
   factory DataProfile.fromJson(Map<String, dynamic> j) => DataProfile(
         id: '${j['id'] ?? newId()}',
         name: '${j['name'] ?? 'Meine Daten'}',

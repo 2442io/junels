@@ -2022,6 +2022,9 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
     // Web-Pilot: das Modell entscheidet jeden Schritt
     check(parsePilotDecision('```json\n{"gedanke":"x","aktion":"klick","ziel":"[3]"}\n```')?.target == '3', 'Pilot: JSON im Codeblock, Nummer aus [3]');
     check(parsePilotDecision('Ich klicke. {"aktion":"Tippen","ziel":1,"text":"Hund"}')?.action == 'type', 'Pilot: Text drumherum, Zahl als Ziel');
+    check(parsePilotDecision('{"gedanke":"x","aktion":"scrollen (text = runter)","ziel":"unbekannt","text":"nach unten"}')?.action == 'scroll', 'Pilot: Aktion mit Zusatz in Klammern');
+    check(parsePilotDecision('{"aktion":"meine daten"}')?.action == 'autofill', 'Pilot: „meine daten“');
+    check(locationField([{'id': 9, 'kind': 'input', 'label': 'address', 'ph': 'PLZ, Ort oder Straße', 'type': 'search'}])?['id'] == 9, 'Ortssuche: Platzhalter mit „Straße“ ist kein Ausschluss');
     check(parsePilotDecision('{"aktion":"tanzen"}') == null && parsePilotDecision('kein json') == null, 'Pilot: Unbekanntes wird abgelehnt');
     {
       final d = _FakeBrowser();
@@ -2536,6 +2539,7 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
     }
     check(await engine.validateGrammar(AgentGrammar.plainTextNoCjk()) == null, 'Chat-Grammatik ohne CJK gültig');
     check(await engine.validateGrammar(Workflow.jsonGrammar) == null, 'JSON-Grammatik für Prozesse gültig');
+    check(await engine.validateGrammar(pilotGrammar()) == null, 'Grammatik des Web-Piloten gültig (${await engine.validateGrammar(pilotGrammar())})');
     // Zufallsmodell mit Llama-3-Vokabular erzeugt sonst häufig CJK-Zeichen
     final p = await engine.formatChat(const [ChatMessage('user', 'Schreib etwas.')]);
     final out = StringBuffer();

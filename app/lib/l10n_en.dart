@@ -1193,4 +1193,5 @@ const enStrings = <String, String>{
   'Standard-Profil': 'Default profile',
   'Als Standard': 'Set as default',
   'Änderungen werden automatisch gespeichert.': 'Changes are saved automatically.',
+  'Speichern & schließen': 'Save & close',
 };

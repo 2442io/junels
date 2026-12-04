@@ -58,12 +58,26 @@ PilotDecision? parsePilotDecision(String raw) {
     return '';
   }
 
-  final name = pick(['aktion', 'action', 'schritt']).toLowerCase().replaceAll(RegExp(r'[\s-]+'), '_');
-  final action = _pilotActions[name];
+  // „scrollen (text = runter)“, „Klick!“ → erstes Wort; „meine daten“ → meine_daten
+  final rawName = pick(['aktion', 'action', 'schritt']).toLowerCase().trim();
+  final word = RegExp(r'^[a-zäöüß]+([_ -][a-zäöüß]+)?').firstMatch(rawName)?.group(0) ?? '';
+  final action = _pilotActions[word.replaceAll(RegExp(r'[\s-]+'), '_')] ?? _pilotActions[word.split(RegExp(r'[\s_-]')).first];
   if (action == null) return null;
   var target = pick(['ziel', 'target', 'nr', 'nummer', 'id', 'element']);
   if (action != 'open' && action != 'scroll') target = RegExp(r'\d+').firstMatch(target)?.group(0) ?? '';
   return PilotDecision(action: action, target: target, text: pick(['text', 'wert', 'value', 'eingabe']), thought: pick(['gedanke', 'thought', 'warum']));
+}
+
+/// Grammatik (GBNF) für lokale Modelle: erzwingt genau das JSON-Objekt mit einer erlaubten Aktion.
+String pilotGrammar() {
+  const acts = ['klick', 'tippen', 'waehlen', 'haken', 'meine_daten', 'mein_ort', 'scrollen', 'zurueck', 'oeffnen', 'frage', 'uebergabe', 'fertig'];
+  final b = StringBuffer()
+    ..writeln(r'root ::= "{" ws "\"gedanke\":" ws str "," ws "\"aktion\":" ws act "," ws "\"ziel\":" ws str "," ws "\"text\":" ws str ws "}"')
+    ..writeln('act ::= ${acts.map((a) => '"\\"$a\\""').join(' | ')}')
+    ..writeln(r'str ::= "\"" chr* "\""')
+    ..writeln(r'chr ::= [^"\\\x7F\x00-\x1F] | "\\" ( ["\\/bfnrt] | "u" [0-9a-fA-F] [0-9a-fA-F] [0-9a-fA-F] [0-9a-fA-F] )')
+    ..writeln(r'ws ::= ( " " | "\n" )?');
+  return b.toString();
 }
 
 /// Ein ausgeführter Schritt (für die Anzeige „Schritte“).
@@ -97,7 +111,7 @@ Aktionen:
 - waehlen (ziel, text = Option): Auswahlfeld
 - haken (ziel): Kästchen ankreuzen
 - meine_daten: trägt die hinterlegten Daten des Nutzers (Name, Adresse, E-Mail, Telefon) in alle passenden Felder ein. Du kennst diese Werte nicht – nimm diese Aktion, statt danach zu fragen.
-- mein_ort: trägt PLZ/Ort des Nutzers in ein Orts-, Filial- oder Standort-Suchfeld ein und sucht
+- mein_ort (ziel = Nummer des Suchfelds): trägt PLZ/Ort des Nutzers in dieses Orts-, Filial- oder Adress-Suchfeld ein und sucht. Tippe nie selbst einen Ort, den du nicht kennst.
 - scrollen (text = runter oder rauf): wenn das Gesuchte nicht zu sehen ist
 - zurueck: eine Seite zurück
 - oeffnen (text = Adresse): andere Seite öffnen
@@ -107,7 +121,8 @@ Aktionen:
 
 Regeln:
 - Handle, statt zu beschreiben. Solange du selbst weiterkommst, frag nicht.
-- Hat ein Schritt nichts bewirkt, mach etwas anderes – nie denselben Schritt noch einmal.
+- Steht bei einem Schritt im Verlauf „FEHLGESCHLAGEN“ oder „keine Veränderung“, mach etwas ANDERES – nie denselben Schritt noch einmal.
+- Kommst du nach zwei verschiedenen Versuchen nicht weiter, nimm frage und sag dem Nutzer ehrlich, woran es hängt.
 - Cookie-Hinweise: nur notwendige wählen.
 - Passwörter, Ausweis-, Konto- und Zahlungsdaten tippst du nie (uebergabe).
 - Etwas verbindlich absenden, buchen oder kaufen: vorher mit frage die Zusammenfassung zeigen und bestätigen lassen.
@@ -175,6 +190,7 @@ class WebPilot {
         : await _do({'action': 'read'}, ctx);
     if (startUrl != null && startUrl.isNotEmpty) history.add('Seite geöffnet: $startUrl');
     final repeats = <String, int>{};
+    var lastKey = '';
     var hint = '';
     var n = 0;
     while (n < maxSteps) {
@@ -191,7 +207,8 @@ class WebPilot {
       if (d == null) {
         // Das Modell wollte dem Nutzer offenbar etwas sagen
         final t = raw.trim();
-        return PilotOutcome(t.isEmpty ? 'fehler' : 'frage', t.isEmpty ? 'Das Modell hat keinen nächsten Schritt geliefert.' : t, n);
+        final plain = t.isNotEmpty && !t.contains('{') && !t.contains('"aktion"');
+        return PilotOutcome(plain ? 'frage' : 'fehler', plain ? t : '', n);
       }
       n++;
       hint = '';
@@ -212,56 +229,71 @@ class WebPilot {
           page = await _do({'action': 'read'}, ctx);
           continue;
       }
-      final (line, args) = switch (d.action) {
-        'click' => ('Klicke „${_label(d.target)}“', {'action': 'click', 'target': d.target}),
-        'type' => ('Tippe „${_cut(d.text, 40)}“ in „${_label(d.target)}“', {'action': 'type', 'target': d.target, 'text': d.text}),
-        'select' => ('Wähle „${_cut(d.text, 40)}“ bei „${_label(d.target)}“', {'action': 'select', 'target': d.target, 'text': d.text}),
-        'check' => ('Kreuze „${_label(d.target)}“ an', {'action': 'check', 'target': d.target, 'text': 'ja'}),
+      // Das Modell „tippt“ den Namen einer Aktion statt echter Angaben → die Aktion selbst ausführen
+      if (d.action == 'type' && RegExp(r'^\W*(mein_?ort|meine_?daten|plz|ort)\W*$', caseSensitive: false).hasMatch(d.text)) {
+        d = PilotDecision(action: d.text.toLowerCase().contains('daten') ? 'autofill' : 'locate', target: d.target, thought: d.thought);
+      }
+      final dd = d;
+      final (line, args) = switch (dd.action) {
+        'click' => ('Klicke „${_label(dd.target)}“', {'action': 'click', 'target': dd.target}),
+        'type' => ('Tippe „${_cut(dd.text, 40)}“ in „${_label(dd.target)}“', {'action': 'type', 'target': dd.target, 'text': dd.text}),
+        'select' => ('Wähle „${_cut(dd.text, 40)}“ bei „${_label(dd.target)}“', {'action': 'select', 'target': dd.target, 'text': dd.text}),
+        'check' => ('Kreuze „${_label(dd.target)}“ an', {'action': 'check', 'target': dd.target, 'text': 'ja'}),
         'autofill' => ('Trage deine hinterlegten Daten ein', {'action': 'autofill'}),
-        'locate' => ('Suche in deiner Nähe (PLZ/Ort aus deinen Daten)', {'action': 'locate'}),
+        'locate' => ('Suche in deiner Nähe (PLZ/Ort aus deinen Daten)', {'action': 'locate', 'target': dd.target}),
         'scroll' => (
-            RegExp(r'rauf|hoch|up|oben').hasMatch('${d.text} ${d.target}'.toLowerCase()) ? 'Scrolle nach oben' : 'Scrolle nach unten',
-            {'action': 'scroll', 'target': RegExp(r'rauf|hoch|up|oben').hasMatch('${d.text} ${d.target}'.toLowerCase()) ? 'up' : 'down'}
+            RegExp(r'rauf|hoch|up|oben').hasMatch('${dd.text} ${dd.target}'.toLowerCase()) ? 'Scrolle nach oben' : 'Scrolle nach unten',
+            {'action': 'scroll', 'target': RegExp(r'rauf|hoch|up|oben').hasMatch('${dd.text} ${dd.target}'.toLowerCase()) ? 'up' : 'down'}
           ),
         'back' => ('Gehe eine Seite zurück', {'action': 'back'}),
-        _ => ('Öffne ${_cut(d.text.isEmpty ? d.target : d.text, 60)}', {'action': 'open', 'target': d.text.isEmpty ? d.target : d.text}),
+        _ => ('Öffne ${_cut(dd.text.isEmpty ? dd.target : dd.text, 60)}', {'action': 'open', 'target': dd.text.isEmpty ? dd.target : dd.text}),
       };
-      if ((d.action == 'click' || d.action == 'type' || d.action == 'select' || d.action == 'check') && d.target.isEmpty) {
-        history.add('$n. ${d.action} ohne Nummer → nicht ausgeführt');
+      if ((dd.action == 'click' || dd.action == 'type' || dd.action == 'select' || dd.action == 'check') && dd.target.isEmpty) {
+        history.add('$n. ${dd.action} ohne Nummer → nicht ausgeführt');
         hint = 'ACHTUNG: Für diese Aktion brauchst du die Nummer eines Elements aus der Liste (ziel).';
         continue;
       }
-      var res = await _do(args, ctx);
-      final failed = res.startsWith('FEHLER:');
-      final noChange = res.startsWith('HINWEIS: Nach dem Klick');
+      final res = await _do(args, ctx);
       final note = res.split('\n').first;
-      if (d.action == 'autofill' || d.action == 'locate') {
+      final failed = res.startsWith('FEHLER:') || note.startsWith('FEHLGESCHLAGEN') || note.contains('sind noch leer') ||
+          note.contains('weder PLZ noch Ort') || note.startsWith('Kein Feld passt') || note.startsWith('Der Nutzer möchte hier keine');
+      final noChange = res.startsWith('HINWEIS: Nach dem Klick');
+      if (dd.action == 'autofill' || dd.action == 'locate') {
         // danach wieder die bedienbaren Elemente (Nummern) zeigen
         page = '$note\n${await _do({'action': 'read'}, ctx)}';
       } else {
         page = res;
       }
       final short = failed
-          ? _cut(note, 160)
+          ? 'FEHLGESCHLAGEN: ${_cut(note.replaceFirst(RegExp(r'^(FEHLER|FEHLGESCHLAGEN):\s*'), ''), 160)}'
           : noChange
               ? 'keine sichtbare Veränderung'
-              : (d.action == 'autofill' || d.action == 'locate')
+              : (dd.action == 'autofill' || dd.action == 'locate')
                   ? _cut(note, 160)
                   : 'ok';
       history.add('$n. $line → $short');
-      onStep?.call(PilotStep(n, d.thought, line, short, args: {for (final e in args.entries) e.key: e.value}, isError: failed));
-      final key = '${d.action}|${d.target}|${d.text}';
-      if (failed || noChange || d.action == 'scroll') {
+      onStep?.call(PilotStep(n, dd.thought, line, short, args: {for (final e in args.entries) e.key: e.value}, isError: failed));
+      // Leerlauf erkennen: derselbe Schritt ohne Wirkung – oder überhaupt derselbe Schritt direkt hintereinander
+      final key = '${dd.action}|${dd.target}|${dd.text}';
+      final same = key == lastKey;
+      lastKey = key;
+      if (failed || noChange || same || dd.action == 'scroll') {
         final c = repeats[key] = (repeats[key] ?? 0) + 1;
-        final scroll = d.action == 'scroll' && !failed;
-        if (c >= (scroll ? 3 : 2)) {
+        final scroll = dd.action == 'scroll' && !failed;
+        if (c >= (scroll ? 3 : 1) && (failed || noChange || c >= 2)) {
           hint = scroll
               ? 'ACHTUNG: Du hast schon $c-mal gescrollt. Nimm jetzt ein Element der Seite – oder frage / uebergabe / fertig.'
-              : 'ACHTUNG: Diesen Schritt hast du schon $c-mal ohne Wirkung versucht. Wähle einen anderen Weg – oder frage / uebergabe / fertig.';
+              : 'ACHTUNG: „$line“ hat ${c == 1 ? 'nicht funktioniert' : 'schon $c-mal nicht funktioniert'} ($short). '
+                  'Wähle jetzt einen ANDEREN Schritt – oder frage den Nutzer.';
         }
-        if (c >= (scroll ? 6 : 4)) {
-          return PilotOutcome('frage', 'Ich komme auf dieser Seite nicht weiter („$line“ zeigt keine Wirkung). Magst du kurz im Browser nachhelfen oder mir sagen, wie es weitergehen soll?', n);
+        if (c >= (scroll ? 6 : 3)) {
+          final why = failed ? ' (${short.replaceFirst('FEHLGESCHLAGEN: ', '')})' : '';
+          history.add('Junels kam nicht weiter und hat den Nutzer gefragt.');
+          return PilotOutcome('frage',
+              'Ich komme hier nicht weiter: „$line“ klappt nicht$why. Kannst du mir sagen, wie es weitergehen soll – oder kurz im Browser nachhelfen und dann „weiter“ schreiben?', n);
         }
+      } else {
+        repeats.remove(key);
       }
     }
     return PilotOutcome('limit', '', n);

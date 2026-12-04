@@ -70,6 +70,7 @@ class _MyDataPageState extends State<MyDataPage> {
   final _custName = TextEditingController();
   final _custNr = TextEditingController();
   Timer? _debounce;
+  DateTime? _saved;
 
   @override
   void initState() {
@@ -91,10 +92,9 @@ class _MyDataPageState extends State<MyDataPage> {
 
   Future<void> _saveNow() async {
     _debounce?.cancel();
-    for (final p in app.dataProfiles) {
-      p.data = {for (final e in p.data.entries) if (e.value.trim().isNotEmpty) e.key: e.value.trim()};
-    }
+    // Die Karten der Profile bleiben dieselben Objekte (die Eingabefelder schreiben direkt hinein); leere Werte fallen beim Speichern weg
     await app.saveDataProfiles();
+    if (mounted) setState(() => _saved = DateTime.now());
   }
 
   @override
@@ -297,7 +297,27 @@ class _MyDataPageState extends State<MyDataPage> {
           ),
         ]),
         const SizedBox(height: 16),
-        Text('Änderungen werden automatisch gespeichert.', style: t.bodySmall?.copyWith(color: c.muted)),
+        Row(children: [
+          Icon(_saved == null ? Icons.cloud_done_outlined : Icons.check_circle, size: 16, color: _saved == null ? c.muted : c.mint),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+                _saved == null
+                    ? 'Änderungen werden automatisch gespeichert.'
+                    : 'Gespeichert um ${_saved!.hour.toString().padLeft(2, '0')}:${_saved!.minute.toString().padLeft(2, '0')}:${_saved!.second.toString().padLeft(2, '0')}'
+                        '${app.dataEncrypted ? ' · verschlüsselt' : ''}',
+                style: t.bodySmall?.copyWith(color: c.muted)),
+          ),
+        ]),
+        const SizedBox(height: 10),
+        FilledButton.icon(
+          icon: const Icon(Icons.check, size: 18),
+          label: const Text('Speichern & schließen'),
+          onPressed: () async {
+            await _saveNow();
+            if (context.mounted) Navigator.pop(context);
+          },
+        ),
       ]),
     );
   }
