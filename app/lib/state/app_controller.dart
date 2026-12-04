@@ -18,6 +18,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../data/models.dart';
+import '../data/private_crypt.dart';
 import '../version.dart';
 import '../data/storage.dart';
 import 'background_work.dart';
@@ -526,6 +527,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       ];
       refreshFreeDisk();
       settings = await storage.loadSettings();
+      await _loadDataProfiles();
       voice.output.speedByDir.addAll(settings.voiceSpeed);
       await _loadDeviceSetup();
       darkMode.value = settings.darkMode;
@@ -2192,7 +2194,88 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   late final BrowserTool browserTool = BrowserTool(() => headless ? null : browser,
-      allow: siteAllow, myData: () => settings.myData, seen: _SeenFile(this), download: (u, n) => browser.download(u, n));
+      allow: siteAllow, myData: () => defaultDataProfile?.data ?? const {}, seen: _SeenFile(this), download: (u, n) => browser.download(u, n))
+    ..pickData = _pickData;
+
+  // ------------------------------------------------------------ „Meine Daten“ (Profile, verschlüsselt)
+
+  List<DataProfile> dataProfiles = [];
+  String defaultDataProfileId = '';
+
+  /// Datei ist da, lässt sich aber nicht entschlüsseln (Schlüssel fehlt) – nichts überschreiben
+  bool dataLocked = false;
+
+  /// Liegen die Daten verschlüsselt auf der Platte?
+  bool dataEncrypted = false;
+
+  /// Vom Nutzer für diesen Chat gewähltes Daten-Profil ('' = keine gespeicherten Daten verwenden)
+  final Map<String, String> _dataChoice = {};
+
+  /// Oberfläche: fragt, welches Daten-Profil verwendet werden soll → Profil-Id, '' = keins, null = abgebrochen
+  Future<String?> Function(String purpose, List<DataProfile> profiles)? dataChoiceHandler;
+
+  DataProfile? get defaultDataProfile =>
+      dataProfiles.where((p) => p.id == defaultDataProfileId).firstOrNull ?? dataProfiles.firstOrNull;
+
+  Future<void> _loadDataProfiles() async {
+    final (list, def, locked) = await storage.loadDataProfiles();
+    dataProfiles = list;
+    defaultDataProfileId = def;
+    dataLocked = locked;
+    if (locked) {
+      appLog('Daten', '„Meine Daten“ sind verschlüsselt gespeichert, der Schlüssel war nicht lesbar – nichts wird überschrieben', error: true);
+      return;
+    }
+    // Umzug: bisher lagen die Daten unverschlüsselt in den Einstellungen
+    if (list.isEmpty && settings.myData.isNotEmpty) {
+      dataProfiles = [DataProfile(name: 'Standard', data: {...settings.myData})];
+      defaultDataProfileId = dataProfiles.first.id;
+      await saveDataProfiles();
+      final (back, _, bad) = await storage.loadDataProfiles();
+      if (!bad && back.isNotEmpty) {
+        settings.myData = {};
+        await storage.saveSettings(settings);
+        appLog('Daten', '„Meine Daten“ in die ${dataEncrypted ? 'verschlüsselte ' : ''}Datei übernommen');
+      }
+    } else {
+      dataEncrypted = PrivateCrypt.available;
+    }
+  }
+
+  Future<void> saveDataProfiles() async {
+    if (dataLocked) return;
+    if (!dataProfiles.any((p) => p.id == defaultDataProfileId)) defaultDataProfileId = dataProfiles.firstOrNull?.id ?? '';
+    try {
+      dataEncrypted = await storage.saveDataProfiles(dataProfiles, defaultDataProfileId);
+    } catch (e) {
+      appLog('Daten', 'Speichern: $e', error: true);
+    }
+    notifyListeners();
+  }
+
+  /// Welche Daten darf Junels hier eintragen? Bei mehreren Profilen fragt Junels einmal je Chat.
+  Future<Map<String, String>?> _pickData(String purpose) async {
+    final filled = [for (final p in dataProfiles) if (!p.isEmpty) p];
+    if (filled.isEmpty) return const {};
+    final conv = runningConvId ?? current?.id ?? '';
+    final chosen = _dataChoice[conv];
+    if (chosen != null) {
+      if (chosen.isEmpty) return null;
+      final p = filled.where((x) => x.id == chosen).firstOrNull;
+      if (p != null) return p.data;
+    }
+    final h = dataChoiceHandler;
+    if (filled.length == 1 || h == null || headless) return (defaultDataProfile?.isEmpty ?? true) ? filled.first.data : defaultDataProfile!.data;
+    unawaited(notifyUser(NotifyKind.aktion, 'Welche Daten soll ich verwenden?', purpose, target: conv, source: 'data:$conv'));
+    final id = await h(purpose, filled);
+    if (id == null || id.isEmpty) {
+      _dataChoice[conv] = '';
+      return null;
+    }
+    _dataChoice[conv] = id;
+    appLog('Daten', 'Profil „${filled.where((x) => x.id == id).firstOrNull?.name}“ für diesen Chat gewählt');
+    return filled.where((x) => x.id == id).firstOrNull?.data;
+  }
 
   /// Begleit-Modus: gemeinsam durch Webseiten (Plan, Übergabe, Warten & melden, Vorlage).
   late final GuideTool guideTool = GuideTool(
@@ -6087,8 +6170,17 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     );
     ctx.userRequest = gateText.trim();
 
-    // Begleiten mit neuer Adresse: Seite sofort im Browser öffnen und das Formular lesen – nicht erst auf das Modell warten
-    if (guideNow && runTools.any((t) => t.name == 'begleiten')) {
+    // Begleiten: Der Web-Pilot erledigt es selbstständig – das Modell entscheidet jeden Schritt im Browser,
+    // bis das Ziel erreicht ist oder es den Nutzer braucht (Frage, Anmeldung, Bestätigung).
+    var pilotDone = false;
+    if (guideNow && runTools.any((t) => t.name == 'begleiten') && !runner.isStopped) {
+      try {
+        pilotDone = await _runPilot(conv, input, answer, eng, ctx);
+      } catch (e) {
+        appLog('Pilot', '$e', error: true);
+      }
+    }
+    if (!pilotDone && guideNow && runTools.any((t) => t.name == 'begleiten')) {
       final g0 = Guide.of(conv);
       final url = firstUrl(input);
       if (url != null && !(g0 != null && g0.active && g0.url == url)) {
@@ -6157,8 +6249,9 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     var direct = calc == null && docs.isEmpty && !runner.isStopped ? directTool(input.trim(), gateText, runTools) : null;
     // Erst das Modell fragen: reine Wissensfrage → ohne Werkzeuge, kurzer Prompt, sofort Antwort.
     // Weiß es das nicht sicher, gezielt suchen (Websuche mit Auszügen) – kein langes Herumprobieren.
-    var knowledgeDone = false;
-    if (direct == null && calc == null && docs.isEmpty && skill == null && !runner.isStopped && isKnowledgeQuestion(input) &&
+    var knowledgeDone = pilotDone;
+    if (pilotDone) direct = null;
+    if (!pilotDone && direct == null && calc == null && docs.isEmpty && skill == null && !runner.isStopped && isKnowledgeQuestion(input) &&
         !runTools.any((t) => t.name == 'computer' || t.name == 'browser' || t.name == 'control_app')) {
       final kSw = Stopwatch()..start();
       if (await _askKnowledge(eng, history, input, answer, onAnswer)) {
@@ -6506,7 +6599,110 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
+  // ------------------------------------------------------------ Web-Pilot (Begleiten)
+
+  bool _pilotRunning = false, _pilotStop = false;
+
+  /// Eine Entscheidung des Modells holen (kurz, ohne Werkzeuge).
+  Future<String> _pilotAsk(AgentBackend eng, String system, String user) async {
+    final buf = StringBuffer();
+    await for (final ev in eng.generate(
+        skipThinking(await eng.formatChat([ChatMessage('system', system), ChatMessage('user', user)])),
+        sampling: const SamplingParams(temperature: 0.2),
+        maxTokens: 280)) {
+      if (ev is TokenEvent) buf.write(ev.text);
+    }
+    return cleanModelText(buf.toString()).trim();
+  }
+
+  /// Begleiten als autonome Schleife. false = hier nichts zu tun (kein Ziel/keine Adresse) → normaler Agent.
+  Future<bool> _runPilot(Conversation conv, String input, ChatEntry answer, AgentBackend eng, ToolContext ctx) async {
+    var g = Guide.of(conv);
+    final url = firstUrl(input);
+    final said = input.replaceFirst(RegExp(r'^\s*/[a-z0-9äöüß-]+\s*', caseSensitive: false), '').trim();
+    String? startUrl;
+    if (g == null || !g.active || (url != null && url != g.url)) {
+      if (url == null) return false;
+      g = Guide(goal: said.isEmpty ? 'Vorgang auf ${Uri.tryParse(url)?.host ?? url}' : said, url: url);
+      startUrl = url;
+      browser.stopWatch();
+      _dataChoice.remove(conv.id);
+    } else {
+      g.history.add('Nutzer: ${said.length > 400 ? '${said.substring(0, 400)}…' : said}');
+    }
+    final guide = g;
+    Future<void> store() async {
+      conv.guide = guide.toJson();
+      await storage.saveConversation(conv);
+      notifyListeners();
+    }
+
+    await store();
+    _pilotRunning = true;
+    _pilotStop = false;
+    appLog('Pilot', 'Start: ${guide.goal}${startUrl == null ? ' (weiter)' : ''}');
+    final sw = Stopwatch()..start();
+    try {
+      final pilot = WebPilot(
+        browser: browserTool,
+        maxSteps: 20,
+        maxPageChars: ((eng.contextSize - 1800) * 2.4).clamp(2500, 7000).round(),
+        ask: (sys, user) => _pilotAsk(eng, sys, user),
+        // im Modus „Nur Schritte“ schickt der Browser dabei selbst eine Mitteilung
+        handOver: (m) => browser.handOver('🙋 $m'),
+        isStopped: () => _pilotStop,
+        onThinking: (n) {
+          browser.showActivity('überlegt den nächsten Schritt');
+          notifyListeners();
+        },
+        onStep: (s) {
+          appLog('Pilot', '${s.nr}. ${s.line} → ${s.result}${s.thought.isEmpty ? '' : ' (${s.thought})'}', error: s.isError);
+          answer.steps.add(StepLog(step: s.nr)
+            ..thought = s.thought.isEmpty ? s.line : '${s.line} – ${s.thought}'
+            ..tool = s.args.isEmpty ? null : 'browser'
+            ..args = s.args.isEmpty ? null : {...s.args}
+            ..observation = s.result
+            ..isError = s.isError
+            ..durationMs = sw.elapsedMilliseconds);
+          sw.reset();
+          for (final x in guide.steps) {
+            x.status = 'erledigt';
+          }
+          guide.steps.add(GuideStep(s.line, you: s.line.startsWith('Übergabe') || s.line.startsWith('Frage'), status: 'erledigt'));
+          if (guide.steps.length > 40) guide.steps.removeRange(0, guide.steps.length - 40);
+          unawaited(store());
+        },
+      );
+      final out = await pilot.run(goal: guide.goal, history: guide.history, startUrl: startUrl, ctx: ctx);
+      appLog('Pilot', 'Ende: ${out.kind} nach ${out.steps} Schritten');
+      switch (out.kind) {
+        case 'fertig':
+          guide.state = 'fertig';
+          answer.text = out.text.isEmpty ? 'Erledigt.' : out.text;
+        case 'frage':
+          answer.text = out.text;
+        case 'uebergabe':
+          answer.text = '🙋 ${out.text}\n\nSchreib „weiter“, sobald du so weit bist – dann mache ich weiter.';
+        case 'limit':
+          answer.text = 'Ich habe ${out.steps} Schritte gemacht und bin noch nicht am Ziel. Schreib „weiter“, dann mache ich weiter – '
+              'oder sag mir, was ich anders machen soll.';
+        case 'stopp':
+          answer.text = '_(gestoppt)_';
+        default:
+          answer.text = out.text.isEmpty ? 'Das Modell hat keinen nächsten Schritt geliefert. Schreib „weiter“, um es noch einmal zu versuchen.' : out.text;
+      }
+      await store();
+      return true;
+    } finally {
+      _pilotRunning = false;
+    }
+  }
+
   void stop() {
+    if (_pilotRunning) {
+      _pilotStop = true;
+      browser.finishHandOver(false);
+    }
     pendingDecision.value?.answer(NetworkChoice.deny);
     _harness?.stop();
     _runner?.stop();

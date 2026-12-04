@@ -53,11 +53,15 @@ class GuideStep {
 
 /// Zustand einer Begleitung (liegt am Chat).
 class Guide {
-  Guide({required this.goal, required this.url, List<GuideStep>? steps, this.state = 'aktiv', this.note = '', this.asked = false})
-      : steps = steps ?? [];
+  Guide({required this.goal, required this.url, List<GuideStep>? steps, List<String>? history, this.state = 'aktiv', this.note = '', this.asked = false})
+      : steps = steps ?? [],
+        history = history ?? [];
   String goal;
   String url;
   final List<GuideStep> steps;
+
+  /// Verlauf des Web-Piloten (was Junels getan hat, was der Nutzer gesagt hat) – das Gedächtnis über mehrere Nachrichten
+  final List<String> history;
   String state; // aktiv | fertig
   String note; // z. B. Ergebnis der Beobachtung
   bool asked; // Modell-Frage (Cloud) schon gestellt
@@ -73,6 +77,7 @@ class Guide {
         'state': state,
         if (note.isNotEmpty) 'note': note,
         if (asked) 'asked': true,
+        if (history.isNotEmpty) 'hist': history.length > 60 ? history.sublist(history.length - 60) : history,
       };
 
   factory Guide.fromJson(Map<String, dynamic> j) => Guide(
@@ -82,6 +87,7 @@ class Guide {
         state: '${j['state'] ?? 'aktiv'}',
         note: '${j['note'] ?? ''}',
         asked: j['asked'] == true,
+        history: [for (final h in (j['hist'] as List? ?? const [])) '$h'],
       );
 
   static Guide? of(Conversation? c) => c?.guide == null ? null : Guide.fromJson(c!.guide!);
@@ -244,39 +250,9 @@ class GuideTool extends AgentTool {
       return 'Seite geöffnet – sie verlangt eine Anmeldung:\n$page\n\n'
           'SO WEITER: Ruf begleiten aktion uebergabe auf (text: „Bitte melde dich an, z. B. mit ID Austria – danach mache ich weiter.“).';
     }
-    // Formular gleich lesen – sonst selbst den Weg dorthin suchen (Buchungs-Knopf, eingebettetes Fenster)
     var (form, fields) = await _readForm(ctx);
-    final path = <String>[];
-    _tried.clear();
-    _located = false;
-    for (var hop = 0; fields.length < 2 && hop < 6; hop++) {
-      final label = await _stepTowardsForm(g, ctx);
-      if (label == null) break;
-      if (label.isNotEmpty) path.add(label);
-      (form, fields) = await _readForm(ctx);
-    }
-    if (path.isNotEmpty) page = await browser.run({'action': 'read', 'target': '', 'text': ''}, ctx);
-    var went = path.isEmpty ? '' : 'Junels hat selbst erledigt: ${path.map((x) => '„$x“').join(' → ')}.\n';
-    // Unterwegs kommt eine Anmeldung (Kundenkonto): gleich an den Nutzer übergeben, danach weitermachen
-    var loggedIn = false;
-    if (fields.length < 2 && path.isNotEmpty && _loginWall(page)) {
-      g.setPlan('Zur Buchung finden\nAnmelden oder Konto anlegen (du)\nAngaben & Termin wählen\nPrüfen & absenden (du bestätigst)');
-      g.complete(1);
-      await _store(c, g);
-      final ok = await service.handOver('🙋 Ich bin bis zur Buchung gekommen (${path.join(' → ')}). Bitte melde dich an oder leg ein '
-          'Kundenkonto an – danach tippe auf „Weiter“ und ich mache weiter.');
-      page = await browser.run({'action': 'read', 'target': '', 'text': ''}, ctx);
-      if (!ok || _loginWall(page)) {
-        return '$went$page\n\nSO WEITER: Die Seite verlangt jetzt eine Anmeldung bzw. ein Kundenkonto – das macht der Nutzer selbst. '
-            'Sag in 2 Sätzen, was du schon erledigt hast und dass er sich im Browser anmelden und danach „Weiter“ sagen soll. '
-            'Keine Pläne oder Werkzeugnamen im Text.';
-      }
-      loggedIn = true;
-      g.complete(2);
-      await _store(c, g);
-      went += 'Der Nutzer hat sich angemeldet.\n';
-      (form, fields) = await _readForm(ctx);
-    }
+    const went = '';
+    const loggedIn = false;
     if (fields.length >= 2) {
       final filled = await _autofill(ctx);
       if (filled.isNotEmpty) (form, fields) = await _readForm(ctx, note: filled);
@@ -335,90 +311,6 @@ class GuideTool extends AgentTool {
     }
   }
 
-  static final _wayWords = RegExp(
-      r'termin|buch|reservier|online[- ]?(antrag|formular|termin)|jetzt (beantragen|anfragen|starten)|zum formular|'
-      r'formular|antrag stellen|anfrage|anmeldung starten|weiter zur|vereinbar|book|appointment|schedule',
-      caseSensitive: false);
-  static final _offWay = RegExp(
-      r'google|maps|karte|route|fehler .*melden|melden|cookie|datenschutz|impressum|agb|newsletter|login|anmelden$|einloggen|'
-      r'konto|warenkorb|facebook|instagram|youtube|teilen|share|app (laden|herunterladen)|jobs?|karriere',
-      caseSensitive: false);
-
-  final _tried = <String>{};
-  bool _located = false;
-
-  static bool _loginWall(String page) {
-    final low = page.toLowerCase();
-    return RegExp(r'kundenkonto|konto anlegen|konto erstellen|registrier|passwort|id austria').hasMatch(low) &&
-        RegExp(r'anmelden|einloggen|login|log in').hasMatch(low);
-  }
-
-  /// Einen Schritt Richtung Formular selbst gehen: eingebettetes Buchungsfenster öffnen, Ortssuche mit „Meine Daten“
-  /// ausfüllen oder den passenden Knopf drücken. null = nichts Passendes mehr, '' = versucht, aber ohne Wirkung.
-  Future<String?> _stepTowardsForm(Guide g, ToolContext ctx) async {
-    try {
-      await browser.run({'action': 'read', 'target': '', 'text': ''}, ctx);
-    } catch (_) {
-      return null;
-    }
-    final els = browser.lastElements;
-    final frame = els.where((e) => e['kind'] == 'frame' && !_tried.contains('frame:${e['href']}')).firstOrNull;
-    if (frame != null) {
-      _tried.add('frame:${frame['href']}');
-      try {
-        await browser.run({'action': 'click', 'target': '${frame['id']}', 'text': ''}, ctx);
-        return 'Buchungsfenster geöffnet';
-      } catch (_) {
-        return '';
-      }
-    }
-    final goalStems = [
-      for (final w in g.goal.toLowerCase().split(RegExp(r'[^a-zäöüß0-9]+')))
-        if (w.length >= 5) w.substring(0, w.length > 7 ? 6 : w.length - 1),
-    ];
-    String key(Map<String, dynamic> e) => '${e['label']}'.toLowerCase().trim();
-    int score(Map<String, dynamic> e) {
-      final l = '${e['label'] ?? ''}';
-      if (l.isEmpty || l.length > 80 || _offWay.hasMatch(l) || _tried.contains(key(e))) return 0;
-      var s = _wayWords.hasMatch(l) ? 3 : 0;
-      final low = l.toLowerCase();
-      s += goalStems.where(low.contains).length;
-      if (s == 0) return 0;
-      if (e['kind'] == 'button') s++;
-      if (e['dlg'] == 1) s += 3; // offenes Fenster (z. B. gewählte Filiale) geht vor
-      if (low.startsWith('jetzt')) s++;
-      final href = '${e['href'] ?? ''}';
-      if (href.contains('#') && Uri.tryParse(href)?.fragment.isNotEmpty == true) s -= 1; // springt nur auf der Seite
-      return s;
-    }
-
-    final ranked = [
-      for (final e in els)
-        if ((e['kind'] == 'button' || e['kind'] == 'link') && score(e) >= 2) e,
-    ]..sort((a, b) => score(b) - score(a));
-    final inDialog = ranked.where((e) => e['dlg'] == 1).firstOrNull;
-    // Orts-/Filialsuche („Salon in deiner Nähe“): PLZ/Ort aus „Meine Daten“ – außer ein offenes Fenster bietet schon den nächsten Schritt
-    if (!_located && inDialog == null && locationField(els) != null) {
-      _located = true;
-      try {
-        final r = await browser.run({'action': 'locate', 'target': '', 'text': ''}, ctx);
-        if (r.startsWith('PLZ/Ort aus')) return 'in deiner Nähe gesucht';
-      } catch (_) {}
-      return '';
-    }
-    final pick = inDialog ?? ranked.firstOrNull;
-    if (pick == null) return null;
-    _tried.add(key(pick));
-    final label = '${pick['label']}';
-    try {
-      final r = await browser.run({'action': 'click', 'target': '${pick['id']}', 'text': ''}, ctx);
-      if (r.startsWith('HINWEIS: Nach dem Klick')) return '';
-    } catch (_) {
-      return '';
-    }
-    return label.length > 40 ? '${label.substring(0, 39)}…' : label;
-  }
-
   @override
   Future<String> run(Map<String, dynamic> args, ToolContext ctx) async {
     final c = conversation();
@@ -462,18 +354,6 @@ class GuideTool extends AgentTool {
         g.note = fields.isEmpty ? '' : 'Formular: ${fields.length} Felder, $open Pflichtfelder offen';
         await _store(c, g);
         if (fields.isEmpty) {
-          final label = await _stepTowardsForm(g, ctx);
-          if (label != null && label.isNotEmpty) {
-            final (f2, fl2) = await _readForm(ctx);
-            if (fl2.length >= 2) {
-              final filled = await _autofill(ctx);
-              final (f3, _) = filled.isEmpty ? (f2, fl2) : await _readForm(ctx, note: filled);
-              return 'Junels hat „$label“ geklickt und das Formular gefunden.\n$f3\n\nSO WEITER: „Meine Daten“ sind eingetragen – '
-                  'frag nur, was noch offen ist (höchstens 3 Angaben), Auswahlfelder passend zum Ziel selbst wählen.';
-            }
-            return 'Junels hat „$label“ geklickt.\n${await browser.run({'action': 'read', 'target': '', 'text': ''}, ctx)}\n'
-                'Noch kein Formular – klick weiter selbst Richtung Ziel (browser click), dann begleiten aktion formular.';
-          }
           return '$form\nAuf dieser Seite ist kein Formular. Lies die Seite (browser read) und klick selbst zum Formular '
               '(Knopf, Kachel oder „Fenster“-Element) – nicht dem Nutzer beschreiben.';
         }

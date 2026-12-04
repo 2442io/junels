@@ -2019,6 +2019,48 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
     check(locationField([{'id': 1, 'kind': 'input', 'label': 'E-Mail-Adresse', 'type': 'email'}, {'id': 2, 'kind': 'input', 'label': 'Suche', 'type': 'search'}]) == null, 'Ortssuche: Mail-/Suchfeld nicht verwechselt');
     check(locationField([{'id': 3, 'kind': 'input', 'label': '', 'ph': 'PLZ oder Ort', 'type': 'text'}])?['id'] == 3, 'Ortssuche: Platzhalter „PLZ oder Ort“');
     check(isJunkLink('https://www.google.com/maps/@47,13', 'Fehler bei Google Maps melden'), 'Karten-Fußzeile ist kein Treffer');
+    // Web-Pilot: das Modell entscheidet jeden Schritt
+    check(parsePilotDecision('```json\n{"gedanke":"x","aktion":"klick","ziel":"[3]"}\n```')?.target == '3', 'Pilot: JSON im Codeblock, Nummer aus [3]');
+    check(parsePilotDecision('Ich klicke. {"aktion":"Tippen","ziel":1,"text":"Hund"}')?.action == 'type', 'Pilot: Text drumherum, Zahl als Ziel');
+    check(parsePilotDecision('{"aktion":"tanzen"}') == null && parsePilotDecision('kein json') == null, 'Pilot: Unbekanntes wird abgelehnt');
+    {
+      final d = _FakeBrowser();
+      final tool = BrowserTool(() => d);
+      final answers = [
+        '{"gedanke":"Suchfeld nutzen","aktion":"tippen","ziel":"1","text":"Brotkasten"}',
+        'Hm, ich denke …',
+        '{"aktion":"uebergabe","text":"Bitte melde dich an."}',
+        '{"aktion":"klick","ziel":"3"}',
+        '{"aktion":"frage","text":"Wirklich kaufen?"}',
+      ];
+      var asked = 0;
+      final prompts = <String>[];
+      final steps = <PilotStep>[];
+      final hist = <String>['Nutzer: Bitte den Grandy.'];
+      final out = await WebPilot(
+        browser: tool,
+        ask: (sys, user) async {
+          prompts.add(user);
+          return answers[asked++];
+        },
+        handOver: (m) async => true,
+        onStep: steps.add,
+      ).run(goal: 'Brotkasten bestellen', history: hist, startUrl: 'https://shop.example/', ctx: ToolContext(requestNetwork: (_) async => true));
+      check(out.kind == 'frage' && out.text == 'Wirklich kaufen?', 'Pilot: endet mit der Frage des Modells (${out.kind})');
+      check(d.opened.length == 1 && asked == 5, 'Pilot: Seite geöffnet, kaputte Antwort einmal wiederholt ($asked)');
+      check(prompts.first.contains('ZIEL: Brotkasten bestellen') && prompts.first.contains('Nutzer: Bitte den Grandy.') && prompts.first.contains('[3]'),
+          'Pilot: Ziel, Verlauf und Seite stehen im Auftrag');
+      check(steps.length == 4 && steps.first.line.contains('Brotkasten') && steps[1].line.startsWith('Übergabe'), 'Pilot: Schritte gemeldet (${steps.length})');
+      check(hist.any((h) => h.contains('Übergabe') && h.contains('Weiter')) && hist.last.contains('fragte'), 'Pilot: Verlauf fortgeschrieben');
+      // Leerlauf: derselbe wirkungslose Schritt wird nicht endlos wiederholt
+      final d2 = _FakeBrowser();
+      final out2 = await WebPilot(
+        browser: BrowserTool(() => d2),
+        ask: (sys, user) async => '{"aktion":"klick","ziel":"1"}',
+        handOver: (m) async => true,
+      ).run(goal: 'x', history: [], ctx: ToolContext());
+      check(out2.kind == 'frage' && out2.steps <= 4, 'Pilot: bricht Leerlauf ab und fragt (${out2.kind}, ${out2.steps})');
+    }
     check(cleanModelText('<think>hmm</think>\nAntwort') == 'Antwort', 'Qwen <think>');
     check(cleanModelText('Antwort<end_of_turn>') == 'Antwort', 'Endmarker');
     check(skipThinking('<|turn>user\nhi<turn|>\n<|turn>model\n').endsWith('<|channel>thought\n<channel|>'),

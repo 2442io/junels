@@ -339,7 +339,7 @@ Am Ende steht eine Liste, das Dringendste zuerst, mit je einem nächsten Schritt
 
 **Freigaben je Website** (Einstellungen → Websites & Freigaben): Ausfüllen und Absenden jeweils frei, mit Rückfrage oder nie – Standard: Ausfüllen frei, Absenden mit Rückfrage. Bei einer Rückfrage kannst du „Hier immer“ wählen.
 
-**Meine Daten** (Einstellungen): Name, Adresse, E-Mail, Kundennummern – Junels trägt sie direkt ins Formular ein; das Modell sieht die Werte nicht. Absenden tust du.
+**Meine Daten** (Einstellungen): Name, Adresse, E-Mail, Kundennummern – Junels trägt sie direkt ins Formular ein; das Modell sieht die Werte nicht. Absenden tust du. Mehrere Profile sind möglich (z. B. „Alles“ und „Nur das Nötigste“) – dann fragt Junels vor dem Ausfüllen, welches es nehmen soll. Gespeichert wird verschlüsselt, nur auf dem Gerät.
 
 Web-Jobs laufen, solange die App offen ist.''',
   ),

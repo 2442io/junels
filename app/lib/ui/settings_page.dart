@@ -90,7 +90,7 @@ List<SettingsEntry> settingsEntries(AppController app) => [
           app.settings.smtpReady ? 'Mail-Konto ${app.settings.smtpUser}' : tr('Passwörter und Schlüssel sicher ablegen, Mail direkt senden'),
           keywords: [tr('Passwort'), tr('Schlüssel'), 'SMTP', tr('E-Mail'), 'IMAP'], open: openVault),
       SettingsEntry('mydata', tr('Alltag'), Icons.badge_outlined, tr('Meine Daten'),
-          app.settings.myData.isEmpty ? tr('Name, Adresse, E-Mail, Kundennummern – zum Ausfüllen von Formularen') : '${app.settings.myData.length} Angaben · zum Ausfüllen',
+          app.dataProfiles.every((p) => p.isEmpty) ? tr('Name, Adresse, E-Mail, Kundennummern – zum Ausfüllen von Formularen') : '${app.dataProfiles.length == 1 ? '${app.dataProfiles.first.data.length} Angaben' : '${app.dataProfiles.length} Profile'} · ${app.dataEncrypted ? 'verschlüsselt' : 'nur auf diesem Gerät'}',
           keywords: [tr('Formular'), tr('Ausfüllen'), tr('Adresse'), tr('Kundennummer'), 'Autofill'], open: openMyData),
       SettingsEntry('browser', tr('Verbindungen'), Icons.public, tr('Browser & Recherche'),
           '${app.settings.browserRejectCookies ? tr('Cookie-Banner ablehnen') : tr('Cookie-Banner nicht ablehnen')} · '

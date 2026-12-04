@@ -176,6 +176,32 @@ class AgentProfile {
 }
 
 /// Protokoll eines Agenten-Schritts (für das Thought Log).
+/// Ein Satz „Meine Daten“ (z. B. „Privat – alles“, „Nur das Nötigste“, „Firma“).
+class DataProfile {
+  DataProfile({String? id, required this.name, Map<String, String>? data})
+      : id = id ?? newId(),
+        data = data ?? {};
+  final String id;
+  String name;
+  Map<String, String> data;
+
+  bool get isEmpty => data.values.every((v) => v.trim().isEmpty);
+
+  /// Welche Angaben drin stehen – nur die Namen der Felder, nie die Werte.
+  String summary(String Function(String key) label) {
+    final keys = [for (final e in data.entries) if (e.value.trim().isNotEmpty) e.key];
+    if (keys.isEmpty) return 'noch leer';
+    return keys.map(label).join(', ');
+  }
+
+  Map<String, dynamic> toJson() => {'id': id, 'name': name, 'data': data};
+  factory DataProfile.fromJson(Map<String, dynamic> j) => DataProfile(
+        id: '${j['id'] ?? newId()}',
+        name: '${j['name'] ?? 'Meine Daten'}',
+        data: {for (final e in ((j['data'] as Map?) ?? const {}).entries) '${e.key}': '${e.value}'},
+      );
+}
+
 class StepLog {
   StepLog({
     required this.step,

@@ -389,6 +389,18 @@ class BrowserTool extends AgentTool {
   /// „Meine Daten“ zum Ausfüllen (Werte gehen nie ans Modell)
   final Map<String, String> Function()? myData;
 
+  /// Gibt es mehrere Daten-Profile, fragt die App hier den Nutzer, welches er verwenden will ([purpose] wird angezeigt).
+  /// null = der Nutzer will keine gespeicherten Daten verwenden.
+  Future<Map<String, String>?> Function(String purpose)? pickData;
+
+  Future<Map<String, String>?> _data(String purpose) async {
+    final p = pickData;
+    if (p != null) return p(purpose);
+    return myData?.call() ?? const <String, String>{};
+  }
+
+  static const _noData = 'Der Nutzer möchte hier keine gespeicherten Daten verwenden. Frag ihn nach den nötigen Angaben und trag sie mit type ein.';
+
   final SeenStore? seen;
 
   /// Datei aus dem Browser speichern (mit der Anmeldung der Seite) → Pfad; null = nicht möglich
@@ -685,7 +697,8 @@ class BrowserTool extends AgentTool {
 
   /// Formular aus „Meine Daten“ füllen – die Werte gehen nie ans Modell, nur welche Felder gefüllt wurden.
   Future<String> _autofill(BrowserDriver d) async {
-    final data = myData?.call() ?? const <String, String>{};
+    final data = await _data('Formular auf ${_host.isEmpty ? 'dieser Seite' : _host} ausfüllen');
+    if (data == null) return _noData;
     if (data.values.every((v) => v.trim().isEmpty)) {
       return '„Meine Daten“ sind noch leer. Sag dem Nutzer: Einstellungen → Meine Daten (Name, Adresse, E-Mail …) einmal ausfüllen.';
     }
@@ -714,7 +727,9 @@ class BrowserTool extends AgentTool {
 
   /// Orts-/Filialsuche („Salon in deiner Nähe“, PLZ-Suche): PLZ und Ort aus „Meine Daten“ eintragen und suchen.
   Future<String> _locate(BrowserDriver d) async {
-    final data = myData?.call() ?? const <String, String>{};
+    if (_lastUrl.isEmpty) await _read(d);
+    final data = await _data('Standort-Suche auf ${_host.isEmpty ? 'dieser Seite' : _host} (PLZ/Ort)');
+    if (data == null) return _noData;
     final place = [data['plz'] ?? '', data['ort'] ?? ''].map((x) => x.trim()).where((x) => x.isNotEmpty).join(' ');
     if (place.isEmpty) {
       return 'In „Meine Daten“ stehen weder PLZ noch Ort. Frag den Nutzer nach PLZ oder Ort und trag es mit action type ins Suchfeld ein.';

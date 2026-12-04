@@ -1184,4 +1184,13 @@ const enStrings = <String, String>{
   'Zusehen: Du siehst Mauszeiger, Klicks und Tippen im Browser.': 'Watch: you see the pointer, clicks and typing in the browser.',
   'Nur Schritte: Junels arbeitet schneller im Hintergrund und meldet sich, wenn du etwas tun musst.': 'Steps only: Junels works faster in the background and lets you know when you need to act.',
   'Junels braucht dich kurz': 'Junels needs you for a moment',
+  'Welche Daten soll ich verwenden?': 'Which details should I use?',
+  'Keine – ich sage es selbst': 'None – I\'ll tell you myself',
+  'Die Wahl gilt für diesen Chat. Junels trägt nur ein, was im gewählten Profil steht.': 'The choice applies to this chat. Junels only enters what is in the chosen profile.',
+  'Profil kopieren': 'Copy profile',
+  'Profil umbenennen': 'Rename profile',
+  'Name des Profils': 'Profile name',
+  'Standard-Profil': 'Default profile',
+  'Als Standard': 'Set as default',
+  'Änderungen werden automatisch gespeichert.': 'Changes are saved automatically.',
 };

@@ -14,6 +14,16 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.104.0', [
+    'Begleiten neu als echter Agent: Das Modell sieht die Seite und entscheidet jeden Schritt selbst (klicken, tippen, wählen, scrollen, zurück) – so lange, bis das Ziel erreicht ist oder es dich wirklich braucht. Die festen Stichwort-Regeln der letzten Versionen sind entfernt',
+    'Junels fragt nur noch, wenn eine Entscheidung fehlt, die nur du treffen kannst, und übergibt bei Anmeldung, Zahlung oder Captcha; deine Antwort im Chat setzt die Arbeit dort fort, wo sie stand',
+    'Jeder Schritt steht mit Begründung unter „Schritte“ und auf der Begleit-Karte; Stopp bricht sofort ab',
+    '„Meine Daten“: mehrere Profile (z. B. „Alles“, „Nur das Nötigste“, „Firma“) mit Standard-Profil, Kopieren, Umbenennen',
+    'Gibt es mehrere Profile, fragt Junels vor dem Ausfüllen, welches es für diesen Chat nehmen soll – oder keines',
+    '„Meine Daten“ werden jetzt verschlüsselt in einer eigenen Datei gespeichert (Schlüssel im Schlüsselbund bzw. Android-Keystore); vorhandene Daten ziehen automatisch um',
+    'Behoben: Eingaben in „Meine Daten“ gingen verloren, wenn man die Seite ohne „Speichern“ verließ – jetzt wird jede Änderung sofort gesichert',
+    'Einstellungen: beschädigte Datei wird aus einer Sicherung wiederhergestellt statt mit leeren Werten zu starten',
+  ]),
   ('1.103.1', [
     'Begleiten: Knöpfe werden mit ihrem sichtbaren Text erkannt (bisher bei manchen Seiten nur „Zur # gehen“ – deshalb fand Junels z. B. bei Fressnapf „Termin vereinbaren“ nicht)',
     'Filial-/Salonsuche: Junels trägt PLZ und Ort aus „Meine Daten“ selbst ins Suchfeld ein, wählt den nächsten Standort und klickt weiter zur Buchung',

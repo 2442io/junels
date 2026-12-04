@@ -1,7 +1,12 @@
 // „Meine Daten“ (zum Ausfüllen von Formularen) und „Websites & Freigaben“ (wie frei Junels im Web handeln darf).
 
+import 'dart:async';
+import 'dart:io';
+
 import 'package:agent_engine/agent_engine.dart' show SitePolicy, myDataFields, sensitiveField;
 import 'package:flutter/material.dart';
+
+import '../data/models.dart';
 
 import '../state/app_scope.dart';
 import 'quick_nav.dart';
@@ -13,6 +18,45 @@ Future<void> openMyData(BuildContext context) =>
 Future<void> openSitePolicy(BuildContext context) =>
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SitePolicyPage()));
 
+/// Fragt, welches Daten-Profil Junels verwenden soll. Rückgabe: Profil-Id, '' = keine gespeicherten Daten, null = abgebrochen.
+Future<String?> chooseDataProfile(BuildContext context, String purpose, List<DataProfile> profiles) {
+  String label(String k) => k.startsWith('kunde:') ? 'Nr. ${k.substring(6)}' : (myDataFields.where((f) => f.$1 == k).firstOrNull?.$2 ?? k);
+  return showDialog<String>(
+    context: context,
+    barrierDismissible: false,
+    builder: (ctx) {
+      final t = Theme.of(ctx).textTheme;
+      final c = AppColors.of(ctx);
+      return AlertDialog(
+        title: const Text('Welche Daten soll ich verwenden?'),
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 460),
+          child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text(purpose, style: t.bodySmall?.copyWith(color: c.muted)),
+              const SizedBox(height: 10),
+              for (final p in profiles)
+                Card(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  child: ListTile(
+                    leading: const Icon(Icons.badge_outlined),
+                    title: Text(p.name),
+                    subtitle: Text(p.summary(label), maxLines: 3, overflow: TextOverflow.ellipsis),
+                    onTap: () => Navigator.pop(ctx, p.id),
+                  ),
+                ),
+              Text('Die Wahl gilt für diesen Chat. Junels trägt nur ein, was im gewählten Profil steht.', style: t.bodySmall?.copyWith(color: c.muted)),
+            ]),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, ''), child: const Text('Keine – ich sage es selbst')),
+        ],
+      );
+    },
+  );
+}
+
 class MyDataPage extends StatefulWidget {
   const MyDataPage({super.key});
 
@@ -21,53 +65,191 @@ class MyDataPage extends StatefulWidget {
 }
 
 class _MyDataPageState extends State<MyDataPage> {
-  late final Map<String, String> data = {...AppScope.read(context).settings.myData};
+  late final app = AppScope.read(context);
+  late String _sel;
   final _custName = TextEditingController();
   final _custNr = TextEditingController();
+  Timer? _debounce;
 
-  Future<void> _save() async {
-    final app = AppScope.read(context);
-    app.settings.myData = {for (final e in data.entries) if (e.value.trim().isNotEmpty) e.key: e.value.trim()};
-    await app.storage.saveSettings(app.settings);
-    app.refreshUi();
+  @override
+  void initState() {
+    super.initState();
+    if (app.dataProfiles.isEmpty && !app.dataLocked) {
+      app.dataProfiles.add(DataProfile(name: 'Standard'));
+      app.defaultDataProfileId = app.dataProfiles.first.id;
+    }
+    _sel = app.defaultDataProfile?.id ?? '';
+  }
+
+  DataProfile? get _p => app.dataProfiles.where((x) => x.id == _sel).firstOrNull ?? app.dataProfiles.firstOrNull;
+
+  /// Jede Änderung wird gleich gespeichert (kurz verzögert) – nichts geht verloren, auch ohne „Speichern“.
+  void _changed() {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 600), _saveNow);
+  }
+
+  Future<void> _saveNow() async {
+    _debounce?.cancel();
+    for (final p in app.dataProfiles) {
+      p.data = {for (final e in p.data.entries) if (e.value.trim().isNotEmpty) e.key: e.value.trim()};
+    }
+    await app.saveDataProfiles();
   }
 
   @override
   void dispose() {
+    if (_debounce?.isActive ?? false) {
+      _debounce!.cancel();
+      app.saveDataProfiles();
+    }
     _custName.dispose();
     _custNr.dispose();
     super.dispose();
+  }
+
+  Future<String?> _askName(String title, String initial) {
+    final ctl = TextEditingController(text: initial);
+    return showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(title),
+        content: TextField(
+          controller: ctl,
+          autofocus: true,
+          decoration: const InputDecoration(labelText: 'Name des Profils', hintText: 'z. B. Privat, Nur das Nötigste, Firma'),
+          onSubmitted: (v) => Navigator.pop(ctx, v.trim()),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Abbrechen')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, ctl.text.trim()), child: const Text('OK')),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _add({bool copy = false}) async {
+    final name = await _askName(copy ? 'Profil kopieren' : 'Neues Profil', copy ? '${_p?.name ?? ''} (Kopie)' : '');
+    if (name == null || name.isEmpty) return;
+    final p = DataProfile(name: name, data: copy ? {...?_p?.data} : null);
+    setState(() {
+      app.dataProfiles.add(p);
+      _sel = p.id;
+    });
+    await _saveNow();
   }
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     final c = AppColors.of(context);
+    final p = _p;
+    if (app.dataLocked || p == null) {
+      return Scaffold(
+        appBar: JAppBar(title: const Text('Meine Daten')),
+        body: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Panel(
+            color: c.amberSoft,
+            child: Text(
+                'Deine Daten sind verschlüsselt gespeichert, aber der Schlüssel im ${Platform.isMacOS ? 'Schlüsselbund' : 'Geräte-Tresor'} '
+                'war gerade nicht lesbar. Es wurde nichts gelöscht. Bitte Junels neu starten und den Zugriff auf den Schlüsselbund erlauben.',
+                style: t.bodyMedium),
+          ),
+        ),
+      );
+    }
+    final data = p.data;
     final customers = data.keys.where((k) => k.startsWith('kunde:')).toList();
+    final isDefault = p.id == app.defaultDataProfile?.id;
     return Scaffold(
       appBar: JAppBar(title: const Text('Meine Daten')),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 60), children: [
         Panel(
           color: c.mintSoft,
           child: Text(
-              'Junels füllt Formulare damit aus (Browser-Aktion „autofill“, Skill „Formular-Ausfüller“). '
-              'Die Werte trägt Junels direkt ins Formular ein – das KI-Modell sieht sie nicht, nur welche Felder gefüllt wurden. '
-              'Absenden tust du selbst. Sozialversicherungsnummer, IBAN, Ausweis, Passwörter gehören nicht hierher – '
-              'solche Felder trägst du immer selbst ein.',
+              'Junels füllt Formulare damit aus. Die Werte trägt Junels direkt ins Formular ein – das KI-Modell sieht sie nicht, '
+              'nur welche Felder gefüllt wurden. ${app.dataEncrypted ? 'Gespeichert wird verschlüsselt, nur auf diesem Gerät. ' : 'Gespeichert wird nur auf diesem Gerät. '}'
+              'Du kannst mehrere Profile anlegen (z. B. „Alles“ und „Nur das Nötigste“) – gibt es mehr als eines, fragt Junels vor dem Ausfüllen, welches es nehmen soll. '
+              'Sozialversicherungsnummer, IBAN, Ausweis und Passwörter gehören nicht hierher.',
               style: t.bodySmall),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
+        Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          for (final x in app.dataProfiles)
+            ChoiceChip(
+              avatar: x.id == app.defaultDataProfile?.id ? const Icon(Icons.star, size: 16) : null,
+              label: Text(x.name),
+              selected: x.id == p.id,
+              onSelected: (_) async {
+                await _saveNow();
+                setState(() => _sel = x.id);
+              },
+            ),
+          ActionChip(avatar: const Icon(Icons.add, size: 16), label: const Text('Neues Profil'), onPressed: _add),
+        ]),
+        const SizedBox(height: 4),
+        Wrap(spacing: 4, children: [
+          TextButton.icon(
+            icon: Icon(isDefault ? Icons.star : Icons.star_border, size: 18),
+            label: Text(isDefault ? 'Standard-Profil' : 'Als Standard'),
+            onPressed: isDefault
+                ? null
+                : () {
+                    setState(() => app.defaultDataProfileId = p.id);
+                    _saveNow();
+                  },
+          ),
+          TextButton.icon(
+            icon: const Icon(Icons.edit_outlined, size: 18),
+            label: const Text('Umbenennen'),
+            onPressed: () async {
+              final n = await _askName('Profil umbenennen', p.name);
+              if (n == null || n.isEmpty) return;
+              setState(() => p.name = n);
+              _saveNow();
+            },
+          ),
+          TextButton.icon(icon: const Icon(Icons.copy_outlined, size: 18), label: const Text('Kopieren'), onPressed: () => _add(copy: true)),
+          if (app.dataProfiles.length > 1)
+            TextButton.icon(
+              icon: const Icon(Icons.delete_outline, size: 18),
+              label: const Text('Löschen'),
+              onPressed: () async {
+                final ok = await showDialog<bool>(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                    title: Text('Profil „${p.name}“ löschen?'),
+                    actions: [
+                      TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Abbrechen')),
+                      FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Löschen')),
+                    ],
+                  ),
+                );
+                if (ok != true) return;
+                setState(() {
+                  app.dataProfiles.remove(p);
+                  _sel = app.defaultDataProfile?.id ?? '';
+                });
+                _saveNow();
+              },
+            ),
+        ]),
+        const SizedBox(height: 8),
         for (final f in myDataFields)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: TextFormField(
+              key: ValueKey('${p.id}:${f.$1}'),
               initialValue: data[f.$1] ?? '',
               keyboardType: f.$1 == 'email'
                   ? TextInputType.emailAddress
                   : (f.$1 == 'telefon' ? TextInputType.phone : TextInputType.text),
               decoration: InputDecoration(labelText: f.$2, isDense: true),
-              onChanged: (v) => data[f.$1] = v,
-              onEditingComplete: _save,
+              onChanged: (v) {
+                data[f.$1] = v;
+                _changed();
+              },
             ),
           ),
         const SizedBox(height: 10),
@@ -86,7 +268,7 @@ class _MyDataPageState extends State<MyDataPage> {
               icon: const Icon(Icons.delete_outline),
               onPressed: () {
                 setState(() => data.remove(k));
-                _save();
+                _saveNow();
               },
             ),
           ),
@@ -110,18 +292,12 @@ class _MyDataPageState extends State<MyDataPage> {
                 _custName.clear();
                 _custNr.clear();
               });
-              _save();
+              _saveNow();
             },
           ),
         ]),
-        const SizedBox(height: 20),
-        FilledButton(
-          onPressed: () async {
-            await _save();
-            if (context.mounted) Navigator.pop(context);
-          },
-          child: const Text('Speichern'),
-        ),
+        const SizedBox(height: 16),
+        Text('Änderungen werden automatisch gespeichert.', style: t.bodySmall?.copyWith(color: c.muted)),
       ]),
     );
   }

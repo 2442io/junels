@@ -67,7 +67,8 @@ class _GuideCardState extends State<GuideCard> {
         ? 'Geschafft · ${g.goal}'
         : cur >= 0
             ? 'Schritt ${cur + 1}/$total · ${g.steps[cur].text}'
-            : g.goal;
+            : (g.history.isNotEmpty && g.steps.isNotEmpty ? g.steps.last.text : g.goal);
+    final piloted = g.history.isNotEmpty;
 
     return Material(
       color: scheme.surface,
@@ -89,11 +90,11 @@ class _GuideCardState extends State<GuideCard> {
                   Text(headline, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
                 ]),
               ),
-              if (total > 0) MonoText('${g.done}/$total', color: c.muted),
+              if (total > 0) MonoText(piloted ? '$total Schritte' : '${g.done}/$total', color: c.muted),
               Icon(_open ? Icons.expand_less : Icons.expand_more, color: c.muted),
             ]),
           ),
-          if (total > 0)
+          if (total > 0 && !piloted)
             Padding(
               padding: const EdgeInsets.only(top: 6, right: 8),
               child: ClipRRect(

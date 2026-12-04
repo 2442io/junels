@@ -71,12 +71,74 @@ class Storage {
     await tmp.rename(f.path);
   }
 
-  Future<AppSettings> loadSettings() async {
-    final j = await _readJson(_settings);
-    return j is Map<String, dynamic> ? AppSettings.fromJson(j) : AppSettings();
+  File get _myData => File('${root.path}/mydata.json');
+
+  /// „Meine Daten“ (Profile). Liegt verschlüsselt in einer eigenen Datei; der Schlüssel steckt im Schlüsselbund
+  /// (Mac) bzw. Android-Keystore. Rückgabe: Profile, Standard-Profil, gesperrt (Datei da, aber nicht zu öffnen).
+  Future<(List<DataProfile>, String, bool)> loadDataProfiles() async {
+    final j = await _readJson(_myData);
+    if (j is! Map) return (<DataProfile>[], '', await _myData.exists());
+    Object? inner = j;
+    final sealed = j['sealed'];
+    if (sealed is String) {
+      final plain = await PrivateCrypt.open(sealed);
+      if (plain == null) return (<DataProfile>[], '', true);
+      try {
+        inner = jsonDecode(plain);
+      } catch (_) {
+        return (<DataProfile>[], '', true);
+      }
+    }
+    if (inner is! Map) return (<DataProfile>[], '', true);
+    return (
+      [for (final p in (inner['profiles'] as List? ?? const [])) if (p is Map) DataProfile.fromJson(p.cast())],
+      '${inner['default'] ?? ''}',
+      false,
+    );
   }
 
-  Future<void> saveSettings(AppSettings s) => _writeJson(_settings, s.toJson());
+  /// true = verschlüsselt gespeichert; false = unverschlüsselt (Gerät ohne Tresor).
+  Future<bool> saveDataProfiles(List<DataProfile> profiles, String defaultId) async {
+    final plain = jsonEncode({'default': defaultId, 'profiles': [for (final p in profiles) p.toJson()]});
+    final sealed = PrivateCrypt.available ? await PrivateCrypt.seal(plain) : null;
+    if (sealed != null) {
+      await _writeJson(_myData, {'v': 1, 'sealed': sealed});
+      return true;
+    }
+    await _writeJson(_myData, {'v': 1, ...(jsonDecode(plain) as Map<String, dynamic>)});
+    return false;
+  }
+
+  File get _settingsBak => File('${root.path}/settings.bak.json');
+
+  /// Einstellungen laden; ist die Datei beschädigt oder leer, die letzte gute Sicherung nehmen (nie still mit Standardwerten weitermachen).
+  Future<AppSettings> loadSettings() async {
+    for (final f in [_settings, _settingsBak]) {
+      final j = await _readJson(f);
+      if (j is Map<String, dynamic> && j.isNotEmpty) {
+        try {
+          return AppSettings.fromJson(j);
+        } catch (_) {}
+      }
+    }
+    return AppSettings();
+  }
+
+  DateTime? _lastBak;
+
+  Future<void> saveSettings(AppSettings s) async {
+    // höchstens alle 10 Minuten: die bisherige (lesbare) Datei als Sicherung behalten
+    final now = DateTime.now();
+    if (_lastBak == null || now.difference(_lastBak!).inMinutes >= 10) {
+      try {
+        if (await _settings.exists() && await _readJson(_settings) is Map) {
+          await _settings.copy(_settingsBak.path);
+          _lastBak = now;
+        }
+      } catch (_) {}
+    }
+    await _writeJson(_settings, s.toJson());
+  }
 
   Future<List<AgentProfile>> loadProfiles() async {
     final j = await _readJson(_profiles);

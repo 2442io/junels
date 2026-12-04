@@ -1,0 +1,269 @@
+// Web-Pilot: Das Modell steuert den Browser selbst – Schritt für Schritt.
+// Jede Runde: Ziel + bisheriger Verlauf + aktuelle Seite → das Modell wählt EINE Aktion → ausführen → wieder von vorn.
+// Keine festen Abläufe oder Stichwort-Regeln: Was geklickt, getippt oder gefragt wird, entscheidet allein das Modell.
+// Das Gerüst sorgt nur für Sicherheit (keine Geheimnisse tippen, Absenden bestätigt der Nutzer) und merkt Leerlauf.
+
+import 'dart:convert';
+
+import 'browser_tool.dart';
+import 'tool.dart';
+
+/// Eine Entscheidung des Modells.
+class PilotDecision {
+  PilotDecision({required this.action, this.target = '', this.text = '', this.thought = ''});
+  final String action; // click type select check autofill locate scroll back open ask handover done
+  final String target;
+  final String text;
+  final String thought;
+}
+
+const _pilotActions = {
+  'click': 'click', 'klick': 'click', 'klicken': 'click', 'klicke': 'click', 'tap': 'click',
+  'type': 'type', 'tippen': 'type', 'tippe': 'type', 'eingeben': 'type', 'schreiben': 'type', 'fill': 'type',
+  'select': 'select', 'waehlen': 'select', 'wählen': 'select', 'auswaehlen': 'select', 'auswählen': 'select',
+  'check': 'check', 'haken': 'check', 'ankreuzen': 'check',
+  'autofill': 'autofill', 'meine_daten': 'autofill', 'meinedaten': 'autofill', 'daten': 'autofill',
+  'locate': 'locate', 'mein_ort': 'locate', 'meinort': 'locate', 'standort': 'locate', 'ort': 'locate',
+  'scroll': 'scroll', 'scrollen': 'scroll',
+  'back': 'back', 'zurueck': 'back', 'zurück': 'back',
+  'open': 'open', 'oeffnen': 'open', 'öffnen': 'open',
+  'ask': 'ask', 'frage': 'ask', 'fragen': 'ask',
+  'handover': 'handover', 'uebergabe': 'handover', 'übergabe': 'handover', 'uebergeben': 'handover',
+  'done': 'done', 'fertig': 'done', 'finish': 'done',
+};
+
+/// Liest die Entscheidung aus der Modellantwort (JSON, auch mit Text drumherum oder in ```-Blöcken). null = nicht lesbar.
+PilotDecision? parsePilotDecision(String raw) {
+  final a = raw.indexOf('{'), b = raw.lastIndexOf('}');
+  if (a < 0 || b <= a) return null;
+  Map? j;
+  try {
+    j = jsonDecode(raw.substring(a, b + 1)) as Map?;
+  } catch (_) {
+    // erstes vollständiges Objekt (Modell hat mehrere geschrieben)
+    final m = RegExp(r'\{[^{}]*\}').firstMatch(raw);
+    if (m == null) return null;
+    try {
+      j = jsonDecode(m.group(0)!) as Map?;
+    } catch (_) {
+      return null;
+    }
+  }
+  if (j == null) return null;
+  String pick(List<String> keys) {
+    for (final k in keys) {
+      final v = j![k];
+      if (v != null && '$v'.trim().isNotEmpty) return '$v'.trim();
+    }
+    return '';
+  }
+
+  final name = pick(['aktion', 'action', 'schritt']).toLowerCase().replaceAll(RegExp(r'[\s-]+'), '_');
+  final action = _pilotActions[name];
+  if (action == null) return null;
+  var target = pick(['ziel', 'target', 'nr', 'nummer', 'id', 'element']);
+  if (action != 'open' && action != 'scroll') target = RegExp(r'\d+').firstMatch(target)?.group(0) ?? '';
+  return PilotDecision(action: action, target: target, text: pick(['text', 'wert', 'value', 'eingabe']), thought: pick(['gedanke', 'thought', 'warum']));
+}
+
+/// Ein ausgeführter Schritt (für die Anzeige „Schritte“).
+class PilotStep {
+  PilotStep(this.nr, this.thought, this.line, this.result, {this.args = const {}, this.isError = false});
+  final int nr;
+  final String thought;
+  final String line; // „Klicke „Termin vereinbaren““
+  final String result;
+  final Map<String, String> args;
+  final bool isError;
+}
+
+/// Wie der Lauf endete. kind: frage | fertig | uebergabe | limit | stopp | fehler
+class PilotOutcome {
+  PilotOutcome(this.kind, this.text, this.steps);
+  final String kind;
+  final String text;
+  final int steps;
+}
+
+const pilotSystemPrompt = '''
+Du bist Junels und erledigst für den Nutzer SELBSTSTÄNDIG eine Aufgabe in einem Browser, den der Nutzer mitverfolgen kann.
+Du bekommst das Ziel, was bisher geschah und die aktuelle Seite. Bedienbare Elemente haben Nummern in [ ].
+Überlege, welcher EINE nächste Schritt dem Ziel am nächsten kommt, und antworte NUR mit einem JSON-Objekt in einer Zeile:
+{"gedanke":"kurz, warum","aktion":"…","ziel":"Nummer","text":"…"}
+
+Aktionen:
+- klick (ziel): Knopf, Link, Kachel, Listeneintrag oder „Fenster“ anklicken
+- tippen (ziel, text): Text in ein Feld schreiben (Suchfelder suchen gleich)
+- waehlen (ziel, text = Option): Auswahlfeld
+- haken (ziel): Kästchen ankreuzen
+- meine_daten: trägt die hinterlegten Daten des Nutzers (Name, Adresse, E-Mail, Telefon) in alle passenden Felder ein. Du kennst diese Werte nicht – nimm diese Aktion, statt danach zu fragen.
+- mein_ort: trägt PLZ/Ort des Nutzers in ein Orts-, Filial- oder Standort-Suchfeld ein und sucht
+- scrollen (text = runter oder rauf): wenn das Gesuchte nicht zu sehen ist
+- zurueck: eine Seite zurück
+- oeffnen (text = Adresse): andere Seite öffnen
+- frage (text): NUR wenn eine Entscheidung fehlt, die allein der Nutzer treffen kann (z. B. welcher Termin, welche Leistung, welches Tier) und weder Ziel noch Verlauf sie beantworten. Nenne die Möglichkeiten, die die Seite bietet.
+- uebergabe (text): der Nutzer muss selbst etwas tun – anmelden, Konto anlegen, Passwort, Captcha, bezahlen, unterschreiben. Sag ihm genau, was.
+- fertig (text): Ziel erreicht oder es geht hier nicht weiter – kurze Zusammenfassung für den Nutzer.
+
+Regeln:
+- Handle, statt zu beschreiben. Solange du selbst weiterkommst, frag nicht.
+- Hat ein Schritt nichts bewirkt, mach etwas anderes – nie denselben Schritt noch einmal.
+- Cookie-Hinweise: nur notwendige wählen.
+- Passwörter, Ausweis-, Konto- und Zahlungsdaten tippst du nie (uebergabe).
+- Etwas verbindlich absenden, buchen oder kaufen: vorher mit frage die Zusammenfassung zeigen und bestätigen lassen.
+- Erfinde keine Angaben des Nutzers.''';
+
+/// Der Pilot: Schleife aus Beobachten → Modell entscheidet → Ausführen.
+class WebPilot {
+  WebPilot({
+    required this.browser,
+    required this.ask,
+    required this.handOver,
+    this.onStep,
+    this.onThinking,
+    this.isStopped,
+    this.maxSteps = 18,
+    this.maxPageChars = 7000,
+  });
+
+  final BrowserTool browser;
+
+  /// Modell fragen: Systemtext + Lage → Antwort (JSON).
+  final Future<String> Function(String system, String user) ask;
+
+  /// Nutzer übernimmt; true = er hat „Weiter“ getippt.
+  final Future<bool> Function(String message) handOver;
+  final void Function(PilotStep step)? onStep;
+  final void Function(int nr)? onThinking;
+  final bool Function()? isStopped;
+  final int maxSteps;
+
+  /// So viel von der Seite bekommt das Modell (an die Kontextgröße angepasst)
+  final int maxPageChars;
+
+  static String _cut(String s, int n) => s.length > n ? '${s.substring(0, n)}…' : s;
+
+  String _user(String goal, List<String> history, String page, String hint) {
+    final h = history.length > 16 ? history.sublist(history.length - 16) : history;
+    return 'ZIEL: $goal\n\n'
+        'BISHER:\n${h.isEmpty ? '(noch nichts)' : h.join('\n')}\n\n'
+        'AKTUELLE SEITE:\n${_cut(page, maxPageChars)}\n'
+        '${hint.isEmpty ? '' : '\n$hint\n'}'
+        '\nNächster Schritt (nur das JSON-Objekt):';
+  }
+
+  String _label(String id) {
+    final e = browser.lastElements.where((x) => '${x['id']}' == id).firstOrNull;
+    final l = '${e?['label'] ?? ''}'.trim();
+    return l.isEmpty ? 'Element $id' : _cut(l, 50);
+  }
+
+  Future<String> _do(Map<String, dynamic> args, ToolContext ctx) async {
+    try {
+      return await browser.run({'action': '', 'target': '', 'text': '', ...args}, ctx);
+    } on ToolException catch (e) {
+      return 'FEHLER: ${e.message}';
+    } catch (e) {
+      return 'FEHLER: $e';
+    }
+  }
+
+  /// [history] wird fortgeschrieben (der Aufrufer speichert sie am Chat). [startUrl]: zuerst diese Seite öffnen.
+  Future<PilotOutcome> run({required String goal, required List<String> history, String? startUrl, required ToolContext ctx}) async {
+    var page = startUrl != null && startUrl.isNotEmpty
+        ? await _do({'action': 'open', 'target': startUrl}, ctx)
+        : await _do({'action': 'read'}, ctx);
+    if (startUrl != null && startUrl.isNotEmpty) history.add('Seite geöffnet: $startUrl');
+    final repeats = <String, int>{};
+    var hint = '';
+    var n = 0;
+    while (n < maxSteps) {
+      if (isStopped?.call() ?? false) return PilotOutcome('stopp', '', n);
+      onThinking?.call(n + 1);
+      var raw = await ask(pilotSystemPrompt, _user(goal, history, page, hint));
+      if (isStopped?.call() ?? false) return PilotOutcome('stopp', '', n);
+      var d = parsePilotDecision(raw);
+      if (d == null) {
+        raw = await ask(pilotSystemPrompt,
+            '${_user(goal, history, page, hint)}\n(Deine letzte Antwort war kein gültiges JSON. Antworte NUR mit {"gedanke":"…","aktion":"…","ziel":"…","text":"…"}.)');
+        d = parsePilotDecision(raw);
+      }
+      if (d == null) {
+        // Das Modell wollte dem Nutzer offenbar etwas sagen
+        final t = raw.trim();
+        return PilotOutcome(t.isEmpty ? 'fehler' : 'frage', t.isEmpty ? 'Das Modell hat keinen nächsten Schritt geliefert.' : t, n);
+      }
+      n++;
+      hint = '';
+      switch (d.action) {
+        case 'ask':
+          history.add('$n. Junels fragte den Nutzer: ${_cut(d.text, 200)}');
+          onStep?.call(PilotStep(n, d.thought, 'Frage an dich', d.text));
+          return PilotOutcome('frage', d.text, n);
+        case 'done':
+          history.add('$n. Fertig gemeldet: ${_cut(d.text, 200)}');
+          onStep?.call(PilotStep(n, d.thought, 'Fertig', d.text));
+          return PilotOutcome('fertig', d.text, n);
+        case 'handover':
+          onStep?.call(PilotStep(n, d.thought, 'Übergabe an dich', d.text));
+          final ok = await handOver(d.text.isEmpty ? 'Bitte erledige diesen Schritt selbst und tippe dann auf „Weiter“.' : d.text);
+          history.add('$n. Übergabe an den Nutzer (${_cut(d.text, 120)}) → ${ok ? 'Nutzer hat es erledigt und „Weiter“ getippt' : 'Nutzer hat noch nicht reagiert'}');
+          if (!ok) return PilotOutcome('uebergabe', d.text, n);
+          page = await _do({'action': 'read'}, ctx);
+          continue;
+      }
+      final (line, args) = switch (d.action) {
+        'click' => ('Klicke „${_label(d.target)}“', {'action': 'click', 'target': d.target}),
+        'type' => ('Tippe „${_cut(d.text, 40)}“ in „${_label(d.target)}“', {'action': 'type', 'target': d.target, 'text': d.text}),
+        'select' => ('Wähle „${_cut(d.text, 40)}“ bei „${_label(d.target)}“', {'action': 'select', 'target': d.target, 'text': d.text}),
+        'check' => ('Kreuze „${_label(d.target)}“ an', {'action': 'check', 'target': d.target, 'text': 'ja'}),
+        'autofill' => ('Trage deine hinterlegten Daten ein', {'action': 'autofill'}),
+        'locate' => ('Suche in deiner Nähe (PLZ/Ort aus deinen Daten)', {'action': 'locate'}),
+        'scroll' => (
+            RegExp(r'rauf|hoch|up|oben').hasMatch('${d.text} ${d.target}'.toLowerCase()) ? 'Scrolle nach oben' : 'Scrolle nach unten',
+            {'action': 'scroll', 'target': RegExp(r'rauf|hoch|up|oben').hasMatch('${d.text} ${d.target}'.toLowerCase()) ? 'up' : 'down'}
+          ),
+        'back' => ('Gehe eine Seite zurück', {'action': 'back'}),
+        _ => ('Öffne ${_cut(d.text.isEmpty ? d.target : d.text, 60)}', {'action': 'open', 'target': d.text.isEmpty ? d.target : d.text}),
+      };
+      if ((d.action == 'click' || d.action == 'type' || d.action == 'select' || d.action == 'check') && d.target.isEmpty) {
+        history.add('$n. ${d.action} ohne Nummer → nicht ausgeführt');
+        hint = 'ACHTUNG: Für diese Aktion brauchst du die Nummer eines Elements aus der Liste (ziel).';
+        continue;
+      }
+      var res = await _do(args, ctx);
+      final failed = res.startsWith('FEHLER:');
+      final noChange = res.startsWith('HINWEIS: Nach dem Klick');
+      final note = res.split('\n').first;
+      if (d.action == 'autofill' || d.action == 'locate') {
+        // danach wieder die bedienbaren Elemente (Nummern) zeigen
+        page = '$note\n${await _do({'action': 'read'}, ctx)}';
+      } else {
+        page = res;
+      }
+      final short = failed
+          ? _cut(note, 160)
+          : noChange
+              ? 'keine sichtbare Veränderung'
+              : (d.action == 'autofill' || d.action == 'locate')
+                  ? _cut(note, 160)
+                  : 'ok';
+      history.add('$n. $line → $short');
+      onStep?.call(PilotStep(n, d.thought, line, short, args: {for (final e in args.entries) e.key: e.value}, isError: failed));
+      final key = '${d.action}|${d.target}|${d.text}';
+      if (failed || noChange || d.action == 'scroll') {
+        final c = repeats[key] = (repeats[key] ?? 0) + 1;
+        final scroll = d.action == 'scroll' && !failed;
+        if (c >= (scroll ? 3 : 2)) {
+          hint = scroll
+              ? 'ACHTUNG: Du hast schon $c-mal gescrollt. Nimm jetzt ein Element der Seite – oder frage / uebergabe / fertig.'
+              : 'ACHTUNG: Diesen Schritt hast du schon $c-mal ohne Wirkung versucht. Wähle einen anderen Weg – oder frage / uebergabe / fertig.';
+        }
+        if (c >= (scroll ? 6 : 4)) {
+          return PilotOutcome('frage', 'Ich komme auf dieser Seite nicht weiter („$line“ zeigt keine Wirkung). Magst du kurz im Browser nachhelfen oder mir sagen, wie es weitergehen soll?', n);
+        }
+      }
+    }
+    return PilotOutcome('limit', '', n);
+  }
+}

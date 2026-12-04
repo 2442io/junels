@@ -23,6 +23,7 @@ import '../state/notifications.dart';
 import 'notify_style.dart';
 import 'profile_picker.dart';
 import 'theme.dart';
+import 'web_settings.dart' show chooseDataProfile;
 import 'transcribe_page.dart';
 import 'call_page.dart';
 import '../l10n.dart';
@@ -200,6 +201,7 @@ class _HomeShellState extends State<HomeShell> {
     app.cloudConsentHandler = (reason) => app.askInChat('cloud', reason, () => askCloudConsent(context, reason));
     app.deviceBridge.confirmHandler = (title, detail) => _confirm(title, detail);
     app.choiceHandler = (title, detail) => _choice(title, detail);
+    app.dataChoiceHandler = (purpose, profiles) async => mounted ? chooseDataProfile(context, purpose, profiles) : null;
     // /mitschrift (oder Schnellmenü): Aufnahme-Seite öffnen
     app.openTranscriberRequest.addListener(() {
       if (mounted) openTranscriber(context);

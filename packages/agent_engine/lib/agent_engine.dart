@@ -19,6 +19,7 @@ export 'src/agent/browser_visual.dart';
 export 'src/agent/site_search_tool.dart';
 export 'src/agent/browser_tool.dart';
 export 'src/agent/web_job.dart';
+export 'src/agent/web_pilot.dart';
 export 'src/agent/answer_cleanup.dart';
 export 'src/agent/device_tools.dart';
 export 'src/agent/call_script.dart';
