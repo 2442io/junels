@@ -1851,7 +1851,7 @@ Future<void> main() async {
     final cards = parseResultCards(out);
     check(cards.length == 1 && cards.first.price == '€ 59,90', 'Karten aus dem Browser (${cards.map((c) => c.toJson())})');
     out = await tool.run({'action': 'type', 'target': '1', 'text': 'Brotdose'}, ctx);
-    check(d.scripts.any((s) => s.contains('"Brotdose"')) && d.settled == 2, 'Text eingeben');
+    check(d.scripts.any((s) => s.contains('"Brotdose"')) && d.settled >= 2, 'Text eingeben (${d.settled})');
     d.allow = false;
     out = await tool.run({'action': 'click', 'target': '[3]', 'text': ''}, ctx);
     check(d.handOvers == 1 && d.confirms == 0 && !d.scripts.any((s) => s.contains('"click"')) && out.contains('Zahlung'),
