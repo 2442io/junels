@@ -79,6 +79,7 @@ Am Handy öffnest du die Seitenleiste über ☰ oben links, die Artefakte über 
 **Schnell einrichten**
 - **Handy-Set** bzw. **Desktop-Set** lädt mit einem Tipp ein passendes Sprachmodell, eine Spracherkennung und eine Stimme.
 - Es werden nur Modelle angeboten, die in den Arbeitsspeicher passen.
+- **Anpassen …** öffnet den Vorschlag zum Bearbeiten: Sprachmodell, Spracherkennung und Stimme selbst wählen und auf Wunsch als Standard für dieses Gerät speichern (siehe Geräte-Setups).
 
 **Einzeln laden**
 Unter den Abschnitten Sprachmodelle, Spracherkennung, Stimmen und Bildmodelle kannst du jedes Modell einzeln laden, entfernen oder eine eigene Adresse (Hugging Face) angeben.

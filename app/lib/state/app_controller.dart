@@ -1213,13 +1213,32 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     return out;
   }
 
+  /// Auswahl fürs eigene Set: was laut Systemcheck hier läuft, dazu alles schon Geladene.
+  List<CatalogEntry> setChoices(ModelKind kind) {
+    final here = recommendFor(kind, device, freeDiskBytes: freeDisk, availableMemory: LlamaEngine.availableMemory());
+    return [
+      for (final r in here)
+        if (r.suitability == Suitability.recommended ||
+            r.suitability == Suitability.suitable ||
+            installedPath(r.entry) != null)
+          r.entry,
+    ];
+  }
+
   /// Lädt das Set (was fehlt) und stellt es als aktiv ein.
-  Future<void> installModelSet({required bool mobile}) async {
-    final set = modelSet(mobile: mobile);
+  /// [custom]: selbst zusammengestelltes Set statt des Vorschlags.
+  /// [asDefault]: danach als Setup dieses Geräts speichern.
+  /// Rückgabe: Namen der Teile, die nicht geladen werden konnten.
+  Future<List<String>> installModelSet({required bool mobile, List<CatalogEntry>? custom, bool asDefault = false}) async {
+    final set = custom ?? modelSet(mobile: mobile);
+    final failed = <String>[];
     for (final e in set) {
       if (installedPath(e) == null) {
         await startDownload(e);
-        if (installedPath(e) == null) continue; // abgebrochen oder fehlgeschlagen
+        if (installedPath(e) == null) {
+          failed.add(e.name); // abgebrochen oder fehlgeschlagen
+          continue;
+        }
       }
       switch (e.kind) {
         case ModelKind.stt:
@@ -1228,13 +1247,18 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           settings.ttsVoiceId = e.id;
         case ModelKind.llm:
           final m = storedModelFor(e);
-          if (m != null && loadedModel?.path != m.path && !running) unawaited(loadModel(m));
+          if (m != null) {
+            if (asDefault) settings.lastModelId = m.id;
+            if (loadedModel?.path != m.path && !running) unawaited(loadModel(m));
+          }
         case ModelKind.image:
           break;
       }
       await storage.saveSettings(settings);
       notifyListeners();
     }
+    if (asDefault) await saveSetup(deviceSetupName, asThisDevice: true);
+    return failed;
   }
 
   /// Pfad, falls das Katalog-Modell installiert ist.

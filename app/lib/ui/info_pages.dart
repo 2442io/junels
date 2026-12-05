@@ -14,6 +14,11 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.107.0', [
+    'Systemcheck → „Schnell einrichten“: Jeder Vorschlag (Handy/Desktop) hat jetzt „Anpassen …“ – Sprachmodell, Spracherkennung und Stimme selbst wählen (nur was auf diesem Gerät läuft), Download-Größe wird mitgerechnet',
+    'Das eigene Set lässt sich dabei als Standard für dieses Gerät speichern; es landet bei den Geräte-Setups und wird nach Sicherung oder Abgleich automatisch wieder eingestellt',
+    'Die Karte zeigt den gespeicherten Standard des Geräts und führt direkt zu den Geräte-Setups',
+  ]),
   ('1.106.0', [
     'Begleiten mit Bericht: Unter der Antwort lässt sich aufklappen, was Junels getan und entschieden hat – jeder Schritt mit Begründung und Ergebnis, farblich getrennt nach „selbst gewählt“, „mit dir abgestimmt“ und „ohne Erfolg“',
     'Vor „Termin buchen“ & Co. zeigt die Rückfrage jetzt, was die Seite wirklich bucht (Datum, Uhrzeit, Preis) neben deinem Auftrag – so fällt ein falscher Tag sofort auf',

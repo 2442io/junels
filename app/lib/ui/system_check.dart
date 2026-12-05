@@ -9,6 +9,7 @@ import '../state/app_controller.dart';
 import '../state/app_scope.dart';
 import 'model_import.dart';
 import 'quick_nav.dart';
+import 'setups_page.dart';
 import '../l10n.dart';
 
 Future<void> openSystemCheck(BuildContext context) async {
@@ -528,35 +529,130 @@ class _VisionRow extends StatelessWidget {
 }
 
 
-/// Zwei Knöpfe: passendes Komplett-Set für Handy oder Desktop – nur Modelle, die hier laufen.
+/// Vorschläge (Handy/Desktop) als Komplett-Set – jeder lässt sich anpassen und als
+/// Standard für dieses Gerät speichern.
 class _SetCard extends StatelessWidget {
   const _SetCard({required this.app});
   final AppController app;
+
+  static String _mb(int b) => b >= 1 << 30 ? '${(b / (1 << 30)).toStringAsFixed(1)} GB' : '${(b / (1 << 20)).round()} MB';
+
+  static const _kinds = [ModelKind.llm, ModelKind.stt, ModelKind.tts];
+
+  /// Vorschlag bearbeiten: je Art ein Modell wählen, das hier läuft.
+  Future<void> _edit(BuildContext context, bool mobile) async {
+    final labels = {
+      ModelKind.llm: tr('Sprachmodell'),
+      ModelKind.stt: tr('Spracherkennung'),
+      ModelKind.tts: tr('Stimme'),
+    };
+    final choices = {for (final k in _kinds) k: app.setChoices(k)};
+    final picked = <ModelKind, String?>{};
+    for (final e in app.modelSet(mobile: mobile)) {
+      picked[e.kind] = e.id;
+    }
+    for (final k in _kinds) {
+      if (picked[k] != null && !choices[k]!.any((e) => e.id == picked[k])) picked[k] = null;
+    }
+    var asDefault = true;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setState) {
+        final t = Theme.of(ctx).textTheme;
+        final sel = [
+          for (final k in _kinds) ...choices[k]!.where((e) => e.id == picked[k]),
+        ];
+        final size = sel.where((e) => app.installedPath(e) == null).fold<int>(0, (a, e) => a + e.sizeBytes);
+        return AlertDialog(
+          title: Text(tr('Setup anpassen')),
+          content: SizedBox(
+            width: 460,
+            child: SingleChildScrollView(
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text(tr('Vorschlag aus dem Systemcheck – ändere, was du anders möchtest. Zur Wahl steht nur, was auf diesem Gerät läuft.'),
+                    style: t.bodySmall),
+                const SizedBox(height: 14),
+                for (final k in _kinds)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: DropdownButtonFormField<String?>(
+                      initialValue: picked[k],
+                      isExpanded: true,
+                      decoration: InputDecoration(labelText: labels[k], border: const OutlineInputBorder(), isDense: true),
+                      items: [
+                        if (k != ModelKind.llm) DropdownMenuItem<String?>(value: null, child: Text(tr('Nicht ändern'))),
+                        for (final e in choices[k]!)
+                          DropdownMenuItem<String?>(
+                            value: e.id,
+                            child: Text(
+                              '${e.name} · ${app.installedPath(e) != null ? tr('geladen') : _mb(e.sizeBytes)}',
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                      ],
+                      onChanged: (v) => setState(() => picked[k] = v),
+                    ),
+                  ),
+                Text(size == 0 ? tr('Alles schon geladen.') : '${tr('Noch zu laden')}: ${_mb(size)}', style: t.labelMedium),
+                const SizedBox(height: 4),
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  value: asDefault,
+                  onChanged: (v) => setState(() => asDefault = v ?? false),
+                  title: Text('${tr('Als Standard für dieses Gerät speichern')} („${app.deviceSetupName}“)'),
+                  subtitle: Text(tr('Wird nach einer Sicherung oder beim Abgleich automatisch wieder eingestellt.'), style: t.bodySmall),
+                ),
+              ]),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Abbrechen'))),
+            FilledButton(
+              onPressed: sel.isEmpty ? null : () => Navigator.pop(ctx, true),
+              child: Text(size == 0 ? tr('Übernehmen') : tr('Laden & übernehmen')),
+            ),
+          ],
+        );
+      }),
+    );
+    if (ok != true || !context.mounted) return;
+    final set = [
+      for (final k in _kinds) ...choices[k]!.where((e) => e.id == picked[k]),
+    ];
+    final messenger = ScaffoldMessenger.of(context);
+    final missing = set.where((e) => app.installedPath(e) == null).toList();
+    if (missing.isNotEmpty) {
+      messenger.showSnackBar(SnackBar(
+          content: Text('Lade ${missing.length} Modell(e), ${_mb(missing.fold<int>(0, (a, e) => a + e.sizeBytes))} …')));
+    }
+    final failed = await app.installModelSet(mobile: mobile, custom: set, asDefault: asDefault);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(SnackBar(
+        content: Text(failed.isNotEmpty
+            ? '${tr('Nicht geladen')}: ${failed.join(', ')}'
+            : asDefault
+                ? '${tr('Setup übernommen und als Standard gespeichert')} („${app.deviceSetupName}“)'
+                : tr('Setup übernommen'))));
+  }
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
-    String mb(int b) => b >= 1 << 30 ? '${(b / (1 << 30)).toStringAsFixed(1)} GB' : '${(b / (1 << 20)).round()} MB';
+    final kindLabel = {ModelKind.llm: tr('Modell'), ModelKind.stt: tr('Hören'), ModelKind.tts: tr('Stimme')};
     Widget option(bool mobile) {
       final set = app.modelSet(mobile: mobile);
       final missing = set.where((e) => app.installedPath(e) == null).toList();
       final size = missing.fold<int>(0, (a, e) => a + e.sizeBytes);
       final busy = set.any((e) => app.downloads[e.id]?.active == true);
-      final kindLabel = {ModelKind.llm: tr('Modell'), ModelKind.stt: tr('Hören'), ModelKind.tts: tr('Stimme')};
       return Expanded(
-        child: OutlinedButton(
-          style: OutlinedButton.styleFrom(padding: const EdgeInsets.all(12), alignment: Alignment.centerLeft),
-          onPressed: busy
-              ? null
-              : () async {
-                  final messenger = ScaffoldMessenger.of(context);
-                  messenger.showSnackBar(SnackBar(
-                      content: Text(missing.isEmpty
-                          ? '${mobile ? 'Handy' : 'Desktop'}-Set wird aktiviert'
-                          : 'Lade ${missing.length} Modell(e), ${mb(size)} …')));
-                  await app.installModelSet(mobile: mobile);
-                },
+        child: Container(
+          decoration: BoxDecoration(
+            border: Border.all(color: scheme.outlineVariant),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -574,12 +670,40 @@ class _SetCard extends StatelessWidget {
                 Text('${kindLabel[e.kind]}: ${e.name}${app.installedPath(e) != null ? ' ✓' : ''}',
                     style: t.bodySmall?.copyWith(color: scheme.onSurfaceVariant), maxLines: 1, overflow: TextOverflow.ellipsis),
               const SizedBox(height: 4),
-              Text(missing.isEmpty ? tr('Alles geladen – tippen zum Aktivieren') : 'Noch zu laden: ${mb(size)}',
-                  style: t.labelSmall),
+              Text(missing.isEmpty ? tr('Alles geladen') : 'Noch zu laden: ${_mb(size)}', style: t.labelSmall),
+              const SizedBox(height: 6),
+              Wrap(spacing: 4, children: [
+                TextButton(
+                  onPressed: busy
+                      ? null
+                      : () async {
+                          final messenger = ScaffoldMessenger.of(context);
+                          messenger.showSnackBar(SnackBar(
+                              content: Text(missing.isEmpty
+                                  ? '${mobile ? 'Handy' : 'Desktop'}-Set wird aktiviert'
+                                  : 'Lade ${missing.length} Modell(e), ${_mb(size)} …')));
+                          await app.installModelSet(mobile: mobile);
+                        },
+                  child: Text(missing.isEmpty ? tr('Aktivieren') : tr('Laden & aktivieren')),
+                ),
+                TextButton.icon(
+                  onPressed: busy ? null : () => _edit(context, mobile),
+                  icon: const Icon(Icons.tune, size: 16),
+                  label: Text(tr('Anpassen …')),
+                ),
+              ]),
             ],
           ),
         ),
       );
+    }
+
+    final mine = app.settings.setups[app.deviceSetupName];
+    String mineText() {
+      String name(String? id) => modelCatalog.where((e) => e.id == id).map((e) => e.name).firstOrNull ?? '';
+      final llm = app.models.where((m) => m.id == mine?['lastModelId']).map((m) => m.displayName).firstOrNull ?? '';
+      final parts = <String>[llm, name(mine?['sttModelId'] as String?), name(mine?['ttsVoiceId'] as String?)].where((s) => s.isNotEmpty);
+      return parts.join(' · ');
     }
 
     return Card(
@@ -590,10 +714,28 @@ class _SetCard extends StatelessWidget {
           children: [
             Text(tr('Schnell einrichten'), style: t.titleMedium),
             const SizedBox(height: 4),
-            Text(tr('Ein Komplett-Set aus Sprachmodell, Spracherkennung und Stimme – nur was laut Systemcheck auf diesem Gerät läuft.'),
+            Text(tr('Vorschläge aus Sprachmodell, Spracherkennung und Stimme – nur was laut Systemcheck auf diesem Gerät läuft. Über „Anpassen“ stellst du dein eigenes Set zusammen und speicherst es als Standard für dieses Gerät.'),
                 style: t.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
             const SizedBox(height: 12),
-            Row(children: [option(true), const SizedBox(width: 12), option(false)]),
+            IntrinsicHeight(
+              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [option(true), const SizedBox(width: 12), option(false)]),
+            ),
+            const SizedBox(height: 10),
+            Row(children: [
+              Icon(mine == null ? Icons.bookmark_border : Icons.bookmark, size: 18, color: scheme.primary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  mine == null
+                      ? tr('Noch kein Standard für dieses Gerät gespeichert.')
+                      : '${tr('Standard für dieses Gerät')} („${app.deviceSetupName}“): ${mineText()}',
+                  style: t.bodySmall,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              TextButton(onPressed: () => openSetups(context), child: Text(tr('Geräte-Setups'))),
+            ]),
           ],
         ),
       ),
