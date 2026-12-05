@@ -6688,6 +6688,14 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         // im Modus „Nur Schritte“ schickt der Browser dabei selbst eine Mitteilung
         handOver: (m) => browser.handOver('🙋 $m'),
         isStopped: () => _pilotStop,
+        confirmSubmit: (button, summary) async {
+          if (!settings.browserShowActions) {
+            unawaited(notifyUser(NotifyKind.aktion, 'Junels braucht deine Bestätigung', 'Soll ich „$button“ klicken?',
+                target: conv.id, source: 'confirm:${conv.id}'));
+          }
+          return browser.confirm('Jetzt „$button“ klicken?',
+              'Das löst den Vorgang verbindlich aus. Bitte prüfe die Angaben im Browser.\n\nBisher erledigt:\n$summary');
+        },
         userNotes: () {
           final n = [..._pilotNotes];
           _pilotNotes.clear();

@@ -14,6 +14,13 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.104.6', [
+    'Begleiten meldet „fertig“ nur noch, wenn die Seite es hergibt: Zeigt sie Fehlermeldungen oder leere Pflichtfelder, behebt Junels das oder fragt dich; sonst wird die Erfolgsmeldung der Seite noch einmal gegengeprüft',
+    'Formularfehler werden erkannt: rote Meldungen der Seite und der Zustand jedes Feldes (ausgefüllt, leer, fehlerhaft) gehen an das Modell – fehlt z. B. die Telefonnummer, fragt Junels danach',
+    'Vor verbindlichen Knöpfen (buchen, bestellen, absenden, bezahlen …) fragt Junels dich jetzt immer – diese Sperre entscheidet nicht mehr das Modell',
+    'Auswahl-Karten mit verstecktem Auswahlpunkt (z. B. „Friseurservice“ / „Styleservice“) sind jetzt als Optionen sichtbar und anklickbar',
+    'Wählt das Modell eine Nummer, die es auf der Seite nicht gibt, bekommt es die gültigen Nummern genannt und fragt nach drei Versuchen',
+  ]),
   ('1.104.5', [
     'Begleiten: Nach einem Klick wartet Junels, bis die Seite fertig nachgeladen hat (z. B. die Studio-Liste bei dm) – bisher sah das Modell die Treffer nicht und ging ohne Studio weiter, am Ende blieb die Seite weiß',
     'Gesperrte Schritte eines Assistenten (ausgegraute „2 Behandlung“, „3 Termin“) werden nicht mehr angeboten',

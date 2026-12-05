@@ -53,6 +53,10 @@ const browserSnapshotJs = r'''
   var sel='a[href],button,input:not([type=hidden]),select,textarea,[role=button],[role=link],[role=searchbox],[role=tab],[role=option],[role=menuitem],[role=checkbox],[role=radio],[role=switch],[role=combobox],[contenteditable=true],summary,[onclick],[tabindex="0"]';
   var all=[];
   docs.forEach(function(d){all=all.concat(Array.prototype.slice.call(d.querySelectorAll(sel)).filter(vis));});
+  docs.forEach(function(d){Array.prototype.slice.call(d.querySelectorAll('label')).forEach(function(l){var c=l.control||l.querySelector('input');
+    if(!c||!/^(radio|checkbox)$/.test(c.type||''))return;var cr=c.getBoundingClientRect(),cs=getComputedStyle(c);
+    var hidden=cr.width<6||cr.height<6||cs.opacity==='0'||cs.visibility==='hidden'||cs.display==='none'||cs.position==='absolute'&&(cr.right<=0||cs.clip!=='auto');
+    if(hidden&&vis(l)&&all.indexOf(l)<0)all.push(l);});});
   // Klickbare Kacheln ohne Knopf-Auszeichnung (div/span/li mit Hand-Zeiger) – nur die äußerste
   var ptr=function(x){try{return getComputedStyle(x).cursor==='pointer';}catch(y){return false;}};
   docs.forEach(function(d){
@@ -101,6 +105,11 @@ const browserSnapshotJs = r'''
     if(tag==='input'&&(type==='submit'||type==='button'||type==='image'))kind='button';
     if(tag==='input'&&(type==='checkbox'||type==='radio'))kind=type;
     var o={id:n,kind:kind,label:label.slice(0,90)};
+    if(tag==='label'){var lc=e.control||e.querySelector('input');if(lc){kind=lc.type;o.kind=kind;o.checked=!!lc.checked;}}
+    if(kind==='input'||kind==='select'){var fv=(e.value||'');o.filled=fv.trim()?1:0;
+      if(e.required||e.getAttribute('aria-required')==='true'||/\*\s*$/.test(label))o.req=1;
+      var inv=e.getAttribute('aria-invalid')==='true'||/\b(error|invalid|is-invalid|has-error)\b/i.test((e.className&&e.className.baseVal===undefined?e.className:'')+' '+((e.parentElement&&e.parentElement.className&&e.parentElement.className.baseVal===undefined)?e.parentElement.className:''));
+      if(inv)o.err=1;}
     if(kind==='input'){o.type=type||tag;o.ph=txt(e.getAttribute('placeholder')).slice(0,40);o.name=(e.getAttribute('name')||'').slice(0,30);
       var ac=(e.getAttribute('autocomplete')||'').toLowerCase();
       if(type==='password'||ac.indexOf('cc-')===0||/\bcard|cvc|cvv|iban|kreditkarte|kartennummer/i.test(o.name+' '+o.ph))o.secret=1;
@@ -158,7 +167,8 @@ const browserSnapshotJs = r'''
   var body=txt(it(main));
   for(var di=1;di<docs.length;di++){try{body+=' | Eingebettet: '+txt(it(docs[di].body)).slice(0,1500);}catch(x){}}
   var captcha=!!document.querySelector('iframe[src*="recaptcha"],iframe[src*="hcaptcha"],iframe[src*="challenges.cloudflare"],#captchacharacters,form[action*="validateCaptcha"]')||/captcha|ich bin kein roboter|i.m not a robot|verify you are human|geben sie die zeichen ein/i.test(body.slice(0,3000));
-  return JSON.stringify({url:location.href,title:document.title,els:els,cards:cards,text:body.slice(0,2500),captcha:captcha,more:all.length>nearCount,scrollY:Math.round(scrollY),height:document.body?document.body.scrollHeight:0});
+  var errs=[];docs.forEach(function(d){d.querySelectorAll('[role=alert],[aria-live=assertive],.error,.fehler,.error-message,.form-error,.validation-summary-errors,.field-validation-error,.invalid-feedback,.alert-danger,[class*="error-text"],[class*="errorMessage"],[class*="error__"],[class*="-error"]').forEach(function(x){if(/^(INPUT|SELECT|TEXTAREA|FORM|BODY|HTML)$/.test(x.tagName)||!vis(x))return;var t=txt(it(x));if(t&&t.length>3&&t.length<200&&errs.indexOf(t)<0&&errs.length<8)errs.push(t);});});
+  return JSON.stringify({url:location.href,title:document.title,els:els,errors:errs,cards:cards,text:body.slice(0,2500),captcha:captcha,more:all.length>nearCount,scrollY:Math.round(scrollY),height:document.body?document.body.scrollHeight:0});
 })()
 ''';
 
@@ -787,6 +797,17 @@ class BrowserTool extends AgentTool {
   /// Ob die Seite ganz oben / ganz unten steht (für „Scrollen bringt nichts mehr“)
   int lastScrollY = 0;
 
+  /// Fehlermeldungen, die die Seite gerade zeigt (Formularprüfung)
+  List<String> lastErrors = const [];
+
+  /// Was auf der Seite noch gegen „fertig“ spricht: Fehlermeldungen, fehlerhafte oder leere Pflichtfelder.
+  List<String> get openIssues => [
+        ...lastErrors,
+        for (final e in _lastEls)
+          if ((e['kind'] == 'input' || e['kind'] == 'select') && e['search'] != 1 && (e['err'] == 1 || (e['req'] == 1 && e['filled'] != 1)))
+            'Feld „${e['label']}“ ${e['err'] == 1 ? 'ist fehlerhaft' : 'ist leer (Pflicht)'}',
+      ];
+
   /// Orts-/Filialsuche („Salon in deiner Nähe“, PLZ-Suche): PLZ und Ort aus „Meine Daten“ eintragen und suchen.
   Future<String> _locate(BrowserDriver d, [String target = '']) async {
     if (_lastUrl.isEmpty) await _read(d);
@@ -959,6 +980,7 @@ class BrowserTool extends AgentTool {
     var snap = _decode(await d.eval(browserSnapshotJs));
     _sig = '${snap['url']}|${(snap['text'] ?? '').toString().hashCode}|${(snap['els'] as List?)?.length}';
     lastScrollY = (snap['scrollY'] as num?)?.toInt() ?? 0;
+    lastErrors = [for (final x in (snap['errors'] as List? ?? const [])) '$x'];
     // Seite noch nicht fertig aufgebaut (oder Browser gerade erst erstellt) → kurz warten, nochmal
     for (var i = 0; i < 3 && ((snap['els'] as List?) ?? const []).isEmpty && (snap['text'] ?? '').toString().length < 40; i++) {
       await Future<void>.delayed(const Duration(milliseconds: 1200));
@@ -1033,10 +1055,19 @@ class BrowserTool extends AgentTool {
         'radio' => 'Option${e['checked'] == true ? ' ●' : ''}',
         _ => 'Knopf',
       };
-      final extra = e['kind'] == 'select' ? ' (${(e['options'] as List?)?.take(6).join(' | ')})' : '';
+      var extra = e['kind'] == 'select' ? ' (${(e['options'] as List?)?.take(6).join(' | ')})' : '';
+      if ((e['kind'] == 'input' && e['search'] != 1) || e['kind'] == 'select') {
+        extra += e['err'] == 1
+            ? ' – FEHLER: Eingabe fehlt oder ist ungültig'
+            : e['filled'] == 1
+                ? ' – ausgefüllt'
+                : (e['req'] == 1 ? ' – LEER (Pflichtfeld)' : ' – leer');
+      }
       b.writeln('[${e['id']}] $kind „${e['label']}“$extra${e['dlg'] == 1 ? ' (im offenen Fenster)' : ''}'
           '${e['pos'] == 'up' ? ' (weiter oben)' : e['pos'] == 'down' ? ' (weiter unten)' : ''}');
     }
+    final errs = [for (final x in (snap['errors'] as List? ?? const [])) '$x'];
+    if (errs.isNotEmpty) b.writeln('FEHLERMELDUNGEN AUF DER SEITE: ${errs.join(' | ')}');
     if (snap['more'] == true) b.writeln('(weiter unten gibt es mehr – action scroll)');
     if (looksLikeLogin(snap)) {
       b.writeln('ANMELDUNG: Das ist eine Anmeldeseite (z. B. ID Austria, Passkey, Passwort). Der Nutzer meldet sich selbst an – '

@@ -2081,6 +2081,35 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
         check(out3.kind == 'fertig' && seen.last.contains('Registriere dich!'), 'Pilot: Antwort während der Übergabe kommt beim Modell an (${out3.kind})');
         check(parsePilotDecision('{"aktion":"tippen","ziel":"4","text":"PLZ/Ort aus Meine Daten"}')?.action == 'type', 'Pilot: Platzhalter-Text wird erst beim Ausführen umgedeutet');
       }
+      // Verbindlicher Knopf: ohne Zustimmung des Nutzers wird nicht geklickt
+      {
+        final d4 = _FakeBrowser();
+        var askedUser = '';
+        final out4 = await WebPilot(
+          browser: BrowserTool(() => d4),
+          ask: (sys, user) async => '{"aktion":"klick","ziel":"3"}',
+          handOver: (m) async => true,
+          confirmSubmit: (b, sum) async {
+            askedUser = b;
+            return false;
+          },
+        ).run(goal: 'kaufen', history: [], startUrl: 'https://shop.example/', ctx: ToolContext(requestNetwork: (_) async => true));
+        check(out4.kind == 'frage' && askedUser == 'Jetzt kaufen' && !d4.scripts.any((x) => x.contains('"click"')),
+            'Pilot: „Jetzt kaufen“ erst nach Bestätigung (${out4.kind}, $askedUser)');
+        check(WebPilot.binding.hasMatch('Termin buchen') && !WebPilot.binding.hasMatch('Weiter') && !WebPilot.binding.hasMatch('Termin vereinbaren'),
+            'Pilot: verbindliche Knöpfe erkannt');
+        // „fertig“ wird einmal gegengeprüft
+        var calls = 0;
+        final out5 = await WebPilot(
+          browser: BrowserTool(() => _FakeBrowser()),
+          ask: (sys, user) async {
+            calls++;
+            return '{"aktion":"fertig","text":"gebucht"}';
+          },
+          handOver: (m) async => true,
+        ).run(goal: 'x', history: [], ctx: ToolContext());
+        check(out5.kind == 'fertig' && calls == 2, 'Pilot: „fertig“ erst nach Gegenprüfung ($calls)');
+      }
       // Leerlauf: derselbe wirkungslose Schritt wird nicht endlos wiederholt
       final d2 = _FakeBrowser();
       final out2 = await WebPilot(

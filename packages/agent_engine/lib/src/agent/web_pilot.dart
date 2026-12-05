@@ -136,7 +136,9 @@ Regeln:
 - Kommst du nach zwei verschiedenen Versuchen nicht weiter, nimm frage und sag dem Nutzer ehrlich, woran es hängt.
 - Cookie-Hinweise: nur notwendige wählen.
 - Passwörter, Ausweis-, Konto- und Zahlungsdaten tippst du nie (uebergabe).
-- Etwas verbindlich absenden, buchen oder kaufen: vorher mit frage die Zusammenfassung zeigen und bestätigen lassen.
+- Verbindlich absenden, buchen oder kaufen: Klick den Knopf, wenn alles ausgefüllt ist – Junels holt davor selbst die Bestätigung des Nutzers ein. Danach die Seite prüfen: Erst wenn sie den Erfolg ausdrücklich bestätigt, ist es fertig. Zeigt sie Fehlermeldungen oder leere Pflichtfelder, behebe sie.
+- Bei Feldern steht dabei, ob sie ausgefüllt, leer oder fehlerhaft sind. Fehlt dir eine Angabe (z. B. Telefon) und meine_daten hat sie nicht eingetragen: frage den Nutzer danach.
+- Bietet die Seite mehrere Varianten an (z. B. verschiedene Leistungen) und das Ziel legt eine nahe, nimm diese; ist es unklar, frage.
 - Erfinde keine Angaben des Nutzers.''';
 
 /// Der Pilot: Schleife aus Beobachten → Modell entscheidet → Ausführen.
@@ -149,6 +151,7 @@ class WebPilot {
     this.onThinking,
     this.isStopped,
     this.userNotes,
+    this.confirmSubmit,
     this.maxSteps = 18,
     this.maxPageChars = 7000,
   });
@@ -166,6 +169,22 @@ class WebPilot {
 
   /// Nachrichten, die der Nutzer während der Arbeit geschrieben hat (werden abgeholt und in den Verlauf übernommen)
   final List<String> Function()? userNotes;
+
+  /// Vor einem verbindlichen Klick (buchen, bestellen, absenden …) den Nutzer fragen. true = er stimmt zu.
+  /// Diese Sperre liegt im Gerüst, nicht im Ermessen des Modells.
+  final Future<bool> Function(String button, String summary)? confirmSubmit;
+
+  /// Knöpfe, die etwas verbindlich auslösen
+  static final binding = RegExp(
+      r'\b(buchen|bestellen|kaufen|bezahlen|zahlen|zahlungspflichtig|kostenpflichtig|absenden|abschicken|senden|einreichen|reservieren|verbindlich|'
+      r'unterschreiben|abschlie(ß|ss)en|registrieren|konto (erstellen|anlegen)|anmeldung absenden|k(ü|u)ndigen|l(ö|o)schen|book|order|pay|submit|purchase|confirm)\b',
+      caseSensitive: false);
+
+  bool _isBinding(String id) {
+    final e = browser.lastElements.where((x) => '${x['id']}' == id).firstOrNull;
+    if (e == null || e['kind'] != 'button') return false;
+    return binding.hasMatch('${e['label']}');
+  }
 
   List<String> _notes(List<String> history) {
     final n = userNotes?.call() ?? const <String>[];
@@ -222,6 +241,8 @@ class WebPilot {
     final repeats = <String, int>{};
     var lastKey = '';
     var blanks = 0;
+    var doneRejects = 0;
+    var verified = false;
     var lastUrl = _pageUrl(page);
     var hint = '';
     var n = 0;
@@ -251,6 +272,30 @@ class WebPilot {
           onStep?.call(PilotStep(n, d.thought, 'Frage an dich', d.text));
           return PilotOutcome('frage', d.text, n);
         case 'done':
+          // Nicht aufs Wort glauben: Die Seite muss es hergeben
+          page = await _do({'action': 'read'}, ctx);
+          final open = browser.openIssues;
+          if (open.isNotEmpty && doneRejects < 2) {
+            doneRejects++;
+            history.add('$n. „fertig“ gemeldet → ABGELEHNT: die Seite zeigt noch ${_cut(open.join('; '), 220)}');
+            onStep?.call(PilotStep(n, d.thought, 'Prüfe das Ergebnis', 'noch nicht fertig: ${_cut(open.join('; '), 160)}', isError: true));
+            hint = 'ACHTUNG: Du bist NICHT fertig. Die Seite zeigt noch: ${open.join('; ')}. Behebe das (fehlende Angabe mit meine_daten, '
+                'sonst frage den Nutzer danach) und sende erst dann ab.';
+            continue;
+          }
+          if (open.isNotEmpty) {
+            history.add('$n. Junels ist unsicher, ob es geklappt hat.');
+            return PilotOutcome('frage',
+                'Ich bin nicht sicher, ob es geklappt hat – die Seite zeigt noch: ${open.join('; ')}. Kannst du mir die fehlende Angabe nennen oder kurz selbst nachsehen?', n);
+          }
+          if (!verified) {
+            verified = true;
+            history.add('$n. „fertig“ gemeldet → Prüfung, ob die Seite das bestätigt');
+            hint = 'PRÜFUNG: Du hast „fertig“ gemeldet. Zeigt die AKTUELLE SEITE ausdrücklich, dass das Ziel erreicht ist (z. B. Bestätigung, '
+                'Buchungsnummer, „Vielen Dank“)? Wenn ja: antworte noch einmal mit fertig und nenne, was die Seite bestätigt. '
+                'Ist noch ein Formular, ein Absende-Knopf oder ein weiterer Schritt offen: mach den nächsten Schritt. Behaupte nichts, was nicht auf der Seite steht.';
+            continue;
+          }
           history.add('$n. Fertig gemeldet: ${_cut(d.text, 200)}');
           onStep?.call(PilotStep(n, d.thought, 'Fertig', d.text));
           return PilotOutcome('fertig', d.text, n);
@@ -270,6 +315,10 @@ class WebPilot {
           RegExp(r'mein(e|en|em)?[ _]?(ort|daten|standort|adresse)|plz ?/ ?ort|^\W*(plz|ort|standort)\W*$|(ort|adresse|standort|daten) des nutzers').hasMatch(ph)) {
         d = PilotDecision(
             action: ph.contains('daten') && !RegExp(r'plz|\bort\b|standort').hasMatch(ph) ? 'autofill' : 'locate', target: d.target, thought: d.thought);
+      }
+      // Auswahl-Karten/Optionen werden angeklickt, nicht „angekreuzt“
+      if (d.action == 'check' && browser.lastElements.any((x) => '${x['id']}' == d!.target && x['kind'] == 'radio')) {
+        d = PilotDecision(action: 'click', target: d.target, thought: d.thought);
       }
       final dd = d;
       final (line, args) = switch (dd.action) {
@@ -303,6 +352,41 @@ class WebPilot {
           return PilotOutcome('frage', 'Ich finde auf dieser Seite gerade kein passendes Element für den nächsten Schritt. Sag mir bitte, worauf ich klicken soll – oder hilf kurz im Browser nach und schreib dann „weiter“.', n);
         }
         continue;
+      }
+      if ((dd.action == 'click' || dd.action == 'type' || dd.action == 'select' || dd.action == 'check') &&
+          browser.lastElements.isNotEmpty &&
+          !browser.lastElements.any((x) => '${x['id']}' == dd.target)) {
+        final max = browser.lastElements.length;
+        history.add('$n. ${dd.action} auf [${dd.target}] → FEHLGESCHLAGEN: diese Nummer gibt es nicht');
+        hint = 'ACHTUNG: [${dd.target}] gibt es nicht. Gültig sind nur die Nummern in der Liste unten (1 bis $max). '
+            'Steht das Gesuchte nur im Text und nicht als Element da, ist es (noch) nicht anklickbar – wähle zuerst, was die Seite anbietet, oder frage.';
+        if (++blanks >= 3) {
+          history.add('Junels kam nicht weiter und hat den Nutzer gefragt.');
+          return PilotOutcome('frage', 'Ich finde das passende Element für den nächsten Schritt nicht. Sag mir bitte, was ich auswählen soll – oder hilf kurz im Browser nach und schreib dann „weiter“.', n);
+        }
+        continue;
+      }
+      // Verbindliches Absenden: der Nutzer entscheidet
+      if (dd.action == 'click' && confirmSubmit != null && _isBinding(dd.target)) {
+        final label = _label(dd.target);
+        final open = browser.openIssues;
+        if (open.isNotEmpty) {
+          history.add('$n. $line → NICHT ausgeführt: vorher beheben – ${_cut(open.join('; '), 200)}');
+          hint = 'ACHTUNG: Vor „$label“ muss noch erledigt werden: ${open.join('; ')}. Fehlende Angaben mit meine_daten eintragen; '
+              'was dort nicht steht, mit frage vom Nutzer holen.';
+          if (++blanks >= 3) {
+            return PilotOutcome('frage', 'Vor dem Absenden fehlt noch etwas: ${open.join('; ')}. Kannst du mir das nennen?', n);
+          }
+          continue;
+        }
+        onStep?.call(PilotStep(n, dd.thought, 'Frage dich vor „$label“', 'warte auf deine Bestätigung'));
+        final yes = await confirmSubmit!(label, _cut(history.where((h) => !h.startsWith('Nutzer')).join('\n'), 900));
+        if (!yes) {
+          history.add('$n. $line → vom Nutzer NICHT freigegeben');
+          return PilotOutcome('frage', 'Okay, ich habe „$label“ nicht geklickt. Was soll ich ändern – oder möchtest du es selbst abschließen?', n);
+        }
+        history.add('$n. Nutzer hat „$label“ freigegeben');
+        verified = false;
       }
       final y0 = browser.lastScrollY;
       final res = await _do(args, ctx);
