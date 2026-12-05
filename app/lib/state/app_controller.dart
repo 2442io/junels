@@ -776,6 +776,30 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     return true;
   }
 
+  /// Adresse ist ein MCP-Server (eingerichtet oder dem Pfad nach)? Dann Hinweis statt Browser.
+  String? mcpEndpointHint(String url) {
+    final u = Uri.tryParse(url.trim().contains('://') ? url.trim() : 'https://${url.trim()}');
+    if (u == null || u.host.isEmpty) return null;
+    String norm(Uri x) => '${x.host.toLowerCase()}${x.path.replaceFirst(RegExp(r'/+$'), '')}';
+    final known = mcpServers.where((m) {
+      final mu = Uri.tryParse(m.url.trim());
+      return mu != null && norm(mu) == norm(u);
+    }).firstOrNull;
+    if (known != null) {
+      final names = [for (final t in known.tools) if (t.enabled) t.name].take(8).join(', ');
+      return known.enabled && names.isNotEmpty
+          ? 'Das ist kein Web-Auftritt, sondern dein MCP-Server „${known.name}“. Öffne ihn nicht im Browser – nutze seine Werkzeuge: $names.'
+          : 'Das ist dein MCP-Server „${known.name}“, er ist aber ausgeschaltet oder noch ohne Werkzeuge. Sag dem Nutzer: '
+              'unter Einstellungen → MCP-Store & Server einschalten und „Werkzeuge laden“.';
+    }
+    if (RegExp(r'/(mcp|sse)$').hasMatch(u.path.replaceFirst(RegExp(r'/+$'), ''))) {
+      return 'Diese Adresse ist eine MCP-Schnittstelle, keine Webseite (im Browser käme nur ein Fehler wie 405). Sag dem Nutzer: '
+          'unter Einstellungen → MCP-Store & Server als Server hinzufügen (Adresse und ggf. Kopfzeile „Authorization: Bearer …“), '
+          'dann kann Junels die Werkzeuge dieses Servers nutzen.';
+    }
+    return null;
+  }
+
   /// Tools aller aktiven MCP-Server (aus dem Zwischenspeicher, offline verfügbar).
   List<AgentTool> get mcpTools => [
         for (final srv in mcpServers)
@@ -3300,6 +3324,11 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         final q = '${args['query'] ?? ''}'.trim();
         if (q.isNotEmpty && !q.contains('site:')) args['query'] = '$q site:${sites.first}';
       }
+      // Eine MCP-Schnittstelle ist keine Webseite: nicht im Browser öffnen (gäbe nur „405“), sondern auf die MCP-Werkzeuge verweisen
+      if (tool == 'browser' && '${args['action'] ?? ''}' == 'open') {
+        final hint = mcpEndpointHint('${args['target'] ?? ''}');
+        if (hint != null) return hint;
+      }
       return gs == null ? null : _guardTool(gs, tool, args);
     }
     return AgentRunner(
@@ -3343,6 +3372,16 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     var out = picked;
     if (comp != null && !picked.contains(comp) && mentionsComputerApp(input)) out = [...out, comp];
     // App-Wunsch, der eigentlich eine Web-Aufgabe ist („Termin bei Fressnapf“, „in Chrome bestellen“): eigener Browser dazu
+    final low = input.toLowerCase();
+    for (final m in mcpServers) {
+      if (!m.enabled) continue;
+      final mu = Uri.tryParse(m.url.trim());
+      final named = m.name.trim().length >= 3 && low.contains(m.name.trim().toLowerCase());
+      if (named || (mu != null && mu.host.isNotEmpty && low.contains('${mu.host}${mu.path}'.toLowerCase()))) {
+        final mine = [for (final t in all) if (t is McpTool && t.server.id == m.id && !out.contains(t)) t];
+        if (mine.isNotEmpty) out = [...out, ...mine];
+      }
+    }
     final br = all.where((t) => t.name == 'browser').firstOrNull;
     if (br != null && !out.contains(br) && out.any((t) => t.name == 'control_app' || t.name == 'computer') &&
         RegExp(r'chrome|safari|firefox|browser|webseite|website|termin (bei|beim|im)|vereinbar|buchen|bestell|reservier|anmeld|formular',

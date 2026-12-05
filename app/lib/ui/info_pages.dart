@@ -14,6 +14,10 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.105.1', [
+    'Steht in einem Auftrag die Adresse eines MCP-Servers (z. B. in der Aufpass-Liste), öffnet Junels sie nicht mehr im Browser (das ergab nur „HTTP 405“), sondern nutzt die Werkzeuge dieses Servers – oder sagt dir, dass du ihn unter Einstellungen → MCP-Store & Server hinzufügen musst',
+    'Nennst du einen eingerichteten MCP-Server beim Namen oder mit seiner Adresse, stehen seine Werkzeuge für diese Anfrage sicher bereit',
+  ]),
   ('1.105.0', [
     'Wetter als animierte Karte: Die schnelle Wetterantwort zeigt jetzt zusätzlich zum Text eine bewegte Grafik – Sonne, ziehende Wolken, fallender Regen oder Schnee, Blitz bei Gewitter –, die Temperatur zählt hoch, dazu Tagesspanne, Regenrisiko als Ring und die nächsten Tage',
     'Ist „Bewegung reduzieren“ im System eingeschaltet, bleibt die Karte ruhig',
