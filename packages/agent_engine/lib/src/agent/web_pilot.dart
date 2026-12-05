@@ -26,6 +26,7 @@ const _pilotActions = {
   'locate': 'locate', 'mein_ort': 'locate', 'meinort': 'locate', 'standort': 'locate', 'ort': 'locate',
   'scroll': 'scroll', 'scrollen': 'scroll',
   'back': 'back', 'zurueck': 'back', 'zurück': 'back',
+  'reload': 'reload', 'neu_laden': 'reload', 'neuladen': 'reload', 'neu': 'reload', 'aktualisieren': 'reload',
   'open': 'open', 'oeffnen': 'open', 'öffnen': 'open',
   'ask': 'ask', 'frage': 'ask', 'fragen': 'ask',
   'handover': 'handover', 'uebergabe': 'handover', 'übergabe': 'handover', 'uebergeben': 'handover',
@@ -70,7 +71,7 @@ PilotDecision? parsePilotDecision(String raw) {
 
 /// Grammatik (GBNF) für lokale Modelle: erzwingt genau das JSON-Objekt mit einer erlaubten Aktion.
 String pilotGrammar() {
-  const acts = ['klick', 'tippen', 'waehlen', 'haken', 'meine_daten', 'mein_ort', 'scrollen', 'zurueck', 'oeffnen', 'frage', 'uebergabe', 'fertig'];
+  const acts = ['klick', 'tippen', 'waehlen', 'haken', 'meine_daten', 'mein_ort', 'scrollen', 'zurueck', 'neu_laden', 'oeffnen', 'frage', 'uebergabe', 'fertig'];
   final b = StringBuffer()
     ..writeln(r'root ::= "{" ws "\"gedanke\":" ws str "," ws "\"aktion\":" ws act "," ws "\"ziel\":" ws str "," ws "\"text\":" ws str ws "}"')
     ..writeln('act ::= ${acts.map((a) => '"\\"$a\\""').join(' | ')}')
@@ -114,7 +115,8 @@ Aktionen:
 - mein_ort (ziel = Nummer des Suchfelds): trägt PLZ/Ort des Nutzers in dieses Orts-, Filial- oder Adress-Suchfeld ein und sucht. Tippe nie selbst einen Ort, den du nicht kennst.
 - scrollen (text = runter oder rauf): wenn das Gesuchte nicht zu sehen ist
 - zurueck: eine Seite zurück
-- oeffnen (text = Adresse): andere Seite öffnen
+- neu_laden: die aktuelle Seite neu laden (wenn sie leer oder hängen geblieben ist)
+- oeffnen (text = vollständige Adresse wie https://…): andere Seite öffnen
 - frage (text): NUR wenn eine Entscheidung fehlt, die allein der Nutzer treffen kann (z. B. welcher Termin, welche Leistung, welches Tier) und weder Ziel noch Verlauf sie beantworten. Nenne die Möglichkeiten, die die Seite bietet.
 - uebergabe (text): der Nutzer muss selbst etwas eintippen oder bestätigen – Passwort (auch beim Anmelden), Captcha, Code, bezahlen, unterschreiben. Sag ihm genau, was. Danach machst du weiter.
 - fertig (text): Ziel erreicht oder es geht hier nicht weiter – kurze Zusammenfassung für den Nutzer.
@@ -124,6 +126,7 @@ Regeln:
 - Such den Weg, der den Vorgang wirklich startet (z. B. Standort wählen → Termin/Buchung/Antrag). Preislisten, Leistungsbeschreibungen, Reiter und FAQ sind nur Information.
 - Ein Schritt, der schon „ok“ war, aber nicht weitergeführt hat, wird nicht wiederholt.
 - Mehrstufige Buchungen (Schritt 1, 2, 3 …) der Reihe nach: erst den aktuellen Schritt abschließen (z. B. Standort wählen), nicht zu späteren Schritten springen.
+- Gibt es genau das Gewünschte nicht (z. B. keine Filiale in der genannten Straße, kein Termin zur gewünschten Zeit): frage und nenne die nächstbesten Möglichkeiten, statt selbst etwas anderes zu nehmen.
 - Nennt das Ziel einen Ort, eine Filiale, ein Datum oder eine Uhrzeit, nimm genau diese (tippen) – mein_ort nur, wenn das Ziel keinen Ort nennt.
 - Verlangt die Seite Anmeldung oder Kundenkonto und du weißt nicht, ob der Nutzer eines hat: frage („Hast du schon ein Konto – anmelden oder neu anlegen?“).
 - Sagt der Nutzer „registrieren“ / „Konto anlegen“: klick selbst auf Konto anlegen/Registrieren, fülle das Formular mit meine_daten aus, wähle nötige Felder; das Passwort wählt der Nutzer (uebergabe), das Absenden bestätigt er. Sagt er „anmelden“: Anmeldeseite öffnen, dann uebergabe für E-Mail/Passwort.
@@ -183,6 +186,9 @@ class WebPilot {
   static String _pageTitle(String page) => _pageLine.firstMatch(page)?.group(1) ?? '';
 
   String _user(String goal, List<String> history, String page, String hint) {
+    if (!RegExp(r'^\[\d+\] ', multiLine: true).hasMatch(page) && !page.startsWith('FEHLER')) {
+      hint = '${hint.isEmpty ? '' : '$hint\n'}ACHTUNG: Die Seite zeigt gerade keine bedienbaren Elemente (leer oder noch am Laden). Nimm neu_laden oder zurueck.';
+    }
     final h = history.length > 16 ? history.sublist(history.length - 16) : history;
     return 'ZIEL: $goal\n\n'
         'BISHER:\n${h.isEmpty ? '(noch nichts)' : h.join('\n')}\n\n'
@@ -278,8 +284,17 @@ class WebPilot {
             {'action': 'scroll', 'target': RegExp(r'rauf|hoch|up|oben').hasMatch('${dd.text} ${dd.target}'.toLowerCase()) ? 'up' : 'down'}
           ),
         'back' => ('Gehe eine Seite zurück', {'action': 'back'}),
+        'reload' => ('Lade die Seite neu', {'action': 'reload'}),
         _ => ('Öffne ${_cut(dd.text.isEmpty ? dd.target : dd.text, 60)}', {'action': 'open', 'target': dd.text.isEmpty ? dd.target : dd.text}),
       };
+      if (dd.action == 'open' && !RegExp(r'^(https?://)?[\w-]+(\.[\w-]+)+(/\S*)?$').hasMatch((dd.text.isEmpty ? dd.target : dd.text).trim())) {
+        history.add('$n. oeffnen „${_cut(dd.text, 40)}“ → FEHLGESCHLAGEN: das ist keine Adresse');
+        hint = 'ACHTUNG: oeffnen braucht eine echte Adresse (https://…). Zum Neuladen nimm neu_laden, sonst klick ein Element.';
+        if (++blanks >= 3) {
+          return PilotOutcome('frage', 'Ich komme auf dieser Seite gerade nicht weiter. Sag mir bitte, wie es weitergehen soll – oder hilf kurz im Browser nach und schreib dann „weiter“.', n);
+        }
+        continue;
+      }
       if ((dd.action == 'click' || dd.action == 'type' || dd.action == 'select' || dd.action == 'check') && dd.target.isEmpty) {
         history.add('$n. ${dd.action} ohne gültige Nummer → FEHLGESCHLAGEN');
         hint = 'ACHTUNG: Für diese Aktion brauchst du als ziel die Nummer eines Elements aus der Liste, z. B. "12".';

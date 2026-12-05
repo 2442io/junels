@@ -38,7 +38,7 @@ abstract class BrowserDriver {
 /// Liest die Seite: nummerierte Elemente, Text und Produkt-/Ergebnis-Karten.
 const browserSnapshotJs = r'''
 (function(){
-  var vis=function(e){var r=e.getBoundingClientRect();if(r.width<2||r.height<2)return false;if(e.ownerDocument===document&&(r.right<=1||r.left>=innerWidth-1))return false;if(e.closest&&e.closest('[aria-hidden="true"],[inert]'))return false;var s=getComputedStyle(e);return s.visibility!=='hidden'&&s.display!=='none'&&s.opacity!=='0';};
+  var vis=function(e){var r=e.getBoundingClientRect();if(r.width<2||r.height<2)return false;if(e.disabled||e.getAttribute('aria-disabled')==='true')return false;try{if(getComputedStyle(e).pointerEvents==='none')return false;}catch(x){}if(e.ownerDocument===document&&(r.right<=1||r.left>=innerWidth-1))return false;if(e.closest&&e.closest('[aria-hidden="true"],[inert]'))return false;var s=getComputedStyle(e);return s.visibility!=='hidden'&&s.display!=='none'&&s.opacity!=='0';};
   var txt=function(s){return (s||'').replace(/\s+/g,' ').trim();};
   var it=function(e){return e?(e.innerText||e.textContent||''):'';};
   // Hauptseite und eingebettete Seiten derselben Herkunft (Buchungs-Widgets stecken oft in iframes)
@@ -617,6 +617,10 @@ class BrowserTool extends AgentTool {
       case 'back':
         d.showActivity('geht zurück');
         await d.back();
+      case 'reload' || 'neu_laden':
+        if (_lastUrl.isEmpty) throw ToolException('Es ist noch keine Seite offen.');
+        d.showActivity('lädt die Seite neu');
+        await d.open(Uri.parse(_lastUrl));
       case 'read' || 'snapshot':
         break;
       default:
@@ -625,6 +629,15 @@ class BrowserTool extends AgentTool {
     if (action != 'read' && action != 'snapshot' && action != 'scroll') await d.settle();
     final before = _sig;
     var out = await _snapshot(d);
+    if (action == 'click' || action == 'select' || action == 'check' || action == 'back') {
+      // Inhalte kommen oft erst kurz nach dem Klick (Trefferlisten, nächster Schritt): warten, bis die Seite zur Ruhe kommt
+      for (var i = 0; i < 4; i++) {
+        final s0 = _sig;
+        await Future<void>.delayed(Duration(milliseconds: i == 0 ? 700 : 600));
+        out = await _snapshot(d);
+        if (_sig == s0) break;
+      }
+    }
     if ((action == 'click' || action == 'next' || action == 'weiter') && _sig == before && before.isNotEmpty) {
       out = 'HINWEIS: Nach dem Klick hat sich auf der Seite nichts sichtbar verändert. Nicht denselben Knopf noch einmal – '
           'nimm ein anderes Element (z. B. die Kachel/den Text daneben oder ein „Fenster“-Element) oder scroll; '

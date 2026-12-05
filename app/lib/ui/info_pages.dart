@@ -14,6 +14,12 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.104.5', [
+    'Begleiten: Nach einem Klick wartet Junels, bis die Seite fertig nachgeladen hat (z. B. die Studio-Liste bei dm) – bisher sah das Modell die Treffer nicht und ging ohne Studio weiter, am Ende blieb die Seite weiß',
+    'Gesperrte Schritte eines Assistenten (ausgegraute „2 Behandlung“, „3 Termin“) werden nicht mehr angeboten',
+    'Neue Aktion „Seite neu laden“; eine leere Seite erkennt Junels und lädt neu oder geht zurück, statt eine erfundene Adresse zu öffnen',
+    'Gibt es die gewünschte Filiale oder Uhrzeit nicht, fragt Junels und nennt die nächstbesten Möglichkeiten',
+  ]),
   ('1.104.4', [
     'Begleiten: Suchfelder mit Vorschlagsliste (z. B. dm-Studiosuche) funktionieren – Junels tippt wie auf der Tastatur, sieht die Vorschläge und wählt einen aus',
     'Suchfelder werden nicht mehr fälschlich als Passwortfeld behandelt (PLZ-Suche bei dm)',
