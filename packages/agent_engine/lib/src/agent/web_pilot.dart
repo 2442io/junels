@@ -127,6 +127,7 @@ Regeln:
 - Ein Schritt, der schon „ok“ war, aber nicht weitergeführt hat, wird nicht wiederholt.
 - Mehrstufige Buchungen (Schritt 1, 2, 3 …) der Reihe nach: erst den aktuellen Schritt abschließen (z. B. Standort wählen), nicht zu späteren Schritten springen.
 - Gibt es genau das Gewünschte nicht (z. B. keine Filiale in der genannten Straße, kein Termin zur gewünschten Zeit): frage und nenne die nächstbesten Möglichkeiten, statt selbst etwas anderes zu nehmen.
+- Nennt das Ziel Tag oder Uhrzeit, wähle nur einen Termin, der genau dazu passt (richtiger Wochentag UND Zeitfenster). Gibt es keinen, frage und nenne die nächsten freien Termine – nimm nicht still einen anderen.
 - Nennt das Ziel einen Ort, eine Filiale, ein Datum oder eine Uhrzeit, nimm genau diese (tippen) – mein_ort nur, wenn das Ziel keinen Ort nennt.
 - Verlangt die Seite Anmeldung oder Kundenkonto und du weißt nicht, ob der Nutzer eines hat: frage („Hast du schon ein Konto – anmelden oder neu anlegen?“).
 - Sagt der Nutzer „registrieren“ / „Konto anlegen“: klick selbst auf Konto anlegen/Registrieren, fülle das Formular mit meine_daten aus, wähle nötige Felder; das Passwort wählt der Nutzer (uebergabe), das Absenden bestätigt er. Sagt er „anmelden“: Anmeldeseite öffnen, dann uebergabe für E-Mail/Passwort.
@@ -179,6 +180,31 @@ class WebPilot {
       r'\b(buchen|bestellen|kaufen|bezahlen|zahlen|zahlungspflichtig|kostenpflichtig|absenden|abschicken|senden|einreichen|reservieren|verbindlich|'
       r'unterschreiben|abschlie(ß|ss)en|registrieren|konto (erstellen|anlegen)|anmeldung absenden|k(ü|u)ndigen|l(ö|o)schen|book|order|pay|submit|purchase|confirm)\b',
       caseSensitive: false);
+
+  /// Persönliche Angaben, die Junels nie selbst festlegt (Anrede, Geburtsdatum, Staatsbürgerschaft …)
+  static final personal = RegExp(
+      r'anrede|salutation|gender|geschlecht|geburt|birth|nationalit|staatsb(ü|u)rger|familienstand|versicherungsnummer|ausweis',
+      caseSensitive: false);
+
+  /// Details der Seite, die der Nutzer vor dem Absenden sehen muss: Zeilen mit Datum, Uhrzeit, Wochentag oder Preis.
+  static List<String> keyFacts(String page) {
+    final fact = RegExp(
+        r'\b\d{1,2}\.\d{1,2}\.(\d{2,4})?|\b\d{1,2}:\d{2}\b|\bUhr\b|€|EUR|\b(Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b',
+        caseSensitive: false);
+    final out = <String>[];
+    for (final raw in page.split(RegExp(r'\n| \| |(?<=[.!?]) '))) {
+      var t = raw.trim().replaceFirst(RegExp(r'^\[\d+\]\s*'), '');
+      if (t.length < 4 || !fact.hasMatch(t)) continue;
+      if (t.length > 140) {
+        final m = fact.firstMatch(t)!;
+        final a = (m.start - 60).clamp(0, t.length), b = (m.end + 70).clamp(0, t.length);
+        t = '${a > 0 ? '…' : ''}${t.substring(a, b)}${b < t.length ? '…' : ''}';
+      }
+      if (!out.contains(t)) out.add(t);
+      if (out.length >= 8) break;
+    }
+    return out;
+  }
 
   bool _isBinding(String id) {
     final e = browser.lastElements.where((x) => '${x['id']}' == id).firstOrNull;
@@ -242,6 +268,7 @@ class WebPilot {
     var lastKey = '';
     var blanks = 0;
     var doneRejects = 0;
+    var personalAsks = 0;
     var verified = false;
     var lastUrl = _pageUrl(page);
     var hint = '';
@@ -293,7 +320,8 @@ class WebPilot {
             history.add('$n. „fertig“ gemeldet → Prüfung, ob die Seite das bestätigt');
             hint = 'PRÜFUNG: Du hast „fertig“ gemeldet. Zeigt die AKTUELLE SEITE ausdrücklich, dass das Ziel erreicht ist (z. B. Bestätigung, '
                 'Buchungsnummer, „Vielen Dank“)? Wenn ja: antworte noch einmal mit fertig und nenne, was die Seite bestätigt. '
-                'Ist noch ein Formular, ein Absende-Knopf oder ein weiterer Schritt offen: mach den nächsten Schritt. Behaupte nichts, was nicht auf der Seite steht.';
+                'Ist noch ein Formular, ein Absende-Knopf oder ein weiterer Schritt offen: mach den nächsten Schritt. Behaupte nichts, was nicht auf der Seite steht. '
+                'Vergleiche das Ergebnis mit dem ZIEL (Tag, Datum, Uhrzeit, Ort, Leistung): Weicht etwas ab, schreib die Abweichung ausdrücklich an den Anfang deines Textes.';
             continue;
           }
           history.add('$n. Fertig gemeldet: ${_cut(d.text, 200)}');
@@ -366,6 +394,27 @@ class WebPilot {
         }
         continue;
       }
+      // Persönliche Angaben werden nicht geraten: nur, was der Nutzer genannt hat
+      if (dd.action == 'select' || dd.action == 'type' || dd.action == 'check' || dd.action == 'click') {
+        final e = browser.lastElements.where((x) => '${x['id']}' == dd.target).firstOrNull;
+        final what = '${e?['label'] ?? ''} ${e?['name'] ?? ''}';
+        final isChoice = dd.action != 'click' || e?['kind'] == 'radio';
+        final said = '$goal\n${history.where((h) => h.startsWith('Nutzer')).join('\n')}'.toLowerCase();
+        final value = (dd.text.isEmpty ? '${e?['label'] ?? ''}' : dd.text).toLowerCase().trim();
+        if (e != null && isChoice && personal.hasMatch(what) && (value.isEmpty || !said.contains(value))) {
+          final opts = [for (final o in (e['options'] as List? ?? const [])) '$o'].where((o) => o.trim().isNotEmpty).take(6).join(', ');
+          final name = _cut('${e['label']}'.trim().isEmpty ? '${e['name']}' : '${e['label']}', 40);
+          personalAsks++;
+          if (personalAsks == 1) {
+            history.add('$n. $line → NICHT ausgeführt: „$name“ ist eine persönliche Angabe, die du nicht raten darfst');
+            hint = 'ACHTUNG: „$name“ ist eine persönliche Angabe des Nutzers. Nimm meine_daten; trägt das nichts ein, frage den Nutzer danach.';
+            continue;
+          }
+          history.add('$n. Junels fragte den Nutzer nach „$name“.');
+          onStep?.call(PilotStep(n, dd.thought, 'Frage an dich', 'persönliche Angabe „$name“'));
+          return PilotOutcome('frage', 'Das Formular verlangt „$name“. Was soll ich dort eintragen?${opts.isEmpty ? '' : ' Zur Auswahl: $opts.'}', n);
+        }
+      }
       // Verbindliches Absenden: der Nutzer entscheidet
       if (dd.action == 'click' && confirmSubmit != null && _isBinding(dd.target)) {
         final label = _label(dd.target);
@@ -380,7 +429,11 @@ class WebPilot {
           continue;
         }
         onStep?.call(PilotStep(n, dd.thought, 'Frage dich vor „$label“', 'warte auf deine Bestätigung'));
-        final yes = await confirmSubmit!(label, _cut(history.where((h) => !h.startsWith('Nutzer')).join('\n'), 900));
+        final facts = keyFacts(page);
+        final yes = await confirmSubmit!(
+            label,
+            'Dein Auftrag: ${_cut(goal, 220)}\n\n'
+            '${facts.isEmpty ? 'Bitte prüfe die Angaben im Browser.' : 'Auf der Seite steht jetzt:\n${facts.map((f) => '• $f').join('\n')}'}');
         if (!yes) {
           history.add('$n. $line → vom Nutzer NICHT freigegeben');
           return PilotOutcome('frage', 'Okay, ich habe „$label“ nicht geklickt. Was soll ich ändern – oder möchtest du es selbst abschließen?', n);
@@ -388,6 +441,7 @@ class WebPilot {
         history.add('$n. Nutzer hat „$label“ freigegeben');
         verified = false;
       }
+      final elLabel = dd.target.isEmpty ? '' : _label(dd.target);
       final y0 = browser.lastScrollY;
       final res = await _do(args, ctx);
       final stuckScroll = dd.action == 'scroll' && browser.lastScrollY == y0;
@@ -414,7 +468,7 @@ class WebPilot {
       history.add('$n. $line → $short');
       onStep?.call(PilotStep(n, dd.thought, line, short, args: {for (final e in args.entries) e.key: e.value}, isError: failed));
       // Leerlauf erkennen: derselbe Schritt ohne Wirkung – oder überhaupt derselbe Schritt direkt hintereinander
-      final key = dd.action == 'scroll' ? 'scroll' : '${dd.action}|${dd.target}|${dd.text}';
+      final key = dd.action == 'scroll' ? 'scroll' : '${dd.action}|${dd.target.isEmpty ? '' : elLabel}|${dd.text}';
       final same = key == lastKey;
       lastKey = key;
       if (failed || noChange || same || dd.action == 'scroll') {

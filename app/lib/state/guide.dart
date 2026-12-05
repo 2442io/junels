@@ -62,6 +62,9 @@ class Guide {
 
   /// Verlauf des Web-Piloten (was Junels getan hat, was der Nutzer gesagt hat) – das Gedächtnis über mehrere Nachrichten
   final List<String> history;
+
+  /// Protokoll für den Bericht: jeder Schritt mit Begründung und Ergebnis ({n, was, warum, ergebnis, art})
+  final List<Map<String, String>> log = [];
   String state; // aktiv | fertig
   String note; // z. B. Ergebnis der Beobachtung
   bool asked; // Modell-Frage (Cloud) schon gestellt
@@ -78,6 +81,7 @@ class Guide {
         if (note.isNotEmpty) 'note': note,
         if (asked) 'asked': true,
         if (history.isNotEmpty) 'hist': history.length > 60 ? history.sublist(history.length - 60) : history,
+        if (log.isNotEmpty) 'log': log.length > 120 ? log.sublist(log.length - 120) : log,
       };
 
   factory Guide.fromJson(Map<String, dynamic> j) => Guide(
@@ -88,7 +92,7 @@ class Guide {
         note: '${j['note'] ?? ''}',
         asked: j['asked'] == true,
         history: [for (final h in (j['hist'] as List? ?? const [])) '$h'],
-      );
+      )..log.addAll([for (final x in (j['log'] as List? ?? const [])) if (x is Map) x.map((k, v) => MapEntry('$k', '$v'))]);
 
   static Guide? of(Conversation? c) => c?.guide == null ? null : Guide.fromJson(c!.guide!);
 

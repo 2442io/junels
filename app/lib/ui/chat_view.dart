@@ -1065,7 +1065,7 @@ class _AssistantMessage extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (entry.steps.isNotEmpty) _ThoughtLog(steps: entry.steps, live: false),
+          if (entry.steps.isNotEmpty && entry.report == null) _ThoughtLog(steps: entry.steps, live: false),
           // Web-Job: Fortschritt live (läuft unabhängig vom Chat weiter)
           if ((entry.originId ?? '').startsWith('job:'))
             Padding(
@@ -1085,6 +1085,7 @@ class _AssistantMessage extends StatelessWidget {
               padding: const EdgeInsets.only(top: 6),
               child: MarkdownLite(cleaned, selectable: false, networkImages: AppScope.of(context).current?.internetAllowed ?? false),
             ),
+          if (entry.report != null && entry.report!.isNotEmpty) _RunReport(rows: entry.report!),
           for (var i = 0; i < entry.actions.length; i++) ActionCard(entry: entry, index: i),
           if (entry.cards.isNotEmpty && !(shaped && (entry.view == OutputView.cards || entry.view == OutputView.table)))
             ResultCarousel(
@@ -1312,6 +1313,68 @@ class _SpeakButton extends StatelessWidget {
           },
         );
       },
+    );
+  }
+}
+
+/// Bericht eines Begleiten-Laufs: Kurzfassung in der Kopfzeile, aufgeklappt jeder Schritt mit Begründung und Ergebnis.
+class _RunReport extends StatelessWidget {
+  const _RunReport({required this.rows});
+  final List<Map<String, String>> rows;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final t = Theme.of(context).textTheme;
+    final steps = rows.where((r) => r['art'] != 'du').length;
+    final choices = rows.where((r) => r['art'] == 'wahl').length;
+    final yours = rows.where((r) => r['art'] == 'du').length;
+    final errors = rows.where((r) => r['art'] == 'fehler').length;
+    (IconData, Color) look(String? art) => switch (art) {
+          'du' => (Icons.person_outline, c.amber),
+          'wahl' => (Icons.touch_app_outlined, c.mint),
+          'fehler' => (Icons.error_outline, c.red),
+          _ => (Icons.arrow_forward, c.muted),
+        };
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Card(
+        color: c.panel,
+        clipBehavior: Clip.antiAlias,
+        child: Theme(
+          data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+          child: ExpansionTile(
+            initiallyExpanded: false,
+            dense: true,
+            tilePadding: const EdgeInsets.symmetric(horizontal: 12),
+            childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+            leading: Icon(Icons.fact_check_outlined, color: Theme.of(context).colorScheme.primary, size: 20),
+            title: Text('Bericht: was Junels getan und entschieden hat', style: t.bodyMedium),
+            subtitle: Text(
+                '$steps Schritte · $choices selbst gewählt · $yours mit dir abgestimmt${errors > 0 ? ' · $errors ohne Erfolg' : ''}',
+                style: t.bodySmall?.copyWith(color: c.muted)),
+            children: [
+              for (final r in rows)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Icon(look(r['art']).$1, size: 18, color: look(r['art']).$2),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('${(r['n'] ?? '').isEmpty ? '' : '${r['n']}. '}${r['was'] ?? ''}', style: t.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
+                        if ((r['warum'] ?? '').isNotEmpty)
+                          Text(r['art'] == 'du' ? r['warum']! : 'Warum: ${r['warum']}', style: t.bodySmall?.copyWith(color: c.muted)),
+                        if ((r['ergebnis'] ?? '').isNotEmpty)
+                          Text('→ ${r['ergebnis']}', style: t.bodySmall?.copyWith(color: r['art'] == 'fehler' ? c.red : null)),
+                      ]),
+                    ),
+                  ]),
+                ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

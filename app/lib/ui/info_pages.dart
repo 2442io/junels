@@ -14,6 +14,13 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.106.0', [
+    'Begleiten mit Bericht: Unter der Antwort lässt sich aufklappen, was Junels getan und entschieden hat – jeder Schritt mit Begründung und Ergebnis, farblich getrennt nach „selbst gewählt“, „mit dir abgestimmt“ und „ohne Erfolg“',
+    'Vor „Termin buchen“ & Co. zeigt die Rückfrage jetzt, was die Seite wirklich bucht (Datum, Uhrzeit, Preis) neben deinem Auftrag – so fällt ein falscher Tag sofort auf',
+    'Junels wählt nur Termine, die zu Tag und Zeitfenster aus dem Auftrag passen, und nennt am Ende ausdrücklich jede Abweichung vom Auftrag',
+    'Persönliche Angaben wie die Anrede rät Junels nicht mehr: Steht sie nicht in „Meine Daten“, fragt es dich',
+    'Hängt ein Knopf („Weiter“ ohne Wirkung), fragt Junels nach dem dritten Versuch – auch wenn die Seite zwischendurch neu geladen wurde',
+  ]),
   ('1.105.1', [
     'Steht in einem Auftrag die Adresse eines MCP-Servers (z. B. in der Aufpass-Liste), öffnet Junels sie nicht mehr im Browser (das ergab nur „HTTP 405“), sondern nutzt die Werkzeuge dieses Servers – oder sagt dir, dass du ihn unter Einstellungen → MCP-Store & Server hinzufügen musst',
     'Nennst du einen eingerichteten MCP-Server beim Namen oder mit seiner Adresse, stehen seine Werkzeuge für diese Anfrage sicher bereit',

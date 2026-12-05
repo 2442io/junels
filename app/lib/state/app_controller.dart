@@ -6700,6 +6700,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       _dataChoice.remove(conv.id);
     } else {
       g.history.add('Nutzer: ${said.length > 400 ? '${said.substring(0, 400)}…' : said}');
+      g.log.add({'n': '', 'was': 'Deine Antwort', 'warum': '', 'ergebnis': said.length > 200 ? '${said.substring(0, 200)}…' : said, 'art': 'du'});
     }
     final guide = g;
     // nacheinander speichern – zwei gleichzeitige Schreibvorgänge kämen sich in die Quere
@@ -6732,8 +6733,9 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
             unawaited(notifyUser(NotifyKind.aktion, 'Junels braucht deine Bestätigung', 'Soll ich „$button“ klicken?',
                 target: conv.id, source: 'confirm:${conv.id}'));
           }
-          return browser.confirm('Jetzt „$button“ klicken?',
-              'Das löst den Vorgang verbindlich aus. Bitte prüfe die Angaben im Browser.\n\nBisher erledigt:\n$summary');
+          final ok = await browser.confirm('Jetzt „$button“ klicken?', 'Das löst den Vorgang verbindlich aus.\n\n$summary');
+          guide.log.add({'n': '', 'was': '„$button“ – deine Entscheidung', 'warum': summary, 'ergebnis': ok ? 'von dir freigegeben' : 'von dir nicht freigegeben', 'art': 'du'});
+          return ok;
         },
         userNotes: () {
           final n = [..._pilotNotes];
@@ -6754,6 +6756,14 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
             ..isError = s.isError
             ..durationMs = sw.elapsedMilliseconds);
           sw.reset();
+          final mine = s.line.startsWith('Übergabe') || s.line.startsWith('Frage');
+          guide.log.add({
+            'n': '${guide.log.where((x) => x['art'] != 'du' || (x['n'] ?? '').isNotEmpty).length + 1}',
+            'was': s.line,
+            'warum': s.thought,
+            'ergebnis': s.result,
+            'art': mine ? 'du' : (s.isError ? 'fehler' : (s.args['action'] == 'click' || s.args['action'] == 'select' || s.args['action'] == 'check' || s.args['action'] == 'type' ? 'wahl' : 'schritt')),
+          });
           for (final x in guide.steps) {
             x.status = 'erledigt';
           }
@@ -6780,6 +6790,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         default:
           answer.text = out.text.isEmpty ? 'Das Modell hat keinen nächsten Schritt geliefert. Schreib „weiter“, um es noch einmal zu versuchen.' : out.text;
       }
+      // Bericht: alles, was in diesem Vorgang getan und entschieden wurde – zum Aufklappen unter der Antwort
+      if (guide.log.isNotEmpty) answer.report = [for (final x in guide.log) {...x}];
       await store();
       return true;
     } finally {

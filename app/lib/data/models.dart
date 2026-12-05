@@ -284,6 +284,7 @@ class ChatEntry {
     this.originId,
     this.reaction,
     this.weather,
+    this.report,
   })  : steps = steps ?? [],
         checked = checked ?? [],
         actions = actions ?? [],
@@ -339,6 +340,9 @@ class ChatEntry {
   /// Daten für die animierte Wetterkarte (Ort, Tag, Temperaturen, Vorschau)
   Map<String, dynamic>? weather;
 
+  /// Bericht eines Begleiten-Laufs: was Junels getan und entschieden hat ({n, was, warum, ergebnis, art})
+  List<Map<String, String>>? report;
+
   Map<String, Object?> toJson() => {
         'role': role,
         if (via != null) 'via': via,
@@ -351,6 +355,7 @@ class ChatEntry {
         if (originId != null) 'originId': originId,
         if (reaction != null) 'reaction': reaction,
         if (weather != null) 'weather': weather,
+        if (report != null && report!.isNotEmpty) 'report': report,
         'text': text,
         'steps': steps.map((s) => s.toJson()).toList(),
         'attachments': attachments,
@@ -380,6 +385,7 @@ class ChatEntry {
         durationMs: (j['ms'] as num?)?.toInt(),
         cards: [for (final c in (j['cards'] as List? ?? const [])) (c as Map).cast<String, String>()],
         weather: (j['weather'] as Map?)?.cast<String, dynamic>(),
+        report: j['report'] == null ? null : [for (final x in (j['report'] as List)) if (x is Map) x.map((k, v) => MapEntry('$k', '$v'))],
         viaVoice: j['voice'] as bool? ?? false,
         time: DateTime.tryParse(j['time'] as String? ?? ''),
         via: j['via'] as String?,

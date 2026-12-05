@@ -2126,6 +2126,13 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
         ).run(goal: 'x', history: [], ctx: ToolContext());
         check(out5.kind == 'fertig' && calls == 2, 'Pilot: „fertig“ erst nach Gegenprüfung ($calls)');
       }
+      {
+        final facts = WebPilot.keyFacts('Seite: Buchen (https://x.example/b)\n[4] Knopf „Termin buchen“\nIhr Termin | Dienstag, 08.12.2026 um 17:35 Uhr | Stylist Martin | Schnittservice kurz 38,90 € | Impressum');
+        check(facts.any((f) => f.contains('08.12.2026')) && facts.any((f) => f.contains('38,90')) && !facts.any((f) => f.contains('Impressum')),
+            'Pilot: Bestätigung nennt Datum, Uhrzeit und Preis der Seite ($facts)');
+        check(WebPilot.personal.hasMatch('Anrede*') && WebPilot.personal.hasMatch('gender') && !WebPilot.personal.hasMatch('Wählen Sie eine StylistIn'),
+            'Pilot: persönliche Angaben erkannt');
+      }
       // Leerlauf: derselbe wirkungslose Schritt wird nicht endlos wiederholt
       final d2 = _FakeBrowser();
       final out2 = await WebPilot(
