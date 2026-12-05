@@ -30,6 +30,7 @@ import 'quick_nav.dart';
 import 'job_panel.dart';
 import 'transcribe_page.dart' show openTranscriber;
 import 'theme.dart';
+import 'weather_card.dart';
 import 'prompt_editor.dart';
 import 'system_check.dart';
 import '../l10n.dart';
@@ -1071,6 +1072,7 @@ class _AssistantMessage extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: 8),
               child: Panel(padding: const EdgeInsets.fromLTRB(12, 10, 8, 4), child: JobPanel(jobId: entry.originId!.substring(4))),
             ),
+          if (entry.weather != null) WeatherCard(data: entry.weather!),
           if (entry.text.isNotEmpty && shaped)
             AnswerBody(
               entry: entry,

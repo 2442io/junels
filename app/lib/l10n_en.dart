@@ -1194,4 +1194,12 @@ const enStrings = <String, String>{
   'Als Standard': 'Set as default',
   'Änderungen werden automatisch gespeichert.': 'Changes are saved automatically.',
   'Speichern & schließen': 'Save & close',
+  'Mo': 'Mon',
+  'Di': 'Tue',
+  'Mi': 'Wed',
+  'Do': 'Thu',
+  'Fr': 'Fri',
+  'Sa': 'Sat',
+  'So': 'Sun',
+  'Regen': 'Rain',
 };

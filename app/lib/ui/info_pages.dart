@@ -14,6 +14,10 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.105.0', [
+    'Wetter als animierte Karte: Die schnelle Wetterantwort zeigt jetzt zusätzlich zum Text eine bewegte Grafik – Sonne, ziehende Wolken, fallender Regen oder Schnee, Blitz bei Gewitter –, die Temperatur zählt hoch, dazu Tagesspanne, Regenrisiko als Ring und die nächsten Tage',
+    'Ist „Bewegung reduzieren“ im System eingeschaltet, bleibt die Karte ruhig',
+  ]),
   ('1.104.6', [
     'Begleiten meldet „fertig“ nur noch, wenn die Seite es hergibt: Zeigt sie Fehlermeldungen oder leere Pflichtfelder, behebt Junels das oder fragt dich; sonst wird die Erfolgsmeldung der Seite noch einmal gegengeprüft',
     'Formularfehler werden erkannt: rote Meldungen der Seite und der Zustand jedes Feldes (ausgefüllt, leer, fehlerhaft) gehen an das Modell – fehlt z. B. die Telefonnummer, fragt Junels danach',

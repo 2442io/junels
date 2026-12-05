@@ -2020,6 +2020,22 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
     check(locationField([{'id': 3, 'kind': 'input', 'label': '', 'ph': 'PLZ oder Ort', 'type': 'text'}])?['id'] == 3, 'Ortssuche: Platzhalter „PLZ oder Ort“');
     check(isJunkLink('https://www.google.com/maps/@47,13', 'Fehler bei Google Maps melden'), 'Karten-Fußzeile ist kein Treffer');
     // Web-Pilot: das Modell entscheidet jeden Schritt
+    {
+      final card = weatherCardData({'name': 'Wien'}, {
+        'current': {'temperature_2m': 0.4, 'weather_code': 3},
+        'daily': {
+          'time': ['2026-12-05', '2026-12-06'],
+          'weather_code': [3, 71],
+          'temperature_2m_min': [-1.2, -3.0],
+          'temperature_2m_max': [1.4, 0.2],
+          'precipitation_probability_max': [0, 80],
+        },
+      }, 1);
+      final days = card['days'] as List;
+      check(card['place'] == 'Wien' && card['day'] == 1 && card['now'] == 0 && days.length == 2 && (days[1] as Map)['kind'] == 'snow' && (days[1] as Map)['min'] == -3,
+          'Wetterkarte: Daten für die Grafik ($card)');
+      check(weatherKind(0) == 'sun' && weatherKind(61) == 'rain' && weatherKind(95) == 'storm' && weatherKind(45) == 'fog', 'Wetterkarte: Symbolwahl');
+    }
     check(parsePilotDecision('```json\n{"gedanke":"x","aktion":"klick","ziel":"[3]"}\n```')?.target == '3', 'Pilot: JSON im Codeblock, Nummer aus [3]');
     check(parsePilotDecision('Ich klicke. {"aktion":"Tippen","ziel":1,"text":"Hund"}')?.action == 'type', 'Pilot: Text drumherum, Zahl als Ziel');
     check(parsePilotDecision('{"gedanke":"x","aktion":"scrollen (text = runter)","ziel":"unbekannt","text":"nach unten"}')?.action == 'scroll', 'Pilot: Aktion mit Zusatz in Klammern');

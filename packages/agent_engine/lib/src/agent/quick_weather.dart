@@ -183,3 +183,45 @@ Future<Map<String, dynamic>?> geocodePlace(Future<String> Function(Uri) fetch, S
   }
   return null;
 }
+
+/// Art des Wetters für die Grafik: sun | partly | cloud | fog | rain | snow | storm
+String weatherKind(int? code) => switch (code) {
+      0 || 1 => 'sun',
+      2 => 'partly',
+      3 => 'cloud',
+      45 || 48 => 'fog',
+      71 || 73 || 75 || 77 || 85 || 86 => 'snow',
+      95 || 96 || 99 => 'storm',
+      null => 'cloud',
+      _ => code >= 51 && code <= 82 ? 'rain' : 'cloud',
+    };
+
+/// Daten für die animierte Wetterkarte (Ort, gefragter Tag, aktueller Wert, Vorschau der nächsten Tage).
+Map<String, Object?> weatherCardData(Map<String, dynamic> place, Map<String, dynamic> w, int? day, {bool english = false}) {
+  final d = w['daily'] as Map<String, dynamic>?;
+  final c = w['current'] as Map<String, dynamic>?;
+  final days = <Map<String, Object?>>[];
+  if (d != null) {
+    final n = (d['time'] as List).length;
+    for (var i = 0; i < n && i < 7; i++) {
+      final code = (d['weather_code'][i] as num?)?.toInt();
+      days.add({
+        'date': '${d['time'][i]}',
+        'code': code,
+        'kind': weatherKind(code),
+        'text': english ? _toEnglish(weatherText(code)) : weatherText(code),
+        'min': (d['temperature_2m_min'][i] as num?)?.round(),
+        'max': (d['temperature_2m_max'][i] as num?)?.round(),
+        'rain': (d['precipitation_probability_max'][i] as num?)?.round(),
+      });
+    }
+  }
+  final nowCode = (c?['weather_code'] as num?)?.toInt();
+  return {
+    'place': '${place['name'] ?? ''}',
+    'day': (day ?? 0).clamp(0, days.isEmpty ? 0 : days.length - 1),
+    if (c != null && c['temperature_2m'] != null) 'now': (c['temperature_2m'] as num).round(),
+    if (nowCode != null) 'nowKind': weatherKind(nowCode),
+    'days': days,
+  };
+}

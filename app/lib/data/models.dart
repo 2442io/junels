@@ -283,6 +283,7 @@ class ChatEntry {
     this.origin,
     this.originId,
     this.reaction,
+    this.weather,
   })  : steps = steps ?? [],
         checked = checked ?? [],
         actions = actions ?? [],
@@ -335,6 +336,9 @@ class ChatEntry {
   /// Reaktion des Agenten auf eine Nutzer-Nachricht (z. B. 👍) – statt einer Antwort
   String? reaction;
 
+  /// Daten für die animierte Wetterkarte (Ort, Tag, Temperaturen, Vorschau)
+  Map<String, dynamic>? weather;
+
   Map<String, Object?> toJson() => {
         'role': role,
         if (via != null) 'via': via,
@@ -346,6 +350,7 @@ class ChatEntry {
         if (origin != null) 'origin': origin,
         if (originId != null) 'originId': originId,
         if (reaction != null) 'reaction': reaction,
+        if (weather != null) 'weather': weather,
         'text': text,
         'steps': steps.map((s) => s.toJson()).toList(),
         'attachments': attachments,
@@ -374,6 +379,7 @@ class ChatEntry {
         tokensPerSecond: (j['tps'] as num?)?.toDouble(),
         durationMs: (j['ms'] as num?)?.toInt(),
         cards: [for (final c in (j['cards'] as List? ?? const [])) (c as Map).cast<String, String>()],
+        weather: (j['weather'] as Map?)?.cast<String, dynamic>(),
         viaVoice: j['voice'] as bool? ?? false,
         time: DateTime.tryParse(j['time'] as String? ?? ''),
         via: j['via'] as String?,

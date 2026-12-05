@@ -1753,10 +1753,10 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     if (ask == null) return false;
     final sw = Stopwatch()..start();
     final en = isEnglish;
-    Future<void> reply(String text, {String? error}) async {
+    Future<void> reply(String text, {String? error, Map<String, dynamic>? card}) async {
       conv.entries
         ..add(ChatEntry(role: 'user', text: input.trim()))
-        ..add(ChatEntry(role: 'assistant', text: error == null ? text : '', error: error, fast: 'wetter', durationMs: sw.elapsedMilliseconds));
+        ..add(ChatEntry(role: 'assistant', text: error == null ? text : '', error: error, fast: 'wetter', durationMs: sw.elapsedMilliseconds, weather: card));
       conv.updated = DateTime.now();
       await storage.saveConversation(conv);
       notifyListeners();
@@ -1796,7 +1796,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         text += en ? ' I\'ll remember ${place['name']} as your home town.' : ' Ich merke mir ${place['name']} als deinen Heimatort.';
       }
       appLog('Wetter', 'Schnellantwort in ${sw.elapsedMilliseconds} ms: $text');
-      await reply(text);
+      await reply(text, card: weatherCardData(place, w, ask.day, english: en).cast<String, dynamic>());
     } catch (e) {
       appLog('Wetter', 'Schnellantwort fehlgeschlagen: $e', error: true);
       await reply('', error: en ? 'Weather service not reachable right now.' : 'Der Wetterdienst ist gerade nicht erreichbar.');
