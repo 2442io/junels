@@ -38,7 +38,7 @@ abstract class BrowserDriver {
 /// Liest die Seite: nummerierte Elemente, Text und Produkt-/Ergebnis-Karten.
 const browserSnapshotJs = r'''
 (function(){
-  var vis=function(e){var r=e.getBoundingClientRect();if(r.width<2||r.height<2)return false;var s=getComputedStyle(e);return s.visibility!=='hidden'&&s.display!=='none'&&s.opacity!=='0';};
+  var vis=function(e){var r=e.getBoundingClientRect();if(r.width<2||r.height<2)return false;if(e.ownerDocument===document&&(r.right<=1||r.left>=innerWidth-1))return false;if(e.closest&&e.closest('[aria-hidden="true"],[inert]'))return false;var s=getComputedStyle(e);return s.visibility!=='hidden'&&s.display!=='none'&&s.opacity!=='0';};
   var txt=function(s){return (s||'').replace(/\s+/g,' ').trim();};
   var it=function(e){return e?(e.innerText||e.textContent||''):'';};
   // Hauptseite und eingebettete Seiten derselben Herkunft (Buchungs-Widgets stecken oft in iframes)
@@ -61,11 +61,16 @@ const browserSnapshotJs = r'''
     for(var k=0,c=0;k<cand.length&&k<5000&&c<120;k++){
       var e=cand[k];
       if(mk.has(e)||!ptr(e))continue;
-      var up=false;for(var p=e.parentElement;p&&!up;p=p.parentElement){if(mk.has(p)||ptr(p))up=true;}
+      var tg=e.tagName;
+      if(tg==='UL'||tg==='OL')continue; // die Einträge selbst zählen
+      var up=false;for(var p=e.parentElement;p&&!up;p=p.parentElement){if(mk.has(p)||(ptr(p)&&p.tagName!=='UL'&&p.tagName!=='OL'&&(p.innerText||'').length<=160))up=true;}
       if(up)continue;
-      if(e.querySelector&&e.querySelector(sel))continue;
       var t=(e.innerText||e.getAttribute('aria-label')||e.getAttribute('title')||e.getAttribute('alt')||'').replace(/\s+/g,' ').trim();
-      if(!t||t.length>90||!vis(e))continue;
+      if(!t||t.length>160||!vis(e))continue;
+      // enthält die Kachel Links/Knöpfe, zählt sie nur, wenn sie selbst deutlich mehr Text trägt (Karte mit „Details“-Link)
+      var inner=e.querySelectorAll?e.querySelectorAll(sel):[];
+      if(inner.length){var il=0;for(var q2=0;q2<inner.length;q2++)il+=(inner[q2].innerText||'').replace(/\s+/g,' ').trim().length;if(inner.length>2||il>t.length*0.6)continue;}
+      if(t.length>90)t=t.slice(0,90);
       all.push(e);c++;
     }
   });
@@ -98,7 +103,7 @@ const browserSnapshotJs = r'''
     var o={id:n,kind:kind,label:label.slice(0,90)};
     if(kind==='input'){o.type=type||tag;o.ph=txt(e.getAttribute('placeholder')).slice(0,40);o.name=(e.getAttribute('name')||'').slice(0,30);
       var ac=(e.getAttribute('autocomplete')||'').toLowerCase();
-      if(type==='password'||ac.indexOf('cc-')===0||ac.indexOf('password')>=0||/card|cvc|cvv|iban|kreditkarte|kartennummer/i.test(o.name+' '+o.ph))o.secret=1;
+      if(type==='password'||ac.indexOf('cc-')===0||/\bcard|cvc|cvv|iban|kreditkarte|kartennummer/i.test(o.name+' '+o.ph))o.secret=1;
       if(type==='search'||/such|search|query|^q$|^k$|^s$|^fs$/i.test(o.name+' '+o.ph+' '+label)||e.getAttribute('role')==='searchbox')o.search=1;}
     if(/^zur\s+#\S*\s+gehen$/i.test(label)||(!label&&kind==='button')){
       var ctxT='';for(var q=e.parentElement,qk=0;q&&qk<3&&!ctxT;q=q.parentElement,qk++){var hh=q.querySelector('h1,h2,h3,h4,h5,[role=heading]');ctxT=hh?txt(it(hh)).slice(0,50):'';}
@@ -330,7 +335,11 @@ String _actJs(int id, String action, [String text = '', bool submit = false, Str
     if(e.isContentEditable){e.textContent=v;}else{
       var p=e.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;
       var d=Object.getOwnPropertyDescriptor(p,'value');if(d&&d.set)d.set.call(e,v);else e.value=v;}
-    e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));
+    var lc=v?v.charAt(v.length-1):'',kv={key:lc,bubbles:true,cancelable:true};
+    e.dispatchEvent(new KeyboardEvent('keydown',kv));e.dispatchEvent(new KeyboardEvent('keypress',kv));
+    try{e.dispatchEvent(new InputEvent('input',{bubbles:true,data:lc,inputType:'insertText'}));}catch(x){e.dispatchEvent(new Event('input',{bubbles:true}));}
+    e.dispatchEvent(new KeyboardEvent('keyup',kv));
+    if(!$submit||!/search/i.test((e.getAttribute('type')||'')+(e.getAttribute('role')||'')))e.dispatchEvent(new Event('change',{bubbles:true}));
     if($submit){
       var ev={key:'Enter',code:'Enter',keyCode:13,which:13,bubbles:true};
       e.dispatchEvent(new KeyboardEvent('keydown',ev));e.dispatchEvent(new KeyboardEvent('keypress',ev));e.dispatchEvent(new KeyboardEvent('keyup',ev));
@@ -553,7 +562,12 @@ class BrowserTool extends AgentTool {
             await Future<void>.delayed(Duration(milliseconds: typingMs(text).clamp(200, 1900)));
           } catch (_) {}
         }
-        await _act(d, _actJs(_num(el['id']), 'type', text, el['search'] == 1, _attr(el)));
+        if (el['search'] == 1 && _attr(el) == 'data-jid') {
+          final note = await _typeSearch(d, el, text);
+          if (note != null) return _format(await _read(d), note: note);
+        } else {
+          await _act(d, _actJs(_num(el['id']), 'type', text, false, _attr(el)));
+        }
         if (_attr(el) == 'data-jfid') return _form(d, note: '${el['id']} eingetragen.');
       case 'select':
         final el = await _element(d, target);
@@ -737,6 +751,29 @@ class BrowserTool extends AgentTool {
                 'Prüfe, was noch offen ist; 🔒-Felder trägt der Nutzer selbst ein, absenden tut der Nutzer.');
   }
 
+  /// In ein Suchfeld tippen: Erscheinen Vorschläge oder Treffer von selbst, bleibt es dabei (das Modell wählt aus);
+  /// sonst Enter. Rückgabe: Hinweis fürs Modell, wenn Vorschläge/Treffer erschienen sind.
+  Future<String?> _typeSearch(BrowserDriver d, Map<String, dynamic> el, String text) async {
+    final before = _sig;
+    final label = '${el['label']}';
+    await _act(d, _actJs(_num(el['id']), 'type', text, false));
+    await Future<void>.delayed(const Duration(milliseconds: 1100));
+    await _read(d);
+    if (_sig != before) {
+      return 'Getippt. Unter dem Feld sind Vorschläge oder Treffer erschienen – klick jetzt den passenden Eintrag an (nicht noch einmal tippen oder „Suche“ drücken).';
+    }
+    // nichts erschienen: Enter drücken (Feld nach dem Neu-Lesen wiederfinden)
+    final again = _lastEls.where((e) => e['kind'] == 'input' && '${e['label']}' == label).firstOrNull;
+    if (again != null) {
+      await _act(d, _actJs(_num(again['id']), 'type', text, true));
+      await d.settle();
+    }
+    return null;
+  }
+
+  /// Ob die Seite ganz oben / ganz unten steht (für „Scrollen bringt nichts mehr“)
+  int lastScrollY = 0;
+
   /// Orts-/Filialsuche („Salon in deiner Nähe“, PLZ-Suche): PLZ und Ort aus „Meine Daten“ eintragen und suchen.
   Future<String> _locate(BrowserDriver d, [String target = '']) async {
     if (_lastUrl.isEmpty) await _read(d);
@@ -762,24 +799,26 @@ class BrowserTool extends AgentTool {
     }
     final no = await _denied('fill', 'Ort aus „Meine Daten“ in die Suche eintragen');
     if (no != null) return no;
-    final id = _num(el['id']);
     await _point(d, el, 'sucht in deiner Nähe');
     final before = _sig;
-    await _act(d, _actJs(id, 'type', place, true));
-    await d.settle();
-    await Future<void>.delayed(const Duration(milliseconds: 1500));
-    await _read(d);
-    if (_sig == before) {
-      // Enter hat nichts ausgelöst: den Such-Knopf neben dem Feld drücken
-      try {
-        await d.eval(_searchButtonJs(id));
-        await d.settle();
-        await Future<void>.delayed(const Duration(milliseconds: 1500));
-      } catch (_) {}
+    final label = '${el['label']}';
+    final hit = await _typeSearch(d, el, place);
+    if (hit == null) {
+      await Future<void>.delayed(const Duration(milliseconds: 1500));
+      await _read(d);
+      if (_sig == before) {
+        // Enter hat nichts ausgelöst: den Such-Knopf neben dem Feld drücken
+        final again = _lastEls.where((e) => e['kind'] == 'input' && '${e['label']}' == label).firstOrNull;
+        try {
+          await d.eval(_searchButtonJs(_num((again ?? el)['id'])));
+          await d.settle();
+          await Future<void>.delayed(const Duration(milliseconds: 1500));
+        } catch (_) {}
+      }
     }
     return _snapshot(d,
         note: 'PLZ/Ort aus „Meine Daten“ ins Suchfeld „${el['label']}“ eingetragen und gesucht (den Wert sieht nur der Nutzer). '
-            'Wähl jetzt den passenden Eintrag (der erste ist meist der nächste) und klick dort weiter Richtung Ziel.');
+            'Wähl jetzt den passenden Eintrag oder Vorschlag (der erste ist meist der nächste) und klick dort weiter Richtung Ziel.');
   }
 
   /// Ergebnisliste über mehrere Seiten sammeln (optional mit Detailseiten) → Tabelle
@@ -906,6 +945,7 @@ class BrowserTool extends AgentTool {
   Future<Map<String, dynamic>> _read(BrowserDriver d) async {
     var snap = _decode(await d.eval(browserSnapshotJs));
     _sig = '${snap['url']}|${(snap['text'] ?? '').toString().hashCode}|${(snap['els'] as List?)?.length}';
+    lastScrollY = (snap['scrollY'] as num?)?.toInt() ?? 0;
     // Seite noch nicht fertig aufgebaut (oder Browser gerade erst erstellt) → kurz warten, nochmal
     for (var i = 0; i < 3 && ((snap['els'] as List?) ?? const []).isEmpty && (snap['text'] ?? '').toString().length < 40; i++) {
       await Future<void>.delayed(const Duration(milliseconds: 1200));

@@ -14,6 +14,13 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.104.4', [
+    'Begleiten: Suchfelder mit Vorschlagsliste (z. B. dm-Studiosuche) funktionieren – Junels tippt wie auf der Tastatur, sieht die Vorschläge und wählt einen aus',
+    'Suchfelder werden nicht mehr fälschlich als Passwortfeld behandelt (PLZ-Suche bei dm)',
+    'Auswahl-Karten mit Link darin (Studio- oder Filialkarten) sind jetzt anklickbar; Schritte eines Assistenten, die noch gar nicht zu sehen sind, werden nicht mehr angeboten',
+    'Kein endloses Scrollen mehr: Steht die Seite schon am Ende, merkt Junels das; nach drei Scroll-Versuchen muss es etwas anderes tun, nach sechs fragt es dich',
+    'Nennst du im Auftrag selbst Ort, Filiale oder Uhrzeit, nimmt Junels genau diese statt der gespeicherten Daten',
+  ]),
   ('1.104.3', [
     'Begleiten: Was du während der Arbeit oder während einer Übergabe schreibst (z. B. „Registriere dich!“), kommt jetzt sofort beim Agenten an – er macht damit weiter, statt auf „Weiter“ zu warten',
     'Konto anlegen: Auf Wunsch klickt Junels selbst auf „Konto anlegen“, füllt das Formular mit deinen Daten aus und übergibt nur für Passwort und Absenden',

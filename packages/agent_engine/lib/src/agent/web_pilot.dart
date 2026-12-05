@@ -107,7 +107,7 @@ Du bekommst das Ziel, was bisher geschah und die aktuelle Seite. Bedienbare Elem
 
 Aktionen:
 - klick (ziel): Knopf, Link, Kachel, Listeneintrag oder „Fenster“ anklicken
-- tippen (ziel, text): Text in ein Feld schreiben (Suchfelder suchen gleich)
+- tippen (ziel, text): Text in ein Feld schreiben. Bei Suchfeldern erscheinen danach oft Vorschläge oder Treffer als neue Elemente – dann einen davon anklicken
 - waehlen (ziel, text = Option): Auswahlfeld
 - haken (ziel): Kästchen ankreuzen
 - meine_daten: trägt die hinterlegten Daten des Nutzers (Name, Adresse, E-Mail, Telefon) in alle passenden Felder ein. Du kennst diese Werte nicht – nimm diese Aktion, statt danach zu fragen.
@@ -123,6 +123,8 @@ Regeln:
 - Handle, statt zu beschreiben. Solange du selbst weiterkommst, frag nicht.
 - Such den Weg, der den Vorgang wirklich startet (z. B. Standort wählen → Termin/Buchung/Antrag). Preislisten, Leistungsbeschreibungen, Reiter und FAQ sind nur Information.
 - Ein Schritt, der schon „ok“ war, aber nicht weitergeführt hat, wird nicht wiederholt.
+- Mehrstufige Buchungen (Schritt 1, 2, 3 …) der Reihe nach: erst den aktuellen Schritt abschließen (z. B. Standort wählen), nicht zu späteren Schritten springen.
+- Nennt das Ziel einen Ort, eine Filiale, ein Datum oder eine Uhrzeit, nimm genau diese (tippen) – mein_ort nur, wenn das Ziel keinen Ort nennt.
 - Verlangt die Seite Anmeldung oder Kundenkonto und du weißt nicht, ob der Nutzer eines hat: frage („Hast du schon ein Konto – anmelden oder neu anlegen?“).
 - Sagt der Nutzer „registrieren“ / „Konto anlegen“: klick selbst auf Konto anlegen/Registrieren, fülle das Formular mit meine_daten aus, wähle nötige Felder; das Passwort wählt der Nutzer (uebergabe), das Absenden bestätigt er. Sagt er „anmelden“: Anmeldeseite öffnen, dann uebergabe für E-Mail/Passwort.
 - Bleib in einem begonnenen Vorgang (Buchung, Antrag, Registrierung): nicht über Logo, Startseite oder Menü wieder hinausgehen.
@@ -287,11 +289,13 @@ class WebPilot {
         }
         continue;
       }
+      final y0 = browser.lastScrollY;
       final res = await _do(args, ctx);
+      final stuckScroll = dd.action == 'scroll' && browser.lastScrollY == y0;
       final note = res.split('\n').first;
       final failed = res.startsWith('FEHLER:') || note.startsWith('FEHLGESCHLAGEN') || note.contains('sind noch leer') ||
           note.contains('weder PLZ noch Ort') || note.startsWith('Kein Feld passt') || note.startsWith('Der Nutzer möchte hier keine');
-      final noChange = res.startsWith('HINWEIS: Nach dem Klick');
+      final noChange = res.startsWith('HINWEIS: Nach dem Klick') || stuckScroll;
       if (dd.action == 'autofill' || dd.action == 'locate') {
         // danach wieder die bedienbaren Elemente (Nummern) zeigen
         page = '$note\n${await _do({'action': 'read'}, ctx)}';
@@ -301,7 +305,7 @@ class WebPilot {
       final short = failed
           ? 'FEHLGESCHLAGEN: ${_cut(note.replaceFirst(RegExp(r'^(FEHLER|FEHLGESCHLAGEN):\s*'), ''), 160)}'
           : noChange
-              ? 'keine sichtbare Veränderung'
+              ? (stuckScroll ? 'keine Veränderung – die Seite ist dort schon am Ende; scrollen bringt nichts' : 'keine sichtbare Veränderung')
               : (dd.action == 'autofill' || dd.action == 'locate')
                   ? _cut(note, 160)
                   : _pageUrl(page).isNotEmpty && _pageUrl(page) != lastUrl
@@ -311,12 +315,12 @@ class WebPilot {
       history.add('$n. $line → $short');
       onStep?.call(PilotStep(n, dd.thought, line, short, args: {for (final e in args.entries) e.key: e.value}, isError: failed));
       // Leerlauf erkennen: derselbe Schritt ohne Wirkung – oder überhaupt derselbe Schritt direkt hintereinander
-      final key = '${dd.action}|${dd.target}|${dd.text}';
+      final key = dd.action == 'scroll' ? 'scroll' : '${dd.action}|${dd.target}|${dd.text}';
       final same = key == lastKey;
       lastKey = key;
       if (failed || noChange || same || dd.action == 'scroll') {
         final c = repeats[key] = (repeats[key] ?? 0) + 1;
-        final scroll = dd.action == 'scroll' && !failed;
+        final scroll = dd.action == 'scroll' && !failed && !stuckScroll;
         if (c >= (scroll ? 3 : 1) && (failed || noChange || c >= 2)) {
           hint = scroll
               ? 'ACHTUNG: Du hast schon $c-mal gescrollt. Nimm jetzt ein Element der Seite – oder frage / uebergabe / fertig.'
