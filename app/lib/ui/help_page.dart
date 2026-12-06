@@ -205,6 +205,8 @@ Auf großen Bildschirmen blendest du den Bereich mit dem Symbol oben rechts ein 
 
 **Warum das hilft:** Ein Skill lädt nur seine Werkzeuge – gerade kleine Modelle am Gerät arbeiten damit viel verlässlicher.
 
+**Ergebnis-Vorlagen:** Im Skill unter „Dateien“ → „Ergebnis-Vorlage schreiben“. Die Vorlage gibt den Aufbau vor (Markdown mit {{Platzhaltern}}); Junels hält sich genau daran und gibt das Ergebnis im Chat, als Word, PDF oder Präsentation aus. Im Skill-Ordner liegen sie unter templates/ (z. B. protokoll.word.md).
+
 **Teilen:** ⋮ → Als SKILL.md kopieren oder teilen; oben „Importieren“ liest SKILL.md-Dateien (auch Claude-Skills). Skills enthalten nur Text – nichts wird ausgeführt; Zahlen, Passwörter und Bestellungen bleiben bei dir.''',
   ),
   HelpArticle(

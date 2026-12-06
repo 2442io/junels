@@ -423,13 +423,52 @@ class Skill {
     }
     b.writeln('Anleitung:\n${instructions.trim()}');
     if (knowledge.trim().isNotEmpty) b.writeln('Wissen & Beispiele:\n${knowledge.trim()}');
-    if (files.isNotEmpty) {
+    final tpl = templates;
+    if (tpl.isNotEmpty) {
+      const rules = 'Halte dich genau an Aufbau, Überschriften und Reihenfolge der Vorlage. Ersetze jeden Platzhalter {{…}} durch den '
+          'passenden Inhalt; fehlt eine Angabe, frag kurz nach oder schreib „–“. Lass keinen Platzhalter stehen und erfinde keine zusätzlichen Abschnitte.';
+      String out(String f) {
+        final t = templateTool(f);
+        return t.isEmpty ? '' : ' Gib das Ergebnis als Datei aus: Werkzeug $t, content = die ausgefüllte Vorlage.';
+      }
+
+      if (tpl.length == 1 && files[tpl.first]!.length <= maxInlineTemplate) {
+        // eine kurze Vorlage: gleich mitgeben – spart einen Werkzeug-Aufruf und wird zuverlässig befolgt
+        b.writeln('ERGEBNIS-VORLAGE (verbindlich, ${tpl.first}): $rules${out(tpl.first)}');
+        b.writeln('--- Vorlage ---\n${files[tpl.first]!.trim()}\n--- Ende der Vorlage ---');
+      } else {
+        b.writeln('ERGEBNIS-VORLAGEN (verbindlich): Wähle die passende, lies sie ZUERST mit dem Werkzeug skill '
+            '(aktion datei, name $command, pfad) und fülle sie aus. $rules');
+        for (final f in tpl) {
+          b.writeln('- $f (${(files[f]!.length / 1000).ceil()} KB)${out(f)}');
+        }
+      }
+    }
+    final rest = [for (final f in files.keys.toList()..sort()) if (!isTemplatePath(f)) f];
+    if (rest.isNotEmpty) {
       b.writeln('Weitere Dateien dieses Skills – nur bei Bedarf lesen mit dem Werkzeug skill (aktion datei, name $command, pfad):');
-      for (final f in files.keys.toList()..sort()) {
+      for (final f in rest) {
         b.writeln('- $f (${(files[f]!.length / 1000).ceil()} KB${f.startsWith('scripts/') ? ', Skript – wird nicht ausgeführt, nur lesbar' : ''})');
       }
     }
     return b.toString();
+  }
+
+  /// Vorlagen für Ergebnisse: Dateien unter templates/ (auch template/, vorlagen/).
+  static bool isTemplatePath(String p) => RegExp(r'^(templates?|vorlagen?)/', caseSensitive: false).hasMatch(p);
+
+  List<String> get templates => [for (final f in files.keys.toList()..sort()) if (isTemplatePath(f)) f];
+
+  /// Kurze Vorlagen gehen direkt in die Anleitung, längere liest das Modell bei Bedarf.
+  static const maxInlineTemplate = 4000;
+
+  /// Ausgabe-Art aus dem Dateinamen: bericht.word.md → Word, angebot.pdf.md → PDF, pitch.pptx.md → Präsentation.
+  static String templateTool(String path) {
+    final n = path.toLowerCase();
+    if (RegExp(r'\.(word|docx)\.').hasMatch(n)) return 'create_word';
+    if (RegExp(r'\.pdf\.').hasMatch(n)) return 'create_document';
+    if (RegExp(r'\.(pptx|folien|slides)\.').hasMatch(n)) return 'create_presentation';
+    return '';
   }
 }
 

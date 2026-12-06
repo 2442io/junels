@@ -14,6 +14,11 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.108.0', [
+    'Skills mit Ergebnis-Vorlagen: Eine Vorlage im Skill (Ordner templates/) gibt den Aufbau des Ergebnisses verbindlich vor – Junels füllt die {{Platzhalter}} und hält Überschriften und Reihenfolge ein',
+    'Die Vorlage legt auch die Ausgabe fest: Antwort im Chat, Word, PDF oder Präsentation (Dateiname z. B. protokoll.word.md)',
+    'Im Skill-Editor unter „Dateien“: „Ergebnis-Vorlage schreiben“ und vorhandene Vorlagen per Tipp ändern; beim Import/Export im Agent-Skills-Format bleiben sie erhalten',
+  ]),
   ('1.107.4', [
     'Schnell einrichten: Der gespeicherte Standard gilt jetzt auch mit automatischer Modellwahl – das gewählte Sprachmodell wird ihr Alltagsmodell, statt dass sie nach einer Pause wieder ihr eigenes lädt',
     'Der gespeicherte Standard lässt sich direkt im Systemcheck ändern („Ändern“); der Dialog zeigt dann deine Auswahl, nicht wieder den Vorschlag',

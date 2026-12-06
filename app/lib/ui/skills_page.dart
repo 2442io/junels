@@ -1512,16 +1512,18 @@ class _SkillEditorState extends State<SkillEditor> {
         ExpansionTile(
           tilePadding: EdgeInsets.zero,
           title: Text('Dateien (${s.files.length})'),
-          subtitle: Text(tr('references/, scripts/, assets/ – liest Junels nur bei Bedarf')),
+          subtitle: Text(tr('templates/ = Vorlagen für das Ergebnis (verbindlich) · references/, scripts/, assets/ liest Junels nur bei Bedarf')),
           children: [
             for (final f in s.files.keys.toList()..sort())
               ListTile(
                 dense: true,
                 contentPadding: EdgeInsets.zero,
-                leading: Icon(f.startsWith('scripts/') ? Icons.code : Icons.article_outlined, size: 20),
+                leading: Icon(f.startsWith('scripts/') ? Icons.code : (Skill.isTemplatePath(f) ? Icons.dashboard_customize_outlined : Icons.article_outlined), size: 20),
                 title: MonoText(f),
-                subtitle: Text('${(s.files[f]!.length / 1000).ceil()} KB${f.startsWith('scripts/') ? ' · wird nie ausgeführt' : ''}'),
-                onTap: () => showDialog<void>(
+                subtitle: Text('${(s.files[f]!.length / 1000).ceil()} KB${f.startsWith('scripts/') ? ' · wird nie ausgeführt' : ''}${Skill.isTemplatePath(f) ? ' · ${_tplKind(f)}' : ''}'),
+                onTap: () => Skill.isTemplatePath(f)
+                    ? _editTemplate(context, s, f).then((_) => setState(() {}))
+                    : showDialog<void>(
                   context: context,
                   builder: (ctx) => AlertDialog(
                     title: Text(f),
@@ -1538,6 +1540,14 @@ class _SkillEditorState extends State<SkillEditor> {
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
+                icon: const Icon(Icons.dashboard_customize_outlined),
+                label: Text(tr('Ergebnis-Vorlage schreiben')),
+                onPressed: () => _editTemplate(context, s, null).then((_) => setState(() {})),
+              ),
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
                 icon: const Icon(Icons.add),
                 label: Text(tr('Datei hinzufügen')),
                 onPressed: () async {
@@ -1547,7 +1557,10 @@ class _SkillEditorState extends State<SkillEditor> {
                   var skipped = 0;
                   for (final f in pick.files) {
                     final bytes = f.bytes ?? await File(f.path!).readAsBytes();
-                    final dir = RegExp(r'\.(py|sh|bash|js|mjs|ts|rb|ps1)$').hasMatch(f.name.toLowerCase()) ? 'scripts' : 'references';
+                    final low = f.name.toLowerCase();
+                    final dir = RegExp(r'\.(py|sh|bash|js|mjs|ts|rb|ps1)$').hasMatch(low)
+                        ? 'scripts'
+                        : (RegExp(r'vorlage|template').hasMatch(low) || Skill.templateTool(low).isNotEmpty ? 'templates' : 'references');
                     if (!s.addFile('$dir/${f.name}', utf8.decode(bytes, allowMalformed: true))) skipped++;
                   }
                   setState(() {});
@@ -1702,4 +1715,83 @@ class _MacroReviewPageState extends State<MacroReviewPage> {
       ]),
     );
   }
+}
+
+
+String _tplKind(String path) => switch (Skill.templateTool(path)) {
+      'create_word' => tr('Ergebnis als Word'),
+      'create_document' => tr('Ergebnis als PDF'),
+      'create_presentation' => tr('Ergebnis als Präsentation'),
+      _ => tr('Ergebnis im Chat'),
+    };
+
+/// Ergebnis-Vorlage anlegen oder ändern: Name, Ausgabe-Art und Text mit {{Platzhaltern}}.
+Future<void> _editTemplate(BuildContext context, Skill s, String? path) async {
+  const kinds = {'': '.md', 'create_word': '.word.md', 'create_document': '.pdf.md', 'create_presentation': '.pptx.md'};
+  final base = path == null ? '' : path.split('/').last.replaceFirst(RegExp(r'(\.(word|docx|pdf|pptx|folien|slides))?\.[a-z0-9]+$', caseSensitive: false), '');
+  final name = TextEditingController(text: base);
+  final text = TextEditingController(
+      text: path == null ? '# {{Titel}}\n\n**Datum:** {{Datum}}\n\n## Zusammenfassung\n{{Zusammenfassung in 3 Sätzen}}\n\n## Details\n{{Details}}\n\n## Nächste Schritte\n- {{Schritt}}\n' : s.files[path] ?? '');
+  var kind = path == null ? '' : Skill.templateTool(path);
+  String? error;
+  await showDialog<void>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setState) => AlertDialog(
+        title: Text(path == null ? tr('Ergebnis-Vorlage schreiben') : tr('Ergebnis-Vorlage ändern')),
+        content: SizedBox(
+          width: 620,
+          child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text(tr('Junels hält sich beim Ergebnis genau an diesen Aufbau und ersetzt jeden {{Platzhalter}}. Geschrieben wird in Markdown (# Überschrift, - Liste, | Tabelle |).'),
+                  style: Theme.of(ctx).textTheme.bodySmall),
+              const SizedBox(height: 12),
+              TextField(controller: name, decoration: InputDecoration(labelText: tr('Name der Vorlage'), border: const OutlineInputBorder(), isDense: true)),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                initialValue: kind,
+                decoration: InputDecoration(labelText: tr('Ergebnis ausgeben als'), border: const OutlineInputBorder(), isDense: true),
+                items: [
+                  DropdownMenuItem(value: '', child: Text(tr('Antwort im Chat'))),
+                  DropdownMenuItem(value: 'create_word', child: Text(tr('Word-Dokument'))),
+                  DropdownMenuItem(value: 'create_document', child: Text(tr('PDF-Dokument'))),
+                  DropdownMenuItem(value: 'create_presentation', child: Text(tr('Präsentation'))),
+                ],
+                onChanged: (v) => setState(() => kind = v ?? ''),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: text,
+                minLines: 8,
+                maxLines: 18,
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
+                decoration: InputDecoration(labelText: tr('Vorlage'), alignLabelWithHint: true, border: const OutlineInputBorder(), errorText: error),
+              ),
+            ]),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Abbrechen'))),
+          FilledButton(
+            onPressed: () {
+              final n = name.text.trim().replaceAll(RegExp(r'[\\/:*?"<>|\s]+'), '-').replaceAll(RegExp(r'^-+|-+$'), '');
+              if (n.isEmpty || text.text.trim().isEmpty) {
+                setState(() => error = tr('Name und Text der Vorlage fehlen.'));
+                return;
+              }
+              final target = 'templates/$n${kinds[kind]}';
+              final old = path == null ? null : s.files.remove(path);
+              if (!s.addFile(target, text.text)) {
+                if (path != null && old != null) s.files[path] = old;
+                setState(() => error = tr('Zu groß (max. 200 KB je Datei, 1 MB gesamt).'));
+                return;
+              }
+              Navigator.pop(ctx);
+            },
+            child: Text(tr('Speichern')),
+          ),
+        ],
+      ),
+    ),
+  );
 }

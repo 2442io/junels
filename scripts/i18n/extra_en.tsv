@@ -460,3 +460,20 @@ Sprachmodell	Language model
 Frage aus einem Link ausführen?	Run a request from a link?
 Dein gespeicherter Standard – ändere, was du anders möchtest. Zur Wahl steht nur, was auf diesem Gerät läuft.	Your saved default – change whatever you want different. Only what runs on this device is offered.
 Ändern	Change
+templates/ = Vorlagen für das Ergebnis (verbindlich) · references/, scripts/, assets/ liest Junels nur bei Bedarf	templates/ = templates for the result (binding) · references/, scripts/, assets/ are only read when needed
+Ergebnis-Vorlage schreiben	Write a result template
+Ergebnis-Vorlage ändern	Edit result template
+Ergebnis als Word	Result as Word
+Ergebnis als PDF	Result as PDF
+Ergebnis als Präsentation	Result as presentation
+Ergebnis im Chat	Result in chat
+Junels hält sich beim Ergebnis genau an diesen Aufbau und ersetzt jeden {{Platzhalter}}. Geschrieben wird in Markdown (# Überschrift, - Liste, | Tabelle |).	Junels follows this structure exactly and replaces every {{placeholder}}. Written in Markdown (# heading, - list, | table |).
+Name der Vorlage	Template name
+Ergebnis ausgeben als	Output the result as
+Antwort im Chat	Answer in chat
+Word-Dokument	Word document
+PDF-Dokument	PDF document
+Präsentation	Presentation
+Vorlage	Template
+Name und Text der Vorlage fehlen.	Template name and text are missing.
+Zu groß (max. 200 KB je Datei, 1 MB gesamt).	Too large (max. 200 KB per file, 1 MB in total).
