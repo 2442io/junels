@@ -14,6 +14,11 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.114.0', [
+    'Feedback im Admin-Bereich: In Auswertung → Feedback lässt sich „Mit Inhalt an den Admin-Bereich senden“ einschalten (Standard: aus) – dann gehen Wertung, Gründe, Kommentar, Frage und Antwort-Auszug an deine Agent-API',
+    'Im Admin-Bereich (Server v13): Abschnitt „Feedback“ mit Zahlen und Tabelle, Export als CSV oder Markdown für Tickets, Löschen am Server',
+    'Ausschalten löscht den Stand dieses Geräts am Server; Inhalte privater Chats werden nie gesendet',
+  ]),
   ('1.113.0', [
     'Feedback: Unter jeder Antwort gibt es Daumen hoch und Daumen runter; bei Daumen runter wählst du Gründe (falsch, unvollständig, zu lang …) und kannst einen Kommentar schreiben',
     'Auswertung → Feedback: Zahl und Anteil der guten Bewertungen, Gründe und Modelle bei Daumen runter, die letzte Kritik',

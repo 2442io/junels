@@ -433,6 +433,24 @@ class _Feedback extends StatelessWidget {
             ]),
           ),
       ],
+      if (app.sync.config.serverUrl.isNotEmpty)
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(tr('Mit Inhalt an den Admin-Bereich senden')),
+          subtitle: Text(tr('Schickt Wertung, Gründe, Kommentar, Frage und Antwort-Auszug unverschlüsselt an deine Agent-API – dort lesbar und exportierbar. Private Chats ohne Inhalt. Ausschalten löscht den Stand dieses Geräts am Server.')),
+          value: app.sync.config.shareFeedback,
+          onChanged: (v) async {
+            final messenger = ScaffoldMessenger.of(context);
+            app.sync.config.shareFeedback = v;
+            await app.sync.saveConfig();
+            app.refreshUi();
+            final err = await app.sync.uploadFeedback(clear: !v);
+            messenger.showSnackBar(SnackBar(
+                content: Text(err != null
+                    ? '${tr('Übertragen fehlgeschlagen')}: $err'
+                    : (v ? tr('Feedback an den Admin-Bereich gesendet.') : tr('Feedback dieses Geräts am Server gelöscht.')))));
+          },
+        ),
       const SizedBox(height: 12),
       Wrap(spacing: 8, children: [
         OutlinedButton.icon(icon: const Icon(Icons.table_chart_outlined, size: 18), label: Text(tr('Als CSV exportieren')), onPressed: () => export(false)),

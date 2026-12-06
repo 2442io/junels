@@ -539,3 +539,9 @@ Als CSV exportieren	Export as CSV
 Als Markdown (für Tickets)	As Markdown (for tickets)
 Export fehlgeschlagen	Export failed
 unbekannt	unknown
+Mit Inhalt an den Admin-Bereich senden	Send with content to the admin area
+Schickt Wertung, Gründe, Kommentar, Frage und Antwort-Auszug unverschlüsselt an deine Agent-API – dort lesbar und exportierbar. Private Chats ohne Inhalt. Ausschalten löscht den Stand dieses Geräts am Server.	Sends rating, reasons, comment, question and answer excerpt unencrypted to your Agent API – readable and exportable there. Private chats without content. Switching off deletes this device's data on the server.
+Übertragen fehlgeschlagen	Upload failed
+Feedback an den Admin-Bereich gesendet.	Feedback sent to the admin area.
+Feedback dieses Geräts am Server gelöscht.	This device's feedback deleted on the server.
+Geht mit Frage und Antwort-Auszug an deinen Admin-Bereich (in Auswertung → Feedback abschaltbar).	Goes to your admin area with question and answer excerpt (can be switched off under Analytics → Feedback).

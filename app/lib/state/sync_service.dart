@@ -69,6 +69,7 @@ class SyncConfig {
     this.deviceName = '',
     this.deviceId = '',
     this.shareStats = true,
+    this.shareFeedback = false,
   }) : categories = categories ?? SyncCategory.values.map((c) => c.prefix).toSet();
 
   /// Datenschutz-Stufe 0–4 (-1 = eigene Auswahl der Kategorien, wie bisher)
@@ -87,6 +88,9 @@ class SyncConfig {
   /// Auswertung (nur Zahlen) im Admin-Bereich zeigen
   bool shareStats;
 
+  /// Feedback MIT Inhalt (Kommentar, Frage, Antwort-Auszug) an den Admin-Bereich senden – bewusst standardmäßig aus.
+  bool shareFeedback;
+
   Map<String, Object> toJson() => {
         'serverUrl': serverUrl,
         'auto': auto,
@@ -95,6 +99,7 @@ class SyncConfig {
         'deviceName': deviceName,
         if (deviceId.isNotEmpty) 'deviceId': deviceId,
         'shareStats': shareStats,
+        if (shareFeedback) 'shareFeedback': true,
         'level': level,
         if (ssoName.isNotEmpty) 'ssoName': ssoName,
         if (ssoEmail.isNotEmpty) 'ssoEmail': ssoEmail,
@@ -107,6 +112,7 @@ class SyncConfig {
         deviceName: j['deviceName'] as String? ?? '',
         deviceId: j['deviceId'] as String? ?? '',
         shareStats: j['shareStats'] as bool? ?? true,
+        shareFeedback: j['shareFeedback'] as bool? ?? false,
         level: (j['level'] as num?)?.toInt() ?? -1,
         ssoName: j['ssoName'] as String? ?? '',
         ssoEmail: j['ssoEmail'] as String? ?? '',
@@ -502,6 +508,26 @@ class SyncService implements SyncSource {
       await syncHttpPost(_api('stats'), {'token': token, 'stats': stats});
     } catch (e) {
       appLog('Sync', 'Auswertung nicht übertragen: $e');
+    }
+  }
+
+  /// Feedback mit Inhalt an den Admin-Bereich (nur wenn eingeschaltet). [clear] = Stand dieses Geräts am Server löschen.
+  /// Rückgabe: Fehlertext oder null.
+  Future<String?> uploadFeedback({bool clear = false}) async {
+    if (config.serverUrl.trim().isEmpty || _legacyServer) return 'Keine Agent-API eingerichtet.';
+    if (!clear && !config.shareFeedback) return null;
+    final token = await Vault.read('sso:token');
+    if (token == null || token.isEmpty) return 'Bitte mit SSO anmelden.';
+    try {
+      await syncHttpPost(_api('feedback'), {
+        'token': token,
+        'device': config.deviceName.isEmpty ? defaultName : config.deviceName,
+        'items': clear ? const <Map<String, String>>[] : app.feedbackItems(),
+      });
+      return null;
+    } catch (e) {
+      appLog('Sync', 'Feedback nicht übertragen: $e');
+      return '$e'.replaceFirst('Exception: ', '');
     }
   }
 

@@ -2680,6 +2680,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     await storage.saveConversation(conv);
     if (rating != null) appLog('Feedback', '${rating > 0 ? '👍' : '👎'}${tags.isEmpty ? '' : ' (${tags.join(', ')})'}');
     notifyListeners();
+    if (sync.config.shareFeedback) unawaited(sync.uploadFeedback());
   }
 
   /// Alle Bewertungen aus allen Chats, neueste zuerst. Inhalte privater Chats bleiben draußen (nur Wertung und Gründe).
@@ -2706,6 +2707,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         out.add((
           when,
           {
+            'id': hexOf(sha256(utf8.encode('${c.id}|$i|${e.time.toIso8601String()}'))).substring(0, 24),
             'datum': '${when.year}-${when.month.toString().padLeft(2, '0')}-${when.day.toString().padLeft(2, '0')} '
                 '${when.hour.toString().padLeft(2, '0')}:${when.minute.toString().padLeft(2, '0')}',
             'wertung': e.rating! > 0 ? 'gut' : 'schlecht',

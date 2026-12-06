@@ -2579,7 +2579,9 @@ Future<void> _rateDialog(BuildContext context, AppController app, Conversation c
               decoration: InputDecoration(hintText: tr('Kommentar (optional) – was hättest du erwartet?'), border: const OutlineInputBorder()),
             ),
             const SizedBox(height: 8),
-            Text(tr('Bleibt auf diesem Gerät. Du findest alle Bewertungen unter Auswertung → Feedback und kannst sie dort exportieren.'),
+            Text(app.sync.config.shareFeedback
+                ? tr('Geht mit Frage und Antwort-Auszug an deinen Admin-Bereich (in Auswertung → Feedback abschaltbar).')
+                : tr('Bleibt auf diesem Gerät. Du findest alle Bewertungen unter Auswertung → Feedback und kannst sie dort exportieren.'),
                 style: Theme.of(ctx).textTheme.bodySmall),
           ]),
         ),
