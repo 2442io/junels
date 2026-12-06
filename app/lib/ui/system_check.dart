@@ -540,7 +540,7 @@ class _SetCard extends StatelessWidget {
   static const _kinds = [ModelKind.llm, ModelKind.stt, ModelKind.tts];
 
   /// Vorschlag bearbeiten: je Art ein Modell wählen, das hier läuft.
-  Future<void> _edit(BuildContext context, bool mobile) async {
+  Future<void> _edit(BuildContext context, bool mobile, {bool fromSaved = false}) async {
     final labels = {
       ModelKind.llm: tr('Sprachmodell'),
       ModelKind.stt: tr('Spracherkennung'),
@@ -550,6 +550,15 @@ class _SetCard extends StatelessWidget {
     final picked = <ModelKind, String?>{};
     for (final e in app.modelSet(mobile: mobile)) {
       picked[e.kind] = e.id;
+    }
+    // Gibt es schon einen gespeicherten Standard, zeigt der Dialog diesen – nicht wieder den Vorschlag
+    final saved = fromSaved ? app.settings.setups[app.deviceSetupName] : null;
+    if (saved != null) {
+      final m = app.models.where((m) => m.id == saved['lastModelId']).firstOrNull;
+      final llm = m == null ? null : modelCatalog.where((e) => e.kind == ModelKind.llm && (e.id == m.catalogId || e.fileName == m.fileName)).firstOrNull;
+      if (llm != null) picked[ModelKind.llm] = llm.id;
+      if (saved['sttModelId'] is String) picked[ModelKind.stt] = saved['sttModelId'] as String;
+      if (saved['ttsVoiceId'] is String) picked[ModelKind.tts] = saved['ttsVoiceId'] as String;
     }
     for (final k in _kinds) {
       if (picked[k] != null && !choices[k]!.any((e) => e.id == picked[k])) picked[k] = null;
@@ -564,12 +573,12 @@ class _SetCard extends StatelessWidget {
         ];
         final size = sel.where((e) => app.installedPath(e) == null).fold<int>(0, (a, e) => a + e.sizeBytes);
         return AlertDialog(
-          title: Text(tr('Setup anpassen')),
+          title: Text(saved != null ? tr('Standard für dieses Gerät') : tr('Setup anpassen')),
           content: SizedBox(
             width: 460,
             child: SingleChildScrollView(
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Text(tr('Vorschlag aus dem Systemcheck – ändere, was du anders möchtest. Zur Wahl steht nur, was auf diesem Gerät läuft.'),
+                Text(saved != null ? tr('Dein gespeicherter Standard – ändere, was du anders möchtest. Zur Wahl steht nur, was auf diesem Gerät läuft.') : tr('Vorschlag aus dem Systemcheck – ändere, was du anders möchtest. Zur Wahl steht nur, was auf diesem Gerät läuft.'),
                     style: t.bodySmall),
                 const SizedBox(height: 14),
                 for (final k in _kinds)
@@ -741,6 +750,8 @@ class _SetCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
+              if (mine != null)
+                TextButton(onPressed: () => _edit(context, app.device.isMobile, fromSaved: true), child: Text(tr('Ändern'))),
               TextButton(onPressed: () => openSetups(context), child: Text(tr('Geräte-Setups'))),
             ]),
           ],

@@ -1248,7 +1248,14 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         case ModelKind.llm:
           final m = storedModelFor(e);
           if (m != null) {
-            if (asDefault) settings.lastModelId = m.id;
+            if (asDefault) {
+              settings.lastModelId = m.id;
+              // Mit automatischer Modellwahl bestimmt das „schnelle“ Modell den Alltag – sonst lädt die
+              // Modellwahl nach der nächsten Pause wieder ihr eigenes Modell und der Standard wirkt nicht.
+              settings.fastModelId = m.id;
+              if (settings.strongModelId == m.id) settings.strongModelId = null;
+              _swapBack?.cancel();
+            }
             if (loadedModel?.path != m.path && !running) unawaited(loadModel(m));
           }
         case ModelKind.image:
@@ -1257,7 +1264,12 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       await storage.saveSettings(settings);
       notifyListeners();
     }
-    if (asDefault) await saveSetup(deviceSetupName, asThisDevice: true);
+    if (asDefault) {
+      await saveSetup(deviceSetupName, asThisDevice: true);
+      if (settings.autoModel) unawaited(refreshModelPlan());
+      appLog('Setup', 'Standard „$deviceSetupName“ gespeichert: ${set.map((e) => e.name).join(' · ')}'
+          '${failed.isEmpty ? '' : ' (nicht geladen: ${failed.join(', ')})'}');
+    }
     return failed;
   }
 

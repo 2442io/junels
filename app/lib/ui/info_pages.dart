@@ -14,6 +14,11 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.107.4', [
+    'Schnell einrichten: Der gespeicherte Standard gilt jetzt auch mit automatischer Modellwahl – das gewählte Sprachmodell wird ihr Alltagsmodell, statt dass sie nach einer Pause wieder ihr eigenes lädt',
+    'Der gespeicherte Standard lässt sich direkt im Systemcheck ändern („Ändern“); der Dialog zeigt dann deine Auswahl, nicht wieder den Vorschlag',
+    'Geräte-Setups merken sich auch die Modelle der automatischen Modellwahl',
+  ]),
   ('1.107.3', [
     'Wetter: Klein geschriebene Orte („wetter in tokio japan“, diktiert) und Fragen ohne „in“ („Wetter Tokio“, „Berlin Wetter“) werden erkannt – bisher kam dann still das Wetter des Heimatorts',
     'Begleiten: Tut ein Link beim Klicken nichts, öffnet Junels sein Ziel direkt; Sprungmarken innerhalb der Seite erkennt es und liest den Abschnitt, statt weiterzuklicken',
