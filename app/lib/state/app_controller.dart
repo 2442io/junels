@@ -344,8 +344,26 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   /// Chat, in dem gerade eine Antwort entsteht.
   String? runningConvId;
 
-  /// Läuft die Antwort im gerade angezeigten Chat?
-  bool get runningHere => running && runningConvId != null && runningConvId == current?.id;
+  /// Läuft die Antwort im gerade angezeigten Chat? (Hauptlauf oder paralleler Cloud-/On-Prem-Chat)
+  bool get runningHere => isRunningIn(current?.id);
+
+  /// Läuft in diesem Chat gerade eine Antwort?
+  bool isRunningIn(String? convId) =>
+      convId != null && ((running && runningConvId == convId) || _side.containsKey(convId));
+
+  /// Seit wann die Antwort im angezeigten Chat läuft.
+  DateTime? get runStartedHere => _side[current?.id]?.started ?? runStarted;
+
+  // Parallele Chats: Neben dem Hauptlauf dürfen Chats, die über Cloud oder On-Prem laufen, gleichzeitig antworten.
+  // Das lokale Modell rechnet weiter nur eine Antwort; Browser-Aufträge (Begleiten, Web-Jobs) laufen einzeln.
+  final Map<String, ({AgentHarness harness, DateTime started})> _side = {};
+
+  /// Hauptlauf + parallele Chats zusammen höchstens drei.
+  static const maxParallelChats = 3;
+  int get parallelChats => _side.length;
+
+  /// Der angezeigte Chat läuft als paralleler Chat (Kommentare an die laufende Antwort gehen dort nicht).
+  bool get sideHere => _side.containsKey(current?.id);
 
   /// Nachrichten, die warten, bis die laufende Antwort fertig ist (aus anderen Chats).
   final List<({Conversation conv, String text, List<Attachment> docs, ChatEntry placeholder})> _queue = [];
@@ -6024,6 +6042,21 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       onAnswer?.call('', true);
       return;
     }
+    // In diesem Chat läuft schon eine parallele Antwort (der Hauptlauf ist frei): nicht doppelt antworten – vormerken
+    final busyConv = target ?? current;
+    if (!running && busyConv != null && _side.containsKey(busyConv.id)) {
+      if (voice || onAnswer != null) {
+        onAnswer?.call('', true);
+        return;
+      }
+      final docs = List<Attachment>.of(withDocs ?? attachments);
+      if (withDocs == null) _attachments.remove(busyConv.id);
+      final ph = ChatEntry(role: 'user', text: input.trim(), attachments: docs.map((d) => d.name).toList());
+      busyConv.entries.add(ph);
+      _queue.add((conv: busyConv, text: input.trim(), docs: docs, placeholder: ph));
+      notifyListeners();
+      return;
+    }
     if (running) {
       // Im selben Chat: als Kommentar an den laufenden Auftrag geben – der Agent berücksichtigt ihn sofort
       final r = _runner, ans = _runningAnswer, here = current;
@@ -6047,6 +6080,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         onAnswer?.call('', true);
         return;
       }
+      // … außer dieser Chat läuft über Cloud/On-Prem: dann gleich parallel antworten
+      if (target == null && withDocs == null && !noHistory && await _trySideSend(input.trim())) return;
       final c = _ensureConversation();
       final docs = List<Attachment>.of(attachments);
       _attachments.remove(c.id);
@@ -6855,9 +6890,224 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     _drainQueue();
   }
 
+  /// Über welchen Anbieter dieser Chat parallel laufen kann (null = braucht das Modell am Gerät).
+  ProviderConfig? _sideProvider(Conversation c) {
+    final r = routingOf(c);
+    if (r == 'cloud') return deviceOnline ? cloudProvider : null;
+    if (r == 'onprem' || (r == 'hybrid' && hybridFirstOf(c) == 'onprem')) return onPremProvider;
+    return null;
+  }
+
+  /// Nachricht in einem anderen Chat, während schon eine Antwort läuft: parallel beantworten, wenn der Chat
+  /// über Cloud/On-Prem läuft (oder – im Hybrid-Modus – der Nutzer dem Ausweichen in die Cloud zustimmt).
+  /// false = nicht möglich → die Nachricht wartet wie bisher.
+  Future<bool> _trySideSend(String input) async {
+    final conv = current;
+    if (conv == null || conv.id == feedId || conv.id == runningConvId || _side.containsKey(conv.id)) return false;
+    if (1 + _side.length >= maxParallelChats) {
+      statusMessage = 'Es laufen schon $maxParallelChats Antworten – diese wartet, bis eine fertig ist';
+      return false;
+    }
+    // Skills (/befehl), Begleiten und Anhänge brauchen den vollen Ablauf (Browser, Dateien) → einzeln
+    if (input.startsWith('/') || wantsGuide(input) || attachments.isNotEmpty || isLocked(conv)) return false;
+    var p = _sideProvider(conv);
+    var cloud = p != null && !p.onPrem;
+    if (p == null && routingOf(conv) == 'hybrid' && cloudProvider != null && deviceOnline) {
+      // Hybrid: Das Modell am Gerät ist belegt – in die Cloud nur mit Nachfrage
+      final cp = cloudProvider!;
+      final ok = await deviceBridge.confirm(
+          'Jetzt über die Cloud beantworten?',
+          'Das Modell auf dem Gerät arbeitet gerade an einer anderen Antwort.\n\n'
+              'Diese Frage jetzt über „${cp.name}“ beantworten? Dabei geht der Inhalt dieses Chats an den Cloud-Anbieter.\n\n'
+              '„Nein“ = die Frage wartet, bis das Gerät frei ist.');
+      if (!ok) return false;
+      if (running == false) return false; // inzwischen frei → normaler Weg
+      p = cp;
+      cloud = true;
+    }
+    if (p == null) return false;
+    final provider = p;
+    final label = '${cloud ? 'Cloud' : 'On-Prem'} · ${provider.name} · ${provider.model}';
+
+    final history = <ChatMessage>[
+      for (final e in conv.entries)
+        if (!(e.role == 'user' && e.reaction != null && ackReaction(e.text) != null))
+          if (e.text.trim().isNotEmpty && e.error == null)
+            ChatMessage(e.role, e.role == 'assistant' ? cleanModelText(e.text) : e.text)
+          else if (e.role == 'assistant' && e.reaction != null)
+            ChatMessage('assistant', e.reaction!),
+    ];
+    final user = ChatEntry(role: 'user', text: input);
+    final answer = ChatEntry(role: 'assistant', via: label);
+    conv.entries..add(user)..add(answer);
+    if (conv.title == 'Neuer Chat') {
+      final t = input.replaceAll('\n', ' ');
+      conv.title = t.length > 40 ? '${t.substring(0, 40)}…' : t;
+    }
+    conv.updated = DateTime.now();
+
+    // Werkzeuge wie im Chat – ohne Browser/Begleiten/Computer (davon gibt es nur einen)
+    var tools = [
+      for (final t in toolsFor(input, hasImages: false, hasDocs: false))
+        if (!const {'browser', 'begleiten', 'computer'}.contains(t.name)) t,
+    ];
+    if (conv.internetOff || !deviceOnline) tools = [for (final t in tools) if (!t.requiresNetwork && !t.name.contains('__')) t];
+    var required = requiredToolFor(input);
+    if (required != null && !required.split('|').any((n) => tools.any((t) => t.name == n))) required = null;
+
+    final AgentBackend be;
+    try {
+      be = await remoteBackend(provider);
+    } catch (e) {
+      answer.error = '$e';
+      await storage.saveConversation(conv);
+      notifyListeners();
+      return true;
+    }
+    final system = _systemText(tools: tools);
+    AgentRunner mk() => _makeRunner(be, system, tools: tools, requiredTool: required, conv: conv, interactive: true);
+    final harness = AgentHarness(backend: be);
+    final started = DateTime.now();
+    _side[conv.id] = (harness: harness, started: started);
+    statusMessage = null;
+    appLog('Agent', 'Paralleler Chat über $label (${1 + _side.length} Antworten gleichzeitig)');
+    unawaited(BackgroundWork.begin('side-${conv.id}', 'Agent schreibt eine Antwort …'));
+    notifyListeners();
+
+    var netOnce = false;
+    Future<bool> net(String purpose) async {
+      if (conv.internetOff) return false;
+      if (conv.internetAllowed || netOnce) return true;
+      final ask = consentHandler;
+      if (ask == null) return false;
+      switch (await ask('$purpose\n(Chat „${conv.title}“)')) {
+        case NetworkChoice.once:
+          netOnce = true;
+          return true;
+        case NetworkChoice.chat:
+          conv.internetAllowed = true;
+          await storage.saveConversation(conv);
+          return true;
+        case NetworkChoice.deny:
+          return false;
+      }
+    }
+
+    final ctx = ToolContext(
+      requestNetwork: net,
+      propose: (a) {
+        answer.actions.add(a);
+        notifyListeners();
+      },
+      onArtifact: (a) {
+        conv.artifacts.add(a.toJson());
+        if (const {'pdf', 'pptx', 'docx', 'xlsx', 'image'}.contains(a.kind)) answer.files.add(a.content);
+        notifyListeners();
+      },
+    );
+    unawaited(() async {
+      var agentMode = false;
+      try {
+        final first = mk();
+        agentMode = first.agentMode;
+        await for (final ev in harness.run(
+            first: first,
+            again: mk,
+            history: history,
+            input: input,
+            context: ctx,
+            options: HarnessOptions(
+              source: 'chat',
+              budget: harnessBudget,
+              plan: activeProfile.verify ? CheckMode.auto : CheckMode.off,
+              verify: activeProfile.verify ? CheckMode.auto : CheckMode.off,
+            ))) {
+          switch (ev) {
+            case PlanMade(:final steps):
+              answer.steps.add(StepLog(step: answer.steps.length + 1)
+                ..thought = 'Mein Plan:\n${[for (var i = 0; i < steps.length; i++) '${i + 1}. ${steps[i]}'].join('\n')}'
+                ..observation = 'Plan erstellt');
+            case BudgetHit(:final what):
+              answer.steps.add(StepLog(step: answer.steps.length + 1)
+                ..thought = 'Zeit- bzw. Rechenbudget erreicht ($what) – ich höre hier auf.'
+                ..isError = true);
+            case StepStarted(step: final n):
+              if (agentMode) answer.steps.add(StepLog(step: n));
+            case StepStreaming(thought: final liveThought, answer: final liveAnswer):
+              if (agentMode && liveThought != null) answer.steps.lastOrNull?.thought = liveThought;
+              if (liveAnswer != null) answer.text = stripAnswerPreamble(liveAnswer, input, done: false) ?? '';
+            case ToolCalled(:final tool, :final args, thought: final callThought):
+              final last = answer.steps.lastOrNull;
+              if (last != null) {
+                last
+                  ..tool = tool
+                  ..args = args
+                  ..thought = callThought;
+              }
+            case ToolResult(:final output, :final isError, :final duration):
+              final last = answer.steps.lastOrNull;
+              if (last != null) {
+                last
+                  ..observation = output
+                  ..isError = isError
+                  ..durationMs = duration.inMilliseconds;
+              }
+            case FinalAnswer(:final text, :final truncated):
+              answer
+                ..text = (stripAnswerPreamble(text, input) ?? text).trim()
+                ..truncated = truncated;
+            case AgentFinished(:final reason, :final message):
+              switch (reason) {
+                case AgentStopReason.error:
+                  answer.error = message ?? 'Unbekannter Fehler';
+                case AgentStopReason.stepLimit:
+                  if (answer.text.isEmpty) answer.error = message ?? 'Schrittlimit erreicht';
+                case AgentStopReason.stopped:
+                  if (answer.text.isEmpty) answer.text = '_(gestoppt)_';
+                case AgentStopReason.answered:
+                  break;
+              }
+            default:
+              break;
+          }
+          notifyListeners();
+        }
+      } catch (e) {
+        answer.error = e.toString();
+      } finally {
+        if (answer.error != null) appLog('Agent', 'Paralleler Chat fehlgeschlagen: ${answer.error}', error: true);
+        answer.sources
+          ..clear()
+          ..addAll(_collectSources(answer, const [], const []));
+        final known = [input, for (final st in answer.steps) st.observation ?? ''].join('\n');
+        answer.text = stripInventedLinks(answer.text, known);
+        answer.cards = [
+          for (final st in answer.steps)
+            if (st.isError != true && const {'site_search', 'news', 'web_fetch', 'web_search'}.contains(st.tool))
+              for (final c in parseResultCards(st.observation ?? '')) {...c.toJson(), 'tag': cardTag(st.tool!, st.args)},
+        ].take(60).toList();
+        if (answer.cards.isNotEmpty) answer.text = _stripCardLinks(answer.text);
+        answer.durationMs = DateTime.now().difference(started).inMilliseconds;
+        conv.updated = DateTime.now();
+        _side.remove(conv.id);
+        unawaited(BackgroundWork.end('side-${conv.id}'));
+        if (be is RemoteBackend) be.close();
+        try {
+          await storage.saveConversation(conv);
+        } catch (_) {}
+        appLog('Agent', 'Paralleler Chat fertig: ${answer.steps.length} Schritt(e), ${(DateTime.now().difference(started).inMilliseconds / 1000).toStringAsFixed(1)} s');
+        notifyListeners();
+        _drainQueue();
+      }
+    }());
+    return true;
+  }
+
   void _drainQueue() {
     if (_queue.isNotEmpty && !running) {
-      final q = _queue.removeAt(0);
+      final i = _queue.indexWhere((x) => !_side.containsKey(x.conv.id));
+      if (i < 0) return;
+      final q = _queue.removeAt(i);
       q.conv.entries.remove(q.placeholder);
       statusMessage = null;
       unawaited(send(q.text, target: q.conv, withDocs: q.docs));
@@ -7009,6 +7259,12 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void stop() {
+    // Paralleler Chat im Blick: nur diesen stoppen, der Hauptlauf arbeitet weiter
+    final side = _side[current?.id];
+    if (side != null) {
+      side.harness.stop();
+      return;
+    }
     if (_pilotRunning) {
       _pilotStop = true;
       browser.finishHandOver(false);

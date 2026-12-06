@@ -14,6 +14,11 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.112.0', [
+    'Mehrere Chats gleichzeitig: Läuft schon eine Antwort, antwortet ein anderer Chat sofort parallel, wenn er über Cloud oder On-Prem läuft – bis zu drei Antworten gleichzeitig, jede mit eigenem Stopp-Knopf',
+    'Hybrid-Chats: Ist das Modell am Gerät belegt, fragt Junels, ob die Frage ausnahmsweise über die Cloud beantwortet werden soll – ohne dein Ja wartet sie wie bisher',
+    'Unverändert einzeln: das Modell am Gerät (eine Antwort gleichzeitig), Begleiten und Web-Jobs (ein Browser), Skills mit /befehl und Nachrichten mit Anhang',
+  ]),
   ('1.111.0', [
     'Neue Rechen-Bibliothek für Sprachmodelle (llama.cpp b13035 statt b12522) – Voraussetzung für die Qwen-4-Bauart; betrifft alle lokalen Modelle',
     'Neu im Katalog (Mac): Qwen 4 35B A3B – 37 GB, für Macs mit viel Arbeitsspeicher. Vorerst ohne Bildverständnis; fürs Gespräch („hört direkt“) bleibt Qwen3-Omni, am Handy bleibt Gemma',

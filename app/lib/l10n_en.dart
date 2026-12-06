@@ -1273,4 +1273,5 @@ const enStrings = <String, String>{
   'Du hast gerade keine Chats per Link geteilt.': 'You have no chats shared by link right now.',
   'Von einem anderen Gerät geteilt': 'Shared from another device',
   'Link löschen': 'Delete link',
+  'Nächste Frage – wird nach dieser Antwort beantwortet …': 'Next question – answered after this one …',
 };

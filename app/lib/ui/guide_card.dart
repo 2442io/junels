@@ -28,7 +28,7 @@ class _GuideCardState extends State<GuideCard> {
     final cur = g.current;
     final total = g.steps.length;
     final watch = app.browser.watch;
-    final busy = app.running && app.runningConvId == conv.id;
+    final busy = app.running && app.runningConvId == conv.id; // Begleiten läuft nie parallel
 
     Widget stepRow(int i) {
       final s = g.steps[i];

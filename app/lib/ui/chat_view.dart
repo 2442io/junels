@@ -833,7 +833,7 @@ class _LiveStatusState extends State<_LiveStatus> {
     _tick ??= Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) setState(() {});
     });
-    final since = app.runningHere ? app.runStarted : (loading ? app.loadStarted : null);
+    final since = app.runningHere ? app.runStartedHere : (loading ? app.loadStarted : null);
     return ValueListenableBuilder<ChatDecision?>(
       valueListenable: app.pendingDecision,
       builder: (context, d, _) {
@@ -1967,7 +1967,7 @@ class _InputBarState extends State<_InputBar> {
                         hintText: !ready
                             ? tr('Zuerst ein Modell laden oder einen Anbieter einrichten')
                             : app.runningHere
-                                ? tr('Kommentar ergänzen – der Agent berücksichtigt ihn sofort …')
+                                ? (app.sideHere ? tr('Nächste Frage – wird nach dieser Antwort beantwortet …') : tr('Kommentar ergänzen – der Agent berücksichtigt ihn sofort …'))
                                 : (app.warming ? tr('Modell wird vorbereitet … (du kannst schon schreiben)') : tr('Frag Junels oder gib einen Auftrag …')),
                         filled: false,
                         border: InputBorder.none,

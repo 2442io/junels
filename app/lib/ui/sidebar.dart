@@ -79,7 +79,7 @@ class _SidebarState extends State<Sidebar> {
           key: ValueKey(conv.id),
           conv: conv,
           selected: app.current?.id == conv.id && (active == null || active == AppSection.chat),
-          running: app.running && app.runningConvId == conv.id,
+          running: app.isRunningIn(conv.id),
           onTap: () {
             app.selectConversation(conv);
             _go(AppSection.chat);
