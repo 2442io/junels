@@ -646,8 +646,7 @@ class _SetCard extends StatelessWidget {
       final missing = set.where((e) => app.installedPath(e) == null).toList();
       final size = missing.fold<int>(0, (a, e) => a + e.sizeBytes);
       final busy = set.any((e) => app.downloads[e.id]?.active == true);
-      return Expanded(
-        child: Container(
+      return Container(
           decoration: BoxDecoration(
             border: Border.all(color: scheme.outlineVariant),
             borderRadius: BorderRadius.circular(14),
@@ -694,7 +693,6 @@ class _SetCard extends StatelessWidget {
               ]),
             ],
           ),
-        ),
       );
     }
 
@@ -717,8 +715,17 @@ class _SetCard extends StatelessWidget {
             Text(tr('Vorschläge aus Sprachmodell, Spracherkennung und Stimme – nur was laut Systemcheck auf diesem Gerät läuft. Über „Anpassen“ stellst du dein eigenes Set zusammen und speicherst es als Standard für dieses Gerät.'),
                 style: t.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
             const SizedBox(height: 12),
-            IntrinsicHeight(
-              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [option(true), const SizedBox(width: 12), option(false)]),
+            // Schmal (Handy): untereinander, sonst nebeneinander
+            LayoutBuilder(
+              builder: (context, box) => box.maxWidth < 520
+                  ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [option(true), const SizedBox(height: 12), option(false)])
+                  : IntrinsicHeight(
+                      child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        Expanded(child: option(true)),
+                        const SizedBox(width: 12),
+                        Expanded(child: option(false)),
+                      ]),
+                    ),
             ),
             const SizedBox(height: 10),
             Row(children: [

@@ -14,6 +14,10 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.107.2', [
+    'Systemcheck → „Schnell einrichten“ am Handy: Die beiden Vorschläge stehen jetzt untereinander, die Knöpfe „Laden & aktivieren“ und „Anpassen …“ brechen nicht mehr um',
+    'Webseite (Server v11) überarbeitet: neue Funktionen und neue Bilder aus der App',
+  ]),
   ('1.107.1', [
     'Sicherheitsprüfung der App – Korrekturen: Links der Form junels://frage?text=… schicken einen Auftrag nicht mehr sofort ab; Junels zeigt den Text und fragt erst (so kann keine Webseite heimlich Aufträge auslösen)',
     'Schutz des Heimnetzes: Webseiten können Junels nicht mehr per Weiterleitung oder trickreicher Schreibweise (IPv6, Zahlen-Adressen) auf Router, NAS & Co. schicken; der Browser öffnet lokale Adressen nur, wenn du sie selbst nennst',
