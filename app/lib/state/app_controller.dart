@@ -5043,11 +5043,18 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       if (err != null) errors.add(err);
     }
     if (c.send && c.text.isNotEmpty && c.files.isEmpty && !running) {
-      // Kurzbefehl: neue Frage direkt stellen
-      newConversation();
-      unawaited(send(c.text));
-      appLog('Teilen', 'Frage per Kurzbefehl');
-      return;
+      // Kurzbefehl/Link junels://frage?text=…: Jede Webseite oder App kann so einen Link auslösen –
+      // darum erst zeigen, was gefragt wird, und nur nach Bestätigung abschicken.
+      final shown = c.text.length > 600 ? '${c.text.substring(0, 600)} …' : c.text;
+      final ok = await deviceBridge.confirm('Frage aus einem Link ausführen?',
+          'Ein Link oder Kurzbefehl möchte Junels diesen Auftrag geben:\n\n$shown\n\nNur bestätigen, wenn du das selbst ausgelöst hast.');
+      if (ok && !running) {
+        newConversation();
+        unawaited(send(c.text));
+        appLog('Teilen', 'Frage per Kurzbefehl (bestätigt)');
+        return;
+      }
+      appLog('Teilen', 'Frage per Link nicht bestätigt – nur ins Eingabefeld gelegt');
     }
     if (c.text.isNotEmpty) pendingInput.value = c.text;
     appLog('Teilen', '${c.files.length} Datei(en)${c.text.isEmpty ? '' : ', Text'} empfangen');

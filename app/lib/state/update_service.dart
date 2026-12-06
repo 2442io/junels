@@ -11,6 +11,7 @@ import 'package:path_provider/path_provider.dart' as pp;
 
 import '../version.dart';
 import 'native_files.dart';
+import 'vault.dart';
 import 'voice_service.dart' show appLog;
 
 const _repo = '2442io/junels';
@@ -43,13 +44,26 @@ class UpdateService {
   bool _busy = false;
 
   File get _tokenFile => File('${root.path}/update_token');
+  static const _tokenKey = 'update:github_token';
   bool get hasToken => (_token ?? '').isNotEmpty;
   bool get supported => Platform.isAndroid || Platform.isMacOS;
   String get _platform => Platform.isAndroid ? 'android' : 'macos';
 
   Future<void> init() async {
     try {
-      if (await _tokenFile.exists()) _token = (await _tokenFile.readAsString()).trim();
+      // Der GitHub-Token liegt im Tresor (Schlüsselbund/Keystore). Ältere Versionen hatten ihn als
+      // Klartext-Datei – einmalig übernehmen und die Datei löschen.
+      _token = (await Vault.read(_tokenKey))?.trim();
+      if (await _tokenFile.exists()) {
+        final old = (await _tokenFile.readAsString()).trim();
+        if ((_token ?? '').isEmpty && old.isNotEmpty && Vault.secure) {
+          await Vault.write(_tokenKey, old);
+          _token = old;
+        } else if ((_token ?? '').isEmpty) {
+          _token = old;
+        }
+        if (Vault.secure) await _tokenFile.delete();
+      }
     } catch (_) {}
     if (!supported) return;
     // Öffentliches Repository: kein Token nötig; privat: nur mit Token
@@ -61,17 +75,26 @@ class UpdateService {
     _token = token.trim();
     if (_token!.isEmpty) {
       try {
-        await _tokenFile.delete();
+        await Vault.delete(_tokenKey);
+        if (await _tokenFile.exists()) await _tokenFile.delete();
       } catch (_) {}
       available.value = null;
       return;
     }
-    await _tokenFile.writeAsString(_token!);
+    if (Vault.secure) {
+      await Vault.write(_tokenKey, _token);
+    } else {
+      await _tokenFile.writeAsString(_token!);
+    }
     _timer ??= Timer.periodic(const Duration(hours: 6), (_) => check(quiet: true));
     await check();
   }
 
-  Future<HttpClientResponse> _get(HttpClient c, Uri url, {bool binary = false, bool auth = true, int from = 0}) async {
+  Future<HttpClientResponse> _get(HttpClient c, Uri url, {bool binary = false, bool auth = true, int from = 0, int hops = 0}) async {
+    // Updates nur verschlüsselt laden; der Token geht ausschließlich an GitHub selbst
+    if (url.scheme != 'https') throw Exception('Unsichere Download-Adresse abgelehnt');
+    if (auth && url.host != 'api.github.com') auth = false;
+    if (hops > 5) throw Exception('Zu viele Weiterleitungen');
     final req = await c.getUrl(url);
     req.followRedirects = false;
     req.headers.set('User-Agent', 'Junels/$appVersion');
@@ -84,7 +107,7 @@ class UpdateService {
       await res.drain<void>();
       if (loc == null) throw Exception('Weiterleitung ohne Ziel');
       // Download-Server (S3) ohne GitHub-Token aufrufen
-      return _get(c, Uri.parse(loc), binary: binary, auth: false, from: from);
+      return _get(c, url.resolve(loc), binary: binary, auth: false, from: from, hops: hops + 1);
     }
     return res;
   }
@@ -147,7 +170,8 @@ class UpdateService {
     // mit der macOS die neue App gar nicht startet („kann nicht geöffnet werden“). Über den Browser geladen
     // ist es ein normaler Download, den macOS nach einmaligem „Öffnen“ startet.
     if (Platform.isMacOS) {
-      final url = info.browserUrl.isNotEmpty ? info.browserUrl : 'https://github.com/$_repo/releases/download/aktuell/${info.assetName}';
+      const fallback = 'https://github.com/$_repo/releases/download/aktuell/Junels.dmg';
+      final url = info.browserUrl.startsWith('https://github.com/$_repo/') ? info.browserUrl : fallback;
       await NativeFiles.openUrl(url);
       status.value = 'Download läuft im Browser – danach die Datei öffnen und Junels auf „Programme“ ziehen.';
       appLog('Update', '${info.version}: Download im Browser gestartet');

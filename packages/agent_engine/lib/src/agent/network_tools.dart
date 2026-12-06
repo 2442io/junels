@@ -375,11 +375,53 @@ class WebFetchTool extends AgentTool {
     return b.toString();
   }
 
-  static bool _isPrivateHost(String h) =>
-      h == 'localhost' ||
+  static bool _isPrivateHost(String h) => isPrivateHost(h);
+}
+
+/// Adresse im eigenen Gerät oder Heimnetz (Router, NAS, lokale Dienste)? Solche Ziele ruft der
+/// Agent nicht von sich aus ab – eine Webseite könnte ihn sonst dorthin schicken.
+bool isPrivateHost(String host) {
+  var h = host.trim().toLowerCase();
+  if (h.startsWith('[') && h.endsWith(']')) h = h.substring(1, h.length - 1);
+  if (h.endsWith('.')) h = h.substring(0, h.length - 1);
+  if (h.isEmpty) return true;
+  if (h == 'localhost' ||
+      h.endsWith('.localhost') ||
       h.endsWith('.local') ||
-      RegExp(r'^(127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|0\.)').hasMatch(h) ||
-      h == '::1';
+      h.endsWith('.lan') ||
+      h.endsWith('.internal') ||
+      h.endsWith('.intranet') ||
+      h.endsWith('.home.arpa') ||
+      h.endsWith('.fritz.box') ||
+      h == 'fritz.box') {
+    return true;
+  }
+  // Schreibweisen wie 2130706433, 0x7f000001 oder 127.1 löst das System als IPv4 auf
+  if (RegExp(r'^(0x[0-9a-f]+|\d+)(\.(0x[0-9a-f]+|\d+)){0,2}$').hasMatch(h) && !RegExp(r'^\d+\.\d+\.\d+\.\d+$').hasMatch(h)) {
+    return true;
+  }
+  final v4 = RegExp(r'^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$').firstMatch(h);
+  if (v4 != null) {
+    final a = int.parse(v4.group(1)!), b = int.parse(v4.group(2)!);
+    return a == 0 ||
+        a == 10 ||
+        a == 127 ||
+        (a == 169 && b == 254) ||
+        (a == 172 && b >= 16 && b <= 31) ||
+        (a == 192 && b == 168) ||
+        (a == 100 && b >= 64 && b <= 127) ||
+        a >= 224;
+  }
+  if (h.contains(':')) {
+    // IPv6: Loopback, link-lokal, private Bereiche und eingebettete IPv4-Adressen
+    if (h == '::' || h == '::1') return true;
+    if (h.startsWith('fe8') || h.startsWith('fe9') || h.startsWith('fea') || h.startsWith('feb')) return true;
+    if (h.startsWith('fc') || h.startsWith('fd')) return true;
+    final m = RegExp(r'^::(?:ffff:)?(\d+\.\d+\.\d+\.\d+)$').firstMatch(h);
+    if (m != null) return isPrivateHost(m.group(1)!);
+    if (h.startsWith('::ffff:')) return true;
+  }
+  return false;
 }
 
 /// GET mit Zeitlimit, Größenlimit und Zeichensatz-Erkennung.
@@ -388,10 +430,27 @@ Future<String> httpGetText(Uri uri) async {
     ..connectionTimeout = const Duration(seconds: 15)
     ..userAgent = browserUserAgent;
   try {
-    final req = await client.getUrl(uri);
-    req.headers.set(HttpHeaders.acceptHeader, 'text/html,application/xhtml+xml,application/xml;q=0.9,text/plain;q=0.8,*/*;q=0.5');
-    req.headers.set(HttpHeaders.acceptLanguageHeader, 'de-AT,de;q=0.9,en;q=0.7');
-    final resp = await req.close().timeout(const Duration(seconds: 20));
+    // Weiterleitungen selbst folgen: Eine öffentliche Seite darf nicht ins eigene Netz umleiten.
+    final startPrivate = isPrivateHost(uri.host);
+    var at = uri;
+    late HttpClientResponse resp;
+    for (var hop = 0;; hop++) {
+      final req = await client.getUrl(at);
+      req.followRedirects = false;
+      req.headers.set(HttpHeaders.acceptHeader, 'text/html,application/xhtml+xml,application/xml;q=0.9,text/plain;q=0.8,*/*;q=0.5');
+      req.headers.set(HttpHeaders.acceptLanguageHeader, 'de-AT,de;q=0.9,en;q=0.7');
+      resp = await req.close().timeout(const Duration(seconds: 20));
+      if (!resp.isRedirect) break;
+      final loc = resp.headers.value(HttpHeaders.locationHeader);
+      await resp.drain<void>();
+      if (loc == null || hop >= 7) throw ToolException('Zu viele Weiterleitungen bei ${uri.host}');
+      final next = at.resolve(loc);
+      if (next.scheme != 'http' && next.scheme != 'https') throw ToolException('${uri.host} leitet auf eine ungültige Adresse um');
+      if (!startPrivate && isPrivateHost(next.host)) {
+        throw ToolException('${uri.host} leitet auf eine lokale Netzwerkadresse um – nicht erlaubt.');
+      }
+      at = next;
+    }
     if (resp.statusCode == 503 || resp.statusCode == 429 || resp.statusCode == 403) {
       await resp.drain<void>();
       throw ToolException('${uri.host} blockiert automatische Abrufe (HTTP ${resp.statusCode})');

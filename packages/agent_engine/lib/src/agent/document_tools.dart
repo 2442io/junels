@@ -64,6 +64,9 @@ class OutputSpace {
   /// Sucht ein Bild: absoluter Pfad, Datei im Ausgabe-Ordner oder bekannter Anhang.
   Uint8List? resolveImage(String src) {
     final name = Uri.decodeFull(src.trim());
+    // Nur Bilddateien und kein „..“ – ein Dokument soll keine beliebigen Dateien einlesen können
+    if (name.replaceAll('\\', '/').split('/').contains('..')) return null;
+    if (name.startsWith('/') && !RegExp(r'\.(png|jpe?g|webp|gif|bmp|svg)$', caseSensitive: false).hasMatch(name)) return null;
     final candidates = <String>[
       name,
       '${dir.path}/$name',

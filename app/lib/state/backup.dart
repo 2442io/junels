@@ -98,8 +98,11 @@ class Backup {
     }
     var n = 0;
     for (final entry in z.entries) {
-      final k = entry.key;
-      if (k.contains('..')) continue;
+      final k = entry.key.replaceAll('\\', '/');
+      final segs = k.split('/');
+      if (segs.any((s) => s == '..' || s == '.' || s.isEmpty)) continue;
+      // Modelle, Updates, Schlüssel und Tokens kommen nie aus einer Sicherung
+      if (segs.any(_skipDirs.contains) || _skipFiles.contains(segs.last)) continue;
       final String target;
       if (k.startsWith('daten/')) {
         target = '${root.path}/${k.substring(6)}';

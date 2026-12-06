@@ -249,7 +249,13 @@ class JunelsMcpServer {
         return await send(405);
       }
       if ((req.contentLength) > 1024 * 1024) return await send(413);
-      final raw = await utf8.decoder.bind(req).join();
+      // auch ohne Längenangabe (chunked) höchstens 1 MB annehmen
+      final bytes = <int>[];
+      await for (final chunk in req) {
+        bytes.addAll(chunk);
+        if (bytes.length > 1024 * 1024) return await send(413);
+      }
+      final raw = utf8.decode(bytes, allowMalformed: true);
       Object? msg;
       try {
         msg = jsonDecode(raw);

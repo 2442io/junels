@@ -494,7 +494,12 @@ class BrowserTool extends AgentTool {
     await d.show();
     switch (action) {
       case 'open' || 'goto' || 'navigate':
-        await d.open(_url(target));
+        final dest = _url(target);
+        // Geräte im eigenen Netz (Router, NAS …) nur, wenn der Nutzer die Adresse selbst genannt hat
+        if (isPrivateHost(dest.host) && !ctx.userRequest.toLowerCase().contains(dest.host.toLowerCase())) {
+          throw ToolException('„${dest.host}“ liegt im lokalen Netz. Solche Adressen öffne ich nur, wenn der Nutzer sie selbst nennt.');
+        }
+        await d.open(dest);
         await d.settle();
         // Inhalte, die per JavaScript nachgeladen werden: kurz warten, bis Einträge da sind
         for (var i = 0; i < 3; i++) {

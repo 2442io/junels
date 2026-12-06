@@ -14,6 +14,13 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.107.1', [
+    'Sicherheitsprüfung der App – Korrekturen: Links der Form junels://frage?text=… schicken einen Auftrag nicht mehr sofort ab; Junels zeigt den Text und fragt erst (so kann keine Webseite heimlich Aufträge auslösen)',
+    'Schutz des Heimnetzes: Webseiten können Junels nicht mehr per Weiterleitung oder trickreicher Schreibweise (IPv6, Zahlen-Adressen) auf Router, NAS & Co. schicken; der Browser öffnet lokale Adressen nur, wenn du sie selbst nennst',
+    'Der GitHub-Token für Updates liegt jetzt im Tresor (Schlüsselbund/Keystore) statt als Datei; Updates werden nur noch über verschlüsselte Adressen geladen',
+    'E-Mail-Versand prüft Empfänger und Absender streng – keine eingeschleusten Zusatz-Empfänger oder Kopfzeilen',
+    'Wiederherstellen einer Sicherung überschreibt keine Modelle, Updates, Schlüssel oder Tokens; MCP-Server begrenzt die Anfragegröße in jedem Fall',
+  ]),
   ('1.107.0', [
     'Systemcheck → „Schnell einrichten“: Jeder Vorschlag (Handy/Desktop) hat jetzt „Anpassen …“ – Sprachmodell, Spracherkennung und Stimme selbst wählen (nur was auf diesem Gerät läuft), Download-Größe wird mitgerechnet',
     'Das eigene Set lässt sich dabei als Standard für dieses Gerät speichern; es landet bei den Geräte-Setups und wird nach Sicherung oder Abgleich automatisch wieder eingestellt',

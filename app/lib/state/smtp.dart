@@ -80,6 +80,11 @@ class _Conn {
 /// Schickt eine Mail; wirft [SmtpException] mit verständlicher Meldung.
 Future<void> sendMail(SmtpAccount a,
     {required String to, required String subject, required String body, bool allowInsecure = false}) async {
+  // Adressen landen unverändert in SMTP-Befehlen und Kopfzeilen: keine Zeilenumbrüche, Klammern, Leerzeichen
+  to = to.trim();
+  final addr = RegExp(r'^[^\s<>"(),;:\\@\x00-\x1f\x7f]+@[^\s<>"(),;:\\@\x00-\x1f\x7f]+\.[^\s<>"(),;:\\@\x00-\x1f\x7f]+$');
+  if (!addr.hasMatch(to)) throw SmtpException('Empfänger-Adresse ungültig (genau eine E-Mail-Adresse angeben)');
+  if (!addr.hasMatch(a.from.trim())) throw SmtpException('Absender-Adresse ungültig');
   if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(to)) throw SmtpException('Keine gültige Empfänger-Adresse: „$to“');
   Socket s;
   try {
