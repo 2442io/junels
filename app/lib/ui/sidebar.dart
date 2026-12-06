@@ -3,10 +3,12 @@ import 'dart:io';
 // Chats (durchsuchbar) und unten Einstellungen & Hilfe.
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../data/models.dart';
 import '../state/app_controller.dart';
 import '../state/app_scope.dart';
+import '../state/native_files.dart';
 import '../version.dart';
 import 'conversation_page.dart';
 import 'nav.dart';
@@ -555,6 +557,8 @@ class _ChatRowState extends State<_ChatRow> {
             title: Text(conv.folder == null ? tr('In Ordner verschieben …') : 'Ordner: ${conv.folder} – ändern …'),
             onTap: () => Navigator.pop(ctx, 'folder'),
           ),
+          if (!app.isLocked(conv) && conv.entries.isNotEmpty)
+            ListTile(leading: const Icon(Icons.ios_share), title: Text(tr('Teilen …')), onTap: () => Navigator.pop(ctx, 'share')),
           ListTile(leading: const Icon(Icons.edit_outlined), title: Text(tr('Umbenennen')), onTap: () => Navigator.pop(ctx, 'rename')),
           ListTile(leading: const Icon(Icons.delete_outline), title: Text(tr('Chat löschen')), onTap: () => Navigator.pop(ctx, 'delete')),
         ]),
@@ -573,6 +577,8 @@ class _ChatRowState extends State<_ChatRow> {
       case 'folder':
         final f = await _pickFolder(context, app.chatFolders, conv.folder);
         if (f != null) await app.setFolder(conv, f == '-' ? null : f);
+      case 'share':
+        await shareConversation(context, app, conv);
       case 'rename':
         final t = await _askText(context, tr('Chat umbenennen'), conv.title);
         if (t != null) await app.renameConversation(conv, t);
@@ -951,5 +957,40 @@ class _TopDrop extends StatelessWidget {
             ),
       ),
     );
+  }
+}
+
+
+/// Chat teilen: als Text kopieren oder als Datei (Markdown/PDF) an andere Apps geben.
+Future<void> shareConversation(BuildContext context, AppController app, Conversation conv) async {
+  final how = await showModalBottomSheet<String>(
+    context: context,
+    showDragHandle: true,
+    builder: (ctx) => SafeArea(
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        ListTile(
+          title: Text(tr('Chat teilen')),
+          subtitle: Text(conv.private
+              ? tr('Achtung: Das ist ein privater Chat. Geteilt wird der ganze Verlauf im Klartext.')
+              : tr('Geteilt werden Fragen, Antworten und Links – keine Denkschritte, keine Anhänge.')),
+        ),
+        ListTile(leading: const Icon(Icons.copy_outlined), title: Text(tr('Als Text kopieren')), onTap: () => Navigator.pop(ctx, 'copy')),
+        ListTile(leading: const Icon(Icons.picture_as_pdf_outlined), title: Text(tr('Als PDF teilen')), onTap: () => Navigator.pop(ctx, 'pdf')),
+        ListTile(leading: const Icon(Icons.description_outlined), title: Text(tr('Als Markdown-Datei teilen')), onTap: () => Navigator.pop(ctx, 'md')),
+      ]),
+    ),
+  );
+  if (how == null || !context.mounted) return;
+  final messenger = ScaffoldMessenger.of(context);
+  try {
+    if (how == 'copy') {
+      await Clipboard.setData(ClipboardData(text: app.conversationMarkdown(conv)));
+      messenger.showSnackBar(SnackBar(content: Text(tr('Chat in die Zwischenablage kopiert.'))));
+      return;
+    }
+    final f = await app.exportConversation(conv, pdf: how == 'pdf');
+    await NativeFiles.share(f.path);
+  } catch (e) {
+    messenger.showSnackBar(SnackBar(content: Text('${tr('Teilen fehlgeschlagen')}: $e')));
   }
 }

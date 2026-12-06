@@ -2647,6 +2647,62 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
 
   bool isLocked(Conversation? c) => c != null && c.private && !_unlocked.contains(c.id);
 
+  // ---------------------------------------------------------------- Chat teilen
+
+  /// Chat als Markdown: Fragen und Antworten in Reihenfolge, Karten und Web-Quellen als Links.
+  /// Denkschritte, Werkzeug-Aufrufe und Anhänge bleiben draußen.
+  String conversationMarkdown(Conversation c) {
+    final b = StringBuffer('# ${c.title.trim().isEmpty ? 'Chat' : c.title.trim()}\n\n');
+    final d = c.updated;
+    b.writeln('_Aus Junels · ${d.day}.${d.month}.${d.year}_\n');
+    for (final e in c.entries) {
+      final text = e.text.trim();
+      if (e.role == 'user') {
+        if (text.isEmpty) continue;
+        b.writeln('**${isEnglish ? 'Question' : 'Frage'}:** $text\n');
+        continue;
+      }
+      final cards = e.cards;
+      if (text.isEmpty && cards.isEmpty) continue;
+      b.writeln('**Junels:**\n');
+      if (text.isNotEmpty) b.writeln('$text\n');
+      for (final k in cards) {
+        final title = '${k['title'] ?? ''}'.trim(), link = '${k['link'] ?? ''}'.trim(), note = '${k['note'] ?? ''}'.trim();
+        if (title.isEmpty) continue;
+        b.writeln('- ${link.startsWith('http') ? '[$title]($link)' : title}${note.isEmpty ? '' : ' – $note'}');
+      }
+      if (cards.isNotEmpty) b.writeln();
+      final web = [for (final s in e.sources) if (s.kind == 'web' && (s.url ?? '').startsWith('http')) s];
+      if (web.isNotEmpty) {
+        b.writeln('${isEnglish ? 'Sources' : 'Quellen'}: ${web.map((s) => '[${s.label}](${s.url})').join(' · ')}\n');
+      }
+    }
+    return b.toString().trimRight() + '\n';
+  }
+
+  /// Chat als Datei zum Teilen (md oder pdf) – liegt im Zwischenspeicher, nicht in den Ausgaben.
+  Future<File> exportConversation(Conversation c, {bool pdf = false}) async {
+    final dir = Directory('${storage.root.path}/tmp/teilen')..createSync(recursive: true);
+    for (final old in dir.listSync().whereType<File>()) {
+      try {
+        old.deleteSync();
+      } catch (_) {}
+    }
+    var name = c.title.replaceAll(RegExp(r'[\\/:*?"<>|\n\r\t]'), ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (name.isEmpty) name = 'Chat';
+    if (name.length > 60) name = name.substring(0, 60).trim();
+    final md = conversationMarkdown(c);
+    final f = File('${dir.path}/$name.${pdf ? 'pdf' : 'md'}');
+    if (pdf) {
+      // Titel steht schon als Überschrift im Dokument
+      await f.writeAsBytes(buildPdfDocument(title: name, markdown: md.replaceFirst(RegExp(r'^# .*\n+'), '')));
+    } else {
+      await f.writeAsString(md);
+    }
+    appLog('Teilen', 'Chat als ${pdf ? 'PDF' : 'Markdown'} bereitgestellt (${c.entries.length} Einträge)');
+    return f;
+  }
+
   /// Fingerabdruck / Gerätecode abfragen. Liefert eine Fehlermeldung oder null bei Erfolg.
   /// Fragt nach dem App-Code (UI setzt das). [create]: neuen Code festlegen. null = abgebrochen.
   Future<String?> Function(bool create)? pinPrompt;

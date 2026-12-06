@@ -14,6 +14,10 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.109.0', [
+    'Chats teilen: Im Menü eines Chats (⋯) gibt es „Teilen …“ – als Text kopieren, als PDF oder als Markdown-Datei an andere Apps geben (Mail, Messenger, AirDrop …)',
+    'Geteilt werden Fragen, Antworten, Karten-Links und Web-Quellen – keine Denkschritte und keine Anhänge; bei privaten Chats warnt Junels vorher',
+  ]),
   ('1.108.0', [
     'Skills mit Ergebnis-Vorlagen: Eine Vorlage im Skill (Ordner templates/) gibt den Aufbau des Ergebnisses verbindlich vor – Junels füllt die {{Platzhalter}} und hält Überschriften und Reihenfolge ein',
     'Die Vorlage legt auch die Ausgabe fest: Antwort im Chat, Word, PDF oder Präsentation (Dateiname z. B. protokoll.word.md)',

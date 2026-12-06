@@ -477,3 +477,12 @@ Präsentation	Presentation
 Vorlage	Template
 Name und Text der Vorlage fehlen.	Template name and text are missing.
 Zu groß (max. 200 KB je Datei, 1 MB gesamt).	Too large (max. 200 KB per file, 1 MB in total).
+Teilen …	Share …
+Chat teilen	Share chat
+Achtung: Das ist ein privater Chat. Geteilt wird der ganze Verlauf im Klartext.	Careful: this is a private chat. The whole conversation is shared as plain text.
+Geteilt werden Fragen, Antworten und Links – keine Denkschritte, keine Anhänge.	Questions, answers and links are shared – no reasoning steps, no attachments.
+Als Text kopieren	Copy as text
+Als PDF teilen	Share as PDF
+Als Markdown-Datei teilen	Share as Markdown file
+Chat in die Zwischenablage kopiert.	Chat copied to the clipboard.
+Teilen fehlgeschlagen	Sharing failed
