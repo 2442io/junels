@@ -112,6 +112,33 @@ String? weatherPlaceGuess(String text) {
     final p = kept.join(' ');
     if (p.length >= 3) return p;
   }
+  // Ohne Verhältniswort: „Wetter Tokio morgen“, „Wettervorhersage für …“, „Berlin Wetter“
+  const filler = {
+    'wird', 'ist', 'war', 'bleibt', 'schön', 'schoen', 'gut', 'schlecht', 'an', 'am', 'zum', 'zu', 'vom', 'von', 'of', 'is', 'will', 'was',
+    'aktuelles', 'aktuelle', 'aktuell', 'heutiges', 'heutige', 'morgiges', 'gutes', 'schönes', 'schlechtes', 'kein', 'welches', 'wann',
+    'vorhersage', 'bericht', 'prognose', 'lage', 'app', 'karte', 'radar', 'report', 'forecast', 'update', 'hallo', 'hey', 'junels', 'sag',
+    'zeig', 'zeige', 'gib', 'mir', 'bitte', 'und', 'oder', 'auch', 'noch', 'nur', 'mal', 'doch', 'kurz', 'schnell', 'draußen', 'draussen',
+    'hier', 'dort', 'da', 'daheim', 'zuhause', 'unterwegs', 'outside', 'here', 'there', 'tell', 'show', 'give', 'please', 'local', 'lokal',
+  };
+  bool bad(String w) {
+    final l = w.toLowerCase();
+    return _notPlaces.contains(l) || tail.contains(l) || stop.contains(l) || filler.contains(l) || l.length < 2 || RegExp(r'^\d').hasMatch(l) ||
+        const {'in', 'im', 'für', 'fuer', 'bei', 'nach', 'at', 'for', 'near', 'es', 'ich', 'du', 'wir', 'i', 'it', 'we', 'you'}.contains(l);
+  }
+
+  const word = r"[a-zäöüßA-ZÄÖÜ][\wäöüßÄÖÜ'’.-]*";
+  final after = RegExp('\\b(?:wetter\\w*|weather|forecast)\\s+((?:$word)(?:[\\s,]+$word){0,2})', caseSensitive: false).firstMatch(text);
+  if (after != null) {
+    final words = after.group(1)!.replaceAll(RegExp(r'[.,!?]+$'), '').split(RegExp(r'[\s,]+'));
+    final cut = words.indexWhere(bad);
+    final kept = cut < 0 ? words : words.sublist(0, cut);
+    if (kept.isNotEmpty && kept.join(' ').length >= 3) return kept.join(' ');
+  }
+  final before = RegExp('^\\s*((?:$word)(?:\\s+$word)?)\\s+(?:wetter\\w*|weather|forecast)\\b', caseSensitive: false).firstMatch(text);
+  if (before != null) {
+    final words = before.group(1)!.split(RegExp(r'\s+'));
+    if (!words.any(bad) && words.join(' ').length >= 3) return words.join(' ');
+  }
   return null;
 }
 

@@ -15,7 +15,7 @@ import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
   ('1.107.3', [
-    'Wetter: Klein geschriebene Orte („wetter in tokio japan“, diktiert) werden erkannt – bisher kam dann still das Wetter des Heimatorts',
+    'Wetter: Klein geschriebene Orte („wetter in tokio japan“, diktiert) und Fragen ohne „in“ („Wetter Tokio“, „Berlin Wetter“) werden erkannt – bisher kam dann still das Wetter des Heimatorts',
     'Begleiten: Tut ein Link beim Klicken nichts, öffnet Junels sein Ziel direkt; Sprungmarken innerhalb der Seite erkennt es und liest den Abschnitt, statt weiterzuklicken',
     'Begleiten: Haben mehrere Schritte hintereinander keine Wirkung – auch abwechselnd an verschiedenen Knöpfen –, fragt Junels schon nach dem dritten und sagt, dass es dort vielleicht nichts zum Auswählen gibt (z. B. keine freien Termine)',
   ]),
