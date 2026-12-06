@@ -285,6 +285,10 @@ class ChatEntry {
     this.reaction,
     this.weather,
     this.report,
+    this.rating,
+    this.feedback,
+    this.feedbackTags = const [],
+    this.ratedAt,
   })  : steps = steps ?? [],
         checked = checked ?? [],
         actions = actions ?? [],
@@ -343,6 +347,14 @@ class ChatEntry {
   /// Bericht eines Begleiten-Laufs: was Junels getan und entschieden hat ({n, was, warum, ergebnis, art})
   List<Map<String, String>>? report;
 
+  /// Bewertung dieser Antwort durch den Nutzer: 1 = Daumen hoch, -1 = Daumen runter, null = keine
+  int? rating;
+
+  /// Freitext zur Bewertung und angekreuzte Gründe (z. B. „falsch“, „unvollständig“)
+  String? feedback;
+  List<String> feedbackTags;
+  DateTime? ratedAt;
+
   Map<String, Object?> toJson() => {
         'role': role,
         if (via != null) 'via': via,
@@ -356,6 +368,10 @@ class ChatEntry {
         if (reaction != null) 'reaction': reaction,
         if (weather != null) 'weather': weather,
         if (report != null && report!.isNotEmpty) 'report': report,
+        if (rating != null) 'rating': rating,
+        if ((feedback ?? '').isNotEmpty) 'feedback': feedback,
+        if (feedbackTags.isNotEmpty) 'feedbackTags': feedbackTags,
+        if (ratedAt != null) 'ratedAt': ratedAt!.toIso8601String(),
         'text': text,
         'steps': steps.map((s) => s.toJson()).toList(),
         'attachments': attachments,
@@ -385,6 +401,10 @@ class ChatEntry {
         durationMs: (j['ms'] as num?)?.toInt(),
         cards: [for (final c in (j['cards'] as List? ?? const [])) (c as Map).cast<String, String>()],
         weather: (j['weather'] as Map?)?.cast<String, dynamic>(),
+        rating: (j['rating'] as num?)?.toInt(),
+        feedback: j['feedback'] as String?,
+        feedbackTags: (j['feedbackTags'] as List? ?? const []).cast<String>(),
+        ratedAt: DateTime.tryParse(j['ratedAt'] as String? ?? ''),
         report: j['report'] == null ? null : [for (final x in (j['report'] as List)) if (x is Map) x.map((k, v) => MapEntry('$k', '$v'))],
         viaVoice: j['voice'] as bool? ?? false,
         time: DateTime.tryParse(j['time'] as String? ?? ''),

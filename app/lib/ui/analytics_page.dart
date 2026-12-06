@@ -63,6 +63,7 @@ class AnalyticsPage extends StatelessWidget {
         _Section(tr('Funktionen'), child: _Bars(s.topFeatures, c.blue)),
         _Section(tr('Gesparte Zeit nach Art'), child: _Bars(s.topSaved, c.mint, hours: true)),
         if (s.topSkills.isNotEmpty) _Section('Skills', child: _Bars(s.topSkills, c.amber)),
+        _Section(tr('Feedback'), child: _Feedback(app: app)),
         _Section(tr('Gedächtnis & Schnellantworten'), child: _MemoryFast(app: app, s: s)),
         if (sync.config.serverUrl.isNotEmpty) _Section(tr('Alle Geräte (Agent-API)'), child: _ServerStats(sync: sync)),
         _Section(tr('Tageszeit'), child: _Hours(s.hours)),
@@ -355,5 +356,88 @@ class _ServerStatsState extends State<_ServerStats> {
         ]);
       },
     );
+  }
+}
+
+
+/// Bewertungen der Antworten (Daumen hoch/runter): Zahlen, Gründe, letzte Kritik und Export.
+class _Feedback extends StatelessWidget {
+  const _Feedback({required this.app});
+  final AppController app;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final t = Theme.of(context).textTheme;
+    final items = app.feedbackItems();
+    if (items.isEmpty) {
+      return Text(tr('Noch keine Bewertungen. Unter jeder Antwort kannst du mit Daumen hoch oder runter bewerten und einen Kommentar dazuschreiben.'),
+          style: t.bodySmall?.copyWith(color: c.muted));
+    }
+    final up = items.where((i) => i['wertung'] == 'gut').length, down = items.length - up;
+    final reasons = <String, num>{};
+    final byModel = <String, num>{};
+    for (final i in items.where((i) => i['wertung'] == 'schlecht')) {
+      for (final g in i['gruende']!.split(', ').where((g) => g.isNotEmpty)) {
+        reasons[g] = (reasons[g] ?? 0) + 1;
+      }
+      final m = (i['modell'] ?? '').isEmpty ? tr('unbekannt') : i['modell']!;
+      byModel[m] = (byModel[m] ?? 0) + 1;
+    }
+    List<MapEntry<String, num>> top(Map<String, num> m) => (m.entries.toList()..sort((a, b) => b.value.compareTo(a.value))).take(6).toList();
+    final bad = items.where((i) => i['wertung'] == 'schlecht').take(5).toList();
+    Future<void> export(bool md) async {
+      final messenger = ScaffoldMessenger.of(context);
+      try {
+        final f = await app.exportFeedback(markdown: md);
+        await NativeFiles.share(f.path);
+      } catch (e) {
+        messenger.showSnackBar(SnackBar(content: Text('${tr('Export fehlgeschlagen')}: $e')));
+      }
+    }
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Icon(Icons.thumb_up, size: 18, color: c.mint),
+        const SizedBox(width: 6),
+        Text('$up', style: t.titleMedium),
+        const SizedBox(width: 18),
+        Icon(Icons.thumb_down, size: 18, color: c.red),
+        const SizedBox(width: 6),
+        Text('$down', style: t.titleMedium),
+        const SizedBox(width: 18),
+        Text('${(up * 100 / items.length).round()} % ${tr('positiv')}', style: t.bodySmall?.copyWith(color: c.muted)),
+      ]),
+      if (reasons.isNotEmpty) ...[
+        const SizedBox(height: 12),
+        Text(tr('Gründe für Daumen runter'), style: t.labelMedium),
+        const SizedBox(height: 6),
+        _Bars(top(reasons), c.red),
+      ],
+      if (byModel.isNotEmpty) ...[
+        const SizedBox(height: 12),
+        Text(tr('Daumen runter nach Modell'), style: t.labelMedium),
+        const SizedBox(height: 6),
+        _Bars(top(byModel), c.amber),
+      ],
+      if (bad.isNotEmpty) ...[
+        const SizedBox(height: 12),
+        Text(tr('Letzte Kritik'), style: t.labelMedium),
+        for (final i in bad)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('${i['datum']} · ${i['chat']}${i['gruende']!.isEmpty ? '' : ' · ${i['gruende']}'}', style: t.bodySmall?.copyWith(color: c.muted)),
+              if (i['kommentar']!.isNotEmpty) Text(i['kommentar']!, style: t.bodyMedium),
+              if (i['frage']!.isNotEmpty) Text('${tr('Frage')}: ${i['frage']}', style: t.bodySmall, maxLines: 2, overflow: TextOverflow.ellipsis),
+            ]),
+          ),
+      ],
+      const SizedBox(height: 12),
+      Wrap(spacing: 8, children: [
+        OutlinedButton.icon(icon: const Icon(Icons.table_chart_outlined, size: 18), label: Text(tr('Als CSV exportieren')), onPressed: () => export(false)),
+        OutlinedButton.icon(icon: const Icon(Icons.description_outlined, size: 18), label: Text(tr('Als Markdown (für Tickets)')), onPressed: () => export(true)),
+      ]),
+    ]);
   }
 }

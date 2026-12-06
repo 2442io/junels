@@ -2666,6 +2666,98 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
 
   bool isLocked(Conversation? c) => c != null && c.private && !_unlocked.contains(c.id);
 
+  // ---------------------------------------------------------------- Feedback (Daumen hoch/runter)
+
+  static const feedbackReasons = ['Falsch', 'Unvollständig', 'Am Thema vorbei', 'Zu lang', 'Zu langsam', 'Werkzeug-Fehler', 'Sonstiges'];
+
+  /// Antwort bewerten: 1 = gut, -1 = schlecht, null = Bewertung entfernen.
+  Future<void> rateAnswer(Conversation conv, ChatEntry e, int? rating, {String? comment, List<String> tags = const []}) async {
+    e
+      ..rating = rating
+      ..feedback = rating == null ? null : (comment ?? '').trim()
+      ..feedbackTags = rating == null ? const [] : List.of(tags)
+      ..ratedAt = rating == null ? null : DateTime.now();
+    await storage.saveConversation(conv);
+    if (rating != null) appLog('Feedback', '${rating > 0 ? '👍' : '👎'}${tags.isEmpty ? '' : ' (${tags.join(', ')})'}');
+    notifyListeners();
+  }
+
+  /// Alle Bewertungen aus allen Chats, neueste zuerst. Inhalte privater Chats bleiben draußen (nur Wertung und Gründe).
+  List<Map<String, String>> feedbackItems() {
+    String cut(String s, int n) {
+      final x = s.replaceAll(RegExp(r'\s+'), ' ').trim();
+      return x.length > n ? '${x.substring(0, n)}…' : x;
+    }
+
+    final out = <(DateTime, Map<String, String>)>[];
+    for (final c in conversations) {
+      for (var i = 0; i < c.entries.length; i++) {
+        final e = c.entries[i];
+        if (e.role == 'user' || e.rating == null) continue;
+        var q = '';
+        for (var k = i - 1; k >= 0; k--) {
+          if (c.entries[k].role == 'user') {
+            q = c.entries[k].text;
+            break;
+          }
+        }
+        final when = e.ratedAt ?? c.updated;
+        final tools = {for (final s in e.steps) if (s.tool != null) s.tool!}.join(', ');
+        out.add((
+          when,
+          {
+            'datum': '${when.year}-${when.month.toString().padLeft(2, '0')}-${when.day.toString().padLeft(2, '0')} '
+                '${when.hour.toString().padLeft(2, '0')}:${when.minute.toString().padLeft(2, '0')}',
+            'wertung': e.rating! > 0 ? 'gut' : 'schlecht',
+            'gruende': e.feedbackTags.join(', '),
+            'kommentar': e.feedback ?? '',
+            'chat': c.private ? '(privater Chat)' : c.title,
+            'frage': c.private ? '' : cut(q, 400),
+            'antwort': c.private ? '' : cut(e.error != null ? 'Fehler: ${e.error}' : e.text, 600),
+            'modell': e.via ?? (e.fast != null ? 'Schnellantwort (${e.fast})' : ''),
+            'werkzeuge': tools,
+            'dauer_s': e.durationMs == null ? '' : (e.durationMs! / 1000).toStringAsFixed(1),
+            'version': appVersion,
+            'geraet': Platform.operatingSystem,
+          }
+        ));
+      }
+    }
+    out.sort((a, b) => b.$1.compareTo(a.$1));
+    return [for (final x in out) x.$2];
+  }
+
+  /// Bewertungen als Datei (CSV für Tabellen, Markdown als Vorlage für Tickets).
+  Future<File> exportFeedback({bool markdown = false}) async {
+    final items = feedbackItems();
+    final dir = Directory('${storage.root.path}/tmp/teilen')..createSync(recursive: true);
+    final now = DateTime.now();
+    final stamp = '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+    final f = File('${dir.path}/Junels-Feedback $stamp.${markdown ? 'md' : 'csv'}');
+    if (markdown) {
+      final b = StringBuffer('# Junels – Feedback ($stamp)\n\n${items.length} Bewertungen · Version $appVersion\n');
+      for (final it in items) {
+        b.writeln('\n## ${it['wertung'] == 'gut' ? '👍' : '👎'} ${it['chat']} – ${it['datum']}');
+        if (it['gruende']!.isNotEmpty) b.writeln('- **Gründe:** ${it['gruende']}');
+        if (it['kommentar']!.isNotEmpty) b.writeln('- **Kommentar:** ${it['kommentar']}');
+        if (it['modell']!.isNotEmpty) b.writeln('- **Modell:** ${it['modell']}${it['dauer_s']!.isEmpty ? '' : ' · ${it['dauer_s']} s'}');
+        if (it['werkzeuge']!.isNotEmpty) b.writeln('- **Werkzeuge:** ${it['werkzeuge']}');
+        if (it['frage']!.isNotEmpty) b.writeln('- **Frage:** ${it['frage']}');
+        if (it['antwort']!.isNotEmpty) b.writeln('- **Antwort:** ${it['antwort']}');
+      }
+      await f.writeAsString(b.toString());
+    } else {
+      const cols = ['datum', 'wertung', 'gruende', 'kommentar', 'chat', 'frage', 'antwort', 'modell', 'werkzeuge', 'dauer_s', 'version', 'geraet'];
+      String cell(String v) => '"${v.replaceAll('"', '""')}"';
+      final b = StringBuffer('﻿${cols.join(';')}\r\n');
+      for (final it in items) {
+        b.write('${cols.map((k) => cell(it[k] ?? '')).join(';')}\r\n');
+      }
+      await f.writeAsString(b.toString());
+    }
+    return f;
+  }
+
   // ---------------------------------------------------------------- Chat teilen
 
   /// Chat als Markdown: Fragen und Antworten in Reihenfolge, Karten und Web-Quellen als Links.

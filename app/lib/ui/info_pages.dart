@@ -14,6 +14,11 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.113.0', [
+    'Feedback: Unter jeder Antwort gibt es Daumen hoch und Daumen runter; bei Daumen runter wählst du Gründe (falsch, unvollständig, zu lang …) und kannst einen Kommentar schreiben',
+    'Auswertung → Feedback: Zahl und Anteil der guten Bewertungen, Gründe und Modelle bei Daumen runter, die letzte Kritik',
+    'Export der Bewertungen als CSV (für Tabellen) oder Markdown (als Vorlage für Tickets) – mit Frage, Antwort-Auszug, Modell, Werkzeugen und Dauer; Inhalte privater Chats bleiben draußen',
+  ]),
   ('1.112.0', [
     'Mehrere Chats gleichzeitig: Läuft schon eine Antwort, antwortet ein anderer Chat sofort parallel, wenn er über Cloud oder On-Prem läuft – bis zu drei Antworten gleichzeitig, jede mit eigenem Stopp-Knopf',
     'Hybrid-Chats: Ist das Modell am Gerät belegt, fragt Junels, ob die Frage ausnahmsweise über die Cloud beantwortet werden soll – ohne dein Ja wartet sie wie bisher',

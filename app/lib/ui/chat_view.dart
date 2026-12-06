@@ -1167,6 +1167,22 @@ class _AssistantMessage extends StatelessWidget {
                       ],
                     ),
                   ),
+                  if (entry.text.isNotEmpty || entry.error != null) ...[
+                    IconButton(
+                      tooltip: tr('Gute Antwort'),
+                      visualDensity: VisualDensity.compact,
+                      iconSize: 16,
+                      icon: Icon(entry.rating == 1 ? Icons.thumb_up : Icons.thumb_up_outlined, color: entry.rating == 1 ? scheme.primary : null),
+                      onPressed: () => _rate(context, entry, 1),
+                    ),
+                    IconButton(
+                      tooltip: tr('Schlechte Antwort'),
+                      visualDensity: VisualDensity.compact,
+                      iconSize: 16,
+                      icon: Icon(entry.rating == -1 ? Icons.thumb_down : Icons.thumb_down_outlined, color: entry.rating == -1 ? scheme.error : null),
+                      onPressed: () => _rate(context, entry, -1),
+                    ),
+                  ],
                   IconButton(
                     tooltip: tr('Neu generieren'),
                     visualDensity: VisualDensity.compact,
@@ -2517,4 +2533,64 @@ class _LockedChatState extends State<_LockedChat> {
       ),
     );
   }
+}
+
+
+/// Antwort bewerten: Daumen hoch zählt sofort; Daumen runter (oder erneutes Tippen) öffnet Gründe und Kommentar.
+Future<void> _rate(BuildContext context, ChatEntry entry, int rating) async {
+  final app = AppScope.read(context);
+  final conv = app.current;
+  if (conv == null) return;
+  final messenger = ScaffoldMessenger.of(context);
+  if (rating == 1 && entry.rating != 1) {
+    await app.rateAnswer(conv, entry, 1);
+    messenger.showSnackBar(SnackBar(
+      content: Text(tr('Danke für die Bewertung.')),
+      duration: const Duration(seconds: 3),
+      action: SnackBarAction(label: tr('Kommentar'), onPressed: () => _rateDialog(context, app, conv, entry, 1)),
+    ));
+    return;
+  }
+  await _rateDialog(context, app, conv, entry, rating);
+}
+
+Future<void> _rateDialog(BuildContext context, AppController app, Conversation conv, ChatEntry entry, int rating) async {
+  final same = entry.rating == rating;
+  final text = TextEditingController(text: same ? (entry.feedback ?? '') : '');
+  final tags = <String>{if (same) ...entry.feedbackTags};
+  final r = await showDialog<String>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setState) => AlertDialog(
+        title: Text(rating > 0 ? tr('Was war gut?') : tr('Was war nicht gut?')),
+        content: SizedBox(
+          width: 460,
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (rating < 0)
+              Wrap(spacing: 6, runSpacing: 2, children: [
+                for (final g in AppController.feedbackReasons)
+                  FilterChip(label: Text(tr(g)), selected: tags.contains(g), onSelected: (v) => setState(() => v ? tags.add(g) : tags.remove(g))),
+              ]),
+            const SizedBox(height: 10),
+            TextField(
+              controller: text,
+              minLines: 2,
+              maxLines: 5,
+              decoration: InputDecoration(hintText: tr('Kommentar (optional) – was hättest du erwartet?'), border: const OutlineInputBorder()),
+            ),
+            const SizedBox(height: 8),
+            Text(tr('Bleibt auf diesem Gerät. Du findest alle Bewertungen unter Auswertung → Feedback und kannst sie dort exportieren.'),
+                style: Theme.of(ctx).textTheme.bodySmall),
+          ]),
+        ),
+        actions: [
+          if (entry.rating != null) TextButton(onPressed: () => Navigator.pop(ctx, 'remove'), child: Text(tr('Bewertung entfernen'))),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Abbrechen'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, 'save'), child: Text(tr('Speichern'))),
+        ],
+      ),
+    ),
+  );
+  if (r == 'remove') await app.rateAnswer(conv, entry, null);
+  if (r == 'save') await app.rateAnswer(conv, entry, rating, comment: text.text, tags: tags.toList());
 }
