@@ -18,7 +18,7 @@ class Backup {
 
   /// Nicht sichern: groß und neu ladbar bzw. geheim/gerätegebunden.
   static const _skipDirs = {'models', 'voice', 'vad', 'kvcache', 'cache', 'tmp', 'update', '.vorschau'};
-  static const _skipFiles = {'sync_key', 'update_token', 'sync_state.json', 'device_setup.txt', 'sso_token'};
+  static const _skipFiles = {'sync_key', 'update_token', 'sync_state.json', 'device_setup.txt', 'sso_token', 'shares.json'};
 
   static const _maxFile = 50 * 1024 * 1024;
   static const _maxFiles = 400 * 1024 * 1024;

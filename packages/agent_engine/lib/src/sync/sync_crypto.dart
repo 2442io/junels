@@ -221,3 +221,31 @@ class SyncKeys {
     return utf8.decode(GZipCodec().decode(plain));
   }
 }
+
+
+/// Geteilter Chat (Web-Link): Schlüssel aus dem Geheimnis im Link-Anhang (#…) UND dem Code für den Empfänger.
+/// Der Server bekommt nur den versiegelten Block – ohne beide Teile ist er nicht zu öffnen.
+class ChatShare {
+  static const iterations = 150000;
+  static const _alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // ohne 0/O, 1/I/L
+  static final _rnd = Random.secure();
+
+  /// Geheimnis für den Link (128 Bit, URL-sicher).
+  static String newSecret() =>
+      base64Url.encode(List.generate(16, (_) => _rnd.nextInt(256))).replaceAll('=', '');
+
+  /// Code zum Eintippen, 8 Zeichen (Anzeige als XXXX-XXXX).
+  static String newCode() => List.generate(8, (_) => _alphabet[_rnd.nextInt(_alphabet.length)]).join();
+
+  static String showCode(String code) => code.length == 8 ? '${code.substring(0, 4)}-${code.substring(4)}' : code;
+
+  static String normalizeCode(String code) => code.toUpperCase().replaceAll(RegExp('[^A-Z0-9]'), '');
+
+  static SyncKeys keys(String secret, String code) =>
+      SyncKeys.fromMaster(pbkdf2(utf8.encode('$secret:${normalizeCode(code)}'), utf8.encode('junels-share-v1'), iterations, 32));
+
+  /// Versiegelt (dauert wegen der Schlüsselableitung 1–3 s – im Hintergrund aufrufen).
+  static String seal(String json, String secret, String code) => keys(secret, code).seal(json);
+
+  static String open(String sealed, String secret, String code) => keys(secret, code).open(sealed);
+}

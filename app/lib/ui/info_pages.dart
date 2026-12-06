@@ -14,6 +14,12 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.110.0', [
+    'Chats per Web-Link teilen – Ende-zu-Ende verschlüsselt: Junels verschlüsselt den Chat auf dem Gerät und legt ihn auf deinen Server; öffnen kann ihn nur, wer den Link UND den Code hat (der Server nicht)',
+    'Beim Erstellen wählst du die Laufzeit (1, 7, 30 Tage oder 1 Jahr) und bekommst Link und Code getrennt zum Kopieren',
+    '„Meine geteilten Links“: alle Links mit Ablauf und Aufrufen, Link und Code erneut ansehen, jederzeit löschen',
+    'Private Chats werden nie per Link geteilt; nötig sind die Anmeldung mit SSO und Server-Version 12',
+  ]),
   ('1.109.0', [
     'Chats teilen: Im Menü eines Chats (⋯) gibt es „Teilen …“ – als Text kopieren, als PDF oder als Markdown-Datei an andere Apps geben (Mail, Messenger, AirDrop …)',
     'Geteilt werden Fragen, Antworten, Karten-Links und Web-Quellen – keine Denkschritte und keine Anhänge; bei privaten Chats warnt Junels vorher',

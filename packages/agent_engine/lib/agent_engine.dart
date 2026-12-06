@@ -52,7 +52,7 @@ export 'src/remote_backend.dart';
 export 'src/speech_text.dart';
 export 'src/stt_engine.dart';
 export 'src/sync/sync_core.dart';
-export 'src/sync/sync_crypto.dart' show SyncKeys, sha256, hexOf, pbkdf2Master;
+export 'src/sync/sync_crypto.dart' show SyncKeys, sha256, hexOf, pbkdf2Master, ChatShare;
 export 'src/vad.dart';
 export 'src/watch.dart';
 export 'src/flow.dart';

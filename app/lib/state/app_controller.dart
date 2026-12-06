@@ -528,6 +528,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       refreshFreeDisk();
       settings = await storage.loadSettings();
       await _loadDataProfiles();
+      await loadWebShares();
       voice.output.speedByDir.addAll(settings.voiceSpeed);
       await _loadDeviceSetup();
       darkMode.value = settings.darkMode;
@@ -2678,6 +2679,103 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       }
     }
     return b.toString().trimRight() + '\n';
+  }
+
+  // Geteilte Web-Links: Titel, Link und Code liegen nur auf diesem Gerät (versiegelt, wo es einen Tresor gibt).
+  List<Map<String, dynamic>> webShares = [];
+  File get _sharesFile => File('${storage.root.path}/shares.json');
+
+  Future<void> loadWebShares() async {
+    try {
+      if (!await _sharesFile.exists()) return;
+      final j = jsonDecode(await _sharesFile.readAsString());
+      Object? inner = j;
+      if (j is Map && j['sealed'] is String) {
+        final plain = await PrivateCrypt.open(j['sealed'] as String);
+        inner = plain == null ? null : jsonDecode(plain);
+      }
+      if (inner is Map && inner['shares'] is List) {
+        webShares = [for (final x in inner['shares'] as List) if (x is Map) x.cast<String, dynamic>()];
+      }
+    } catch (e) {
+      appLog('Teilen', 'Liste der Links nicht lesbar: $e', error: true);
+    }
+  }
+
+  Future<void> _saveWebShares() async {
+    final plain = jsonEncode({'shares': webShares});
+    final sealed = PrivateCrypt.available ? await PrivateCrypt.seal(plain) : null;
+    await _sharesFile.writeAsString(sealed != null ? jsonEncode({'v': 1, 'sealed': sealed}) : plain);
+  }
+
+  /// Chat verschlüsselt auf den eigenen Server legen. Rückgabe: (Link mit Geheimnis, Code für den Empfänger, Ablauf).
+  Future<({String link, String code, DateTime expires})> shareConversationToWeb(Conversation c, {int days = 7}) async {
+    if (c.private) throw Exception('Private Chats werden nie per Link geteilt.');
+    final d = c.updated;
+    final payload = jsonEncode({
+      'v': 1,
+      'title': c.title.trim().isEmpty ? 'Chat' : c.title.trim(),
+      'date': '${d.day}.${d.month}.${d.year}',
+      'entries': [
+        for (final e in c.entries)
+          if (e.text.trim().isNotEmpty || (e.role != 'user' && e.cards.isNotEmpty))
+            {
+              'role': e.role == 'user' ? 'user' : 'assistant',
+              'text': e.text.trim(),
+              if (e.role != 'user')
+                'links': [
+                  for (final k in e.cards)
+                    if ('${k['title'] ?? ''}'.trim().isNotEmpty)
+                      {'title': '${k['title']}'.trim(), 'url': '${k['link'] ?? ''}'.trim(), 'note': '${k['note'] ?? ''}'.trim()},
+                  for (final s in e.sources)
+                    if (s.kind == 'web' && (s.url ?? '').startsWith('http')) {'title': s.label, 'url': s.url},
+                ],
+            },
+      ],
+    });
+    final secret = ChatShare.newSecret(), code = ChatShare.newCode();
+    // Schlüsselableitung braucht 1–3 s → nicht auf dem Oberflächen-Faden
+    final blob = await Isolate.run(() => ChatShare.seal(payload, secret, code));
+    final r = await sync.shareApi({'op': 'create', 'blob': blob, 'days': days});
+    final url = '${r['url'] ?? ''}';
+    if (!url.startsWith('http')) throw Exception('Der Server hat keinen Link geliefert – läuft dort schon Version 12?');
+    final exp = DateTime.fromMillisecondsSinceEpoch(((r['expires'] as num?)?.toInt() ?? 0) * 1000);
+    final link = '$url#$secret';
+    webShares.insert(0, {'id': '${r['id']}', 'title': c.title, 'link': link, 'code': code, 'created': DateTime.now().toIso8601String(), 'expires': exp.toIso8601String()});
+    await _saveWebShares();
+    appLog('Teilen', 'Chat als verschlüsselter Link geteilt ($days Tage, ${(blob.length / 1024).ceil()} KB)');
+    notifyListeners();
+    return (link: link, code: ChatShare.showCode(code), expires: exp);
+  }
+
+  /// Liste mit dem Server abgleichen (abgelaufene verschwinden, fremde Geräte kommen ohne Titel dazu).
+  Future<void> refreshWebShares() async {
+    final r = await sync.shareApi({'op': 'list'});
+    final server = [for (final x in (r['shares'] as List? ?? const [])) if (x is Map) x.cast<String, dynamic>()];
+    final ids = {for (final s in server) '${s['id']}': s};
+    webShares = [
+      for (final w in webShares)
+        if (ids.containsKey(w['id'])) {...w, 'views': ids[w['id']]!['views']},
+      for (final s in server)
+        if (!webShares.any((w) => w['id'] == s['id']))
+          {
+            'id': '${s['id']}',
+            'title': '',
+            'created': DateTime.fromMillisecondsSinceEpoch(((s['created'] as num?)?.toInt() ?? 0) * 1000).toIso8601String(),
+            'expires': DateTime.fromMillisecondsSinceEpoch(((s['expires'] as num?)?.toInt() ?? 0) * 1000).toIso8601String(),
+            'views': s['views'],
+          },
+    ];
+    await _saveWebShares();
+    notifyListeners();
+  }
+
+  Future<void> deleteWebShare(String id) async {
+    await sync.shareApi({'op': 'delete', 'id': id});
+    webShares.removeWhere((w) => w['id'] == id);
+    await _saveWebShares();
+    appLog('Teilen', 'Geteilten Link gelöscht');
+    notifyListeners();
   }
 
   /// Chat als Datei zum Teilen (md oder pdf) – liegt im Zwischenspeicher, nicht in den Ausgaben.

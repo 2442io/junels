@@ -977,11 +977,25 @@ Future<void> shareConversation(BuildContext context, AppController app, Conversa
         ListTile(leading: const Icon(Icons.copy_outlined), title: Text(tr('Als Text kopieren')), onTap: () => Navigator.pop(ctx, 'copy')),
         ListTile(leading: const Icon(Icons.picture_as_pdf_outlined), title: Text(tr('Als PDF teilen')), onTap: () => Navigator.pop(ctx, 'pdf')),
         ListTile(leading: const Icon(Icons.description_outlined), title: Text(tr('Als Markdown-Datei teilen')), onTap: () => Navigator.pop(ctx, 'md')),
+        const Divider(height: 8),
+        if (!conv.private)
+          ListTile(
+            leading: const Icon(Icons.link),
+            title: Text(tr('Verschlüsselten Web-Link erstellen')),
+            subtitle: Text(app.sync.canShare
+                ? tr('Liegt verschlüsselt auf deinem Server; öffnen nur mit Link und Code')
+                : tr('Braucht die Anmeldung mit SSO (Konto, Daten & Abgleich)')),
+            enabled: app.sync.canShare,
+            onTap: () => Navigator.pop(ctx, 'web'),
+          ),
+        ListTile(leading: const Icon(Icons.list_alt), title: Text(tr('Meine geteilten Links …')), enabled: app.sync.canShare, onTap: () => Navigator.pop(ctx, 'links')),
       ]),
     ),
   );
   if (how == null || !context.mounted) return;
   final messenger = ScaffoldMessenger.of(context);
+  if (how == 'links') return showWebShares(context, app);
+  if (how == 'web') return _shareToWeb(context, app, conv);
   try {
     if (how == 'copy') {
       await Clipboard.setData(ClipboardData(text: app.conversationMarkdown(conv)));
@@ -993,4 +1007,157 @@ Future<void> shareConversation(BuildContext context, AppController app, Conversa
   } catch (e) {
     messenger.showSnackBar(SnackBar(content: Text('${tr('Teilen fehlgeschlagen')}: $e')));
   }
+}
+
+
+String _dateOf(Object? iso) {
+  final d = DateTime.tryParse('${iso ?? ''}');
+  return d == null ? '' : '${d.day}.${d.month}.${d.year}';
+}
+
+/// Web-Link: Laufzeit wählen, verschlüsselt hochladen, Link und Code getrennt zum Kopieren zeigen.
+Future<void> _shareToWeb(BuildContext context, AppController app, Conversation conv) async {
+  var days = 7;
+  final go = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setState) => AlertDialog(
+        title: Text(tr('Verschlüsselten Web-Link erstellen')),
+        content: SizedBox(
+          width: 460,
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(tr('Junels verschlüsselt den Chat auf diesem Gerät und legt ihn auf deinen Server. Lesen kann ihn nur, wer den Link UND den Code hat – der Server selbst nicht.'),
+                style: Theme.of(ctx).textTheme.bodySmall),
+            const SizedBox(height: 14),
+            Text(tr('Link gilt'), style: Theme.of(ctx).textTheme.labelLarge),
+            const SizedBox(height: 6),
+            Wrap(spacing: 8, children: [
+              for (final (d, l) in [(1, tr('1 Tag')), (7, tr('7 Tage')), (30, tr('30 Tage')), (365, tr('1 Jahr'))])
+                ChoiceChip(label: Text(l), selected: days == d, onSelected: (_) => setState(() => days = d)),
+            ]),
+            const SizedBox(height: 10),
+            Text(tr('Du kannst den Link jederzeit unter „Meine geteilten Links“ löschen. Späteres im Chat wird nicht mitgeteilt.'),
+                style: Theme.of(ctx).textTheme.bodySmall),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Abbrechen'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Link erstellen'))),
+        ],
+      ),
+    ),
+  );
+  if (go != true || !context.mounted) return;
+  final messenger = ScaffoldMessenger.of(context);
+  messenger.showSnackBar(SnackBar(content: Text(tr('Verschlüssele und lade hoch …')), duration: const Duration(seconds: 20)));
+  try {
+    final r = await app.shareConversationToWeb(conv, days: days);
+    messenger.hideCurrentSnackBar();
+    if (!context.mounted) return;
+    await _showShareResult(context, title: conv.title, link: r.link, code: r.code, expires: _dateOf(r.expires.toIso8601String()));
+  } catch (e) {
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(SnackBar(content: Text('${tr('Teilen fehlgeschlagen')}: ${'$e'.replaceFirst('Exception: ', '')}')));
+  }
+}
+
+Future<void> _showShareResult(BuildContext context, {required String title, required String link, required String code, required String expires}) =>
+    showDialog<void>(
+      context: context,
+      builder: (ctx) {
+        final t = Theme.of(ctx).textTheme;
+        Widget row(String label, String value, String copied) => Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Row(children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(label, style: t.labelMedium),
+                    SelectableText(value, maxLines: 2, style: const TextStyle(fontFamily: 'monospace', fontSize: 13)),
+                  ]),
+                ),
+                IconButton(
+                  tooltip: tr('Kopieren'),
+                  icon: const Icon(Icons.copy_outlined),
+                  onPressed: () {
+                    Clipboard.setData(ClipboardData(text: value));
+                    ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text(copied), duration: const Duration(seconds: 2)));
+                  },
+                ),
+              ]),
+            );
+        return AlertDialog(
+          title: Text(title.trim().isEmpty ? tr('Geteilter Chat') : title, maxLines: 1, overflow: TextOverflow.ellipsis),
+          content: SizedBox(
+            width: 480,
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(tr('Schick Link und Code am besten auf zwei verschiedenen Wegen (z. B. Link per Mail, Code per Nachricht).'), style: t.bodySmall),
+              row(tr('Link'), link, tr('Link kopiert.')),
+              row(tr('Code'), code, tr('Code kopiert.')),
+              if (expires.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 12), child: Text('${tr('Gilt bis')} $expires', style: t.bodySmall)),
+            ]),
+          ),
+          actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Fertig')))],
+        );
+      },
+    );
+
+/// Liste der eigenen Web-Links: ansehen (Link/Code erneut zeigen) und löschen.
+Future<void> showWebShares(BuildContext context, AppController app) async {
+  String? error;
+  try {
+    await app.refreshWebShares();
+  } catch (e) {
+    error = '$e'.replaceFirst('Exception: ', '');
+  }
+  if (!context.mounted) return;
+  await showDialog<void>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setState) {
+        final t = Theme.of(ctx).textTheme;
+        final list = app.webShares;
+        return AlertDialog(
+          title: Text(tr('Meine geteilten Links')),
+          content: SizedBox(
+            width: 520,
+            child: list.isEmpty
+                ? Text(error ?? tr('Du hast gerade keine Chats per Link geteilt.'))
+                : SingleChildScrollView(
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      if (error != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(error!, style: t.bodySmall?.copyWith(color: Theme.of(ctx).colorScheme.error))),
+                      for (final w in list)
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: const Icon(Icons.link),
+                          title: Text('${w['title'] ?? ''}'.trim().isEmpty ? tr('Von einem anderen Gerät geteilt') : '${w['title']}', maxLines: 1, overflow: TextOverflow.ellipsis),
+                          subtitle: Text('${tr('seit')} ${_dateOf(w['created'])} · ${tr('gilt bis')} ${_dateOf(w['expires'])}${w['views'] == null ? '' : ' · ${w['views']} ${tr('Aufrufe')}'}'),
+                          onTap: w['link'] == null
+                              ? null
+                              : () => _showShareResult(ctx,
+                                  title: '${w['title'] ?? ''}', link: '${w['link']}', code: ChatShareCode.show('${w['code'] ?? ''}'), expires: _dateOf(w['expires'])),
+                          trailing: IconButton(
+                            tooltip: tr('Link löschen'),
+                            icon: const Icon(Icons.delete_outline),
+                            onPressed: () async {
+                              try {
+                                await app.deleteWebShare('${w['id']}');
+                              } catch (e) {
+                                error = '$e'.replaceFirst('Exception: ', '');
+                              }
+                              setState(() {});
+                            },
+                          ),
+                        ),
+                    ]),
+                  ),
+          ),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Schließen')))],
+        );
+      },
+    ),
+  );
+}
+
+class ChatShareCode {
+  static String show(String code) => code.length == 8 ? '${code.substring(0, 4)}-${code.substring(4)}' : code;
 }

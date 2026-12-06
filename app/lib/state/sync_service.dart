@@ -324,6 +324,19 @@ class SyncService implements SyncSource {
 
   bool get ssoSignedIn => config.ssoName.isNotEmpty || config.ssoEmail.isNotEmpty;
 
+  // ------------------------------------------------------------ Geteilte Chats (Web-Link)
+
+  /// Kann dieser Server geteilte Chats aufnehmen? (Agent-API mit SSO-Anmeldung)
+  bool get canShare => config.serverUrl.trim().isNotEmpty && !_legacyServer && ssoSignedIn;
+
+  /// Aufruf der Teilen-Schnittstelle (op: create | list | delete) mit dem Zugangs-Token.
+  Future<Map<String, dynamic>> shareApi(Map<String, dynamic> body) async {
+    if (!canShare) throw SyncException('Zum Teilen per Link brauchst du die Anmeldung mit SSO (Einstellungen → Konto, Daten & Abgleich).');
+    final token = await Vault.read('sso:token');
+    if (token == null) throw SyncException('Bitte neu mit SSO anmelden.');
+    return syncHttpPost(_api('share'), {'token': token, ...body}, timeout: const Duration(seconds: 45));
+  }
+
   /// Unterstützt der Server SSO? (GET liefert {"sso": true})
   /// Prüft eine Adresse: Läuft dort die Junels Agent-API (mit SSO)? null = nicht erreichbar / keine Agent-API.
   static Future<bool?> probeAgentApi(String base) async {
