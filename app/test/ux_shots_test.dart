@@ -15,7 +15,7 @@ import 'package:offline_agent/state/app_scope.dart';
 import 'package:offline_agent/ui/inbox_page.dart';
 import 'package:offline_agent/ui/sidebar.dart';
 import 'package:offline_agent/ui/skills_page.dart';
-import 'package:offline_agent/ui/chat_view.dart' show ChatView;
+import 'package:offline_agent/ui/chat_view.dart' show ChatView, runReportExpanded;
 import 'package:offline_agent/state/skills.dart';
 import 'package:offline_agent/ui/device_page.dart';
 import 'package:offline_agent/ui/sync_page.dart';
@@ -282,6 +282,56 @@ Future<void> _demo() async {
       ChatEntry(role: 'assistant', text: 'Gemerkt! Soll ich dich am Samstag um 9 Uhr erinnern?', durationMs: 900),
     ]);
   app.conversations.insert(0, bikes);
+  // Für die Webseite: Wetterkarte
+  String iso(int plus) => now.add(Duration(days: plus)).toIso8601String().substring(0, 10);
+  final wetter = Conversation(id: 'c7', title: 'Wetter in Wien')
+    ..updated = now
+    ..entries.addAll([
+      ChatEntry(role: 'user', text: 'Wie wird das Wetter am Wochenende in Wien?'),
+      ChatEntry(
+          role: 'assistant',
+          durationMs: 1200,
+          via: 'Lokal · Qwen3.5 4B',
+          text: 'In **Wien** bleibt es am Wochenende winterlich: Samstag leichter Schneefall bei −1 bis 3 °C, '
+              'Sonntag lockert es auf, 0 bis 4 °C. Für den Christkindlmarkt am Sonntagnachmittag passt es gut.',
+          weather: weatherCardData({
+            'name': 'Wien'
+          }, {
+            'current': {'temperature_2m': 2.4, 'weather_code': 71},
+            'daily': {
+              'time': [for (var i = 0; i < 7; i++) iso(i)],
+              'weather_code': [71, 73, 3, 2, 61, 3, 0],
+              'temperature_2m_min': [-1, -2, 0, 1, 2, 0, -3],
+              'temperature_2m_max': [3, 2, 4, 6, 5, 4, 2],
+              'precipitation_probability_max': [70, 80, 20, 10, 60, 25, 5],
+            },
+          }, 0).cast<String, dynamic>()),
+    ]);
+  app.conversations.insert(1, wetter);
+  // Für die Webseite: Begleiten mit Bericht
+  final termin = Conversation(id: 'c8', title: 'Friseurtermin buchen')
+    ..updated = now
+    ..entries.addAll([
+      ChatEntry(role: 'user', text: '/begleiten Buche mir einen Friseurtermin am Montag zwischen 17 und 18 Uhr in 1170 Wien'),
+      ChatEntry(
+          role: 'assistant',
+          durationMs: 94000,
+          via: 'Lokal · Qwen3.5 4B',
+          text: 'Erledigt: **Montag, 17:20 Uhr** – Haarschnitt im Studio Hernals (1170 Wien), 29 €.\n\n'
+              'Vor dem Buchen habe ich dich gefragt – du hast „Termin buchen“ freigegeben. '
+              'Die Seite zeigt die Bestätigung, eine E-Mail ist unterwegs.',
+          report: [
+            {'n': '1', 'was': 'Seite geöffnet', 'warum': 'Start der Terminbuchung', 'ergebnis': 'Auswahl der Leistung', 'art': 'schritt'},
+            {'n': '2', 'was': '„Friseurservice“ gewählt', 'warum': 'Du möchtest einen Haarschnitt, nicht Styling', 'ergebnis': 'weiter zur Filialsuche', 'art': 'wahl'},
+            {'n': '3', 'was': 'Ort „1170 Wien“ eingetragen', 'warum': 'Steht in deinem Auftrag', 'ergebnis': '3 Studios gefunden', 'art': 'wahl'},
+            {'n': '4', 'was': 'Montag, 17:20 Uhr gewählt', 'warum': 'Einziger freier Termin im Zeitfenster 17–18 Uhr', 'ergebnis': 'Termin vorgemerkt', 'art': 'wahl'},
+            {'n': '', 'was': 'Welches Profil aus „Meine Daten“?', 'warum': 'Deine Antwort', 'ergebnis': 'Privat – nur Name und E-Mail', 'art': 'du'},
+            {'n': '5', 'was': 'Kontaktdaten ausgefüllt', 'warum': 'Aus dem Profil „Privat“', 'ergebnis': 'Formular ohne Fehler', 'art': 'schritt'},
+            {'n': '', 'was': '„Termin buchen“ – deine Entscheidung', 'warum': 'Mo., 17:20 Uhr · Haarschnitt · 29 €', 'ergebnis': 'von dir freigegeben', 'art': 'du'},
+            {'n': '6', 'was': 'Bestätigung der Seite geprüft', 'warum': 'Erst dann gilt der Auftrag als erledigt', 'ergebnis': '„Ihr Termin ist gebucht“', 'art': 'schritt'},
+          ]),
+    ]);
+  app.conversations.insert(2, termin);
   app.flows.state['f1'] = {'n1': 'done', 'n2': 'done', 'n3': 'done', 'n4': 'running', 'n5': 'pending', 'n6': 'done'};
 
   await app.memory.add('Arbeitet in Wien als Solution Manager für KI.', category: 'person');
@@ -373,6 +423,15 @@ void main() {
       'm_flow': (const Size(400, 860), const FlowEditor(id: 'f1')),
       'm_watch': (const Size(400, 860), const WatchDetailPage(id: 'w1')),
       'm_menu': (const Size(400, 860), const Scaffold(body: Sidebar())),
+      'm_weather': (const Size(400, 860), chat('c7')),
+      'm_pilot': (const Size(400, 860), chat('c8')),
+      'm_pilot_report': (const Size(400, 1280), Builder(builder: (_) {
+        runReportExpanded = true;
+        app.current = app.conversations.firstWhere((c) => c.id == 'c8');
+        return const HomeShell();
+      })),
+      'm_setup': (const Size(400, 860), const SystemCheckPage()),
+      'm_desktop_pilot': (const Size(1440, 900), chat('c8')),
       'm_desktop': (const Size(1440, 900), chat('c6')),
       'm_desktop_cards': (const Size(1440, 900), chat('c5')),
     };

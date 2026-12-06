@@ -1318,6 +1318,9 @@ class _SpeakButton extends StatelessWidget {
 }
 
 /// Bericht eines Begleiten-Laufs: Kurzfassung in der Kopfzeile, aufgeklappt jeder Schritt mit Begründung und Ergebnis.
+/// Nur für Bilder/Tests: Bericht gleich aufgeklappt zeigen.
+bool runReportExpanded = false;
+
 class _RunReport extends StatelessWidget {
   const _RunReport({required this.rows});
   final List<Map<String, String>> rows;
@@ -1344,7 +1347,8 @@ class _RunReport extends StatelessWidget {
         child: Theme(
           data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
           child: ExpansionTile(
-            initiallyExpanded: false,
+            key: ValueKey(runReportExpanded),
+            initiallyExpanded: runReportExpanded,
             dense: true,
             tilePadding: const EdgeInsets.symmetric(horizontal: 12),
             childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
