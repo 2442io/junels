@@ -153,6 +153,19 @@ const modelCatalog = <CatalogEntry>[
     vision: true,
   ),
   CatalogEntry(
+    id: 'qwen4-35b-a3b',
+    kind: ModelKind.llm,
+    name: 'Qwen 4 35B A3B (MoE)',
+    description: 'Alibabas neue Generation (Apache 2.0, Dezember 2026): MoE mit rund 3,8 B aktiven Parametern, stark bei mehrstufigen '
+        'Aufgaben und Werkzeugen. Große Datei (37 GB) – für Macs mit viel Arbeitsspeicher (ab 64 GB). Hört nicht direkt zu: '
+        'fürs Gespräch bleibt Qwen3-Omni. Neu in Junels, Bildverständnis folgt.',
+    url: 'https://huggingface.co/bartowski/Qwen4-35B-A3B-GGUF/resolve/main/Qwen4-35B-A3B-Q4_K_M.gguf',
+    fileName: 'Qwen4-35B-A3B-Q4_K_M.gguf',
+    sizeBytes: 35580 * _mb,
+    minClass: DeviceClass.xl,
+    desktopOnly: true,
+  ),
+  CatalogEntry(
     id: 'muse-glimmer-30b',
     kind: ModelKind.llm,
     name: 'Muse Glimmer 30B (Meta)',

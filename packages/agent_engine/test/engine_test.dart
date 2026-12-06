@@ -1353,7 +1353,8 @@ Future<void> main() async {
     check(best(ModelKind.tts, s) == 'piper-de-thorsten', 'schwaches Gerät → Piper Thorsten');
     check(best(ModelKind.tts, phone12) == 'piper-de-thorsten', 'Handy → Piper (rechnet neben dem Sprachmodell flüssig)');
     check(modelCatalog.where((e) => e.kind == ModelKind.llm && !e.desktopOnly).length <= 6, 'schlanker Katalog: höchstens 6 Sprachmodelle fürs Handy');
-    check(modelCatalog.where((e) => e.kind == ModelKind.llm).length <= 8, 'insgesamt höchstens 8 Sprachmodelle');
+    check(modelCatalog.where((e) => e.kind == ModelKind.llm).length <= 9, 'insgesamt höchstens 9 Sprachmodelle');
+    check(best(ModelKind.llm, xl) != 'qwen4-35b-a3b', 'Qwen 4 nur auf Wunsch, nicht als Empfehlung');
     check(best(ModelKind.llm, xl) != 'muse-glimmer-30b', 'Muse Glimmer nur auf Wunsch, nicht als Empfehlung');
     check(best(ModelKind.llm, xl) != 'qwen3-omni-30b', 'Qwen3-Omni nur auf Wunsch, nicht als Empfehlung');
     final noSpace = recommendFor(ModelKind.llm, l, freeDiskBytes: 1 * gb);

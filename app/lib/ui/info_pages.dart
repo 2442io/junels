@@ -14,6 +14,10 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.111.0', [
+    'Neue Rechen-Bibliothek für Sprachmodelle (llama.cpp b13035 statt b12522) – Voraussetzung für die Qwen-4-Bauart; betrifft alle lokalen Modelle',
+    'Neu im Katalog (Mac): Qwen 4 35B A3B – 37 GB, für Macs mit viel Arbeitsspeicher. Vorerst ohne Bildverständnis; fürs Gespräch („hört direkt“) bleibt Qwen3-Omni, am Handy bleibt Gemma',
+  ]),
   ('1.110.0', [
     'Chats per Web-Link teilen – Ende-zu-Ende verschlüsselt: Junels verschlüsselt den Chat auf dem Gerät und legt ihn auf deinen Server; öffnen kann ihn nur, wer den Link UND den Code hat (der Server nicht)',
     'Beim Erstellen wählst du die Laufzeit (1, 7, 30 Tage oder 1 Jahr) und bekommst Link und Code getrennt zum Kopieren',

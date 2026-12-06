@@ -2,7 +2,7 @@
 # Lädt die getesteten Versionen von llama.cpp und whisper.cpp nach third_party/
 # (einmalig, braucht Internet).
 set -euo pipefail
-LLAMA_TAG="${LLAMA_TAG:-b12522}"
+LLAMA_TAG="${LLAMA_TAG:-b13035}"
 WHISPER_COMMIT="${WHISPER_COMMIT:-6680804f99c3982b7d59f27ae315ce880570017e}"
 SD_COMMIT="${SD_COMMIT:-532d2c15c430a785a712b2d94281f04e733008a4}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
