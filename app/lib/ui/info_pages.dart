@@ -14,6 +14,11 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.107.3', [
+    'Wetter: Klein geschriebene Orte („wetter in tokio japan“, diktiert) werden erkannt – bisher kam dann still das Wetter des Heimatorts',
+    'Begleiten: Tut ein Link beim Klicken nichts, öffnet Junels sein Ziel direkt; Sprungmarken innerhalb der Seite erkennt es und liest den Abschnitt, statt weiterzuklicken',
+    'Begleiten: Haben mehrere Schritte hintereinander keine Wirkung – auch abwechselnd an verschiedenen Knöpfen –, fragt Junels schon nach dem dritten und sagt, dass es dort vielleicht nichts zum Auswählen gibt (z. B. keine freien Termine)',
+  ]),
   ('1.107.2', [
     'Systemcheck → „Schnell einrichten“ am Handy: Die beiden Vorschläge stehen jetzt untereinander, die Knöpfe „Laden & aktivieren“ und „Anpassen …“ brechen nicht mehr um',
     'Webseite (Server v11) überarbeitet: neue Funktionen und neue Bilder aus der App',

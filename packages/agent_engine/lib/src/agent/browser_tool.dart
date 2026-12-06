@@ -491,6 +491,7 @@ class BrowserTool extends AgentTool {
       'search' => 'Browser: auf $target nach „$text“ suchen',
       _ => 'Browser bedienen',
     });
+    Map<String, dynamic>? clicked;
     await d.show();
     switch (action) {
       case 'open' || 'goto' || 'navigate':
@@ -542,6 +543,7 @@ class BrowserTool extends AgentTool {
         final submit = _riskyLabel.hasMatch(label) || '${el['type'] ?? ''}' == 'submit';
         await _point(d, el, submit ? 'sendet ab: „${_short(label)}“' : 'klickt „${_short(label)}“');
         await _clickFx(d);
+        clicked = el;
         await _act(d, _actJs(_num(el['id']), 'click', '', false, _attr(el)));
       case 'next' || 'weiter':
         final n = _decode(await d.eval(browserNextButtonJs));
@@ -643,6 +645,7 @@ class BrowserTool extends AgentTool {
     }
     if (action != 'read' && action != 'snapshot' && action != 'scroll') await d.settle();
     final before = _sig;
+    final beforeY = lastScrollY;
     var out = await _snapshot(d);
     if (action == 'click' || action == 'select' || action == 'check' || action == 'back') {
       // Inhalte kommen oft erst kurz nach dem Klick (Trefferlisten, nächster Schritt): warten, bis die Seite zur Ruhe kommt
@@ -651,6 +654,29 @@ class BrowserTool extends AgentTool {
         await Future<void>.delayed(Duration(milliseconds: i == 0 ? 700 : 600));
         out = await _snapshot(d);
         if (_sig == s0) break;
+      }
+    }
+    if (action == 'click' && _sig == before && before.isNotEmpty && clicked != null) {
+      final label = _short('${clicked['label'] ?? ''}');
+      final href = Uri.tryParse('${clicked['href'] ?? ''}');
+      final here = Uri.tryParse(_lastUrl);
+      if ((lastScrollY - beforeY).abs() > 120) {
+        // Sprungmarke: Der Link hat nur zu einem anderen Abschnitt derselben Seite gescrollt
+        return 'Der Klick auf „$label“ ist zu einem anderen Abschnitt DERSELBEN Seite gesprungen (kein Seitenwechsel). '
+            'Lies, was jetzt zu sehen ist, und mach dort weiter – denselben Link nicht noch einmal klicken.\n$out';
+      }
+      if (href != null && here != null && (href.scheme == 'https' || href.scheme == 'http') && href.removeFragment() != here.removeFragment() &&
+          (!isPrivateHost(href.host) || isPrivateHost(here.host))) {
+        // Link, der beim Klicken nichts tut (neues Fenster, per Skript abgefangen): Ziel direkt öffnen
+        await d.open(href);
+        await d.settle();
+        out = await _snapshot(d);
+        if (_sig != before) return 'Der Link „$label“ hat beim Klicken nichts getan – sein Ziel wurde direkt geöffnet.\n$out';
+      } else if (href != null && here != null && href.hasFragment && href.removeFragment() == here.removeFragment()) {
+        out = 'HINWEIS: „$label“ ist nur eine Sprungmarke auf dieser Seite (#${href.fragment}) und führt nirgendwohin. '
+            'Der Inhalt dazu steht schon auf der Seite – lies den Text (z. B. ob es überhaupt freie Termine gibt) oder scroll; '
+            'gibt es dort nichts zum Auswählen, sag das dem Nutzer.\n$out';
+        return out;
       }
     }
     if ((action == 'click' || action == 'next' || action == 'weiter') && _sig == before && before.isNotEmpty) {

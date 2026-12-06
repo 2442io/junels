@@ -83,6 +83,38 @@ String? weatherPlaceIn(String text) {
   return null;
 }
 
+/// Zweiter Versuch, wenn [weatherPlaceIn] nichts findet: klein geschriebene Orte („in tokio japan“,
+/// per Sprache diktiert). Unsicherer – der Aufrufer fällt auf den Heimatort zurück, wenn es den Ort nicht gibt.
+String? weatherPlaceGuess(String text) {
+  const stop = {
+    'der', 'die', 'das', 'den', 'dem', 'des', 'ein', 'eine', 'einer', 'einem', 'einen', 'diesem', 'dieser', 'diesen', 'nächsten', 'naechsten',
+    'kommenden', 'nächster', 'nächste', 'letzten', 'paar', 'kürze', 'kuerze', 'etwa', 'zukunft', 'ordnung', 'moment', 'nacht', 'früh', 'frueh',
+    'mich', 'uns', 'dich', 'euch', 'mir', 'dir', 'ihn', 'sie', 'mein', 'meine', 'meinem', 'meiner', 'unserem', 'unserer', 'echt', 'wirklich',
+    'ca', 'zirka', 'circa', 'wie', 'vielen', 'allen', 'welchem', 'welcher', 'wann', 'grad', 'graden', 'celsius', 'summe', 'folge',
+    'the', 'this', 'that', 'next', 'a', 'an', 'my', 'me', 'us', 'our', 'your', 'about', 'general', 'case', 'degrees',
+    'stunden', 'minuten', 'tagen', 'tage', 'wochen', 'hours', 'days', 'minutes',
+  };
+  const tail = {
+    'aus', 'sein', 'werden', 'wird', 'ist', 'gerade', 'jetzt', 'aktuell', 'bitte', 'so', 'wohl', 'denn', 'eigentlich', 'momentan', 'derzeit',
+    'like', 'now', 'right', 'please', 'currently', 'going', 'to', 'be', 'und', 'and', 'oder', 'or',
+  };
+  final m = RegExp(r"\b(?:in|im|für|fuer|bei|nach|at|for|near)\s+([a-zäöüßA-ZÄÖÜ][\wäöüßÄÖÜ'’.-]+(?:[\s,-]+[a-zäöüßA-ZÄÖÜ][\wäöüßÄÖÜ'’.-]*){0,2})")
+      .allMatches(text);
+  for (final x in m) {
+    final words = x.group(1)!.trim().replaceAll(RegExp(r'[.,!?]+$'), '').split(RegExp(r'[\s,]+'));
+    while (words.isNotEmpty && (_notPlaces.contains(words.last.toLowerCase()) || tail.contains(words.last.toLowerCase()))) {
+      words.removeLast();
+    }
+    // nach dem ersten Füllwort abschneiden („in tokio heute abend“)
+    final cut = words.indexWhere((w) => _notPlaces.contains(w.toLowerCase()) || tail.contains(w.toLowerCase()) || stop.contains(w.toLowerCase()));
+    final kept = cut < 0 ? words : words.sublist(0, cut);
+    if (kept.isEmpty || RegExp(r'^\d').hasMatch(kept.first)) continue;
+    final p = kept.join(' ');
+    if (p.length >= 3) return p;
+  }
+  return null;
+}
+
 /// Antwort auf eine reine Ortsangabe („Wien“, „Wien, Österreich“) – kurz und ohne Fragewort.
 String? placeReply(String text) {
   final t = text.trim().replaceAll(RegExp(r'[.!?]+$'), '');

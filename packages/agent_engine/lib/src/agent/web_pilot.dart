@@ -266,6 +266,7 @@ class WebPilot {
     if (startUrl != null && startUrl.isNotEmpty) history.add('Seite geöffnet: $startUrl');
     final repeats = <String, int>{};
     var lastKey = '';
+    var idle = 0;
     var blanks = 0;
     var doneRejects = 0;
     var personalAsks = 0;
@@ -448,7 +449,9 @@ class WebPilot {
       final note = res.split('\n').first;
       final failed = res.startsWith('FEHLER:') || note.startsWith('FEHLGESCHLAGEN') || note.contains('sind noch leer') ||
           note.contains('weder PLZ noch Ort') || note.startsWith('Kein Feld passt') || note.startsWith('Der Nutzer möchte hier keine');
-      final noChange = res.startsWith('HINWEIS: Nach dem Klick') || stuckScroll;
+      final noChange = res.startsWith('HINWEIS: Nach dem Klick') || res.startsWith('HINWEIS: „') || stuckScroll;
+      // Leerlauf über verschiedene Elemente hinweg: mehrere Schritte hintereinander ohne jede Wirkung
+      idle = (noChange || failed) ? idle + 1 : 0;
       if (dd.action == 'autofill' || dd.action == 'locate') {
         // danach wieder die bedienbaren Elemente (Nummern) zeigen
         page = '$note\n${await _do({'action': 'read'}, ctx)}';
@@ -488,6 +491,18 @@ class WebPilot {
         }
       } else {
         repeats.remove(key);
+      }
+      // Abwechselnd verschiedene Knöpfe ohne Wirkung: nach dem 2. warnen, nach dem 3. den Nutzer fragen
+      if (idle == 2 && hint.isEmpty) {
+        hint = 'ACHTUNG: Die letzten 2 Schritte hatten keine Wirkung. Klick nicht weiter herum: Lies den Text der Seite – '
+            'steht dort, dass es keine freien Termine/Treffer gibt oder was fehlt? Dann sag das dem Nutzer (frage). Sonst scrollen oder zurueck.';
+      }
+      if (idle >= 3) {
+        history.add('Junels kam nicht weiter und hat den Nutzer gefragt.');
+        return PilotOutcome('frage',
+            'Ich komme auf dieser Seite nicht weiter: Die letzten $idle Schritte (zuletzt „$line“) haben nichts bewirkt. '
+            'Möglicherweise gibt es dort gerade nichts zum Auswählen (z. B. keine freien Termine) oder die Buchung läuft über eine andere Seite. '
+            'Kannst du kurz im Browser nachsehen und mir sagen, wie es weitergehen soll – oder „weiter“ schreiben, wenn du nachgeholfen hast?', n);
       }
     }
     return PilotOutcome('limit', '', n);

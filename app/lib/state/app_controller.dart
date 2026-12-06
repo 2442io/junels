@@ -1812,6 +1812,15 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     }
 
     var loc = (ask.location ?? '').trim();
+    // Klein geschriebener Ort („wetter in tokio japan“): versuchen – gibt es ihn nicht, gilt der Heimatort
+    var guessed = false;
+    if (loc.isEmpty) {
+      final g = weatherPlaceGuess(input);
+      if (g != null) {
+        loc = g;
+        guessed = true;
+      }
+    }
     if (loc.isEmpty) loc = settings.homeCity.trim();
     if (loc.isEmpty) {
       _weatherNeedsPlace[conv.id] = ask;
@@ -1824,7 +1833,10 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       return true;
     }
     try {
-      final place = await geocodePlace(httpGetText, loc, lang: en ? 'en' : 'de');
+      var place = await geocodePlace(httpGetText, loc, lang: en ? 'en' : 'de');
+      if (place == null && guessed && settings.homeCity.trim().isNotEmpty) {
+        place = await geocodePlace(httpGetText, settings.homeCity.trim(), lang: en ? 'en' : 'de');
+      }
       if (place == null) {
         _weatherNeedsPlace[conv.id] = ask;
         await reply(en ? 'I couldn\'t find “$loc”. Which place do you mean?' : 'Den Ort „$loc“ finde ich nicht. Welchen Ort meinst du?');
