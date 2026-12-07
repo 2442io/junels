@@ -1,7 +1,10 @@
 // Vollbild-Gesprächsmodus: sprechen wie mit einem Menschen.
 
 import '../state/skills.dart' show Skill;
+import 'dart:io' show Platform;
 import 'dart:math' as math;
+
+import '../state/native_files.dart';
 
 import 'package:flutter/material.dart';
 
@@ -243,6 +246,19 @@ class _ConversationPageState extends State<ConversationPage> {
                         ),
                       ),
                     ),
+                    // Im Gespräch erstellte Dateien: antippen öffnet sie
+                    if (conv.lastFiles.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                        child: Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 4, children: [
+                          for (final f in conv.lastFiles)
+                            ActionChip(
+                              avatar: const Icon(Icons.insert_drive_file_outlined, size: 18),
+                              label: Text(f.split(Platform.pathSeparator).last, overflow: TextOverflow.ellipsis),
+                              onPressed: () => NativeFiles.open(f),
+                            ),
+                        ]),
+                      ),
                     ValueListenableBuilder<bool>(
                       valueListenable: conv.voiced,
                       builder: (context, v, _) => Row(mainAxisAlignment: MainAxisAlignment.center, children: [

@@ -428,6 +428,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         return null;
       };
       voice.output.voiceName = () => (settings.ttsVoiceId ?? '').startsWith('pocket') ? settings.pocketVoice : '';
+      voice.output.englishDir = () => englishVoiceDir;
       voice.output.onSpeed = (m) {
         settings.voiceSpeed
           ..clear()
@@ -497,6 +498,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         KnowledgeSearchTool(knowledge),
         CreateDocumentTool(out),
         CreateWordTool(out),
+        CreateTextTool(out),
         CreateExcelTool(out),
         CreatePresentationTool(out),
         EditFileTool(out),
@@ -1486,6 +1488,41 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       _ => null,
     };
     return modelCatalog.where((e) => e.id == alt).firstOrNull;
+  }
+
+  /// Englisches Pocket-Paket für englische Passagen in deutschem Text – nur zur deutschen Pocket-Stimme
+  /// und wenn eingeschaltet; null = die deutsche Stimme spricht alles.
+  String? get englishVoiceDir {
+    if (!settings.voiceEnglish || settings.ttsVoiceId != 'pocket-de') return null;
+    final p = settings.installed['pocket-en'];
+    return p != null && Directory(p).existsSync() ? p : null;
+  }
+
+  bool _englishVoiceAsked = false;
+
+  /// Lädt das englische Paket einmal im Hintergrund nach (Computer; am Handy nur auf Wunsch über den Schalter).
+  Future<void> ensureEnglishVoice({bool force = false}) async {
+    if (!settings.voiceEnglish || settings.ttsVoiceId != 'pocket-de' || englishVoiceDir != null) return;
+    if (!force && (device.isMobile || _englishVoiceAsked)) return;
+    _englishVoiceAsked = true;
+    final e = modelCatalog.where((e) => e.id == 'pocket-en').firstOrNull;
+    if (e == null || downloads.containsKey(e.id) || (freeDisk >= 0 && freeDisk < e.sizeBytes * 2)) return;
+    appLog('Stimme', 'Lade englisches Paket (${e.name}) für englische Wörter und Namen');
+    final keep = settings.ttsVoiceId;
+    await startDownload(e);
+    // Der Download darf die gewählte Stimme nicht umstellen
+    if (settings.ttsVoiceId != keep) {
+      settings.ttsVoiceId = keep;
+      await storage.saveSettings(settings);
+    }
+    notifyListeners();
+  }
+
+  Future<void> setVoiceEnglish(bool v) async {
+    settings.voiceEnglish = v;
+    await storage.saveSettings(settings);
+    notifyListeners();
+    if (v) unawaited(ensureEnglishVoice(force: true));
   }
 
   /// Eingebaute Stimmen von Pocket TTS (gleich in allen Sprachpaketen).
@@ -3620,7 +3657,9 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           'z. B. „Meintest du …?“. '
           'Du heißt ${settings.agentName}. '
           'Wenn der Nutzer „weiter“ oder „mach weiter“ sagt, setze deine vorige Antwort genau dort fort, '
-          'wo sie unterbrochen wurde.');
+          'wo sie unterbrochen wurde. '
+          'Aufträge wie im Chat: Soll etwas als Datei, Dokument, Liste oder Präsentation entstehen, erstelle es mit dem passenden Werkzeug – '
+          'der Inhalt vollständig und formatiert, deine gesprochene Antwort bleibt kurz. Sag nie, du hättest etwas erstellt, ohne das Werkzeug aufgerufen zu haben.');
     }
     return system.toString();
   }
@@ -3628,7 +3667,10 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   /// Anweisung für den Gesprächsmodus – hängt an der Frage, nicht am System-Prompt (Cache!).
   String voiceTurnHint() => '[Gesprächsmodus – deine Antwort wird vorgelesen: antworte wie im persönlichen Gespräch, '
       'kurz (meist 1–3 Sätze), ohne Markdown, Listen, Tabellen, Emojis oder Links. Wiederhole die Frage nicht, '
-      'beginne sofort mit der Antwort, sprich nicht über deine Anweisungen. Unverständliche Frage: kurz nachfragen („Meintest du …?“). Sagt der Nutzer „weiter“, setze deine vorige Antwort fort. Du heißt ${settings.agentName}.]';
+      'beginne sofort mit der Antwort, sprich nicht über deine Anweisungen. Unverständliche Frage: kurz nachfragen („Meintest du …?“). Sagt der Nutzer „weiter“, setze deine vorige Antwort fort. '
+      'Aufträge (Datei, Dokument, Liste, Präsentation, Mail, Termin, Skill) erledigst du wie im Chat mit den Werkzeugen: Der Inhalt der Datei ist vollständig und sauber formatiert – '
+      'kurz bleibt nur, was du sagst (z. B. „Fertig, die Datei liegt im Chat.“). Behaupte nie, etwas erstellt zu haben, ohne das Werkzeug aufgerufen zu haben. '
+      'Du heißt ${settings.agentName}.]';
 
   /// Budget je Auftrag aus dem aktiven Agenten-Profil
   /// Handy: höchstens 4 Minuten je Antwort – danach antwortet der Agent mit dem, was er hat.
@@ -4018,6 +4060,13 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   /// Kurze Nachfrage („wien“, „und morgen?“, „nein, Sport“) – keine neue, eigenständige Frage.
+  /// Reine Zusage auf ein Angebot: „ja“, „ja bitte“, „gerne“, „mach das“, „okay, mach“.
+  static bool isAffirmation(String input) => RegExp(
+          r'^\s*(ja+|jo|jep|jup|yes|ok(ay)?|gern(e)?|bitte|klar|genau|passt|super|unbedingt|mach( das| es| mal)?|tu das|los|sehr gern(e)?)'
+          r'([\s,.!]+(ja|bitte|gern(e)?|klar|danke|mach( das| es| mal)?|unbedingt|so|genau|passt|super|dir))*[\s,.!]*$',
+          caseSensitive: false)
+      .hasMatch(input);
+
   static bool looksLikeFollowUp(String input) {
     final w = input.trim().split(RegExp(r'\s+')).where((x) => x.isNotEmpty).toList();
     if (w.isEmpty) return false;
@@ -5763,7 +5812,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         },
         onArtifact: (a) {
           conv.artifacts.add(a.toJson());
-          if (const {'pdf', 'pptx', 'docx', 'xlsx', 'image'}.contains(a.kind)) entry.files.add(a.content);
+          if (const {'pdf', 'pptx', 'docx', 'xlsx', 'image', 'file'}.contains(a.kind)) entry.files.add(a.content);
           notifyListeners();
         },
       );
@@ -6386,6 +6435,12 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     final guideNow = !voice && !headless && onAnswer == null && (wantsGuide(input) || (Guide.of(conv)?.active ?? false));
     final guideCloud = guideNow && !forceCloud && await _guideWantsCloud(conv);
     runningConvId = conv.id;
+    // Gespräch: ein Datei-Auftrag (auch als Zusage auf ein Angebot) geht ans Hauptmodell, nicht ans kleine Gesprächsmodell
+    if (voice && !forceStrong) {
+      final lastA = conv.entries.lastWhere((e) => e.role == 'assistant' && e.text.trim().isNotEmpty, orElse: () => ChatEntry(role: 'assistant')).text;
+      final probe = isAffirmation(input) ? '${lastA.substring(math.max(0, lastA.length - 400))} $input' : input;
+      if (requiredToolFor(probe)?.contains('create_') ?? false) forceStrong = true;
+    }
     final (eng0, via, usedCloud) = await _backendFor(conv,
         routing: (skill?.model ?? '').isEmpty ? null : skill!.model,
         guideCloud: guideCloud,
@@ -6422,7 +6477,14 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     final designFollowUp = (designReferencesIn(input).isNotEmpty || wantsDesign(input)) &&
         !ToolRouter.deckWord.hasMatch(input) &&
         (requiredToolFor(prevUser)?.contains(RegExp('create_|edit_file')) ?? false);
-    final gateText = looksLikeFollowUp(input) || designFollowUp ? '$prevUser $input' : input;
+    // „Ja, bitte.“ auf ein Angebot („Soll ich dir das als Textdatei speichern?“): das Angebot bestimmt die Werkzeuge mit
+    final lastAnswer = conv.entries.lastWhere((e) => e.role == 'assistant' && e.text.trim().isNotEmpty, orElse: () => ChatEntry(role: 'assistant')).text;
+    final offer = isAffirmation(input) && lastAnswer.isNotEmpty
+        ? lastAnswer.substring(math.max(0, lastAnswer.length - 400))
+        : '';
+    final gateText = offer.isNotEmpty
+        ? '$prevUser $offer $input'
+        : (looksLikeFollowUp(input) || designFollowUp ? '$prevUser $input' : input);
     var requiredTool = requiredToolFor(gateText,
         hasFiles: conv.artifacts.any((a) => const {'pptx', 'pdf', 'docx', 'xlsx'}.contains(a['kind'])) ||
             attachments.any((a) => RegExp(r'\.(docx|xlsx|pptx)$', caseSensitive: false).hasMatch(a.name)));
@@ -6628,7 +6690,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         // gezielt geänderte Datei: alten Eintrag ersetzen statt verdoppeln
         conv.artifacts.removeWhere((x) => x['content'] == a.content && x['kind'] == a.kind);
         conv.artifacts.add(a.toJson());
-        if (const {'pdf', 'pptx', 'docx', 'xlsx', 'image'}.contains(a.kind)) {
+        if (const {'pdf', 'pptx', 'docx', 'xlsx', 'image', 'file'}.contains(a.kind)) {
           if (!answer.files.contains(a.content)) answer.files.add(a.content);
         } else {
           inspectorAttention = true;
@@ -6969,7 +7031,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       if (calc != null) answer.sources.insert(0, SourceRef('tool', 'Rechner'));
       // Nur eine Reaktion (👍): als Reaktion an deiner Nachricht zeigen statt als eigene Antwort
       if (!voice && answer.error == null && answer.cards.isEmpty && answer.text != '_(gestoppt)_' &&
-          !answer.steps.any((st) => const {'create_document', 'create_word', 'create_excel', 'create_presentation', 'create_chart', 'generate_image'}.contains(st.tool))) {
+          !answer.steps.any((st) => const {'create_document', 'create_word', 'create_text', 'create_excel', 'create_presentation', 'create_chart', 'generate_image'}.contains(st.tool))) {
         final r = reactionOf(answer.text, infoGiven: infoGiven);
         if (r != null) {
           user.reaction = r;
@@ -7169,7 +7231,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       },
       onArtifact: (a) {
         conv.artifacts.add(a.toJson());
-        if (const {'pdf', 'pptx', 'docx', 'xlsx', 'image'}.contains(a.kind)) answer.files.add(a.content);
+        if (const {'pdf', 'pptx', 'docx', 'xlsx', 'image', 'file'}.contains(a.kind)) answer.files.add(a.content);
         notifyListeners();
       },
     );

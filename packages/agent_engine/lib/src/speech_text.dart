@@ -1,6 +1,8 @@
 // Hilfen für gesprochene Ausgabe: Markdown bereinigen und gestreamten Text
 // satzweise an die Sprachausgabe weiterreichen.
 
+import 'english_words.dart';
+
 String cleanForSpeech(String md) {
   var s = md.replaceAll(RegExp(r'```.*?```', dotAll: true), ' (Codeblock ausgelassen) ');
   s = s.replaceAll(RegExp(r'```.*$', dotAll: true), ' '); // unvollständiger Codeblock
@@ -269,10 +271,99 @@ String _speakForeign(String t) {
   return t;
 }
 
+/// Markierung englischer Passagen im aufbereiteten Text (nur mit `markEnglish`): die Stimme
+/// spricht alles zwischen [speechEnOpen] und [speechEnClose] mit dem englischen Modell.
+const speechEnOpen = '\uE000';
+const speechEnClose = '\uE001';
+
+/// Entfernt die Markierungen (für Stimmen ohne englisches Modell).
+String stripEnglishMarks(String t) => t.replaceAll(speechEnOpen, '').replaceAll(speechEnClose, '');
+
+/// Zerlegt markierten Text in (Text, englisch?)-Stücke.
+List<(String, bool)> splitEnglishMarks(String t) {
+  final out = <(String, bool)>[];
+  var i = 0;
+  while (i < t.length) {
+    final a = t.indexOf(speechEnOpen, i);
+    if (a < 0) break;
+    final b = t.indexOf(speechEnClose, a + 1);
+    if (b < 0) break;
+    if (a > i) out.add((t.substring(i, a), false));
+    out.add((t.substring(a + 1, b), true));
+    i = b + 1;
+  }
+  if (i < t.length) out.add((stripEnglishMarks(t.substring(i)), false));
+  return [
+    for (final p in out)
+      if (p.$1.trim().isNotEmpty) p,
+  ];
+}
+
+const _enConnectors = {'a', 'i', 'in', 'an', 'so', 'no', 'go', 'me', 'we', 'he', 'do', 'up', 'us', 'be', 'by', 'as', 'if'};
+
+/// Findet englische Passagen in deutschem Text: mindestens zwei englische Wörter hintereinander
+/// („Safe Mom“, „Open Source“) oder ein zusammengesetzter Name („MomCare“). Einzelne Lehnwörter
+/// („Meeting“) bleiben bei der deutschen Stimme (Lautschrift-Liste). Rückgabe: (Start, Ende).
+List<(int, int)> englishRuns(String t) {
+  final runs = <(int, int)>[];
+  final words = RegExp(r"[A-Za-zÄÖÜäöüß]+(?:'[a-z]+)?").allMatches(t).toList();
+  bool hyphenGlued(int start, int end) =>
+      (start > 0 && t[start - 1] == '-') || (end < t.length && t[end] == '-' && end + 1 < t.length && RegExp(r'\p{L}', unicode: true).hasMatch(t[end + 1]));
+  List<String> parts(String w) {
+    // CamelCase trennen: MomCare → Mom, Care
+    final p = w.replaceAllMapped(RegExp(r'(?<=[a-z])(?=[A-Z])'), (_) => ' ').split(' ');
+    return [for (final x in p) x.toLowerCase().replaceFirst(RegExp(r"'(s|t|re|ve|ll|d|m)$"), '')];
+  }
+  bool isEn(String w) => englishOnlyWords.contains(w);
+  var i = 0;
+  while (i < words.length) {
+    final first = words[i];
+    final fp = parts(first.group(0)!);
+    if (!fp.every(isEn)) {
+      i++;
+      continue;
+    }
+    var count = fp.length; // sicher englische Wörter in der Passage
+    var j = i;
+    while (j + 1 < words.length) {
+      final next = words[j + 1];
+      final gap = t.substring(words[j].end, next.start);
+      if (!RegExp(r'^[ ,]{1,2}$').hasMatch(gap)) break;
+      final np = parts(next.group(0)!);
+      if (np.every(isEn)) {
+        count += np.length;
+      } else if (!(np.length == 1 && _enConnectors.contains(np.first))) {
+        break;
+      }
+      j++;
+    }
+    // Verbindungswörter am Ende gehören nicht mehr dazu („Safe Mom in“ → „Safe Mom“)
+    while (j > i && !parts(words[j].group(0)!).every(isEn)) {
+      j--;
+    }
+    final start = first.start, end = words[j].end;
+    if (count >= 2 && !hyphenGlued(start, end)) runs.add((start, end));
+    i = j + 1;
+  }
+  return runs;
+}
+
 /// Macht einen Satz für die Sprachausgabe (espeak/Piper/Kokoro) gut aussprechbar:
 /// Abkürzungen, Einheiten, Uhrzeiten, Zeichen, Emojis.
-String normalizeForSpeech(String s, {String language = 'de'}) {
+/// [markEnglish]: englische Passagen unverändert lassen und markieren (siehe [speechEnOpen]).
+String normalizeForSpeech(String s, {String language = 'de', bool markEnglish = false}) {
   var t = s;
+  // Englische Passagen vor der deutschen Aufbereitung herausnehmen (Platzhalter), am Ende markiert einsetzen
+  final held = <String>[];
+  if (markEnglish && language != 'en') {
+    final runs = englishRuns(t);
+    for (final r in runs.reversed) {
+      if (held.length >= 60) break;
+      final ph = String.fromCharCode(0xE100 + held.length);
+      held.add(t.substring(r.$1, r.$2));
+      t = t.replaceRange(r.$1, r.$2, ph);
+    }
+  }
   // Emojis und Bildzeichen entfernen
   t = t.replaceAll(RegExp(r'[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]', unicode: true), '');
   t = t.replaceAll(RegExp(r'[•·▪►→←↑↓✓✔✗✘]'), ', ');
@@ -340,6 +431,9 @@ String normalizeForSpeech(String s, {String language = 'de'}) {
   t = t.replaceAll(RegExp(r'["„“”«»]'), '');
   t = t.replaceAllMapped(RegExp(r'\s*,\s*([.!?])'), (m) => m.group(1)!);
   t = t.replaceAll(RegExp(r'\s*,\s*(,\s*)+'), ', ').replaceAll(RegExp(r'\s+'), ' ').replaceAll(RegExp(r'^[,\s]+'), '').trim();
+  for (var i = 0; i < held.length; i++) {
+    t = t.replaceAll(String.fromCharCode(0xE100 + i), '$speechEnOpen${held[i]}$speechEnClose');
+  }
   return t;
 }
 

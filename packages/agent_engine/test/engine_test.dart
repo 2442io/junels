@@ -1622,6 +1622,25 @@ Future<void> main() async {
     check(germanNumber(101) == 'einhunderteins' && germanNumber(1971) == 'eintausendneunhunderteinundsiebzig' && germanNumber(31) == 'einunddreißig', 'Zahlwörter');
     check(germanOrdinal(1) == 'ersten' && germanOrdinal(20) == 'zwanzigsten' && germanOrdinal(31) == 'einunddreißigsten', 'Ordnungszahlen');
     check(normalizeForSpeech('at 4:30 pm', language: 'en').contains('4:30'), 'Englisch bleibt unverändert');
+    // Englische Passagen in deutschem Text (für das englische Stimmen-Paket)
+    String runs(String x) => englishRuns(x).map((r) => x.substring(r.$1, r.$2)).join('|');
+    check(runs('Was ist mit Safe Mom oder Mom Watch?') == 'Safe Mom|Mom Watch', 'englische Namen erkannt: ${runs('Was ist mit Safe Mom oder Mom Watch?')}');
+    check(runs('MomCare wäre ein Name.') == 'MomCare', 'zusammengesetzter Name erkannt');
+    check(runs('Das Meeting ist morgen, das Update kommt später.').isEmpty, 'einzelne Lehnwörter bleiben deutsch');
+    check(runs('Der Hund hat fast alles gefressen und war bald satt.').isEmpty, 'deutscher Satz ohne Treffer');
+    check(runs('Wir brauchen Open-Source-Modelle.').isEmpty, 'Teil eines deutschen Kompositums bleibt deutsch');
+    final mk = normalizeForSpeech('Um 14:30 Uhr: Stay safe, Mom! Danach das Meeting.', markEnglish: true);
+    check(mk.contains('${speechEnOpen}Stay safe, Mom$speechEnClose') && mk.contains('vierzehn Uhr dreißig') && mk.contains('Mieting'),
+        'englische Passage markiert, Rest deutsch aufbereitet: $mk');
+    final parts = splitEnglishMarks(mk);
+    check(parts.length == 3 && parts[1].$2 && parts[1].$1 == 'Stay safe, Mom' && !parts[0].$2 && !parts[2].$2, 'markierter Text in Stücke zerlegt');
+    check(!normalizeForSpeech('Was ist mit Safe Mom?').contains(speechEnOpen), 'ohne Schalter keine Markierung');
+    check(stripEnglishMarks(mk) == mk.replaceAll(speechEnOpen, '').replaceAll(speechEnClose, ''), 'Markierungen entfernbar');
+    // Datei-Aufträge
+    check(ToolRouter.requiredToolFor('Mach mir daraus eine Textdatei') == 'create_text', 'Textdatei → create_text');
+    check(ToolRouter.requiredToolFor('Soll ich dir die Liste als Textdatei speichern? Ja, bitte, mach das.') == 'create_text', 'Zusage auf Angebot → create_text');
+    check(ToolRouter.requiredToolFor('Mach mir daraus ein PDF') == 'create_document', 'PDF bleibt create_document');
+    check(assessTask('Mach mir daraus ein PDF').complex, 'Datei-Auftrag gilt als Aufgabe fürs Hauptmodell');
   });
 
   await group('Gesprochene Ausgabe: eigenes Echo erkennen', () async {

@@ -24,6 +24,7 @@ final _complexWords = RegExp(
     r'ausführlich\w*|detailliert\w*|schritt für schritt|vor- und nachteile|pro und contra|'
     r'programmier\w*|code|skript|script|funktion schreiben|sql|regex|debug\w*|refaktor\w*|algorithm\w*|'
     r'präsentation|folien|bericht|essay|aufsatz|konzeptpapier|businessplan|angebot schreiben|'
+    r'pdf|powerpoint|pptx|docx|xlsx|excel|word-?datei|word-?dokument|textdatei|textfile|datei|file|dokument\w*|'
     r'zusammenfass\w*|übersetz\w*|korrigier\w*|umschreiben|formulier\w*|'
     r'warum|weshalb|wie funktioniert|erkläre|erklär mir)\b',
     caseSensitive: false);

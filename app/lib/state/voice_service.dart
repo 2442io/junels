@@ -299,7 +299,7 @@ class SpeechOutput {
   }
 
   void add(String sentence) {
-    final text = normalizeForSpeech(sentence, language: language);
+    final text = normalizeForSpeech(sentence, language: language, markEnglish: _mixEnglish);
     if (text.trim().isEmpty) return;
     _spoken.add((DateTime.now(), sentence));
     final item = _QueueItem(text);
@@ -369,20 +369,30 @@ class SpeechOutput {
   /// Eingebaute Stimme eines Pakets (Pocket TTS), null = Vorgabe des Pakets.
   String? Function()? voiceName;
 
+  /// Ordner des englischen Pocket-Pakets, wenn englische Passagen englisch gesprochen werden sollen (sonst null).
+  String? Function()? englishDir;
+
+  /// Spricht die geladene Stimme englische Passagen mit dem englischen Paket?
+  bool get _mixEnglish => language != 'en' && (_piper?.english ?? false);
+
   Future<_TtsWorker> _worker(String dir) async {
     final name = voiceName?.call() ?? '';
-    final key = '$dir|$name';
+    final en = language == 'en' ? '' : (englishDir?.call() ?? '');
+    final key = '$dir|$name|$en';
     if (_piper != null && _piperDir == key) return _piper!;
     if (_starting != null && _piperDir == key) return _starting!;
     await _piper?.dispose();
     _piper = null;
     _piperDir = key;
-    final f = _starting = _TtsWorker.start(dir, voice: name).timeout(const Duration(seconds: 60),
+    final f = _starting = _TtsWorker.start(dir, voice: name, enDir: en).timeout(const Duration(seconds: 60),
         onTimeout: () => throw Exception('Piper-Stimme lädt nicht (Zeitüberschreitung)'));
     try {
       final w = await f;
       if (_piperDir == key) {
         _piper = w;
+        if (en.isNotEmpty) {
+          voiceLog(w.english ? 'Englische Passagen: englisches Paket mit derselben Stimme geladen' : 'Englische Passagen: englisches Paket nicht nutzbar (${w.englishNote ?? 'kein Pocket-Paket'}) – deutsche Stimme spricht alles');
+        }
       } else {
         unawaited(w.dispose());
       }
@@ -412,8 +422,8 @@ class SpeechOutput {
 
   /// Einen bestimmten Satz nicht (weiter) sprechen – z. B. die Internet-Frage, wenn schon per Knopf beantwortet.
   void drop(String text) {
-    _queue.removeWhere((q) => q.text == text);
-    if (_current == text) {
+    _queue.removeWhere((q) => stripEnglishMarks(q.text) == stripEnglishMarks(text));
+    if (_current != null && stripEnglishMarks(_current!) == stripEnglishMarks(text)) {
       if (Platform.isMacOS && _nativeClips) unawaited(_device.invokeMethod<void>('stopClip').catchError((_) {}));
       final p = _playDone;
       if (p != null && !p.isCompleted) p.complete();
@@ -689,6 +699,7 @@ class SpeechOutput {
   }
 
   Future<void> _speakSystem(String text) async {
+    text = stripEnglishMarks(text);
     try {
       final t = _system ??= FlutterTts();
       await t.awaitSpeakCompletion(true);
@@ -1068,13 +1079,17 @@ void _asrMain(SendPort out) {
 // ===========================================================================
 
 class _TtsWorker {
-  _TtsWorker(this._isolate, this._send, this._responses);
+  _TtsWorker(this._isolate, this._send, this._responses, {this.english = false, this.englishNote});
+
+  /// Englisches Paket mitgeladen: englische Passagen werden englisch gesprochen.
+  final bool english;
+  final String? englishNote;
   final Isolate _isolate;
   final SendPort _send;
   final Stream<dynamic> _responses;
   int _id = 1;
 
-  static Future<_TtsWorker> start(String voiceDir, {String voice = ''}) async {
+  static Future<_TtsWorker> start(String voiceDir, {String voice = '', String enDir = ''}) async {
     final rp = ReceivePort();
     final errors = ReceivePort();
     final iso = await Isolate.spawn(_ttsMain, rp.sendPort, debugName: 'piper', onError: errors.sendPort);
@@ -1084,7 +1099,7 @@ class _TtsWorker {
       if (!crash.isCompleted) crash.complete({'id': 0, 'ok': false, 'error': 'Absturz im Sprach-Prozess: $e'});
     });
     final send = await Future.any([responses.first, crash.future.then((m) => throw Exception(m['error']))]) as SendPort;
-    send.send({'cmd': 'load', 'id': 0, 'dir': voiceDir, 'voice': voice});
+    send.send({'cmd': 'load', 'id': 0, 'dir': voiceDir, 'voice': voice, 'enDir': enDir});
     final r = await Future.any([
       responses.firstWhere((m) => m is Map && m['id'] == 0).then((m) => m as Map),
       crash.future,
@@ -1093,7 +1108,7 @@ class _TtsWorker {
       iso.kill(priority: Isolate.immediate);
       throw Exception(r['error'] ?? 'Stimme konnte nicht geladen werden');
     }
-    return _TtsWorker(iso, send, responses);
+    return _TtsWorker(iso, send, responses, english: r['english'] == true, englishNote: r['englishNote'] as String?);
   }
 
   Future<_Clip> synth(String text, String outPath, double speed,
@@ -1238,6 +1253,7 @@ void _ttsMain(SendPort out) {
   out.send(inbox.sendPort);
   sherpa.OfflineTts? tts;
   PocketTts? pocket;
+  PocketTts? pocketEn; // englisches Paket mit derselben Stimme – für englische Passagen in deutschem Text
 
   inbox.listen((dynamic msg) {
     final m = msg as Map;
@@ -1260,7 +1276,23 @@ void _ttsMain(SendPort out) {
               out.send({'id': id, 'ok': false, 'error': 'Pocket-Stimme geladen, erzeugt aber kein Audio'});
               return;
             }
-            out.send({'id': id, 'ok': true, 'engine': 'pocket'});
+            // Englisches Paket dazu (gleiche Stimme): scheitert es, spricht die deutsche Stimme alles allein
+            final enDir = (m['enDir'] as String?) ?? '';
+            String? enNote;
+            if (enDir.isNotEmpty && PocketTts.isPocketDir(enDir)) {
+              try {
+                final en = PocketTts.load(enDir, threads: threads, voice: pocket!.voice);
+                if (en.sampleRate != pocket!.sampleRate || en.synth('Test.').isEmpty) {
+                  en.dispose();
+                  enNote = 'englisches Paket passt nicht zur Stimme';
+                } else {
+                  pocketEn = en;
+                }
+              } catch (e) {
+                enNote = '$e';
+              }
+            }
+            out.send({'id': id, 'ok': true, 'engine': 'pocket', 'english': pocketEn != null, 'englishNote': enNote});
             return;
           }
           _initSherpa();
@@ -1332,9 +1364,9 @@ void _ttsMain(SendPort out) {
             var sent = 0; // Samples, die schon als erster Teil verschickt sind
             var gain = 0.0;
             final buf = <double>[];
-            final samples = pk.synth(m['text'] as String, onChunk: partAt <= 0
+            final onChunk = partAt <= 0
                 ? null
-                : (c) {
+                : (Float32List c) {
                     if (sent != 0) return;
                     buf.addAll(c);
                     // erst teilen, wenn hinter der Wunschstelle genug Ton liegt, um eine Wortpause zu finden
@@ -1352,7 +1384,26 @@ void _ttsMain(SendPort out) {
                     File(ppath).writeAsBytesSync(encodeWav16(p1, rate));
                     sent = head.length;
                     out.send({'id': id, 'part': ppath, 'seconds': p1.length / rate, 'rate': rate});
-                  });
+                  };
+            // Englische Passagen (markiert) spricht das englische Paket, den Rest das deutsche – nahtlos hintereinander
+            final raw = m['text'] as String;
+            final en = pocketEn;
+            Float32List samples;
+            if (en == null || !raw.contains(speechEnOpen)) {
+              samples = pk.synth(stripEnglishMarks(raw), onChunk: onChunk);
+            } else {
+              final pieces = <Float32List>[];
+              for (final seg in splitEnglishMarks(raw)) {
+                pieces.add((seg.$2 ? en : pk).synth(seg.$1.trim(), onChunk: onChunk));
+              }
+              final all = Float32List(pieces.fold<int>(0, (a, p) => a + p.length));
+              var o = 0;
+              for (final p in pieces) {
+                all.setAll(o, p);
+                o += p.length;
+              }
+              samples = all;
+            }
             if (sent < 0) sent = 0;
             if (sent > 0 && samples.length <= sent + rate ~/ 50) {
               out.send({'id': id, 'ok': true, 'path': null, 'partOnly': true});
@@ -1373,7 +1424,7 @@ void _ttsMain(SendPort out) {
             out.send({'id': id, 'ok': true, 'path': path, 'seconds': pcm.length / pk.sampleRate, 'rate': pk.sampleRate});
             return;
           }
-          final audio = tts!.generate(text: m['text'] as String, speed: (m['speed'] as num).toDouble());
+          final audio = tts!.generate(text: stripEnglishMarks(m['text'] as String), speed: (m['speed'] as num).toDouble());
           if (audio.samples.isEmpty || audio.sampleRate <= 0) {
             out.send({'id': id, 'ok': true, 'path': null});
             return;
@@ -1393,6 +1444,8 @@ void _ttsMain(SendPort out) {
           tts = null;
           pocket?.dispose();
           pocket = null;
+          pocketEn?.dispose();
+          pocketEn = null;
           inbox.close();
       }
     } catch (e) {

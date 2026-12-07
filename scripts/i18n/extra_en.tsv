@@ -553,3 +553,8 @@ Omni bleibt neben dem Sprachmodell geladen, hört direkt zu und antwortet; Schwi
 Hört direkt zu und antwortet; Schwieriges übernimmt das Hauptmodell.	Listens directly and answers; the main model takes the hard questions.
 Qwen3-Omni läuft nur am Mac.	Qwen3-Omni only runs on the Mac.
 Qwen3-Omni konnte nicht geladen werden.	Qwen3-Omni could not be loaded.
+Englisches englisch aussprechen	Pronounce English in English
+Aus: die deutsche Stimme liest englische Namen und Passagen deutsch.	Off: the German voice reads English names and passages in German.
+Englische Namen und Passagen („Safe Mom“, „Open Source“) spricht dieselbe Stimme mit dem englischen Paket.	English names and passages ("Safe Mom", "Open Source") are spoken by the same voice using the English pack.
+Englisches Paket wird geladen …	Downloading the English pack …
+Englisches Paket (118 MB) fehlt noch – wird beim nächsten Gespräch geladen.	English pack (118 MB) still missing – it will be downloaded at the next conversation.

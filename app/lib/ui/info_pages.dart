@@ -14,6 +14,13 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.116.0', [
+    'Stimme: Englische Namen und Passagen in deutschen Antworten („Safe Mom“, „Open Source“) spricht jetzt dieselbe Stimme mit dem englischen Pocket-Paket statt mit deutscher Aussprache. Das Paket (118 MB) wird am Computer beim nächsten Gespräch einmal nachgeladen; abschaltbar unter Einstellungen → Sprache („Englisches englisch aussprechen“)',
+    'Gespräch: Aufträge wie im Chat – „mach mir daraus ein PDF / Word / eine Textdatei / eine Präsentation“ erstellt die Datei mit vollem Inhalt, gesprochen wird nur die kurze Bestätigung. Solche Aufträge gehen ans Hauptmodell',
+    'Gespräch und Chat: „Ja, bitte.“ auf ein Angebot („Soll ich das als Datei speichern?“) führt den Auftrag jetzt wirklich aus – bisher fehlte dafür das Werkzeug',
+    'Neues Werkzeug „Textdatei erstellen“ (.txt / .md) für Listen und Notizen',
+    'Gesprächsseite zeigt die im Gespräch erstellten Dateien zum Antippen',
+  ]),
   ('1.115.0', [
     'Setup anpassen (Mac): neues Feld „Gespräch (Voice)“ – Sprachmodell antwortet, kleines Gesprächsmodell oder „Qwen3-Omni hört direkt“',
     'Qwen3-Omni als Gesprächsmodell bleibt jetzt NEBEN dem Sprachmodell geladen (z. B. neben Qwen 4): hört direkt zu und antwortet, Schwieriges übernimmt das Sprachmodell – kein Umladen mehr',

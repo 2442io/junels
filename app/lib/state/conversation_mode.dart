@@ -271,7 +271,10 @@ class ConversationMode {
     app.onConsentAsk = null;
     app.voiceConsentHandler = _askConsentByVoice;
     // Gesprächs-Prompt vorrechnen und Stimme laden → erste Antwort ohne Wartezeit
+    _since = DateTime.now();
     unawaited(app.warmUp(voice: true));
+    // englisches Paket für englische Namen/Passagen (einmalig, im Hintergrund)
+    unawaited(app.ensureEnglishVoice());
     // eigenes kleines Gesprächsmodell neben dem Hauptmodell (schnellere Antworten)
     unawaited(app.prepareVoiceModel());
     // Neue Standardstimme (Pocket TTS): am Desktop einmalig automatisch einrichten
@@ -768,6 +771,20 @@ class ConversationMode {
     return null;
   }
 
+  DateTime? _since;
+
+  /// Dateien, die der Agent in diesem Gespräch zuletzt erstellt hat (zum Antippen auf der Gesprächsseite).
+  List<String> get lastFiles {
+    final since = _since;
+    final c = _inFeed ? app.feed : app.current;
+    if (since == null || c == null) return const [];
+    for (final e in c.entries.reversed) {
+      if (e.time.isBefore(since)) break;
+      if (e.role == 'assistant' && e.files.isNotEmpty) return e.files;
+    }
+    return const [];
+  }
+
   Future<void> _respond(String text, int myTurn, int sttMs, int audioMs) async {
     // Läuft noch eine andere Antwort (z. B. aus dem Chat)? Erst beenden.
     if (app.running) {
@@ -813,6 +830,8 @@ class ConversationMode {
         'weather' => isEnglish ? 'One moment, checking the weather.' : 'Moment, ich schaue mir das Wetter an.',
         'news' => isEnglish ? 'One moment, getting the news.' : 'Moment, ich hole die Nachrichten.',
         'calculator' => isEnglish ? 'One moment.' : 'Einen Moment.',
+        'create_document' || 'create_word' || 'create_text' || 'create_excel' || 'create_presentation' || 'edit_file' =>
+          isEnglish ? 'One moment, I am creating the file.' : 'Moment, ich erstelle die Datei.',
         _ => isEnglish ? 'One moment, let me check.' : 'Moment, ich schaue nach.',
       });
       if (state.value == ConvState.thinking) state.value = ConvState.speaking;

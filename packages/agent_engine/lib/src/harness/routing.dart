@@ -13,6 +13,7 @@ class ToolRouter {
   static final deckWord = RegExp(r'präsentation|powerpoint|folien|pptx|slides|foliensatz|slide ?deck', caseSensitive: false);
   static final _docWord = RegExp(r'\bpdf\b|dokument|handout|bericht als', caseSensitive: false);
   static final wordWord = RegExp(r'\bword\b|\bdocx\b|word-?(dokument|datei)', caseSensitive: false);
+  static final textWord = RegExp(r'text-?(datei|file)|\btxt\b|markdown-?datei|\.md\b|als (text|datei|file)\b|\b(ein|eine|das|die) (file|datei)\b', caseSensitive: false);
   static final excelWord = RegExp(r'excel|\bxlsx\b|tabellenkalkulation|spreadsheet|kalkulationstabelle', caseSensitive: false);
 
   /// Verlangt die Nachricht eine Datei? → Werkzeug, das der Agent dafür nutzen muss.
@@ -33,6 +34,7 @@ class ToolRouter {
       if (excelWord.hasMatch(text)) return 'create_excel';
       if (wordWord.hasMatch(text)) return 'create_word';
       if (_docWord.hasMatch(text)) return 'create_document';
+      if (textWord.hasMatch(text)) return 'create_text';
     }
     // Fragen zu den eigenen Daten: nachsehen statt raten
     for (final e in _ownData.entries) {

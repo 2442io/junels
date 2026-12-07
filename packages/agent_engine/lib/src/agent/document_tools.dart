@@ -260,6 +260,41 @@ class CreateDocumentTool extends AgentTool {
   }
 }
 
+/// Einfache Text- oder Markdown-Datei – für Listen, Notizen und alles, was man woanders einfügen will.
+class CreateTextTool extends AgentTool {
+  CreateTextTool(this.out);
+  final OutputSpace out;
+
+  @override
+  String get name => 'create_text';
+  @override
+  String get keywords => 'textdatei textfile txt markdown md notiz liste datei speichern text';
+  @override
+  String get title => 'Textdatei erstellen';
+  @override
+  String get description =>
+      'Speichert Text als Datei (.txt oder .md) – für Listen, Notizen, Entwürfe oder Text, den der Nutzer woanders einfügen will. '
+      'Für gestaltete Dokumente stattdessen create_document (PDF) oder create_word.';
+  @override
+  List<ToolParam> get params => const [
+        ToolParam('title', ParamType.string, 'Dateiname/Titel'),
+        ToolParam('content', ParamType.string, 'vollständiger Text'),
+        ToolParam('format', ParamType.enumeration, 'txt = reiner Text (Standard), md = Markdown', values: ['txt', 'md']),
+      ];
+
+  @override
+  Future<String> run(Map<String, dynamic> args, ToolContext ctx) async {
+    final title = (args['title'] ?? '').toString().trim();
+    final content = (args['content'] ?? '').toString();
+    if (content.trim().isEmpty) throw ToolException('content ist leer');
+    final ext = '${args['format'] ?? ''}'.toLowerCase() == 'md' ? 'md' : 'txt';
+    final f = out.fileFor(title.isEmpty ? 'Notiz' : title, ext);
+    await f.writeAsString(content.endsWith('\n') ? content : '$content\n');
+    _artifact(ctx, f, 'file');
+    return 'Textdatei erstellt: ${f.uri.pathSegments.last} (${content.length} Zeichen). Der Nutzer sieht die Datei im Chat.';
+  }
+}
+
 class CreateWordTool extends AgentTool {
   CreateWordTool(this.out);
   final OutputSpace out;

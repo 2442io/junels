@@ -566,6 +566,7 @@ class AppSettings {
     this.voiceModelId,
     this.pocketOffered = false,
     this.pocketVoice = '',
+    this.voiceEnglish = true,
     this.voiceNearField = true,
     this.voiceSmartVad = true,
     this.homeCity = '',
@@ -599,7 +600,7 @@ class AppSettings {
             {
               'text_search', 'read_file', 'json_query', 'calculator', 'write_artifact', 'datetime',
               'web_search', 'web_fetch', 'remember', 'search_history', 'knowledge_search',
-              'create_document', 'create_word', 'create_excel', 'create_presentation', 'edit_file', 'find_loose_ends', 'mail_inbox', 'control_app', 'begleiten', 'skill_erstellen', 'create_chart', 'generate_image', 'look_at_image',
+              'create_document', 'create_word', 'create_text', 'create_excel', 'create_presentation', 'edit_file', 'find_loose_ends', 'mail_inbox', 'control_app', 'begleiten', 'skill_erstellen', 'create_chart', 'generate_image', 'look_at_image',
               'send_notification',
               'save_prompt',
               ...AppSettings.deviceTools,
@@ -653,7 +654,7 @@ class AppSettings {
   static const deviceKeys = [
     'contextSize', 'contextAuto', 'lastModelId', 'autoLoadLastModel', 'enabledTools', 'darkMode', 'uiStyle', 'appLanguage', 'guard', 'sttModelId',
     'ttsVoiceId', 'systemVoice', 'sttLanguage', 'autoSpeak', 'sendAfterVoice', 'voiceManualEnd', 'voiceWakeWord',
-    'voiceBargeIn', 'routing', 'autoModel', 'hybridFirst', 'hybridTarget', 'voicePauseMs', 'voiceSmartTurn', 'voiceBackchannel', 'voiceModel', 'voiceModelId', 'pocketOffered', 'pocketVoice', 'voiceNearField',
+    'voiceBargeIn', 'routing', 'autoModel', 'hybridFirst', 'hybridTarget', 'voicePauseMs', 'voiceSmartTurn', 'voiceBackchannel', 'voiceModel', 'voiceModelId', 'pocketOffered', 'pocketVoice', 'voiceEnglish', 'voiceNearField',
     'voiceSmartVad', 'activeProfileId', 'allowedApps', 'modelSpeeds', 'heartbeat', 'fastModelId', 'strongModelId',
   ];
 
@@ -716,6 +717,7 @@ class AppSettings {
   bool voiceModel; // Gesprächsmodus: eigenes kleines Modell für schnelle Antworten (komplexe Fragen → Hauptmodell)
   String? voiceModelId; // gewähltes Gesprächsmodell (null = automatisch)
   String pocketVoice; // eingebaute Pocket-TTS-Stimme ('' = Vorgabe des Pakets)
+  bool voiceEnglish; // englische Passagen in deutschem Text mit dem englischen Pocket-Paket sprechen
   bool pocketOffered; // neue Standardstimme (Pocket TTS) wurde schon eingerichtet/angeboten
   int voicePauseMs; // Gesprächsmodus: so lange Pause beendet die Äußerung
   bool voiceNearField; // Gesprächsmodus: leisere Stimmen im Hintergrund ignorieren
@@ -812,6 +814,7 @@ class AppSettings {
         'voiceModelId': voiceModelId,
         'pocketOffered': pocketOffered,
         'pocketVoice': pocketVoice,
+        'voiceEnglish': voiceEnglish,
         'voiceNearField': voiceNearField,
         'voiceSmartVad': voiceSmartVad,
         'homeCity': homeCity,
@@ -897,6 +900,7 @@ class AppSettings {
         voiceModelId: j['voiceModelId'] as String?,
         pocketOffered: j['pocketOffered'] as bool? ?? false,
         pocketVoice: j['pocketVoice'] as String? ?? '',
+        voiceEnglish: j['voiceEnglish'] as bool? ?? true,
         voiceNearField: j['voiceNearField'] as bool? ?? true,
         voiceSmartVad: j['voiceSmartVad'] as bool? ?? true,
         homeCity: j['homeCity'] as String? ?? '',
@@ -920,7 +924,7 @@ class AppSettings {
         ],
       ).._migrateTools((j['toolsVersion'] as num?)?.toInt() ?? 1);
 
-  static const toolsVersion = 17;
+  static const toolsVersion = 18;
   static const deviceTools = ['weather', 'news', 'contacts_search', 'compose_email', 'compose_whatsapp', 'call_phone', 'calendar_add', 'calendar_list', 'file_search', 'file_rename', 'file_move'];
 
   /// Neue Tools bei älteren Einstellungen einschalten.
@@ -944,6 +948,7 @@ class AppSettings {
     if (from < 15) enabledTools.add('begleiten');
     if (from < 16) enabledTools.add('skill_erstellen');
     if (from < 17) enabledTools.addAll(['create_word', 'create_excel']);
+    if (from < 18) enabledTools.add('create_text');
   }
 }
 
