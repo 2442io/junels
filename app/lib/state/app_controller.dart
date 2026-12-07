@@ -1248,7 +1248,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   /// [custom]: selbst zusammengestelltes Set statt des Vorschlags.
   /// [asDefault]: danach als Setup dieses Geräts speichern.
   /// Rückgabe: Namen der Teile, die nicht geladen werden konnten.
-  Future<List<String>> installModelSet({required bool mobile, List<CatalogEntry>? custom, bool asDefault = false}) async {
+  Future<List<String>> installModelSet({required bool mobile, List<CatalogEntry>? custom, bool asDefault = false, String? voiceRole}) async {
     final set = custom ?? modelSet(mobile: mobile);
     final failed = <String>[];
     for (final e in set) {
@@ -1282,6 +1282,10 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       }
       await storage.saveSettings(settings);
       notifyListeners();
+    }
+    if (voiceRole != null) {
+      final err = await setVoiceRole(voiceRole, sttId: set.where((e) => e.kind == ModelKind.stt).map((e) => e.id).firstOrNull);
+      if (err != null) failed.add(err);
     }
     if (asDefault) {
       await saveSetup(deviceSetupName, asThisDevice: true);
@@ -3368,15 +3372,28 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   /// Wörtliche Abschrift durch Qwen3-Omni (Ton geht direkt ins Modell, ohne eigenen Erkenner).
   Future<String> _omniHear(Float32List pcm) async {
     if (running || _omniHearing) throw StateError('Modell antwortet gerade');
-    // Omni muss das geladene Hauptmodell sein
-    if (loadedModel?.catalogId != omniId) {
+    final mm = settings.installed['mmproj:$omniId'];
+    if (mm == null) throw StateError('Qwen3-Omni-Projektor fehlt');
+    LlamaEngine? eng;
+    if (loadedModel?.catalogId == omniId) {
+      eng = engine; // Omni ist selbst das Hauptmodell
+    } else {
       final m = models.where((x) => x.catalogId == omniId).firstOrNull;
       if (m == null) throw StateError('Qwen3-Omni nicht installiert');
-      appLog('Sprache', 'Lade Qwen3-Omni zum Zuhören');
-      await loadModel(m, remember: false);
+      if (voiceRole == 'omni') {
+        // Rolle „Gespräch“: Omni bleibt NEBEN dem Hauptmodell geladen – kein Umladen
+        if (voiceResident?.catalogId != omniId || voiceEngine == null) await prepareVoiceModel(force: true);
+        if (voiceResident?.catalogId == omniId) eng = voiceEngine;
+        // Reicht der Speicher nicht für beide: der schnelle Erkenner hört zu, das Hauptmodell bleibt
+        if (eng == null) throw StateError(voiceModelNote.value ?? 'Qwen3-Omni nicht parallel geladen');
+        _touchVoiceModel(idle: !conversation.active);
+      } else {
+        appLog('Sprache', 'Lade Qwen3-Omni zum Zuhören');
+        await loadModel(m, remember: false);
+        eng = engine;
+      }
     }
-    final eng = engine, mm = visionPath;
-    if (eng == null || mm == null) throw StateError('Qwen3-Omni-Projektor fehlt');
+    if (eng == null) throw StateError('Qwen3-Omni nicht geladen');
     _omniHearing = true;
     final dir = await getTemporaryDirectory();
     final wav = File('${dir.path}/hear_${DateTime.now().microsecondsSinceEpoch}.wav');
@@ -5006,6 +5023,51 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     return null;
   }
 
+  /// Wer führt das Gespräch (Voice)? 'main' = das Sprachmodell (die Spracherkennung hört zu),
+  /// 'small' = kleines Gesprächsmodell, wenn es hilft, 'omni' = Qwen3-Omni hört direkt und antwortet,
+  /// neben dem Sprachmodell geladen.
+  String get voiceRole {
+    if (!settings.voiceModel) return 'main';
+    final vm = models.where((m) => m.id == settings.voiceModelId).firstOrNull;
+    if (settings.sttModelId == 'omni' && vm?.catalogId == omniId && omniInstalled) return 'omni';
+    return 'small';
+  }
+
+  /// Katalog-Eintrag von Qwen3-Omni, falls es auf diesem Gerät als Gesprächsmodell wählbar ist.
+  CatalogEntry? get omniChoice => Platform.isMacOS ? setChoices(ModelKind.llm).where((e) => e.id == omniId).firstOrNull : null;
+
+  /// Stellt die Gesprächs-Rolle ein (lädt bei 'omni' Fehlendes). Rückgabe: Fehlertext oder null.
+  Future<String?> setVoiceRole(String role, {String? sttId}) async {
+    if (role == 'omni') {
+      final e = modelCatalog.where((e) => e.id == omniId).firstOrNull;
+      if (e == null || !Platform.isMacOS) return tr('Qwen3-Omni läuft nur am Mac.');
+      if (installedPath(e) == null) await startDownload(e);
+      if (settings.installed['mmproj:$omniId'] == null) await downloadVision(e);
+      // Läuft der Projektor-Download schon (vom Modell-Download angestoßen): darauf warten
+      for (var i = 0; (downloads['mmproj:$omniId']?.active ?? false) && i < 3600; i++) {
+        await Future<void>.delayed(const Duration(seconds: 1));
+      }
+      final m = storedModelFor(e);
+      if (m == null || !omniInstalled) return tr('Qwen3-Omni konnte nicht geladen werden.');
+      settings.voiceModel = true;
+      settings.voiceModelId = m.id;
+      settings.sttModelId = 'omni';
+    } else {
+      settings.voiceModel = role == 'small';
+      if (voiceModel?.catalogId == omniId) settings.voiceModelId = null;
+      if (settings.sttModelId == 'omni') {
+        settings.sttModelId = sttId ??
+            modelCatalog.where((e) => e.kind == ModelKind.stt && settings.installed[e.id] != null).map((e) => e.id).firstOrNull;
+      }
+      if (voiceResident != null && (role == 'main' || voiceResident!.catalogId == omniId)) await _disposeVoiceModel();
+    }
+    await storage.saveSettings(settings);
+    appLog('Setup', 'Gespräch: $role');
+    if (conversation.active) unawaited(prepareVoiceModel());
+    notifyListeners();
+    return null;
+  }
+
   /// Gemessenes Tempo der Hauptmodelle (Tokens/s), je Modell.
   final Map<String, double> _mainSpeed = {};
 
@@ -5015,6 +5077,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   bool voiceModelHelps(StoredModel vm) {
     final main = loadedModel;
     if (main == null || main.id == vm.id) return false;
+    if (vm.catalogId == omniId && voiceRole == 'omni') return true; // ausdrücklich gewählt: Omni führt das Gespräch
     if (!device.isMobile && device.deviceClass.index >= DeviceClass.l.index) return false; // starker Computer: immer das Hauptmodell
     if (!device.isMobile && (_mainSpeed[main.id] ?? settings.modelSpeeds[main.id] ?? 0) >= 6) return false;
     return main.sizeBytes > vm.sizeBytes * 1.4;
@@ -5051,8 +5114,15 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   /// Beim Start des Gesprächs: Gesprächsmodell laden (oder einmalig herunterladen).
-  Future<void> prepareVoiceModel() async {
-    if (!settings.voiceModel || headless || _loadingVoice) return;
+  Future<void> prepareVoiceModel({bool force = false}) async {
+    if (!settings.voiceModel || headless) return;
+    if (_loadingVoice) {
+      // Lädt schon: wer es sofort braucht (Zuhören), wartet darauf
+      for (var i = 0; force && _loadingVoice && i < 600; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+      }
+      return;
+    }
     final vm = voiceModel;
     if (vm == null) {
       final e = voiceModelEntry;
@@ -5103,6 +5173,10 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       if (!conversation.active && !settings.voiceModel) {
         await e.dispose();
         return;
+      }
+      if (vm.catalogId == omniId) {
+        final mm = settings.installed['mmproj:$omniId'];
+        if (mm != null) await e.loadVision(mm); // Ton-Eingang gleich mitladen
       }
       await voiceEngine?.dispose();
       voiceEngine = e;

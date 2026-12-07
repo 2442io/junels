@@ -1306,4 +1306,12 @@ const enStrings = <String, String>{
   'Feedback an den Admin-Bereich gesendet.': 'Feedback sent to the admin area.',
   'Feedback dieses Geräts am Server gelöscht.': 'This device\'s feedback deleted on the server.',
   'Geht mit Frage und Antwort-Auszug an deinen Admin-Bereich (in Auswertung → Feedback abschaltbar).': 'Goes to your admin area with question and answer excerpt (can be switched off under Analytics → Feedback).',
+  'Gespräch (Voice)': 'Conversation (voice)',
+  'Sprachmodell antwortet': 'Language model answers',
+  'Kleines Gesprächsmodell, wenn es hilft': 'Small conversation model when it helps',
+  'Qwen3-Omni hört direkt': 'Qwen3-Omni listens directly',
+  'Omni bleibt neben dem Sprachmodell geladen, hört direkt zu und antwortet; Schwieriges übernimmt das Sprachmodell. Die Spracherkennung oben springt ein, wenn Omni beschäftigt ist oder der Speicher nicht reicht.': 'Omni stays loaded next to the language model, listens directly and answers; the language model takes the hard questions. The speech recognition above steps in when Omni is busy or memory is short.',
+  'Hört direkt zu und antwortet; Schwieriges übernimmt das Hauptmodell.': 'Listens directly and answers; the main model takes the hard questions.',
+  'Qwen3-Omni läuft nur am Mac.': 'Qwen3-Omni only runs on the Mac.',
+  'Qwen3-Omni konnte nicht geladen werden.': 'Qwen3-Omni could not be loaded.',
 };

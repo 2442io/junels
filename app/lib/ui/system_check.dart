@@ -564,6 +564,10 @@ class _SetCard extends StatelessWidget {
       if (picked[k] != null && !choices[k]!.any((e) => e.id == picked[k])) picked[k] = null;
     }
     var asDefault = true;
+    // Gespräch (Voice): wer hört zu und antwortet – nur am Computer eine echte Wahl
+    final omni = mobile ? null : app.omniChoice;
+    var role = app.voiceRole;
+    if (role == 'omni' && omni == null) role = 'main';
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(builder: (ctx, setState) {
@@ -602,6 +606,34 @@ class _SetCard extends StatelessWidget {
                       onChanged: (v) => setState(() => picked[k] = v),
                     ),
                   ),
+                if (!mobile)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: DropdownButtonFormField<String>(
+                      initialValue: role,
+                      isExpanded: true,
+                      decoration: InputDecoration(
+                        labelText: tr('Gespräch (Voice)'),
+                        border: const OutlineInputBorder(),
+                        isDense: true,
+                        helperMaxLines: 3,
+                        helperText: role == 'omni'
+                            ? tr('Omni bleibt neben dem Sprachmodell geladen, hört direkt zu und antwortet; Schwieriges übernimmt das Sprachmodell. Die Spracherkennung oben springt ein, wenn Omni beschäftigt ist oder der Speicher nicht reicht.')
+                            : null,
+                      ),
+                      items: [
+                        DropdownMenuItem(value: 'main', child: Text(tr('Sprachmodell antwortet'), overflow: TextOverflow.ellipsis)),
+                        DropdownMenuItem(value: 'small', child: Text(tr('Kleines Gesprächsmodell, wenn es hilft'), overflow: TextOverflow.ellipsis)),
+                        if (omni != null)
+                          DropdownMenuItem(
+                            value: 'omni',
+                            child: Text('${tr('Qwen3-Omni hört direkt')} · ${app.omniInstalled ? tr('geladen') : _mb(omni.sizeBytes)}',
+                                overflow: TextOverflow.ellipsis),
+                          ),
+                      ],
+                      onChanged: (v) => setState(() => role = v ?? role),
+                    ),
+                  ),
                 Text(size == 0 ? tr('Alles schon geladen.') : '${tr('Noch zu laden')}: ${_mb(size)}', style: t.labelMedium),
                 const SizedBox(height: 4),
                 CheckboxListTile(
@@ -635,7 +667,7 @@ class _SetCard extends StatelessWidget {
       messenger.showSnackBar(SnackBar(
           content: Text('Lade ${missing.length} Modell(e), ${_mb(missing.fold<int>(0, (a, e) => a + e.sizeBytes))} …')));
     }
-    final failed = await app.installModelSet(mobile: mobile, custom: set, asDefault: asDefault);
+    final failed = await app.installModelSet(mobile: mobile, custom: set, asDefault: asDefault, voiceRole: mobile ? null : role);
     messenger.hideCurrentSnackBar();
     messenger.showSnackBar(SnackBar(
         content: Text(failed.isNotEmpty
@@ -709,7 +741,8 @@ class _SetCard extends StatelessWidget {
     String mineText() {
       String name(String? id) => modelCatalog.where((e) => e.id == id).map((e) => e.name).firstOrNull ?? '';
       final llm = app.models.where((m) => m.id == mine?['lastModelId']).map((m) => m.displayName).firstOrNull ?? '';
-      final parts = <String>[llm, name(mine?['sttModelId'] as String?), name(mine?['ttsVoiceId'] as String?)].where((s) => s.isNotEmpty);
+      final stt = mine?['sttModelId'] == 'omni' ? tr('Qwen3-Omni hört direkt') : name(mine?['sttModelId'] as String?);
+      final parts = <String>[llm, stt, name(mine?['ttsVoiceId'] as String?)].where((s) => s.isNotEmpty);
       return parts.join(' · ');
     }
 

@@ -526,7 +526,9 @@ void _showVoiceSettings(BuildContext context) {
                 contentPadding: EdgeInsets.zero,
                 title: Text(tr('Eigenes Gesprächsmodell')),
                 subtitle: Text(app.voiceResident != null
-                    ? '${tr('Aktiv:')} ${app.voiceResident!.displayName}. ${tr('Einfache Fragen beantwortet das kleine Modell sofort, komplexe das Hauptmodell.')}'
+                    ? app.voiceRole == 'omni'
+                        ? '${tr('Aktiv:')} ${app.voiceResident!.displayName}. ${tr('Hört direkt zu und antwortet; Schwieriges übernimmt das Hauptmodell.')}'
+                        : '${tr('Aktiv:')} ${app.voiceResident!.displayName}. ${tr('Einfache Fragen beantwortet das kleine Modell sofort, komplexe das Hauptmodell.')}'
                     : tr('Ein kleines, schnelles Modell antwortet im Gespräch; komplexe Fragen übernimmt das Hauptmodell. Nur wenn das Gerät genug Speicher hat.')),
                 value: st.voiceModel,
                 onChanged: (v) => app.setVoiceOptions(voiceModel: v),

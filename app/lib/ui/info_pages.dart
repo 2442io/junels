@@ -14,6 +14,11 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.115.0', [
+    'Setup anpassen (Mac): neues Feld „Gespräch (Voice)“ – Sprachmodell antwortet, kleines Gesprächsmodell oder „Qwen3-Omni hört direkt“',
+    'Qwen3-Omni als Gesprächsmodell bleibt jetzt NEBEN dem Sprachmodell geladen (z. B. neben Qwen 4): hört direkt zu und antwortet, Schwieriges übernimmt das Sprachmodell – kein Umladen mehr',
+    'Reicht der Arbeitsspeicher nicht für beide, hört die gewählte Spracherkennung zu und das Sprachmodell bleibt geladen',
+  ]),
   ('1.114.0', [
     'Feedback im Admin-Bereich: In Auswertung → Feedback lässt sich „Mit Inhalt an den Admin-Bereich senden“ einschalten (Standard: aus) – dann gehen Wertung, Gründe, Kommentar, Frage und Antwort-Auszug an deine Agent-API',
     'Im Admin-Bereich (Server v13): Abschnitt „Feedback“ mit Zahlen und Tabelle, Export als CSV oder Markdown für Tickets, Löschen am Server',
