@@ -78,6 +78,7 @@ class AgentProfile {
     this.tools,
     this.modelId,
     this.internet,
+    this.guard,
   });
 
   final String id;
@@ -104,6 +105,9 @@ class AgentProfile {
   /// Internet in Chats mit diesem Profil: true = immer erlaubt, false = immer aus, null = wie eingestellt.
   bool? internet;
 
+  /// Guardrails in Chats mit diesem Profil: 'off', 'standard', 'strict'; null = wie allgemein eingestellt.
+  String? guard;
+
   Map<String, Object> toJson() => {
         'id': id,
         'name': name,
@@ -118,6 +122,7 @@ class AgentProfile {
         if (tools != null) 'tools': tools!,
         if (modelId != null) 'modelId': modelId!,
         if (internet != null) 'internet': internet!,
+        if (guard != null) 'guard': guard!,
       };
 
   factory AgentProfile.fromJson(Map<String, dynamic> j) => AgentProfile(
@@ -134,6 +139,7 @@ class AgentProfile {
         tools: (j['tools'] as List?)?.cast<String>(),
         modelId: j['modelId'] as String?,
         internet: j['internet'] as bool?,
+        guard: const {'off', 'standard', 'strict'}.contains(j['guard']) ? j['guard'] as String : null,
       );
 
   static List<AgentProfile> defaults() => [

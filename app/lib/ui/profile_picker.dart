@@ -109,6 +109,7 @@ class _ProfilePicker extends StatelessWidget {
                   maxTokensK: selected.maxTokensK,
                   verify: selected.verify,
                   useTools: selected.useTools,
+                  guard: selected.guard,
                 );
                 await editProfile(context, p, makeDefault: false);
                 if (app.profiles.any((x) => x.id == p.id)) await app.setChatProfile(conv, p.id);

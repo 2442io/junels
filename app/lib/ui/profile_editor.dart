@@ -1,6 +1,7 @@
 // Dialog zum Bearbeiten eines Agent-Profils.
 
 import 'package:flutter/material.dart';
+import '../l10n.dart';
 
 import '../data/models.dart';
 import '../state/app_scope.dart';
@@ -40,6 +41,7 @@ class _ProfileDialogState extends State<_ProfileDialog> {
   late bool _tools = widget.profile.useTools;
   late String? _model = widget.profile.modelId;
   late bool? _internet = widget.profile.internet;
+  late String? _guard = widget.profile.guard;
   late Set<String>? _toolSet = widget.profile.tools?.toSet();
 
   @override
@@ -157,6 +159,26 @@ class _ProfileDialogState extends State<_ProfileDialog> {
                   label: '${_tokensK}k',
                   onChanged: (v) => setState(() => _tokensK = v.round()),
                 ),
+                const SizedBox(height: 4),
+                DropdownButtonFormField<String>(
+                  initialValue: _guard ?? '',
+                  isExpanded: true,
+                  decoration: InputDecoration(
+                    labelText: tr('Guardrails mit diesem Profil'),
+                    border: const OutlineInputBorder(),
+                    isDense: true,
+                    helperMaxLines: 3,
+                    helperText: tr('Gilt für Chats mit diesem Profil. Legt auch der Ordner des Chats eine Stufe fest, gilt die strengere.'),
+                  ),
+                  items: [
+                    DropdownMenuItem(value: '', child: Text(tr('wie allgemein eingestellt'))),
+                    DropdownMenuItem(value: 'off', child: Text(tr('Aus'))),
+                    DropdownMenuItem(value: 'standard', child: Text(tr('Standard'))),
+                    DropdownMenuItem(value: 'strict', child: Text(tr('Streng'))),
+                  ],
+                  onChanged: (v) => setState(() => _guard = (v == null || v.isEmpty) ? null : v),
+                ),
+                const SizedBox(height: 8),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   value: _verify,
@@ -196,6 +218,7 @@ class _ProfileDialogState extends State<_ProfileDialog> {
                 builtin: p.builtin,
                 modelId: _model,
                 internet: _internet,
+                guard: _guard,
                 tools: _toolSet?.toList(),
               ),
             );

@@ -558,3 +558,5 @@ Aus: die deutsche Stimme liest englische Namen und Passagen deutsch.	Off: the Ge
 Englische Namen und Passagen („Safe Mom“, „Open Source“) spricht dieselbe Stimme mit dem englischen Paket.	English names and passages ("Safe Mom", "Open Source") are spoken by the same voice using the English pack.
 Englisches Paket wird geladen …	Downloading the English pack …
 Englisches Paket (118 MB) fehlt noch – wird beim nächsten Gespräch geladen.	English pack (118 MB) still missing – it will be downloaded at the next conversation.
+Guardrails mit diesem Profil	Guardrails with this profile
+Gilt für Chats mit diesem Profil. Legt auch der Ordner des Chats eine Stufe fest, gilt die strengere.	Applies to chats with this profile. If the chat's folder also sets a level, the stricter one applies.

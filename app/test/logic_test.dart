@@ -590,4 +590,31 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
       d.deleteSync(recursive: true);
     });
   });
+  group('Guardrails je Agenten-Profil', () {
+    test('strengere Stufe gewinnt, nichts festgelegt → null', () {
+      expect(AppController.stricterGuard(null, null), isNull);
+      expect(AppController.stricterGuard('off', null), 'off');
+      expect(AppController.stricterGuard(null, 'strict'), 'strict');
+      expect(AppController.stricterGuard('strict', 'off'), 'strict');
+      expect(AppController.stricterGuard('off', 'standard'), 'standard');
+      expect(AppController.stricterGuard('unsinn', 'off'), 'off');
+    });
+    test('Profil speichert die Stufe, ungültige Werte fallen weg', () {
+      final p = AgentProfile(id: 'x', name: 'N', systemPrompt: 'S', guard: 'strict');
+      expect(AgentProfile.fromJson(Map<String, dynamic>.from(p.toJson())).guard, 'strict');
+      expect(AgentProfile.fromJson({'id': 'x', 'name': 'N', 'systemPrompt': 'S', 'guard': 'egal'}).guard, isNull);
+      expect(AgentProfile.fromJson({'id': 'x', 'name': 'N', 'systemPrompt': 'S'}).guard, isNull);
+    });
+  });
+
+  group('Zusage auf ein Angebot', () {
+    test('erkennt reine Zusagen', () {
+      for (final t in ['Ja, bitte.', 'ja', 'Gerne!', 'Okay, mach das', 'Ja bitte, danke dir']) {
+        expect(AppController.isAffirmation(t), isTrue, reason: t);
+      }
+      for (final t in ['Ja, aber als PDF', 'Wie wird das Wetter?', 'Nein', 'Mach mir eine Liste']) {
+        expect(AppController.isAffirmation(t), isFalse, reason: t);
+      }
+    });
+  });
 }

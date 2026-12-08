@@ -14,6 +14,10 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.117.0', [
+    'Agenten-Profile: Guardrails je Profil einstellbar (wie allgemein eingestellt, Aus, Standard, Streng) – im Profil-Dialog unter den Budgets',
+    'Legt auch der Ordner des Chats eine Stufe fest, gilt die strengere der beiden; ohne Festlegung bleibt die allgemeine Einstellung',
+  ]),
   ('1.116.1', [
     'Behoben: Antworten aus lauter Nullen („100000000…“). Gerät ein kleines Modell in so eine Wiederholungs-Schleife, bricht Junels die Ausgabe ab und versucht es einmal neu; hängt es wieder, kommt der brauchbare Teil mit Hinweis statt einer Seite voller Nullen',
   ]),

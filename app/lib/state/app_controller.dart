@@ -2005,14 +2005,30 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   /// Stufe für einen Chat: Ordner (auch Elternordner) können sie festlegen, sonst gilt die allgemeine.
+  /// Guardrail-Stufe für einen Chat: Ordner und Agenten-Profil können sie festlegen.
+  /// Legen beide etwas fest, gilt die strengere Stufe; legt keiner etwas fest, die allgemeine Einstellung.
   String guardLevelFor(Conversation? c) {
+    String? folder;
     var f = c?.folder;
     while (f != null) {
       final g = folderMeta(f)['guard'];
-      if (g is String && g.isNotEmpty) return g;
+      if (g is String && g.isNotEmpty) {
+        folder = g;
+        break;
+      }
       f = folderParent(f);
     }
-    return guard.level;
+    final profile = profileFor(c).guard;
+    return stricterGuard(folder, profile) ?? guard.level;
+  }
+
+  static const _guardRank = {'off': 0, 'standard': 1, 'strict': 2};
+
+  /// Die strengere von zwei Stufen (null = nichts festgelegt).
+  static String? stricterGuard(String? a, String? b) {
+    if (a == null || !_guardRank.containsKey(a)) return _guardRank.containsKey(b) ? b : null;
+    if (b == null || !_guardRank.containsKey(b)) return a;
+    return _guardRank[a]! >= _guardRank[b]! ? a : b;
   }
 
   Future<void> setFolderGuard(String f, String? level) => _setFolderMeta(f, 'guard', level);
