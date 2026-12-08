@@ -14,6 +14,9 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.116.1', [
+    'Behoben: Antworten aus lauter Nullen („100000000…“). Gerät ein kleines Modell in so eine Wiederholungs-Schleife, bricht Junels die Ausgabe ab und versucht es einmal neu; hängt es wieder, kommt der brauchbare Teil mit Hinweis statt einer Seite voller Nullen',
+  ]),
   ('1.116.0', [
     'Stimme: Englische Namen und Passagen in deutschen Antworten („Safe Mom“, „Open Source“) spricht jetzt dieselbe Stimme mit dem englischen Pocket-Paket statt mit deutscher Aussprache. Das Paket (118 MB) wird am Computer beim nächsten Gespräch einmal nachgeladen; abschaltbar unter Einstellungen → Sprache („Englisches englisch aussprechen“)',
     'Gespräch: Aufträge wie im Chat – „mach mir daraus ein PDF / Word / eine Textdatei / eine Präsentation“ erstellt die Datei mit vollem Inhalt, gesprochen wird nur die kurze Bestätigung. Solche Aufträge gehen ans Hauptmodell',

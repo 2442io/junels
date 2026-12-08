@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'dart:convert';
 
 import '../llama_engine.dart';
+import 'answer_cleanup.dart';
 import '../documents/design.dart' show designReferencesIn;
 import '../documents/slide_plan.dart';
 import 'grammar.dart';
@@ -305,6 +306,7 @@ class AgentRunner {
     GenerationStats? stats;
     FinishReason reason = FinishReason.done;
     String? error;
+    var looped = false;
     for (var round = 0; round < 4; round++) {
       extra.addAll(_takeNotes(1, emit));
       final prompt = await _fitPrompt(
@@ -316,6 +318,7 @@ class AgentRunner {
       );
       raw = StringBuffer();
       _generating = true;
+      var sinceCheck = 0;
       await for (final ev in engine.generate(skipThinking(prompt),
           grammar: blockCjk ? AgentGrammar.plainTextNoCjk() : null,
           sampling: chatSampling,
@@ -323,6 +326,13 @@ class AgentRunner {
         switch (ev) {
           case TokenEvent(:final text):
             raw.write(text);
+            if (!looped && ++sinceCheck >= 24) {
+              sinceCheck = 0;
+              if (runawayStart(raw.toString()) >= 0) {
+                looped = true;
+                engine.stop();
+              }
+            }
             emit(StepStreaming(1, answer: cleanModelText(raw.toString(), streaming: true), raw: raw.toString()));
           case DoneEvent():
             stats = ev.stats;
@@ -345,6 +355,17 @@ class AgentRunner {
       emit(AgentFinished(AgentStopReason.error, message: error ?? 'Fehler bei der Generierung'));
       return;
     }
+    if (looped && !_stopped) {
+      final usable = trimRunaway(cleanModelText(raw.toString())).trim();
+      if (usable.length >= 40) {
+        emit(FinalAnswer('$usable\n\n_(Antwort abgebrochen: Das Modell hing in einer Wiederholung.)_', truncated: true));
+        emit(AgentFinished(AgentStopReason.answered));
+      } else {
+        emit(AgentFinished(AgentStopReason.error,
+            message: 'Das Modell hing in einer Wiederholung und hat keine brauchbare Antwort geliefert. Bitte nochmal versuchen oder ein größeres Modell wählen.'));
+      }
+      return;
+    }
     emit(FinalAnswer(cleanModelText(raw.toString()),
         truncated: reason == FinishReason.maxTokens || reason == FinishReason.contextFull));
     emit(AgentFinished(reason == FinishReason.stopped ? AgentStopReason.stopped : AgentStopReason.answered));
@@ -360,6 +381,7 @@ class AgentRunner {
     final grammar = AgentGrammar.build(activeTools, blockCjk: blockCjk);
     final finalOnly = AgentGrammar.build(activeTools, allowTools: false, blockCjk: blockCjk);
     String? lastCall;
+    var loopRetries = 0; // Neuversuche nach einer Wiederholungs-Schleife
 
     String? hint; // einmaliger Hinweis an das Modell (nicht Teil des Verlaufs)
     var answerNext = false; // Werkzeug meldet: Ergebnis reicht → nur noch antworten
@@ -400,12 +422,25 @@ class AgentRunner {
       GenerationStats? stats;
       var reason = FinishReason.done;
       String? error;
+      var looped = false;
+      var sinceCheck = 0;
       await for (final ev in engine.generate(prompt,
-          grammar: forceFinal ? finalOnly : grammar, sampling: sampling, maxTokens: _reserve)) {
+          grammar: forceFinal ? finalOnly : grammar,
+          // nach einer Wiederholungs-Schleife: freier würfeln, damit das Modell herausfindet
+          sampling: loopRetries > 0 ? const SamplingParams(temperature: 0.8, topP: 0.9) : sampling,
+          maxTokens: _reserve)) {
         switch (ev) {
           case TokenEvent(:final text):
             raw.write(text);
             final r = raw.toString();
+            // hängt die Ausgabe in einer Wiederholung („100000000…“)? → abbrechen statt bis zum Limit weiterschreiben
+            if (!looped && ++sinceCheck >= 24) {
+              sinceCheck = 0;
+              if (runawayStart(r) >= 0) {
+                looped = true;
+                engine.stop();
+              }
+            }
             emit(StepStreaming(step,
                 thought: extractPartialJsonString(r, 'thought'),
                 answer: extractPartialJsonString(r, 'final_answer'),
@@ -427,6 +462,24 @@ class AgentRunner {
         continue;
       }
 
+      if (looped && !_stopped) {
+        // einmal neu versuchen (zählt nicht als Schritt); hängt es wieder: mit dem brauchbaren Teil abschließen
+        if (loopRetries++ < 1) {
+          hint = 'Deine letzte Ausgabe hing in einer Wiederholung desselben Zeichens und wurde verworfen. '
+              'Antworte neu, kurz und ohne Wiederholungen, mit genau einem JSON-Objekt.';
+          step--;
+          continue;
+        }
+        final usable = trimRunaway(extractPartialJsonString(text, 'final_answer') ?? '');
+        if (usable.trim().length >= 40) {
+          emit(FinalAnswer('$usable\n\n_(Antwort abgebrochen: Das Modell hing in einer Wiederholung.)_', truncated: true));
+          emit(AgentFinished(AgentStopReason.answered));
+        } else {
+          emit(AgentFinished(AgentStopReason.error,
+              message: 'Das Modell hing in einer Wiederholung und hat keine brauchbare Antwort geliefert. Bitte nochmal versuchen oder ein größeres Modell wählen.'));
+        }
+        return;
+      }
       if (reason == FinishReason.stopped || _stopped) {
         final partial = extractPartialJsonString(text, 'final_answer');
         if (partial != null && partial.isNotEmpty) emit(FinalAnswer(partial, truncated: true));

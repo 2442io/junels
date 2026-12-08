@@ -1636,6 +1636,27 @@ Future<void> main() async {
     check(parts.length == 3 && parts[1].$2 && parts[1].$1 == 'Stay safe, Mom' && !parts[0].$2 && !parts[2].$2, 'markierter Text in Stücke zerlegt');
     check(!normalizeForSpeech('Was ist mit Safe Mom?').contains(speechEnOpen), 'ohne Schalter keine Markierung');
     check(stripEnglishMarks(mk) == mk.replaceAll(speechEnOpen, '').replaceAll(speechEnClose, ''), 'Markierungen entfernbar');
+    // Wiederholungs-Schleife kleiner Modelle
+    final loopText = 'Hier sind 5 prägnante Tech-Meldungen: 1${'0' * 400}';
+    check(runawayStart(loopText) == 'Hier sind 5 prägnante Tech-Meldungen: 1'.length, 'Nullen-Schleife erkannt: ${runawayStart(loopText)}');
+    check(trimRunaway(loopText) == 'Hier sind 5 prägnante Tech-Meldungen: 1', 'Schleife abgeschnitten');
+    check(runawayStart('Ergebnis: ${'ja ' * 60}') >= 0, 'Wort-Schleife erkannt');
+    check(runawayStart('| A | B |\n|${'---|' * 40}') < 0, 'Tabellenrahmen ist keine Schleife');
+    check(runawayStart('Titel\n${'=' * 200}') < 0 && runawayStart('${'-' * 300}') < 0, 'Trennlinien sind keine Schleife');
+    check(runawayStart('Die Zahl ist 1000000000000 und der Rest folgt in einem ganz normalen Satz ohne Auffälligkeiten.') < 0, 'große Zahl ist keine Schleife');
+    check(runawayStart('Ein normaler Absatz. ' * 3 + 'Und noch ein Satz mit anderem Inhalt am Ende des Textes.') < 0, 'normaler Text ist keine Schleife');
+    // Lauf: Schleife → ein Neuversuch → saubere Antwort
+    final calc = [CalculatorTool()];
+    final beL = ScriptedBackend(['{"thought": "", "final_answer": "Hier sind 5 Meldungen: 1${'0' * 600}"}', '{"thought": "", "final_answer": "Meldung eins. Meldung zwei."}']);
+    final evL = await AgentRunner(engine: beL, systemPrompt: 'T', tools: calc).run(history: const [], userInput: 'Tech-News', context: ToolContext()).toList();
+    check(evL.whereType<FinalAnswer>().last.text == 'Meldung eins. Meldung zwei.' && beL.prompts.last.contains('Wiederholung'),
+        'Schleife: Neuversuch mit Hinweis liefert die Antwort');
+    // zweimal Schleife → brauchbarer Teil mit Hinweis, keine Nullen
+    final loopOut = '{"thought": "", "final_answer": "Hier sind fünf prägnante Tech-Meldungen von heute: 1${'0' * 600}"}';
+    final beM = ScriptedBackend([loopOut, loopOut]);
+    final evM = await AgentRunner(engine: beM, systemPrompt: 'T', tools: calc).run(history: const [], userInput: 'Tech-News', context: ToolContext()).toList();
+    final fm = evM.whereType<FinalAnswer>().last.text;
+    check(!fm.contains('0000') && fm.contains('abgebrochen') && beM.prompts.length == 2, 'zweimal Schleife: abgeschnitten mit Hinweis: $fm');
     // Datei-Aufträge
     check(ToolRouter.requiredToolFor('Mach mir daraus eine Textdatei') == 'create_text', 'Textdatei → create_text');
     check(ToolRouter.requiredToolFor('Soll ich dir die Liste als Textdatei speichern? Ja, bitte, mach das.') == 'create_text', 'Zusage auf Angebot → create_text');

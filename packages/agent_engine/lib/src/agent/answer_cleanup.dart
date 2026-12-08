@@ -144,3 +144,31 @@ bool isInfoOnly(String input) {
   }
   return _statementStart.hasMatch(t);
 }
+
+
+/// Hängt die Ausgabe in einer Wiederholung („1000000000…“, „ja ja ja ja …“)? Kleine Modelle geraten
+/// manchmal in so eine Schleife und schreiben bis zum Token-Limit dasselbe Zeichen.
+/// Rückgabe: Position, an der die Wiederholung beginnt – oder -1.
+/// Trennlinien und Tabellenrahmen (-----, =====, |---|---|) zählen nicht.
+int runawayStart(String text) {
+  if (text.length < 90) return -1;
+  final from = text.length > 600 ? text.length - 600 : 0;
+  final tail = text.substring(from);
+  final m = RegExp(r'(.{1,12}?)\1{19,}$', dotAll: true).firstMatch(tail);
+  if (m == null) return -1;
+  final unit = m.group(1)!;
+  if (m.group(0)!.length < 80) return -1;
+  if (RegExp(r'^[\s\-=_*.|#~:+>]+$').hasMatch(unit)) return -1; // Linien, Rahmen, Einrückung
+  // den Anfang der Wiederholung auch vor dem betrachteten Ausschnitt suchen
+  var start = from + m.start;
+  while (start >= unit.length && text.substring(start - unit.length, start) == unit) {
+    start -= unit.length;
+  }
+  return start;
+}
+
+/// Schneidet eine Wiederholung am Ende ab (lässt höchstens eine Einheit stehen).
+String trimRunaway(String text) {
+  final at = runawayStart(text);
+  return at < 0 ? text : text.substring(0, at).trimRight();
+}
