@@ -1061,6 +1061,14 @@ class _SettingsSection extends StatelessWidget {
           showSelectedIcon: false,
           onSelectionChanged: (s) => app.setUiStyle(s.first),
         ),
+        const SizedBox(height: 6),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(tr('Denkschritte unter jeder Antwort zeigen')),
+          subtitle: Text(tr('Aus: Überlegungen und Werkzeug-Aufrufe erscheinen nur auf Wunsch – an der Antwort unter „Mehr“ → „Denkschritte zeigen“.')),
+          value: app.settings.showSteps,
+          onChanged: (v) => app.setShowSteps(v),
+        ),
       ],
     );
   }

@@ -560,3 +560,7 @@ Englisches Paket wird geladen …	Downloading the English pack …
 Englisches Paket (118 MB) fehlt noch – wird beim nächsten Gespräch geladen.	English pack (118 MB) still missing – it will be downloaded at the next conversation.
 Guardrails mit diesem Profil	Guardrails with this profile
 Gilt für Chats mit diesem Profil. Legt auch der Ordner des Chats eine Stufe fest, gilt die strengere.	Applies to chats with this profile. If the chat's folder also sets a level, the stricter one applies.
+Denkschritte unter jeder Antwort zeigen	Show thinking steps under every answer
+Aus: Überlegungen und Werkzeug-Aufrufe erscheinen nur auf Wunsch – an der Antwort unter „Mehr“ → „Denkschritte zeigen“.	Off: reasoning and tool calls appear only on request – on the answer under "More" → "Show thinking steps".
+Denkschritte zeigen	Show thinking steps
+Denkschritte ausblenden	Hide thinking steps

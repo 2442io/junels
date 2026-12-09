@@ -1058,14 +1058,21 @@ class _AssistantMessage extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final t = Theme.of(context).textTheme;
     final waiting = live && entry.text.isEmpty && entry.steps.isEmpty;
-    final cleaned = entry.text.contains("channel|>") || entry.text.contains("<think>") ? cleanModelText(entry.text) : entry.text;
+    final cleaned = entry.text.contains("channel|>") || RegExp(r"<(think|thinking|reasoning|thought|analysis)>").hasMatch(entry.text) ? cleanModelText(entry.text) : entry.text;
     final shaped = !live && entry.view != null && entry.view != OutputView.text;
     return Padding(
       padding: const EdgeInsets.only(top: 8, bottom: 8, right: 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (entry.steps.isNotEmpty && entry.report == null) _ThoughtLog(steps: entry.steps, live: false),
+          // Denkschritte nur auf Wunsch: Einstellung „immer zeigen“ oder an dieser Antwort eingeblendet
+          if (entry.steps.isNotEmpty && entry.report == null)
+            ValueListenableBuilder<int>(
+              valueListenable: _stepsRevealTick,
+              builder: (context, _, __) => AppScope.of(context).settings.showSteps || (_stepsRevealed[entry] ?? false)
+                  ? _ThoughtLog(steps: entry.steps, live: false, expanded: _stepsRevealed[entry] ?? false)
+                  : const SizedBox.shrink(),
+            ),
           // Web-Job: Fortschritt live (läuft unabhängig vom Chat weiter)
           if ((entry.originId ?? '').startsWith('job:'))
             Padding(
@@ -1201,6 +1208,9 @@ class _AssistantMessage extends StatelessWidget {
                         if (v == 'copy') {
                           Clipboard.setData(ClipboardData(text: entry.text));
                           ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Kopiert')), duration: Duration(seconds: 1)));
+                        } else if (v == 'steps') {
+                          _stepsRevealed[entry] = !(_stepsRevealed[entry] ?? false);
+                          _stepsRevealTick.value++;
                         } else if (v == 'skill') {
                           _saveAsSkill(context, index);
                         } else if (v.startsWith('view:')) {
@@ -1209,6 +1219,13 @@ class _AssistantMessage extends StatelessWidget {
                       },
                       itemBuilder: (_) => [
                         PopupMenuItem(value: 'copy', child: ListTile(dense: true, leading: Icon(Icons.copy, size: 20), title: Text(tr('Antwort kopieren')))),
+                        if (entry.steps.isNotEmpty && entry.report == null)
+                          PopupMenuItem(
+                              value: 'steps',
+                              child: ListTile(
+                                  dense: true,
+                                  leading: const Icon(Icons.account_tree_outlined, size: 20),
+                                  title: Text((_stepsRevealed[entry] ?? false) ? tr('Denkschritte ausblenden') : tr('Denkschritte zeigen')))),
                         PopupMenuItem(
                             value: 'skill', child: ListTile(dense: true, leading: Icon(Icons.auto_awesome, size: 20), title: Text(tr('Als Skill speichern')))),
                         const PopupMenuDivider(),
@@ -1399,11 +1416,18 @@ class _RunReport extends StatelessWidget {
   }
 }
 
+/// Antworten, deren Denkschritte gerade auf Wunsch eingeblendet sind (nur für diese Sitzung).
+final _stepsRevealed = Expando<bool>();
+final _stepsRevealTick = ValueNotifier<int>(0);
+
 /// Aufklappbares Protokoll der Denkschritte (Thought → Action → Observation).
 class _ThoughtLog extends StatelessWidget {
-  const _ThoughtLog({required this.steps, required this.live});
+  const _ThoughtLog({required this.steps, required this.live, this.expanded = false});
   final List<StepLog> steps;
   final bool live;
+
+  /// Auf Wunsch eingeblendet: gleich aufgeklappt zeigen.
+  final bool expanded;
 
   @override
   Widget build(BuildContext context) {
@@ -1416,8 +1440,9 @@ class _ThoughtLog extends StatelessWidget {
       child: Theme(
         data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
         child: ExpansionTile(
-          // immer eingeklappt; bei Bedarf aufklappen
-          initiallyExpanded: false,
+          // eingeklappt; auf Wunsch eingeblendet gleich offen
+          key: ValueKey(expanded),
+          initiallyExpanded: expanded,
           maintainState: true,
           dense: true,
           tilePadding: const EdgeInsets.symmetric(horizontal: 12),

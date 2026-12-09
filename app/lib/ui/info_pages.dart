@@ -14,6 +14,10 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.118.0', [
+    'Denkschritte nur noch auf Wunsch: Die Karte „Denkschritte“ erscheint nicht mehr automatisch unter jeder Antwort. Einblenden an der Antwort über „Mehr“ → „Denkschritte zeigen“, oder dauerhaft unter Einstellungen → Darstellung („Denkschritte unter jeder Antwort zeigen“)',
+    'Chat und Gespräch: Denk-Abschnitte des Modells in weiteren Schreibweisen (thinking, reasoning, thought, analysis) werden aus der Antwort entfernt und nicht vorgelesen',
+  ]),
   ('1.117.0', [
     'Agenten-Profile: Guardrails je Profil einstellbar (wie allgemein eingestellt, Aus, Standard, Streng) – im Profil-Dialog unter den Budgets',
     'Legt auch der Ordner des Chats eine Stufe fest, gilt die strengere der beiden; ohne Festlegung bleibt die allgemeine Einstellung',

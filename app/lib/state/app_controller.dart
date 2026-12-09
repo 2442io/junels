@@ -2194,6 +2194,12 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
+  Future<void> setShowSteps(bool v) async {
+    settings.showSteps = v;
+    await storage.saveSettings(settings);
+    notifyListeners();
+  }
+
   Future<void> setDarkMode(bool? value) async {
     settings.darkMode = value;
     darkMode.value = value;

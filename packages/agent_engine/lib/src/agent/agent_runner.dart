@@ -790,6 +790,10 @@ String cleanModelText(String raw, {bool streaming = false}) {
   if (open >= 0) t = t.substring(0, open);
   final close = t.lastIndexOf('</think>');
   if (close >= 0) t = t.substring(close + '</think>'.length);
+  // andere Schreibweisen von Denk-Abschnitten: <thinking>, <reasoning>, <thought>, <analysis>
+  t = t.replaceAll(RegExp(r'<(thinking|reasoning|thought|analysis)>.*?</\1>', dotAll: true), '');
+  final open2 = RegExp(r'<(thinking|reasoning|thought|analysis)>').firstMatch(t);
+  if (open2 != null) t = t.substring(0, open2.start);
   // übrig gebliebene Steuer-Marker
   t = t.replaceAll(RegExp(r'<\|?(channel|turn|im_start|im_end|end_of_turn|start_of_turn|eot_id)\|?>'), '');
   // Rollenname, der nach einem verschluckten Marker übrig bleibt („assistant\n…“, „model\n…“)

@@ -1657,6 +1657,10 @@ Future<void> main() async {
     final evM = await AgentRunner(engine: beM, systemPrompt: 'T', tools: calc).run(history: const [], userInput: 'Tech-News', context: ToolContext()).toList();
     final fm = evM.whereType<FinalAnswer>().last.text;
     check(!fm.contains('0000') && fm.contains('abgebrochen') && beM.prompts.length == 2, 'zweimal Schleife: abgeschnitten mit Hinweis: $fm');
+    // Denk-Abschnitte in anderen Schreibweisen
+    check(cleanModelText('<thinking>Der Nutzer will …</thinking>Hallo!') == 'Hallo!', 'thinking-Block entfernt');
+    check(cleanModelText('<reasoning>erst rechnen</reasoning>\nDas Ergebnis ist 4.') == 'Das Ergebnis ist 4.', 'reasoning-Block entfernt');
+    check(cleanModelText('Antwort.<thought>noch offen', streaming: true) == 'Antwort.', 'offener Denk-Block wird nicht gezeigt');
     // Datei-Aufträge
     check(ToolRouter.requiredToolFor('Mach mir daraus eine Textdatei') == 'create_text', 'Textdatei → create_text');
     check(ToolRouter.requiredToolFor('Soll ich dir die Liste als Textdatei speichern? Ja, bitte, mach das.') == 'create_text', 'Zusage auf Angebot → create_text');

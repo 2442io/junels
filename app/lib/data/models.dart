@@ -590,6 +590,7 @@ class AppSettings {
     Map<String, double>? modelSpeeds,
     this.browserRejectCookies = true,
     this.browserShowActions = true,
+    this.showSteps = false,
     List<String>? researchSites,
     List<Map<String, dynamic>>? callTemplates,
   })  : voiceSpeed = voiceSpeed ?? {},
@@ -756,6 +757,9 @@ class AppSettings {
   /// Browser: Zeiger, Klicks, Tippen, Scrollen sichtbar machen (Seite klappt dabei auf).
   bool browserShowActions;
 
+  /// Denkschritte (Überlegungen und Werkzeug-Aufrufe) unter jeder Antwort zeigen; aus = nur auf Wunsch über „Mehr“.
+  bool showSteps;
+
   /// /recherche: nur diese Seiten durchsuchen (leer = ganzes Web).
   final List<String> researchSites;
 
@@ -838,6 +842,7 @@ class AppSettings {
         'modelSpeeds': modelSpeeds,
         'browserRejectCookies': browserRejectCookies,
         'browserShowActions': browserShowActions,
+        'showSteps': showSteps,
         'researchSites': researchSites,
         if (callTemplates.isNotEmpty) 'callTemplates': callTemplates,
         'toolsVersion': toolsVersion,
@@ -924,6 +929,7 @@ class AppSettings {
         modelSpeeds: {for (final e in ((j['modelSpeeds'] as Map?) ?? {}).entries) '${e.key}': (e.value as num).toDouble()},
         browserRejectCookies: j['browserRejectCookies'] as bool? ?? true,
         browserShowActions: j['browserShowActions'] as bool? ?? true,
+        showSteps: j['showSteps'] as bool? ?? false,
         researchSites: (j['researchSites'] as List?)?.cast<String>(),
         callTemplates: [
           for (final t in (j['callTemplates'] as List?) ?? const []) if (t is Map) Map<String, dynamic>.from(t),
