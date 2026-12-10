@@ -15,6 +15,7 @@ import 'package:offline_agent/state/run_stats.dart';
 import 'dart:io';
 import 'package:offline_agent/state/conversation_mode.dart';
 import 'package:offline_agent/state/guardrails.dart';
+import 'package:offline_agent/state/call_session.dart';
 import 'package:offline_agent/l10n.dart';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -259,6 +260,33 @@ void main() {
       expect(chatHint(Conversation.fromJson(j.cast())), ChatHint.none);
       final r = Conversation.fromJson(chat('Fertig.').toJson().cast());
       expect(chatHint(r), ChatHint.answer);
+    });
+  });
+
+  group('Anruf: von selbst beginnen', () {
+    Float32List sine(List<double> fs, double sec) {
+      final o = Float32List((sec * 16000).round());
+      for (var i = 0; i < o.length; i++) {
+        for (final f in fs) {
+          o[i] += 0.3 / fs.length * math.sin(2 * math.pi * f * i / 16000);
+        }
+      }
+      return o;
+    }
+
+    test('Freizeichen wird überhört, andere Töne und Stille nicht als Freizeichen gewertet', () {
+      expect(isRingTone(sine([425], 1.0)), isTrue);
+      expect(isRingTone(sine([440, 480], 2.0)), isTrue);
+      expect(isRingTone(sine([1000], 1.0)), isFalse);
+      expect(isRingTone(sine([140, 280, 560, 900, 1500, 2300], 1.0)), isFalse);
+      expect(isRingTone(Float32List(16000)), isFalse);
+    });
+    test('Ansagen (Mailbox, Warteschleife) starten das Gespräch nicht', () {
+      expect(isAnnouncement('Der gewünschte Gesprächspartner ist zurzeit nicht erreichbar.'), isTrue);
+      expect(isAnnouncement('Bitte warten Sie, der nächste freie Mitarbeiter ist gleich für Sie da.'), isTrue);
+      expect(isAnnouncement('Please leave a message after the beep.'), isTrue);
+      expect(isAnnouncement('Friseur Haarmonie, guten Tag, Sabine am Apparat.'), isFalse);
+      expect(isAnnouncement('Hallo?'), isFalse);
     });
   });
 

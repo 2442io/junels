@@ -14,6 +14,11 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.120.0', [
+    'Anruf-Assistent: Junels merkt selbst, wann abgehoben wird. Nach dem Wählen „Automatisch“ antippen (oder im Wähl-Fenster „Gewählt – Junels wartet aufs Abheben“): Junels hört mit und beginnt von selbst, sobald sich jemand meldet',
+    'Freizeichen, Stille und Ansagen (Mailbox, Warteschleife, „nicht erreichbar“) lösen nichts aus. Womit sich das Gegenüber meldet, steht in der Mitschrift und Junels geht darauf ein',
+    'Beim Warten: „Jetzt sprechen“ startet sofort von Hand, „Abbrechen“ führt zurück; meldet sich drei Minuten niemand, hört Junels auf zu warten. „Junels spricht“ von Hand gibt es weiter',
+  ]),
   ('1.119.0', [
     'Seitenleiste: Bewegte Hinweise neben den Chats – „Wartet auf dich“ (offene Freigabe, Entscheidung, Begleitung), „Rückfrage an dich“, „Neue Antwort“, „Fehler in der letzten Antwort“, „Wartet, bis die laufende Antwort fertig ist“ und wie bisher der Kreis, solange eine Antwort läuft',
     'Zugeklappte Ordner zeigen den Hinweis des zuletzt aktiven Chats darin (Unterordner eingeschlossen)',

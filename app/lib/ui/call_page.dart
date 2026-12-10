@@ -127,6 +127,7 @@ class _CallPageState extends State<CallPage> {
         body: SafeArea(
           child: switch (phase) {
             CallPhase.setup => _setup(context),
+            CallPhase.waiting => _waiting(context),
             CallPhase.live => _live(context),
             CallPhase.ended => _ended(context),
           },
@@ -238,9 +239,9 @@ class _CallPageState extends State<CallPage> {
   }
 
   /// Nummer groß + QR-Code (tel:) zum Abscannen mit dem Handy – kein iPhone nötig.
-  Future<void> _showDialPad(BuildContext context) async {
+  Future<void> _showDialPad(BuildContext context, {bool canWait = false}) async {
     final nr = call.brief.number;
-    await showDialog<void>(
+    final wait = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(tr('Mit dem Handy wählen')),
@@ -258,9 +259,52 @@ class _CallPageState extends State<CallPage> {
             icon: const Icon(Icons.copy, size: 18),
             label: Text(tr('Kopieren')),
           ),
-          FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Fertig'))),
+          if (canWait) TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Schließen'))),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, canWait),
+              child: Text(canWait ? tr('Gewählt – Junels wartet aufs Abheben') : tr('Fertig'))),
         ],
       ),
+    );
+    if (wait == true) call.waitForAnswer();
+  }
+
+  /// Gewählt, es läutet: Junels hört mit und beginnt von selbst, sobald sich jemand meldet.
+  Widget _waiting(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+        Icon(Icons.hearing, size: 44, color: scheme.primary),
+        const SizedBox(height: 14),
+        Text(tr('Junels wartet aufs Abheben'), style: t.titleLarge, textAlign: TextAlign.center),
+        const SizedBox(height: 8),
+        Text(tr('Sobald sich jemand meldet, beginnt Junels von selbst. Freizeichen und Ansagen überhört es. Bitte selbst nichts sagen, bis Junels spricht.'),
+            style: t.bodyMedium, textAlign: TextAlign.center),
+        const SizedBox(height: 18),
+        ValueListenableBuilder<double>(
+          valueListenable: call.level,
+          builder: (_, lv, __) => SizedBox(width: 160, child: LinearProgressIndicator(value: lv.clamp(0, 1))),
+        ),
+        const SizedBox(height: 10),
+        ValueListenableBuilder<String>(
+          valueListenable: call.waitNote,
+          builder: (_, n, __) => Text(n, style: t.bodySmall, textAlign: TextAlign.center, maxLines: 3, overflow: TextOverflow.ellipsis),
+        ),
+        const SizedBox(height: 26),
+        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          RoundAction(icon: Icons.close, label: tr('Abbrechen'), tooltip: tr('Warten abbrechen'), onTap: () => call.cancelWait()),
+          const SizedBox(width: 36),
+          RoundAction(
+            icon: Icons.call,
+            label: tr('Jetzt sprechen'),
+            tooltip: tr('Abgehoben – Junels spricht'),
+            color: AppColors.of(context).mint,
+            onTap: () => call.start(),
+          ),
+        ]),
+      ]),
     );
   }
 
@@ -310,7 +354,7 @@ class _CallPageState extends State<CallPage> {
                 mac
                     ? tr('1. „Mit dem Handy wählen“: QR-Code mit der Handy-Kamera scannen, anrufen, auf Lautsprecher schalten und das Handy neben den Mac legen. Wer ein iPhone hat, kann auch über FaceTime wählen.')
                     : tr('1. Ruf mit einem anderen Telefon an (QR-Code scannen), schalte auf Lautsprecher und leg es neben dieses Gerät.'),
-                tr('2. Sobald jemand abhebt: „Abgehoben – Junels spricht“.'),
+                tr('2. Nach dem Wählen „Automatisch“ antippen: Junels hört mit und beginnt von selbst, sobald sich jemand meldet. Oder selbst „Junels spricht“ drücken, wenn abgehoben wurde.'),
                 tr('3. Junels stellt sich als KI-Assistent vor, sagt nur Termine in deinen Zeitfenstern zu und meldet das Ergebnis.'),
                 if (!mac) tr('In ein Telefonat auf demselben Handy kann keine App hineinsprechen.'),
               ])
@@ -328,7 +372,7 @@ class _CallPageState extends State<CallPage> {
                 ? null
                 : () {
                     _sync();
-                    _showDialPad(context);
+                    _showDialPad(context, canWait: ready);
                   },
           ),
           // Am Android-Handy selbst zu wählen bringt nichts: in dieses Telefonat kann Junels nicht hineinsprechen
@@ -346,6 +390,18 @@ class _CallPageState extends State<CallPage> {
                     },
             ),
           ],
+          const SizedBox(width: 28),
+          RoundAction(
+            icon: Icons.hearing,
+            label: tr('Automatisch'),
+            tooltip: tr('Gewählt – Junels wartet aufs Abheben und beginnt von selbst'),
+            onTap: ready
+                ? () {
+                    _sync();
+                    call.waitForAnswer();
+                  }
+                : null,
+          ),
           const SizedBox(width: 28),
           RoundAction(
             icon: Icons.call,

@@ -8,6 +8,8 @@
 //  abgehoben → Begrüßung („KI-Assistent im Auftrag von …“) → Anliegen → zuhören → antworten … → Ergebnis
 
 import 'dart:async';
+import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:agent_engine/agent_engine.dart';
 import 'package:flutter/foundation.dart';
@@ -19,7 +21,7 @@ import 'device_bridge.dart';
 import 'conversation_mode.dart' show ConversationMode;
 import 'voice_service.dart' show voiceLog;
 
-enum CallPhase { setup, live, ended }
+enum CallPhase { setup, waiting, live, ended }
 
 enum CallTurn { listening, hearing, transcribing, thinking, speaking }
 
@@ -32,6 +34,59 @@ extension CallTurnLabel on CallTurn {
         CallTurn.speaking => tr('Spricht …'),
       };
 }
+
+/// Freizeichen/Besetztzeichen: fast die ganze Energie liegt in ein, zwei reinen Tönen zwischen 400 und 480 Hz.
+/// (Europa 425 Hz, Österreich 420 Hz, UK 400+450 Hz, USA 440+480 Hz.) Sprache verteilt sich viel breiter.
+bool isRingTone(Float32List pcm, {int sampleRate = 16000}) {
+  const win = 800; // 50 ms → etwa 20 Hz Auflösung
+  if (pcm.length < win * 4) return false;
+  var peak = 0.0;
+  for (final v in pcm) {
+    final a = v.abs();
+    if (a > peak) peak = a;
+  }
+  if (peak < 0.003) return false;
+  final floor = peak * peak * 0.01; // Fenster unter −20 dB der Spitze zählen nicht (Pausen)
+  var loud = 0, tonal = 0;
+  for (var o = 0; o + win <= pcm.length; o += win) {
+    var total = 0.0;
+    for (var i = 0; i < win; i++) {
+      total += pcm[o + i] * pcm[o + i];
+    }
+    if (total / win < floor) continue;
+    loud++;
+    var best = 0.0, second = 0.0;
+    for (var f = 400; f <= 480; f += 10) {
+      final w = 2 * math.pi * f / sampleRate;
+      final k = 2 * math.cos(w);
+      var s1 = 0.0, s2 = 0.0;
+      for (var i = 0; i < win; i++) {
+        final s0 = pcm[o + i] + k * s1 - s2;
+        s2 = s1;
+        s1 = s0;
+      }
+      final frac = 2 * (s1 * s1 + s2 * s2 - k * s1 * s2) / (win * total);
+      if (frac > best) {
+        second = best;
+        best = frac;
+      } else if (frac > second) {
+        second = frac;
+      }
+    }
+    // ein reiner Ton trifft auch die Nachbarfrequenz; zwei Töne teilen sich die Energie
+    if (best > 0.6 || best + second > 0.75) tonal++;
+  }
+  return loud >= 4 && tonal >= loud * 0.7;
+}
+
+/// Bandansage, Mailbox oder Warteschleife – da hat noch kein Mensch abgehoben.
+bool isAnnouncement(String heard) => RegExp(
+        r'nicht erreichbar|mailbox|sprachbox|anrufbeantworter|nach dem (signal|ton|piep|pfeif)|bitte warten|haben sie (noch )?(einen moment |etwas )?geduld|'
+        r'der nächste freie|nächster freier|warteschleife|gewählte (ruf)?nummer|kein anschluss|alle leitungen|außerhalb (unserer|der) (öffnungs|geschäfts)zeiten|'
+        r'drücken sie die|zu ausbildungszwecken|aufgezeichnet|'
+        r'not available|voice ?mail|after the (tone|beep)|please hold|stay on the line|number you have dialed|all (our )?(agents|lines)|press \d',
+        caseSensitive: false)
+    .hasMatch(heard);
 
 class CallLine {
   CallLine(this.agent, this.text);
@@ -63,6 +118,99 @@ class CallSession {
   Future<void> _sttLock = Future.value();
 
   bool get live => phase.value == CallPhase.live;
+  bool get waiting => phase.value == CallPhase.waiting;
+
+  /// Was Junels beim Warten aufs Abheben gerade hört (Freizeichen, Ansage …).
+  final waitNote = ValueNotifier<String>('');
+  Future<void>? _prepared;
+  Timer? _waitTimer;
+  bool _micOn = false;
+
+  /// Kalender, Auftrag, Stimme und Mikrofon bereit machen (einmal je Anruf).
+  Future<void> _prepare() => _prepared ??= () async {
+        app.settings.callName = brief.myName.trim();
+        unawaited(app.saveSettingsNow());
+        unawaited(app.freeStrongModel());
+        final (busy, free) = await _calendar();
+        _msgs
+          ..clear()
+          ..add(ChatMessage('system', callSystemPrompt(brief, DateTime.now(), busy: busy, free: free)));
+        final out = app.voice.output
+          ..voiceDir = app.ttsVoicePath
+          ..systemVoice = app.settings.systemVoice
+          ..wholeSentences = true
+          ..language = _lang;
+        unawaited(app.voice.stt(app.sttModelPath!)); // Spracherkennung vorladen
+        // Mikrofon VOR der ersten Ausgabe starten: Startet es während der Wiedergabe, hängt am Mac der Player
+        // (Ton bricht ab und setzt neu an – klang wie Stottern)
+        await app.voice.stopSpeaking();
+        await app.voice.mic.start(_onFrame, echoCancel: true);
+        _micOn = true;
+        await out.warmUp();
+      }();
+
+  /// Gewählt: Junels hört mit und beginnt von selbst, sobald sich jemand meldet.
+  /// Freizeichen, Stille und Ansagen (Mailbox, Warteschleife) lösen nichts aus.
+  Future<void> waitForAnswer() async {
+    if (phase.value != CallPhase.setup) return;
+    error.value = null;
+    if (app.sttModelPath == null) {
+      error.value = tr('Für den Anruf-Assistenten wird eine Spracherkennung gebraucht (Einstellungen → Sprache).');
+      return;
+    }
+    waitNote.value = '';
+    _vad.reset();
+    phase.value = CallPhase.waiting;
+    voiceLog('Anruf: warte aufs Abheben – ${brief.who}');
+    _waitTimer?.cancel();
+    _waitTimer = Timer(const Duration(minutes: 3), () {
+      if (waiting) unawaited(cancelWait(note: tr('Niemand hat sich gemeldet.')));
+    });
+    try {
+      await _prepare();
+    } catch (e) {
+      await cancelWait(note: '$e');
+    }
+  }
+
+  /// Warten abbrechen (zurück zum Formular).
+  Future<void> cancelWait({String? note}) async {
+    if (!waiting) return;
+    _waitTimer?.cancel();
+    phase.value = CallPhase.setup;
+    error.value = note;
+    _prepared = null;
+    if (_micOn) await app.voice.mic.stop();
+    _micOn = false;
+    app.voice.output.wholeSentences = false;
+    unawaited(app.voice.releaseStt());
+    voiceLog('Anruf: Warten beendet${note == null ? '' : ' – $note'}');
+  }
+
+  /// Beim Warten etwas gehört: Hat sich ein Mensch gemeldet?
+  Future<void> _maybeAnswered(Float32List pcm) async {
+    if (isRingTone(pcm)) {
+      waitNote.value = tr('Es läutet …');
+      voiceLog('Anruf: Freizeichen');
+      return;
+    }
+    String text;
+    try {
+      text = await _transcribe(pcm);
+    } catch (e) {
+      voiceLog('Anruf: Spracherkennung beim Warten: $e');
+      return;
+    }
+    if (!waiting) return;
+    if (text.replaceAll(RegExp(r'[^\p{L}\p{N}]', unicode: true), '').length < 2 || RegExp(r'^\[.*\]$|^\(.*\)$').hasMatch(text.trim())) return;
+    if (isAnnouncement(text)) {
+      waitNote.value = '${tr('Ansage erkannt – Junels wartet weiter')}: „$text“';
+      voiceLog('Anruf: Ansage – $text');
+      return;
+    }
+    voiceLog('Anruf: abgehoben – Gegenüber: $text');
+    await start(heard: text);
+  }
   String get _lang => isEnglish ? 'en' : 'de';
 
   /// Nummer wählen (Telefon-App bzw. am Mac FaceTime/iPhone).
@@ -87,35 +235,23 @@ class CallSession {
     }
   }
 
-  /// Abgehoben: Agent übernimmt.
-  Future<void> start() async {
-    if (live) return;
+  /// Abgehoben: Agent übernimmt. [heard]: womit sich das Gegenüber gemeldet hat (beim automatischen Start).
+  Future<void> start({String? heard}) async {
+    if (live || phase.value == CallPhase.ended) return;
     error.value = null;
-    final stt = app.sttModelPath;
-    if (stt == null) {
+    if (app.sttModelPath == null) {
       error.value = tr('Für den Anruf-Assistenten wird eine Spracherkennung gebraucht (Einstellungen → Sprache).');
       return;
     }
+    _waitTimer?.cancel();
     phase.value = CallPhase.live;
+    turn.value = CallTurn.speaking; // ab jetzt nicht mehr mithören, bis die Begrüßung gesprochen ist
     _started = DateTime.now();
-    app.settings.callName = brief.myName.trim();
-    unawaited(app.saveSettingsNow());
-    unawaited(app.freeStrongModel());
-    final (busy, free) = await _calendar();
-    _msgs
-      ..clear()
-      ..add(ChatMessage('system', callSystemPrompt(brief, DateTime.now(), busy: busy, free: free)));
-    final out = app.voice.output
-      ..voiceDir = app.ttsVoicePath
-      ..systemVoice = app.settings.systemVoice
-      ..wholeSentences = true
-      ..language = _lang;
-    unawaited(app.voice.stt(stt)); // Spracherkennung vorladen
-    // Mikrofon VOR der ersten Ausgabe starten: Startet es während der Wiedergabe, hängt am Mac der Player
-    // (Ton bricht ab und setzt neu an – klang wie Stottern)
-    await app.voice.stopSpeaking();
-    await app.voice.mic.start(_onFrame, echoCancel: true);
-    await out.warmUp();
+    await _prepare();
+    if (!live) return;
+    _vad.reset();
+    final out = app.voice.output;
+    if (heard != null) _addLine(false, heard);
     // Begrüßung sofort (fester Satz), parallel denkt das Modell schon über das Anliegen nach
     final hello = callGreeting(brief, english: isEnglish);
     _addLine(true, hello);
@@ -124,9 +260,10 @@ class CallSession {
     out.add(hello);
     turn.value = CallTurn.speaking;
     voiceLog('Anruf gestartet: ${brief.who} · ${brief.goal}');
+    final met = heard == null ? '' : (isEnglish ? ' They answered with: "$heard".' : ' Das Gegenüber hat sich gemeldet mit: „$heard“.');
     await _reply(isEnglish
-        ? '(The call was answered and you have greeted them. Now state your request briefly.)'
-        : '(Es wurde abgehoben und du hast schon gegrüßt. Bring jetzt in einem Satz dein Anliegen vor, stell eine Frage und warte auf die Antwort.)',
+        ? '(The call was answered and you have greeted them.$met Now state your request briefly.)'
+        : '(Es wurde abgehoben und du hast schon gegrüßt.$met Bring jetzt in einem Satz dein Anliegen vor, stell eine Frage und warte auf die Antwort.)',
         continueOutput: true);
   }
 
@@ -135,6 +272,13 @@ class CallSession {
   }
 
   void _onFrame(Float32List frame) {
+    if (waiting) {
+      if (_vad.add(frame) == VadEvent.speechEnd) {
+        final pcm = _vad.takeUtterance();
+        if (pcm.length >= 16000 * 0.35) unawaited(_maybeAnswered(pcm));
+      }
+      return;
+    }
     if (!live) return;
     final t = turn.value;
     // Während Junels spricht nicht zuhören (sonst hört es seine eigene Stimme übers Telefon)
@@ -322,6 +466,7 @@ class CallSession {
 
   Future<void> end({String reason = ''}) async {
     if (phase.value == CallPhase.ended) return;
+    _waitTimer?.cancel();
     _gen++;
     endReason = reason.isEmpty ? tr('Beendet') : reason;
     phase.value = CallPhase.ended;
@@ -382,6 +527,7 @@ class CallSession {
   }
 
   void dispose() {
+    if (waiting) unawaited(cancelWait());
     if (live) unawaited(end(reason: tr('Fenster geschlossen')));
   }
 }
