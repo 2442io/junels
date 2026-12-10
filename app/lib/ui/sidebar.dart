@@ -79,7 +79,7 @@ class _SidebarState extends State<Sidebar> {
           key: ValueKey(conv.id),
           conv: conv,
           selected: app.current?.id == conv.id && (active == null || active == AppSection.chat),
-          running: app.isRunningIn(conv.id),
+          hint: app.hintFor(conv),
           onTap: () {
             app.selectConversation(conv);
             _go(AppSection.chat);
@@ -96,6 +96,7 @@ class _SidebarState extends State<Sidebar> {
           name: f,
           meta: app.folderMeta(f),
           count: normal.where((c) => AppController.inFolder(c.folder, f)).length,
+          hint: app.folderHint(f),
           open: isOpen(f),
           onToggle: () => setState(() {
             if (isOpen(f)) {
@@ -442,13 +443,13 @@ class _ChatRow extends StatefulWidget {
     super.key,
     required this.conv,
     required this.selected,
-    required this.running,
+    required this.hint,
     required this.onTap,
     required this.onDelete,
   });
   final Conversation conv;
   final bool selected;
-  final bool running;
+  final ChatHint hint;
   final VoidCallback onTap;
   final VoidCallback onDelete;
 
@@ -503,7 +504,8 @@ class _ChatRowState extends State<_ChatRow> {
                     MonoText('${_date(conv.updated)} · ${conv.entries.length ~/ 2} ${tr('Nachr.')}', size: 10.5, color: c.faint),
                   ]),
                 ),
-                if (widget.running)
+                if (widget.hint != ChatHint.none && widget.hint != ChatHint.running) HintMark(widget.hint),
+                if (widget.hint == ChatHint.running)
                   const Padding(
                     padding: EdgeInsets.all(10),
                     child: SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
@@ -661,7 +663,9 @@ class _FolderGroup extends StatefulWidget {
     required this.onToggle,
     required this.children,
     this.onExpand,
+    this.hint = ChatHint.none,
   });
+  final ChatHint hint;
   final VoidCallback? onExpand;
   final String name;
   final Map<String, dynamic> meta;
@@ -810,6 +814,8 @@ class _FolderGroupState extends State<_FolderGroup> {
                 child: Text(AppController.folderName(widget.name),
                     maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500)),
               ),
+              // zugeklappt: Hinweis des zuletzt aktiven Chats darin
+              if (!open && widget.hint != ChatHint.none) ...[HintMark(widget.hint), const SizedBox(width: 8)],
               MonoText('${widget.count}', size: 11, color: c.faint),
               IconButton(
                 tooltip: tr('Ordner-Menü'),
@@ -838,6 +844,83 @@ class _FolderGroupState extends State<_FolderGroup> {
   }
 }
 
+
+/// Bewegter Hinweis neben einem Chat oder Ordner: läuft, wartet auf dich, Rückfrage, neue Antwort, Fehler.
+class HintMark extends StatefulWidget {
+  const HintMark(this.hint, {super.key});
+  final ChatHint hint;
+
+  @override
+  State<HintMark> createState() => _HintMarkState();
+}
+
+class _HintMarkState extends State<HintMark> with SingleTickerProviderStateMixin {
+  late final AnimationController _a = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400));
+
+  bool get _moves => widget.hint == ChatHint.action || widget.hint == ChatHint.question || widget.hint == ChatHint.answer;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(HintMark old) {
+    super.didUpdateWidget(old);
+    _sync();
+  }
+
+  void _sync() {
+    final still = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    if (_moves && !still) {
+      if (!_a.isAnimating) _a.repeat(reverse: true);
+    } else {
+      _a.stop();
+      _a.value = 1;
+    }
+  }
+
+  @override
+  void dispose() {
+    _a.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final (IconData icon, Color color, String tip) = switch (widget.hint) {
+      ChatHint.running => (Icons.autorenew, c.muted, tr('Antwort läuft')),
+      ChatHint.queued => (Icons.hourglass_empty, c.faint, tr('Wartet, bis die laufende Antwort fertig ist')),
+      ChatHint.action => (Icons.touch_app_outlined, c.amber, tr('Wartet auf dich')),
+      ChatHint.question => (Icons.help_outline, c.amber, tr('Rückfrage an dich')),
+      ChatHint.answer => (Icons.mark_chat_unread_outlined, c.mint, tr('Neue Antwort')),
+      ChatHint.error => (Icons.error_outline, Theme.of(context).colorScheme.error, tr('Fehler in der letzten Antwort')),
+      ChatHint.none => (Icons.circle, Colors.transparent, ''),
+    };
+    if (widget.hint == ChatHint.none) return const SizedBox.shrink();
+    if (widget.hint == ChatHint.running) {
+      return Tooltip(message: tip, child: const SizedBox(width: 13, height: 13, child: CircularProgressIndicator(strokeWidth: 2)));
+    }
+    // „Wartet auf dich“ pulsiert deutlich, eine neue Antwort nur sanft
+    final strong = widget.hint != ChatHint.answer;
+    return Tooltip(
+      message: tip,
+      child: AnimatedBuilder(
+        animation: _a,
+        builder: (_, child) {
+          final t = Curves.easeInOut.transform(_a.value);
+          return Opacity(
+            opacity: (strong ? 0.55 : 0.7) + (strong ? 0.45 : 0.3) * t,
+            child: Transform.scale(scale: strong ? 0.86 + 0.24 * t : 0.95 + 0.08 * t, child: child),
+          );
+        },
+        child: Icon(icon, size: 16, color: color),
+      ),
+    );
+  }
+}
 
 /// Aufklappbare Gruppen-Überschrift im Seitenmenü.
 class _GroupHeader extends StatelessWidget {

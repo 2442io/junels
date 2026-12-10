@@ -88,7 +88,43 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   List<AgentProfile> profiles = [];
   List<StoredModel> models = [];
   List<Conversation> conversations = [];
-  Conversation? current;
+  Conversation? _current;
+  Conversation? get current => _current;
+
+  /// Beim Wechsel gilt der verlassene und der neue Chat als gelesen.
+  set current(Conversation? c) {
+    final prev = _current;
+    if (prev != null && !identical(prev, c)) _markSeen(prev);
+    _current = c;
+    if (c != null) _markSeen(c);
+  }
+
+  void _markSeen(Conversation c) {
+    final fresh = c.updated.isAfter(c.seen);
+    c.seen = DateTime.now();
+    // private Chats nicht nur deswegen neu schreiben (verschlüsselt)
+    if (fresh && !c.private && conversations.contains(c)) unawaited(storage.saveConversation(c));
+  }
+
+  /// Hinweis neben dem Chat in der Seitenleiste.
+  ChatHint hintFor(Conversation c) => isLocked(c)
+      ? (isRunningIn(c.id) ? ChatHint.running : ChatHint.none)
+      : chatHint(c,
+          running: isRunningIn(c.id),
+          queued: _queue.any((q) => q.conv.id == c.id),
+          deciding: pendingDecision.value != null && running && runningConvId == c.id,
+          selected: current?.id == c.id);
+
+  /// Ordner zeigen den Hinweis des zuletzt aktiven Chats, der einen hat (Unterordner eingeschlossen).
+  ChatHint folderHint(String f) {
+    final inside = [for (final c in conversations) if (!isRoutineChat(c) && inFolder(c.folder, f)) c]
+      ..sort((a, b) => b.updated.compareTo(a.updated));
+    for (final c in inside) {
+      final h = hintFor(c);
+      if (h != ChatHint.none) return h;
+    }
+    return ChatHint.none;
+  }
   List<SavedPrompt> prompts = [];
   List<McpServerConfig> mcpServers = [];
   final Map<String, McpClient> _mcpClients = {};
@@ -1841,7 +1877,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       conv.entries
         ..add(ChatEntry(role: 'user', text: input.trim()))
         ..add(ChatEntry(role: 'assistant', text: text, fast: 'kurs', durationMs: sw.elapsedMilliseconds));
-      conv.updated = DateTime.now();
+      conv.updated = DateTime.now(); if (identical(conv, current)) conv.seen = conv.updated;
       await storage.saveConversation(conv);
       notifyListeners();
       onAnswer?.call(text, true);
@@ -1877,7 +1913,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       conv.entries
         ..add(ChatEntry(role: 'user', text: input.trim()))
         ..add(ChatEntry(role: 'assistant', text: error == null ? text : '', error: error, fast: 'wetter', durationMs: sw.elapsedMilliseconds, weather: card));
-      conv.updated = DateTime.now();
+      conv.updated = DateTime.now(); if (identical(conv, current)) conv.seen = conv.updated;
       await storage.saveConversation(conv);
       notifyListeners();
       onAnswer?.call(error ?? text, true);
@@ -4661,7 +4697,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     conv.entries
       ..add(user)
       ..add(answer);
-    conv.updated = DateTime.now();
+    conv.updated = DateTime.now(); if (identical(conv, current)) conv.seen = conv.updated;
     notifyListeners();
     if (flows.isRunning(wf.id)) {
       answer
@@ -6162,7 +6198,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     } else if (conv.entries.length > 40) {
       conv.entries.removeRange(0, conv.entries.length - 40);
     }
-    conv.updated = DateTime.now();
+    conv.updated = DateTime.now(); if (identical(conv, current)) conv.seen = conv.updated;
     unawaited(storage.saveConversation(conv));
     notifyListeners();
   }
@@ -6358,7 +6394,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
               role: 'assistant',
               originId: 'job:${job.id}',
               text: '🧭 Läuft als Web-Job – du kannst inzwischen weitermachen. Fortschritt hier und unter **Ergebnisse**.'));
-        conv.updated = DateTime.now();
+        conv.updated = DateTime.now(); if (identical(conv, current)) conv.seen = conv.updated;
         await storage.saveConversation(conv);
       }
       notifyListeners();
@@ -6368,7 +6404,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     final ack = voice || onAnswer != null || headless || noHistory ? null : ackReaction(input);
     if (ack != null && conv.entries.isNotEmpty && conv.entries.last.role == 'assistant' && attachments.isEmpty && withDocs == null) {
       conv.entries.add(ChatEntry(role: 'user', text: input.trim(), reaction: ack));
-      conv.updated = DateTime.now();
+      conv.updated = DateTime.now(); if (identical(conv, current)) conv.seen = conv.updated;
       await storage.saveConversation(conv);
       notifyListeners();
       return;
@@ -6417,7 +6453,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
               originId: 'job:${job.id}',
               text: '🧭 **${skill.name}** läuft als Web-Job – du kannst inzwischen weitermachen. '
                   'Fortschritt hier und unter **Ergebnisse**.'));
-        conv.updated = DateTime.now();
+        conv.updated = DateTime.now(); if (identical(conv, current)) conv.seen = conv.updated;
         await storage.saveConversation(conv);
       }
       notifyListeners();
@@ -6441,7 +6477,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       conv.entries
         ..add(ChatEntry(role: 'user', text: input.trim()))
         ..add(ChatEntry(role: 'assistant', text: txt));
-      conv.updated = DateTime.now();
+      conv.updated = DateTime.now(); if (identical(conv, current)) conv.seen = conv.updated;
       await storage.saveConversation(conv);
       notifyListeners();
       onAnswer?.call(txt, true);
@@ -6604,7 +6640,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       final t = input.trim().replaceAll('\n', ' ');
       conv.title = t.length > 40 ? '${t.substring(0, 40)}…' : t;
     }
-    conv.updated = DateTime.now();
+    conv.updated = DateTime.now(); if (identical(conv, current)) conv.seen = conv.updated;
 
     final ctxSize = eng.contextSize;
     var turnInput = input.trim();
@@ -6675,7 +6711,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
               ? 'I don\'t answer questions about $names here – the guardrails are set to “don\'t answer” for this topic. Please ask a professional.'
               : 'Zu $names antworte ich hier nicht – die Guardrails stehen für dieses Thema auf „nicht beantworten“. Bitte wende dich an eine Fachperson.';
           _guardLog('output', 'Thema nicht beantwortet: $names');
-          conv.updated = DateTime.now();
+          conv.updated = DateTime.now(); if (identical(conv, current)) conv.seen = conv.updated;
           await storage.saveConversation(conv);
           notifyListeners();
           onAnswer?.call(answer.text, true);
@@ -7080,7 +7116,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       try {
         await WakelockPlus.disable();
       } catch (_) {}
-      conv.updated = DateTime.now();
+      conv.updated = DateTime.now(); if (identical(conv, current)) conv.seen = conv.updated;
       conversations
         ..remove(conv)
         ..insert(0, conv);
@@ -7196,7 +7232,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       final t = input.replaceAll('\n', ' ');
       conv.title = t.length > 40 ? '${t.substring(0, 40)}…' : t;
     }
-    conv.updated = DateTime.now();
+    conv.updated = DateTime.now(); if (identical(conv, current)) conv.seen = conv.updated;
 
     // Werkzeuge wie im Chat – ohne Browser/Begleiten/Computer (davon gibt es nur einen)
     var tools = [
@@ -7340,7 +7376,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         ].take(60).toList();
         if (answer.cards.isNotEmpty) answer.text = _stripCardLinks(answer.text);
         answer.durationMs = DateTime.now().difference(started).inMilliseconds;
-        conv.updated = DateTime.now();
+        conv.updated = DateTime.now(); if (identical(conv, current)) conv.seen = conv.updated;
         _side.remove(conv.id);
         unawaited(BackgroundWork.end('side-${conv.id}'));
         if (be is RemoteBackend) be.close();

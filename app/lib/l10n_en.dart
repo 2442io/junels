@@ -1325,4 +1325,9 @@ const enStrings = <String, String>{
   'Aus: Überlegungen und Werkzeug-Aufrufe erscheinen nur auf Wunsch – an der Antwort unter „Mehr“ → „Denkschritte zeigen“.': 'Off: reasoning and tool calls appear only on request – on the answer under "More" → "Show thinking steps".',
   'Denkschritte zeigen': 'Show thinking steps',
   'Denkschritte ausblenden': 'Hide thinking steps',
+  'Antwort läuft': 'Answer in progress',
+  'Wartet, bis die laufende Antwort fertig ist': 'Waiting until the current answer is finished',
+  'Rückfrage an dich': 'Question for you',
+  'Neue Antwort': 'New answer',
+  'Fehler in der letzten Antwort': 'Error in the last answer',
 };

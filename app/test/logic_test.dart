@@ -229,6 +229,39 @@ void main() {
     });
   });
 
+  group('Hinweise neben Chats', () {
+    Conversation chat(String last, {String? error, bool pending = false}) {
+      final c = Conversation(id: 'h', entries: [
+        ChatEntry(role: 'user', text: 'Frage'),
+        ChatEntry(role: 'assistant', text: last, error: error, actions: pending ? [{'status': 'pending'}] : null),
+      ]);
+      c.seen = DateTime(2026, 1, 1);
+      c.updated = DateTime(2026, 1, 2);
+      return c;
+    }
+
+    test('neue Antwort, Rückfrage, Fehler – nur solange ungelesen', () {
+      expect(chatHint(chat('Fertig.')), ChatHint.answer);
+      expect(chatHint(chat('Soll ich es als PDF speichern?')), ChatHint.question);
+      expect(chatHint(chat('', error: 'Modell nicht geladen')), ChatHint.error);
+      expect(chatHint(chat('Fertig.'), selected: true), ChatHint.none);
+      final seen = chat('Fertig.')..seen = DateTime(2026, 1, 3);
+      expect(chatHint(seen), ChatHint.none);
+    });
+    test('„Wartet auf dich“ geht vor, auch im offenen Chat', () {
+      expect(chatHint(chat('Entwurf', pending: true), selected: true), ChatHint.action);
+      expect(chatHint(chat('x'), running: true, deciding: true), ChatHint.action);
+      expect(chatHint(chat('x'), running: true), ChatHint.running);
+      expect(chatHint(chat('x'), queued: true), ChatHint.queued);
+    });
+    test('alte Chats ohne „gesehen“ gelten als gelesen; „gesehen“ bleibt gespeichert', () {
+      final j = chat('Fertig.').toJson()..remove('seen');
+      expect(chatHint(Conversation.fromJson(j.cast())), ChatHint.none);
+      final r = Conversation.fromJson(chat('Fertig.').toJson().cast());
+      expect(chatHint(r), ChatHint.answer);
+    });
+  });
+
   group('Web-Jobs & Vormachen', () {
     test('Skill merkt sich Web-Job, Aufnahme und Platzhalter', () {
       final s = Skill(id: 'u1', name: 'Preise', instructions: 'x', job: true,

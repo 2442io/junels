@@ -14,6 +14,11 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.119.0', [
+    'Seitenleiste: Bewegte Hinweise neben den Chats – „Wartet auf dich“ (offene Freigabe, Entscheidung, Begleitung), „Rückfrage an dich“, „Neue Antwort“, „Fehler in der letzten Antwort“, „Wartet, bis die laufende Antwort fertig ist“ und wie bisher der Kreis, solange eine Antwort läuft',
+    'Zugeklappte Ordner zeigen den Hinweis des zuletzt aktiven Chats darin (Unterordner eingeschlossen)',
+    '„Neue Antwort“, Rückfrage und Fehler verschwinden, sobald du den Chat öffnest. Ist am Gerät „Bewegung reduzieren“ an, stehen die Symbole still',
+  ]),
   ('1.118.0', [
     'Denkschritte nur noch auf Wunsch: Die Karte „Denkschritte“ erscheint nicht mehr automatisch unter jeder Antwort. Einblenden an der Antwort über „Mehr“ → „Denkschritte zeigen“, oder dauerhaft unter Einstellungen → Darstellung („Denkschritte unter jeder Antwort zeigen“)',
     'Chat und Gespräch: Denk-Abschnitte des Modells in weiteren Schreibweisen (thinking, reasoning, thought, analysis) werden aus der Antwort entfernt und nicht vorgelesen',

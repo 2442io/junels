@@ -446,15 +446,20 @@ class Conversation {
     this.guide,
     this.view,
     this.profileId,
+    DateTime? seen,
   })  : entries = entries ?? [],
         artifacts = artifacts ?? [],
-        updated = updated ?? DateTime.now();
+        updated = updated ?? DateTime.now(),
+        seen = seen ?? updated ?? DateTime.now();
 
   final String id;
   String title;
   final List<ChatEntry> entries;
   final List<Map<String, dynamic>> artifacts;
   DateTime updated;
+
+  /// Wann du den Chat zuletzt angesehen hast (für „Neue Antwort“ in der Seitenleiste).
+  DateTime seen;
 
   /// Nutzer hat Internet für diesen ganzen Chat freigegeben.
   bool internetAllowed;
@@ -492,6 +497,7 @@ class Conversation {
         if (guide != null) 'guide': guide,
         if (view != null) 'view': view,
         if (profileId != null) 'profileId': profileId,
+        'seen': seen.toIso8601String(),
       };
 
   factory Conversation.fromJson(Map<String, dynamic> j) => Conversation(
@@ -513,7 +519,32 @@ class Conversation {
         guide: (j['guide'] as Map?)?.cast<String, dynamic>(),
         view: j['view'] as String?,
         profileId: j['profileId'] as String?,
+        seen: DateTime.tryParse(j['seen'] as String? ?? ''),
       );
+}
+
+/// Hinweis neben einem Chat in der Seitenleiste.
+enum ChatHint { none, running, queued, action, question, answer, error }
+
+/// Was neben dem Chat stehen soll: Musst du etwas tun, gibt es eine neue Antwort, läuft etwas?
+/// [deciding]: der laufende Chat wartet auf eine Entscheidung (Internet/Cloud).
+ChatHint chatHint(Conversation c, {bool running = false, bool queued = false, bool deciding = false, bool selected = false}) {
+  if (deciding) return ChatHint.action;
+  if (c.guide?['state'] == 'aktiv') return ChatHint.action;
+  for (final e in c.entries) {
+    if (e.actions.any((a) => a['status'] == 'pending')) return ChatHint.action;
+  }
+  if (running) return ChatHint.running;
+  if (queued) return ChatHint.queued;
+  if (selected || c.entries.isEmpty) return ChatHint.none;
+  final last = c.entries.last;
+  if (last.role != 'assistant' || !c.updated.isAfter(c.seen)) return ChatHint.none;
+  if (last.error != null) return ChatHint.error;
+  if (last.cloudOffer) return ChatHint.action;
+  final t = last.text.trimRight();
+  if (t.endsWith('?')) return ChatHint.question;
+  if (t.isNotEmpty || last.files.isNotEmpty) return ChatHint.answer;
+  return ChatHint.none;
 }
 
 class AppSettings {
