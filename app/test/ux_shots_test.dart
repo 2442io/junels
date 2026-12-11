@@ -356,7 +356,7 @@ Future<void> _shot(WidgetTester tester, String name, Size size, Widget home, {bo
     await tester.pump(const Duration(milliseconds: 120));
   }
   // Bilder aus Dateien laden lassen (echte Zeit für Lesen und Dekodieren)
-  if (warm) {
+  if (warm || dpr > 1) {
     for (var k = 0; k < 3; k++) {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
       await tester.pump(const Duration(milliseconds: 50));
@@ -411,12 +411,19 @@ void main() {
       await app.init();
       await _demo();
     });
-    app.settings.uiStyle = 'junels';
+    app.settings.uiStyle = 'begleiter';
     Widget chat(String id) => Builder(builder: (_) {
           app.current = app.conversations.firstWhere((c) => c.id == id);
           return const HomeShell();
         });
+    Widget start() => Builder(builder: (_) {
+          app.current = null;
+          return const HomeShell();
+        });
     final shots = <String, (Size, Widget)>{
+      'm_start': (const Size(400, 860), start()),
+      'm_quick': (const Size(400, 860), start()),
+      'm_desktop_start': (const Size(1440, 900), start()),
       'm_chat': (const Size(400, 860), chat('c6')),
       'm_news': (const Size(400, 860), chat('c1')),
       'm_cards': (const Size(400, 860), chat('c5')),
@@ -444,7 +451,7 @@ void main() {
     // Vorwärmen: Kartenbilder einmal laden, damit sie in allen Bildern sichtbar sind
     for (final id in ['c6', 'c5', 'c1']) {
       try {
-        await _shot(tester, 'warmup_$id', const Size(1440, 900), chat(id), warm: true);
+        await _shot(tester, 'warmup_$id', const Size(1440, 900), chat(id), slate: true, dpr: 2);
         for (var k = 0; k < 6; k++) {
           await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 500)));
           await tester.pump(const Duration(milliseconds: 50));
@@ -454,7 +461,7 @@ void main() {
     }
     for (final e in shots.entries) {
       try {
-        await _shot(tester, e.key, e.value.$1, e.value.$2, warm: true, dpr: 2);
+        await _shot(tester, e.key, e.value.$1, e.value.$2, slate: true, dpr: 2, after: e.key == 'm_quick' ? () => tester.tap(find.byTooltip('Schnellmenü').first) : null);
         // ignore: avoid_print
         print('Bild: ${e.key}');
       } catch (err) {
@@ -498,7 +505,7 @@ void main() {
         for (var i = 0; i < 5; i++) {
           await tester.pump(const Duration(milliseconds: 120));
         }
-        await tester.tap(find.text('Einstellungen').last);
+        await tester.tap(find.text('Automatik'));
       },
       'b4b_tippen': () => tester.tap(find.text('Schreib oder sprich …')),
     };

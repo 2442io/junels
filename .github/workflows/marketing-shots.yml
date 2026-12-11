@@ -1,6 +1,6 @@
 name: Marketing-Bilder
 
-# Echte App-Bilder für die Webseite (hell & warm, doppelte Auflösung) – als Artefakt „marketing-bilder“.
+# Echte App-Bilder für die Webseite (Design „Begleiter“, doppelte Auflösung) – als Artefakt „marketing-bilder“.
 on:
   workflow_dispatch:
 
