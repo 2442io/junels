@@ -35,6 +35,7 @@ import 'package:offline_agent/ui/help_page.dart';
 import 'package:offline_agent/ui/home_shell.dart';
 import 'package:offline_agent/ui/knowledge_page.dart';
 import 'package:offline_agent/ui/settings_page.dart';
+import 'package:offline_agent/ui/tools_page.dart';
 import 'package:offline_agent/ui/system_check.dart';
 import 'package:offline_agent/ui/tasks_page.dart';
 import 'package:offline_agent/ui/theme.dart';
@@ -339,15 +340,15 @@ Future<void> _demo() async {
   await app.memory.add('Montags um 9 Uhr Team-Meeting.', category: 'routine', confirmed: false);
 }
 
-Future<void> _shot(WidgetTester tester, String name, Size size, Widget home, {bool warm = false, double dpr = 1.0}) async {
+Future<void> _shot(WidgetTester tester, String name, Size size, Widget home, {bool warm = false, bool slate = false, double dpr = 1.0}) async {
   tester.view.physicalSize = size * dpr;
   tester.view.devicePixelRatio = dpr;
   await tester.pumpWidget(AppScope(
     controller: app,
     child: MaterialApp(
       debugShowCheckedModeBanner: false,
-      theme: buildTheme(Brightness.light, warm: warm),
-      darkTheme: buildTheme(Brightness.dark),
+      theme: slate ? buildTheme(Brightness.dark, slate: true) : buildTheme(Brightness.light, warm: warm),
+      darkTheme: slate ? buildTheme(Brightness.dark, slate: true) : buildTheme(Brightness.dark),
       themeMode: warm ? ThemeMode.light : ThemeMode.dark,
       home: KeyedSubtree(key: ValueKey(name), child: home),
     ),
@@ -460,6 +461,51 @@ void main() {
     tester.view.resetPhysicalSize();
     tester.view.resetDevicePixelRatio();
     await tester.pumpWidget(const SizedBox());
+  });
+
+  // Design „Begleiter“: die neuen Ansichten am Handy und am Mac, zum Ansehen nach jedem Umbau
+  testWidgets('Begleiter-Bilder', (tester) async {
+    app = AppController()..headless = true;
+    await tester.runAsync(() async {
+      await app.init();
+      await _demo();
+    });
+    app.settings.uiStyle = 'begleiter';
+    Widget home({String? chat}) => Builder(builder: (_) {
+          app.current = chat == null ? null : app.conversations.firstWhere((c) => c.id == chat);
+          return const HomeShell();
+        });
+    final shots = <String, (Size, Widget)>{
+      'b1_heute': (const Size(412, 1500), home()),
+      'b2_verlauf': (const Size(412, 1300), const Scaffold(body: SafeArea(child: Sidebar()))),
+      'b3_werkzeuge': (const Size(412, 1400), Scaffold(body: SafeArea(child: ToolsPage(app: app)))),
+      'b4_chat': (const Size(412, 900), home(chat: 'c5')),
+      'b5_einstellungen': (const Size(412, 1100), const SettingsPage()),
+      'b6_modelle': (const Size(412, 2200), const SettingsPage(initial: 'providers')),
+      'b7_konto': (const Size(412, 1100), const SettingsPage(initial: 'mydata')),
+      'b8_verbindungen': (const Size(412, 1300), const SettingsPage(initial: 'vault')),
+      'b9_mac': (const Size(1440, 900), home()),
+      'b10_mac_chat': (const Size(1440, 900), home(chat: 'c5')),
+      'b11_mac_einstellungen': (const Size(1280, 900), const SettingsPage()),
+    };
+    final failed = <String>[];
+    for (final e in shots.entries) {
+      try {
+        await _shot(tester, e.key, e.value.$1, e.value.$2, slate: true);
+        // ignore: avoid_print
+        print('Bild: ${e.key}');
+      } catch (err) {
+        failed.add(e.key);
+        // ignore: avoid_print
+        print('Bild ${e.key} fehlgeschlagen: $err');
+      }
+      FlutterError.onError = FlutterError.presentError;
+    }
+    tester.view.resetPhysicalSize();
+    tester.view.resetDevicePixelRatio();
+    await tester.pumpWidget(const SizedBox());
+    // ignore: avoid_print
+    print('Fertig, fehlgeschlagen: $failed');
   });
 
   testWidgets('UX-Bilder', (tester) async {
