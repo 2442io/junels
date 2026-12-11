@@ -587,6 +587,12 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       await loadWebShares();
       voice.output.speedByDir.addAll(settings.voiceSpeed);
       await _loadDeviceSetup();
+      // Neues Design „Begleiter“ einmal einschalten; wer zurückstellt, bleibt beim Gewählten
+      if (settings.designVersion < 2) {
+        settings.designVersion = 2;
+        settings.uiStyle = 'begleiter';
+        if (!headless) await storage.saveSettings(settings);
+      }
       darkMode.value = settings.darkMode;
       uiStyle.value = settings.uiStyle;
       appLang = settings.appLanguage;

@@ -66,8 +66,9 @@ class OfflineAgentApp extends StatelessWidget {
               key: ValueKey('app-$lang'),
               title: 'Junels',
               debugShowCheckedModeBanner: false,
-              theme: buildTheme(Brightness.light, warm: style == 'junels'),
-              darkTheme: buildTheme(Brightness.dark),
+              // „Begleiter“ hat einen festen mittleren Ton – unabhängig von Hell/Dunkel
+              theme: style == 'begleiter' ? buildTheme(Brightness.dark, slate: true) : buildTheme(Brightness.light, warm: style == 'junels'),
+              darkTheme: style == 'begleiter' ? buildTheme(Brightness.dark, slate: true) : buildTheme(Brightness.dark),
               themeMode: dark == null ? ThemeMode.system : (dark ? ThemeMode.dark : ThemeMode.light),
               navigatorKey: ShellControls.navigatorKey,
               navigatorObservers: [_shellObserver],

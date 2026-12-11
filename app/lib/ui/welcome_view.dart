@@ -15,6 +15,7 @@ import 'nav.dart';
 import 'skills_page.dart' show skillIcon;
 import 'system_check.dart';
 import 'theme.dart';
+import 'today_view.dart';
 
 class WelcomeView extends StatefulWidget {
   const WelcomeView({super.key, required this.app});
@@ -135,7 +136,11 @@ class _WelcomeViewState extends State<WelcomeView> {
           child: ConstrainedBox(
             constraints: BoxConstraints(maxWidth: split ? 1120 : 860),
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              split ? _heroRow(context, greet, noModel) : _hero(context, greet, noModel, wide),
+              // Design „Begleiter“: Junels meldet sich zuerst (Heute); sonst die klassische Begrüßung
+              if (app.settings.uiStyle == 'begleiter' && !noModel)
+                TodayPanel(app: app, greet: greet, pills: _pills(context))
+              else
+                split ? _heroRow(context, greet, noModel) : _hero(context, greet, noModel, wide),
               SizedBox(height: split ? 16 : 22),
               if (!ready)
                 Center(

@@ -16,6 +16,7 @@ import 'dart:io';
 import 'package:offline_agent/state/conversation_mode.dart';
 import 'package:offline_agent/state/guardrails.dart';
 import 'package:offline_agent/state/call_session.dart';
+import 'package:offline_agent/ui/today_view.dart';
 import 'package:offline_agent/l10n.dart';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -287,6 +288,31 @@ void main() {
       expect(isAnnouncement('Please leave a message after the beep.'), isTrue);
       expect(isAnnouncement('Friseur Haarmonie, guten Tag, Sabine am Apparat.'), isFalse);
       expect(isAnnouncement('Hallo?'), isFalse);
+    });
+  });
+
+  group('Design „Begleiter“: Heute', () {
+    test('Der Begrüßungssatz nennt nur, was es gibt, in fester Reihenfolge', () {
+      expect(TodayPanel.sentence(fresh: 0, running: 0, need: 0), isEmpty);
+      final all = TodayPanel.sentence(fresh: 2, running: 1, need: 1);
+      expect([for (final p in all) p.$2], [ChatHint.answer, ChatHint.running, ChatHint.action]);
+      expect(all.first.$1, contains('2'));
+      expect(TodayPanel.sentence(fresh: 0, running: 0, need: 3).single.$1, contains('3'));
+    });
+    test('Auszug der letzten Antwort: eine Zeile, ohne Formatierung, gekürzt', () {
+      final c = Conversation(id: 't', entries: [ChatEntry(role: 'assistant', text: '**Fertig.**\n\n- Punkt eins\n- Punkt zwei ${'x' * 200}')]);
+      final sn = TodayPanel.snippet(c, max: 40);
+      expect(sn.contains('*'), isFalse);
+      expect(sn.contains('\n'), isFalse);
+      expect(sn.endsWith('…'), isTrue);
+    });
+    test('Das neue Design wird einmal eingeschaltet und bleibt dann, wie gewählt', () {
+      expect(AppSettings.fromJson({}).designVersion, 1);
+      final st = AppSettings()
+        ..designVersion = 2
+        ..uiStyle = 'standard';
+      final r = AppSettings.fromJson(st.toJson().cast());
+      expect([r.designVersion, r.uiStyle], [2, 'standard']);
     });
   });
 

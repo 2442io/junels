@@ -1051,15 +1051,24 @@ class _SettingsSection extends StatelessWidget {
           child: Text(tr('Gilt für die App und den Agenten: Antworten, Spracherkennung und Stimme.'), style: Theme.of(context).textTheme.bodySmall),
         ),
         const SizedBox(height: 14),
-        _SectionTitle(tr('Farbstil (helles Erscheinungsbild)')),
+        _SectionTitle(tr('Design')),
         SegmentedButton<String>(
           segments: [
-            ButtonSegment(value: 'standard', label: Text(tr('Klassisch')), icon: Icon(Icons.contrast, size: 18)),
-            ButtonSegment(value: 'junels', label: Text('Junels · warm'), icon: Icon(Icons.wb_sunny_outlined, size: 18)),
+            ButtonSegment(value: 'begleiter', label: Text(tr('Begleiter')), icon: const Icon(Icons.blur_on, size: 18)),
+            ButtonSegment(value: 'standard', label: Text(tr('Klassisch')), icon: const Icon(Icons.contrast, size: 18)),
+            ButtonSegment(value: 'junels', label: const Text('Junels · warm'), icon: const Icon(Icons.wb_sunny_outlined, size: 18)),
           ],
-          selected: {app.settings.uiStyle == 'junels' ? 'junels' : 'standard'},
+          selected: {const {'junels', 'begleiter'}.contains(app.settings.uiStyle) ? app.settings.uiStyle : 'standard'},
           showSelectedIcon: false,
           onSelectionChanged: (s) => app.setUiStyle(s.first),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(
+              app.settings.uiStyle == 'begleiter'
+                  ? tr('Begleiter: mittleres Grau, Start mit „Heute“. Hell/Dunkel gilt hier nicht.')
+                  : tr('Klassisch und Junels · warm folgen der Einstellung Hell/Dunkel; „warm“ gilt für das helle Erscheinungsbild.'),
+              style: Theme.of(context).textTheme.bodySmall),
         ),
         const SizedBox(height: 6),
         SwitchListTile(

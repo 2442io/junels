@@ -622,6 +622,7 @@ class AppSettings {
     this.browserRejectCookies = true,
     this.browserShowActions = true,
     this.showSteps = false,
+    this.designVersion = 1,
     List<String>? researchSites,
     List<Map<String, dynamic>>? callTemplates,
   })  : voiceSpeed = voiceSpeed ?? {},
@@ -690,7 +691,7 @@ class AppSettings {
 
   /// Diese Schlüssel gehören zum Gerät (Modelle, Stimme, Werkzeuge, KI-Modus) – nicht zu dir als Person.
   static const deviceKeys = [
-    'contextSize', 'contextAuto', 'lastModelId', 'autoLoadLastModel', 'enabledTools', 'darkMode', 'uiStyle', 'appLanguage', 'guard', 'sttModelId',
+    'contextSize', 'contextAuto', 'lastModelId', 'autoLoadLastModel', 'enabledTools', 'darkMode', 'uiStyle', 'designVersion', 'appLanguage', 'guard', 'sttModelId',
     'ttsVoiceId', 'systemVoice', 'sttLanguage', 'autoSpeak', 'sendAfterVoice', 'voiceManualEnd', 'voiceWakeWord',
     'voiceBargeIn', 'routing', 'autoModel', 'hybridFirst', 'hybridTarget', 'voicePauseMs', 'voiceSmartTurn', 'voiceBackchannel', 'voiceModel', 'voiceModelId', 'pocketOffered', 'pocketVoice', 'voiceEnglish', 'voiceNearField',
     'voiceSmartVad', 'activeProfileId', 'allowedApps', 'modelSpeeds', 'heartbeat', 'fastModelId', 'strongModelId',
@@ -791,6 +792,9 @@ class AppSettings {
   /// Denkschritte (Überlegungen und Werkzeug-Aufrufe) unter jeder Antwort zeigen; aus = nur auf Wunsch über „Mehr“.
   bool showSteps;
 
+  /// Stand des Designs auf diesem Gerät (2 = „Begleiter“ wurde einmal eingeschaltet).
+  int designVersion;
+
   /// /recherche: nur diese Seiten durchsuchen (leer = ganzes Web).
   final List<String> researchSites;
 
@@ -874,6 +878,7 @@ class AppSettings {
         'browserRejectCookies': browserRejectCookies,
         'browserShowActions': browserShowActions,
         'showSteps': showSteps,
+        'designVersion': designVersion,
         'researchSites': researchSites,
         if (callTemplates.isNotEmpty) 'callTemplates': callTemplates,
         'toolsVersion': toolsVersion,
@@ -961,6 +966,7 @@ class AppSettings {
         browserRejectCookies: j['browserRejectCookies'] as bool? ?? true,
         browserShowActions: j['browserShowActions'] as bool? ?? true,
         showSteps: j['showSteps'] as bool? ?? false,
+        designVersion: (j['designVersion'] as num?)?.toInt() ?? 1,
         researchSites: (j['researchSites'] as List?)?.cast<String>(),
         callTemplates: [
           for (final t in (j['callTemplates'] as List?) ?? const []) if (t is Map) Map<String, dynamic>.from(t),

@@ -14,6 +14,11 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.121.0', [
+    'Neues Design „Begleiter“ (Schritt 1): mittleres Schiefergrau mit weißer Schrift und zurückgenommenem Grün – in der ganzen App. Es wird mit diesem Update einmal eingeschaltet; zurück geht es jederzeit unter Einstellungen → Darstellung → Design („Klassisch“ oder „Junels · warm“)',
+    'Start mit „Heute“: Junels meldet sich zuerst – was fertig ist, woran es arbeitet und wo es dich braucht. Darunter Karten zum Antippen (Freigabe, Rückfrage, Fehler, laufender Auftrag, neue Antwort, wartende Mitteilungen)',
+    'Nichts fällt weg: Schnellstart, Ideen, Skills, Tipp, Menü, Eingabefeld und alle Bereiche bleiben, wo sie sind. Die neue Menüführung (Heute · Verlauf · Werkzeuge) und die Eingabeleiste folgen in den nächsten Schritten',
+  ]),
   ('1.120.0', [
     'Anruf-Assistent: Junels merkt selbst, wann abgehoben wird. Nach dem Wählen „Automatisch“ antippen (oder im Wähl-Fenster „Gewählt – Junels wartet aufs Abheben“): Junels hört mit und beginnt von selbst, sobald sich jemand meldet',
     'Freizeichen, Stille und Ansagen (Mailbox, Warteschleife, „nicht erreichbar“) lösen nichts aus. Womit sich das Gegenüber meldet, steht in der Mitschrift und Junels geht darauf ein',
