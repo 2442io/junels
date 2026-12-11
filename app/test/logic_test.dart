@@ -299,12 +299,18 @@ void main() {
   });
 
   group('Design „Begleiter“: Heute', () {
-    test('Der Begrüßungssatz nennt nur, was es gibt, in fester Reihenfolge', () {
+    test('Der Begrüßungssatz nennt nur, was es gibt – zuerst, was auf dich wartet', () {
       expect(TodayPanel.sentence(fresh: 0, running: 0, need: 0), isEmpty);
       final all = TodayPanel.sentence(fresh: 2, running: 1, need: 1);
-      expect([for (final p in all) p.$2], [ChatHint.answer, ChatHint.running, ChatHint.action]);
-      expect(all.first.$1, contains('2'));
+      expect([for (final p in all) p.$2], [ChatHint.action, ChatHint.running, ChatHint.answer]);
+      expect(all.last.$1, contains('2'));
       expect(TodayPanel.sentence(fresh: 0, running: 0, need: 3).single.$1, contains('3'));
+    });
+    test('Zeitangabe einer Sache: heute die Uhrzeit, dann „gestern“, dann das Datum', () {
+      final now = DateTime(2026, 12, 11, 15, 0);
+      expect(TodayPanel.when(DateTime(2026, 12, 11, 9, 5), now: now), '09:05');
+      expect(TodayPanel.when(DateTime(2026, 12, 10, 23, 50), now: now), 'gestern');
+      expect(TodayPanel.when(DateTime(2026, 12, 3, 8, 0), now: now), '03.12.');
     });
     test('Auszug der letzten Antwort: eine Zeile, ohne Formatierung, gekürzt', () {
       final c = Conversation(id: 't', entries: [ChatEntry(role: 'assistant', text: '**Fertig.**\n\n- Punkt eins\n- Punkt zwei ${'x' * 200}')]);

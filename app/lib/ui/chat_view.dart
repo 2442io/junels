@@ -31,7 +31,7 @@ import 'quick_nav.dart';
 import 'job_panel.dart';
 import 'transcribe_page.dart' show openTranscriber;
 import 'theme.dart';
-import 'today_view.dart';
+import 'quick_menu.dart';
 import 'weather_card.dart';
 import 'prompt_editor.dart';
 import 'system_check.dart';
@@ -1658,15 +1658,12 @@ class _InputBarState extends State<_InputBar> {
               border: Border.all(color: scheme.onSurface.withValues(alpha: 0.18)),
             ),
             child: Row(children: [
-              Tooltip(
-                message: tr('Gesprächsmodus'),
-                child: InkWell(
-                  customBorder: const CircleBorder(),
-                  onTap: talk
-                      ? () => openConversation(context, inChat: app.current != null && app.current!.id != AppController.feedId && app.current!.entries.isNotEmpty)
-                      : _expand,
-                  child: const Padding(padding: EdgeInsets.all(2), child: CompanionOrb(size: 44, rings: false)),
-                ),
+              // links: Schnellmenü (alles außer Schreiben und Sprechen)
+              IconButton(
+                tooltip: tr('Schnellmenü'),
+                style: IconButton.styleFrom(backgroundColor: scheme.onSurface.withValues(alpha: 0.09), fixedSize: const Size(48, 48)),
+                icon: Badge(isLabelVisible: app.todoCount > 0, backgroundColor: c.amber, smallSize: 9, child: const Icon(Icons.apps_rounded)),
+                onPressed: () => showQuickMenu(context),
               ),
               Expanded(
                 child: InkWell(
@@ -1675,17 +1672,20 @@ class _InputBarState extends State<_InputBar> {
                   child: Container(
                     height: 48,
                     alignment: Alignment.centerLeft,
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    child: Text(app.canChat ? tr('Sprich mit mir oder tippe …') : tr('Wähle ein Modell, um zu starten.'),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    child: Text(app.canChat ? tr('Schreib oder sprich …') : tr('Wähle ein Modell, um zu starten.'),
                         maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15.5, color: c.muted)),
                   ),
                 ),
               ),
+              // rechts: gleich sprechen
               IconButton(
-                tooltip: tr('Anhängen, Vorlage oder Skill'),
-                style: IconButton.styleFrom(backgroundColor: scheme.onSurface.withValues(alpha: 0.09), fixedSize: const Size(48, 48)),
-                icon: const Icon(Icons.add),
-                onPressed: _expand,
+                tooltip: tr('Gesprächsmodus'),
+                style: IconButton.styleFrom(backgroundColor: c.mint, foregroundColor: scheme.onPrimary, fixedSize: const Size(48, 48)),
+                icon: const Icon(Icons.graphic_eq),
+                onPressed: talk
+                    ? () => openConversation(context, inChat: app.current != null && app.current!.id != AppController.feedId && app.current!.entries.isNotEmpty)
+                    : _expand,
               ),
             ]),
           ),
@@ -1991,8 +1991,11 @@ class _InputBarState extends State<_InputBar> {
                           ]),
                         ),
                       ),
-                      const SizedBox(width: 6),
-                      PillIconButton(icon: Icons.apps_rounded, tooltip: tr('Schnellmenü'), onPressed: () => showQuickNav(context)),
+                      // Mac im Design „Begleiter“: das Schnellmenü steht als Leiste am Rand
+                      if (!(app.settings.uiStyle == 'begleiter' && MediaQuery.sizeOf(context).width >= 1100)) ...[
+                        const SizedBox(width: 6),
+                        PillIconButton(icon: Icons.apps_rounded, tooltip: tr('Schnellmenü'), onPressed: () => showQuickNav(context)),
+                      ],
                     ]),
                   ),
                   LayoutBuilder(builder: (context, box) {

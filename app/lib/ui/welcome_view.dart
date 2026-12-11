@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n.dart';
 import '../state/app_controller.dart';
+import '../state/app_scope.dart';
 import '../state/skills.dart';
 import 'call_page.dart';
 import 'conversation_page.dart';
@@ -18,8 +19,11 @@ import 'theme.dart';
 import 'today_view.dart';
 
 class WelcomeView extends StatefulWidget {
-  const WelcomeView({super.key, required this.app});
+  const WelcomeView({super.key, required this.app, this.ideas = false});
   final AppController app;
+
+  /// Als eigene Seite „Ideen zum Ausprobieren“ (Design „Begleiter“): immer Ideen, Skills und Tipps zeigen.
+  final bool ideas;
 
   @override
   State<WelcomeView> createState() => _WelcomeViewState();
@@ -113,6 +117,7 @@ class _WelcomeViewState extends State<WelcomeView> {
 
   void _insert(String text) {
     app.pendingInput.value = text;
+    if (widget.ideas) Navigator.of(context).maybePop();
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(tr('Im Eingabefeld – anpassen und senden')), duration: const Duration(seconds: 2)));
@@ -125,6 +130,41 @@ class _WelcomeViewState extends State<WelcomeView> {
     final noModel = app.models.isEmpty && !app.canChat;
     final hour = DateTime.now().hour;
     final greet = hour < 11 ? tr('Guten Morgen') : (hour < 18 ? tr('Hallo') : tr('Guten Abend'));
+    // Design „Begleiter“: das Startbild zeigt deine Sachen statt Kacheln; Ideen liegen im Schnellmenü.
+    // (Am Mac steht die Liste links – die Mitte bleibt dann ruhig.)
+    if (app.settings.uiStyle == 'begleiter' && !widget.ideas) {
+      final desk = MediaQuery.sizeOf(context).width >= 1100;
+      if (desk) {
+        return Center(
+          child: Padding(
+            padding: const EdgeInsets.all(32),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Text(noModel ? tr('Willkommen bei Junels') : tr('Womit fangen wir an?'), textAlign: TextAlign.center, style: t.headlineSmall?.copyWith(fontWeight: FontWeight.w500)),
+                const SizedBox(height: 10),
+                Text(noModel ? tr('Lade zuerst ein Modell – danach kann es losgehen.') : tr('Schreib unten los oder wähl links eine Sache, an der wir weitermachen.'),
+                    textAlign: TextAlign.center, style: t.bodyMedium?.copyWith(color: c.muted)),
+                if (noModel) ...[
+                  const SizedBox(height: 16),
+                  FilledButton.icon(onPressed: () => openSystemCheck(context), icon: const Icon(Icons.speed_outlined, size: 18), label: Text(tr('Systemcheck & Modell laden'))),
+                ],
+              ]),
+            ),
+          ),
+        );
+      }
+      return Align(
+        alignment: Alignment.topCenter,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: TodayPanel(app: app, greet: greet, onAll: ShellControls.openLeft),
+          ),
+        ),
+      );
+    }
     return LayoutBuilder(builder: (context, box) {
       final wide = box.maxWidth >= 640;
       // Breit (Mac, Tablet quer): Ideen und Skills nebeneinander – alles auf einen Blick, ohne Scrollen
@@ -136,12 +176,7 @@ class _WelcomeViewState extends State<WelcomeView> {
           child: ConstrainedBox(
             constraints: BoxConstraints(maxWidth: split ? 1120 : 860),
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              // Design „Begleiter“: Junels meldet sich zuerst (Heute); sonst die klassische Begrüßung
-              // (am Mac steht „Heute“ in der Seitenleiste – hier dann die Begrüßung)
-              if (app.settings.uiStyle == 'begleiter' && !noModel && MediaQuery.sizeOf(context).width < 1100)
-                TodayPanel(app: app, greet: greet, pills: _pills(context))
-              else
-                split ? _heroRow(context, greet, noModel) : _hero(context, greet, noModel, wide),
+              split ? _heroRow(context, greet, noModel) : _hero(context, greet, noModel, wide),
               SizedBox(height: split ? 16 : 22),
               if (!ready)
                 Center(
@@ -566,4 +601,15 @@ class _HoverCardState extends State<_HoverCard> {
       ),
     );
   }
+}
+
+/// Ideen, Skills und Tipps als eigene Seite – im Design „Begleiter“ über das Schnellmenü erreichbar.
+void openIdeas(BuildContext context) {
+  final app = AppScope.read(context);
+  Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(
+    builder: (ctx) => Scaffold(
+      appBar: AppBar(title: Text(tr('Ideen zum Ausprobieren'))),
+      body: SafeArea(child: WelcomeView(app: app, ideas: true)),
+    ),
+  ));
 }

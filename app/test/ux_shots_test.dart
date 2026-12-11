@@ -35,7 +35,6 @@ import 'package:offline_agent/ui/help_page.dart';
 import 'package:offline_agent/ui/home_shell.dart';
 import 'package:offline_agent/ui/knowledge_page.dart';
 import 'package:offline_agent/ui/settings_page.dart';
-import 'package:offline_agent/ui/tools_page.dart';
 import 'package:offline_agent/ui/system_check.dart';
 import 'package:offline_agent/ui/tasks_page.dart';
 import 'package:offline_agent/ui/theme.dart';
@@ -340,7 +339,7 @@ Future<void> _demo() async {
   await app.memory.add('Montags um 9 Uhr Team-Meeting.', category: 'routine', confirmed: false);
 }
 
-Future<void> _shot(WidgetTester tester, String name, Size size, Widget home, {bool warm = false, bool slate = false, double dpr = 1.0}) async {
+Future<void> _shot(WidgetTester tester, String name, Size size, Widget home, {bool warm = false, bool slate = false, double dpr = 1.0, Future<void> Function()? after}) async {
   tester.view.physicalSize = size * dpr;
   tester.view.devicePixelRatio = dpr;
   await tester.pumpWidget(AppScope(
@@ -365,6 +364,12 @@ Future<void> _shot(WidgetTester tester, String name, Size size, Widget home, {bo
   }
   for (var i = 0; i < 3; i++) {
     await tester.pump(const Duration(milliseconds: 120));
+  }
+  if (after != null) {
+    await after();
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 120));
+    }
   }
   await expectLater(find.byType(MaterialApp), matchesGoldenFile('ux/$name.png'));
 }
@@ -476,22 +481,31 @@ void main() {
           return const HomeShell();
         });
     final shots = <String, (Size, Widget)>{
-      'b1_heute': (const Size(412, 1500), home()),
-      'b2_verlauf': (const Size(412, 1300), const Scaffold(body: SafeArea(child: Sidebar()))),
-      'b3_werkzeuge': (const Size(412, 1400), Scaffold(body: SafeArea(child: ToolsPage(app: app)))),
-      'b4_chat': (const Size(412, 900), home(chat: 'c5')),
+      'b1_start': (const Size(412, 900), home()),
+      'b2_alle': (const Size(412, 1300), const Scaffold(body: SafeArea(child: Sidebar()))),
+      'b3_menue': (const Size(412, 900), home()),
+      'b3b_menue_offen': (const Size(412, 900), home()),
+      'b4_sache': (const Size(412, 900), home(chat: 'c5')),
+      'b4b_tippen': (const Size(412, 900), home()),
       'b5_einstellungen': (const Size(412, 1100), const SettingsPage()),
-      'b6_modelle': (const Size(412, 2200), const SettingsPage(initial: 'providers')),
-      'b7_konto': (const Size(412, 1100), const SettingsPage(initial: 'mydata')),
-      'b8_verbindungen': (const Size(412, 1300), const SettingsPage(initial: 'vault')),
       'b9_mac': (const Size(1440, 900), home()),
-      'b10_mac_chat': (const Size(1440, 900), home(chat: 'c5')),
-      'b11_mac_einstellungen': (const Size(1280, 900), const SettingsPage()),
+      'b10_mac_sache': (const Size(1440, 900), home(chat: 'c5')),
+    };
+    final steps = <String, Future<void> Function()>{
+      'b3_menue': () => tester.tap(find.byTooltip('Schnellmenü').first),
+      'b3b_menue_offen': () async {
+        await tester.tap(find.byTooltip('Schnellmenü').first);
+        for (var i = 0; i < 5; i++) {
+          await tester.pump(const Duration(milliseconds: 120));
+        }
+        await tester.tap(find.text('Einstellungen').last);
+      },
+      'b4b_tippen': () => tester.tap(find.text('Schreib oder sprich …')),
     };
     final failed = <String>[];
     for (final e in shots.entries) {
       try {
-        await _shot(tester, e.key, e.value.$1, e.value.$2, slate: true);
+        await _shot(tester, e.key, e.value.$1, e.value.$2, slate: true, after: steps[e.key]);
         // ignore: avoid_print
         print('Bild: ${e.key}');
       } catch (err) {

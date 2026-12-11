@@ -23,7 +23,7 @@ import '../state/notifications.dart';
 import 'notify_style.dart';
 import 'profile_picker.dart';
 import 'theme.dart';
-import 'tools_page.dart';
+import 'start_bar.dart';
 import 'web_settings.dart' show chooseDataProfile;
 import 'transcribe_page.dart';
 import 'call_page.dart';
@@ -167,9 +167,8 @@ class _HomeShellState extends State<HomeShell> {
   bool _focus = false; // Fokus-Modus: nur der Chat
 
   // Design „Begleiter“ am Handy: 0 Heute (bzw. der offene Chat), 1 Verlauf, 2 Werkzeuge
-  int _place = 0;
+  bool _all = false; // Design „Begleiter“ am Handy: die ganze Liste (Suche, Ordner) ist offen
   int _navTick = -1;
-  int _deskPlace = 0; // Mac/Desktop: was die Seitenleiste zeigt
   bool _firstRunHandled = false;
 
   // Private Chats sperren, sobald die App in den Hintergrund geht (Handy) bzw. ausgeblendet wird (Mac)
@@ -331,11 +330,11 @@ class _HomeShellState extends State<HomeShell> {
       final divider = VerticalDivider(width: 1, color: colors.border);
       final section = desktop ? _section : AppSection.chat;
       final onChat = section == AppSection.chat;
-      // Design „Begleiter“ am Handy: Kopfleiste mit drei Orten statt Menü-Knopf. Ein offener Chat hat einen Zurück-Pfeil.
+      // Design „Begleiter“ am Handy: ein Startbild mit deinen Sachen statt Menü-Knopf. Eine offene Sache hat einen Zurück-Pfeil.
       final companion = compact && !_focus && app.settings.uiStyle == 'begleiter';
       if (_navTick != app.navTick) {
         _navTick = app.navTick;
-        _place = 0; // ein Chat wurde gewählt oder neu angelegt
+        _all = false; // eine Sache wurde gewählt oder neu angelegt
       }
       final cur = app.current;
       final inChat = cur != null && (cur.entries.isNotEmpty || cur.private);
@@ -414,7 +413,7 @@ class _HomeShellState extends State<HomeShell> {
         leading: desktop || _focus
             ? null
             : companion
-                ? IconButton(tooltip: tr('Zurück zu Heute'), icon: const Icon(Icons.arrow_back), onPressed: app.goHome)
+                ? IconButton(tooltip: tr('Zurück zur Startseite'), icon: const Icon(Icons.arrow_back), onPressed: app.goHome)
                 : IconButton(
                 tooltip: tr('Menü'),
                 icon: ValueListenableBuilder(
@@ -445,11 +444,11 @@ class _HomeShellState extends State<HomeShell> {
           ? null
           : companion
               ? () {
-                  // „Menü“ heißt im neuen Design: Verlauf
+                  // „Menü“ heißt im neuen Design: alle Sachen (Suche, Ordner)
                   if (inChat) app.goHome();
                   setState(() {
                     _navTick = app.navTick;
-                    _place = 1;
+                    _all = true;
                   });
                 }
               : () => _scaffold.currentState?.openDrawer();
@@ -495,11 +494,11 @@ class _HomeShellState extends State<HomeShell> {
             children: [
               if (desktop && !_focus) ...[
                 SizedBox(
-                  width: 284,
+                  width: app.settings.uiStyle == 'begleiter' ? 348 : 284,
                   child: SafeArea(
                     right: false,
                     child: app.settings.uiStyle == 'begleiter'
-                        ? DesktopPlaces(app: app, place: _deskPlace, onPlace: (i) => setState(() => _deskPlace = i))
+                        ? DesktopSachen(app: app, onHome: () => _go(AppSection.chat))
                         : const Sidebar(),
                   ),
                 ),
@@ -508,30 +507,21 @@ class _HomeShellState extends State<HomeShell> {
               Expanded(
                 child: onChat
                     ? PopScope(
-                        // Zurück-Taste (Android): aus dem Chat nach „Heute“, aus Verlauf/Werkzeuge nach „Heute“, erst dann App verlassen
-                        canPop: !(companion && (inChat || _place != 0)),
+                        // Zurück-Taste (Android): aus der Sache bzw. der ganzen Liste zurück zum Startbild, erst dann App verlassen
+                        canPop: !(companion && (inChat || _all)),
                         onPopInvokedWithResult: (didPop, _) {
                           if (didPop) return;
                           if (inChat) {
                             app.goHome();
                           } else {
-                            setState(() => _place = 0);
+                            setState(() => _all = false);
                           }
                         },
                         child: Scaffold(
-                        appBar: placesHome ? PlacesBar(app: app, place: _place, onPlace: (i) => setState(() => _place = i)) : appBar,
+                        appBar: placesHome ? StartBar(app: app, all: _all, onAll: (v) => setState(() => _all = v)) : appBar,
                         body: SafeArea(
                           top: false,
-                          child: placesHome && _place == 1
-                              ? const Sidebar()
-                              : placesHome && _place == 2
-                                  ? ToolsPage(
-                                      app: app,
-                                      onArtifacts: () {
-                                        app.clearInspectorAttention();
-                                        _scaffold.currentState?.openEndDrawer();
-                                      })
-                                  : chatArea,
+                          child: placesHome && _all ? const Sidebar() : chatArea,
                         )))
                     : KeyedSubtree(key: ValueKey(section), child: pageFor(section)),
               ),

@@ -14,6 +14,13 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.126.0', [
+    'Neuer Aufbau im Design „Begleiter“ – Sachen statt Chats: Statt der drei Reiter Heute / Verlauf / Werkzeuge gibt es ein Startbild. Oben ein Satz zum Stand, darunter „Wartet auf dich“ (Freigaben, Rückfragen, Fehler, Mitteilungen) und „Zuletzt“ mit Stand je Sache (läuft, neue Antwort, Uhrzeit). Die Lupe öffnet alle Sachen mit Suche und Ordnern',
+    'Der grüne Kreis ist weg – oben und in der Eingabe. In der Eingabeleiste sitzt links das Schnellmenü, in der Mitte tippst du, rechts startest du das Gespräch',
+    'Schnellmenü mit sechs Zeilen statt zwölf Kacheln: Skills & Vorlagen (Skills, Abläufe, Vorlagen, Ideen), Automatik (Geplante Aufgaben, Beobachtungen), Gespräch & Anruf (Gespräch, Anrufen lassen, Mitschrift), Wissen, Mitteilungen (Benachrichtigungen, Ergebnisse) und Einstellungen (Einstellungen, Modelle, Profil, Aktivität, Auswertung, Artefakte, Update, Hilfe). Es fehlt nichts – Zeilen mit mehreren Zielen klappen auf',
+    'Mac: Das Schnellmenü steht als schmale Symbolleiste ganz links, daneben deine Sachen, in der Mitte die offene Sache. Das Schnellmenü-Symbol in der Eingabe entfällt dort',
+    'Die Ideen-Kacheln des Startbilds liegen jetzt unter Schnellmenü → Skills & Vorlagen → „Ideen zum Ausprobieren“. Im Design „Klassisch“ bleibt alles wie bisher',
+  ]),
   ('1.125.2', [
     'Anruf-Assistent („Automatisch“): Läuft ein Band, reagiert Junels jetzt nach wenigen Sekunden statt gar nicht. Die Warte-Ansicht zeigt, was Junels hört, und sagt deutlich „Es läuft ein Band – Junels wartet auf einen Menschen“. Vorher wurde bei ununterbrochenem Reden bis zu 25 Sekunden gesammelt, bevor überhaupt etwas geschah',
     'Mehr Ansagen werden als Band erkannt (Begrüßungsbänder, „Ihr Anruf ist uns wichtig“, Tastenmenüs, Öffnungszeiten, „hinterlassen Sie eine Nachricht“) sowie Warteschleifen-Musik ohne Worte. Soll Junels trotzdem sprechen, etwa auf die Mailbox: „Jetzt sprechen“',

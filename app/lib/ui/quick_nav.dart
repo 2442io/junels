@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../state/app_scope.dart';
 import 'nav.dart';
+import 'quick_menu.dart';
 import 'self_test_page.dart';
 import 'monitor_page.dart';
 import 'conversation_page.dart';
@@ -51,6 +52,8 @@ void goHome(BuildContext context) => Navigator.of(context).popUntil((r) => r.isF
 
 Future<void> showQuickNav(BuildContext context) async {
   final app = AppScope.read(context);
+  // Design „Begleiter“: überall dasselbe Schnellmenü mit sechs Zeilen
+  if (app.settings.uiStyle == 'begleiter') return showQuickMenu(context);
   final rootContext = Navigator.of(context, rootNavigator: true).context;
   // Desktop: Bereiche sind eingebettet (Seitenleiste) – dorthin wechseln statt eine Seite zu öffnen
   final shell = context.getInheritedWidgetOfExactType<ShellNav>();
