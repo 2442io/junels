@@ -14,6 +14,10 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.124.0', [
+    'Design „Begleiter“ (Schritt 4, Mac): Die Seitenleiste hat oben die drei Orte. „Heute“ zeigt, was fertig ist, läuft oder dich braucht – unten „Neuer Chat“, das aktive Modell und die Einstellungen. „Verlauf“ ist die Chatliste wie bisher, „Werkzeuge“ bündelt alle Bereiche',
+    'Im Hauptbereich steht am Mac weiter die Begrüßung mit Schnellstart, Ideen und Skills – „Heute“ liegt dort in der Seitenleiste',
+  ]),
   ('1.123.0', [
     'Design „Begleiter“ (Schritt 3, Handy): Die Eingabe ist eine schmale Leiste, solange du nichts tippst – Kreis antippen startet das Gespräch, der Text öffnet das Eingabefeld, das Plus ebenfalls (für Anhänge, Vorlagen und Skills)',
     'Aufgeklappt ist alles wie bisher da: Anhänge, Vorlagen, Diktat, Gespräch, „/“ für Skills und die Zeile mit Gerät, Fragen, Format und Profil. Ohne Text klappt die Leiste von selbst wieder ein; während einer Antwort bleibt sie offen (Stopp-Knopf)',

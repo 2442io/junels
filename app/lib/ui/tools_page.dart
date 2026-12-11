@@ -9,17 +9,22 @@ import 'call_page.dart';
 import 'conversation_page.dart';
 import 'nav.dart';
 import 'profile_picker.dart';
+import 'sidebar.dart';
 import 'system_check.dart';
 import 'theme.dart';
+import 'today_view.dart';
 import 'transcribe_page.dart';
 import 'update_page.dart';
 
 /// Kopfleiste statt Menü-Knopf: drei Orte links, das aktive Modell rechts.
 class PlacesBar extends StatelessWidget implements PreferredSizeWidget {
-  const PlacesBar({super.key, required this.app, required this.place, required this.onPlace});
+  const PlacesBar({super.key, required this.app, required this.place, required this.onPlace, this.showModel = true});
   final AppController app;
   final int place;
   final ValueChanged<int> onPlace;
+
+  /// Aus: nur die drei Orte (Seitenleiste am Mac – das Modell steht dort unten).
+  final bool showModel;
 
   static const places = ['Heute', 'Verlauf', 'Werkzeuge'];
 
@@ -85,8 +90,9 @@ class PlacesBar extends StatelessWidget implements PreferredSizeWidget {
               ),
             ),
           ),
-          const SizedBox(width: 8),
+          if (showModel) const SizedBox(width: 8),
           // Aktives Modell – antippen: Modelle, Systemcheck
+          if (showModel)
           Tooltip(
             message: tr('Modell & Systemcheck'),
             child: InkWell(
@@ -140,7 +146,10 @@ class ToolsPage extends StatelessWidget {
           dot: app.memory.pending.isNotEmpty),
       _Tool(Icons.phone_forwarded_outlined, tr('Anrufen lassen'), tr('Junels telefoniert für dich'), () => openCallAssistant(context)),
       _Tool(Icons.mic_none, tr('Mitschrift'), tr('Besprechungen mitschreiben'), () => openTranscriber(context)),
-      _Tool(Icons.inbox_outlined, tr('Ergebnisse'), tr('Was von selbst erledigt wurde'), () => app.openFeed(),
+      _Tool(Icons.inbox_outlined, tr('Ergebnisse'), tr('Was von selbst erledigt wurde'), () {
+        app.openFeed();
+        context.getInheritedWidgetOfExactType<ShellNav>()?.go(AppSection.chat);
+      },
           badge: app.feedUnread > 0 ? '${app.feedUnread}' : null),
       _Tool(Icons.dashboard_outlined, tr('Artefakte & Metriken'), tr('Dateien und Zahlen des Chats'), onArtifacts),
       _Tool(AppSection.inbox.icon, AppSection.inbox.title, tr('Was auf dich wartet'), () => openSection(context, AppSection.inbox),
@@ -156,7 +165,7 @@ class ToolsPage extends StatelessWidget {
       _Tool(AppSection.help.icon, AppSection.help.title, tr('Anleitungen und Ideen zum Ausprobieren'), () => openSection(context, AppSection.help)),
     ];
     return LayoutBuilder(builder: (context, box) {
-      final cols = box.maxWidth >= 560 ? 3 : 2;
+      final cols = box.maxWidth >= 560 ? 3 : (box.maxWidth < 330 ? 1 : 2);
       final w = (box.maxWidth - 32 - (cols - 1) * 8) / cols;
       return ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
         head(tr('Was Junels kann')),
@@ -242,5 +251,74 @@ class _ToolRow extends StatelessWidget {
         Icon(Icons.chevron_right, size: 18, color: c.muted),
       ]),
     );
+  }
+}
+
+/// Mac/Desktop im Design „Begleiter“: Die Seitenleiste zeigt einen der drei Orte.
+/// Heute = was ansteht, Verlauf = die Chatliste wie bisher, Werkzeuge = alle Bereiche und Einstellungen.
+class DesktopPlaces extends StatelessWidget {
+  const DesktopPlaces({super.key, required this.app, required this.place, required this.onPlace});
+  final AppController app;
+  final int place;
+  final ValueChanged<int> onPlace;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final hour = DateTime.now().hour;
+    final greet = hour < 11 ? tr('Guten Morgen') : (hour < 18 ? tr('Hallo') : tr('Guten Abend'));
+    final (dot, state) = switch (app.status) {
+      EngineStatus.ready => (c.mint, tr('bereit')),
+      EngineStatus.loading => (c.amber, tr('lädt …')),
+      EngineStatus.error => (c.red, tr('Fehler')),
+      EngineStatus.none => (c.faint, tr('nicht geladen')),
+    };
+    return Column(children: [
+      PlacesBar(app: app, place: place, onPlace: onPlace, showModel: false),
+      Expanded(
+        child: switch (place) {
+          1 => const Sidebar(),
+          2 => ToolsPage(app: app, onArtifacts: ShellControls.openRight),
+          _ => Column(children: [
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(14, 6, 14, 12),
+                  child: TodayPanel(app: app, greet: greet, compact: true),
+                ),
+              ),
+              // Unten: Neuer Chat, aktives Modell, Einstellungen
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                child: Column(children: [
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                        onPressed: () {
+                          app.newConversation();
+                          context.getInheritedWidgetOfExactType<ShellNav>()?.go(AppSection.chat);
+                        },
+                        icon: const Icon(Icons.add, size: 18), label: Text(tr('Neuer Chat'))),
+                  ),
+                  const SizedBox(height: 8),
+                  ListTile(
+                    dense: true,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: c.border)),
+                    leading: Container(width: 8, height: 8, decoration: BoxDecoration(color: dot, shape: BoxShape.circle)),
+                    minLeadingWidth: 12,
+                    title: Text(app.loadedModel?.displayName ?? tr('Kein Modell geladen'), maxLines: 1, overflow: TextOverflow.ellipsis),
+                    subtitle: MonoText('${tr('lokal')} · $state', size: 10.5),
+                    trailing: IconButton(
+                      tooltip: AppSection.settings.title,
+                      icon: Icon(AppSection.settings.icon, size: 18),
+                      onPressed: () => openSection(context, AppSection.settings),
+                    ),
+                    onTap: () => openSystemCheck(context),
+                  ),
+                ]),
+              ),
+            ]),
+        },
+      ),
+    ]);
   }
 }

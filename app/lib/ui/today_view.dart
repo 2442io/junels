@@ -10,7 +10,10 @@ import 'nav.dart';
 import 'theme.dart';
 
 class TodayPanel extends StatelessWidget {
-  const TodayPanel({super.key, required this.app, required this.greet, this.pills = const []});
+  const TodayPanel({super.key, required this.app, required this.greet, this.pills = const [], this.compact = false});
+
+  /// Schmale Spalte (Seitenleiste am Mac): kleinere Schrift, Karten ohne Knopf.
+  final bool compact;
   final AppController app;
   final String greet;
   final List<Widget> pills;
@@ -54,11 +57,12 @@ class TodayPanel extends StatelessWidget {
     final parts = sentence(fresh: fresh.length, running: running.length, need: need.length + waiting);
     final name = app.settings.callName.trim().split(RegExp(r'\s+')).first;
     Color tone(ChatHint h) => switch (h) { ChatHint.answer => c.mint, ChatHint.running => c.blue, _ => c.amber };
-    final big = t.headlineSmall?.copyWith(fontSize: 24, height: 1.24, fontWeight: FontWeight.w500, letterSpacing: -0.3);
+    final big = t.headlineSmall?.copyWith(fontSize: compact ? 19 : 24, height: compact ? 1.3 : 1.24, fontWeight: FontWeight.w500, letterSpacing: -0.3);
     final cards = <Widget>[
       for (final x in need.take(3)) _card(context, x, app.hintFor(x)),
       if (waiting > 0)
         _TodayCard(
+          compact: compact,
           tone: c.amber,
           icon: Icons.notifications_active_outlined,
           kicker: tr('Wartet auf dich'),
@@ -71,7 +75,7 @@ class TodayPanel extends StatelessWidget {
       for (final x in fresh.take(3)) _card(context, x, ChatHint.answer),
     ];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const Padding(padding: EdgeInsets.only(left: 10, top: 6), child: Align(alignment: Alignment.centerLeft, child: CompanionOrb(size: 46))),
+      Padding(padding: const EdgeInsets.only(left: 10, top: 6), child: Align(alignment: Alignment.centerLeft, child: CompanionOrb(size: compact ? 38 : 46))),
       const SizedBox(height: 18),
       Text.rich(
         TextSpan(children: [
@@ -113,19 +117,25 @@ class TodayPanel extends StatelessWidget {
             ? [if (who.isNotEmpty) '${tr('An')} $who', if ((pending['subject'] ?? '').isNotEmpty) pending['subject']!].join(' · ')
             : (h == ChatHint.running || h == ChatHint.queued ? '' : snippet(x));
     return _TodayCard(
+      compact: compact,
       tone: tone,
       icon: icon,
       kicker: kicker,
       title: locked ? tr('Privater Chat') : tr(x.title),
       sub: sub,
       action: action,
-      onTap: () => app.selectConversation(x),
+      onTap: () {
+        app.selectConversation(x);
+        // Mac: falls gerade ein anderer Bereich offen ist, zurück zum Chat
+        context.getInheritedWidgetOfExactType<ShellNav>()?.go(AppSection.chat);
+      },
     );
   }
 }
 
 class _TodayCard extends StatelessWidget {
-  const _TodayCard({required this.tone, required this.icon, required this.kicker, required this.title, required this.sub, required this.action, required this.onTap});
+  const _TodayCard({this.compact = false, required this.tone, required this.icon, required this.kicker, required this.title, required this.sub, required this.action, required this.onTap});
+  final bool compact;
   final Color tone;
   final IconData icon;
   final String kicker, title, sub, action;
@@ -157,15 +167,14 @@ class _TodayCard extends StatelessWidget {
                   ),
                 ]),
                 const SizedBox(height: 6),
-                Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: scheme.onSurface)),
+                Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: compact ? 15 : 17, fontWeight: FontWeight.w600, color: scheme.onSurface)),
                 if (sub.isNotEmpty) ...[
                   const SizedBox(height: 4),
                   Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, height: 1.4, color: c.muted)),
                 ],
               ]),
             ),
-            const SizedBox(width: 10),
-            FilledButton.tonal(onPressed: onTap, child: Text(action)),
+            if (!compact) ...[const SizedBox(width: 10), FilledButton.tonal(onPressed: onTap, child: Text(action))],
           ]),
         ),
       ),

@@ -169,6 +169,7 @@ class _HomeShellState extends State<HomeShell> {
   // Design „Begleiter“ am Handy: 0 Heute (bzw. der offene Chat), 1 Verlauf, 2 Werkzeuge
   int _place = 0;
   int _navTick = -1;
+  int _deskPlace = 0; // Mac/Desktop: was die Seitenleiste zeigt
   bool _firstRunHandled = false;
 
   // Private Chats sperren, sobald die App in den Hintergrund geht (Handy) bzw. ausgeblendet wird (Mac)
@@ -493,7 +494,15 @@ class _HomeShellState extends State<HomeShell> {
           body: Row(
             children: [
               if (desktop && !_focus) ...[
-                const SizedBox(width: 284, child: SafeArea(right: false, child: Sidebar())),
+                SizedBox(
+                  width: 284,
+                  child: SafeArea(
+                    right: false,
+                    child: app.settings.uiStyle == 'begleiter'
+                        ? DesktopPlaces(app: app, place: _deskPlace, onPlace: (i) => setState(() => _deskPlace = i))
+                        : const Sidebar(),
+                  ),
+                ),
                 divider,
               ],
               Expanded(
