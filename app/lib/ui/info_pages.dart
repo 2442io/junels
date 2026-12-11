@@ -14,6 +14,10 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.125.2', [
+    'Anruf-Assistent („Automatisch“): Läuft ein Band, reagiert Junels jetzt nach wenigen Sekunden statt gar nicht. Die Warte-Ansicht zeigt, was Junels hört, und sagt deutlich „Es läuft ein Band – Junels wartet auf einen Menschen“. Vorher wurde bei ununterbrochenem Reden bis zu 25 Sekunden gesammelt, bevor überhaupt etwas geschah',
+    'Mehr Ansagen werden als Band erkannt (Begrüßungsbänder, „Ihr Anruf ist uns wichtig“, Tastenmenüs, Öffnungszeiten, „hinterlassen Sie eine Nachricht“) sowie Warteschleifen-Musik ohne Worte. Soll Junels trotzdem sprechen, etwa auf die Mailbox: „Jetzt sprechen“',
+  ]),
   ('1.125.1', [
     '„Werkzeuge“: Die Beschreibungen der Kacheln haben zwei Zeilen und werden nicht mehr abgeschnitten',
   ]),

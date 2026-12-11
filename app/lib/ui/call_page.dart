@@ -290,7 +290,18 @@ class _CallPageState extends State<CallPage> {
         const SizedBox(height: 10),
         ValueListenableBuilder<String>(
           valueListenable: call.waitNote,
-          builder: (_, n, __) => Text(n, style: t.bodySmall, textAlign: TextAlign.center, maxLines: 3, overflow: TextOverflow.ellipsis),
+          builder: (_, n, __) => Text(n, style: t.bodyMedium, textAlign: TextAlign.center, maxLines: 5, overflow: TextOverflow.ellipsis),
+        ),
+        // Läuft ein Band, beginnt Junels nicht von selbst – das steht hier, mit dem Ausweg
+        ValueListenableBuilder<bool>(
+          valueListenable: call.tape,
+          builder: (_, on, __) => !on
+              ? const SizedBox.shrink()
+              : Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Text(tr('Meldet sich ein Mensch, beginnt Junels von selbst. Soll Junels trotzdem sprechen (z. B. auf die Mailbox), tippe „Jetzt sprechen“.'),
+                      style: t.bodySmall, textAlign: TextAlign.center),
+                ),
         ),
         const SizedBox(height: 26),
         Row(mainAxisAlignment: MainAxisAlignment.center, children: [

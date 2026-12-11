@@ -83,7 +83,10 @@ bool isRingTone(Float32List pcm, {int sampleRate = 16000}) {
 bool isAnnouncement(String heard) => RegExp(
         r'nicht erreichbar|mailbox|sprachbox|anrufbeantworter|nach dem (signal|ton|piep|pfeif)|bitte warten|haben sie (noch )?(einen moment |etwas )?geduld|'
         r'der nächste freie|nächster freier|warteschleife|gewählte (ruf)?nummer|kein anschluss|alle leitungen|außerhalb (unserer|der) (öffnungs|geschäfts)zeiten|'
-        r'drücken sie die|zu ausbildungszwecken|aufgezeichnet|'
+        r'drücken sie die|zu ausbildungszwecken|aufgezeichnet|herzlich willkommen|willkommen bei|ihr anruf (ist|wird)|dieser anruf|gleich für sie da|'
+        r'im gespräch|geschäftszeiten|öffnungszeiten|wählen sie (bitte )?die|für .{1,40} (drücken|wählen|sagen) sie|sagen sie (bitte )?(ja|nein|eins|zwei)|leider rufen sie|'
+        r'momentan (leider )?nicht|zurzeit (leider )?(nicht|alle)|hinterlassen sie|sprechen sie nach|'
+        r'welcome to|your call is|office hours|leave (us )?a message|is not available|currently (closed|unavailable)|'
         r'not available|voice ?mail|after the (tone|beep)|please hold|stay on the line|number you have dialed|all (our )?(agents|lines)|press \d',
         caseSensitive: false)
     .hasMatch(heard);
@@ -110,6 +113,13 @@ class CallSession {
   ValueNotifier<double> get level => app.voice.mic.level;
 
   final _vad = VoiceActivityDetector(endSilenceMs: 1100, maxUtteranceMs: 25000, preRollMs: 500, marginDb: 10);
+
+  // Beim Warten aufs Abheben in kurzen Stücken hören: Ein Band redet ohne Pause – sonst käme 25 Sekunden lang keine Reaktion.
+  final _waitVad = VoiceActivityDetector(endSilenceMs: 700, maxUtteranceMs: 6000, preRollMs: 300, marginDb: 10);
+  bool _checking = false;
+
+  /// Beim Warten läuft ein Band (Ansage, Mailbox, Warteschleife) – die Warte-Ansicht sagt das deutlich.
+  final tape = ValueNotifier<bool>(false);
   final _sentences = WholeSentences();
   final List<ChatMessage> _msgs = [];
   DateTime _deafUntil = DateTime.fromMillisecondsSinceEpoch(0);
@@ -158,8 +168,9 @@ class CallSession {
       error.value = tr('Für den Anruf-Assistenten wird eine Spracherkennung gebraucht (Einstellungen → Sprache).');
       return;
     }
-    waitNote.value = '';
-    _vad.reset();
+    waitNote.value = tr('Junels hört zu …');
+    tape.value = false;
+    _waitVad.reset();
     phase.value = CallPhase.waiting;
     voiceLog('Anruf: warte aufs Abheben – ${brief.who}');
     _waitTimer?.cancel();
@@ -188,24 +199,41 @@ class CallSession {
   }
 
   /// Beim Warten etwas gehört: Hat sich ein Mensch gemeldet?
+  /// Die Warte-Ansicht zeigt immer, was gehört wurde – auch wenn Junels noch nicht beginnt.
   Future<void> _maybeAnswered(Float32List pcm) async {
     if (isRingTone(pcm)) {
       waitNote.value = tr('Es läutet …');
       voiceLog('Anruf: Freizeichen');
       return;
     }
+    if (_checking) return; // das vorige Stück wird noch erkannt
+    _checking = true;
     String text;
     try {
       text = await _transcribe(pcm);
     } catch (e) {
       voiceLog('Anruf: Spracherkennung beim Warten: $e');
+      waitNote.value = '${tr('Spracherkennung nicht möglich')}: $e';
       return;
+    } finally {
+      _checking = false;
     }
     if (!waiting) return;
-    if (text.replaceAll(RegExp(r'[^\p{L}\p{N}]', unicode: true), '').length < 2 || RegExp(r'^\[.*\]$|^\(.*\)$').hasMatch(text.trim())) return;
-    if (isAnnouncement(text)) {
-      waitNote.value = '${tr('Ansage erkannt – Junels wartet weiter')}: „$text“';
-      voiceLog('Anruf: Ansage – $text');
+    final junk = text.replaceAll(RegExp(r'[^\p{L}\p{N}]', unicode: true), '').length < 2 || RegExp(r'^\[.*\]$|^\(.*\)$').hasMatch(text.trim());
+    if (junk) {
+      // Musik oder Geräusch ohne Worte (Warteschleife)
+      if (pcm.length >= 16000 * 4) {
+        tape.value = true;
+        waitNote.value = tr('Musik oder Geräusche ohne Worte – Junels wartet auf einen Menschen.');
+      }
+      return;
+    }
+    // Ein Band redet ohne Pause: Das Stück wurde nach 6 Sekunden abgeschnitten. Menschen melden sich kürzer.
+    final nonstop = pcm.length >= 16000 * 5.6;
+    if (isAnnouncement(text) || nonstop) {
+      tape.value = true;
+      waitNote.value = '${tr('Es läuft ein Band – Junels wartet auf einen Menschen. Gehört')}: „$text“';
+      voiceLog('Anruf: Band/Ansage – $text');
       return;
     }
     voiceLog('Anruf: abgehoben – Gegenüber: $text');
@@ -273,8 +301,8 @@ class CallSession {
 
   void _onFrame(Float32List frame) {
     if (waiting) {
-      if (_vad.add(frame) == VadEvent.speechEnd) {
-        final pcm = _vad.takeUtterance();
+      if (_waitVad.add(frame) == VadEvent.speechEnd) {
+        final pcm = _waitVad.takeUtterance();
         if (pcm.length >= 16000 * 0.35) unawaited(_maybeAnswered(pcm));
       }
       return;

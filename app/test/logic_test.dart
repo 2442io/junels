@@ -289,6 +289,12 @@ void main() {
       expect(isAnnouncement('Please leave a message after the beep.'), isTrue);
       expect(isAnnouncement('Friseur Haarmonie, guten Tag, Sabine am Apparat.'), isFalse);
       expect(isAnnouncement('Hallo?'), isFalse);
+      // Bänder ohne die klassischen Mailbox-Wörter
+      expect(isAnnouncement('Herzlich willkommen bei der Stadtwerke-Hotline. Ihr Anruf ist uns wichtig.'), isTrue);
+      expect(isAnnouncement('Für Fragen zur Rechnung drücken Sie die Eins.'), isTrue);
+      expect(isAnnouncement('Unsere Öffnungszeiten sind Montag bis Freitag von acht bis siebzehn Uhr.'), isTrue);
+      expect(isAnnouncement('Bitte hinterlassen Sie eine Nachricht.'), isTrue);
+      expect(isAnnouncement('Ja, Praxis Doktor Berger, grüß Gott.'), isFalse);
     });
   });
 
