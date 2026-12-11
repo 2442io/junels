@@ -241,8 +241,7 @@ final class Site
             $im = self::img($base, $n, $L['gal'][$n]);
             if ($im !== '') $strip .= '<figure class="rv"><div class="fr">' . $im . '</div><figcaption>' . $h($L['gal'][$n]) . '</figcaption></figure>';
         }
-        $desk = self::img($base, 'm_desktop_start', 'Junels – Mac');
-        if ($desk === '') $desk = self::img($base, 'm_desktop', 'Junels – Mac');
+        $desk = self::img($base, 'm_desktop', 'Junels – Mac');
         $gallery = $strip === '' ? '' : '<section class="gallery" id="bilder"><span class="eyebrow t-sun">' . $h($L['gal_e']) . '</span><h2>' . $h($L['gal_h']) . '</h2><p>' . $h($L['gal_p']) . '</p>'
             . ($desk !== '' ? '<div class="mac rv"><div class="wbar"><i></i><i></i><i></i><span>Junels</span></div>' . $desk . '</div>' : '')
             . '</div><div class="strip">' . $strip . '</div><div class="wrap">' . ($en ? '<p class="small">' . $h($L['shots_note']) . '</p>' : '');
