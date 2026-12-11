@@ -96,7 +96,17 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     final prev = _current;
     if (prev != null && !identical(prev, c)) _markSeen(prev);
     _current = c;
+    navTick++;
     if (c != null) _markSeen(c);
+  }
+
+  /// Zählt jede Chat-Auswahl (auch denselben Chat erneut) – die Hauptseite wechselt dann zum Chat.
+  int navTick = 0;
+
+  /// Zurück zur Startseite („Heute“): kein Chat offen. Eine laufende Antwort läuft in ihrem Chat weiter.
+  void goHome() {
+    current = null;
+    notifyListeners();
   }
 
   void _markSeen(Conversation c) {

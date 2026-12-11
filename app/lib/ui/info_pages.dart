@@ -14,6 +14,12 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.122.0', [
+    'Design „Begleiter“ (Schritt 2, Handy): Kopfleiste mit drei Orten statt Menü-Knopf – „Heute“, „Verlauf“ und „Werkzeuge“ – und rechts das aktive Modell (antippen: Modelle & Systemcheck). Die Zahl an „Heute“ zeigt, was auf dich wartet',
+    '„Verlauf“: Suche, Ordner, angeheftete und alle Chats, Ergebnisse – alles, was bisher im Seitenmenü lag. Ein offener Chat hat oben einen Zurück-Pfeil nach „Heute“; die Zurück-Taste führt ebenfalls dorthin',
+    '„Werkzeuge“: alle Bereiche an einem Ort – Gespräch, Skills & Abläufe, Vorlagen, Geplante Aufgaben, Abläufe, Beobachtungen, Wissen, Anrufen lassen, Mitschrift, Ergebnisse, Artefakte, Benachrichtigungen; darunter Modelle, Profil, Einstellungen, Aktivität, Auswertung, Update und Hilfe',
+    'Tablet und Mac sowie die Designs „Klassisch“ und „Junels · warm“ bleiben unverändert',
+  ]),
   ('1.121.0', [
     'Neues Design „Begleiter“ (Schritt 1): mittleres Schiefergrau mit weißer Schrift und zurückgenommenem Grün – in der ganzen App. Es wird mit diesem Update einmal eingeschaltet; zurück geht es jederzeit unter Einstellungen → Darstellung → Design („Klassisch“ oder „Junels · warm“)',
     'Start mit „Heute“: Junels meldet sich zuerst – was fertig ist, woran es arbeitet und wo es dich braucht. Darunter Karten zum Antippen (Freigabe, Rückfrage, Fehler, laufender Auftrag, neue Antwort, wartende Mitteilungen)',
