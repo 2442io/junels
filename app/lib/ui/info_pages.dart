@@ -14,6 +14,10 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.123.0', [
+    'Design „Begleiter“ (Schritt 3, Handy): Die Eingabe ist eine schmale Leiste, solange du nichts tippst – Kreis antippen startet das Gespräch, der Text öffnet das Eingabefeld, das Plus ebenfalls (für Anhänge, Vorlagen und Skills)',
+    'Aufgeklappt ist alles wie bisher da: Anhänge, Vorlagen, Diktat, Gespräch, „/“ für Skills und die Zeile mit Gerät, Fragen, Format und Profil. Ohne Text klappt die Leiste von selbst wieder ein; während einer Antwort bleibt sie offen (Stopp-Knopf)',
+  ]),
   ('1.122.0', [
     'Design „Begleiter“ (Schritt 2, Handy): Kopfleiste mit drei Orten statt Menü-Knopf – „Heute“, „Verlauf“ und „Werkzeuge“ – und rechts das aktive Modell (antippen: Modelle & Systemcheck). Die Zahl an „Heute“ zeigt, was auf dich wartet',
     '„Verlauf“: Suche, Ordner, angeheftete und alle Chats, Ergebnisse – alles, was bisher im Seitenmenü lag. Ein offener Chat hat oben einen Zurück-Pfeil nach „Heute“; die Zurück-Taste führt ebenfalls dorthin',

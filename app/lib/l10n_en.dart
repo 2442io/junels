@@ -1383,4 +1383,6 @@ const enStrings = <String, String>{
   'Was neu ist': 'What\'s new',
   'Anleitungen und Ideen zum Ausprobieren': 'Guides and ideas to try',
   'Zurück zu Heute': 'Back to Today',
+  'Sprich mit mir oder tippe …': 'Talk to me or type …',
+  'Anhängen, Vorlage oder Skill': 'Attach, template or skill',
 };

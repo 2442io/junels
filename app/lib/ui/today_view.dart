@@ -175,8 +175,11 @@ class _TodayCard extends StatelessWidget {
 
 /// Der ruhige Kreis, der für Junels steht: eine Farbe, zwei Ringe, die langsam atmen.
 class CompanionOrb extends StatefulWidget {
-  const CompanionOrb({super.key, this.size = 46});
+  const CompanionOrb({super.key, this.size = 46, this.rings = true});
   final double size;
+
+  /// Ohne Ringe: ruhiger Kreis für enge Stellen (Eingabeleiste).
+  final bool rings;
 
   @override
   State<CompanionOrb> createState() => _CompanionOrbState();
@@ -213,8 +216,11 @@ class _CompanionOrbState extends State<CompanionOrb> with SingleTickerProviderSt
           width: widget.size,
           height: widget.size,
           decoration: BoxDecoration(color: mint, shape: BoxShape.circle, boxShadow: [
-            BoxShadow(color: mint.withValues(alpha: 0.18), spreadRadius: 6 + 4 * t),
-            BoxShadow(color: mint.withValues(alpha: 0.07), spreadRadius: 14 + 10 * t),
+            if (widget.rings) ...[
+              BoxShadow(color: mint.withValues(alpha: 0.18), spreadRadius: 6 + 4 * t),
+              BoxShadow(color: mint.withValues(alpha: 0.07), spreadRadius: 14 + 10 * t),
+            ] else
+              BoxShadow(color: mint.withValues(alpha: 0.22), spreadRadius: 1 + 2 * t),
           ]),
         );
       },

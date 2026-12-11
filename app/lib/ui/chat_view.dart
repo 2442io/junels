@@ -26,10 +26,12 @@ import 'answer_views.dart';
 import 'profile_picker.dart';
 import 'skills_page.dart';
 import 'internet_menu.dart';
+import 'nav.dart' show ShellControls;
 import 'quick_nav.dart';
 import 'job_panel.dart';
 import 'transcribe_page.dart' show openTranscriber;
 import 'theme.dart';
+import 'today_view.dart';
 import 'weather_card.dart';
 import 'prompt_editor.dart';
 import 'system_check.dart';
@@ -1609,6 +1611,89 @@ class _InputBarState extends State<_InputBar> {
   ValueNotifier<String?>? _pending;
   String _lastHint = '';
 
+  // Design „Begleiter“ am Handy: Solange nichts getippt wird, ist die Eingabe eine schmale Leiste.
+  bool _open = false;
+
+  void _afterSend() {
+    _open = false;
+    widget.onSent();
+  }
+
+  void _expand() {
+    setState(() => _open = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _focus.requestFocus();
+    });
+  }
+
+  void _focusChanged() {
+    if (!mounted) return;
+    if (_focus.hasFocus) {
+      if (!_open) setState(() => _open = true);
+      return;
+    }
+    // Fokus weg und nichts getippt: wieder zur Leiste – aber nicht, solange ein Menü oder Dialog offen ist
+    Future.delayed(const Duration(milliseconds: 300), () {
+      if (!mounted || !_open || _focus.hasFocus || _ctrl.text.trim().isNotEmpty || ShellControls.popup.value > 0) return;
+      setState(() => _open = false);
+    });
+  }
+
+  Widget _dock(BuildContext context, AppController app) {
+    final c = AppColors.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final talk = app.status == EngineStatus.ready && !app.running;
+    return Material(
+      color: Colors.transparent,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 6, 14, 14),
+          child: Container(
+            height: 66,
+            padding: const EdgeInsets.symmetric(horizontal: 9),
+            decoration: BoxDecoration(
+              color: c.raised,
+              borderRadius: BorderRadius.circular(33),
+              border: Border.all(color: scheme.onSurface.withValues(alpha: 0.18)),
+            ),
+            child: Row(children: [
+              Tooltip(
+                message: tr('Gesprächsmodus'),
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: talk
+                      ? () => openConversation(context, inChat: app.current != null && app.current!.id != AppController.feedId && app.current!.entries.isNotEmpty)
+                      : _expand,
+                  child: const Padding(padding: EdgeInsets.all(2), child: CompanionOrb(size: 44, rings: false)),
+                ),
+              ),
+              Expanded(
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(24),
+                  onTap: _expand,
+                  child: Container(
+                    height: 48,
+                    alignment: Alignment.centerLeft,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: Text(app.canChat ? tr('Sprich mit mir oder tippe …') : tr('Wähle ein Modell, um zu starten.'),
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15.5, color: c.muted)),
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: tr('Anhängen, Vorlage oder Skill'),
+                style: IconButton.styleFrom(backgroundColor: scheme.onSurface.withValues(alpha: 0.09), fixedSize: const Size(48, 48)),
+                icon: const Icon(Icons.add),
+                onPressed: _expand,
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   void initState() {
     super.initState();
@@ -1618,6 +1703,7 @@ class _InputBarState extends State<_InputBar> {
       _lastHint = _ctrl.text;
       if (mounted) AppScope.read(context).typingHint(_ctrl.text);
     });
+    _focus.addListener(_focusChanged);
   }
 
   @override
@@ -1639,7 +1725,7 @@ class _InputBarState extends State<_InputBar> {
     final existing = _ctrl.text.trim();
     _ctrl.text = existing.isEmpty ? t : '$existing\n$t';
     _ctrl.selection = TextSelection.collapsed(offset: _ctrl.text.length);
-    _focus.requestFocus();
+    _expand();
   }
 
   Future<void> _photo() async {
@@ -1658,7 +1744,7 @@ class _InputBarState extends State<_InputBar> {
   void _useSuggestion(String text) {
     _ctrl.text = text;
     _ctrl.selection = TextSelection.collapsed(offset: text.length);
-    _focus.requestFocus();
+    _expand();
   }
 
   @override
@@ -1688,7 +1774,7 @@ class _InputBarState extends State<_InputBar> {
     if (app.runningHere && app.attachments.isNotEmpty) return;
     _ctrl.clear();
     app.send(text);
-    widget.onSent();
+    _afterSend();
   }
 
   Future<void> _toggleVoice() async {
@@ -1758,6 +1844,18 @@ class _InputBarState extends State<_InputBar> {
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
     final ready = app.canChat;
+    // Design „Begleiter“ am Handy: eingeklappt nur Kreis (sprechen), Text (tippen) und Plus
+    if (app.settings.uiStyle == 'begleiter' &&
+        MediaQuery.sizeOf(context).width < 900 &&
+        !_open &&
+        !_focus.hasFocus &&
+        _ctrl.text.trim().isEmpty &&
+        app.attachments.isEmpty &&
+        !app.runningHere &&
+        app.imageProgress == null &&
+        app.voice.phase.value == VoicePhase.idle) {
+      return _dock(context, app);
+    }
     return Material(
       color: Colors.transparent,
       child: SafeArea(
