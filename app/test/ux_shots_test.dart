@@ -372,6 +372,13 @@ Future<void> _shot(WidgetTester tester, String name, Size size, Widget home, {bo
     }
   }
   await expectLater(find.byType(MaterialApp), matchesGoldenFile('ux/$name.png'));
+  if (after != null) {
+    // geöffnete Blätter wieder schließen – sonst liegen sie über den nächsten Bildern
+    tester.state<NavigatorState>(find.byType(Navigator).first).popUntil((r) => r.isFirst);
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 120));
+    }
+  }
 }
 
 void main() {
