@@ -16,6 +16,7 @@ import 'dart:io';
 import 'package:offline_agent/state/conversation_mode.dart';
 import 'package:offline_agent/state/guardrails.dart';
 import 'package:offline_agent/state/call_session.dart';
+import 'package:offline_agent/ui/settings_page.dart';
 import 'package:offline_agent/ui/today_view.dart';
 import 'package:offline_agent/l10n.dart';
 import 'dart:math' as math;
@@ -313,6 +314,25 @@ void main() {
         ..uiStyle = 'standard';
       final r = AppSettings.fromJson(st.toJson().cast());
       expect([r.designVersion, r.uiStyle], [2, 'standard']);
+    });
+  });
+
+  group('Einstellungen zusammengelegt', () {
+    test('Jede frühere Seite liegt in genau einem der neun Bereiche', () {
+      const before = ['models', 'providers', 'agent', 'systemprompt', 'guard', 'voice', 'ext', 'device', 'vault', 'mydata', 'browser', 'sites', 'notify', 'app', 'sync', 'data', 'updates', 'selftest', 'log'];
+      final placed = [for (final h in settingsHubs.values) ...h];
+      expect(settingsHubs.length, 9);
+      expect(placed.toSet().length, placed.length, reason: 'keine Seite doppelt');
+      expect(placed.toSet(), before.toSet(), reason: 'keine Seite verloren');
+    });
+    test('Alte Sprungziele führen in den neuen Bereich', () {
+      expect(settingsHubFor('providers'), 'models');
+      expect(settingsHubFor('systemprompt'), 'agent');
+      expect(settingsHubFor('sites'), 'web');
+      expect(settingsHubFor('selftest'), 'maint');
+      expect(settingsHubFor('mydata'), 'account');
+      expect(settingsHubFor('voice'), 'voice');
+      expect(settingsHubFor('gibt-es-nicht'), 'models');
     });
   });
 

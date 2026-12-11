@@ -14,6 +14,10 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.125.0', [
+    'Einstellungen aufgeräumt: aus 19 Einträgen wurden 9 Bereiche – Modelle (Gerät und Cloud), Agent (mit Systemprompt), Guardrails, Sprache & Stimme, Verbindungen (Kalender & Gerät, Tresor & Mail-Konto, MCP, Web-Zugänge, Apps), Browser & Web (Recherche, Websites & Freigaben), Darstellung & Benachrichtigungen, Konto & Daten (Konto/Datenschutz/Abgleich, Meine Daten, Sicherung, Geräte-Setups) und Wartung (Updates, Selbsttest, Protokoll)',
+    'Nichts ist entfallen: Jede frühere Seite liegt als Abschnitt oder Zeile in ihrem Bereich. Die Suche findet weiter die alten Namen, Sprünge aus Hilfe und Menüs landen im richtigen Bereich',
+  ]),
   ('1.124.0', [
     'Design „Begleiter“ (Schritt 4, Mac): Die Seitenleiste hat oben die drei Orte. „Heute“ zeigt, was fertig ist, läuft oder dich braucht – unten „Neuer Chat“, das aktive Modell und die Einstellungen. „Verlauf“ ist die Chatliste wie bisher, „Werkzeuge“ bündelt alle Bereiche',
     'Im Hauptbereich steht am Mac weiter die Begrüßung mit Schnellstart, Ideen und Skills – „Heute“ liegt dort in der Seitenleiste',

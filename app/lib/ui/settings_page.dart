@@ -55,8 +55,60 @@ class SettingsEntry {
   bool get isSection => open == null;
 }
 
+/// Die Einstellungen sind zu neun Bereichen zusammengelegt; jeder Bereich bündelt die einzelnen Seiten von früher.
+/// Reihenfolge = Reihenfolge im Bereich. Nichts ist entfallen – die alten Seiten hängen als Zeilen oder Abschnitte darin.
+const settingsHubs = <String, List<String>>{
+  'models': ['models', 'providers'],
+  'agent': ['agent', 'systemprompt'],
+  'guard': ['guard'],
+  'voice': ['voice'],
+  'ext': ['device', 'vault', 'ext'],
+  'web': ['browser', 'sites'],
+  'app': ['app', 'notify'],
+  'account': ['sync', 'mydata', 'data'],
+  'maint': ['updates', 'selftest', 'log'],
+};
+
+/// Der Bereich, in dem eine (alte) Einstellungsseite jetzt liegt – für Sprünge aus Hilfe und Menüs.
+String settingsHubFor(String id) {
+  if (settingsHubs.containsKey(id)) return id;
+  for (final h in settingsHubs.entries) {
+    if (h.value.contains(id)) return h.key;
+  }
+  return 'models';
+}
+
 /// Alle Einstellungen, geordnet nach dem, was man erledigen will.
-List<SettingsEntry> settingsEntries(AppController app) => [
+List<SettingsEntry> settingsEntries(AppController app) {
+  final old = {for (final e in settingsParts(app)) e.id: e};
+  SettingsEntry hub(String id, String group, IconData icon, String title, String subtitle) {
+    final parts = [for (final p in settingsHubs[id]!) old[p]!];
+    if (parts.length == 1) {
+      final e = parts.single;
+      return SettingsEntry(e.id, group, e.icon, e.title, e.subtitle, keywords: e.keywords, open: e.open);
+    }
+    // Suche: die früheren Seitentitel und ihre Begriffe führen zum Bereich
+    return SettingsEntry(id, group, icon, title, subtitle, keywords: [for (final e in parts) ...[e.title, ...e.keywords]]);
+  }
+
+  final cloud = app.providers.isEmpty ? tr('keine Cloud verbunden') : '${app.providers.length} ${tr('Cloud-Anbieter')}';
+  final general = tr('Allgemein');
+  return [
+    hub('models', 'KI', Icons.memory, tr('Modelle'), '${app.engine == null ? tr('Kein Modell geladen') : tr('Modell auf dem Gerät')} · $cloud'),
+    hub('agent', 'KI', Icons.smart_toy_outlined, tr('Agent'), tr('Profil, Persönlichkeit, Werkzeuge, Systemprompt')),
+    hub('guard', 'KI', Icons.shield_outlined, 'Guardrails', ''),
+    hub('voice', 'KI', Icons.graphic_eq, tr('Sprache & Stimme'), ''),
+    hub('ext', tr('Verbindungen'), Icons.extension_outlined, tr('Verbindungen'), tr('Kalender & Gerät, Mail-Konto & Tresor, MCP, Web-Zugänge, Apps')),
+    hub('web', tr('Verbindungen'), Icons.public, tr('Browser & Web'), tr('Recherche, Cookie-Banner, was Junels auf Websites darf')),
+    hub('app', general, Icons.palette_outlined, tr('Darstellung & Benachrichtigungen'), tr('Design, Hell/Dunkel, eigene Designs, Mitteilungen und Ruhezeit')),
+    hub('account', general, Icons.manage_accounts_outlined, tr('Konto & Daten'), old['sync']!.subtitle),
+    hub('maint', general, Icons.health_and_safety_outlined, tr('Wartung'),
+        app.updates.available.value != null ? old['updates']!.subtitle : '${tr('Installiert')}: $appVersion · ${tr('Updates, Selbsttest, Protokoll')}'),
+  ];
+}
+
+/// Die einzelnen Seiten (Stand vor dem Zusammenlegen) – Bausteine der Bereiche oben.
+List<SettingsEntry> settingsParts(AppController app) => [
       SettingsEntry('models', 'KI', Icons.memory, tr('Modell auf dem Gerät'),
           app.engine == null ? tr('Kein Modell geladen · Systemcheck, Modelle laden') : tr('Systemcheck, Modell laden, automatische Modellwahl'),
           keywords: [tr('Systemcheck'), 'Context', 'GGUF', tr('schnelles Modell'), tr('starkes Modell'), 'Download', 'lokal']),
@@ -133,7 +185,7 @@ class SettingsPage extends StatefulWidget {
 }
 
 class _SettingsPageState extends State<SettingsPage> {
-  late String _section = widget.initial ?? 'models';
+  late String _section = settingsHubFor(widget.initial ?? 'models');
   final _search = TextEditingController();
   String _q = '';
 
@@ -194,7 +246,8 @@ class _SettingsPageState extends State<SettingsPage> {
     return LayoutBuilder(builder: (context, box) {
       final wide = box.maxWidth >= 760;
       if (!wide) {
-        if (widget.initial != null && all.any((e) => e.id == widget.initial && e.isSection)) return _SectionPage(id: widget.initial!);
+        final init = widget.initial == null ? null : settingsHubFor(widget.initial!);
+        if (init != null && all.any((e) => e.id == init && e.isSection)) return _SectionPage(id: init);
         return Scaffold(
           appBar: JAppBar(title: Text(tr('Einstellungen'))),
           body: ListView(
@@ -315,6 +368,38 @@ class SettingsBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
+    final parts = settingsHubs[id];
+    if (parts == null || parts.length == 1) return _part(context, app, parts?.single ?? id);
+    // Zusammengelegter Bereich: Seiten mit eigenem Inhalt stehen als Abschnitt da, eigene Seiten als Zeilen zum Antippen
+    final old = {for (final e in settingsParts(app)) e.id: e};
+    final out = <Widget>[];
+    var tiles = <Widget>[];
+    void flush() {
+      if (tiles.isEmpty) return;
+      out.add(Padding(
+        padding: const EdgeInsets.only(bottom: 18),
+        child: Panel(padding: const EdgeInsets.fromLTRB(12, 8, 12, 8), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: tiles)),
+      ));
+      tiles = <Widget>[];
+    }
+
+    for (final p in parts) {
+      final e = old[p]!;
+      if (e.open != null) {
+        tiles.add(_NavTile(icon: e.icon, title: e.title, subtitle: e.subtitle, onTap: () => e.open!(context)));
+      } else {
+        flush();
+        out.add(SectionLabel(e.title, padding: const EdgeInsets.fromLTRB(4, 0, 4, 10)));
+        out.add(_part(context, app, p));
+        out.add(const SizedBox(height: 10));
+      }
+    }
+    flush();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: out);
+  }
+
+  /// Inhalt einer einzelnen Seite von früher.
+  Widget _part(BuildContext context, AppController app, String id) {
     Widget group(String? title, List<Widget> children) => Padding(
           padding: const EdgeInsets.only(bottom: 18),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
