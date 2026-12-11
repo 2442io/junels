@@ -14,6 +14,9 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.125.1', [
+    '„Werkzeuge“: Die Beschreibungen der Kacheln haben zwei Zeilen und werden nicht mehr abgeschnitten',
+  ]),
   ('1.125.0', [
     'Einstellungen aufgeräumt: aus 19 Einträgen wurden 9 Bereiche – Modelle (Gerät und Cloud), Agent (mit Systemprompt), Guardrails, Sprache & Stimme, Verbindungen (Kalender & Gerät, Tresor & Mail-Konto, MCP, Web-Zugänge, Apps), Browser & Web (Recherche, Websites & Freigaben), Darstellung & Benachrichtigungen, Konto & Daten (Konto/Datenschutz/Abgleich, Meine Daten, Sicherung, Geräte-Setups) und Wartung (Updates, Selbsttest, Protokoll)',
     'Nichts ist entfallen: Jede frühere Seite liegt als Abschnitt oder Zeile in ihrem Bereich. Die Suche findet weiter die alten Namen, Sprünge aus Hilfe und Menüs landen im richtigen Bereich',

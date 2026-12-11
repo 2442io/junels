@@ -169,7 +169,7 @@ class ToolsPage extends StatelessWidget {
       final w = (box.maxWidth - 32 - (cols - 1) * 8) / cols;
       return ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
         head(tr('Was Junels kann')),
-        Wrap(spacing: 8, runSpacing: 8, children: [for (final t in can) SizedBox(width: w, child: _ToolTile(t))]),
+        Wrap(spacing: 8, runSpacing: 8, children: [for (final t in can) SizedBox(width: w, height: 112, child: _ToolTile(t))]),
         head(tr('Einrichten')),
         Material(
           color: Theme.of(context).colorScheme.surface,
@@ -224,7 +224,7 @@ class _ToolTile extends StatelessWidget {
               const SizedBox(height: 6),
               Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: scheme.onSurface)),
               const SizedBox(height: 2),
-              Text(t.sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: c.muted)),
+              Text(t.sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, height: 1.3, color: c.muted)),
             ]),
           ),
         ),
