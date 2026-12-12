@@ -48,6 +48,9 @@ const browserSnapshotJs = r'''
     try{var d=f.contentDocument;if(d&&d.body){docs.push(d);return;}}catch(x){}
     if(f.src&&/^https?:/.test(f.src)&&!/youtube|vimeo|google\.[a-z.]+\/maps|maps\.google|doubleclick|recaptcha|hcaptcha|facebook|twitter|instagram/i.test(f.src))frames.push(f);
   });
+  // offene Shadow-Roots dazunehmen: Cookie-Dialoge (consentmanager, Usercentrics …) und Web-Komponenten stecken oft darin –
+  // ohne sie sieht Junels auf solchen Seiten keine Knöpfe und kommt nicht weiter
+  for(var sk=0;sk<docs.length&&docs.length<60;sk++){try{var sx=docs[sk].querySelectorAll('*');for(var sj=0;sj<sx.length&&docs.length<60;sj++){if(sx[sj].shadowRoot)docs.push(sx[sj].shadowRoot);}}catch(x){}}
   docs.forEach(function(d){d.querySelectorAll('[data-jid]').forEach(function(e){e.removeAttribute('data-jid');});});
   var els=[],n=0;
   var sel='a[href],button,input:not([type=hidden]),select,textarea,[role=button],[role=link],[role=searchbox],[role=tab],[role=option],[role=menuitem],[role=checkbox],[role=radio],[role=switch],[role=combobox],[contenteditable=true],summary,[onclick],[tabindex="0"]';
@@ -181,6 +184,7 @@ const browserFormJs = r'''
   var it=function(e){return e?(e.innerText||e.textContent||''):'';};
   var vis=function(e){var r=e.getBoundingClientRect();var s=getComputedStyle(e);return (r.width>1||r.height>1)&&s.visibility!=='hidden'&&s.display!=='none';};
   var docs=[document];Array.prototype.slice.call(document.querySelectorAll('iframe')).forEach(function(f){try{var d=f.contentDocument;if(d&&d.body&&vis(f))docs.push(d);}catch(x){}});
+  for(var sk=0;sk<docs.length&&docs.length<60;sk++){try{var sx=docs[sk].querySelectorAll('*');for(var sj=0;sj<sx.length&&docs.length<60;sj++){if(sx[sj].shadowRoot)docs.push(sx[sj].shadowRoot);}}catch(x){}}
   docs.forEach(function(d){d.querySelectorAll('[data-jfid]').forEach(function(e){e.removeAttribute('data-jfid');});});
   var heads=Array.prototype.slice.call(document.querySelectorAll('h1,h2,h3,h4,legend,.section-title,[role=heading]')).filter(vis);
   var sectionOf=function(e){
@@ -259,8 +263,9 @@ String browserMarkJs(int fid, String text) => '''
 (function(){
   document.querySelectorAll('.junels-mark').forEach(function(x){x.remove();});
   document.querySelectorAll('[data-junels-outline]').forEach(function(x){x.style.outline=x.getAttribute('data-junels-outline');x.removeAttribute('data-junels-outline');});
-  var e=document.querySelector('[data-jfid="$fid"]');
-  if(!e){var fr=document.querySelectorAll('iframe');for(var i=0;i<fr.length&&!e;i++){try{e=fr[i].contentDocument.querySelector('[data-jfid="$fid"]');}catch(y){}}}
+  var deep=function(root,s){var x=root.querySelector(s);if(x)return x;var xs=root.querySelectorAll('*');for(var j=0;j<xs.length;j++){if(xs[j].shadowRoot){x=deep(xs[j].shadowRoot,s);if(x)return x;}}return null;};
+  var e=deep(document,'[data-jfid="$fid"]');
+  if(!e){var fr=document.querySelectorAll('iframe');for(var i=0;i<fr.length&&!e;i++){try{e=deep(fr[i].contentDocument,'[data-jfid="$fid"]');}catch(y){}}}
   if(!e)return JSON.stringify({ok:false,error:'Feld F$fid nicht mehr auf der Seite – Formular neu lesen (begleiten aktion formular)'});
   e.scrollIntoView({block:'center'});
   e.setAttribute('data-junels-outline',e.style.outline||'');
@@ -318,8 +323,9 @@ String formatForm(Map<String, dynamic> f) {
 
 String _actJs(int id, String action, [String text = '', bool submit = false, String attr = 'data-jid']) => '''
 (function(){
-  var q=function(s){var x=document.querySelector(s);if(x)return x;var fr=document.querySelectorAll('iframe');
-    for(var i=0;i<fr.length;i++){try{var d=fr[i].contentDocument;x=d&&d.querySelector(s);if(x)return x;}catch(y){}}return null;};
+  var deep=function(root,s){var x=root.querySelector(s);if(x)return x;var xs=root.querySelectorAll('*');for(var j=0;j<xs.length;j++){if(xs[j].shadowRoot){x=deep(xs[j].shadowRoot,s);if(x)return x;}}return null;};
+  var q=function(s){var x=deep(document,s);if(x)return x;var fr=document.querySelectorAll('iframe');
+    for(var i=0;i<fr.length;i++){try{var d=fr[i].contentDocument;x=d&&deep(d,s);if(x)return x;}catch(y){}}return null;};
   var e=q('[$attr="$id"]');
   if(!e)return JSON.stringify({ok:false,error:'Element $id nicht mehr auf der Seite – lies die Seite neu (action read bzw. Formular neu lesen)'});
   if(e.scrollIntoView)e.scrollIntoView({block:'center'});

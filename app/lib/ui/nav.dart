@@ -63,6 +63,9 @@ class ShellControls {
   /// Anzahl offener Seiten (1 = nur Chat) und ob gerade ein Dialog/Blatt offen ist
   static final pages = ValueNotifier<int>(1);
   static final popup = ValueNotifier<int>(0);
+
+  /// Seiten mit eigener Bedienleiste am unteren Rand (Gespräch, Anruf, Mitschrift): dort kein schwebender Knopf
+  static final immersive = ValueNotifier<int>(0);
 }
 
 class ShellObserver extends NavigatorObserver {

@@ -13,6 +13,7 @@ import 'package:flutter/services.dart';
 
 import 'qr_view.dart';
 import 'system_check.dart';
+import 'nav.dart' show ShellControls;
 import 'theme.dart';
 
 Future<void> openCallAssistant(BuildContext context, [CallBrief? brief]) async {
@@ -50,6 +51,7 @@ class _CallPageState extends State<CallPage> {
   @override
   void initState() {
     super.initState();
+    ShellControls.immersive.value++;
     // Nummer aus dem Adressbuch, wenn nur ein Name angegeben ist
     if (widget.brief.number.isEmpty && widget.brief.who.isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -60,6 +62,7 @@ class _CallPageState extends State<CallPage> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.addPostFrameCallback((_) => ShellControls.immersive.value = (ShellControls.immersive.value - 1).clamp(0, 9));
     call.dispose();
     for (final c in [_who, _nr, _goal, _win, _name, _details]) {
       c.dispose();

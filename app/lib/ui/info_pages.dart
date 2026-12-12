@@ -14,6 +14,18 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.133.0', [
+    'Die Figur erklärt sich: Ist Junels rot, gelb oder violett, steht ganz oben im Schnellmenü „Das ist gerade los“ – mit dem Grund (Hinweis, Rückfrage, Freigabe, neue Antwort, Mitteilung) und einem Tipp direkt dorthin',
+    'Offene Sache: Der Weg läuft waagrecht wie auf dem Startbild (eine Zeile statt einer Liste), darunter steht, worum es im aktuellen Schritt geht',
+    'Kopfleiste aufgeräumt: Glocke, Gespräch und „Neu“ sind dort weg (sie liegen bei der Figur bzw. im Eingabefeld). „Artefakte dieser Sache“ erscheint nur, wenn es welche gibt; Auslastung und Metriken stehen im Schnellmenü unter Einstellungen',
+    'Gespräch: Statt des Kreises steht dir die Figur gegenüber; der Ring zeigt deinen Pegel. Lange Sätze schieben Figur und Antwort nicht mehr übereinander',
+    'Behoben: Im Schnellmenü standen Untereinträge mit Zahl senkrecht Buchstabe für Buchstabe, die Zahl zog sich über die ganze Breite',
+    'Behoben: Die schwebende Figur auf Unterseiten verdeckte „Neu“-Knöpfe und die Bedienleiste im Gespräch – sie sitzt dort jetzt rechts unten und ist in Gespräch, Anruf und Mitschrift ausgeblendet',
+    'Behoben: Begrüßung mit falschem Namen („Franz“, „Mich“) – das war der Name aus dem Anruf-Assistenten. Die Begrüßung kommt jetzt ohne Namen',
+    'Behoben: Antwort, die nur aus „user“ bestand (verrutschter Marker des Modells), wird nicht mehr als Antwort gezeigt',
+    'Webseiten: Junels sieht jetzt auch Knöpfe in abgeschirmten Seitenteilen (Shadow DOM) – dort stecken viele Cookie-Dialoge. Ohne das blieb Junels auf solchen Seiten hängen',
+    'Einstellungen → Design: kurze Namen (Begleiter, Klassik, Warm), damit nichts umbricht',
+  ]),
   ('1.132.0', [
     'Die offene Sache ohne Sprechblasen – Auftrag, Weg, Ergebnis: Oben steht klein „Dein Auftrag“ (Bearbeiten, Wiederholen, Kopieren bleiben daneben). Darunter arbeitet Junels sichtbar, am Ende bleibt das Ergebnis als Karte',
     'Der Weg von oben nach unten: Jeder Schritt mit Namen und dem, worum es ging (Suchbegriff oder besuchte Seite); der aktuelle pulsiert, die Figur steht daneben. Darüber sagt Junels in einem Satz, was es gerade tut (aus seinen eigenen Denkschritten)',

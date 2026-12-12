@@ -3,6 +3,8 @@
 
 import 'package:flutter/material.dart';
 
+import '../data/models.dart';
+import 'today_view.dart';
 import '../l10n.dart';
 import '../state/app_controller.dart';
 import '../state/app_scope.dart';
@@ -85,14 +87,64 @@ List<MenuGroup> menuGroups(AppController app) {
 
 Widget _badge(BuildContext context, String n) {
   final c = AppColors.of(context);
-  return Container(
-    constraints: const BoxConstraints(minWidth: 20),
-    height: 20,
-    padding: const EdgeInsets.symmetric(horizontal: 6),
-    alignment: Alignment.center,
-    decoration: BoxDecoration(color: c.amber, borderRadius: BorderRadius.circular(10)),
-    child: Text(n, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF2A2208))),
+  // feste eigene Breite: in einer Listenzeile darf die Plakette nicht die ganze Zeile füllen
+  return UnconstrainedBox(
+    child: Container(
+      constraints: const BoxConstraints(minWidth: 20),
+      height: 20,
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      decoration: BoxDecoration(color: c.amber, borderRadius: BorderRadius.circular(10)),
+      child: Center(widthFactor: 1, child: Text(n, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF2A2208)))),
+    ),
   );
+}
+
+/// Warum die Figur gerade rot, gelb oder violett ist – mit dem Weg dorthin.
+class MoodReason {
+  const MoodReason(this.color, this.icon, this.title, this.sub, this.open);
+  final Color color;
+  final IconData icon;
+  final String title, sub;
+  final void Function(BuildContext context) open;
+}
+
+/// Die Gründe hinter dem Zustand der Figur (höchstens vier, Wichtigstes zuerst).
+List<MoodReason> moodReasons(AppController app, AppColors c) {
+  final warn = <MoodReason>[], ask = <MoodReason>[], info = <MoodReason>[];
+  void openConv(BuildContext context, Conversation x) {
+    Navigator.of(context).popUntil((r) => r.isFirst);
+    app.selectConversation(x);
+    context.getInheritedWidgetOfExactType<ShellNav>()?.go(AppSection.chat);
+  }
+
+  for (final x in app.conversations) {
+    if (AppController.isRoutineChat(x)) continue;
+    final title = app.isLocked(x) ? tr('Privater Chat') : tr(x.title);
+    switch (app.hintFor(x)) {
+      case ChatHint.error:
+        warn.add(MoodReason(c.red, Icons.error_outline, title, app.isLocked(x) ? tr('Etwas hat nicht geklappt') : TodayPanel.snippet(x, max: 70), (ctx) => openConv(ctx, x)));
+      case ChatHint.action:
+        ask.add(MoodReason(c.amber, Icons.touch_app_outlined, title, tr('wartet auf deine Freigabe'), (ctx) => openConv(ctx, x)));
+      case ChatHint.question:
+        ask.add(MoodReason(c.amber, Icons.help_outline, title, tr('Junels hat eine Rückfrage'), (ctx) => openConv(ctx, x)));
+      case ChatHint.answer:
+        info.add(MoodReason(c.violet, Icons.mark_chat_unread_outlined, title, tr('neue Antwort'), (ctx) => openConv(ctx, x)));
+      default:
+        break;
+    }
+  }
+  if (app.todoCount > 0) {
+    ask.add(MoodReason(c.amber, Icons.notifications_active_outlined, app.todoCount == 1 ? tr('Eine Mitteilung wartet') : '${app.todoCount} ${tr('Mitteilungen warten')}',
+        tr('Erinnerungen, Freigaben und Gedächtnis-Einträge'), (ctx) => openSection(ctx, AppSection.inbox)));
+  }
+  if (app.feedUnread > 0) {
+    info.add(MoodReason(c.violet, Icons.inbox_outlined, app.feedUnread == 1 ? tr('Ein neues Ergebnis') : '${app.feedUnread} ${tr('neue Ergebnisse')}',
+        tr('Aus deinen Beobachtungen und geplanten Aufgaben'), (ctx) {
+      app.openFeed();
+      openSection(ctx, AppSection.chat);
+    }));
+  }
+  return [...warn, ...ask, ...info].take(4).toList();
 }
 
 /// Schnellmenü als Blatt von unten (Handy und Unterseiten).
@@ -101,6 +153,7 @@ Future<void> showQuickMenu(BuildContext context) async {
   final groups = menuGroups(app);
   final away = ShellControls.pages.value > 1 || (app.current?.entries.isNotEmpty ?? false);
   var open = -1;
+  final reasons = moodReasons(app, AppColors.of(context));
   final picked = await showModalBottomSheet<Object>(
     context: context,
     isScrollControlled: true,
@@ -124,6 +177,31 @@ Future<void> showQuickMenu(BuildContext context) async {
                       child: TextButton.icon(icon: const Icon(Icons.home_outlined, size: 18), label: Text(tr('Zur Startseite')), onPressed: () => Navigator.pop(ctx, 'home')),
                     ),
                   ),
+                // Warum Junels gerade rot, gelb oder violett ist – und was zu tun ist
+                if (reasons.isNotEmpty) ...[
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(6, 0, 6, 8),
+                    child: Text(tr('Das ist gerade los').toUpperCase(), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.7, color: c.muted)),
+                  ),
+                  for (final r in reasons)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Material(
+                        color: Color.alphaBlend(r.color.withValues(alpha: 0.10), Theme.of(ctx).colorScheme.surface),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: r.color)),
+                        clipBehavior: Clip.antiAlias,
+                        child: ListTile(
+                          dense: true,
+                          leading: Icon(r.icon, color: r.color, size: 22),
+                          title: Text(r.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                          subtitle: r.sub.isEmpty ? null : Text(r.sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: c.muted)),
+                          trailing: Icon(Icons.chevron_right, size: 20, color: c.muted),
+                          onTap: () => Navigator.pop(ctx, r),
+                        ),
+                      ),
+                    ),
+                  const SizedBox(height: 6),
+                ],
                 for (var i = 0; i < groups.length; i++) ...[
                   if (i > 0) Divider(height: 1, color: c.border),
                   ListTile(
@@ -172,6 +250,7 @@ Future<void> showQuickMenu(BuildContext context) async {
     app.goHome();
     return;
   }
+  if (picked is MoodReason) picked.open(context);
   if (picked is MenuTarget) picked.open(context);
 }
 

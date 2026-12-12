@@ -802,6 +802,8 @@ String cleanModelText(String raw, {bool streaming = false}) {
     final head = t.trimLeft();
     if (head.length >= 4 && head.length < 10 && 'assistant'.startsWith(head)) return '';
   }
+  // Antwort besteht nur aus einem Rollennamen („user“, „assistant“) – das ist ein verrutschter Marker, keine Antwort
+  if (RegExp(r'^\s*(user|assistant|model|system)\s*$', caseSensitive: false).hasMatch(t)) return '';
   return streaming ? t.trimLeft() : t.trim();
 }
 

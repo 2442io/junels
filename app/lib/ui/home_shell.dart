@@ -347,8 +347,28 @@ class _HomeShellState extends State<HomeShell> {
         setState(() => _focus = !_focus);
       }
 
+      final calm = app.settings.uiStyle == 'begleiter'; // Mitteilungen, Gespräch und „Neu“ liegen bei der Figur bzw. im Feld
       final actions = <Widget>[
-        if (!_focus) ...[
+        if (!_focus && calm) ...[
+          // Artefakte dieser Sache: nur zeigen, wenn es welche gibt
+          if (app.artifacts.isNotEmpty || app.inspectorAttention || (!compact && _inspectorVisible))
+            PillIconButton(
+              icon: Icons.folder_open_outlined,
+              tooltip: '${tr('Artefakte dieser Sache')} (${app.artifacts.length})',
+              active: !compact && _inspectorVisible,
+              badge: app.inspectorAttention,
+              onPressed: () {
+                app.clearInspectorAttention();
+                if (compact) {
+                  _scaffold.currentState?.openEndDrawer();
+                } else {
+                  setState(() => _inspectorChoice = !_inspectorVisible);
+                }
+              },
+            ),
+          const SizedBox(width: 6),
+        ],
+        if (!_focus && !calm) ...[
           // Glocke: Punkt in der Farbe der wichtigsten neuen Mitteilung (Warnung rot, Aktion violett, Erinnerung gelb …)
           Builder(builder: (context) {
             final top = app.notifier.topUnread ?? (app.todoCount > 0 ? NotifyKind.aktion : null);

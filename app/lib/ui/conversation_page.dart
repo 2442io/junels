@@ -8,6 +8,8 @@ import '../state/native_files.dart';
 
 import 'package:flutter/material.dart';
 
+import 'nav.dart' show ShellControls;
+import 'junels_figure.dart';
 import 'theme.dart';
 
 import '../state/app_controller.dart' show NetworkChoice;
@@ -50,6 +52,7 @@ class _ConversationPageState extends State<ConversationPage> {
   @override
   void initState() {
     super.initState();
+    ShellControls.immersive.value++;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       try {
         await conv.start(inChat: widget.inChat);
@@ -61,6 +64,7 @@ class _ConversationPageState extends State<ConversationPage> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.addPostFrameCallback((_) => ShellControls.immersive.value = (ShellControls.immersive.value - 1).clamp(0, 9));
     conv.stop();
     super.dispose();
   }
@@ -142,8 +146,11 @@ class _ConversationPageState extends State<ConversationPage> {
                       padding: const EdgeInsets.symmetric(horizontal: 24),
                       child: ValueListenableBuilder<String>(
                         valueListenable: conv.userText,
+                        // nur das Ende zeigen: ein langer Satz darf Figur und Antwort nicht aus dem Bild schieben
                         builder: (context, u, _) => Text(
-                          u.isEmpty ? tr('Sag einfach etwas …') : '„$u“',
+                          u.isEmpty ? tr('Sag einfach etwas …') : (u.length > 150 ? '„… ${u.substring(u.length - 150).trimLeft()}“' : '„$u“'),
+                          maxLines: 4,
+                          overflow: TextOverflow.ellipsis,
                           textAlign: TextAlign.center,
                           style: t.titleMedium?.copyWith(color: scheme.onSurfaceVariant),
                         ),
@@ -158,7 +165,10 @@ class _ConversationPageState extends State<ConversationPage> {
                               : conv.interrupt(),
                           child: ValueListenableBuilder<double>(
                             valueListenable: conv.level,
-                            builder: (context, lvl, _) => _Orb(state: st, level: lvl),
+                            builder: (context, lvl, _) => FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: app.settings.uiStyle == 'begleiter' ? _FigureOrb(state: st, level: lvl) : _Orb(state: st, level: lvl),
+                            ),
                           ),
                         ),
                       ),
@@ -753,6 +763,41 @@ class _RoundButton extends StatelessWidget {
         const SizedBox(height: 6),
         Text(label, style: Theme.of(context).textTheme.labelSmall),
       ],
+    );
+  }
+}
+
+/// Design „Begleiter“: Im Gespräch steht dir Junels selbst gegenüber – die Figur statt eines Kreises.
+/// Der Ring zeigt deinen echten Pegel, die Farbe den Zustand (grün hört/spricht, gelb versteht und denkt).
+class _FigureOrb extends StatelessWidget {
+  const _FigureOrb({required this.state, required this.level});
+  final ConvState state;
+  final double level;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final hearing = state == ConvState.hearing || state == ConvState.listening;
+    final mood = switch (state) {
+      ConvState.listening || ConvState.hearing => JunelsMood.listening,
+      ConvState.transcribing || ConvState.thinking => JunelsMood.working,
+      ConvState.speaking => JunelsMood.idle,
+      ConvState.off => JunelsMood.idle,
+    };
+    final ring = 170.0 + (hearing ? level.clamp(0.0, 1.0) * 80 : 0);
+    return SizedBox(
+      width: 260,
+      height: 260,
+      child: Stack(alignment: Alignment.center, children: [
+        AnimatedContainer(
+          duration: const Duration(milliseconds: 90),
+          width: ring,
+          height: ring,
+          decoration: BoxDecoration(shape: BoxShape.circle, color: c.mint.withValues(alpha: hearing ? 0.14 : 0.07)),
+        ),
+        if (state == ConvState.speaking) LevelWave(level: 0.55 + 0.45 * level.clamp(0.0, 1.0), color: c.mint.withValues(alpha: 0.35)),
+        JunelsFigure(mood: mood, size: 150),
+      ]),
     );
   }
 }

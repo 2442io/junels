@@ -232,20 +232,21 @@ class QuickFabLayer extends StatelessWidget {
       child,
       if (phone && mq.viewInsets.bottom == 0)
         ListenableBuilder(
-          listenable: Listenable.merge([ShellControls.pages, ShellControls.popup]),
+          listenable: Listenable.merge([ShellControls.pages, ShellControls.popup, ShellControls.immersive]),
           builder: (context, _) {
-            if (ShellControls.pages.value <= 1 || ShellControls.popup.value > 0) return const SizedBox.shrink();
+            if (ShellControls.pages.value <= 1 || ShellControls.popup.value > 0 || ShellControls.immersive.value > 0) return const SizedBox.shrink();
             final scheme = Theme.of(context).colorScheme;
             void open() {
               final ctx = ShellControls.navigatorKey.currentState?.overlay?.context;
               if (ctx != null) showQuickNav(ctx);
             }
 
-            // Design „Begleiter“: Junels sitzt auch hier links unten – dieselbe Stelle wie im Eingabefeld
+            // Design „Begleiter“: Auf Unterseiten gibt es kein Eingabefeld – Junels sitzt rechts unten
+            // (links unten liegen dort die „Neu“-Knöpfe der Seiten)
             final app = AppScope.of(context);
             if (app.settings.uiStyle == 'begleiter') {
               return Positioned(
-                left: 16,
+                right: 16,
                 bottom: 16 + mq.padding.bottom,
                 child: Material(
                   color: scheme.surface,

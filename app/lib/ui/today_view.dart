@@ -81,7 +81,7 @@ class TodayPanel extends StatelessWidget {
     rest.insertAll(0, [...need.skip(3), ...work.skip(3), ...news.skip(3)]);
     final waiting = app.notifier.visible.where((i) => i.waiting).length + app.memory.pending.length;
     final parts = sentence(fresh: fresh, running: running, need: need.length + waiting);
-    final name = app.settings.callName.trim().split(RegExp(r'\s+')).first;
+    const name = ''; // kein Rufname hinterlegt – der Name aus dem Anruf-Assistenten ist der fürs Telefon, nicht für die Begrüßung
     Color tone(ChatHint h) => switch (h) { ChatHint.answer => c.violet, ChatHint.running => c.mint, _ => c.amber };
     final big = t.headlineSmall?.copyWith(fontSize: compact ? 18 : 22, height: 1.28, fontWeight: FontWeight.w500, letterSpacing: -0.2);
     Widget label(String s) => Padding(

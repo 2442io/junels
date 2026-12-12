@@ -1376,7 +1376,24 @@ class _AssistantMessage extends StatelessWidget {
               child: Text(say, key: ValueKey(say), style: TextStyle(fontSize: 19, fontWeight: FontWeight.w500, height: 1.35, letterSpacing: -0.2, color: scheme.onSurface)),
             ),
           ),
-        if (hasWay && live) Padding(padding: const EdgeInsets.only(bottom: 10), child: StepWay(steps: entry.steps, tone: c.mint)),
+        if (hasWay && live)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+              decoration: BoxDecoration(color: scheme.surface, borderRadius: BorderRadius.circular(22), border: Border.all(color: c.border)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                StepPath(
+                  steps: [for (final st in entry.steps.length > 4 ? entry.steps.sublist(entry.steps.length - 4) : entry.steps) TodayPanel.stepName(st.tool)],
+                  tone: c.mint,
+                  figureSeat: true,
+                ),
+                if (stepDetail(entry.steps.last).isNotEmpty)
+                  Text('${tr('Schritt')} ${entry.steps.length} · ${stepDetail(entry.steps.last)}',
+                      maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: c.muted)),
+              ]),
+            ),
+          ),
         if (hasWay && !live)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),

@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../state/app_scope.dart';
 import '../state/meeting_audio.dart' show MeetingModels;
 import '../state/transcriber.dart';
+import 'nav.dart' show ShellControls;
 import 'theme.dart';
 import 'transcript_view.dart';
 import '../l10n.dart';
@@ -29,6 +30,7 @@ class _TranscribePageState extends State<TranscribePage> {
   @override
   void initState() {
     super.initState();
+    ShellControls.immersive.value++;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final trn = AppScope.read(context).transcriber;
       if (!trn.active) trn.start();
@@ -37,6 +39,7 @@ class _TranscribePageState extends State<TranscribePage> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.addPostFrameCallback((_) => ShellControls.immersive.value = (ShellControls.immersive.value - 1).clamp(0, 9));
     _title.dispose();
     _scroll.dispose();
     super.dispose();

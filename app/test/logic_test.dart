@@ -387,6 +387,11 @@ void main() {
       expect(sayLine(e), 'Zwei Salons haben Zeit.');
       expect(sayLine(a('')), '');
     });
+    test('Antwort nur aus einem Rollennamen ist keine Antwort', () {
+      expect(cleanModelText('user'), '');
+      expect(cleanModelText(' Assistant \n'), '');
+      expect(cleanModelText('user interface design'), 'user interface design');
+    });
     test('Auszug der letzten Antwort: eine Zeile, ohne Formatierung, gekürzt', () {
       final c = Conversation(id: 't', entries: [ChatEntry(role: 'assistant', text: '**Fertig.**\n\n- Punkt eins\n- Punkt zwei ${'x' * 200}')]);
       final sn = TodayPanel.snippet(c, max: 40);

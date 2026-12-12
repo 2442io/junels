@@ -1140,8 +1140,8 @@ class _SettingsSection extends StatelessWidget {
         SegmentedButton<String>(
           segments: [
             ButtonSegment(value: 'begleiter', label: Text(tr('Begleiter')), icon: const Icon(Icons.blur_on, size: 18)),
-            ButtonSegment(value: 'standard', label: Text(tr('Klassisch')), icon: const Icon(Icons.contrast, size: 18)),
-            ButtonSegment(value: 'junels', label: const Text('Junels · warm'), icon: const Icon(Icons.wb_sunny_outlined, size: 18)),
+            ButtonSegment(value: 'standard', label: Text(tr('Klassik')), icon: const Icon(Icons.contrast, size: 18)),
+            ButtonSegment(value: 'junels', label: Text(tr('Warm')), icon: const Icon(Icons.wb_sunny_outlined, size: 18)),
           ],
           selected: {const {'junels', 'begleiter'}.contains(app.settings.uiStyle) ? app.settings.uiStyle : 'standard'},
           showSelectedIcon: false,
@@ -1151,7 +1151,7 @@ class _SettingsSection extends StatelessWidget {
           padding: const EdgeInsets.only(top: 6),
           child: Text(
               app.settings.uiStyle == 'begleiter'
-                  ? tr('Begleiter: mittleres Grau, Start mit „Heute“. Hell/Dunkel gilt hier nicht.')
+                  ? tr('Begleiter: Junels als Figur, Start mit deinen Sachen als Karten, Sachen als Auftrag – Weg – Ergebnis. Hell/Dunkel gilt hier nicht.')
                   : tr('Klassisch und Junels · warm folgen der Einstellung Hell/Dunkel; „warm“ gilt für das helle Erscheinungsbild.'),
               style: Theme.of(context).textTheme.bodySmall),
         ),
