@@ -586,6 +586,19 @@ class _TitleBar extends StatelessWidget {
                   ? 'Junels'
                   : app.isLocked(app.current) ? tr('Privater Chat') : tr(app.current?.title ?? 'Neuer Chat'),
               style: t.titleMedium?.copyWith(fontSize: 16.5), overflow: TextOverflow.ellipsis),
+          // Design „Begleiter“: Modell, Profil und Verarbeitung stehen nicht mehr unter dem Titel
+          // (Profil und Verarbeitung sind die Knöpfe über dem Eingabefeld, das Modell liegt im Schnellmenü).
+          // Nur wenn mit dem Modell etwas nicht stimmt – fehlt, lädt, Fehler –, steht es hier.
+          if (app.settings.uiStyle == 'begleiter') ...[
+            if (!app.canChat || app.status == EngineStatus.loading || app.status == EngineStatus.error) ...[
+              const SizedBox(height: 2),
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                Container(width: 7, height: 7, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+                const SizedBox(width: 6),
+                Flexible(child: MonoText(label, size: 11)),
+              ]),
+            ],
+          ] else ...[
           const SizedBox(height: 2),
           Row(children: [
             Container(width: 7, height: 7, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
@@ -602,6 +615,7 @@ class _TitleBar extends StatelessWidget {
             ),
             if (route != null) Flexible(child: MonoText(' · $route', size: 11)),
           ]),
+          ],
         ],
       ),
     );

@@ -508,6 +508,10 @@ void main() {
         StepLog(step: 2, tool: 'open_page', args: {'url': 'https://geizhals.at/e-bikes'}),
         StepLog(step: 3, tool: 'calendar_list', thought: 'Zwei Angebote passen. Ich gleiche das mit deinem Kalender ab.'),
       ]);
+      // noch keine Antwort: nur Junels' Satz und der Weg sind zu sehen
+      busy.entries.last
+        ..text = ''
+        ..cards.clear();
       app.running = true;
       app.runningConvId = busy.id;
     }

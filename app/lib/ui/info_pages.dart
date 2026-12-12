@@ -14,6 +14,9 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.134.0', [
+    'Kopfleiste ruhiger: Unter dem Titel steht nicht mehr Modell · Profil · Verarbeitung. Profil und Verarbeitung sind weiter die Knöpfe über dem Eingabefeld, das Modell liegt im Schnellmenü unter Einstellungen. Nur wenn ein Modell fehlt, lädt oder einen Fehler hat, steht es unter dem Titel',
+  ]),
   ('1.133.0', [
     'Die Figur erklärt sich: Ist Junels rot, gelb oder violett, steht ganz oben im Schnellmenü „Das ist gerade los“ – mit dem Grund (Hinweis, Rückfrage, Freigabe, neue Antwort, Mitteilung) und einem Tipp direkt dorthin',
     'Offene Sache: Der Weg läuft waagrecht wie auf dem Startbild (eine Zeile statt einer Liste), darunter steht, worum es im aktuellen Schritt geht',
