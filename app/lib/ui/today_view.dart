@@ -345,12 +345,14 @@ class SacheCard extends StatelessWidget {
             if (action != null) ...[
               const SizedBox(height: 12),
               // der ganze Knopf gehört zur Karte: ein Tipp genügt
-              Container(
-                height: 44,
-                padding: const EdgeInsets.symmetric(horizontal: 22),
-                decoration: BoxDecoration(color: tone, borderRadius: BorderRadius.circular(22)),
-                alignment: Alignment.center,
-                child: Text(action!, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: Color(0xFF2A2208))),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Container(
+                  height: 40,
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  decoration: BoxDecoration(color: tone, borderRadius: BorderRadius.circular(20)),
+                  child: Center(widthFactor: 1, child: Text(action!, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: Color(0xFF2A2208)))),
+                ),
               ),
             ],
           ]),
