@@ -14,6 +14,10 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.139.0', [
+    'Meldungen wie „Danke für die Bewertung.“ kommen jetzt oben im Kopf statt unten: Sie verdecken weder das Eingabefeld noch die Figur und verschwinden nach ein paar Sekunden von selbst (mit Knopf nach mindestens 5 Sekunden). Tippen oder Wischen nach oben schließt sie sofort',
+    'Website (Server v17): Am Handy lässt sich die Seite nicht mehr nach rechts wischen',
+  ]),
   ('1.138.0', [
     'Die Figur im Himmel des Startbilds ist jetzt nach Wetter, Jahreszeit und Festtag gekleidet: bei Regen und Gewitter immer mit Regenschirm; bei Sonne am Tag im Sommer-Outfit mit Strohhut und Sonnenbrille; im Winter (Dezember bis Februar) und bei Schnee mit Mütze; im Advent bis zum Stefanitag mit roter Weihnachtsmütze; von Karfreitag bis Ostermontag mit Hasenohren',
     'Bei starkem Wind (ab 30 km/h) wird die Figur verblasen: Sie lehnt sich gegen den Wind, Luftstriche ziehen vorbei. Dafür holt die Wetterabfrage jetzt auch die Windstärke mit',

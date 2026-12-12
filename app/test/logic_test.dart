@@ -1,7 +1,9 @@
 // App-Logik-Tests: laufen bei jedem Build (CI). Ein Fehler hier stoppt die Veröffentlichung.
 // Geprüft wird das Verhalten, das im Alltag schon einmal kaputt war.
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:offline_agent/ui/top_notice.dart';
 import 'package:offline_agent/data/models.dart';
 import 'package:offline_agent/state/app_controller.dart';
 import 'package:offline_agent/state/memory_store.dart';
@@ -887,6 +889,49 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
     });
     test('erste Zeile ohne Formatierung', () {
       expect(TodayPanel.firstLine('\n**Heute** zwei Termine\nund mehr'), 'Heute zwei Termine');
+    });
+  });
+
+  group('Meldungen oben', () {
+    test('Dauer: mindestens 2,5 s, mit Knopf 5 s, höchstens 8 s', () {
+      expect(TopNotice.stay(const Duration(seconds: 1)), const Duration(milliseconds: 2500));
+      expect(TopNotice.stay(const Duration(seconds: 4)), const Duration(seconds: 4));
+      expect(TopNotice.stay(const Duration(seconds: 2), action: true), const Duration(seconds: 5));
+      expect(TopNotice.stay(const Duration(minutes: 1)), const Duration(seconds: 8));
+    });
+    testWidgets('jede Meldung der App steht oben und verschwindet von selbst', (tester) async {
+      var pressed = 0;
+      await tester.pumpWidget(MaterialApp(
+        builder: (context, child) => Stack(fit: StackFit.expand, children: [TopMessenger(child: child!), const TopNoticeLayer()]),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => Center(
+              child: ElevatedButton(
+                onPressed: () => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: const Text('Danke für die Bewertung.'), action: SnackBarAction(label: 'Kommentar', onPressed: () => pressed++))),
+                child: const Text('los'),
+              ),
+            ),
+          ),
+        ),
+      ));
+      await tester.tap(find.text('los'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Danke für die Bewertung.'), findsOneWidget);
+      // oben, nicht unten
+      expect(tester.getCenter(find.text('Danke für die Bewertung.')).dy, lessThan(120));
+      await tester.tap(find.text('Kommentar'));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(pressed, 1);
+      expect(find.text('Danke für die Bewertung.'), findsNothing);
+      // ohne Knopfdruck: nach der Zeit von selbst weg
+      await tester.tap(find.text('los'));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Danke für die Bewertung.'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Danke für die Bewertung.'), findsNothing);
+      await tester.pumpAndSettle();
     });
   });
 }

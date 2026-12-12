@@ -35,6 +35,7 @@ import 'package:offline_agent/ui/help_page.dart';
 import 'package:offline_agent/ui/junels_figure.dart';
 import 'package:offline_agent/ui/home_shell.dart';
 import 'package:offline_agent/ui/today_view.dart';
+import 'package:offline_agent/ui/top_notice.dart';
 import 'package:offline_agent/ui/knowledge_page.dart';
 import 'package:offline_agent/ui/settings_page.dart';
 import 'package:offline_agent/ui/system_check.dart';
@@ -539,6 +540,8 @@ void main() {
       'b12_abend': (const Size(412, 1200), home()),
       'b13_sonne': (const Size(412, 600), home()),
       'b14_mac_morgen': (const Size(1440, 900), home()),
+      // Meldung oben im Kopf statt unten über dem Eingabefeld
+      'b16_meldung': (const Size(412, 700), Stack(fit: StackFit.expand, children: [home(chat: 'c5'), const TopNoticeLayer()])),
       // alle Aufmachungen der Figur nebeneinander
       'b15_figuren': (
         const Size(900, 300),
@@ -622,6 +625,8 @@ void main() {
         sky.entries.add(wx(0, 21.4, at(12, 10)));
         app.nextEvent = CalendarEvent('Team-Meeting', at(15, 30), at(16, 0));
       },
+      'b16_meldung': () => TopNotice.show(const Text('Danke für die Bewertung.'), action: SnackBarAction(label: 'Kommentar', onPressed: () {})),
+      'b15_figuren': TopNotice.hide,
       'b14_mac_morgen': () {
         TodayPanel.clock = () => at(8, 10);
         sky.entries.add(wx(61, 6.2, at(7, 2)));
@@ -663,6 +668,7 @@ void main() {
       }
       FlutterError.onError = FlutterError.presentError;
     }
+    TopNotice.hide();
     TodayPanel.clock = DateTime.now;
     tester.view.resetPhysicalSize();
     tester.view.resetDevicePixelRatio();
