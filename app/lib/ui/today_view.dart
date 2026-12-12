@@ -221,7 +221,7 @@ class TodayPanel extends StatelessWidget {
       final auto = feedConv == null ? 0 : feedConv.entries.where((e) => e.role == 'assistant' && e.error == null && _sameDay(e.time, now)).length;
       if (done.isNotEmpty || auto > 0) {
         final names = [for (final x in done.take(3)) tr(x.title)];
-        cards.add(SacheCard(
+        cards.insert(need.take(3).length + (waiting > 0 ? 1 : 0), SacheCard(
           check: true,
           tone: c.mint,
           kicker: tr('Dein Tag'),
@@ -338,7 +338,7 @@ class TodayPanel extends StatelessWidget {
         kind: kind,
         hour: now.hour + now.minute / 60,
         // Junels steht selbst im Himmel – mit Schirm, Mütze oder Sonnenbrille, je nach Wetter
-        corner: JunelsFigure(mood: JunelsMood.idle, size: compact ? 40 : 46, wear: JunelsWear.forWeather(kind, night: night)),
+        corner: JunelsFigure(mood: JunelsMood.idle, size: compact ? 48 : 58, wear: JunelsWear.forWeather(kind, night: night)),
         onTap: w == null
             ? null
             : () {
@@ -405,7 +405,7 @@ class TodayPanel extends StatelessWidget {
                   child: Text.rich(
                     TextSpan(children: [
                       TextSpan(text: '${tr('Als Nächstes von selbst')}: '),
-                      TextSpan(text: '${tr(auto.$1)} · ${whenNext(auto.$2, now: now)}', style: TextStyle(fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface)),
+                      TextSpan(text: '${whenNext(auto.$2, now: now)} · ${tr(auto.$1)}', style: TextStyle(fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface)),
                     ]),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,

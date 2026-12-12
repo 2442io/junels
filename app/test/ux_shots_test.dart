@@ -536,7 +536,7 @@ void main() {
       'b10_mac_sache': (const Size(1440, 900), home(chat: 'c5')),
       // Startbild nach Tageszeit: morgens (Regen, Termin, Morgen-Übersicht), abends (Schnee, Rückblick), mittags (Sonne)
       'b11_morgen': (const Size(412, 1000), home()),
-      'b12_abend': (const Size(412, 1000), home()),
+      'b12_abend': (const Size(412, 1200), home()),
       'b13_sonne': (const Size(412, 600), home()),
       'b14_mac_morgen': (const Size(1440, 900), home()),
     };
