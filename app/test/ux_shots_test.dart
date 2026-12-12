@@ -32,6 +32,7 @@ import 'package:offline_agent/ui/self_test_page.dart';
 import 'package:offline_agent/ui/monitor_page.dart';
 import 'package:offline_agent/ui/flows_page.dart';
 import 'package:offline_agent/ui/help_page.dart';
+import 'package:offline_agent/ui/junels_figure.dart';
 import 'package:offline_agent/ui/home_shell.dart';
 import 'package:offline_agent/ui/knowledge_page.dart';
 import 'package:offline_agent/ui/settings_page.dart';
@@ -498,10 +499,15 @@ void main() {
         ..entries.last.error = 'Die Seite war nicht erreichbar.'
         ..seen = demo[1].updated.subtract(const Duration(minutes: 1));
       demo[2].seen = demo[2].updated.subtract(const Duration(minutes: 1));
+      // und eine Sache, an der Junels gerade arbeitet (dorthin läuft die Figur)
+      if (demo.length >= 4) {
+        app.running = true;
+        app.runningConvId = demo[3].id;
+      }
     }
     Widget home({String? chat}) => Builder(builder: (_) {
           app.current = chat == null ? null : app.conversations.firstWhere((c) => c.id == chat);
-          return const HomeShell();
+          return const JunelsStage(child: HomeShell());
         });
     final shots = <String, (Size, Widget)>{
       'b1_start': (const Size(412, 900), home()),

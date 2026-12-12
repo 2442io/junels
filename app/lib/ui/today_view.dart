@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../data/models.dart';
 import '../l10n.dart';
 import '../state/app_controller.dart';
+import 'junels_figure.dart';
 import 'nav.dart';
 import 'system_check.dart';
 import 'theme.dart';
@@ -115,8 +116,9 @@ class TodayPanel extends StatelessWidget {
           compact: compact,
           onTap: () => openSection(context, AppSection.inbox),
         ),
-      for (final x in work.take(3))
+      for (final (i, x) in work.take(3).indexed)
         SacheCard(
+          figureSeat: i == 0,
           tone: c.mint,
           kicker: app.hintFor(x) == ChatHint.queued ? tr('Wartet') : tr('Arbeitet'),
           title: app.isLocked(x) ? tr('Privater Chat') : tr(x.title),
@@ -191,6 +193,15 @@ class TodayPanel extends StatelessWidget {
     final pending = x.entries.expand((e) => e.actions).where((a) => a['status'] == 'pending').firstOrNull;
     final who = pending == null ? '' : ((pending['name'] ?? '').isNotEmpty ? pending['name']! : (pending['to'] ?? ''));
     final err = h == ChatHint.error;
+    final entry = pending == null ? null : x.entries.firstWhere((e) => e.actions.contains(pending));
+    final body = (pending?['body'] ?? '').replaceAll(RegExp(r'\s+'), ' ').trim();
+    final lastText = x.entries.lastOrNull?.text ?? '';
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    void answer(String text) {
+      // gleich hier antworten – Junels arbeitet in der Sache weiter, du bleibst auf dem Startbild
+      app.send(text, target: x);
+    }
+
     return SacheCard(
       tone: err ? c.red : c.amber,
       kicker: err ? tr('Hinweis') : tr('Braucht dich'),
@@ -198,9 +209,28 @@ class TodayPanel extends StatelessWidget {
       sub: locked
           ? ''
           : pending != null
-              ? [tr('Freigabe'), if (who.isNotEmpty) '${tr('an')} $who', if ((pending['subject'] ?? '').isNotEmpty) pending['subject']!].join(' · ')
+              ? [
+                  tr('Freigabe'),
+                  if (who.isNotEmpty) '${tr('an')} $who',
+                  if ((pending['subject'] ?? '').isNotEmpty) pending['subject']!,
+                  if (body.isNotEmpty && !compact) body.length > 90 ? '${body.substring(0, 90)} …' : body,
+                ].join(' · ')
               : snippet(x, max: compact ? 70 : 120),
-      action: err ? tr('Ansehen') : (pending != null ? tr('Ansehen & freigeben') : tr('Antworten')),
+      actions: [
+        if (!locked && pending != null && entry != null)
+          (
+            tr('Freigeben'),
+            () async {
+              final msg = await app.runAction(entry, entry.actions.indexOf(pending), approval: 'Du hast auf dem Startbild „Freigeben“ getippt');
+              messenger?.showSnackBar(SnackBar(content: Text(tr(msg))));
+            }
+          ),
+        if (!locked && pending == null && h == ChatHint.question && app.canChat && yesNoQuestion(lastText)) ...[
+          (tr('Ja'), () => answer(tr('Ja'))),
+          (tr('Nein'), () => answer(tr('Nein'))),
+        ],
+      ],
+      action: err || pending != null ? tr('Ansehen') : tr('Antworten'),
       strong: true,
       compact: compact,
       selected: app.current?.id == x.id,
@@ -294,6 +324,8 @@ class SacheCard extends StatelessWidget {
     required this.onTap,
     this.sub = '',
     this.action,
+    this.actions = const [],
+    this.figureSeat = false,
     this.strong = false,
     this.busy = false,
     this.compact = false,
@@ -302,6 +334,12 @@ class SacheCard extends StatelessWidget {
   final Color tone;
   final String kicker, title, sub;
   final String? action;
+
+  /// Antworten mit einem Tipp: der erste Knopf ist der Hauptknopf.
+  final List<(String, VoidCallback)> actions;
+
+  /// Hier nimmt die Figur Platz, solange sie an dieser Sache arbeitet.
+  final bool figureSeat;
 
   /// Hervorgehoben (Rand in der Zustandsfarbe): Junels braucht dich.
   final bool strong;
@@ -328,8 +366,9 @@ class SacheCard extends StatelessWidget {
               Container(width: 7, height: 7, decoration: BoxDecoration(color: tone, shape: BoxShape.circle)),
               const SizedBox(width: 7),
               Text(kicker.toUpperCase(), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.7, color: tone)),
+              if (figureSeat) ...[const Spacer(), SizedBox(key: JunelsSeat.card, width: compact ? 28 : 36, height: compact ? 28 : 36)],
             ]),
-            const SizedBox(height: 6),
+            SizedBox(height: figureSeat ? 0 : 6),
             Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: compact ? 14.5 : 16.5, fontWeight: FontWeight.w600, height: 1.3, color: scheme.onSurface)),
             if (busy) ...[
               const SizedBox(height: 10),
@@ -342,18 +381,28 @@ class SacheCard extends StatelessWidget {
               SizedBox(height: busy ? 8 : 4),
               Text(sub, maxLines: compact ? 1 : 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: compact ? 12.5 : 13.5, height: 1.4, color: c.muted)),
             ],
-            if (action != null) ...[
+            if (action != null || actions.isNotEmpty) ...[
               const SizedBox(height: 12),
-              // der ganze Knopf gehört zur Karte: ein Tipp genügt
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Container(
-                  height: 40,
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  decoration: BoxDecoration(color: tone, borderRadius: BorderRadius.circular(20)),
-                  child: Center(widthFactor: 1, child: Text(action!, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: Color(0xFF2A2208)))),
-                ),
-              ),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                for (final (i, a) in [...actions, if (action != null) (action!, onTap)].indexed)
+                  Material(
+                    color: i == 0 ? tone : Colors.transparent,
+                    shape: StadiumBorder(side: BorderSide(color: i == 0 ? tone : c.borderStrong)),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: a.$2,
+                      child: Container(
+                        height: 40,
+                        constraints: const BoxConstraints(minWidth: 64),
+                        padding: const EdgeInsets.symmetric(horizontal: 18),
+                        child: Center(
+                          widthFactor: 1,
+                          child: Text(a.$1, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: i == 0 ? const Color(0xFF2A2208) : scheme.onSurface)),
+                        ),
+                      ),
+                    ),
+                  ),
+              ]),
             ],
           ]),
         ),

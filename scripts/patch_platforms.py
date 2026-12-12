@@ -132,11 +132,26 @@ def _widget_resources(res: Path):
 ''')
 
 
+def copy_icons(kind: str, dest: Path):
+    """App-Icon mit der Junels-Figur (erzeugt von scripts/make_icons.py) in das Plattform-Projekt kopieren."""
+    src = Path(__file__).resolve().parent / "icons" / kind
+    if not src.exists() or not dest.exists():
+        return
+    n = 0
+    for f in src.rglob("*.png"):
+        target = dest / f.relative_to(src)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(f, target)
+        n += 1
+    log(f"App-Icon: {n} Bilder ({kind})")
+
+
 def patch_android():
     android = APP / "android"
     if not android.exists():
         return
     print("Android")
+    copy_icons("android", android / "app/src/main/res")
 
     def manifest(s):
         if "xmlns:tools" not in s:
@@ -390,6 +405,7 @@ def patch_macos():
     if not mac.exists():
         return
     print("macOS")
+    copy_icons("macos", mac / "Runner/Assets.xcassets/AppIcon.appiconset")
 
     def app_delegate(s):
         # Fenster schließen beendet die App nicht (geplante Prompts laufen weiter);

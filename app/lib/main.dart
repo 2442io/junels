@@ -9,6 +9,7 @@ import 'state/background_work.dart';
 import 'state/voice_service.dart' show appLog;
 import 'ui/home_shell.dart';
 import 'ui/nav.dart' show ShellControls, ShellObserver;
+import 'ui/junels_figure.dart' show JunelsStage;
 import 'ui/quick_nav.dart' show QuickFabLayer;
 import 'ui/theme.dart';
 
@@ -74,7 +75,7 @@ class OfflineAgentApp extends StatelessWidget {
               navigatorObservers: [_shellObserver],
               // Schnellmenü als schwebender Knopf rechts unten – mit einer Hand erreichbar (Handy, Unterseiten)
               builder: (context, child) => QuickFabLayer(child: child ?? const SizedBox()),
-              home: const HomeShell(),
+              home: const JunelsStage(child: HomeShell()),
             ),
           ),
         ),

@@ -1442,4 +1442,6 @@ const enStrings = <String, String>{
   'denkt nach …': 'thinking …',
   'Schritt': 'Step',
   'Alle Sachen durchsuchen': 'Search all things',
+  'Freigeben': 'Approve',
+  'Ja': 'Yes',
 };

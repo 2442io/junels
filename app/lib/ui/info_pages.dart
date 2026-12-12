@@ -14,6 +14,12 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.130.0', [
+    'Junels läuft zur Aufgabe: Arbeitet Junels an einer Sache, die auf dem Startbild zu sehen ist, verlässt die Figur ihren Platz im Eingabefeld, setzt sich auf die Karte „Arbeitet“ und kommt danach zurück',
+    'Junels hört zu: Solange das Mikrofon aufnimmt, kommt die Figur ein Stück nach vorn, schließt die Augen und ihr Punkt pulsiert',
+    'Antworten mit einem Tipp auf dem Startbild: Freigaben haben den Knopf „Freigeben“ (Empfänger, Betreff und Textanfang stehen auf der Karte), Ja/Nein-Rückfragen die Knöpfe „Ja“ und „Nein“. Junels arbeitet danach in der Sache weiter – du bleibst auf dem Startbild. „Ansehen“ bzw. „Antworten“ öffnet wie bisher die Sache',
+    'Neues App-Icon mit der Figur (Mac und Android). Am Mac sitzt die Figur oben in der linken Leiste',
+  ]),
   ('1.129.0', [
     'Startbild als Faden mit Karten statt Liste: „Braucht dich“ (gelb, mit einem Knopf: Antworten bzw. Ansehen & freigeben), „Hinweis“ (rot, wenn etwas schiefging), „Arbeitet“ (grün, mit laufendem Balken und dem aktuellen Schritt), „Neu für dich“ (violett, mit dem Anfang der Antwort). Alles Ältere steht kompakt unter „Früher“',
     'Ein Feld für alles: Beim Tippen auf dem Startbild zeigt Junels passende frühere Sachen und Skills direkt über dem Feld. Antippen = dort weitermachen bzw. Skill einsetzen, Senden = neue Sache. Die Lupe oben entfällt; „Alle Sachen durchsuchen“ steht in derselben Liste',

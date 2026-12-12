@@ -1768,7 +1768,7 @@ class _InputBarState extends State<_InputBar> {
             ),
             child: Row(children: [
               // links: Junels selbst – zeigt den Stand, Antippen öffnet das Schnellmenü
-              JunelsButton(app: app, tooltip: tr('Schnellmenü'), onTap: () => showQuickMenu(context)),
+              JunelsButton(app: app, seat: true, tooltip: tr('Schnellmenü'), onTap: () => showQuickMenu(context)),
               const SizedBox(width: 2),
               Expanded(
                 child: InkWell(
@@ -2113,7 +2113,7 @@ class _InputBarState extends State<_InputBar> {
                     final tools = <Widget>[
                       // dieselbe Stelle wie in der eingeklappten Leiste: links unten
                       if (app.settings.uiStyle == 'begleiter' && MediaQuery.sizeOf(context).width < 1100)
-                        JunelsButton(app: app, size: 42, tooltip: tr('Schnellmenü'), onTap: () => showQuickMenu(context)),
+                        JunelsButton(app: app, size: 42, seat: true, tooltip: tr('Schnellmenü'), onTap: () => showQuickMenu(context)),
                       if (Platform.isAndroid)
                         PopupMenuButton<String>(
                           tooltip: tr('Anhängen'),

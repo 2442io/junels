@@ -1168,3 +1168,14 @@ bool suggestContinue(Conversation last, ChatHint hint, {DateTime? now, Duration 
   final name = skillName ?? (T s) => (s as dynamic).name as String;
   return (hits.take(3).toList(), [for (final s in skills) if (name(s).toLowerCase().contains(q)) s].take(2).toList());
 }
+
+/// Lässt sich die Rückfrage mit Ja oder Nein beantworten? („Soll ich buchen?“ ja – „Welche Farbe?“ nein.)
+bool yesNoQuestion(String text) {
+  final t = text.trimRight();
+  if (!t.endsWith('?')) return false;
+  // nur der letzte Satz zählt
+  final cut = t.substring(0, t.length - 1).lastIndexOf(RegExp(r'[.!?\n]'));
+  final q = t.substring(cut + 1).trim().toLowerCase();
+  if (RegExp(r'\b(oder|welche[rsnm]?|was|wann|wo|wie|wer|wen|wem|warum|wohin|which|what|when|where|how|who|why|or)\b').hasMatch(q)) return false;
+  return RegExp(r'^(soll|sollen|möchtest|willst|darf|kann|passt|ist|sind|hast|magst|brauchst|wäre|stimmt|geht|should|shall|do|does|is|are|can|may|would|want)\b').hasMatch(q);
+}

@@ -343,6 +343,15 @@ void main() {
       expect(startMatches('e', all, const <String>[], skillName: (s) => s).$1, isEmpty);
       expect(startMatches('bike', all, const <String>[], skillName: (s) => s).$1.length, 3);
     });
+    test('Rückfrage mit einem Tipp: Ja/Nein nur, wenn die Frage so zu beantworten ist', () {
+      expect(yesNoQuestion('Montag 17:20 wäre frei. Soll ich buchen?'), isTrue);
+      expect(yesNoQuestion('Passt dir das?'), isTrue);
+      expect(yesNoQuestion('Should I send it?'), isTrue);
+      expect(yesNoQuestion('Welche Farbe möchtest du?'), isFalse);
+      expect(yesNoQuestion('Soll ich Montag oder Dienstag buchen?'), isFalse);
+      expect(yesNoQuestion('Wann passt es dir?'), isFalse);
+      expect(yesNoQuestion('Ich habe gebucht.'), isFalse);
+    });
     test('Auszug der letzten Antwort: eine Zeile, ohne Formatierung, gekürzt', () {
       final c = Conversation(id: 't', entries: [ChatEntry(role: 'assistant', text: '**Fertig.**\n\n- Punkt eins\n- Punkt zwei ${'x' * 200}')]);
       final sn = TodayPanel.snippet(c, max: 40);
