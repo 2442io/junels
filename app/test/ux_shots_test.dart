@@ -490,6 +490,15 @@ void main() {
       await _demo();
     });
     app.settings.uiStyle = 'begleiter';
+    // Zustände fürs Startbild: eine Freigabe, ein Hinweis, eine neue Antwort
+    final demo = [for (final c in app.conversations) if (c.entries.isNotEmpty && c.entries.last.role == 'assistant' && c.id != 'c5') c];
+    if (demo.length >= 3) {
+      demo[0].entries.last.actions.add({'status': 'pending', 'name': 'Studio Hernals', 'subject': 'Termin am Montag 17:20'});
+      demo[1]
+        ..entries.last.error = 'Die Seite war nicht erreichbar.'
+        ..seen = demo[1].updated.subtract(const Duration(minutes: 1));
+      demo[2].seen = demo[2].updated.subtract(const Duration(minutes: 1));
+    }
     Widget home({String? chat}) => Builder(builder: (_) {
           app.current = chat == null ? null : app.conversations.firstWhere((c) => c.id == chat);
           return const HomeShell();
