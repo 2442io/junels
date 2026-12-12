@@ -1,13 +1,16 @@
 // Startbild im Design „Begleiter“: keine leere Unterhaltung, sondern die Sachen, die Junels für dich in Arbeit hat.
-// Oben ein Satz zum Stand, dann „Wartet auf dich“ und „Zuletzt“. Heute und Verlauf sind hier eine Liste.
+// Oben der Himmel von heute, dann die Karten (wartet, arbeitet, neu) und darunter alle Sachen:
+// Suche, Themen als Reiter (Alle, Angeheftet, Ordner) und die Liste – früher zwei Seiten, jetzt eine.
 
 import 'package:flutter/material.dart';
 
 import '../data/models.dart';
 import '../l10n.dart';
 import '../state/app_controller.dart';
+import 'chat_style.dart';
 import 'junels_figure.dart';
 import 'nav.dart';
+import 'sidebar.dart';
 import 'system_check.dart';
 import 'theme.dart';
 import 'weather_card.dart';
@@ -109,18 +112,6 @@ class TodayPanel extends StatelessWidget {
     // Karten zeigen höchstens drei je Art – der Rest steht unter „Früher“
     rest.insertAll(0, [...need.skip(3), ...work.skip(3), ...news.skip(3)]);
     final waiting = app.notifier.visible.where((i) => i.waiting).length + app.memory.pending.length;
-    Widget label(String s) => Padding(
-          padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
-          child: Text(s.toUpperCase(), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 0.7, color: c.muted)),
-        );
-    Widget block(List<Widget> rows, {Color? edge}) => Material(
-          color: Theme.of(context).colorScheme.surface,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: BorderSide(color: edge ?? c.border)),
-          clipBehavior: Clip.antiAlias,
-          child: Column(children: [
-            for (var i = 0; i < rows.length; i++) ...[if (i > 0) Divider(height: 1, color: c.border), rows[i]],
-          ]),
-        );
     void open(Conversation x) {
       app.selectConversation(x);
       // Mac: falls gerade ein anderer Bereich offen ist, zurück zur Sache
@@ -261,15 +252,11 @@ class TodayPanel extends StatelessWidget {
       ],
       if (cards.isNotEmpty) const SizedBox(height: 14),
       for (final (i, w) in cards.indexed) Padding(padding: const EdgeInsets.only(bottom: 10), child: Appear(delay: i * 70, child: w)),
-      if (rest.isNotEmpty) ...[
-        label(tr('Früher')),
-        block([for (final x in rest.take(recent)) _row(context, x)]),
+      // Alle Sachen auf derselben Seite: Suche, Themen-Reiter, Liste (ohne die Karten oben noch einmal)
+      if (total > 0 || app.conversations.isNotEmpty) ...[
+        const SizedBox(height: 10),
+        SachenBrowser(app: app, shown: {for (final x in [...need.take(3), ...work.take(3), ...news.take(3)]) x.id}, row: _row),
       ],
-      if (onAll != null && total > 0)
-        Padding(
-          padding: const EdgeInsets.only(top: 4),
-          child: TextButton(onPressed: onAll, child: Text(rest.length > recent ? '${tr('Alle zeigen')} ($total)' : tr('Suchen, Ordner und mehr'))),
-        ),
     ]);
   }
 
@@ -584,13 +571,17 @@ class TodayPanel extends StatelessWidget {
         : pending != null
             ? [if (who.isNotEmpty) '${tr('an')} $who', if ((pending['subject'] ?? '').isNotEmpty) pending['subject']!].join(' · ')
             : (h == ChatHint.question || h == ChatHint.error ? snippet(x, max: 70) : when(x.updated));
+    final mark = h != ChatHint.none || x.private ? null : styleMark(context, icon: x.icon, color: x.color, size: 18);
     return _SacheRow(
       icon: icon,
+      mark: mark,
       tone: tone,
       title: locked ? tr('Privater Chat') : tr(x.title),
       sub: [if (state.isNotEmpty) state, if (detail.isNotEmpty) detail].join(' · '),
       busy: h == ChatHint.running,
+      pinned: x.pinned,
       selected: app.current?.id == x.id,
+      onLongPress: () => showChatMenu(context, x),
       onTap: () {
         app.selectConversation(x);
         // Mac: falls gerade ein anderer Bereich offen ist, zurück zur Sache
@@ -601,12 +592,15 @@ class TodayPanel extends StatelessWidget {
 }
 
 class _SacheRow extends StatelessWidget {
-  const _SacheRow({required this.icon, required this.tone, required this.title, required this.sub, required this.onTap, this.busy = false, this.selected = false});
+  const _SacheRow(
+      {required this.icon, required this.tone, required this.title, required this.sub, required this.onTap, this.onLongPress, this.mark, this.busy = false, this.pinned = false, this.selected = false});
   final IconData icon;
+  final Widget? mark;
   final Color tone;
   final String title, sub;
   final VoidCallback onTap;
-  final bool busy, selected;
+  final VoidCallback? onLongPress;
+  final bool busy, pinned, selected;
 
   @override
   Widget build(BuildContext context) {
@@ -614,12 +608,14 @@ class _SacheRow extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return InkWell(
       onTap: onTap,
+      onLongPress: onLongPress,
+      onSecondaryTap: onLongPress,
       child: Container(
         constraints: const BoxConstraints(minHeight: 56),
         color: selected ? c.mint.withValues(alpha: 0.14) : null,
         padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
         child: Row(children: [
-          SizedBox(width: 24, child: Icon(icon, size: 19, color: tone)),
+          SizedBox(width: 24, child: mark ?? Icon(icon, size: 19, color: tone)),
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
@@ -633,6 +629,9 @@ class _SacheRow extends StatelessWidget {
           if (busy) ...[
             const SizedBox(width: 10),
             const SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 2)),
+          ] else if (pinned) ...[
+            const SizedBox(width: 10),
+            Icon(Icons.push_pin, size: 14, color: c.faint),
           ],
         ]),
       ),
@@ -898,5 +897,317 @@ class Appear extends StatelessWidget {
         );
       },
     );
+  }
+}
+
+/// Alle Sachen auf dem Startbild: Suche oben, darunter die Themen als Reiter (Alle, Angeheftet, Ordner),
+/// dann die Liste. Ersetzt die eigene Seite „Alle Sachen“ und den Block „Früher“.
+class SachenBrowser extends StatefulWidget {
+  const SachenBrowser({super.key, required this.app, required this.shown, required this.row});
+  final AppController app;
+
+  /// Sachen, die oben schon als Karte stehen – unter „Alle“ ohne Suche nicht doppelt zeigen.
+  final Set<String> shown;
+
+  /// Zeile einer Sache (wie auf dem Startbild).
+  final Widget Function(BuildContext context, Conversation x) row;
+
+  /// Gewählter Reiter, für die Sitzung gemerkt: '' = Alle, '#pin' = Angeheftet, sonst Ordnerpfad.
+  static String tab = '';
+
+  /// Hochzählen = Suche aufs Startbild holen und Tastatur öffnen (z. B. „Alle Sachen durchsuchen“).
+  static final focusRequest = ValueNotifier<int>(0);
+
+  @override
+  State<SachenBrowser> createState() => _SachenBrowserState();
+}
+
+class _SachenBrowserState extends State<SachenBrowser> {
+  final _search = TextEditingController();
+  final _focus = FocusNode();
+  final _fieldKey = GlobalKey();
+  String _q = '';
+  int _limit = 8;
+
+  @override
+  void initState() {
+    super.initState();
+    SachenBrowser.focusRequest.addListener(_onFocusRequest);
+  }
+
+  @override
+  void dispose() {
+    SachenBrowser.focusRequest.removeListener(_onFocusRequest);
+    _search.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  void _onFocusRequest() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final ctx = _fieldKey.currentContext;
+      if (ctx != null) Scrollable.ensureVisible(ctx, duration: const Duration(milliseconds: 280), curve: Curves.easeOutCubic, alignment: 0.05);
+      _focus.requestFocus();
+    });
+  }
+
+  void _select(String t) => setState(() {
+        SachenBrowser.tab = t;
+        _limit = 8;
+      });
+
+  bool _matches(Conversation x, String q) {
+    final app = widget.app;
+    if (x.private) return !app.isLocked(x) && x.title.toLowerCase().contains(q);
+    return x.title.toLowerCase().contains(q) || x.entries.any((e) => e.text.toLowerCase().contains(q));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = widget.app;
+    final c = AppColors.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final desk = MediaQuery.sizeOf(context).width >= 1100;
+    final normal = app.conversations.where((x) => !AppController.isRoutineChat(x)).toList();
+    final routines = app.conversations.any(AppController.isRoutineChat);
+    final pinned = normal.where((x) => x.pinned).toList();
+    final folders = app.chatFolders;
+    final top = [
+      ...folders.where((f) => !f.contains('/') && app.folderPinned(f)),
+      ...folders.where((f) => !f.contains('/') && !app.folderPinned(f)),
+    ];
+    var tab = SachenBrowser.tab;
+    // Reiter, den es nicht mehr gibt (Ordner aufgelöst, nichts mehr angeheftet): zurück zu „Alle“
+    if ((tab == '#pin' && pinned.isEmpty) || (tab.isNotEmpty && !tab.startsWith('#') && !folders.contains(tab))) tab = SachenBrowser.tab = '';
+    final q = _q.trim().toLowerCase();
+    final folderTab = tab.isNotEmpty && !tab.startsWith('#');
+
+    // ---- Liste des Reiters
+    var list = switch (tab) {
+      '' => q.isEmpty ? normal.where((x) => !widget.shown.contains(x.id)).toList() : app.conversations.toList(),
+      '#pin' => pinned,
+      _ => normal.where((x) => AppController.inFolder(x.folder, tab)).toList(),
+    };
+    if (q.isNotEmpty) list = list.where((x) => _matches(x, q)).toList();
+    list.sort((a, b) {
+      if (q.isEmpty && tab == '' && a.pinned != b.pinned) return a.pinned ? -1 : 1;
+      return b.updated.compareTo(a.updated);
+    });
+    final subs = folderTab && q.isEmpty ? folders.where((f) => AppController.folderParent(f) == tab).toList() : const <String>[];
+    // im Ordner nur die Chats direkt darin; Unterordner stehen als eigene Zeilen oben
+    if (folderTab && q.isEmpty) list = list.where((x) => x.folder == tab).toList();
+
+    // ---- Reiter
+    Widget chip({required String label, required bool on, Widget? lead, String? count, VoidCallback? onTap, VoidCallback? onMenu, String? dropFolder, bool dropTop = false}) {
+      Widget pill(bool hot) => Material(
+            color: hot ? c.mint.withValues(alpha: 0.28) : (on ? c.mint.withValues(alpha: 0.16) : scheme.surface),
+            shape: StadiumBorder(side: BorderSide(color: on || hot ? c.mint : c.border)),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
+              onLongPress: onMenu,
+              onSecondaryTap: onMenu,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  if (lead != null) ...[lead, const SizedBox(width: 7)],
+                  Text(label, style: TextStyle(fontSize: 14, fontWeight: on ? FontWeight.w700 : FontWeight.w500, color: on ? c.mint : scheme.onSurface)),
+                  if (count != null) ...[const SizedBox(width: 6), Text(count, style: TextStyle(fontFamily: Ui.mono, fontSize: 11, color: c.faint))],
+                ]),
+              ),
+            ),
+          );
+      // Mac: Sachen auf einen Ordner-Reiter ziehen = in den Ordner legen; auf „Alle“ = aus dem Ordner nehmen
+      if (!desk || (dropFolder == null && !dropTop)) return Padding(padding: const EdgeInsets.only(right: 8), child: pill(false));
+      return Padding(
+        padding: const EdgeInsets.only(right: 8),
+        child: DragTarget<String>(
+          onWillAcceptWithDetails: (d) => app.conversations.any((x) => x.id == d.data && x.folder != dropFolder),
+          onAcceptWithDetails: (d) async {
+            final x = app.conversations.where((x) => x.id == d.data).firstOrNull;
+            if (x != null) await app.setFolder(x, dropFolder);
+          },
+          builder: (context, cand, _) => pill(cand.isNotEmpty),
+        ),
+      );
+    }
+
+    Widget folderLead(String f, {double size = 16}) {
+      final meta = app.folderMeta(f);
+      final tint = tagColor(meta['color'] as String?);
+      return styleMark(context, icon: meta['icon'] as String?, color: meta['color'] as String?, size: size) ??
+          Icon(Icons.folder_outlined, size: size, color: tint ?? c.muted);
+    }
+
+    final tabs = <Widget>[
+      chip(label: tr('Alle'), on: tab == '', count: '${normal.length}', onTap: () => _select(''), dropTop: true),
+      if (pinned.isNotEmpty)
+        chip(label: tr('Angeheftet'), on: tab == '#pin', lead: Icon(Icons.push_pin, size: 14, color: tab == '#pin' ? c.mint : c.muted), count: '${pinned.length}', onTap: () => _select('#pin')),
+      for (final f in top)
+        chip(
+          label: AppController.folderName(f),
+          on: tab == f || (folderTab && tab.startsWith('$f/')),
+          lead: folderLead(f),
+          count: '${normal.where((x) => AppController.inFolder(x.folder, f)).length}',
+          onTap: () => _select(f),
+          onMenu: () => showFolderMenu(context, f),
+          dropFolder: f,
+        ),
+      if (routines)
+        chip(
+          label: tr('Ergebnisse'),
+          on: false,
+          lead: Icon(Icons.inbox_outlined, size: 16, color: c.muted),
+          count: app.feedUnread > 0 ? '${app.feedUnread}' : null,
+          onTap: () {
+            app.openFeed();
+            context.getInheritedWidgetOfExactType<ShellNav>()?.go(AppSection.chat);
+          },
+        ),
+      chip(
+        label: tr('Ordner'),
+        on: false,
+        lead: Icon(Icons.add, size: 16, color: c.muted),
+        onTap: () async {
+          final f = await createFolderDialog(context);
+          if (f != null && mounted) _select(f);
+        },
+      ),
+    ];
+
+    Widget block(List<Widget> rows) => Material(
+          color: scheme.surface,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: BorderSide(color: c.border)),
+          clipBehavior: Clip.antiAlias,
+          child: Column(children: [
+            for (var i = 0; i < rows.length; i++) ...[if (i > 0) Divider(height: 1, color: c.border), rows[i]],
+          ]),
+        );
+
+    Widget item(Conversation x) {
+      final r = widget.row(context, x);
+      if (!desk) return r;
+      return Draggable<String>(
+        data: x.id,
+        dragAnchorStrategy: pointerDragAnchorStrategy,
+        feedback: Material(
+          color: scheme.surface,
+          elevation: 6,
+          borderRadius: BorderRadius.circular(12),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            child: Text(app.isLocked(x) ? tr('Privater Chat') : tr(x.title), style: TextStyle(fontSize: 14, color: scheme.onSurface)),
+          ),
+        ),
+        childWhenDragging: Opacity(opacity: 0.4, child: r),
+        child: r,
+      );
+    }
+
+    Widget folderRow(String f, {bool back = false}) => InkWell(
+          onTap: () => _select(f),
+          onLongPress: back ? null : () => showFolderMenu(context, f),
+          onSecondaryTap: back ? null : () => showFolderMenu(context, f),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 52),
+            padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
+            child: Row(children: [
+              SizedBox(width: 24, child: back ? Icon(Icons.arrow_back, size: 19, color: c.muted) : folderLead(f, size: 19)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(back ? AppController.folderName(f) : AppController.folderName(f),
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: scheme.onSurface)),
+              ),
+              if (!back) Text('${normal.where((x) => AppController.inFolder(x.folder, f)).length}', style: TextStyle(fontFamily: Ui.mono, fontSize: 11, color: c.faint)),
+              Icon(back ? Icons.expand_less : Icons.chevron_right, size: 18, color: c.faint),
+            ]),
+          ),
+        );
+
+    final parent = folderTab ? AppController.folderParent(tab) : null;
+    final rows = <Widget>[
+      if (parent != null && q.isEmpty) folderRow(parent, back: true),
+      for (final f in subs) folderRow(f),
+      for (final x in list.take(_limit)) item(x),
+    ];
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      // ---- Suche
+      TextField(
+        key: _fieldKey,
+        controller: _search,
+        focusNode: _focus,
+        onChanged: (v) => setState(() {
+          _q = v;
+          _limit = 8;
+        }),
+        textInputAction: TextInputAction.search,
+        style: const TextStyle(fontSize: 15),
+        decoration: InputDecoration(
+          isDense: true,
+          filled: true,
+          fillColor: scheme.surface,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+          prefixIcon: Icon(Icons.search, size: 20, color: c.muted),
+          hintText: tr('Sachen durchsuchen …'),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide(color: c.border)),
+          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide(color: c.border)),
+          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide(color: c.mint, width: 1.5)),
+          suffixIcon: _q.isEmpty
+              ? null
+              : IconButton(
+                  tooltip: tr('Leeren'),
+                  icon: const Icon(Icons.close, size: 18),
+                  onPressed: () => setState(() {
+                    _search.clear();
+                    _q = '';
+                  }),
+                ),
+        ),
+      ),
+      const SizedBox(height: 10),
+      // ---- Themen als Reiter
+      SizedBox(
+        height: 38,
+        child: ListView(scrollDirection: Axis.horizontal, children: tabs),
+      ),
+      const SizedBox(height: 10),
+      if (folderTab)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 0, 0, 6),
+          child: Row(children: [
+            Expanded(
+              child: Text(tab.replaceAll('/', ' › '),
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 0.4, color: c.muted)),
+            ),
+            IconButton(
+              tooltip: tr('Ordner-Menü'),
+              visualDensity: VisualDensity.compact,
+              iconSize: 18,
+              icon: Icon(Icons.more_horiz, color: c.muted),
+              onPressed: () => showFolderMenu(context, tab),
+            ),
+          ]),
+        ),
+      AnimatedSwitcher(
+        duration: const Duration(milliseconds: 200),
+        child: KeyedSubtree(
+          key: ValueKey('$tab|$q'),
+          child: rows.isEmpty
+              ? Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 18),
+                  child: Text(q.isNotEmpty ? tr('Nichts gefunden.') : (tab == '' ? tr('Alles Weitere steht oben.') : tr('Noch nichts hier.')),
+                      textAlign: TextAlign.center, style: TextStyle(fontSize: 13.5, color: c.muted)),
+                )
+              : block(rows),
+        ),
+      ),
+      if (list.length > _limit)
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: TextButton(onPressed: () => setState(() => _limit += 20), child: Text('${tr('Mehr zeigen')} (${list.length - _limit})')),
+        ),
+    ]);
   }
 }

@@ -176,7 +176,7 @@ class _SidebarState extends State<Sidebar> {
                 ]),
               ),
               const UpdateBanner(),
-              _ModelPill(app: app),
+              ModelPill(app: app),
               const SizedBox(height: 10),
               Row(children: [
                 Expanded(
@@ -389,8 +389,8 @@ class _NavItem extends StatelessWidget {
 }
 
 /// Geladenes Modell bzw. aktiver Anbieter – Tipp öffnet den Systemcheck.
-class _ModelPill extends StatelessWidget {
-  const _ModelPill({required this.app});
+class ModelPill extends StatelessWidget {
+  const ModelPill({super.key, required this.app});
   final AppController app;
 
   @override
@@ -530,9 +530,13 @@ class _ChatRowState extends State<_ChatRow> {
     );
   }
 
-  Future<void> _menu(BuildContext context) async {
+  Future<void> _menu(BuildContext context) => showChatMenu(context, widget.conv, onDelete: widget.onDelete);
+}
+
+
+/// Menü eines Chats (Anheften, Privat, Ordner, Teilen, Umbenennen, Löschen) – Seitenleiste und Startbild.
+Future<void> showChatMenu(BuildContext context, Conversation conv, {VoidCallback? onDelete}) async {
     final app = AppScope.read(context);
-    final conv = widget.conv;
     final r = await showSheet<String>(
       context: context,
       builder: (ctx) => SafeArea(
@@ -585,11 +589,9 @@ class _ChatRowState extends State<_ChatRow> {
         final t = await _askText(context, tr('Chat umbenennen'), conv.title);
         if (t != null) await app.renameConversation(conv, t);
       case 'delete':
-        widget.onDelete();
+        (onDelete ?? () => app.deleteConversation(conv))();
     }
-  }
 }
-
 
 /// Ordner wählen oder neu anlegen. '-' = aus dem Ordner nehmen.
 Future<String?> _pickFolder(BuildContext context, List<String> folders, String? current, {String? title, bool topLevel = false}) =>
@@ -652,39 +654,11 @@ Future<String?> _askText(BuildContext context, String title, String initial) asy
   return r == null || r.trim().isEmpty ? null : r.trim();
 }
 
-/// Ordner in der Chat-Liste (aufklappbar) – mit Symbol, Farbe, Anheften.
-class _FolderGroup extends StatefulWidget {
-  const _FolderGroup({
-    super.key,
-    required this.name,
-    required this.meta,
-    required this.count,
-    required this.open,
-    required this.onToggle,
-    required this.children,
-    this.onExpand,
-    this.hint = ChatHint.none,
-  });
-  final ChatHint hint;
-  final VoidCallback? onExpand;
-  final String name;
-  final Map<String, dynamic> meta;
-  final int count;
-  final bool open;
-  final VoidCallback onToggle;
-  final List<Widget> children;
-
-  @override
-  State<_FolderGroup> createState() => _FolderGroupState();
-}
-
-class _FolderGroupState extends State<_FolderGroup> {
-  bool _hover = false;
-
-  Future<void> _menu(BuildContext context) async {
+/// Menü eines Ordners (Unterordner, Verschieben, Anheften, Stil, Guardrails, Umbenennen, Auflösen).
+Future<void> showFolderMenu(BuildContext context, String f, {VoidCallback? onExpand}) async {
     final app = AppScope.read(context);
-    final f = widget.name;
-    final pinned = widget.meta['pinned'] == true;
+    final meta = app.folderMeta(f);
+    final pinned = meta['pinned'] == true;
     final r = await showSheet<String>(
       context: context,
       builder: (ctx) => SafeArea(
@@ -701,7 +675,7 @@ class _FolderGroupState extends State<_FolderGroup> {
           ListTile(
             leading: const Icon(Icons.shield_outlined),
             title: const Text('Guardrails …'),
-            subtitle: Text(switch (widget.meta['guard']) {
+            subtitle: Text(switch (meta['guard']) {
               'strict' => tr('Streng'),
               'standard' => tr('Standard'),
               'off' => tr('Aus'),
@@ -731,7 +705,7 @@ class _FolderGroupState extends State<_FolderGroup> {
               SimpleDialogOption(
                 onPressed: () => Navigator.pop(ctx, v),
                 child: Row(children: [
-                  Icon((widget.meta['guard'] ?? '') == v ? Icons.radio_button_checked : Icons.radio_button_off, size: 18),
+                  Icon((meta['guard'] ?? '') == v ? Icons.radio_button_checked : Icons.radio_button_off, size: 18),
                   const SizedBox(width: 10),
                   Text(l),
                 ]),
@@ -740,13 +714,13 @@ class _FolderGroupState extends State<_FolderGroup> {
         );
         if (g != null) await app.setFolderGuard(f, g.isEmpty ? null : g);
       case 'style':
-        final s = await pickStyle(context, title: f, icon: widget.meta['icon'] as String?, color: widget.meta['color'] as String?);
+        final s = await pickStyle(context, title: f, icon: meta['icon'] as String?, color: meta['color'] as String?);
         if (s != null) await app.setFolderStyle(f, icon: s.$1, color: s.$2);
       case 'sub':
         final t = await _askText(context, tr('Neuer Unterordner'), '');
         if (t != null) {
           await app.createFolder('$f/${t.replaceAll('/', '-')}');
-          widget.onExpand?.call();
+          onExpand?.call();
         }
       case 'move':
         final to = await _pickFolder(context, app.chatFolders.where((x) => x != f && !x.startsWith('$f/')).toList(), AppController.folderParent(f),
@@ -761,7 +735,47 @@ class _FolderGroupState extends State<_FolderGroup> {
       case 'dissolve':
         await app.dissolveFolder(f);
     }
-  }
+}
+
+/// Neuen Ordner anlegen (oberste Ebene). Gibt den Namen zurück.
+Future<String?> createFolderDialog(BuildContext context) async {
+  final t = await _askText(context, tr('Neuer Ordner'), '');
+  if (t == null || !context.mounted) return null;
+  final name = t.replaceAll('/', '-');
+  await AppScope.read(context).createFolder(name);
+  return name;
+}
+
+/// Ordner in der Chat-Liste (aufklappbar) – mit Symbol, Farbe, Anheften.
+class _FolderGroup extends StatefulWidget {
+  const _FolderGroup({
+    super.key,
+    required this.name,
+    required this.meta,
+    required this.count,
+    required this.open,
+    required this.onToggle,
+    required this.children,
+    this.onExpand,
+    this.hint = ChatHint.none,
+  });
+  final ChatHint hint;
+  final VoidCallback? onExpand;
+  final String name;
+  final Map<String, dynamic> meta;
+  final int count;
+  final bool open;
+  final VoidCallback onToggle;
+  final List<Widget> children;
+
+  @override
+  State<_FolderGroup> createState() => _FolderGroupState();
+}
+
+class _FolderGroupState extends State<_FolderGroup> {
+  bool _hover = false;
+
+  Future<void> _menu(BuildContext context) => showFolderMenu(context, widget.name, onExpand: widget.onExpand);
 
   @override
   Widget build(BuildContext context) {

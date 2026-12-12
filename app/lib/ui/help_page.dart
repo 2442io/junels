@@ -111,7 +111,7 @@ Bestimmt, wie viel Text das Modell auf einmal sieht. „Auto“ wählt den grö�
 
 **Mehrere Chats** – während eine Antwort entsteht, kannst du andere Chats öffnen. Nachrichten dort warten und werden danach beantwortet. Bist du nicht dabei, bekommst du eine Push-Nachricht, sobald der Agent fertig ist.
 
-**Chats finden** – oben in der Seitenleiste durchsucht „Chats durchsuchen“ Titel und Inhalte. Nach 30 Minuten ohne Nutzung startet die App mit einem neuen Chat.''',
+**Sachen finden** – auf dem Startbild unter den Karten durchsucht „Sachen durchsuchen …“ Titel und Inhalte; die Reiter darunter (Alle, Angeheftet, Ordner) grenzen ein. Lange drücken öffnet das Menü einer Sache oder eines Ordners. Nach 30 Minuten ohne Nutzung startet die App mit einem neuen Chat.''',
   ),
 
   // ---------------------------------------------------------------------- Chat

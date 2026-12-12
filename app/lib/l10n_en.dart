@@ -1523,4 +1523,9 @@ const enStrings = <String, String>{
   'Schaut in den Kalender': 'Checking the calendar',
   'Liest deine Mails': 'Reading your mail',
   'Arbeitet mit Dateien': 'Working with files',
+  'Sachen durchsuchen …': 'Search things …',
+  'Mehr zeigen': 'Show more',
+  'Alles Weitere steht oben.': 'Everything else is above.',
+  'Noch nichts hier.': 'Nothing here yet.',
+  'Leeren': 'Clear',
 };

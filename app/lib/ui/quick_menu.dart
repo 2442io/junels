@@ -8,10 +8,12 @@ import 'today_view.dart';
 import '../l10n.dart';
 import '../state/app_controller.dart';
 import '../state/app_scope.dart';
+import '../version.dart';
 import 'call_page.dart';
 import 'conversation_page.dart';
 import 'nav.dart';
 import 'profile_picker.dart';
+import 'sidebar.dart';
 import 'system_check.dart';
 import 'theme.dart';
 import 'transcribe_page.dart';
@@ -201,6 +203,40 @@ Future<void> showQuickMenu(BuildContext context) async {
                     ),
                   ]),
                 ),
+                // Modell und Version: früher oben in „Alle Sachen“, jetzt hier – antippen: Modelle & Systemcheck bzw. Update
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Row(children: [
+                    Expanded(
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.translucent,
+                        onTap: () => Navigator.pop(ctx, 'model'),
+                        child: IgnorePointer(child: ModelPill(app: app)),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Tooltip(
+                      message: tr('Versionen & Update'),
+                      child: Material(
+                        color: Colors.transparent,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: c.amber.withValues(alpha: 0.6))),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: () => Navigator.pop(ctx, 'version'),
+                          child: Container(
+                            height: 52,
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            alignment: Alignment.center,
+                            child: Row(mainAxisSize: MainAxisSize.min, children: [
+                              Text('v$appVersion', style: TextStyle(fontFamily: Ui.mono, fontSize: 11.5, color: c.amber, fontWeight: FontWeight.w600)),
+                              if (app.updates.available.value != null) ...[const SizedBox(width: 6), _badge(ctx, '1')],
+                            ]),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ]),
+                ),
                 // Was es nur auf dieser Seite gibt („Neu“ …)
                 if (here.isNotEmpty) ...[
                   Padding(
@@ -297,6 +333,8 @@ Future<void> showQuickMenu(BuildContext context) async {
     app.goHome();
     return;
   }
+  if (picked == 'model') return openSystemCheck(context);
+  if (picked == 'version') return openUpdates(context);
   if (picked is PageActionHandle) picked.run();
   if (picked == 'write' || picked == 'talk') {
     final nav = Navigator.of(context);
@@ -372,6 +410,20 @@ class QuickRail extends StatelessWidget {
         const SizedBox(height: 6),
         for (final g in groups.take(groups.length - 1)) ...[group(g), const SizedBox(height: 6)],
         const Spacer(),
+        // Modell (Punkt = Zustand) – früher oben in „Alle Sachen“
+        Builder(builder: (context) {
+          final dot = switch (app.status) {
+            EngineStatus.ready => c.mint,
+            EngineStatus.loading => c.amber,
+            EngineStatus.error => c.red,
+            EngineStatus.none => c.faint,
+          };
+          return Stack(clipBehavior: Clip.none, children: [
+            btn(Icons.memory_outlined, '${app.loadedModel?.displayName ?? tr('Kein Modell geladen')} · v$appVersion', onTap: () => openSystemCheck(context)),
+            Positioned(right: 6, bottom: 6, child: IgnorePointer(child: Container(width: 8, height: 8, decoration: BoxDecoration(color: dot, shape: BoxShape.circle)))),
+          ]);
+        }),
+        const SizedBox(height: 6),
         group(groups.last),
       ]),
     );

@@ -16,7 +16,6 @@ import 'nav.dart';
 import 'skills_page.dart' show skillIcon;
 import 'system_check.dart';
 import 'theme.dart';
-import 'start_bar.dart';
 import 'today_view.dart';
 
 class WelcomeView extends StatefulWidget {
@@ -141,7 +140,7 @@ class _WelcomeViewState extends State<WelcomeView> {
           padding: EdgeInsets.fromLTRB(16, desk ? 28 : 14, 16, 16),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 640),
-            child: TodayPanel(app: app, greet: greet, onAll: desk ? () => DesktopSachen.all.value = true : ShellControls.openLeft),
+            child: TodayPanel(app: app, greet: greet, onAll: () => SachenBrowser.focusRequest.value++),
           ),
         ),
       );

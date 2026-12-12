@@ -23,6 +23,7 @@ import '../state/notifications.dart';
 import 'notify_style.dart';
 import 'profile_picker.dart';
 import 'theme.dart';
+import 'today_view.dart';
 import 'start_bar.dart';
 import 'web_settings.dart' show chooseDataProfile;
 import 'transcribe_page.dart';
@@ -464,12 +465,13 @@ class _HomeShellState extends State<HomeShell> {
           ? null
           : companion
               ? () {
-                  // „Menü“ heißt im neuen Design: alle Sachen (Suche, Ordner)
+                  // „Menü“ heißt im neuen Design: alle Sachen – Suche und Themen stehen jetzt auf dem Startbild
                   if (inChat) app.goHome();
                   setState(() {
                     _navTick = app.navTick;
-                    _all = true;
+                    _all = false;
                   });
+                  SachenBrowser.focusRequest.value++;
                 }
               : () => _scaffold.currentState?.openDrawer();
       ShellControls.openRight = compact && !_focus

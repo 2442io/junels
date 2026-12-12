@@ -14,6 +14,12 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.142.0', [
+    'Startbild und „Alle Sachen“ sind jetzt eine Seite: unter den Karten steht die Suche, darunter die Themen als Reiter – Alle, Angeheftet, deine Ordner, Ergebnisse und „+ Ordner“',
+    'Unter „Alle“ stehen angeheftete Sachen zuerst (mit Nadel), dann der Rest – „Früher“ und der Link „Alle zeigen“ entfallen; „Mehr zeigen“ lädt direkt weiter',
+    'Ordner-Reiter: Antippen zeigt die Sachen darin samt Unterordnern; lange drücken (Mac: Rechtsklick) öffnet das Ordner-Menü. Eine Sache lange drücken öffnet ihr Menü (Anheften, Ordner, Teilen, Umbenennen, Löschen). Am Mac lassen sich Sachen auf einen Ordner-Reiter ziehen',
+    'Modell und Version stehen jetzt im Schnellmenü (oben unter Schreiben/Sprechen); am Mac als Modell-Knopf mit Zustandspunkt in der Leiste',
+  ]),
   ('1.141.0', [
     'Begleiten: Junels tippt nie mehr erfundene Angaben in ein Formular (kein „Max Mustermann“, keine Beispiel-Adresse). Bei Name, E-Mail, Telefon oder Adresse trägt er zuerst deine hinterlegten Daten ein; fehlt dort etwas, fragt er dich. Diese Sperre sitzt im Programm, nicht im Ermessen des Modells',
     'Begleiten: Bei Cookie-Hinweisen klickt Junels „nur notwendige“ bzw. „ablehnen“ – auch wenn das Modell „alle akzeptieren“ wählen wollte',
