@@ -422,18 +422,78 @@ void main() {
       await _demo();
     });
     app.settings.uiStyle = 'begleiter';
+    // Ein Morgen, wie ihn das Startbild zeigt: Regen (Figur mit Schirm), nächster Termin, Morgen-Übersicht,
+    // eine Freigabe, eine laufende Sache und etwas Neues
+    final today = DateTime.now();
+    DateTime at(int h, int m) => DateTime(today.year, today.month, today.day, h, m);
+    TodayPanel.clock = () => at(8, 10);
+    String day(int i) => at(12, 0).add(Duration(days: i)).toIso8601String().substring(0, 10);
+    app.conversations.add(Conversation(id: 'c-himmel', title: 'Wetter heute')
+      ..updated = at(7, 2)
+      ..seen = at(7, 30)
+      ..entries.add(ChatEntry(
+          role: 'assistant',
+          text: 'Wetter für Wien.',
+          time: at(8, 5),
+          weather: weatherCardData({
+            'name': 'Wien'
+          }, {
+            'current': {'temperature_2m': 6.2, 'weather_code': 61, 'wind_speed_10m': 14},
+            'daily': {
+              'time': [for (var i = 0; i < 7; i++) day(i)],
+              'weather_code': [61, 3, 3, 2, 61, 3, 0],
+              'temperature_2m_min': [4, 2, 0, 1, 2, 0, -3],
+              'temperature_2m_max': [8, 6, 4, 6, 5, 4, 2],
+              'precipitation_probability_max': [70, 80, 20, 10, 60, 25, 5],
+            },
+          }, 0).cast<String, dynamic>())));
+    app.prompts.removeWhere((x) => x.title == 'Morgen-Übersicht');
+    app.prompts.add(SavedPrompt(id: 'p-morgen', title: 'Morgen-Übersicht', text: 'Termine, Wetter, Nachrichten', schedule: ScheduleKind.daily, hour: 7, minute: 0, lastRun: at(7, 0)));
+    app.feed.entries.add(ChatEntry(
+        role: 'assistant',
+        time: at(7, 1),
+        originId: 'prompt:p-morgen',
+        text: 'Heute zwei Termine: 14:00 Zahnarzt Dr. Huber, 18:30 Elternabend. Regen bis mittags, 4 bis 8 °C – Schirm einpacken.'));
+    app.settings.feedSeen = at(7, 5);
+    app.nextEvent = CalendarEvent('Zahnarzt Dr. Huber', at(14, 0), at(14, 45));
+    final mail = app.conversations.firstWhere((c) => c.id == 'c4')
+      ..updated = at(7, 40)
+      ..seen = at(7, 41)
+      ..entries.addAll([
+        ChatEntry(role: 'user', text: 'Schreib Sarah, dass der Workshop am Donnerstag um 10 Uhr startet.', time: at(7, 39)),
+        ChatEntry(role: 'assistant', text: 'Die Mail an Sarah ist fertig. Soll ich sie senden?', time: at(7, 40)),
+      ]);
+    mail.entries.last.actions.add({'status': 'pending', 'name': 'Sarah Berger', 'subject': 'Workshop am Donnerstag, 10 Uhr'});
+    final busy = app.conversations.firstWhere((c) => c.id == 'c3')
+      ..updated = at(8, 8)
+      ..seen = at(8, 9)
+      ..entries.addAll([
+        ChatEntry(role: 'user', text: 'Such mir die drei besten Staubsauger-Roboter unter 400 € und prüf, wann ich Zeit für die Abholung habe.', time: at(8, 7)),
+        ChatEntry(role: 'assistant', text: '', time: at(8, 8)),
+      ]);
+    busy.entries.last.steps.addAll([
+      StepLog(step: 1, tool: 'web_search'),
+      StepLog(step: 2, tool: 'open_page', args: {'url': 'https://geizhals.at/staubsauger-roboter'}),
+      StepLog(step: 3, tool: 'calendar_list', thought: 'Zwei Angebote passen. Ich gleiche das mit deinem Kalender ab.'),
+    ]);
+    app.running = true;
+    app.runningConvId = busy.id;
+    final fresh = app.conversations.firstWhere((c) => c.id == 'c8');
+    fresh.seen = fresh.updated.subtract(const Duration(minutes: 1));
     Widget chat(String id) => Builder(builder: (_) {
           app.current = app.conversations.firstWhere((c) => c.id == id);
-          return const HomeShell();
+          return const JunelsStage(child: HomeShell());
         });
     Widget start() => Builder(builder: (_) {
           app.current = null;
-          return const HomeShell();
+          return const JunelsStage(child: HomeShell());
         });
     final shots = <String, (Size, Widget)>{
       'm_start': (const Size(400, 860), start()),
       'm_quick': (const Size(400, 860), start()),
       'm_desktop_start': (const Size(1440, 900), start()),
+      'm_way': (const Size(400, 860), chat('c3')),
+      'm_desktop_way': (const Size(1440, 900), chat('c3')),
       'm_chat': (const Size(400, 860), chat('c6')),
       'm_news': (const Size(400, 860), chat('c1')),
       'm_cards': (const Size(400, 860), chat('c5')),
@@ -480,6 +540,7 @@ void main() {
       }
       FlutterError.onError = FlutterError.presentError;
     }
+    TodayPanel.clock = DateTime.now;
     tester.view.resetPhysicalSize();
     tester.view.resetDevicePixelRatio();
     await tester.pumpWidget(const SizedBox());
