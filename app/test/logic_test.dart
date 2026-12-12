@@ -333,6 +333,16 @@ void main() {
       expect(moodFromHints(const [ChatHint.running, ChatHint.question]), JunelsMood.ask);
       expect(moodFromHints(const [ChatHint.action, ChatHint.error]), JunelsMood.warn);
     });
+    test('Ein Feld für alles: passende frühere Sachen und Skills, Wortanfang zuerst', () {
+      final now = DateTime(2026, 12, 12);
+      Conversation c(String t, int daysAgo) => Conversation(id: t, title: t)..updated = now.subtract(Duration(days: daysAgo));
+      final all = [c('Versicherung fürs E-Bike', 1), c('E-Bikes unter 2.000 €', 9), c('Wetter in Wien', 0), c('Rebike Angebot', 2)];
+      final (hits, skills) = startMatches('e-bik', all, ['Preise vergleichen', 'E-Bike Check'], skillName: (s) => s);
+      expect([for (final h in hits) h.title], ['E-Bikes unter 2.000 €', 'Versicherung fürs E-Bike']);
+      expect(skills, ['E-Bike Check']);
+      expect(startMatches('e', all, const <String>[], skillName: (s) => s).$1, isEmpty);
+      expect(startMatches('bike', all, const <String>[], skillName: (s) => s).$1.length, 3);
+    });
     test('Auszug der letzten Antwort: eine Zeile, ohne Formatierung, gekürzt', () {
       final c = Conversation(id: 't', entries: [ChatEntry(role: 'assistant', text: '**Fertig.**\n\n- Punkt eins\n- Punkt zwei ${'x' * 200}')]);
       final sn = TodayPanel.snippet(c, max: 40);

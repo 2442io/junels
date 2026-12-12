@@ -1435,4 +1435,11 @@ const enStrings = <String, String>{
   'Alle zeigen': 'Show all',
   'Weiter in': 'Continue in',
   'Es läuft ein Band – Junels antwortet, sobald es eine Pause macht.': 'A recording is playing – Junels answers as soon as it pauses.',
+  'Arbeitet': 'Working',
+  'Wartet': 'Waiting',
+  'Neu für dich': 'New for you',
+  'Hinweis': 'Notice',
+  'denkt nach …': 'thinking …',
+  'Schritt': 'Step',
+  'Alle Sachen durchsuchen': 'Search all things',
 };

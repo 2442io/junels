@@ -14,6 +14,12 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.129.0', [
+    'Startbild als Faden mit Karten statt Liste: „Braucht dich“ (gelb, mit einem Knopf: Antworten bzw. Ansehen & freigeben), „Hinweis“ (rot, wenn etwas schiefging), „Arbeitet“ (grün, mit laufendem Balken und dem aktuellen Schritt), „Neu für dich“ (violett, mit dem Anfang der Antwort). Alles Ältere steht kompakt unter „Früher“',
+    'Ein Feld für alles: Beim Tippen auf dem Startbild zeigt Junels passende frühere Sachen und Skills direkt über dem Feld. Antippen = dort weitermachen bzw. Skill einsetzen, Senden = neue Sache. Die Lupe oben entfällt; „Alle Sachen durchsuchen“ steht in derselben Liste',
+    'Die Modell-Anzeige oben erscheint nur noch, wenn ein Modell fehlt, lädt oder einen Fehler hat',
+    'Farben überall wie bei der Figur: Grün arbeitet, Violett Information, Gelb Rückfrage, Rot Hinweis',
+  ]),
   ('1.128.0', [
     'Junels hat ein Gesicht: eine kleine Figur (Kissen mit Augen, Haken und schwebendem Punkt) sitzt links unten im Eingabefeld. Antippen öffnet das Schnellmenü',
     'Die Figur zeigt den Stand aller Sachen – Grün: bereit oder arbeitet (dann wippt sie), Violett: es gibt eine Information (neue Antwort, Mitteilung), Gelb: eine Rückfrage oder Freigabe wartet auf dich, Rot: etwas ist schiefgegangen',

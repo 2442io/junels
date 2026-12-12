@@ -501,6 +501,7 @@ void main() {
       'b3b_menue_offen': (const Size(412, 900), home()),
       'b4_sache': (const Size(412, 900), home(chat: 'c5')),
       'b4b_tippen': (const Size(412, 900), home()),
+      'b4c_suchen': (const Size(412, 900), home()),
       'b5_einstellungen': (const Size(412, 1100), const SettingsPage()),
       'b9_mac': (const Size(1440, 900), home()),
       'b10_mac_sache': (const Size(1440, 900), home(chat: 'c5')),
@@ -515,6 +516,13 @@ void main() {
         await tester.tap(find.text('Automatik'));
       },
       'b4b_tippen': () => tester.tap(find.text('Schreib oder sprich …')),
+      'b4c_suchen': () async {
+        await tester.tap(find.text('Schreib oder sprich …'));
+        for (var i = 0; i < 5; i++) {
+          await tester.pump(const Duration(milliseconds: 120));
+        }
+        await tester.enterText(find.byType(TextField).last, 'wet');
+      },
     };
     final failed = <String>[];
     for (final e in shots.entries) {
