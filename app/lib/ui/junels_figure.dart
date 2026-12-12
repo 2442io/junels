@@ -298,8 +298,11 @@ class _JunelsStageState extends State<JunelsStage> with SingleTickerProviderStat
     }
     if (mood == JunelsMood.working) {
       final card = _rectOf(JunelsSeat.card, stage);
-      final floor = bar?.top ?? stage.size.height;
-      if (card != null && card.top > 40 && card.bottom < floor - 4) return (card, bar);
+      // nur hinlaufen, wenn der Platz auf der Karte wirklich zu sehen ist (nicht aus dem Faden hinausgescrollt)
+      final cardCtx = JunelsSeat.card.currentContext;
+      final view = cardCtx == null ? null : Scrollable.maybeOf(cardCtx)?.context.findRenderObject();
+      final port = view is RenderBox && view.attached && view.hasSize ? view.localToGlobal(Offset.zero, ancestor: stage) & view.size : Offset.zero & stage.size;
+      if (card != null && card.top >= port.top && card.bottom <= port.bottom) return (card, bar);
     }
     return (null, bar);
   }
