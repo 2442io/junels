@@ -4,6 +4,8 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import '../l10n.dart';
+
 import '../state/app_control.dart';
 import '../state/app_scope.dart';
 import '../state/native_files.dart';
@@ -118,7 +120,7 @@ class _AppsPageState extends State<AppsPage> {
       appBar: JAppBar(title: const Text('Apps steuern')),
       // rechts unten sitzt der Schnellmenü-Knopf
       floatingActionButtonLocation: FloatingActionButtonLocation.startFloat,
-      floatingActionButton: FloatingActionButton.extended(onPressed: _add, icon: const Icon(Icons.add), label: const Text('App freigeben')),
+      floatingActionButton: PageFab(onPressed: _add, icon: Icons.add, label: tr('App freigeben')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
         children: [

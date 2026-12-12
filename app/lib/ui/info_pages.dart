@@ -14,6 +14,11 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.136.0', [
+    'Die Figur sitzt immer links unten – auch auf Unterseiten. Deren eigene Knöpfe („Neu“, „App freigeben“, „Eigene Adresse“, „Neues Design“) stehen dafür ganz oben im Schnellmenü unter „Auf dieser Seite“. Hat eine Seite solche Punkte, trägt die Figur eine pulsierende Plakette mit dem Symbol',
+    'Schnellmenü: ganz oben zwei große Knöpfe „Schreiben“ und „Sprechen“ – von jeder Seite aus direkt ins Eingabefeld oder ins Gespräch',
+    'Startbild neu: Statt „Guten Morgen“ steht oben der Himmel von heute. Hast du heute schon nach dem Wetter gefragt (auch über die Morgen-Übersicht), zeigt er das Wetter bewegt mit Temperatur und Ort; sonst die Tageszeit (Sonnenbogen bei Tag, Mond bei Nacht) mit dem Knopf „Wetter für heute holen“. Darunter drei Zähler: wartet auf dich, läuft, neu',
+  ]),
   ('1.135.0', [
     'Unterseiten aus einem Guss mit dem Faden (Design „Begleiter“): Karten überall gleich rund, Seitentitel wie „Junels“ am Start, Abschnittstitel wie „FRÜHER“. Gilt für Skills, Einstellungen, Mitteilungen, Wissen und alle weiteren Seiten',
     'Einheitlicher Name: Im Schnellmenü heißt die Zeile jetzt „Skills“ (darunter Skills, Abläufe, Vorlagen, Ideen)',

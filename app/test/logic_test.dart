@@ -392,6 +392,14 @@ void main() {
       expect(cleanModelText(' Assistant \n'), '');
       expect(cleanModelText('user interface design'), 'user interface design');
     });
+    test('Startbild: jüngstes Wetter aus den Sachen, höchstens sechs Stunden alt, nie aus privaten', () {
+      final now = DateTime(2026, 12, 12, 9);
+      Conversation c(String id, int hoursAgo, {bool private = false}) => Conversation(id: id, title: id, private: private)
+        ..entries.add(ChatEntry(role: 'assistant', text: 'x', weather: {'place': id}, time: now.subtract(Duration(hours: hoursAgo))));
+      expect(TodayPanel.latestWeather([c('alt', 9), c('frisch', 2), c('mittel', 4)], now: now)!.$1['place'], 'frisch');
+      expect(TodayPanel.latestWeather([c('alt', 9)], now: now), isNull);
+      expect(TodayPanel.latestWeather([c('privat', 1, private: true)], now: now), isNull);
+    });
     test('Auszug der letzten Antwort: eine Zeile, ohne Formatierung, gekürzt', () {
       final c = Conversation(id: 't', entries: [ChatEntry(role: 'assistant', text: '**Fertig.**\n\n- Punkt eins\n- Punkt zwei ${'x' * 200}')]);
       final sn = TodayPanel.snippet(c, max: 40);

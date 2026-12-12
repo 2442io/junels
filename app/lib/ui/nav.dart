@@ -64,6 +64,16 @@ class ShellControls {
   static final pages = ValueNotifier<int>(1);
   static final popup = ValueNotifier<int>(0);
 
+  /// Aktionen der gerade offenen Unterseite („Neu“, „App freigeben“ …): Sie stehen im Design „Begleiter“
+  /// oben im Schnellmenü statt als eigener Knopf am Seitenrand. Zuletzt angemeldete Seite zuletzt.
+  static final pageActions = ValueNotifier<List<PageActionHandle>>(const []);
+
+  /// Die Aktionen der Seite, die gerade ganz oben liegt.
+  static List<PageActionHandle> get activeActions => [for (final a in pageActions.value) if (a.isCurrent) a];
+
+  /// Eingabefeld der Startseite öffnen (setzt das Eingabefeld selbst)
+  static VoidCallback? openInput;
+
   /// Seiten mit eigener Bedienleiste am unteren Rand (Gespräch, Anruf, Mitschrift): dort kein schwebender Knopf
   static final immersive = ValueNotifier<int>(0);
 }
@@ -119,4 +129,12 @@ void openSection(BuildContext context, AppSection s, {bool fromDrawer = false}) 
   nav?.go(AppSection.chat);
   if (s == AppSection.chat) return;
   navigator.push(MaterialPageRoute(builder: (_) => pageFor(s)));
+}
+
+/// Eine Aktion, die eine Unterseite fürs Schnellmenü anmeldet.
+abstract class PageActionHandle {
+  IconData get icon;
+  String get label;
+  bool get isCurrent;
+  void run();
 }

@@ -5,6 +5,8 @@ import 'package:agent_engine/agent_engine.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
+import '../l10n.dart';
+
 import '../state/app_scope.dart';
 import 'theme.dart';
 import 'quick_nav.dart';
@@ -71,7 +73,7 @@ class DesignsPage extends StatelessWidget {
       appBar: JAppBar(title: const Text('Eigene Designs')),
       // rechts unten sitzt der Schnellmenü-Knopf
       floatingActionButtonLocation: FloatingActionButtonLocation.startFloat,
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: PageFab(
         onPressed: () => showSheet(
           context: context,
           builder: (ctx) => SafeArea(
@@ -97,8 +99,8 @@ class DesignsPage extends StatelessWidget {
             ]),
           ),
         ),
-        icon: const Icon(Icons.add),
-        label: const Text('Design'),
+        icon: Icons.add,
+        label: tr('Neues Design'),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),

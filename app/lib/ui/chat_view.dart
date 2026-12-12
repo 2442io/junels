@@ -2002,6 +2002,7 @@ class _InputBarState extends State<_InputBar> {
   @override
   void initState() {
     super.initState();
+    ShellControls.openInput = _expand;
     // Komplexe Eingabe → passendes Modell schon beim Tippen vorbereiten
     _ctrl.addListener(() {
       if (_ctrl.text == _lastHint) return;

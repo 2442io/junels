@@ -154,6 +154,7 @@ Future<void> showQuickMenu(BuildContext context) async {
   final away = ShellControls.pages.value > 1 || (app.current?.entries.isNotEmpty ?? false);
   var open = -1;
   final reasons = moodReasons(app, AppColors.of(context));
+  final here = ShellControls.activeActions;
   final picked = await showModalBottomSheet<Object>(
     context: context,
     isScrollControlled: true,
@@ -177,6 +178,52 @@ Future<void> showQuickMenu(BuildContext context) async {
                       child: TextButton.icon(icon: const Icon(Icons.home_outlined, size: 18), label: Text(tr('Zur Startseite')), onPressed: () => Navigator.pop(ctx, 'home')),
                     ),
                   ),
+                // Ganz oben: die zwei Wege zu Junels – schreiben oder sprechen
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Row(children: [
+                    Expanded(
+                      child: FilledButton.tonalIcon(
+                        style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18))),
+                        onPressed: () => Navigator.pop(ctx, 'write'),
+                        icon: const Icon(Icons.edit_outlined, size: 20),
+                        label: Text(tr('Schreiben')),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: FilledButton.icon(
+                        style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18))),
+                        onPressed: () => Navigator.pop(ctx, 'talk'),
+                        icon: const Icon(Icons.graphic_eq, size: 20),
+                        label: Text(tr('Sprechen')),
+                      ),
+                    ),
+                  ]),
+                ),
+                // Was es nur auf dieser Seite gibt („Neu“ …)
+                if (here.isNotEmpty) ...[
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(6, 0, 6, 8),
+                    child: Text(tr('Auf dieser Seite').toUpperCase(), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.7, color: c.muted)),
+                  ),
+                  for (final a in here)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Material(
+                        color: c.mint.withValues(alpha: 0.14),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: c.mint)),
+                        clipBehavior: Clip.antiAlias,
+                        child: ListTile(
+                          dense: true,
+                          leading: Icon(a.icon, color: c.mint, size: 22),
+                          title: Text(a.label, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600)),
+                          onTap: () => Navigator.pop(ctx, a),
+                        ),
+                      ),
+                    ),
+                  const SizedBox(height: 6),
+                ],
                 // Warum Junels gerade rot, gelb oder violett ist – und was zu tun ist
                 if (reasons.isNotEmpty) ...[
                   Padding(
@@ -248,6 +295,18 @@ Future<void> showQuickMenu(BuildContext context) async {
   if (picked == 'home') {
     Navigator.of(context).popUntil((r) => r.isFirst);
     app.goHome();
+    return;
+  }
+  if (picked is PageActionHandle) picked.run();
+  if (picked == 'write' || picked == 'talk') {
+    final nav = Navigator.of(context);
+    nav.popUntil((r) => r.isFirst);
+    if (picked == 'write') {
+      WidgetsBinding.instance.addPostFrameCallback((_) => ShellControls.openInput?.call());
+    } else {
+      final ctx = ShellControls.navigatorKey.currentContext ?? nav.context;
+      if (ctx.mounted) openConversation(ctx, inChat: app.current != null && app.current!.entries.isNotEmpty && app.current!.id != AppController.feedId);
+    }
     return;
   }
   if (picked is MoodReason) picked.open(context);

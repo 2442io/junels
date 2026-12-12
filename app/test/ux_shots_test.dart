@@ -521,6 +521,7 @@ void main() {
         });
     final shots = <String, (Size, Widget)>{
       'b1_start': (const Size(412, 900), home()),
+      'b8_skills_seite': (const Size(412, 900), home()),
       'b2_alle': (const Size(412, 1300), const Scaffold(body: SafeArea(child: Sidebar()))),
       'b3_menue': (const Size(412, 900), home()),
       'b3b_menue_offen': (const Size(412, 900), home()),
@@ -543,6 +544,9 @@ void main() {
         await tester.tap(find.text('Automatik'));
       },
       'b4b_tippen': () => tester.tap(find.text('Schreib oder sprich …')),
+      'b8_skills_seite': () async {
+        tester.state<NavigatorState>(find.byType(Navigator).first).push(MaterialPageRoute(builder: (_) => const SkillsPage()));
+      },
       'b4c_suchen': () async {
         await tester.tap(find.text('Schreib oder sprich …'));
         for (var i = 0; i < 5; i++) {

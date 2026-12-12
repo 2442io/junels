@@ -3,6 +3,8 @@
 import 'package:agent_engine/agent_engine.dart';
 import 'package:flutter/material.dart';
 
+import '../l10n.dart';
+
 import '../state/app_controller.dart';
 import '../state/app_scope.dart';
 import 'mcp_serve_page.dart';
@@ -24,10 +26,10 @@ class McpPage extends StatelessWidget {
       appBar: JAppBar(title: const Text('MCP-Store & Server')),
       // rechts unten sitzt der Schnellmenü-Knopf
       floatingActionButtonLocation: FloatingActionButtonLocation.startFloat,
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: PageFab(
         onPressed: () => _editServer(context, app, null),
-        icon: const Icon(Icons.add),
-        label: const Text('Eigene Adresse'),
+        icon: Icons.add,
+        label: tr('Eigene Adresse'),
       ),
       body: Center(
         child: ConstrainedBox(

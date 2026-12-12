@@ -10,6 +10,7 @@ import 'junels_figure.dart';
 import 'nav.dart';
 import 'system_check.dart';
 import 'theme.dart';
+import 'weather_card.dart';
 
 class TodayPanel extends StatelessWidget {
   const TodayPanel({super.key, required this.app, required this.greet, this.compact = false, this.recent = 6, this.onAll});
@@ -24,8 +25,6 @@ class TodayPanel extends StatelessWidget {
 
   /// „Alle zeigen“: die ganze Liste mit Suche und Ordnern öffnen.
   final VoidCallback? onAll;
-
-  static String _upper(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 
   /// Kurzer Auszug der letzten Antwort (eine Zeile, ohne Formatierung).
   static String snippet(Conversation c, {int max = 110}) {
@@ -55,7 +54,6 @@ class TodayPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
-    final t = Theme.of(context).textTheme;
     final need = <Conversation>[], rest = <Conversation>[];
     int running, fresh;
     final work = <Conversation>[], news = <Conversation>[];
@@ -80,10 +78,6 @@ class TodayPanel extends StatelessWidget {
     // Karten zeigen höchstens drei je Art – der Rest steht unter „Früher“
     rest.insertAll(0, [...need.skip(3), ...work.skip(3), ...news.skip(3)]);
     final waiting = app.notifier.visible.where((i) => i.waiting).length + app.memory.pending.length;
-    final parts = sentence(fresh: fresh, running: running, need: need.length + waiting);
-    const name = ''; // kein Rufname hinterlegt – der Name aus dem Anruf-Assistenten ist der fürs Telefon, nicht für die Begrüßung
-    Color tone(ChatHint h) => switch (h) { ChatHint.answer => c.violet, ChatHint.running => c.mint, _ => c.amber };
-    final big = t.headlineSmall?.copyWith(fontSize: compact ? 18 : 22, height: 1.28, fontWeight: FontWeight.w500, letterSpacing: -0.2);
     Widget label(String s) => Padding(
           padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
           child: Text(s.toUpperCase(), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 0.7, color: c.muted)),
@@ -145,19 +139,7 @@ class TodayPanel extends StatelessWidget {
     final tip = _tip(context);
     if (tip != null) cards.add(tip);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text.rich(
-        TextSpan(children: [
-          TextSpan(text: name.isEmpty ? '$greet. ' : '$greet, $name. '),
-          if (parts.isEmpty)
-            TextSpan(text: tr('Gerade steht nichts an – womit fangen wir an?'))
-          else
-            for (var i = 0; i < parts.length; i++) ...[
-              TextSpan(text: i == 0 ? _upper(parts[i].$1) : parts[i].$1, style: TextStyle(color: tone(parts[i].$2))),
-              TextSpan(text: i == parts.length - 1 ? '.' : ', '),
-            ],
-        ]),
-        style: big,
-      ),
+      _header(context, need.length + waiting, running, fresh),
       if (!app.canChat) ...[
         const SizedBox(height: 14),
         Align(
@@ -180,6 +162,102 @@ class TodayPanel extends StatelessWidget {
           padding: const EdgeInsets.only(top: 4),
           child: TextButton(onPressed: onAll, child: Text(rest.length > recent ? '${tr('Alle zeigen')} ($total)' : tr('Suchen, Ordner und mehr'))),
         ),
+    ]);
+  }
+
+  static const _days = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
+  static const _months = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+
+  /// Das jüngste Wetter aus deinen Sachen (höchstens sechs Stunden alt) – samt der Sache, aus der es stammt.
+  static (Map<String, dynamic>, DateTime, Conversation)? latestWeather(Iterable<Conversation> convs, {DateTime? now, Duration maxAge = const Duration(hours: 6)}) {
+    final n = now ?? DateTime.now();
+    (Map<String, dynamic>, DateTime, Conversation)? best;
+    for (final c in convs) {
+      if (c.private) continue;
+      for (final e in c.entries.reversed) {
+        if (e.weather == null) continue;
+        if (n.difference(e.time) <= maxAge && (best == null || e.time.isAfter(best.$2))) best = (e.weather!, e.time, c);
+        break;
+      }
+    }
+    return best;
+  }
+
+  /// Kopf des Startbilds: der Himmel von heute (Wetter, falls du es heute schon geholt hast – sonst nur die Tageszeit),
+  /// Datum und drei Zähler statt eines Begrüßungssatzes.
+  Widget _header(BuildContext context, int need, int running, int fresh) {
+    final c = AppColors.of(context);
+    final now = DateTime.now();
+    final w = latestWeather(app.conversations);
+    final days = w == null ? const <Map<String, dynamic>>[] : [for (final d in (w.$1['days'] as List? ?? const [])) (d as Map).cast<String, dynamic>()];
+    final day = days.isEmpty ? null : days.first;
+    final temp = w == null ? null : ((w.$1['now'] as num?) ?? (day?['max'] as num?))?.round();
+    final kind = w == null ? null : '${w.$1['nowKind'] ?? day?['kind'] ?? 'cloud'}';
+    final date = '${tr(_days[now.weekday - 1])}, ${now.day}. ${tr(_months[now.month - 1])}';
+    const ink = Colors.white;
+    final soft = Colors.white.withValues(alpha: 0.82);
+    Widget count(int n, String one, String many, Color col, IconData icon) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          decoration: BoxDecoration(color: col.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(18), border: Border.all(color: col.withValues(alpha: 0.7))),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(icon, size: 15, color: col),
+            const SizedBox(width: 6),
+            Text('$n ${n == 1 ? one : many}', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: col)),
+          ]),
+        );
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      SkyScene(
+        kind: kind,
+        hour: now.hour + now.minute / 60,
+        onTap: w == null
+            ? null
+            : () {
+                app.selectConversation(w.$3);
+                context.getInheritedWidgetOfExactType<ShellNav>()?.go(AppSection.chat);
+              },
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          Text(w != null && temp != null ? date : '${now.day}. ${tr(_months[now.month - 1])}',
+              maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: soft)),
+          if (w != null && temp != null) ...[
+            Text('$temp°', style: TextStyle(fontSize: compact ? 34 : 42, fontWeight: FontWeight.w700, height: 1.1, color: ink)),
+            Text(
+              [
+                if ('${day?['text'] ?? ''}'.isNotEmpty) '${day!['text']}'.replaceFirstMapped(RegExp(r'^.'), (m) => m.group(0)!.toUpperCase()),
+                if ('${w.$1['place'] ?? ''}'.isNotEmpty) '${w.$1['place']}',
+                '${tr('Stand')} ${when(w.$2, now: now)}',
+              ].join(' · '),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 12.5, height: 1.35, color: soft),
+            ),
+          ] else ...[
+            Text(tr(_days[now.weekday - 1]), style: TextStyle(fontSize: compact ? 26 : 32, fontWeight: FontWeight.w700, height: 1.2, letterSpacing: -0.3, color: ink)),
+            const SizedBox(height: 6),
+            if (app.canChat)
+              InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: () => app.send(tr('Wie wird das Wetter heute?')),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                  decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(16)),
+                  child: Text(tr('Wetter für heute holen'), style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: ink)),
+                ),
+              ),
+          ],
+        ]),
+      ),
+      const SizedBox(height: 12),
+      if (need + running + fresh == 0)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Text(tr('Alles erledigt. Sag oder schreib, was du brauchst.'), style: TextStyle(fontSize: 15, color: c.muted)),
+        )
+      else
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          if (need > 0) count(need, tr('wartet auf dich'), tr('warten auf dich'), c.amber, Icons.front_hand_outlined),
+          if (running > 0) count(running, tr('läuft'), tr('laufen'), c.mint, Icons.autorenew),
+          if (fresh > 0) count(fresh, tr('neu'), tr('neu'), c.violet, Icons.mark_chat_unread_outlined),
+        ]),
     ]);
   }
 

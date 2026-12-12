@@ -249,6 +249,16 @@ class _IconPainter extends CustomPainter {
     final drift = math.sin(t * 2 * math.pi) * w * 0.04;
     const white = Color(0xFFF7FAFD), grey = Color(0xFFD5DEE8), dark = Color(0xFF8D99A8);
     switch (kind) {
+      case 'moon':
+        // Mond: Sichel mit zwei funkelnden Sternen
+        final o = Offset(w * 0.5, h * 0.5), r = w * 0.24;
+        final full = Path()..addOval(Rect.fromCircle(center: o, radius: r));
+        final cut = Path()..addOval(Rect.fromCircle(center: o + Offset(r * 0.5, -r * 0.3), radius: r * 0.9));
+        c.drawCircle(o, r * (1.3 + 0.06 * math.sin(t * 2 * math.pi)), Paint()..color = const Color(0x33FFF3C4));
+        c.drawPath(Path.combine(PathOperation.difference, full, cut), Paint()..color = const Color(0xFFFFF3C4));
+        for (final (i, p) in [Offset(w * 0.82, h * 0.26), Offset(w * 0.7, h * 0.72)].indexed) {
+          c.drawCircle(p, w * 0.022 * (1 + 0.5 * math.sin(t * 4 * math.pi + i * 2)), Paint()..color = Colors.white.withValues(alpha: 0.9));
+        }
       case 'sun':
         _sun(c, Offset(w / 2, h / 2), w * 0.22);
       case 'partly':
@@ -377,4 +387,126 @@ class _RingPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_RingPainter o) => o.v != v;
+}
+
+/// Himmel als Bühne (Startbild): Farbverlauf, bewegtes Wettersymbol und Niederschlag wie in der Wetterkarte.
+/// [kind] wie dort (sun, partly, cloud, rain, storm, snow, fog); ohne Wetterdaten zeigt [kind] = null nur die Tageszeit
+/// (Sonnenbogen bei Tag, Mond bei Nacht) – kein erfundenes Wetter.
+class SkyScene extends StatefulWidget {
+  const SkyScene({super.key, required this.kind, required this.hour, required this.child, this.radius = 26, this.onTap});
+  final String? kind;
+
+  /// Stunde des Tages (0–23) – bestimmt Tag/Nacht und den Stand am Sonnenbogen.
+  final double hour;
+  final Widget child;
+  final double radius;
+  final VoidCallback? onTap;
+
+  @override
+  State<SkyScene> createState() => _SkySceneState();
+}
+
+class _SkySceneState extends State<SkyScene> with SingleTickerProviderStateMixin {
+  late final _loop = AnimationController(vsync: this, duration: const Duration(seconds: 6));
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    final still = WidgetsBinding.instance.runtimeType.toString().contains('Test') || (MediaQuery.maybeOf(context)?.disableAnimations ?? false);
+    if (still) {
+      _loop.value = 0.35;
+    } else {
+      _loop.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _loop.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final h = widget.hour;
+    final night = h < 6 || h >= 20;
+    final dusk = !night && (h < 8 || h >= 17);
+    final known = widget.kind != null;
+    // bei Nacht wird aus Sonne der Mond; Wolken, Regen usw. bleiben
+    final icon = !known ? (night ? 'moon' : 'arc') : (night && (widget.kind == 'sun' || widget.kind == 'partly') ? 'moon' : widget.kind!);
+    final colors = night
+        ? const [Color(0xFF232B45), Color(0xFF3B4668)]
+        : known
+            ? _WeatherCardState._sky(widget.kind!, true)
+            : dusk
+                ? const [Color(0xFF4B4A72), Color(0xFFB07A6E)]
+                : const [Color(0xFF3D6C9E), Color(0xFF7FA6C9)];
+    return Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(widget.radius),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: widget.onTap,
+        child: Ink(
+          decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: colors)),
+          child: Stack(children: [
+            if (known)
+              Positioned.fill(
+                child: RepaintBoundary(
+                  child: AnimatedBuilder(animation: _loop, builder: (_, __) => CustomPaint(painter: _BackdropPainter(widget.kind!, _loop.value))),
+                ),
+              ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 12, 16, 12),
+              child: Row(children: [
+                SizedBox(
+                  width: 84,
+                  height: 84,
+                  child: RepaintBoundary(
+                    child: AnimatedBuilder(
+                      animation: _loop,
+                      builder: (_, __) => CustomPaint(painter: icon == 'arc' ? _ArcPainter(h, _loop.value) : _IconPainter(icon, _loop.value)),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(child: widget.child),
+              ]),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// Tageszeit ohne Wetter: der Bogen der Sonne von 6 bis 20 Uhr, mit ihr an der Stelle von jetzt.
+class _ArcPainter extends CustomPainter {
+  _ArcPainter(this.hour, this.t);
+  final double hour, t;
+
+  @override
+  void paint(Canvas c, Size s) {
+    final w = s.width, h = s.height;
+    final base = h * 0.72, rx = w * 0.42, ry = h * 0.46;
+    final track = Paint()
+      ..color = Colors.white.withValues(alpha: 0.35)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w * 0.03
+      ..strokeCap = StrokeCap.round;
+    final rect = Rect.fromCenter(center: Offset(w / 2, base), width: rx * 2, height: ry * 2);
+    c.drawArc(rect, math.pi, math.pi, false, track);
+    c.drawLine(Offset(w * 0.04, base), Offset(w * 0.96, base), track..strokeWidth = w * 0.02);
+    final p = ((hour - 6) / 14).clamp(0.0, 1.0);
+    final a = math.pi + math.pi * p;
+    final o = Offset(w / 2 + rx * math.cos(a), base + ry * math.sin(a));
+    c.drawCircle(o, w * (0.17 + 0.012 * math.sin(t * 2 * math.pi)), Paint()..color = const Color(0x55FFE27A));
+    c.drawCircle(o, w * 0.105, Paint()..color = const Color(0xFFFFC93C));
+  }
+
+  @override
+  bool shouldRepaint(_ArcPainter o) => o.t != t || o.hour != hour;
 }

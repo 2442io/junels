@@ -194,10 +194,9 @@ class _SkillsPageState extends State<SkillsPage> {
             ),
             floatingActionButtonLocation: FloatingActionButtonLocation.startFloat,
             floatingActionButton: Builder(
-              builder: (context) => FloatingActionButton.extended(
-                heroTag: null,
-                icon: const Icon(Icons.add),
-                label: Text(tr('Neu')),
+              builder: (context) => PageFab(
+                icon: Icons.add,
+                label: tr('Neu'),
                 onPressed: () => showCreateSheet(context, preferred: _tabs[DefaultTabController.of(context).index].$1),
               ),
             ),

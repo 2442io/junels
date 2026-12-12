@@ -11,6 +11,7 @@ import 'self_test_page.dart';
 import 'monitor_page.dart';
 import 'conversation_page.dart';
 import 'theme.dart';
+import 'today_view.dart' show Pulse;
 import '../l10n.dart';
 
 /// AppBar mit Schnellnavigation (⋯-Raster rechts), sobald man tiefer als die Startseite ist.
@@ -232,7 +233,7 @@ class QuickFabLayer extends StatelessWidget {
       child,
       if (phone && mq.viewInsets.bottom == 0)
         ListenableBuilder(
-          listenable: Listenable.merge([ShellControls.pages, ShellControls.popup, ShellControls.immersive]),
+          listenable: Listenable.merge([ShellControls.pages, ShellControls.popup, ShellControls.immersive, ShellControls.pageActions]),
           builder: (context, _) {
             if (ShellControls.pages.value <= 1 || ShellControls.popup.value > 0 || ShellControls.immersive.value > 0) return const SizedBox.shrink();
             final scheme = Theme.of(context).colorScheme;
@@ -241,19 +242,39 @@ class QuickFabLayer extends StatelessWidget {
               if (ctx != null) showQuickNav(ctx);
             }
 
-            // Design „Begleiter“: Auf Unterseiten gibt es kein Eingabefeld – Junels sitzt rechts unten
-            // (links unten liegen dort die „Neu“-Knöpfe der Seiten)
+            // Design „Begleiter“: Junels sitzt immer links unten – auch auf Unterseiten.
+            // Deren eigene Knöpfe („Neu“ …) stehen dafür oben im Schnellmenü (siehe PageFab).
             final app = AppScope.of(context);
             if (app.settings.uiStyle == 'begleiter') {
+              final extra = ShellControls.activeActions;
               return Positioned(
-                right: 16,
+                left: 16,
                 bottom: 16 + mq.padding.bottom,
-                child: Material(
-                  color: scheme.surface,
-                  shape: CircleBorder(side: BorderSide(color: AppColors.of(context).borderStrong)),
-                  elevation: 4,
-                  child: JunelsButton(app: app, size: 56, tooltip: tr('Schnellmenü'), onTap: open),
-                ),
+                child: Stack(clipBehavior: Clip.none, children: [
+                  Material(
+                    color: scheme.surface,
+                    shape: CircleBorder(side: BorderSide(color: AppColors.of(context).borderStrong)),
+                    elevation: 4,
+                    child: JunelsButton(app: app, size: 56, tooltip: tr('Schnellmenü'), onTap: open),
+                  ),
+                  // Diese Seite hat eigene Menüpunkte (z. B. „Neu“): Die Figur macht darauf aufmerksam
+                  if (extra.isNotEmpty)
+                    Positioned(
+                      right: -4,
+                      top: -4,
+                      child: IgnorePointer(
+                        child: Pulse(
+                          color: AppColors.of(context).mint,
+                          child: Container(
+                            width: 24,
+                            height: 24,
+                            decoration: BoxDecoration(color: AppColors.of(context).mint, shape: BoxShape.circle, border: Border.all(color: scheme.surface, width: 2)),
+                            child: Icon(extra.first.icon, size: 15, color: const Color(0xFF16261F)),
+                          ),
+                        ),
+                      ),
+                    ),
+                ]),
               );
             }
             return Positioned(
@@ -273,5 +294,51 @@ class QuickFabLayer extends StatelessWidget {
           },
         ),
     ]);
+  }
+}
+
+/// Der Hauptknopf einer Unterseite („Neu“, „App freigeben“ …).
+/// Im Design „Begleiter“ am Handy erscheint er nicht als eigener Knopf, sondern oben im Schnellmenü –
+/// so bleibt links unten immer die Figur. Sonst (klassisch, Mac) ist er der gewohnte Knopf.
+class PageFab extends StatefulWidget {
+  const PageFab({super.key, required this.icon, required this.label, required this.onPressed});
+  final IconData icon;
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  State<PageFab> createState() => _PageFabState();
+}
+
+class _PageFabState extends State<PageFab> implements PageActionHandle {
+  @override
+  IconData get icon => widget.icon;
+  @override
+  String get label => widget.label;
+  @override
+  bool get isCurrent => mounted && (ModalRoute.of(context)?.isCurrent ?? true);
+  @override
+  void run() => widget.onPressed();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ShellControls.pageActions.value = [...ShellControls.pageActions.value, this];
+    });
+  }
+
+  @override
+  void dispose() {
+    final me = this;
+    WidgetsBinding.instance.addPostFrameCallback((_) => ShellControls.pageActions.value = [for (final a in ShellControls.pageActions.value) if (!identical(a, me)) a]);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final inMenu = AppScope.of(context).settings.uiStyle == 'begleiter' && MediaQuery.sizeOf(context).width < 700;
+    if (inMenu) return const SizedBox.shrink();
+    return FloatingActionButton.extended(heroTag: null, onPressed: widget.onPressed, icon: Icon(widget.icon), label: Text(widget.label));
   }
 }
