@@ -623,6 +623,8 @@ class AppSettings {
     this.browserShowActions = true,
     this.showSteps = false,
     this.designVersion = 1,
+    this.tips = true,
+    this.tipsDismissed = '',
     List<String>? researchSites,
     List<Map<String, dynamic>>? callTemplates,
   })  : voiceSpeed = voiceSpeed ?? {},
@@ -795,6 +797,12 @@ class AppSettings {
   /// Stand des Designs auf diesem Gerät (2 = „Begleiter“ wurde einmal eingeschaltet).
   int designVersion;
 
+  /// Junels macht von sich aus Vorschläge (höchstens einen auf dem Startbild).
+  bool tips;
+
+  /// Abgelehnte Vorschläge (Schlüssel, durch Komma getrennt) – die kommen nicht wieder.
+  String tipsDismissed;
+
   /// /recherche: nur diese Seiten durchsuchen (leer = ganzes Web).
   final List<String> researchSites;
 
@@ -879,6 +887,8 @@ class AppSettings {
         'browserShowActions': browserShowActions,
         'showSteps': showSteps,
         'designVersion': designVersion,
+        'tips': tips,
+        'tipsDismissed': tipsDismissed,
         'researchSites': researchSites,
         if (callTemplates.isNotEmpty) 'callTemplates': callTemplates,
         'toolsVersion': toolsVersion,
@@ -967,6 +977,8 @@ class AppSettings {
         browserShowActions: j['browserShowActions'] as bool? ?? true,
         showSteps: j['showSteps'] as bool? ?? false,
         designVersion: (j['designVersion'] as num?)?.toInt() ?? 1,
+        tips: j['tips'] as bool? ?? true,
+        tipsDismissed: j['tipsDismissed'] as String? ?? '',
         researchSites: (j['researchSites'] as List?)?.cast<String>(),
         callTemplates: [
           for (final t in (j['callTemplates'] as List?) ?? const []) if (t is Map) Map<String, dynamic>.from(t),
@@ -1178,4 +1190,24 @@ bool yesNoQuestion(String text) {
   final q = t.substring(cut + 1).trim().toLowerCase();
   if (RegExp(r'\b(oder|welche[rsnm]?|was|wann|wo|wie|wer|wen|wem|warum|wohin|which|what|when|where|how|who|why|or)\b').hasMatch(q)) return false;
   return RegExp(r'^(soll|sollen|möchtest|willst|darf|kann|passt|ist|sind|hast|magst|brauchst|wäre|stimmt|geht|should|shall|do|does|is|are|can|may|would|want)\b').hasMatch(q);
+}
+
+/// Ein Auftrag, den du immer wieder gibst: derselbe /befehl an mindestens drei verschiedenen Tagen in zwei Wochen.
+/// Daraus macht Junels den Vorschlag, ihn künftig von selbst zu erledigen.
+String? repeatedCommand(Iterable<Conversation> convs, {DateTime? now}) {
+  final n = now ?? DateTime.now();
+  final days = <String, Set<int>>{};
+  for (final c in convs) {
+    for (final e in c.entries) {
+      if (e.role != 'user' || n.difference(e.time).inDays > 14) continue;
+      final m = RegExp(r'^/([a-z0-9äöüß-]{2,})').firstMatch(e.text.trim().toLowerCase());
+      if (m == null) continue;
+      (days[m.group(1)!] ??= {}).add(e.time.year * 400 + e.time.month * 32 + e.time.day);
+    }
+  }
+  String? best;
+  for (final e in days.entries) {
+    if (e.value.length >= 3 && (best == null || e.value.length > days[best]!.length)) best = e.key;
+  }
+  return best;
 }

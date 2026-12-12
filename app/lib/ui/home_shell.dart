@@ -493,13 +493,19 @@ class _HomeShellState extends State<HomeShell> {
           body: Row(
             children: [
               if (desktop && !_focus) ...[
-                SizedBox(
-                  width: app.settings.uiStyle == 'begleiter' ? 348 : 284,
-                  child: SafeArea(
-                    right: false,
-                    child: app.settings.uiStyle == 'begleiter'
-                        ? DesktopSachen(app: app, onHome: () => _go(AppSection.chat))
-                        : const Sidebar(),
+                ValueListenableBuilder<bool>(
+                  valueListenable: DesktopSachen.all,
+                  builder: (context, all, _) => AnimatedContainer(
+                    duration: const Duration(milliseconds: 220),
+                    curve: Curves.easeOutCubic,
+                    // Design „Begleiter“: nur die Symbolleiste – der Faden steht in der Mitte
+                    width: app.settings.uiStyle == 'begleiter' ? (all ? 348 : 64) : 284,
+                    child: SafeArea(
+                      right: false,
+                      child: app.settings.uiStyle == 'begleiter'
+                          ? DesktopSachen(app: app, onHome: () => _go(AppSection.chat))
+                          : const Sidebar(),
+                    ),
                   ),
                 ),
                 divider,
@@ -555,7 +561,10 @@ class _TitleBar extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(app.isLocked(app.current) ? tr('Privater Chat') : tr(app.current?.title ?? 'Neuer Chat'),
+          // Design „Begleiter“: Solange keine Sache offen ist, steht hier Junels selbst
+          Text(app.settings.uiStyle == 'begleiter' && (app.current == null || (app.current!.entries.isEmpty && !app.current!.private))
+                  ? 'Junels'
+                  : app.isLocked(app.current) ? tr('Privater Chat') : tr(app.current?.title ?? 'Neuer Chat'),
               style: t.titleMedium?.copyWith(fontSize: 16.5), overflow: TextOverflow.ellipsis),
           const SizedBox(height: 2),
           Row(children: [

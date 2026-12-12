@@ -14,6 +14,14 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.131.0', [
+    'Behoben: Am Mac war die Figur nicht zu sehen. Sie sitzt jetzt immer sichtbar links unten im Eingabefeld – auch am Mac',
+    'Mac wie am Handy: Die Chatliste links ist weg. In der Mitte steht der Faden mit den Karten, links nur noch die schmale Symbolleiste. „Alle Sachen“ (Suche, Ordner) klappt bei Bedarf daneben auf; das Haus-Symbol führt zurück zum Faden',
+    'Karte „Arbeitet“ zeigt den Weg: Die letzten Schritte als Punkte (Suchen, Lesen, Kalender …), der aktuelle pulsiert, besuchte Seiten erscheinen darunter. Die Figur läuft zum aktuellen Schritt und kommt danach auf ihren Platz zurück',
+    'Zuhören: Nimmt das Mikrofon auf, tritt der Faden zurück, die Figur kommt groß in die Mitte, schließt die Augen, und eine Welle zeigt den echten Pegel',
+    'Junels meldet sich von selbst: höchstens eine violette Karte „Ist mir aufgefallen“ – ein neues Ergebnis aus Beobachtungen und geplanten Aufgaben, oder ein Auftrag, den du an mindestens drei Tagen gegeben hast („Soll ich das von selbst erledigen?“). „Nein“ merkt sich Junels; abschaltbar unter Einstellungen → Darstellung',
+    'Mehr Bewegung: Karten gleiten herein, bei „Neu für dich“ federt ein Haken auf. Arbeitet Junels, zeigt die Figur das zuerst – was auf dich wartet, steht auf den Karten',
+  ]),
   ('1.130.0', [
     'Junels läuft zur Aufgabe: Arbeitet Junels an einer Sache, die auf dem Startbild zu sehen ist, verlässt die Figur ihren Platz im Eingabefeld, setzt sich auf die Karte „Arbeitet“ und kommt danach zurück',
     'Junels hört zu: Solange das Mikrofon aufnimmt, kommt die Figur ein Stück nach vorn, schließt die Augen und ihr Punkt pulsiert',

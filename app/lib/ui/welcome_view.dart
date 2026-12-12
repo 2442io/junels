@@ -16,6 +16,7 @@ import 'nav.dart';
 import 'skills_page.dart' show skillIcon;
 import 'system_check.dart';
 import 'theme.dart';
+import 'start_bar.dart';
 import 'today_view.dart';
 
 class WelcomeView extends StatefulWidget {
@@ -131,36 +132,16 @@ class _WelcomeViewState extends State<WelcomeView> {
     final hour = DateTime.now().hour;
     final greet = hour < 11 ? tr('Guten Morgen') : (hour < 18 ? tr('Hallo') : tr('Guten Abend'));
     // Design „Begleiter“: das Startbild zeigt deine Sachen statt Kacheln; Ideen liegen im Schnellmenü.
-    // (Am Mac steht die Liste links – die Mitte bleibt dann ruhig.)
+    // Am Mac genauso: der Faden steht in der Mitte, links bleibt nur die Symbolleiste.
     if (app.settings.uiStyle == 'begleiter' && !widget.ideas) {
       final desk = MediaQuery.sizeOf(context).width >= 1100;
-      if (desk) {
-        return Center(
-          child: Padding(
-            padding: const EdgeInsets.all(32),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 520),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Text(noModel ? tr('Willkommen bei Junels') : tr('Womit fangen wir an?'), textAlign: TextAlign.center, style: t.headlineSmall?.copyWith(fontWeight: FontWeight.w500)),
-                const SizedBox(height: 10),
-                Text(noModel ? tr('Lade zuerst ein Modell – danach kann es losgehen.') : tr('Schreib unten los oder wähl links eine Sache, an der wir weitermachen.'),
-                    textAlign: TextAlign.center, style: t.bodyMedium?.copyWith(color: c.muted)),
-                if (noModel) ...[
-                  const SizedBox(height: 16),
-                  FilledButton.icon(onPressed: () => openSystemCheck(context), icon: const Icon(Icons.speed_outlined, size: 18), label: Text(tr('Systemcheck & Modell laden'))),
-                ],
-              ]),
-            ),
-          ),
-        );
-      }
       return Align(
         alignment: Alignment.topCenter,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+          padding: EdgeInsets.fromLTRB(16, desk ? 28 : 14, 16, 16),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 640),
-            child: TodayPanel(app: app, greet: greet, onAll: ShellControls.openLeft),
+            child: TodayPanel(app: app, greet: greet, onAll: desk ? () => DesktopSachen.all.value = true : ShellControls.openLeft),
           ),
         ),
       );

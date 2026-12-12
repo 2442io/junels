@@ -499,11 +499,17 @@ void main() {
         ..entries.last.error = 'Die Seite war nicht erreichbar.'
         ..seen = demo[1].updated.subtract(const Duration(minutes: 1));
       demo[2].seen = demo[2].updated.subtract(const Duration(minutes: 1));
-      // und eine Sache, an der Junels gerade arbeitet (dorthin läuft die Figur)
-      if (demo.length >= 4) {
-        app.running = true;
-        app.runningConvId = demo[3].id;
-      }
+    }
+    // und eine Sache, an der Junels gerade arbeitet (dorthin läuft die Figur)
+    final busy = app.conversations.where((c) => c.entries.isNotEmpty && c.id != 'c5' && !demo.take(3).contains(c) && !AppController.isRoutineChat(c)).firstOrNull;
+    if (busy != null) {
+      busy.entries.last.steps.addAll([
+        StepLog(step: 1, tool: 'web_search'),
+        StepLog(step: 2, tool: 'open_page', args: {'url': 'https://geizhals.at/e-bikes'}),
+        StepLog(step: 3, tool: 'calendar_list'),
+      ]);
+      app.running = true;
+      app.runningConvId = busy.id;
     }
     Widget home({String? chat}) => Builder(builder: (_) {
           app.current = chat == null ? null : app.conversations.firstWhere((c) => c.id == chat);

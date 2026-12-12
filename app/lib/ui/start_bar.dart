@@ -9,7 +9,6 @@ import 'quick_menu.dart';
 import 'sidebar.dart';
 import 'system_check.dart';
 import 'theme.dart';
-import 'today_view.dart';
 
 /// Aktives Modell als kleine Pille – antippen: Modelle & Systemcheck.
 class ModelChip extends StatelessWidget {
@@ -80,77 +79,44 @@ class StartBar extends StatelessWidget implements PreferredSizeWidget {
   }
 }
 
-/// Mac: links die schmale Symbolleiste (Schnellmenü), daneben die Sachen.
-class DesktopSachen extends StatefulWidget {
+/// Mac: links nur die schmale Symbolleiste (Schnellmenü). Der Faden steht in der Mitte – wie am Handy.
+/// „Alle Sachen“ (Suche, Ordner) klappt bei Bedarf daneben auf.
+class DesktopSachen extends StatelessWidget {
   const DesktopSachen({super.key, required this.app, required this.onHome});
   final AppController app;
 
-  /// Zurück zur offenen Sache (falls gerade ein anderer Bereich zu sehen ist).
+  /// Zurück zum Faden (falls gerade ein anderer Bereich oder eine Sache offen ist).
   final VoidCallback onHome;
 
-  @override
-  State<DesktopSachen> createState() => _DesktopSachenState();
-}
-
-class _DesktopSachenState extends State<DesktopSachen> {
-  bool _all = false;
+  /// Die ganze Liste ist aufgeklappt.
+  static final all = ValueNotifier<bool>(false);
 
   @override
-  Widget build(BuildContext context) {
-    final app = widget.app;
-    final c = AppColors.of(context);
-    final hour = DateTime.now().hour;
-    final greet = hour < 11 ? tr('Guten Morgen') : (hour < 18 ? tr('Hallo') : tr('Guten Abend'));
-    return Row(children: [
-      QuickRail(
-        app: app,
-        home: !_all,
-        onHome: () {
-          setState(() => _all = false);
-          widget.onHome();
-        },
-      ),
-      Expanded(
-        child: _all
-            ? Column(children: [
+  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
+        valueListenable: all,
+        builder: (context, open, _) => Row(children: [
+          QuickRail(
+            app: app,
+            home: !open,
+            onHome: () {
+              all.value = false;
+              onHome();
+              app.goHome();
+            },
+          ),
+          if (open)
+            Expanded(
+              child: Column(children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(4, 8, 8, 0),
                   child: Row(children: [
-                    IconButton(tooltip: tr('Zurück'), icon: const Icon(Icons.arrow_back, size: 20), onPressed: () => setState(() => _all = false)),
+                    IconButton(tooltip: tr('Schließen'), icon: const Icon(Icons.chevron_left, size: 22), onPressed: () => all.value = false),
                     Text(tr('Alle Sachen'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
                   ]),
                 ),
                 const Expanded(child: Sidebar()),
-              ])
-            : Column(children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 8, 4),
-                  child: Row(children: [
-                    const Expanded(child: Text('Junels', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700, letterSpacing: -0.3))),
-                    IconButton(tooltip: tr('Suchen, Ordner, alle Sachen'), icon: const Icon(Icons.search, size: 20), onPressed: () => setState(() => _all = true)),
-                    IconButton(
-                      tooltip: tr('Neue Sache'),
-                      icon: const Icon(Icons.add, size: 22),
-                      onPressed: () {
-                        app.newConversation();
-                        widget.onHome();
-                      },
-                    ),
-                  ]),
-                ),
-                Expanded(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
-                    child: TodayPanel(app: app, greet: greet, compact: true, recent: 12, onAll: () => setState(() => _all = true)),
-                  ),
-                ),
-                Container(
-                  decoration: BoxDecoration(border: Border(top: BorderSide(color: c.border))),
-                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-                  child: Align(alignment: Alignment.centerLeft, child: ModelChip(app: app, maxWidth: 260)),
-                ),
               ]),
-      ),
-    ]);
-  }
+            ),
+        ]),
+      );
 }

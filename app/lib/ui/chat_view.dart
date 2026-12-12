@@ -2112,7 +2112,7 @@ class _InputBarState extends State<_InputBar> {
                   LayoutBuilder(builder: (context, box) {
                     final tools = <Widget>[
                       // dieselbe Stelle wie in der eingeklappten Leiste: links unten
-                      if (app.settings.uiStyle == 'begleiter' && MediaQuery.sizeOf(context).width < 1100)
+                      if (app.settings.uiStyle == 'begleiter')
                         JunelsButton(app: app, size: 42, seat: true, tooltip: tr('Schnellmenü'), onTap: () => showQuickMenu(context)),
                       if (Platform.isAndroid)
                         PopupMenuButton<String>(

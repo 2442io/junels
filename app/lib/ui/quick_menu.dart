@@ -8,7 +8,6 @@ import '../state/app_controller.dart';
 import '../state/app_scope.dart';
 import 'call_page.dart';
 import 'conversation_page.dart';
-import 'junels_figure.dart';
 import 'nav.dart';
 import 'profile_picker.dart';
 import 'system_check.dart';
@@ -231,11 +230,7 @@ class QuickRail extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 12),
       decoration: BoxDecoration(border: Border(right: BorderSide(color: c.border))),
       child: Column(children: [
-        // Mac: Junels sitzt oben in der Leiste (das Eingabefeld hat dort keinen Sitz)
-        if (MediaQuery.sizeOf(context).width >= 1100)
-          JunelsButton(app: app, size: 46, seat: true, tooltip: tr('Sachen'), onTap: onHome)
-        else
-          btn(Icons.home_outlined, tr('Sachen'), on: home, onTap: onHome),
+        btn(Icons.home_outlined, tr('Zum Faden'), on: home, onTap: onHome),
         const SizedBox(height: 6),
         for (final g in groups.take(groups.length - 1)) ...[group(g), const SizedBox(height: 6)],
         const Spacer(),

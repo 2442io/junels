@@ -11,23 +11,27 @@ import 'package:flutter/scheduler.dart';
 import '../data/models.dart';
 import '../state/app_controller.dart';
 import '../state/app_scope.dart';
+import '../l10n.dart';
 import '../state/voice_service.dart' show VoicePhase;
 import 'theme.dart';
 
 /// Was Junels gerade tut bzw. von dir braucht.
 enum JunelsMood { idle, listening, working, info, ask, warn, done }
 
-/// Zustand der Figur aus dem Stand aller Sachen: Warnung vor Rückfrage vor Arbeit vor Information.
+/// Zustand der Figur aus dem Stand aller Sachen: Arbeitet Junels, sieht man das zuerst (dann ist die Figur bei der Arbeit –
+/// was auf dich wartet, zeigen die Karten). Sonst: Warnung vor Rückfrage vor Information.
 JunelsMood moodFromHints(Iterable<ChatHint> hints, {bool news = false}) {
   var ask = false, work = false, fresh = false;
+  var warn = false;
   for (final h in hints) {
-    if (h == ChatHint.error) return JunelsMood.warn;
+    if (h == ChatHint.error) warn = true;
     if (h == ChatHint.action || h == ChatHint.question) ask = true;
     if (h == ChatHint.running || h == ChatHint.queued) work = true;
     if (h == ChatHint.answer) fresh = true;
   }
-  if (ask) return JunelsMood.ask;
   if (work) return JunelsMood.working;
+  if (warn) return JunelsMood.warn;
+  if (ask) return JunelsMood.ask;
   if (fresh || news) return JunelsMood.info;
   return JunelsMood.idle;
 }
@@ -225,13 +229,13 @@ class _FigurePainter extends CustomPainter {
   bool shouldRepaint(_FigurePainter old) => old.t != t || old.mood != mood || old.color != color;
 }
 
-/// Die Plätze der Figur: ihr Sitz in der Eingabe und – solange sie arbeitet – die Karte der Sache.
+/// Die Plätze der Figur: ihr Sitz in der Eingabe und – solange sie arbeitet – der aktuelle Schritt auf der Karte.
 class JunelsSeat {
   static final bar = GlobalKey(debugLabel: 'junels-sitz');
   static final card = GlobalKey(debugLabel: 'junels-karte');
 
-  /// Läuft gerade eine Bühne, zeichnet sie die Figur; die Sitze halten nur den Platz frei.
-  static int stages = 0;
+  /// Die Figur ist unterwegs (bei der Arbeit auf einer Karte oder vorn beim Zuhören) – der Sitz bleibt solange leer.
+  static final away = ValueNotifier<bool>(false);
 }
 
 /// Zustand samt Zuhören: Nimmt das Mikrofon auf, hört Junels zu – das geht vor.
@@ -241,8 +245,8 @@ JunelsMood liveMood(AppController app) => switch (app.voice.phase.value) {
       VoicePhase.idle => moodOf(app),
     };
 
-/// Bühne über der Startseite: Junels ist EINE Figur. Sie sitzt links unten im Feld; arbeitet sie an einer Sache,
-/// die auf dem Startbild zu sehen ist, läuft sie zu deren Karte und kommt danach zurück.
+/// Bühne über der Startseite: Junels ist EINE Figur. Sie sitzt links unten im Feld. Arbeitet sie an einer Sache,
+/// die auf dem Startbild zu sehen ist, läuft sie zum aktuellen Schritt auf deren Karte; hört sie zu, kommt sie groß nach vorn.
 class JunelsStage extends StatefulWidget {
   const JunelsStage({super.key, required this.child});
   final Widget child;
@@ -253,21 +257,22 @@ class JunelsStage extends StatefulWidget {
 
 class _JunelsStageState extends State<JunelsStage> with SingleTickerProviderStateMixin {
   final _pos = ValueNotifier<Rect?>(null);
+  Rect? _scrim; // beim Zuhören: die Fläche über dem Eingabefeld tritt zurück
   Ticker? _ticker;
   late final bool _still = WidgetsBinding.instance.runtimeType.toString().contains('Test');
 
   @override
   void initState() {
     super.initState();
-    JunelsSeat.stages++;
     if (!_still) _ticker = createTicker((_) => _follow())..start();
   }
 
   @override
   void dispose() {
-    JunelsSeat.stages--;
     _ticker?.dispose();
     _pos.dispose();
+    // nie mit leerem Sitz zurücklassen
+    WidgetsBinding.instance.addPostFrameCallback((_) => JunelsSeat.away.value = false);
     super.dispose();
   }
 
@@ -277,34 +282,54 @@ class _JunelsStageState extends State<JunelsStage> with SingleTickerProviderStat
     return box.localToGlobal(Offset.zero, ancestor: stage) & box.size;
   }
 
-  /// Wohin die Figur gehört: zur Karte, wenn sie arbeitet und die Karte sichtbar ist – sonst auf ihren Sitz.
-  Rect? _target() {
+  /// Wohin die Figur gerade unterwegs ist – null: Sie sitzt auf ihrem Platz.
+  (Rect? want, Rect? bar) _targets() {
     final stage = context.findRenderObject();
-    if (stage is! RenderBox || !stage.hasSize) return null;
+    if (stage is! RenderBox || !stage.hasSize) return (null, null);
     final app = AppScope.read(context);
     final bar = _rectOf(JunelsSeat.bar, stage);
     final mood = liveMood(app);
+    _scrim = null;
+    if (mood == JunelsMood.listening && bar != null) {
+      // Zuhören: groß in die Mitte über dem Feld
+      final area = Rect.fromLTRB(0, 0, stage.size.width, bar.top - 16);
+      _scrim = area;
+      return (Rect.fromCenter(center: area.center.translate(0, -20), width: 120, height: 120), bar);
+    }
     if (mood == JunelsMood.working) {
       final card = _rectOf(JunelsSeat.card, stage);
       final floor = bar?.top ?? stage.size.height;
-      if (card != null && card.top > 40 && card.bottom < floor - 4) return card;
+      if (card != null && card.top > 40 && card.bottom < floor - 4) return (card, bar);
     }
-    if (bar == null) return null;
-    // Beim Zuhören kommt Junels ein Stück nach vorn
-    return mood == JunelsMood.listening ? Rect.fromCenter(center: bar.center.translate(4, -14), width: bar.width * 1.35, height: bar.height * 1.35) : bar;
+    return (null, bar);
   }
 
   void _follow({bool snap = false}) {
     if (!mounted) return;
-    final to = _target();
-    final at = _pos.value;
-    if (to == null || at == null || snap) {
-      _pos.value = to;
-      return;
+    try {
+      final (want, bar) = _targets();
+      final at = _pos.value;
+      if (want != null) {
+        JunelsSeat.away.value = true;
+        final from = at ?? bar ?? want;
+        _pos.value = snap ? want : _step(from, want);
+      } else if (at != null && bar != null && !snap && (at.center - bar.center).distance > 1.5) {
+        _pos.value = _step(at, bar); // zurück auf den Platz
+      } else {
+        _pos.value = null;
+        JunelsSeat.away.value = false;
+      }
+    } catch (_) {
+      // Geometrie nicht lesbar (Seite wird gerade umgebaut): Figur bleibt auf ihrem Platz
+      _pos.value = null;
+      JunelsSeat.away.value = false;
     }
-    // weich nachziehen: folgt auch beim Scrollen und wenn die Tastatur das Feld hebt
-    final next = Rect.lerp(at, to, 0.16)!;
-    _pos.value = (next.center - to.center).distance < 0.3 ? to : next;
+  }
+
+  /// Weich nachziehen: folgt auch beim Scrollen und wenn die Tastatur das Feld hebt.
+  Rect _step(Rect from, Rect to) {
+    final next = Rect.lerp(from, to, 0.14)!;
+    return (next.center - to.center).distance < 0.4 ? to : next;
   }
 
   @override
@@ -312,27 +337,63 @@ class _JunelsStageState extends State<JunelsStage> with SingleTickerProviderStat
     final app = AppScope.of(context);
     if (app.settings.uiStyle != 'begleiter') return widget.child;
     if (_still) WidgetsBinding.instance.addPostFrameCallback((_) => _follow(snap: true));
+    final c = AppColors.of(context);
     return Stack(children: [
       widget.child,
       ValueListenableBuilder<Rect?>(
         valueListenable: _pos,
-        builder: (context, r, _) => r == null
-            ? const SizedBox.shrink()
-            : Positioned(
-                left: r.left,
-                top: r.top,
-                width: r.width,
-                height: r.height,
+        builder: (context, r, _) {
+          if (r == null) return const SizedBox.shrink();
+          final mood = liveMood(app);
+          final listening = mood == JunelsMood.listening && _scrim != null;
+          return Stack(children: [
+            if (listening)
+              Positioned.fromRect(
+                rect: _scrim!,
                 child: IgnorePointer(
-                  child: ValueListenableBuilder<VoicePhase>(
-                    valueListenable: app.voice.phase,
-                    builder: (context, _, __) => Center(child: JunelsFigure(mood: liveMood(app), size: math.min(r.width, r.height) * 0.92)),
+                  child: Container(
+                    color: c.canvas.withValues(alpha: 0.86),
+                    alignment: const Alignment(0, 0.42),
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      Text(tr('Ich höre zu …'), style: TextStyle(fontSize: 21, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface, decoration: TextDecoration.none)),
+                      const SizedBox(height: 14),
+                      ValueListenableBuilder<double>(valueListenable: app.voice.level, builder: (context, lv, _) => LevelWave(level: lv, color: c.mint)),
+                    ]),
                   ),
                 ),
               ),
+            Positioned.fromRect(
+              rect: r,
+              child: IgnorePointer(child: Center(child: JunelsFigure(mood: mood, size: math.min(r.width, r.height) * 0.92))),
+            ),
+          ]);
+        },
       ),
     ]);
   }
+}
+
+/// Schallwelle aus dem echten Mikrofonpegel (0…1).
+class LevelWave extends StatelessWidget {
+  const LevelWave({super.key, required this.level, required this.color});
+  final double level;
+  final Color color;
+  static const _shape = [0.3, 0.55, 0.8, 0.5, 1.0, 0.7, 0.9, 0.45, 0.65, 0.35, 0.25];
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        height: 56,
+        child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.center, children: [
+          for (final f in _shape)
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 90),
+              margin: const EdgeInsets.symmetric(horizontal: 2.5),
+              width: 5,
+              height: 8 + 48 * f * level.clamp(0.0, 1.0),
+              decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(3)),
+            ),
+        ]),
+      );
 }
 
 /// Die Figur als Knopf – immer links in der Eingabe; Antippen öffnet das Schnellmenü.
@@ -343,7 +404,7 @@ class JunelsButton extends StatelessWidget {
   final double size;
   final String? tooltip;
 
-  /// Der Sitz der Figur auf der Startseite: Dort zeichnet die Bühne sie (damit sie loslaufen kann).
+  /// Der Sitz der Figur im Eingabefeld: Von hier läuft sie los und hierher kommt sie zurück.
   final bool seat;
 
   @override
@@ -356,7 +417,17 @@ class JunelsButton extends StatelessWidget {
             key: seat ? JunelsSeat.bar : null,
             width: size,
             height: size,
-            child: seat && JunelsSeat.stages > 0 ? null : Center(child: JunelsFigure(mood: moodOf(app), size: size * 0.92)),
+            // Der Sitz zeichnet die Figur selbst; nur wenn sie unterwegs ist, bleibt er leer
+            child: seat
+                ? ValueListenableBuilder<bool>(
+                    valueListenable: JunelsSeat.away,
+                    builder: (context, away, _) => AnimatedOpacity(
+                      opacity: away ? 0 : 1,
+                      duration: const Duration(milliseconds: 120),
+                      child: Center(child: JunelsFigure(mood: moodOf(app), size: size * 0.92)),
+                    ),
+                  )
+                : Center(child: JunelsFigure(mood: moodOf(app), size: size * 0.92)),
           ),
         ),
       );

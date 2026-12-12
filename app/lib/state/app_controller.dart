@@ -104,6 +104,20 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   int navTick = 0;
 
   /// Zurück zur Startseite („Heute“): kein Chat offen. Eine laufende Antwort läuft in ihrem Chat weiter.
+  /// Einen Vorschlag von Junels ablehnen – er kommt nicht wieder.
+  void dismissTip(String key) {
+    final all = settings.tipsDismissed.split(',').where((k) => k.isNotEmpty).toSet()..add(key);
+    settings.tipsDismissed = all.join(',');
+    unawaited(storage.saveSettings(settings));
+    notifyListeners();
+  }
+
+  void setTips(bool v) {
+    settings.tips = v;
+    unawaited(storage.saveSettings(settings));
+    notifyListeners();
+  }
+
   void goHome() {
     current = null;
     notifyListeners();

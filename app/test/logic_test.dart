@@ -325,13 +325,35 @@ void main() {
       expect(suggestContinue(conv(const Duration(minutes: 1), private: true), ChatHint.none, now: now), isFalse);
       expect(suggestContinue(Conversation(id: 'y', title: 'leer')..updated = now, ChatHint.none, now: now), isFalse);
     });
-    test('Figur: Warnung vor Rückfrage vor Arbeit vor Information', () {
+    test('Figur: Arbeit zuerst, sonst Warnung vor Rückfrage vor Information', () {
       expect(moodFromHints(const []), JunelsMood.idle);
       expect(moodFromHints(const [ChatHint.none], news: true), JunelsMood.info);
       expect(moodFromHints(const [ChatHint.answer]), JunelsMood.info);
       expect(moodFromHints(const [ChatHint.answer, ChatHint.running]), JunelsMood.working);
-      expect(moodFromHints(const [ChatHint.running, ChatHint.question]), JunelsMood.ask);
+      expect(moodFromHints(const [ChatHint.running, ChatHint.question, ChatHint.error]), JunelsMood.working);
       expect(moodFromHints(const [ChatHint.action, ChatHint.error]), JunelsMood.warn);
+      expect(moodFromHints(const [ChatHint.question, ChatHint.answer]), JunelsMood.ask);
+    });
+    test('Vorschlag: ein /befehl an drei verschiedenen Tagen in zwei Wochen', () {
+      final now = DateTime(2026, 12, 12, 9);
+      ChatEntry u(String t, int daysAgo) => ChatEntry(role: 'user', text: t, time: now.subtract(Duration(days: daysAgo)));
+      final a = Conversation(id: 'a', title: 'a')..entries.addAll([u('/wetter Wien', 0), u('/wetter', 1), u('/news', 1)]);
+      final b = Conversation(id: 'b', title: 'b')..entries.addAll([u('/Wetter morgen', 3), u('/news', 20), u('/news', 2), u('wie wird das wetter', 4)]);
+      expect(repeatedCommand([a, b], now: now), 'wetter');
+      expect(repeatedCommand([a], now: now), isNull);
+    });
+    test('Weg der Arbeit: letzte vier Schritte mit kurzen Namen, besuchte Seiten ohne www', () {
+      final c = Conversation(id: 'w', title: 'w')
+        ..entries.add(ChatEntry(role: 'assistant', text: '')
+          ..steps.addAll([
+            StepLog(step: 1, tool: 'web_search'),
+            StepLog(step: 2, tool: 'open_page', args: {'url': 'https://www.geizhals.at/a'}),
+            StepLog(step: 3, tool: 'open_page', args: {'url': 'https://geizhals.at/b'}),
+            StepLog(step: 4, tool: 'calendar_list'),
+            StepLog(step: 5, tool: null),
+          ]));
+      expect(TodayPanel.stepPath(c), ['Lesen', 'Lesen', 'Kalender', 'Denken']);
+      expect(TodayPanel.stepSites(c), ['geizhals.at']);
     });
     test('Ein Feld für alles: passende frühere Sachen und Skills, Wortanfang zuerst', () {
       final now = DateTime(2026, 12, 12);

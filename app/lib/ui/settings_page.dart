@@ -1158,6 +1158,13 @@ class _SettingsSection extends StatelessWidget {
         const SizedBox(height: 6),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
+          title: Text(tr('Junels macht von sich aus Vorschläge')),
+          subtitle: Text(tr('Höchstens ein Vorschlag auf dem Startbild: ein neues Ergebnis aus Beobachtungen oder ein Auftrag, den du oft gibst. Alles wird nur auf diesem Gerät erkannt.')),
+          value: app.settings.tips,
+          onChanged: (v) => app.setTips(v),
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
           title: Text(tr('Denkschritte unter jeder Antwort zeigen')),
           subtitle: Text(tr('Aus: Überlegungen und Werkzeug-Aufrufe erscheinen nur auf Wunsch – an der Antwort unter „Mehr“ → „Denkschritte zeigen“.')),
           value: app.settings.showSteps,

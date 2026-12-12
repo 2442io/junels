@@ -119,17 +119,20 @@ class TodayPanel extends StatelessWidget {
       for (final (i, x) in work.take(3).indexed)
         SacheCard(
           figureSeat: i == 0,
+          path: app.isLocked(x) ? const [] : stepPath(x),
+          sites: app.isLocked(x) ? const [] : stepSites(x),
           tone: c.mint,
           kicker: app.hintFor(x) == ChatHint.queued ? tr('Wartet') : tr('Arbeitet'),
           title: app.isLocked(x) ? tr('Privater Chat') : tr(x.title),
           sub: app.isLocked(x) ? '' : stepLine(x),
-          busy: app.hintFor(x) == ChatHint.running,
+          busy: app.hintFor(x) == ChatHint.running && stepPath(x).isEmpty,
           compact: compact,
           selected: app.current?.id == x.id,
           onTap: () => open(x),
         ),
       for (final x in news.take(3))
         SacheCard(
+          check: true,
           tone: c.violet,
           kicker: tr('Neu für dich'),
           title: app.isLocked(x) ? tr('Privater Chat') : tr(x.title),
@@ -139,6 +142,8 @@ class TodayPanel extends StatelessWidget {
           onTap: () => open(x),
         ),
     ];
+    final tip = _tip(context);
+    if (tip != null) cards.add(tip);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text.rich(
         TextSpan(children: [
@@ -165,7 +170,7 @@ class TodayPanel extends StatelessWidget {
         ),
       ],
       if (cards.isNotEmpty) const SizedBox(height: 14),
-      for (final w in cards) Padding(padding: const EdgeInsets.only(bottom: 10), child: w),
+      for (final (i, w) in cards.indexed) Padding(padding: const EdgeInsets.only(bottom: 10), child: Appear(delay: i * 70, child: w)),
       if (rest.isNotEmpty) ...[
         label(tr('Früher')),
         block([for (final x in rest.take(recent)) _row(context, x)]),
@@ -176,6 +181,90 @@ class TodayPanel extends StatelessWidget {
           child: TextButton(onPressed: onAll, child: Text(rest.length > recent ? '${tr('Alle zeigen')} ($total)' : tr('Suchen, Ordner und mehr'))),
         ),
     ]);
+  }
+
+  /// Junels meldet sich von selbst – höchstens ein Vorschlag, aus echten Daten:
+  /// ein neues Ergebnis aus Beobachtungen/geplanten Aufgaben oder ein Auftrag, den du immer wieder gibst.
+  Widget? _tip(BuildContext context) {
+    if (!app.settings.tips) return null;
+    final c = AppColors.of(context);
+    final gone = app.settings.tipsDismissed.split(',').toSet();
+    if (app.feedUnread > 0) {
+      final seen = app.settings.feedSeen;
+      final e = app.feed.entries.lastWhere((e) => e.role == 'assistant' && (seen == null || e.time.isAfter(seen)));
+      final line = e.text.replaceAll(RegExp(r'[*_#>`|]'), '').split('\n').map((l) => l.trim()).firstWhere((l) => l.isNotEmpty, orElse: () => '');
+      return SacheCard(
+        tone: c.violet,
+        kicker: tr('Ist mir aufgefallen'),
+        title: line.isEmpty ? tr('Es gibt ein neues Ergebnis.') : (line.length > 90 ? '${line.substring(0, 90)} …' : line),
+        sub: app.feedUnread == 1 ? tr('Aus deinen Beobachtungen und geplanten Aufgaben') : '${app.feedUnread} ${tr('neue Ergebnisse aus Beobachtungen und geplanten Aufgaben')}',
+        strong: true,
+        compact: compact,
+        actions: [
+          (tr('Ansehen'), () {
+            app.openFeed();
+            context.getInheritedWidgetOfExactType<ShellNav>()?.go(AppSection.chat);
+          }),
+          (tr('Später'), app.markFeedSeen),
+        ],
+        onTap: () {
+          app.openFeed();
+          context.getInheritedWidgetOfExactType<ShellNav>()?.go(AppSection.chat);
+        },
+      );
+    }
+    final cmd = repeatedCommand(app.conversations.where((x) => !x.private && !AppController.isRoutineChat(x)));
+    if (cmd != null && !gone.contains('cmd:$cmd')) {
+      return SacheCard(
+        tone: c.violet,
+        kicker: tr('Ist mir aufgefallen'),
+        title: '${tr('Du fragst oft nach')} /$cmd.',
+        sub: tr('Soll ich das künftig von selbst erledigen, zum Beispiel jeden Morgen?'),
+        strong: true,
+        compact: compact,
+        actions: [
+          (tr('Einrichten'), () => openSection(context, AppSection.tasks)),
+          (tr('Nein'), () => app.dismissTip('cmd:$cmd')),
+        ],
+        onTap: () => openSection(context, AppSection.tasks),
+      );
+    }
+    return null;
+  }
+
+  /// Der Weg der laufenden Arbeit: die letzten Schritte als Punkte (der letzte ist der aktuelle).
+  static List<String> stepPath(Conversation x) {
+    final steps = x.entries.lastOrNull?.steps ?? const <StepLog>[];
+    return [
+      for (final st in steps.length > 4 ? steps.sublist(steps.length - 4) : steps) stepName(st.tool),
+    ];
+  }
+
+  /// Kurzer Name eines Werkzeugs für den Weg („web_search“ → „Suchen“).
+  static String stepName(String? tool) {
+    final t = (tool ?? '').toLowerCase();
+    if (t.isEmpty) return tr('Denken');
+    if (t.contains('search') || t.contains('such')) return tr('Suchen');
+    if (t.contains('calendar') || t.contains('kalender')) return tr('Kalender');
+    if (t.contains('mail')) return tr('Mail');
+    if (t.contains('browser') || t.contains('web') || t.contains('fetch') || t.contains('page') || t.contains('open')) return tr('Lesen');
+    if (t.contains('file') || t.contains('doc') || t.contains('write') || t.contains('datei')) return tr('Schreiben');
+    if (t.contains('memory') || t.contains('wissen')) return tr('Merken');
+    final n = t.replaceAll('_', ' ');
+    return n.length > 10 ? '${n[0].toUpperCase()}${n.substring(1, 9)}…' : '${n[0].toUpperCase()}${n.substring(1)}';
+  }
+
+  /// Seiten, die Junels dafür schon besucht hat (höchstens drei, zuletzt zuerst).
+  static List<String> stepSites(Conversation x) {
+    final out = <String>[];
+    for (final st in (x.entries.lastOrNull?.steps ?? const <StepLog>[]).reversed) {
+      final u = st.args?['url'];
+      final host = u is String ? (Uri.tryParse(u)?.host ?? '') : '';
+      final h = host.startsWith('www.') ? host.substring(4) : host;
+      if (h.isNotEmpty && !out.contains(h)) out.add(h);
+      if (out.length == 3) break;
+    }
+    return out;
   }
 
   /// Woran Junels in dieser Sache gerade sitzt: „Schritt 4 · sucht im Web“.
@@ -326,6 +415,9 @@ class SacheCard extends StatelessWidget {
     this.action,
     this.actions = const [],
     this.figureSeat = false,
+    this.path = const [],
+    this.sites = const [],
+    this.check = false,
     this.strong = false,
     this.busy = false,
     this.compact = false,
@@ -340,6 +432,15 @@ class SacheCard extends StatelessWidget {
 
   /// Hier nimmt die Figur Platz, solange sie an dieser Sache arbeitet.
   final bool figureSeat;
+
+  /// Weg der Arbeit: Schritte als Punkte, der letzte ist der aktuelle.
+  final List<String> path;
+
+  /// Besuchte Seiten.
+  final List<String> sites;
+
+  /// Fertig: Haken vor dem Titel.
+  final bool check;
 
   /// Hervorgehoben (Rand in der Zustandsfarbe): Junels braucht dich.
   final bool strong;
@@ -366,10 +467,34 @@ class SacheCard extends StatelessWidget {
               Container(width: 7, height: 7, decoration: BoxDecoration(color: tone, shape: BoxShape.circle)),
               const SizedBox(width: 7),
               Text(kicker.toUpperCase(), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.7, color: tone)),
-              if (figureSeat) ...[const Spacer(), SizedBox(key: JunelsSeat.card, width: compact ? 28 : 36, height: compact ? 28 : 36)],
+              // ohne Weg (noch kein Schritt): die Figur setzt sich oben rechts auf die Karte
+              if (figureSeat && path.isEmpty) ...[const Spacer(), SizedBox(key: JunelsSeat.card, width: 34, height: 34)],
             ]),
-            SizedBox(height: figureSeat ? 0 : 6),
-            Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: compact ? 14.5 : 16.5, fontWeight: FontWeight.w600, height: 1.3, color: scheme.onSurface)),
+            SizedBox(height: figureSeat && path.isEmpty ? 0 : 6),
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if (check)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8, top: 1),
+                  child: Appear(pop: true, delay: 250, child: Icon(Icons.check_rounded, size: 21, color: tone)),
+                ),
+              Expanded(child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: compact ? 14.5 : 16.5, fontWeight: FontWeight.w600, height: 1.3, color: scheme.onSurface))),
+            ]),
+            if (path.isNotEmpty) StepPath(steps: path, tone: tone, figureSeat: figureSeat),
+            if (sites.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Wrap(spacing: 6, runSpacing: 6, children: [
+                  for (final (i, h) in sites.reversed.indexed)
+                    Appear(
+                      delay: 120 * i,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                        decoration: BoxDecoration(color: c.raised, borderRadius: BorderRadius.circular(12)),
+                        child: Text(h, style: TextStyle(fontFamily: Ui.mono, fontSize: 11, color: scheme.onSurface)),
+                      ),
+                    ),
+                ]),
+              ),
             if (busy) ...[
               const SizedBox(height: 10),
               ClipRRect(
@@ -407,6 +532,134 @@ class SacheCard extends StatelessWidget {
           ]),
         ),
       ),
+    );
+  }
+}
+
+/// Der Weg der Arbeit: erledigte Schritte als kleine Punkte, der aktuelle groß und pulsierend – dort sitzt die Figur.
+class StepPath extends StatelessWidget {
+  const StepPath({super.key, required this.steps, required this.tone, this.figureSeat = false});
+  final List<String> steps;
+  final Color tone;
+  final bool figureSeat;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    // immer ein offener Punkt hinter dem aktuellen: Es geht noch weiter
+    final n = steps.length + 1;
+    return Padding(
+      padding: const EdgeInsets.only(top: 40, bottom: 6),
+      child: LayoutBuilder(builder: (context, box) {
+        final gap = n == 1 ? 0.0 : (box.maxWidth - 30) / (n - 1);
+        final now = steps.length - 1;
+        return SizedBox(
+          height: 52,
+          child: Stack(clipBehavior: Clip.none, children: [
+            Positioned(left: 15, right: 15, top: 13.5, child: Container(height: 3, decoration: BoxDecoration(color: c.raised, borderRadius: BorderRadius.circular(2)))),
+            Positioned(
+              left: 15,
+              top: 13.5,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 800),
+                curve: Curves.easeInOutCubic,
+                width: gap * now,
+                height: 3,
+                decoration: BoxDecoration(color: tone, borderRadius: BorderRadius.circular(2)),
+              ),
+            ),
+            for (var i = 0; i < n; i++)
+              Positioned(
+                left: gap * i - 20,
+                top: 0,
+                width: 70,
+                child: Column(children: [
+                  SizedBox(
+                    height: 30,
+                    child: Center(
+                      child: i == now
+                          ? Pulse(color: tone, child: Container(width: 26, height: 26, decoration: BoxDecoration(color: scheme.onSurface, shape: BoxShape.circle, border: Border.all(color: c.canvas, width: 2))))
+                          : AnimatedContainer(
+                              duration: const Duration(milliseconds: 400),
+                              width: i < now ? 16 : 22,
+                              height: i < now ? 16 : 22,
+                              decoration: BoxDecoration(color: i < now ? tone : c.raised, shape: BoxShape.circle, border: Border.all(color: c.canvas, width: 2)),
+                            ),
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  Text(i < steps.length ? steps[i] : '…', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10.5, color: c.muted)),
+                ]),
+              ),
+            // Platz der Figur: über dem aktuellen Schritt
+            if (figureSeat) Positioned(left: gap * now - 3, top: -36, child: SizedBox(key: JunelsSeat.card, width: 36, height: 36)),
+          ]),
+        );
+      }),
+    );
+  }
+}
+
+/// Pulsierender Ring um den aktuellen Schritt.
+class Pulse extends StatefulWidget {
+  const Pulse({super.key, required this.child, required this.color});
+  final Widget child;
+  final Color color;
+
+  @override
+  State<Pulse> createState() => _PulseState();
+}
+
+class _PulseState extends State<Pulse> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100));
+
+  @override
+  void initState() {
+    super.initState();
+    if (!WidgetsBinding.instance.runtimeType.toString().contains('Test')) _c.repeat();
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: _c,
+        child: widget.child,
+        builder: (context, child) => DecoratedBox(
+          decoration: BoxDecoration(shape: BoxShape.circle, boxShadow: [BoxShadow(color: widget.color.withValues(alpha: 0.35 * (1 - _c.value)), spreadRadius: 10 * _c.value)]),
+          child: child,
+        ),
+      );
+}
+
+/// Sanftes Erscheinen: Karten gleiten von unten herein; mit [pop] federt das Element kurz auf (Haken).
+class Appear extends StatelessWidget {
+  const Appear({super.key, required this.child, this.delay = 0, this.pop = false});
+  final Widget child;
+  final int delay;
+  final bool pop;
+
+  @override
+  Widget build(BuildContext context) {
+    if (WidgetsBinding.instance.runtimeType.toString().contains('Test') || (MediaQuery.maybeOf(context)?.disableAnimations ?? false)) return child;
+    final total = 420 + delay;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: Duration(milliseconds: total),
+      child: child,
+      builder: (context, v, child) {
+        final t = ((v * total - delay) / 420).clamp(0.0, 1.0);
+        final e = pop ? Curves.elasticOut.transform(t) : Curves.easeOutCubic.transform(t);
+        return Opacity(
+          opacity: t.clamp(0.0, 1.0),
+          child: pop ? Transform.scale(scale: e, child: child) : Transform.translate(offset: Offset(0, 18 * (1 - e)), child: child),
+        );
+      },
     );
   }
 }
