@@ -824,4 +824,50 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
       }
     });
   });
+
+  group('Startbild nach Tageszeit', () {
+    final now = DateTime(2026, 12, 12, 9, 0);
+    test('nächster Termin: mit Uhrzeit, heute, noch nicht vorbei', () {
+      final list = [
+        CalendarEvent('Ganztags', DateTime(2026, 12, 12), DateTime(2026, 12, 13), allDay: true),
+        CalendarEvent('Vorbei', DateTime(2026, 12, 12, 7), DateTime(2026, 12, 12, 8)),
+        CalendarEvent('Spät', DateTime(2026, 12, 12, 18), DateTime(2026, 12, 12, 19)),
+        CalendarEvent('Zahnarzt', DateTime(2026, 12, 12, 14), DateTime(2026, 12, 12, 15)),
+        CalendarEvent('Morgen', DateTime(2026, 12, 13, 8), DateTime(2026, 12, 13, 9)),
+      ];
+      expect(AppController.nextEventOf(list, now)?.title, 'Zahnarzt');
+      expect(AppController.nextEventOf(list.take(2), now), isNull);
+      // läuft gerade: zählt noch
+      expect(AppController.nextEventOf(list, DateTime(2026, 12, 12, 14, 30))?.title, 'Zahnarzt');
+    });
+    test('wann es als Nächstes läuft', () {
+      expect(TodayPanel.whenNext(DateTime(2026, 12, 12, 18, 5), now: now), 'heute 18:05');
+      expect(TodayPanel.whenNext(DateTime(2026, 12, 13, 7, 0), now: now), 'morgen 07:00');
+      expect(TodayPanel.whenNext(DateTime(2026, 12, 15, 7, 0), now: now), 'Dienstag 07:00');
+    });
+    test('heute erledigt: nur fertige Antworten von heute, nichts Privates', () {
+      Conversation conv(String id, DateTime t, {String? error, bool private = false, String text = 'ok'}) =>
+          Conversation(id: id, title: id, private: private)..entries.add(ChatEntry(role: 'assistant', text: text, error: error, time: t));
+      final list = [
+        conv('heute', DateTime(2026, 12, 12, 8)),
+        conv('gestern', DateTime(2026, 12, 11, 20)),
+        conv('fehler', DateTime(2026, 12, 12, 8), error: 'x'),
+        conv('privat', DateTime(2026, 12, 12, 8), private: true),
+        conv('leer', DateTime(2026, 12, 12, 8), text: ' '),
+      ];
+      expect([for (final c in TodayPanel.doneToday(list, now: now)) c.id], ['heute']);
+    });
+    test('Figur trägt, was zum Wetter passt', () {
+      expect(JunelsWear.forWeather('rain'), JunelsWear.umbrella);
+      expect(JunelsWear.forWeather('storm'), JunelsWear.umbrella);
+      expect(JunelsWear.forWeather('snow'), JunelsWear.hat);
+      expect(JunelsWear.forWeather('sun'), JunelsWear.shades);
+      expect(JunelsWear.forWeather('sun', night: true), JunelsWear.none);
+      expect(JunelsWear.forWeather('cloud'), JunelsWear.none);
+      expect(JunelsWear.forWeather(null), JunelsWear.none);
+    });
+    test('erste Zeile ohne Formatierung', () {
+      expect(TodayPanel.firstLine('\n**Heute** zwei Termine\nund mehr'), 'Heute zwei Termine');
+    });
+  });
 }

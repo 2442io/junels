@@ -27,6 +27,9 @@ class DeviceBridge implements DeviceActions {
   Future<bool> Function(String title, String detail)? confirmHandler;
 
   void Function(String action)? onLaunchAction;
+
+  /// Der Kalender des Geräts ließ sich lesen (true) oder nicht (false).
+  void Function(bool ok)? onCalendarRead;
   void Function(SharedContent content)? onShared;
 
   /// junels://…-Link, der nicht für den Chat gedacht ist (z. B. junels://sso/<code> nach der SSO-Anmeldung).
@@ -151,7 +154,7 @@ class DeviceBridge implements DeviceActions {
       });
 
   @override
-  Future<List<CalendarEvent>> calendarList(DateTime from, DateTime to) async {
+  Future<List<CalendarEvent>> calendarList(DateTime from, DateTime to, {bool withAbos = true}) async {
     var device = <CalendarEvent>[];
     Object? deviceError;
     try {
@@ -168,8 +171,15 @@ class DeviceBridge implements DeviceActions {
             calendar: m['calendar'] as String? ?? '',
           ),
       ];
+      onCalendarRead?.call(true);
     } catch (e) {
       deviceError = e;
+      onCalendarRead?.call(false);
+    }
+    // Nur der Kalender am Gerät (Startbild): keine Abfrage im Netz
+    if (!withAbos) {
+      if (deviceError != null) throw deviceError;
+      return device..sort((a, b) => a.begin.compareTo(b.begin));
     }
     // Kalender-Abos (iCal-Adressen, z. B. Google „Privatadresse“) – wenn der Kalender nicht am Gerät ankommt
     final abo = await icsEvents(from, to);

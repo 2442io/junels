@@ -34,6 +34,7 @@ import 'package:offline_agent/ui/flows_page.dart';
 import 'package:offline_agent/ui/help_page.dart';
 import 'package:offline_agent/ui/junels_figure.dart';
 import 'package:offline_agent/ui/home_shell.dart';
+import 'package:offline_agent/ui/today_view.dart';
 import 'package:offline_agent/ui/knowledge_page.dart';
 import 'package:offline_agent/ui/settings_page.dart';
 import 'package:offline_agent/ui/system_check.dart';
@@ -533,6 +534,73 @@ void main() {
       if (busy != null) 'b6_arbeitet': (const Size(412, 900), home(chat: busy.id)),
       'b9_mac': (const Size(1440, 900), home()),
       'b10_mac_sache': (const Size(1440, 900), home(chat: 'c5')),
+      // Startbild nach Tageszeit: morgens (Regen, Termin, Morgen-Übersicht), abends (Schnee, Rückblick), mittags (Sonne)
+      'b11_morgen': (const Size(412, 1000), home()),
+      'b12_abend': (const Size(412, 1000), home()),
+      'b13_sonne': (const Size(412, 600), home()),
+      'b14_mac_morgen': (const Size(1440, 900), home()),
+    };
+    final today = DateTime.now();
+    DateTime at(int h, int m) => DateTime(today.year, today.month, today.day, h, m);
+    String iso(int i) => at(12, 0).add(Duration(days: i)).toIso8601String().substring(0, 10);
+    ChatEntry wx(int code, double temp, DateTime time) => ChatEntry(
+        role: 'assistant',
+        text: 'Wetter für Wien.',
+        time: time,
+        weather: weatherCardData({
+          'name': 'Wien'
+        }, {
+          'current': {'temperature_2m': temp, 'weather_code': code},
+          'daily': {
+            'time': [for (var i = 0; i < 7; i++) iso(i)],
+            'weather_code': [code, 3, 3, 2, 61, 3, 0],
+            'temperature_2m_min': [temp - 3, -2, 0, 1, 2, 0, -3],
+            'temperature_2m_max': [temp + 2, 2, 4, 6, 5, 4, 2],
+            'precipitation_probability_max': [70, 80, 20, 10, 60, 25, 5],
+          },
+        }, 0).cast<String, dynamic>());
+    final sky = Conversation(id: 'c-himmel', title: 'Wetter heute');
+    app.conversations.add(sky);
+    final prep = <String, void Function()>{
+      'b11_morgen': () {
+        TodayPanel.clock = () => at(8, 10);
+        // nur noch das Wetter dieser Bilder zählt
+        for (final c in app.conversations) {
+          for (final e in c.entries) {
+            e.weather = null;
+          }
+        }
+        sky.entries.add(wx(61, 6.2, at(7, 2)));
+        final p = SavedPrompt(id: 'p-morgen', title: 'Morgen-Übersicht', text: 'Termine, Wetter, Nachrichten', schedule: ScheduleKind.daily, hour: 7, minute: 0, lastRun: at(7, 0));
+        app.prompts.removeWhere((x) => x.title == 'Morgen-Übersicht');
+        app.prompts.add(p);
+        app.feed.entries.add(ChatEntry(
+            role: 'assistant',
+            time: at(7, 1),
+            originId: 'prompt:p-morgen',
+            text: 'Heute zwei Termine: 14:00 Zahnarzt Dr. Huber, 18:30 Elternabend. Regen bis mittags, 4 bis 8 °C – Schirm einpacken.'));
+        app.settings.feedSeen = at(7, 5);
+        app.nextEvent = CalendarEvent('Zahnarzt Dr. Huber', at(14, 0), at(14, 45));
+      },
+      'b12_abend': () {
+        TodayPanel.clock = () => at(19, 40);
+        sky.entries.add(wx(71, -0.6, at(17, 30)));
+        app.nextEvent = null;
+        for (final c in app.conversations.where((c) => c.id == 'c5' || c.id == 'c7')) {
+          c.entries.add(ChatEntry(role: 'assistant', text: 'Erledigt.', time: at(16, 20)));
+          c.seen = at(19, 0);
+        }
+      },
+      'b13_sonne': () {
+        TodayPanel.clock = () => at(13, 0);
+        sky.entries.add(wx(0, 21.4, at(12, 10)));
+        app.nextEvent = CalendarEvent('Team-Meeting', at(15, 30), at(16, 0));
+      },
+      'b14_mac_morgen': () {
+        TodayPanel.clock = () => at(8, 10);
+        sky.entries.add(wx(61, 6.2, at(7, 2)));
+        app.nextEvent = CalendarEvent('Zahnarzt Dr. Huber', at(14, 0), at(14, 45));
+      },
     };
     final steps = <String, Future<void> Function()>{
       'b3_menue': () => tester.tap(find.byTooltip('Schnellmenü').first),
@@ -558,6 +626,7 @@ void main() {
     final failed = <String>[];
     for (final e in shots.entries) {
       try {
+        prep[e.key]?.call();
         await _shot(tester, e.key, e.value.$1, e.value.$2, slate: true, after: steps[e.key]);
         // ignore: avoid_print
         print('Bild: ${e.key}');
@@ -568,6 +637,7 @@ void main() {
       }
       FlutterError.onError = FlutterError.presentError;
     }
+    TodayPanel.clock = DateTime.now;
     tester.view.resetPhysicalSize();
     tester.view.resetDevicePixelRatio();
     await tester.pumpWidget(const SizedBox());

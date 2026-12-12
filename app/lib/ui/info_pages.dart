@@ -14,6 +14,12 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.137.0', [
+    'Startbild: Junels steht selbst im Himmel – bei Regen und Gewitter mit Schirm, bei Schnee mit Mütze, bei Sonne mit Sonnenbrille',
+    'Startbild: Der nächste Termin von heute steht im Himmel (Uhrzeit und Titel). Er kommt nur aus dem Kalender am Gerät und erst, nachdem Junels den Kalender schon einmal für dich gelesen hat – das Startbild fragt nie selbst nach einer Berechtigung und ruft dafür nichts aus dem Netz ab',
+    'Startbild: „Als Nächstes von selbst“ zeigt, welche geplante Aufgabe oder welcher Ablauf als Nächstes läuft und wann. Ein Tipp öffnet die geplanten Aufgaben',
+    'Startbild nach Tageszeit: morgens (5–11 Uhr) liegt die Morgen-Übersicht von heute ganz oben; gibt es noch keine, schlägt Junels einmal vor, sie einzurichten. Abends (ab 18 Uhr) steht „Dein Tag“ da: was heute für dich fertig wurde und was von selbst lief',
+  ]),
   ('1.136.0', [
     'Die Figur sitzt immer links unten – auch auf Unterseiten. Deren eigene Knöpfe („Neu“, „App freigeben“, „Eigene Adresse“, „Neues Design“) stehen dafür ganz oben im Schnellmenü unter „Auf dieser Seite“. Hat eine Seite solche Punkte, trägt die Figur eine pulsierende Plakette mit dem Symbol',
     'Schnellmenü: ganz oben zwei große Knöpfe „Schreiben“ und „Sprechen“ – von jeder Seite aus direkt ins Eingabefeld oder ins Gespräch',

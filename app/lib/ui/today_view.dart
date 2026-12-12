@@ -26,6 +26,37 @@ class TodayPanel extends StatelessWidget {
   /// „Alle zeigen“: die ganze Liste mit Suche und Ordnern öffnen.
   final VoidCallback? onAll;
 
+  /// Die Uhr des Startbilds (in Tests stellbar).
+  static DateTime Function() clock = DateTime.now;
+
+  static bool _sameDay(DateTime a, DateTime b) => a.year == b.year && a.month == b.month && a.day == b.day;
+
+  /// Wann etwas als Nächstes läuft: „heute 18:00“, „morgen 07:00“, sonst der Wochentag.
+  static String whenNext(DateTime at, {DateTime? now}) {
+    final n = now ?? clock();
+    final days = DateTime(at.year, at.month, at.day).difference(DateTime(n.year, n.month, n.day)).inDays;
+    final t = '${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}';
+    if (days <= 0) return '${tr('heute')} $t';
+    if (days == 1) return '${tr('morgen')} $t';
+    return '${tr(_days[at.weekday - 1])} $t';
+  }
+
+  /// Sachen, in denen heute eine Antwort ohne Fehler fertig wurde (neueste zuerst).
+  static List<Conversation> doneToday(Iterable<Conversation> convs, {DateTime? now}) {
+    final n = now ?? clock();
+    final out = [
+      for (final c in convs)
+        if (!c.private && c.entries.any((e) => e.role == 'assistant' && e.error == null && e.text.trim().isNotEmpty && _sameDay(e.time, n))) c,
+    ]..sort((a, b) => b.updated.compareTo(a.updated));
+    return out;
+  }
+
+  /// Erste Zeile eines Textes ohne Formatierung, gekürzt.
+  static String firstLine(String text, {int max = 120}) {
+    final line = text.replaceAll(RegExp(r'[*_#>`|]'), '').split('\n').map((l) => l.trim()).firstWhere((l) => l.isNotEmpty, orElse: () => '');
+    return line.length > max ? '${line.substring(0, max).trimRight()} …' : line;
+  }
+
   /// Kurzer Auszug der letzten Antwort (eine Zeile, ohne Formatierung).
   static String snippet(Conversation c, {int max = 110}) {
     final last = c.entries.lastOrNull;
@@ -136,7 +167,84 @@ class TodayPanel extends StatelessWidget {
           onTap: () => open(x),
         ),
     ];
-    final tip = _tip(context);
+    final now = clock();
+    final feedConv = app.conversations.where((x) => x.id == AppController.feedId).firstOrNull;
+    ChatEntry? briefing;
+    var suggested = false;
+    if (now.hour >= 5 && now.hour < 11) {
+      // Morgens: die Morgen-Übersicht von heute ganz oben – oder einmal der Vorschlag, sie einzurichten
+      final p = app.prompts.where((p) => p.title == 'Morgen-Übersicht').firstOrNull;
+      if (p != null) {
+        briefing = feedConv?.entries.where((e) => e.role == 'assistant' && e.originId == 'prompt:${p.id}' && e.error == null && _sameDay(e.time, now)).lastOrNull;
+        if (briefing != null) {
+          void show() {
+            app.openFeed();
+            context.getInheritedWidgetOfExactType<ShellNav>()?.go(AppSection.chat);
+          }
+
+          cards.insert(
+            0,
+            SacheCard(
+              tone: c.violet,
+              kicker: tr('Dein Morgen'),
+              title: '${tr('Deine Morgen-Übersicht ist da')} · ${when(briefing.time, now: now)}',
+              sub: firstLine(briefing.text, max: compact ? 70 : 120),
+              action: tr('Lesen'),
+              strong: true,
+              compact: compact,
+              onTap: show,
+            ),
+          );
+        }
+      } else if (app.settings.tips && app.canChat && !app.settings.tipsDismissed.split(',').contains('morning')) {
+        suggested = true;
+        cards.add(SacheCard(
+          tone: c.violet,
+          kicker: tr('Vorschlag'),
+          title: tr('Soll ich dir jeden Morgen Termine, Wetter und Nachrichten zusammenstellen?'),
+          sub: tr('Die Morgen-Übersicht läuft dann von selbst und liegt hier für dich bereit.'),
+          strong: true,
+          compact: compact,
+          actions: [
+            (tr('Einrichten'), () => openSection(context, AppSection.tasks)),
+            (tr('Nein'), () => app.dismissTip('morning')),
+          ],
+          onTap: () => openSection(context, AppSection.tasks),
+        ));
+      }
+    } else if (now.hour >= 18) {
+      // Abends: was heute fertig wurde – nur gezählt, was wirklich in deinen Sachen steht
+      final done = [
+        for (final x in doneToday(app.conversations.where((x) => !AppController.isRoutineChat(x)), now: now))
+          if (!app.isLocked(x) && !need.contains(x) && !work.contains(x)) x,
+      ];
+      final auto = feedConv == null ? 0 : feedConv.entries.where((e) => e.role == 'assistant' && e.error == null && _sameDay(e.time, now)).length;
+      if (done.isNotEmpty || auto > 0) {
+        final names = [for (final x in done.take(3)) tr(x.title)];
+        cards.add(SacheCard(
+          check: true,
+          tone: c.mint,
+          kicker: tr('Dein Tag'),
+          title: done.isEmpty
+              ? (auto == 1 ? tr('Heute lief eine Aufgabe von selbst') : '${tr('Heute liefen')} $auto ${tr('Aufgaben von selbst')}')
+              : (done.length == 1 ? tr('Heute habe ich eine Sache für dich erledigt') : '${tr('Heute habe ich')} ${done.length} ${tr('Sachen für dich erledigt')}'),
+          sub: [
+            ...names,
+            if (done.length > 3) '+${done.length - 3}',
+            if (done.isNotEmpty && auto > 0) '$auto ${tr('von selbst')}',
+          ].join(' · '),
+          compact: compact,
+          onTap: done.isEmpty
+              ? () {
+                  app.openFeed();
+                  context.getInheritedWidgetOfExactType<ShellNav>()?.go(AppSection.chat);
+                }
+              : (done.length == 1 ? () => open(done.first) : (onAll ?? () => open(done.first))),
+        ));
+      }
+    }
+    // höchstens ein Vorschlag auf einmal; die Morgen-Übersicht steht nicht doppelt da
+    final tip = suggested ? null : _tip(context, skip: briefing);
     if (tip != null) cards.add(tip);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _header(context, need.length + waiting, running, fresh),
@@ -176,7 +284,8 @@ class TodayPanel extends StatelessWidget {
       if (c.private) continue;
       for (final e in c.entries.reversed) {
         if (e.weather == null) continue;
-        if (n.difference(e.time) <= maxAge && (best == null || e.time.isAfter(best.$2))) best = (e.weather!, e.time, c);
+        // nichts aus der Zukunft (verstellte Uhr) und nichts, das älter ist als [maxAge]
+        if (!e.time.isAfter(n.add(const Duration(minutes: 2))) && n.difference(e.time) <= maxAge && (best == null || e.time.isAfter(best.$2))) best = (e.weather!, e.time, c);
         break;
       }
     }
@@ -187,8 +296,8 @@ class TodayPanel extends StatelessWidget {
   /// Datum und drei Zähler statt eines Begrüßungssatzes.
   Widget _header(BuildContext context, int need, int running, int fresh) {
     final c = AppColors.of(context);
-    final now = DateTime.now();
-    final w = latestWeather(app.conversations);
+    final now = clock();
+    final w = latestWeather(app.conversations, now: now);
     final days = w == null ? const <Map<String, dynamic>>[] : [for (final d in (w.$1['days'] as List? ?? const [])) (d as Map).cast<String, dynamic>()];
     final day = days.isEmpty ? null : days.first;
     final temp = w == null ? null : ((w.$1['now'] as num?) ?? (day?['max'] as num?))?.round();
@@ -205,10 +314,31 @@ class TodayPanel extends StatelessWidget {
             Text('$n ${n == 1 ? one : many}', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: col)),
           ]),
         );
+    final night = now.hour < 6 || now.hour >= 20;
+    final ev = app.nextEvent;
+    final event = ev == null || !ev.end.isAfter(now) || !_sameDay(ev.begin, now) ? null : ev;
+    final auto = app.nextAutomatic(now);
+    Widget eventLine() => Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.event_outlined, size: 15, color: ink),
+            const SizedBox(width: 5),
+            Flexible(
+              child: Text(
+                '${event!.begin.isAfter(now) ? '${event.begin.hour.toString().padLeft(2, '0')}:${event.begin.minute.toString().padLeft(2, '0')}' : tr('Jetzt')} ${event.title}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: ink),
+              ),
+            ),
+          ]),
+        );
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       SkyScene(
         kind: kind,
         hour: now.hour + now.minute / 60,
+        // Junels steht selbst im Himmel – mit Schirm, Mütze oder Sonnenbrille, je nach Wetter
+        corner: JunelsFigure(mood: JunelsMood.idle, size: compact ? 40 : 46, wear: JunelsWear.forWeather(kind, night: night)),
         onTap: w == null
             ? null
             : () {
@@ -230,6 +360,7 @@ class TodayPanel extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(fontSize: 12.5, height: 1.35, color: soft),
             ),
+            if (event != null) eventLine(),
           ] else ...[
             Text(tr(_days[now.weekday - 1]), style: TextStyle(fontSize: compact ? 26 : 32, fontWeight: FontWeight.w700, height: 1.2, letterSpacing: -0.3, color: ink)),
             const SizedBox(height: 6),
@@ -243,6 +374,7 @@ class TodayPanel extends StatelessWidget {
                   child: Text(tr('Wetter für heute holen'), style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: ink)),
                 ),
               ),
+            if (event != null) eventLine(),
           ],
         ]),
       ),
@@ -258,12 +390,38 @@ class TodayPanel extends StatelessWidget {
           if (running > 0) count(running, tr('läuft'), tr('laufen'), c.mint, Icons.autorenew),
           if (fresh > 0) count(fresh, tr('neu'), tr('neu'), c.violet, Icons.mark_chat_unread_outlined),
         ]),
+      if (auto != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () => openSection(context, AppSection.tasks),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+              child: Row(children: [
+                Icon(Icons.schedule, size: 15, color: c.muted),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text.rich(
+                    TextSpan(children: [
+                      TextSpan(text: '${tr('Als Nächstes von selbst')}: '),
+                      TextSpan(text: '${tr(auto.$1)} · ${whenNext(auto.$2, now: now)}', style: TextStyle(fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface)),
+                    ]),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12.5, color: c.muted),
+                  ),
+                ),
+              ]),
+            ),
+          ),
+        ),
     ]);
   }
 
   /// Junels meldet sich von selbst – höchstens ein Vorschlag, aus echten Daten:
   /// ein neues Ergebnis aus Beobachtungen/geplanten Aufgaben oder ein Auftrag, den du immer wieder gibst.
-  Widget? _tip(BuildContext context) {
+  Widget? _tip(BuildContext context, {ChatEntry? skip}) {
     if (!app.settings.tips) return null;
     final c = AppColors.of(context);
     final gone = app.settings.tipsDismissed.split(',').toSet();
@@ -271,6 +429,7 @@ class TodayPanel extends StatelessWidget {
       final seen = app.settings.feedSeen;
       final e = app.feed.entries.lastWhere((e) => e.role == 'assistant' && (seen == null || e.time.isAfter(seen)));
       final line = e.text.replaceAll(RegExp(r'[*_#>`|]'), '').split('\n').map((l) => l.trim()).firstWhere((l) => l.isNotEmpty, orElse: () => '');
+      if (identical(e, skip) && app.feedUnread == 1) return null;
       return SacheCard(
         tone: c.violet,
         kicker: tr('Ist mir aufgefallen'),

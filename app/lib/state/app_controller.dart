@@ -241,7 +241,13 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   // Sprache
   late final VoiceService voice;
   late final ConversationMode conversation = ConversationMode(this);
-  late final DeviceBridge deviceBridge = DeviceBridge(countryCodeOf: () => settings.countryCode);
+  late final DeviceBridge deviceBridge = DeviceBridge(countryCodeOf: () => settings.countryCode)
+    ..onCalendarRead = (ok) {
+      if (settings.calendarOk == ok) return;
+      settings.calendarOk = ok;
+      unawaited(storage.saveSettings(settings));
+      if (ok) unawaited(refreshNextEvent());
+    };
 
   /// Eingebauter Browser, den der Agent bedient.
   late final BrowserService browser =
@@ -681,6 +687,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         }));
         unawaited(_syncAlarms());
         Future<void>.delayed(const Duration(seconds: 5), _checkSchedule);
+        Future<void>.delayed(const Duration(seconds: 3), refreshNextEvent);
         Future<void>.delayed(const Duration(seconds: 8), _planFollowUps);
       }
 
@@ -745,6 +752,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     } else if (state == AppLifecycleState.resumed) {
       unawaited(notifier.syncNative());
       unawaited(_syncFeedFromDisk());
+      unawaited(refreshNextEvent());
       final since = _backgroundSince;
       _backgroundSince = null;
       final c = current;
@@ -5959,8 +5967,70 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     });
   }
 
+  /// Nächster Termin von heute fürs Startbild – nur aus dem Kalender am Gerät, und erst, wenn der Zugriff schon
+  /// einmal erteilt wurde (das Startbild fragt nie selbst nach einer Berechtigung).
+  CalendarEvent? nextEvent;
+  DateTime? _nextEventAt;
+  bool _nextEventBusy = false;
+
+  Future<void> refreshNextEvent() async {
+    if (headless || !initialized || _nextEventBusy) return;
+    if (!settings.calendarOk || !settings.enabledTools.contains('calendar_list')) {
+      if (nextEvent != null) {
+        nextEvent = null;
+        notifyListeners();
+      }
+      return;
+    }
+    final now = DateTime.now();
+    if (_nextEventAt != null && now.difference(_nextEventAt!) < const Duration(minutes: 5)) return;
+    _nextEventBusy = true;
+    try {
+      final list = await deviceBridge.calendarList(now, DateTime(now.year, now.month, now.day + 1), withAbos: false).timeout(const Duration(seconds: 8));
+      _nextEventAt = now;
+      final next = nextEventOf(list, now);
+      if (next?.title != nextEvent?.title || next?.begin != nextEvent?.begin) {
+        nextEvent = next;
+        notifyListeners();
+      }
+    } catch (_) {
+      _nextEventAt = now;
+    } finally {
+      _nextEventBusy = false;
+    }
+  }
+
+  /// Der nächste Termin mit Uhrzeit, der noch nicht vorbei ist (ganztägige zählen nicht).
+  static CalendarEvent? nextEventOf(Iterable<CalendarEvent> list, DateTime now) {
+    CalendarEvent? best;
+    for (final e in list) {
+      if (e.allDay || e.title.trim().isEmpty || !e.end.isAfter(now)) continue;
+      if (e.begin.year != now.year || e.begin.month != now.month || e.begin.day != now.day) continue;
+      if (best == null || e.begin.isBefore(best.begin)) best = e;
+    }
+    return best;
+  }
+
+  /// Was als Nächstes von selbst läuft: geplante Aufgabe oder Ablauf mit Zeitplan (Titel, Zeitpunkt).
+  (String, DateTime)? nextAutomatic([DateTime? at]) {
+    final now = at ?? DateTime.now();
+    (String, DateTime)? best;
+    void take(String title, DateTime? d) {
+      if (d != null && (best == null || d.isBefore(best!.$2))) best = (title, d);
+    }
+
+    for (final p in prompts) {
+      take(p.title, p.nextAfter(now));
+    }
+    for (final f in flows.flows) {
+      take(f.name, f.nextAfter(now));
+    }
+    return best;
+  }
+
   void _checkSchedule() {
     if (!initialized) return;
+    unawaited(refreshNextEvent());
     unawaited(_syncFeedFromDisk());
     // Watchlist braucht kein Modell (Zusammenfassen wartet selbst auf eine freie Engine); offline pausiert
     if (deviceOnline) unawaited(watchlist.checkDue());

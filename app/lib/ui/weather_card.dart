@@ -393,7 +393,7 @@ class _RingPainter extends CustomPainter {
 /// [kind] wie dort (sun, partly, cloud, rain, storm, snow, fog); ohne Wetterdaten zeigt [kind] = null nur die Tageszeit
 /// (Sonnenbogen bei Tag, Mond bei Nacht) – kein erfundenes Wetter.
 class SkyScene extends StatefulWidget {
-  const SkyScene({super.key, required this.kind, required this.hour, required this.child, this.radius = 26, this.onTap});
+  const SkyScene({super.key, required this.kind, required this.hour, required this.child, this.radius = 26, this.onTap, this.corner});
   final String? kind;
 
   /// Stunde des Tages (0–23) – bestimmt Tag/Nacht und den Stand am Sonnenbogen.
@@ -401,6 +401,9 @@ class SkyScene extends StatefulWidget {
   final Widget child;
   final double radius;
   final VoidCallback? onTap;
+
+  /// Steht unten rechts im Himmel (die Figur).
+  final Widget? corner;
 
   @override
   State<SkyScene> createState() => _SkySceneState();
@@ -474,8 +477,10 @@ class _SkySceneState extends State<SkyScene> with SingleTickerProviderStateMixin
                 ),
                 const SizedBox(width: 12),
                 Expanded(child: widget.child),
+                if (widget.corner != null) const SizedBox(width: 50),
               ]),
             ),
+            if (widget.corner != null) Positioned(right: 12, bottom: 8, child: IgnorePointer(child: widget.corner!)),
           ]),
         ),
       ),

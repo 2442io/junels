@@ -625,6 +625,7 @@ class AppSettings {
     this.designVersion = 1,
     this.tips = true,
     this.tipsDismissed = '',
+    this.calendarOk = false,
     List<String>? researchSites,
     List<Map<String, dynamic>>? callTemplates,
   })  : voiceSpeed = voiceSpeed ?? {},
@@ -803,6 +804,9 @@ class AppSettings {
   /// Abgelehnte Vorschläge (Schlüssel, durch Komma getrennt) – die kommen nicht wieder.
   String tipsDismissed;
 
+  /// Der Kalender des Geräts wurde schon einmal gelesen (Zugriff erteilt) – erst dann zeigt das Startbild den nächsten Termin.
+  bool calendarOk;
+
   /// /recherche: nur diese Seiten durchsuchen (leer = ganzes Web).
   final List<String> researchSites;
 
@@ -889,6 +893,7 @@ class AppSettings {
         'designVersion': designVersion,
         'tips': tips,
         'tipsDismissed': tipsDismissed,
+        'calendarOk': calendarOk,
         'researchSites': researchSites,
         if (callTemplates.isNotEmpty) 'callTemplates': callTemplates,
         'toolsVersion': toolsVersion,
@@ -979,6 +984,7 @@ class AppSettings {
         designVersion: (j['designVersion'] as num?)?.toInt() ?? 1,
         tips: j['tips'] as bool? ?? true,
         tipsDismissed: j['tipsDismissed'] as String? ?? '',
+        calendarOk: j['calendarOk'] as bool? ?? false,
         researchSites: (j['researchSites'] as List?)?.cast<String>(),
         callTemplates: [
           for (final t in (j['callTemplates'] as List?) ?? const []) if (t is Map) Map<String, dynamic>.from(t),

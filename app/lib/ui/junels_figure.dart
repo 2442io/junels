@@ -47,10 +47,27 @@ JunelsMood moodOf(AppController app) => moodFromHints(
       news: app.feedUnread > 0,
     );
 
+/// Was die Figur zum Wetter trägt (nur im Himmel des Startbilds).
+enum JunelsWear {
+  none,
+  umbrella,
+  hat,
+  shades;
+
+  /// Regen und Gewitter: Schirm · Schnee: Mütze · Sonne am Tag: Sonnenbrille.
+  static JunelsWear forWeather(String? kind, {bool night = false}) => switch (kind) {
+        'rain' || 'storm' => JunelsWear.umbrella,
+        'snow' => JunelsWear.hat,
+        'sun' => night ? JunelsWear.none : JunelsWear.shades,
+        _ => JunelsWear.none,
+      };
+}
+
 class JunelsFigure extends StatefulWidget {
-  const JunelsFigure({super.key, required this.mood, this.size = 44});
+  const JunelsFigure({super.key, required this.mood, this.size = 44, this.wear = JunelsWear.none});
   final JunelsMood mood;
   final double size;
+  final JunelsWear wear;
 
   /// Farbe zum Zustand.
   static Color colorOf(JunelsMood m, AppColors c) => switch (m) {
@@ -101,7 +118,7 @@ class _JunelsFigureState extends State<JunelsFigure> with SingleTickerProviderSt
         animation: _t,
         builder: (context, _) => CustomPaint(
           size: Size.square(widget.size),
-          painter: _FigurePainter(mood: widget.mood, color: color ?? c.mint, t: _t.value * 12, eye: const Color(0xFF16261F)),
+          painter: _FigurePainter(mood: widget.mood, color: color ?? c.mint, t: _t.value * 12, eye: const Color(0xFF16261F), wear: widget.wear),
         ),
       ),
     );
@@ -109,8 +126,9 @@ class _JunelsFigureState extends State<JunelsFigure> with SingleTickerProviderSt
 }
 
 class _FigurePainter extends CustomPainter {
-  _FigurePainter({required this.mood, required this.color, required this.t, required this.eye});
+  _FigurePainter({required this.mood, required this.color, required this.t, required this.eye, this.wear = JunelsWear.none});
   final JunelsMood mood;
+  final JunelsWear wear;
   final Color color, eye;
 
   /// Sekunden (läuft 0…12 im Kreis).
@@ -120,6 +138,13 @@ class _FigurePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final s = size.width / 60; // gezeichnet auf 60 × 60
     canvas.scale(s);
+    // mit Schirm oder Mütze etwas kleiner, damit alles ins Feld passt (um den Fußpunkt)
+    final k = switch (wear) { JunelsWear.umbrella => 0.8, JunelsWear.hat => 0.9, _ => 1.0 };
+    if (k != 1.0) {
+      canvas.translate(30, 58);
+      canvas.scale(k);
+      canvas.translate(-30, -58);
+    }
     final fill = Paint()..color = color;
     double wave(double period, [double phase = 0]) => math.sin((t / period + phase) * 2 * math.pi);
 
@@ -194,7 +219,50 @@ class _FigurePainter extends CustomPainter {
         canvas.drawOval(Rect.fromCenter(center: Offset(x + ex, 36 + ey), width: 6.4, height: ry * 2), e);
       }
     }
+    // Was sie zum Wetter trägt – bewegt sich mit dem Körper; der Punkt wird zum Knauf bzw. zur Bommel
+    switch (wear) {
+      case JunelsWear.none:
+        break;
+      case JunelsWear.shades:
+        for (final x in [15.5, 31.5]) {
+          canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x, 31, 13, 9.5), const Radius.circular(4)), e);
+          canvas.drawLine(Offset(x + 3, 33.5), Offset(x + 6, 33.5), Paint()
+            ..color = Colors.white.withValues(alpha: 0.7)
+            ..strokeWidth = 1.2
+            ..strokeCap = StrokeCap.round);
+        }
+        canvas.drawLine(const Offset(28, 34.5), const Offset(32, 34.5), Paint()
+          ..color = eye
+          ..strokeWidth = 2);
+      case JunelsWear.hat:
+        canvas.drawPath(
+          Path()
+            ..moveTo(11, 25)
+            ..cubicTo(11, 5, 49, 5, 49, 25)
+            ..close(),
+          Paint()..color = const Color(0xFFF5F6F8),
+        );
+        canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(8.5, 20, 43, 8), const Radius.circular(4)), Paint()..color = const Color(0xFFF2D595));
+        canvas.drawCircle(const Offset(30, 8), 5, fill);
+      case JunelsWear.umbrella:
+        canvas.drawLine(const Offset(30, 19), const Offset(30, 4), Paint()
+          ..color = const Color(0xFFF5F6F8)
+          ..strokeWidth = 2.4
+          ..strokeCap = StrokeCap.round);
+        canvas.drawPath(
+          Path()
+            ..moveTo(2, 8)
+            ..cubicTo(2, -14, 58, -14, 58, 8)
+            ..quadraticBezierTo(48.7, 2, 39.3, 8)
+            ..quadraticBezierTo(30, 2, 20.7, 8)
+            ..quadraticBezierTo(11.3, 2, 2, 8)
+            ..close(),
+          Paint()..color = const Color(0xFFF2D595),
+        );
+        canvas.drawCircle(const Offset(30, -10), 3.2, fill);
+    }
     canvas.restore();
+    if (wear == JunelsWear.hat || wear == JunelsWear.umbrella) return;
 
     // Der schwebende Punkt spielt mit
     var px = 42.0, py = 8.0, pr = 4.5;
@@ -226,7 +294,7 @@ class _FigurePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_FigurePainter old) => old.t != t || old.mood != mood || old.color != color;
+  bool shouldRepaint(_FigurePainter old) => old.t != t || old.mood != mood || old.color != color || old.wear != wear;
 }
 
 /// Die Plätze der Figur: ihr Sitz in der Eingabe und – solange sie arbeitet – der aktuelle Schritt auf der Karte.
