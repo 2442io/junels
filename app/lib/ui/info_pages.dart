@@ -14,6 +14,11 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.128.0', [
+    'Junels hat ein Gesicht: eine kleine Figur (Kissen mit Augen, Haken und schwebendem Punkt) sitzt links unten im Eingabefeld. Antippen öffnet das Schnellmenü',
+    'Die Figur zeigt den Stand aller Sachen – Grün: bereit oder arbeitet (dann wippt sie), Violett: es gibt eine Information (neue Antwort, Mitteilung), Gelb: eine Rückfrage oder Freigabe wartet auf dich, Rot: etwas ist schiefgegangen',
+    'Schnellmenü immer an derselben Stelle: links unten – in der eingeklappten Leiste, im aufgeklappten Eingabefeld (bisher rechts oben) und auf Unterseiten (bisher Kreis rechts unten)',
+  ]),
   ('1.127.0', [
     'Startbild: Beim Tippen steht über dem Eingabefeld „Neue Sache“ oder „Weiter in: …“. Junels schlägt „weiter“ vor, wenn die letzte Sache in den letzten zehn Minuten bewegt wurde, noch läuft oder eine Rückfrage offen ist – sonst „Neue Sache“. Ein Tipp wechselt',
     'Anruf-Assistent („Junels spricht“): Redet das Gegenüber ohne Pause – Ansage, Band, Warteschleife –, schreibt Junels jetzt alle 12 Sekunden mit und zeigt es an. Bisher stand bis zu 25 Sekunden lang nichts am Bildschirm. Geantwortet wird weiterhin erst in der Pause',

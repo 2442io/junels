@@ -31,6 +31,7 @@ import 'quick_nav.dart';
 import 'job_panel.dart';
 import 'transcribe_page.dart' show openTranscriber;
 import 'theme.dart';
+import 'junels_figure.dart';
 import 'quick_menu.dart';
 import 'weather_card.dart';
 import 'prompt_editor.dart';
@@ -1709,13 +1710,9 @@ class _InputBarState extends State<_InputBar> {
               border: Border.all(color: scheme.onSurface.withValues(alpha: 0.18)),
             ),
             child: Row(children: [
-              // links: Schnellmenü (alles außer Schreiben und Sprechen)
-              IconButton(
-                tooltip: tr('Schnellmenü'),
-                style: IconButton.styleFrom(backgroundColor: scheme.onSurface.withValues(alpha: 0.09), fixedSize: const Size(48, 48)),
-                icon: Badge(isLabelVisible: app.todoCount > 0, backgroundColor: c.amber, smallSize: 9, child: const Icon(Icons.apps_rounded)),
-                onPressed: () => showQuickMenu(context),
-              ),
+              // links: Junels selbst – zeigt den Stand, Antippen öffnet das Schnellmenü
+              JunelsButton(app: app, tooltip: tr('Schnellmenü'), onTap: () => showQuickMenu(context)),
+              const SizedBox(width: 2),
               Expanded(
                 child: InkWell(
                   borderRadius: BorderRadius.circular(24),
@@ -2047,8 +2044,8 @@ class _InputBarState extends State<_InputBar> {
                           ]),
                         ),
                       ),
-                      // Mac im Design „Begleiter“: das Schnellmenü steht als Leiste am Rand
-                      if (!(app.settings.uiStyle == 'begleiter' && MediaQuery.sizeOf(context).width >= 1100)) ...[
+                      // Design „Begleiter“: Junels sitzt immer links unten im Feld (am Mac steht das Schnellmenü als Leiste am Rand)
+                      if (app.settings.uiStyle != 'begleiter') ...[
                         const SizedBox(width: 6),
                         PillIconButton(icon: Icons.apps_rounded, tooltip: tr('Schnellmenü'), onPressed: () => showQuickNav(context)),
                       ],
@@ -2056,6 +2053,9 @@ class _InputBarState extends State<_InputBar> {
                   ),
                   LayoutBuilder(builder: (context, box) {
                     final tools = <Widget>[
+                      // dieselbe Stelle wie in der eingeklappten Leiste: links unten
+                      if (app.settings.uiStyle == 'begleiter' && MediaQuery.sizeOf(context).width < 1100)
+                        JunelsButton(app: app, size: 42, tooltip: tr('Schnellmenü'), onTap: () => showQuickMenu(context)),
                       if (Platform.isAndroid)
                         PopupMenuButton<String>(
                           tooltip: tr('Anhängen'),

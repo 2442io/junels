@@ -18,6 +18,7 @@ import 'package:offline_agent/state/guardrails.dart';
 import 'package:offline_agent/state/call_session.dart';
 import 'package:offline_agent/ui/settings_page.dart';
 import 'package:offline_agent/ui/today_view.dart';
+import 'package:offline_agent/ui/junels_figure.dart';
 import 'package:offline_agent/l10n.dart';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -323,6 +324,14 @@ void main() {
       expect(suggestContinue(conv(const Duration(hours: 2)), ChatHint.running, now: now), isTrue);
       expect(suggestContinue(conv(const Duration(minutes: 1), private: true), ChatHint.none, now: now), isFalse);
       expect(suggestContinue(Conversation(id: 'y', title: 'leer')..updated = now, ChatHint.none, now: now), isFalse);
+    });
+    test('Figur: Warnung vor Rückfrage vor Arbeit vor Information', () {
+      expect(moodFromHints(const []), JunelsMood.idle);
+      expect(moodFromHints(const [ChatHint.none], news: true), JunelsMood.info);
+      expect(moodFromHints(const [ChatHint.answer]), JunelsMood.info);
+      expect(moodFromHints(const [ChatHint.answer, ChatHint.running]), JunelsMood.working);
+      expect(moodFromHints(const [ChatHint.running, ChatHint.question]), JunelsMood.ask);
+      expect(moodFromHints(const [ChatHint.action, ChatHint.error]), JunelsMood.warn);
     });
     test('Auszug der letzten Antwort: eine Zeile, ohne Formatierung, gekürzt', () {
       final c = Conversation(id: 't', entries: [ChatEntry(role: 'assistant', text: '**Fertig.**\n\n- Punkt eins\n- Punkt zwei ${'x' * 200}')]);

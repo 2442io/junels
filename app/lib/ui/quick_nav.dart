@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 
 import '../state/app_scope.dart';
+import 'junels_figure.dart';
 import 'nav.dart';
 import 'quick_menu.dart';
 import 'self_test_page.dart';
@@ -235,6 +236,25 @@ class QuickFabLayer extends StatelessWidget {
           builder: (context, _) {
             if (ShellControls.pages.value <= 1 || ShellControls.popup.value > 0) return const SizedBox.shrink();
             final scheme = Theme.of(context).colorScheme;
+            void open() {
+              final ctx = ShellControls.navigatorKey.currentState?.overlay?.context;
+              if (ctx != null) showQuickNav(ctx);
+            }
+
+            // Design „Begleiter“: Junels sitzt auch hier links unten – dieselbe Stelle wie im Eingabefeld
+            final app = AppScope.of(context);
+            if (app.settings.uiStyle == 'begleiter') {
+              return Positioned(
+                left: 16,
+                bottom: 16 + mq.padding.bottom,
+                child: Material(
+                  color: scheme.surface,
+                  shape: CircleBorder(side: BorderSide(color: AppColors.of(context).borderStrong)),
+                  elevation: 4,
+                  child: JunelsButton(app: app, size: 56, tooltip: tr('Schnellmenü'), onTap: open),
+                ),
+              );
+            }
             return Positioned(
               right: 16,
               bottom: 16 + mq.padding.bottom,
@@ -244,10 +264,7 @@ class QuickFabLayer extends StatelessWidget {
                 elevation: 4,
                 child: InkWell(
                   customBorder: const CircleBorder(),
-                  onTap: () {
-                    final ctx = ShellControls.navigatorKey.currentState?.overlay?.context;
-                    if (ctx != null) showQuickNav(ctx);
-                  },
+                  onTap: open,
                   child: SizedBox(width: 54, height: 54, child: Icon(Icons.apps_rounded, color: scheme.onPrimaryContainer, semanticLabel: tr('Schnellmenü'))),
                 ),
               ),
