@@ -585,7 +585,7 @@ void main() {
     final shots = <String, (Size, Widget)>{
       'b1_start': (const Size(412, 900), home()),
       'b8_skills_seite': (const Size(412, 900), home()),
-      'b2_alle': (const Size(412, 1300), const Scaffold(body: SafeArea(child: Sidebar()))),
+      'b2_alle': (const Size(412, 2200), home()), // ganzes Startbild: Karten, Suche, Themen-Reiter, Liste
       'b3_menue': (const Size(412, 900), home()),
       'b3b_menue_offen': (const Size(412, 900), home()),
       'b4_sache': (const Size(412, 900), home(chat: 'c5')),
