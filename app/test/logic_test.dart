@@ -934,4 +934,22 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
       await tester.pumpAndSettle();
     });
   });
+
+  group('Gesten der Figur', () {
+    test('ein neuer Zustand wird angekündigt', () {
+      expect(JunelsGesture.onEnter(JunelsMood.idle, JunelsMood.ask), JunelsGesture.wave);
+      expect(JunelsGesture.onEnter(JunelsMood.idle, JunelsMood.info), JunelsGesture.blinkDot);
+      expect(JunelsGesture.onEnter(JunelsMood.working, JunelsMood.idle), JunelsGesture.hop);
+      expect(JunelsGesture.onEnter(JunelsMood.listening, JunelsMood.idle), JunelsGesture.nod);
+      expect(JunelsGesture.onEnter(JunelsMood.idle, JunelsMood.idle), isNull);
+      expect(JunelsGesture.onEnter(JunelsMood.idle, JunelsMood.working), isNull);
+      expect(JunelsGesture.onEnter(JunelsMood.idle, JunelsMood.warn), isNull);
+    });
+    test('mit Kopfbedeckung gibt es keine Ball-Gesten', () {
+      expect(JunelsGesture.fit(JunelsGesture.orbit, JunelsWear.santa), JunelsGesture.hop);
+      expect(JunelsGesture.fit(JunelsGesture.blinkDot, JunelsWear.umbrella), JunelsGesture.hop);
+      expect(JunelsGesture.fit(JunelsGesture.wave, JunelsWear.santa), JunelsGesture.wave);
+      expect(JunelsGesture.fit(JunelsGesture.orbit, JunelsWear.none), JunelsGesture.orbit);
+    });
+  });
 }

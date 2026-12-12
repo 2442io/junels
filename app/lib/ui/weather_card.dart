@@ -480,7 +480,7 @@ class _SkySceneState extends State<SkyScene> with SingleTickerProviderStateMixin
                 if (widget.corner != null) const SizedBox(width: 58),
               ]),
             ),
-            if (widget.corner != null) Positioned(right: 10, bottom: 6, child: IgnorePointer(child: widget.corner!)),
+            if (widget.corner != null) Positioned(right: 10, bottom: 6, child: widget.corner!),
           ]),
         ),
       ),

@@ -1,3 +1,4 @@
+import 'dart:async';
 // Junels als Figur: ein weiches Kissen mit Gesicht, kleinem Haken links unten und einem schwebenden Punkt.
 // Grundfarbe Grün; die Farbe wechselt mit dem Anlass: Violett = Information, Gelb = Rückfrage, Rot = Warnung.
 // Jede Bewegung zeigt einen echten Zustand – die Figur ist keine Verzierung.
@@ -101,11 +102,61 @@ class JunelsLook {
   }
 }
 
+/// Kleine Gesten der Figur – einmal abgespielt, über ihrer Grundbewegung.
+enum JunelsGesture {
+  /// winkt mit dem Ärmchen
+  wave(1700),
+
+  /// der Ball blinkt dreimal
+  blinkDot(1500),
+
+  /// der Ball kreist einmal um sie herum
+  orbit(1900),
+
+  /// ein kleiner Hüpfer
+  hop(700),
+
+  /// schaut nach links und rechts
+  look(1700),
+
+  /// dreht sich einmal um sich selbst
+  spin(900),
+
+  /// nickt zweimal
+  nod(900);
+
+  const JunelsGesture(this.ms);
+  final int ms;
+
+  /// Geste, mit der die Figur einen neuen Zustand ankündigt (null: keine).
+  static JunelsGesture? onEnter(JunelsMood from, JunelsMood to) => switch (to) {
+        _ when from == to => null,
+        JunelsMood.ask => JunelsGesture.wave,
+        JunelsMood.info => JunelsGesture.blinkDot,
+        JunelsMood.done => JunelsGesture.hop,
+        JunelsMood.idle when from == JunelsMood.working => JunelsGesture.hop,
+        JunelsMood.idle when from == JunelsMood.listening => JunelsGesture.nod,
+        _ => null,
+      };
+
+  /// Mit Schirm, Mütze & Co. gibt es keinen freien Ball – dann hüpft sie statt ihn blinken oder kreisen zu lassen.
+  static JunelsGesture fit(JunelsGesture g, JunelsWear wear) => wear != JunelsWear.none && (g == blinkDot || g == orbit) ? hop : g;
+
+  /// Was sie von sich aus tut, wenn nichts los ist – der Reihe nach, damit es nicht eintönig wird.
+  static const idle = [look, blinkDot, orbit, wave, spin, look, orbit, nod];
+}
+
 class JunelsFigure extends StatefulWidget {
-  const JunelsFigure({super.key, required this.mood, this.size = 44, this.look = const JunelsLook()});
+  const JunelsFigure({super.key, required this.mood, this.size = 44, this.look = const JunelsLook(), this.playful = false, this.greet = false});
   final JunelsMood mood;
   final double size;
   final JunelsLook look;
+
+  /// Tippen spielt die nächste Geste ab (die Figur im Himmel).
+  final bool playful;
+
+  /// Winkt einmal zur Begrüßung, wenn sie erscheint.
+  final bool greet;
 
   /// Farbe zum Zustand.
   static Color colorOf(JunelsMood m, AppColors c) => switch (m) {
@@ -119,19 +170,60 @@ class JunelsFigure extends StatefulWidget {
   State<JunelsFigure> createState() => _JunelsFigureState();
 }
 
-class _JunelsFigureState extends State<JunelsFigure> with SingleTickerProviderStateMixin {
+class _JunelsFigureState extends State<JunelsFigure> with TickerProviderStateMixin {
   late final _t = AnimationController(vsync: this, duration: const Duration(seconds: 12));
+  late final _g = AnimationController(vsync: this);
+  JunelsGesture? _gesture;
+  Timer? _fidget;
+  int _next = 0;
+
+  bool get _still => WidgetsBinding.instance.runtimeType.toString().contains('Test');
 
   @override
   void initState() {
     super.initState();
+    _next = identityHashCode(this) % JunelsGesture.idle.length;
+    _g.addStatusListener((st) {
+      if (st == AnimationStatus.completed && mounted) setState(() => _gesture = null);
+    });
     _sync();
+    if (widget.greet) WidgetsBinding.instance.addPostFrameCallback((_) => play(JunelsGesture.wave));
+    _plan();
+  }
+
+  @override
+  void didUpdateWidget(JunelsFigure old) {
+    super.didUpdateWidget(old);
+    final g = JunelsGesture.onEnter(old.mood, widget.mood);
+    if (g != null) play(g);
+  }
+
+  /// Eine Geste abspielen (nicht in Tests, nicht bei „Bewegung reduzieren“).
+  void play(JunelsGesture g) {
+    if (!mounted || _still || (MediaQuery.maybeOf(context)?.disableAnimations ?? false)) return;
+    g = JunelsGesture.fit(g, widget.look.wear);
+    setState(() => _gesture = g);
+    _g
+      ..duration = Duration(milliseconds: g.ms)
+      ..forward(from: 0);
+  }
+
+  /// Ist nichts los, rührt sie sich alle 12 bis 26 Sekunden von selbst.
+  void _plan() {
+    if (_still) return;
+    _fidget?.cancel();
+    _fidget = Timer(Duration(seconds: 12 + (identityHashCode(this) + _next * 5) % 15), () {
+      if (!mounted) return;
+      if (_gesture == null && (widget.mood == JunelsMood.idle || widget.mood == JunelsMood.done)) {
+        play(JunelsGesture.idle[_next++ % JunelsGesture.idle.length]);
+      }
+      _plan();
+    });
   }
 
   /// In Tests und bei „Bewegung reduzieren“ steht die Figur still.
   void _sync() {
-    final still = WidgetsBinding.instance.runtimeType.toString().contains('Test');
-    if (still) {
+    if (_still) {
       _t.value = 0.1;
     } else if (!_t.isAnimating) {
       _t.repeat();
@@ -140,6 +232,8 @@ class _JunelsFigureState extends State<JunelsFigure> with SingleTickerProviderSt
 
   @override
   void dispose() {
+    _fidget?.cancel();
+    _g.dispose();
     _t.dispose();
     super.dispose();
   }
@@ -149,24 +243,57 @@ class _JunelsFigureState extends State<JunelsFigure> with SingleTickerProviderSt
     final c = AppColors.of(context);
     final reduce = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
     if (reduce && _t.isAnimating) _t.stop();
-    return TweenAnimationBuilder<Color?>(
+    final figure = TweenAnimationBuilder<Color?>(
       tween: ColorTween(end: JunelsFigure.colorOf(widget.mood, c)),
       duration: const Duration(milliseconds: 400),
       builder: (context, color, _) => AnimatedBuilder(
-        animation: _t,
+        animation: Listenable.merge([_t, _g]),
         builder: (context, _) => CustomPaint(
           size: Size.square(widget.size),
-          painter: _FigurePainter(mood: widget.mood, color: color ?? c.mint, t: _t.value * 12, eye: const Color(0xFF16261F), look: widget.look),
+          painter: _FigurePainter(
+            mood: widget.mood,
+            color: color ?? c.mint,
+            t: _t.value * 12,
+            eye: const Color(0xFF16261F),
+            look: widget.look,
+            gesture: _gesture,
+            g: _gesture == null ? 0 : _g.value,
+          ),
         ),
       ),
+    );
+    if (!widget.playful) return figure;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => play(JunelsGesture.idle[_next++ % JunelsGesture.idle.length]),
+      child: figure,
     );
   }
 }
 
+/// Die Figur in einer festen Haltung (ein Standbild einer Geste) – für Übersichten und Tests.
+class JunelsPose extends StatelessWidget {
+  const JunelsPose({super.key, this.mood = JunelsMood.idle, this.gesture, this.g = 0, this.t = 0.1, this.size = 60, this.look = const JunelsLook()});
+  final JunelsMood mood;
+  final JunelsGesture? gesture;
+  final double g, t, size;
+  final JunelsLook look;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+        size: Size.square(size),
+        painter: _FigurePainter(mood: mood, color: JunelsFigure.colorOf(mood, AppColors.of(context)), t: t, eye: const Color(0xFF16261F), look: look, gesture: gesture, g: g),
+      );
+}
+
 class _FigurePainter extends CustomPainter {
-  _FigurePainter({required this.mood, required this.color, required this.t, required this.eye, this.look = const JunelsLook()});
+  _FigurePainter({required this.mood, required this.color, required this.t, required this.eye, this.look = const JunelsLook(), this.gesture, this.g = 0});
   final JunelsMood mood;
   final JunelsLook look;
+
+  /// Laufende Geste und ihr Fortschritt 0…1.
+  final JunelsGesture? gesture;
+  final double g;
   JunelsWear get wear => look.wear;
   final Color color, eye;
 
@@ -211,6 +338,31 @@ class _FigurePainter extends CustomPainter {
         dx = 2.2 * wave(0.5);
     }
 
+    // Gesten: liegen über der Grundbewegung
+    final ease = Curves.easeInOut.transform(g);
+    final arc = math.sin(g * math.pi); // 0 → 1 → 0
+    var armUp = 0.0, armSwing = 0.0, lookX = 0.0;
+    switch (gesture) {
+      case JunelsGesture.wave:
+        armUp = (g < 0.15 ? g / 0.15 : g > 0.85 ? (1 - g) / 0.15 : 1.0);
+        armSwing = math.sin(g * math.pi * 7) * armUp;
+        rot += 0.07 * armUp;
+      case JunelsGesture.hop:
+        dy -= 10 * arc;
+        sx *= 1 - 0.07 * math.sin(g * math.pi * 2);
+        sy *= 1 + 0.09 * math.sin(g * math.pi * 2);
+      case JunelsGesture.spin:
+        // dreht sich um die eigene Achse: einmal schmal werden, gespiegelt zurück
+        sx *= math.cos(ease * math.pi * 2).abs().clamp(0.08, 1.0);
+        dy -= 2 * arc;
+      case JunelsGesture.nod:
+        rot += 0.13 * math.sin(g * math.pi * 4) * arc;
+      case JunelsGesture.look:
+        lookX = 3.6 * math.sin(g * math.pi * 2);
+      default:
+        break;
+    }
+
     if (look.windy) {
       // Wind von links: sie lehnt sich dagegen und wird ein Stück verblasen, Luftstriche ziehen vorbei
       rot += 0.15 + 0.05 * wave(0.7);
@@ -229,7 +381,14 @@ class _FigurePainter extends CustomPainter {
     canvas.rotate(rot);
     canvas.scale(sx, sy);
     canvas.translate(-30, -55);
-    // Haken links unten
+    // Haken links unten – beim Winken hebt er sich und schwingt
+    canvas.save();
+    if (armUp > 0) {
+      canvas.translate(9, 51 - 8 * armUp);
+      canvas.rotate((-0.1 + 0.45 * armSwing) * armUp);
+      canvas.scale(1 + 0.25 * armUp);
+      canvas.translate(-9, -51);
+    }
     canvas.drawPath(
       Path()
         ..moveTo(9, 51)
@@ -240,6 +399,7 @@ class _FigurePainter extends CustomPainter {
         ..strokeWidth = 6
         ..strokeCap = StrokeCap.round,
     );
+    canvas.restore();
     // Kissen
     canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(9, 19, 42, 36), const Radius.circular(15)), fill);
     // Augen
@@ -261,6 +421,8 @@ class _FigurePainter extends CustomPainter {
         break;
     }
     if (blink && mood != JunelsMood.listening && mood != JunelsMood.warn) ry = 0.8;
+    ex += lookX;
+    if (gesture == JunelsGesture.wave || gesture == JunelsGesture.hop) ry = math.min(ry, 3.4); // freut sich
     if (mood == JunelsMood.warn) {
       for (final x in [22.5, 37.5]) {
         canvas.drawCircle(Offset(x, 36), 5, e);
@@ -363,9 +525,10 @@ class _FigurePainter extends CustomPainter {
             ..strokeWidth = 2,
         );
       case JunelsMood.working:
-        final w = wave(0.9);
-        px += 3.5 * w;
-        py -= 2.5 * w;
+        // beim Arbeiten kreist der Ball um sie herum
+        final a = -1.138 + (t % 1.8) / 1.8 * 2 * math.pi;
+        px = 30 + 28.6 * math.cos(a);
+        py = 34 + 28.6 * math.sin(a);
       case JunelsMood.info || JunelsMood.ask:
         final n = (1 + wave(1.2)) / 2;
         py -= 6 * n;
@@ -373,11 +536,30 @@ class _FigurePainter extends CustomPainter {
       case JunelsMood.warn:
         px += 2 * wave(0.25);
     }
-    canvas.drawCircle(Offset(px, py), pr, fill);
+    var dot = color;
+    switch (gesture) {
+      case JunelsGesture.orbit:
+        // eine Runde um den Körper, Start und Ende am gewohnten Platz
+        final a = -1.138 + ease * 2 * math.pi;
+        px = 30 + 28.6 * math.cos(a);
+        py = 34 + 28.6 * math.sin(a);
+      case JunelsGesture.blinkDot:
+        final k = math.sin(g * math.pi * 3).abs() * arc.clamp(0.0, 1.0);
+        canvas.drawCircle(Offset(px, py), pr + 2 + 6 * k, Paint()..color = color.withValues(alpha: 0.35 * k));
+        pr += 1.6 * k;
+        dot = Color.lerp(color, Colors.white, 0.75 * k)!;
+      case JunelsGesture.hop:
+        py -= 13 * arc;
+      case JunelsGesture.spin:
+        py -= 4 * arc;
+      default:
+        break;
+    }
+    canvas.drawCircle(Offset(px, py), pr, Paint()..color = dot);
   }
 
   @override
-  bool shouldRepaint(_FigurePainter old) => old.t != t || old.mood != mood || old.color != color || old.look.wear != look.wear || old.look.shades != look.shades || old.look.windy != look.windy;
+  bool shouldRepaint(_FigurePainter old) => old.t != t || old.g != g || old.gesture != gesture || old.mood != mood || old.color != color || old.look.wear != look.wear || old.look.shades != look.shades || old.look.windy != look.windy;
 }
 
 /// Die Plätze der Figur: ihr Sitz in der Eingabe und – solange sie arbeitet – der aktuelle Schritt auf der Karte.

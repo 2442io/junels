@@ -338,7 +338,7 @@ class TodayPanel extends StatelessWidget {
         kind: kind,
         hour: now.hour + now.minute / 60,
         // Junels steht selbst im Himmel – gekleidet nach Wetter, Jahreszeit und Festtag
-        corner: JunelsFigure(mood: JunelsMood.idle, size: compact ? 48 : 58, look: JunelsLook.of(kind, now, night: night, wind: w?.$1['wind'] as num?)),
+        corner: JunelsFigure(mood: JunelsMood.idle, size: compact ? 48 : 58, playful: true, greet: true, look: JunelsLook.of(kind, now, night: night, wind: w?.$1['wind'] as num?)),
         onTap: w == null
             ? null
             : () {

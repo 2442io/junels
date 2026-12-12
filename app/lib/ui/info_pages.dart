@@ -14,6 +14,12 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.140.0', [
+    'Die Figur hat jetzt Gesten: Sie winkt, lässt ihren Ball blinken oder einmal um sich kreisen, hüpft, sieht sich um, dreht sich und nickt',
+    'Gesten kündigen an, was los ist: Winken bei einer Rückfrage, blinkender Ball bei etwas Neuem, ein Hüpfer, wenn sie fertig ist, Nicken, wenn sie dich gehört hat. Solange sie arbeitet, kreist der Ball um sie',
+    'Ist nichts los, rührt sie sich alle 12 bis 26 Sekunden von selbst. Die Figur im Himmel des Startbilds winkt zur Begrüßung; Antippen spielt die nächste Geste',
+    'Bei „Bewegung reduzieren“ bleibt sie ruhig',
+  ]),
   ('1.139.0', [
     'Meldungen wie „Danke für die Bewertung.“ kommen jetzt oben im Kopf statt unten: Sie verdecken weder das Eingabefeld noch die Figur und verschwinden nach ein paar Sekunden von selbst (mit Knopf nach mindestens 5 Sekunden). Tippen oder Wischen nach oben schließt sie sofort',
     'Website (Server v17): Am Handy lässt sich die Seite nicht mehr nach rechts wischen',

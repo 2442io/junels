@@ -603,6 +603,37 @@ void main() {
       'b14_mac_morgen': (const Size(1440, 900), home()),
       // Meldung oben im Kopf statt unten über dem Eingabefeld
       'b16_meldung': (const Size(412, 700), Stack(fit: StackFit.expand, children: [home(chat: 'c5'), const TopNoticeLayer()])),
+      // Gesten als Filmstreifen: je Zeile eine Geste in fünf Standbildern
+      'b17_gesten': (
+        const Size(620, 900),
+        Scaffold(
+          body: Center(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              for (final (name, mood, gesture) in [
+                ('Winken', JunelsMood.ask, JunelsGesture.wave),
+                ('Ball blinkt', JunelsMood.info, JunelsGesture.blinkDot),
+                ('Ball kreist', JunelsMood.idle, JunelsGesture.orbit),
+                ('Hüpfer', JunelsMood.idle, JunelsGesture.hop),
+                ('Umsehen', JunelsMood.idle, JunelsGesture.look),
+                ('Drehung', JunelsMood.idle, JunelsGesture.spin),
+                ('Nicken', JunelsMood.idle, JunelsGesture.nod),
+                ('Arbeiten', JunelsMood.working, null),
+              ])
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    SizedBox(width: 110, child: Text(name, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600))),
+                    for (final g in [0.1, 0.3, 0.5, 0.7, 0.9])
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        child: JunelsPose(mood: mood, gesture: gesture, g: g, t: gesture == null ? g * 1.8 : 0.1, size: 64),
+                      ),
+                  ]),
+                ),
+            ]),
+          ),
+        ),
+      ),
       // alle Aufmachungen der Figur nebeneinander
       'b15_figuren': (
         const Size(900, 300),
