@@ -1211,3 +1211,33 @@ String? repeatedCommand(Iterable<Conversation> convs, {DateTime? now}) {
   }
   return best;
 }
+
+/// Runden einer Sache: Jede beginnt mit einem Auftrag von dir (oder ganz am Anfang). Liefert die Start-Indizes.
+List<int> roundStarts(List<ChatEntry> entries) => [
+      for (var i = 0; i < entries.length; i++)
+        if (i == 0 || entries[i].role == 'user') i,
+    ];
+
+/// Was bei einem Schritt herauskam bzw. worum es ging: Suchbegriff oder besuchte Seite.
+String stepDetail(StepLog s) {
+  final a = s.args ?? const <String, dynamic>{};
+  for (final k in const ['query', 'q', 'suche', 'text']) {
+    final v = a[k];
+    if (v is String && v.trim().isNotEmpty) return v.trim().length > 60 ? '${v.trim().substring(0, 60)} …' : v.trim();
+  }
+  final u = a['url'];
+  if (u is String) {
+    final h = Uri.tryParse(u)?.host ?? '';
+    if (h.isNotEmpty) return h.startsWith('www.') ? h.substring(4) : h;
+  }
+  return s.isError ? 'Fehler' : '';
+}
+
+/// Junels in eigenen Worten: der erste Satz des letzten Gedankens (ohne Formatierung, höchstens 120 Zeichen).
+String sayLine(ChatEntry e) {
+  final t = (e.steps.lastOrNull?.thought ?? '').replaceAll(RegExp(r'[*_#>`|]'), '').replaceAll(RegExp(r'\s+'), ' ').trim();
+  if (t.isEmpty) return '';
+  final m = RegExp(r'^.{12,}?[.!?…](?=\s|$)').firstMatch(t);
+  final first = (m?.group(0) ?? t).trim();
+  return first.length > 120 ? '${first.substring(0, 118).trimRight()} …' : first;
+}

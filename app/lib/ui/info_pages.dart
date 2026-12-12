@@ -14,6 +14,13 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.132.0', [
+    'Die offene Sache ohne Sprechblasen – Auftrag, Weg, Ergebnis: Oben steht klein „Dein Auftrag“ (Bearbeiten, Wiederholen, Kopieren bleiben daneben). Darunter arbeitet Junels sichtbar, am Ende bleibt das Ergebnis als Karte',
+    'Der Weg von oben nach unten: Jeder Schritt mit Namen und dem, worum es ging (Suchbegriff oder besuchte Seite); der aktuelle pulsiert, die Figur steht daneben. Darüber sagt Junels in einem Satz, was es gerade tut (aus seinen eigenen Denkschritten)',
+    'Ist das Ergebnis da, klappt der Weg zu einer Zeile zusammen („4 Schritte · 3 Seiten · 48 s“) – antippen zeigt ihn wieder',
+    'Ergebnis-Karte mit Zustand: „Ergebnis“ (grün), „Braucht dich“ (gelb, bei Rückfrage oder Freigabe), „Hinweis“ (rot). Daumen, Vorlesen, Neu erzeugen, Dateien und Quellen stehen wie bisher in der Karte',
+    'Nur die aktuelle Runde ist offen: Frühere Runden stehen als nummerierte Zeilen darüber; antippen klappt eine auf, „Runde zuklappen“ schließt sie. Im Design „Klassisch“ bleibt der Chat wie bisher',
+  ]),
   ('1.131.0', [
     'Behoben: Am Mac war die Figur nicht zu sehen. Sie sitzt jetzt immer sichtbar links unten im Eingabefeld – auch am Mac',
     'Mac wie am Handy: Die Chatliste links ist weg. In der Mitte steht der Faden mit den Karten, links nur noch die schmale Symbolleiste. „Alle Sachen“ (Suche, Ordner) klappt bei Bedarf daneben auf; das Haus-Symbol führt zurück zum Faden',

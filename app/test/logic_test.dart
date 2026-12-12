@@ -374,6 +374,19 @@ void main() {
       expect(yesNoQuestion('Wann passt es dir?'), isFalse);
       expect(yesNoQuestion('Ich habe gebucht.'), isFalse);
     });
+    test('Offene Sache: Runden beginnen mit jedem Auftrag; Schritt-Detail und Junels-Satz', () {
+      ChatEntry u(String t) => ChatEntry(role: 'user', text: t);
+      ChatEntry a(String t) => ChatEntry(role: 'assistant', text: t);
+      expect(roundStarts([a('Mitschrift'), u('eins'), a('x'), a('y'), u('zwei'), a('z')]), [0, 1, 4]);
+      expect(roundStarts([u('eins'), a('x')]), [0]);
+      expect(roundStarts(const []), isEmpty);
+      expect(stepDetail(StepLog(step: 1, tool: 'web_search', args: {'query': 'E-Bike unter 2000'})), 'E-Bike unter 2000');
+      expect(stepDetail(StepLog(step: 2, tool: 'open_page', args: {'url': 'https://www.geizhals.at/x?y=1'})), 'geizhals.at');
+      expect(stepDetail(StepLog(step: 3, tool: 'calc')), '');
+      final e = a('')..steps.add(StepLog(step: 1, thought: '**Zwei Salons** haben Zeit. Ich gleiche das mit dem Kalender ab.'));
+      expect(sayLine(e), 'Zwei Salons haben Zeit.');
+      expect(sayLine(a('')), '');
+    });
     test('Auszug der letzten Antwort: eine Zeile, ohne Formatierung, gekürzt', () {
       final c = Conversation(id: 't', entries: [ChatEntry(role: 'assistant', text: '**Fertig.**\n\n- Punkt eins\n- Punkt zwei ${'x' * 200}')]);
       final sn = TodayPanel.snippet(c, max: 40);

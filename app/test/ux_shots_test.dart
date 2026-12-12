@@ -506,7 +506,7 @@ void main() {
       busy.entries.last.steps.addAll([
         StepLog(step: 1, tool: 'web_search'),
         StepLog(step: 2, tool: 'open_page', args: {'url': 'https://geizhals.at/e-bikes'}),
-        StepLog(step: 3, tool: 'calendar_list'),
+        StepLog(step: 3, tool: 'calendar_list', thought: 'Zwei Angebote passen. Ich gleiche das mit deinem Kalender ab.'),
       ]);
       app.running = true;
       app.runningConvId = busy.id;
@@ -524,6 +524,7 @@ void main() {
       'b4b_tippen': (const Size(412, 900), home()),
       'b4c_suchen': (const Size(412, 900), home()),
       'b5_einstellungen': (const Size(412, 1100), const SettingsPage()),
+      if (busy != null) 'b6_arbeitet': (const Size(412, 900), home(chat: busy.id)),
       'b9_mac': (const Size(1440, 900), home()),
       'b10_mac_sache': (const Size(1440, 900), home(chat: 'c5')),
     };

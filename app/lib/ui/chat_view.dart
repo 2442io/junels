@@ -47,6 +47,10 @@ class ChatView extends StatefulWidget {
 }
 
 class _ChatViewState extends State<ChatView> {
+  // Design „Begleiter“: ältere Runden sind eingeklappt – hier stehen die aufgeklappten (Start-Index), je Sache
+  final _openRounds = <int>{};
+  String? _roundsFor;
+
   final _scroll = ScrollController();
 
   /// Folgt der Ansicht den neuen Zeilen? Nur der Nutzer schaltet das ab (nach oben scrollen)
@@ -114,6 +118,13 @@ class _ChatViewState extends State<ChatView> {
     ];
     final entries = [for (final i in idx) all[i]];
     if (app.runningHere) _scrollToBottom();
+    // Design „Begleiter“: Auftrag, Weg, Ergebnis – nur die aktuelle Runde ist offen
+    final companion = app.settings.uiStyle == 'begleiter' && !isFeed;
+    if (_roundsFor != app.current?.id) {
+      _roundsFor = app.current?.id;
+      _openRounds.clear();
+    }
+    final starts = companion ? roundStarts(entries) : const <int>[];
     if (isFeed && app.feedUnread > 0) WidgetsBinding.instance.addPostFrameCallback((_) => app.markFeedSeen());
 
     // Privater Chat: erst nach Fingerabdruck / Gerätecode
@@ -156,11 +167,40 @@ class _ChatViewState extends State<ChatView> {
                               return SizedBox.shrink(key: ObjectKey(e));
                             }
                             final showOrigin = isFeed && e.origin != null && (i == 0 || entries[i - 1].originId != e.originId);
+                            var oldRound = -1; // > 0: aufgeklappte ältere Runde beginnt hier (Nummer)
+                            if (companion && starts.length > 1) {
+                              final r = starts.lastWhere((st) => st <= i);
+                              if (r != starts.last) {
+                                final no = starts.indexOf(r) + 1;
+                                if (!_openRounds.contains(r)) {
+                                  if (i != r) return SizedBox.shrink(key: ObjectKey(e));
+                                  final end = starts[no] - 1;
+                                  return Center(
+                                    key: ObjectKey(e),
+                                    child: ConstrainedBox(
+                                      constraints: const BoxConstraints(maxWidth: 820),
+                                      child: _RoundRow(no: no, first: e, last: entries[end], onTap: () => setState(() => _openRounds.add(r))),
+                                    ),
+                                  );
+                                }
+                                if (i == r) oldRound = no;
+                              }
+                            }
                             return Center(
                               key: ObjectKey(e),
                               child: ConstrainedBox(
                                 constraints: const BoxConstraints(maxWidth: 820),
                                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                                  if (oldRound > 0)
+                                    Align(
+                                      alignment: Alignment.centerLeft,
+                                      child: TextButton.icon(
+                                        style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+                                        onPressed: () => setState(() => _openRounds.remove(starts[oldRound - 1])),
+                                        icon: const Icon(Icons.expand_less, size: 18),
+                                        label: Text('${tr('Runde')} $oldRound ${tr('zuklappen')}'),
+                                      ),
+                                    ),
                                   if (showOrigin) _OriginHeader(entry: e),
                                   e.role == 'user' ? _UserBubble(entry: e, index: idx[i]) : _AssistantMessage(entry: e, live: live, index: idx[i]),
                                 ]),
@@ -968,6 +1008,47 @@ class _UserBubble extends StatelessWidget {
         onPressed: () => Clipboard.setData(ClipboardData(text: entry.text)),
       ),
     ]);
+    // Design „Begleiter“: dein Auftrag steht ruhig über dem Weg – keine Sprechblase
+    if (app.settings.uiStyle == 'begleiter') {
+      final c = AppColors.of(context);
+      return Padding(
+        padding: const EdgeInsets.only(top: 14, bottom: 2),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (entry.files.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Wrap(spacing: 6, runSpacing: 6, children: [for (final p in entry.files) ImagePreview(p, size: 96)]),
+            ),
+          if (entry.attachments.any((a) => !isImageFile(a)))
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Wrap(spacing: 6, children: [
+                for (final a in entry.attachments.where((a) => !isImageFile(a)))
+                  Chip(visualDensity: VisualDensity.compact, avatar: const Icon(Icons.attach_file, size: 16), label: Text(a)),
+              ]),
+            ),
+          IntrinsicHeight(
+            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Container(width: 3, decoration: BoxDecoration(color: c.borderStrong, borderRadius: BorderRadius.circular(2))),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    if (entry.viaVoice) Padding(padding: const EdgeInsets.only(right: 5), child: Icon(Icons.mic, size: 13, color: c.faint)),
+                    Text(tr('Dein Auftrag').toUpperCase(), style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: 0.7, color: c.faint)),
+                    if (entry.reaction != null) Padding(padding: const EdgeInsets.only(left: 8), child: Text(entry.reaction!, style: const TextStyle(fontSize: 14))),
+                  ]),
+                  const SizedBox(height: 3),
+                  Text(entry.text, style: TextStyle(fontSize: 15, height: 1.4, color: c.muted)),
+                  if (app.isQueued(entry)) Text(tr('⏳ wartet auf die laufende Antwort'), style: TextStyle(fontSize: 12, color: c.faint)),
+                ]),
+              ),
+              Align(alignment: Alignment.topRight, child: Opacity(opacity: 0.75, child: actions)),
+            ]),
+          ),
+        ]),
+      );
+    }
     return Align(
       alignment: Alignment.centerRight,
       child: Padding(
@@ -1064,13 +1145,14 @@ class _AssistantMessage extends StatelessWidget {
     final waiting = live && entry.text.isEmpty && entry.steps.isEmpty;
     final cleaned = entry.text.contains("channel|>") || RegExp(r"<(think|thinking|reasoning|thought|analysis)>").hasMatch(entry.text) ? cleanModelText(entry.text) : entry.text;
     final shaped = !live && entry.view != null && entry.view != OutputView.text;
-    return Padding(
-      padding: const EdgeInsets.only(top: 8, bottom: 8, right: 24),
+    final companion = AppScope.of(context).settings.uiStyle == 'begleiter' && AppScope.of(context).current?.id != AppController.feedId;
+    final inner = Padding(
+      padding: EdgeInsets.only(top: companion ? 0 : 8, bottom: companion ? 0 : 8, right: companion ? 0 : 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // Denkschritte nur auf Wunsch: Einstellung „immer zeigen“ oder an dieser Antwort eingeblendet
-          if (entry.steps.isNotEmpty && entry.report == null)
+          if (entry.steps.isNotEmpty && entry.report == null && !companion)
             ValueListenableBuilder<int>(
               valueListenable: _stepsRevealTick,
               builder: (context, _, __) => AppScope.of(context).settings.showSteps || (_stepsRevealed[entry] ?? false)
@@ -1258,6 +1340,107 @@ class _AssistantMessage extends StatelessWidget {
           if (!live && (entry.text.isNotEmpty || entry.files.isNotEmpty) && entry.error == null) AiNotice(images: entry.files.any(isImageFile)),
         ],
       ),
+    );
+    if (!companion) return inner;
+
+    // Design „Begleiter“: Junels sagt, was es tut – darunter der Weg – am Ende bleibt das Ergebnis als Karte
+    final c = AppColors.of(context);
+    final hasWay = entry.steps.isNotEmpty && entry.report == null;
+    final pending = entry.actions.any((a) => a['status'] == 'pending');
+    final hasBody = entry.text.isNotEmpty ||
+        entry.error != null ||
+        entry.actions.isNotEmpty ||
+        entry.cards.isNotEmpty ||
+        entry.files.isNotEmpty ||
+        entry.weather != null ||
+        (entry.report?.isNotEmpty ?? false) ||
+        (entry.originId ?? '').startsWith('job:');
+    final isLastEntry = index == (AppScope.of(context).current?.entries.length ?? 0) - 1;
+    final (Color tone, String kicker) = entry.error != null
+        ? (c.red, tr('Hinweis'))
+        : pending || (!live && isLastEntry && cleaned.trimRight().endsWith('?'))
+            ? (c.amber, tr('Braucht dich'))
+            : live
+                ? (c.mint, tr('Schreibt'))
+                : (c.mint, tr('Ergebnis'));
+    final say = live ? sayLine(entry) : '';
+    return Padding(
+      padding: const EdgeInsets.only(top: 10, bottom: 10),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (say.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(2, 0, 2, 10),
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 350),
+              layoutBuilder: (cur, prev) => Stack(alignment: Alignment.topLeft, children: [...prev, if (cur != null) cur]),
+              child: Text(say, key: ValueKey(say), style: TextStyle(fontSize: 19, fontWeight: FontWeight.w500, height: 1.35, letterSpacing: -0.2, color: scheme.onSurface)),
+            ),
+          ),
+        if (hasWay && live) Padding(padding: const EdgeInsets.only(bottom: 10), child: StepWay(steps: entry.steps, tone: c.mint)),
+        if (hasWay && !live)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: ValueListenableBuilder<int>(
+              valueListenable: _stepsRevealTick,
+              builder: (context, _, __) {
+                final open = _stepsRevealed[entry] ?? false;
+                final pages = {for (final st in entry.steps) if (st.args?['url'] is String) Uri.tryParse(st.args!['url'] as String)?.host ?? ''}..remove('');
+                return Material(
+                  color: scheme.surface,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: c.border)),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () {
+                      _stepsRevealed[entry] = !open;
+                      _stepsRevealTick.value++;
+                    },
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        child: Row(children: [
+                          Icon(Icons.route_outlined, size: 16, color: c.mint),
+                          const SizedBox(width: 9),
+                          Expanded(
+                            child: Text(
+                              [
+                                '${entry.steps.length} ${entry.steps.length == 1 ? tr('Schritt') : tr('Schritte')}',
+                                if (pages.isNotEmpty) '${pages.length} ${pages.length == 1 ? tr('Seite') : tr('Seiten')}',
+                                if (entry.durationMs != null) formatDuration(entry.durationMs!),
+                              ].join(' · '),
+                              style: TextStyle(fontSize: 13, color: c.muted),
+                            ),
+                          ),
+                          Text(open ? tr('Weg ausblenden') : tr('Weg zeigen'), style: TextStyle(fontSize: 12.5, color: c.faint)),
+                          Icon(open ? Icons.expand_less : Icons.chevron_right, size: 18, color: c.faint),
+                        ]),
+                      ),
+                      if (open) Padding(padding: const EdgeInsets.fromLTRB(0, 0, 0, 4), child: StepWay(steps: entry.steps, tone: c.mint, done: true, bare: true)),
+                    ]),
+                  ),
+                );
+              },
+            ),
+          ),
+        if (hasBody)
+          Appear(
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(16, 13, 14, 8),
+              decoration: BoxDecoration(
+                color: tone == c.mint ? scheme.surface : Color.alphaBlend(tone.withValues(alpha: 0.08), scheme.surface),
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(color: tone.withValues(alpha: tone == c.mint ? 0.55 : 1)),
+              ),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Row(children: [
+                  Container(width: 7, height: 7, decoration: BoxDecoration(color: tone, shape: BoxShape.circle)),
+                  const SizedBox(width: 7),
+                  Text(kicker.toUpperCase(), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.7, color: tone)),
+                ]),
+                inner,
+              ]),
+            ),
+          ),
+      ]),
     );
   }
 }
@@ -2835,4 +3018,146 @@ Future<void> _rateDialog(BuildContext context, AppController app, Conversation c
   );
   if (r == 'remove') await app.rateAnswer(conv, entry, null);
   if (r == 'save') await app.rateAnswer(conv, entry, rating, comment: text.text, tags: tags.toList());
+}
+
+/// Eingeklappte ältere Runde: Nummer, dein Auftrag in einer Zeile, Uhrzeit. Antippen klappt sie auf.
+class _RoundRow extends StatelessWidget {
+  const _RoundRow({required this.no, required this.first, required this.last, required this.onTap});
+  final int no;
+  final ChatEntry first, last;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final src = first.text.trim().isNotEmpty ? first.text : last.text;
+    final line = src.replaceAll(RegExp(r'[*_#>`|]'), '').split('\n').map((l) => l.trim()).firstWhere((l) => l.isNotEmpty, orElse: () => tr('Runde'));
+    final extra = [
+      if (last.files.isNotEmpty) '${last.files.length} ${last.files.length == 1 ? tr('Datei') : tr('Dateien')}',
+      if (last.error != null) tr('Hinweis'),
+    ].join(' · ');
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Material(
+        color: scheme.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: c.border)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 46),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            child: Row(children: [
+              Container(
+                width: 22,
+                height: 22,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: c.raised, shape: BoxShape.circle),
+                child: Text('$no', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: scheme.onSurface)),
+              ),
+              const SizedBox(width: 10),
+              Expanded(child: Text(line, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: scheme.onSurface))),
+              const SizedBox(width: 8),
+              Text([if (extra.isNotEmpty) extra, TodayPanel.when(last.time)].join(' · '), style: TextStyle(fontSize: 12, color: c.muted)),
+              Icon(Icons.chevron_right, size: 18, color: c.faint),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Der Weg von oben nach unten: erledigte Schritte mit dem, was dabei herauskam; der aktuelle pulsiert –
+/// dort steht die Figur, solange Junels arbeitet.
+class StepWay extends StatelessWidget {
+  const StepWay({super.key, required this.steps, required this.tone, this.done = false, this.bare = false});
+  final List<StepLog> steps;
+  final Color tone;
+
+  /// Alles erledigt (nachträglich aufgeklappter Weg).
+  final bool done;
+
+  /// Ohne eigene Karte (steht schon in einer).
+  final bool bare;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    const maxShown = 6;
+    final hidden = done || steps.length <= maxShown ? 0 : steps.length - maxShown;
+    final shown = steps.sublist(hidden);
+    final rows = <Widget>[
+      if (hidden > 0)
+        Padding(
+          padding: const EdgeInsets.only(left: 58, bottom: 8),
+          child: Text('… $hidden ${tr('frühere Schritte')}', style: TextStyle(fontSize: 12, color: c.faint)),
+        ),
+      for (final (i, st) in shown.indexed)
+        _WayRow(
+          name: TodayPanel.stepName(st.tool),
+          detail: stepDetail(st),
+          ms: st.durationMs,
+          now: !done && i == shown.length - 1,
+          error: st.isError,
+          first: i == 0,
+          last: i == shown.length - 1,
+          tone: tone,
+        ),
+    ];
+    final col = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rows);
+    if (bare) return col;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(0, 12, 12, 6),
+      decoration: BoxDecoration(color: scheme.surface, borderRadius: BorderRadius.circular(22), border: Border.all(color: c.border)),
+      child: col,
+    );
+  }
+}
+
+class _WayRow extends StatelessWidget {
+  const _WayRow({required this.name, required this.detail, required this.ms, required this.now, required this.error, required this.first, required this.last, required this.tone});
+  final String name, detail;
+  final int ms;
+  final bool now, error, first, last;
+  final Color tone;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final dot = error ? c.red : tone;
+    return IntrinsicHeight(
+      child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        // Platz der Figur neben dem aktuellen Schritt
+        SizedBox(width: 38, child: now ? Align(alignment: Alignment.topRight, child: SizedBox(key: JunelsSeat.card, width: 32, height: 32)) : null),
+        SizedBox(
+          width: 22,
+          child: Stack(alignment: Alignment.topCenter, children: [
+            Positioned(top: first ? 9 : 0, bottom: last ? null : 0, height: last ? 9 : null, child: Container(width: 3, color: now ? c.raised : dot.withValues(alpha: 0.9))),
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: now
+                  ? Pulse(color: tone, child: Container(width: 16, height: 16, decoration: BoxDecoration(color: scheme.onSurface, shape: BoxShape.circle, border: Border.all(color: scheme.surface, width: 2))))
+                  : Container(width: 14, height: 14, decoration: BoxDecoration(color: dot, shape: BoxShape.circle, border: Border.all(color: scheme.surface, width: 2))),
+            ),
+          ]),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(name, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: scheme.onSurface)),
+              if (detail.isNotEmpty || (!now && ms > 0))
+                Text([if (detail.isNotEmpty) detail, if (!now && ms > 0) formatDuration(ms)].join(' · '),
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: c.muted)),
+            ]),
+          ),
+        ),
+      ]),
+    );
+  }
 }
