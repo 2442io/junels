@@ -30,8 +30,13 @@ JunelsMood moodFromHints(Iterable<ChatHint> hints, {bool news = false}) {
 
 /// Zustand der Figur für die ganze App.
 JunelsMood moodOf(AppController app) => moodFromHints(
-      [for (final c in app.conversations) if (!AppController.isRoutineChat(c)) app.hintFor(c)],
-      news: app.todoCount > 0 || app.feedUnread > 0,
+      [
+        for (final c in app.conversations)
+          if (!AppController.isRoutineChat(c)) app.hintFor(c),
+        // Mitteilungen, die auf dich warten (Freigaben, Erinnerungen), zählen wie eine Rückfrage – so wie auf dem Startbild
+        if (app.todoCount > 0) ChatHint.action,
+      ],
+      news: app.feedUnread > 0,
     );
 
 class JunelsFigure extends StatefulWidget {
