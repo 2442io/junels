@@ -14,6 +14,10 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.135.0', [
+    'Unterseiten aus einem Guss mit dem Faden (Design „Begleiter“): Karten überall gleich rund, Seitentitel wie „Junels“ am Start, Abschnittstitel wie „FRÜHER“. Gilt für Skills, Einstellungen, Mitteilungen, Wissen und alle weiteren Seiten',
+    'Einheitlicher Name: Im Schnellmenü heißt die Zeile jetzt „Skills“ (darunter Skills, Abläufe, Vorlagen, Ideen)',
+  ]),
   ('1.134.0', [
     'Kopfleiste ruhiger: Unter dem Titel steht nicht mehr Modell · Profil · Verarbeitung. Profil und Verarbeitung sind weiter die Knöpfe über dem Eingabefeld, das Modell liegt im Schnellmenü unter Einstellungen. Nur wenn ein Modell fehlt, lädt oder einen Fehler hat, steht es unter dem Titel',
   ]),

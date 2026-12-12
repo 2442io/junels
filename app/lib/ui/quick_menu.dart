@@ -47,7 +47,7 @@ List<MenuGroup> menuGroups(AppController app) {
   final todo = app.todoCount;
   final skills = app.skills.enabled.length;
   return [
-    MenuGroup(Icons.auto_awesome_outlined, tr('Skills & Vorlagen'), tr('Fertige Abläufe und eigene Aufträge'), [
+    MenuGroup(Icons.auto_awesome_outlined, tr('Skills'), tr('Skills, Abläufe und Vorlagen'), [
       sec(AppSection.skills, badge: skills > 0 ? '$skills' : null),
       sec(AppSection.flows),
       sec(AppSection.prompts),

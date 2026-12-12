@@ -1478,4 +1478,5 @@ const enStrings = <String, String>{
   'Warm': 'Warm',
   'Klassik': 'Classic',
   'Begleiter: Junels als Figur, Start mit deinen Sachen als Karten, Sachen als Auftrag – Weg – Ergebnis. Hell/Dunkel gilt hier nicht.': 'Companion: Junels as a figure, start with your things as cards, things as request – path – result. Light/dark does not apply here.',
+  'Skills, Abläufe und Vorlagen': 'Skills, flows and templates',
 };

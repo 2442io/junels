@@ -179,6 +179,7 @@ class AppColors extends ThemeExtension<AppColors> {
 abstract final class Ui {
   static const r = 12.0; // Standard-Radius (Karten, Felder)
   static const rLg = 18.0; // große Flächen, Dialoge
+  static const rCard = 22.0; // Karten im Design „Begleiter“ (Faden, Unterseiten)
   static const mono = 'JetBrainsMono';
   static const font = 'Inter';
 }
@@ -265,14 +266,16 @@ ThemeData buildTheme(Brightness b, {bool warm = false, bool slate = false}) {
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: false,
-      titleTextStyle: tt.titleMedium?.copyWith(fontSize: 17),
+      // Design „Begleiter“: Unterseiten tragen ihren Titel so wie der Start „Junels“
+      titleTextStyle: slate ? tt.titleMedium?.copyWith(fontSize: 19, fontWeight: FontWeight.w700, letterSpacing: -0.3) : tt.titleMedium?.copyWith(fontSize: 17),
       shape: Border(bottom: borderSide),
     ),
     cardTheme: CardThemeData(
       elevation: 0,
       color: surface,
       surfaceTintColor: Colors.transparent,
-      shape: shape,
+      // Design „Begleiter“: Karten überall so rund wie im Faden
+      shape: slate ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(Ui.rCard), side: borderSide) : shape,
       margin: EdgeInsets.zero,
     ),
     listTileTheme: ListTileThemeData(
@@ -436,8 +439,10 @@ class SectionLabel extends StatelessWidget {
       child: Row(children: [
         Expanded(
           child: Text(text.toUpperCase(),
-              style: TextStyle(
-                  fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: 1.3, color: c.faint, fontFamily: Ui.font)),
+              // Design „Begleiter“: Abschnittstitel wie im Faden („FRÜHER“)
+              style: identical(c, AppColors.slate)
+                  ? TextStyle(fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 0.7, color: c.muted, fontFamily: Ui.font)
+                  : TextStyle(fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: 1.3, color: c.faint, fontFamily: Ui.font)),
         ),
         if (trailing != null) trailing!,
       ]),
@@ -507,7 +512,8 @@ class Panel extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     final scheme = Theme.of(context).colorScheme;
-    final r = BorderRadius.circular(radius);
+    // Design „Begleiter“: Flächen mit Standard-Radius werden so rund wie die Karten im Faden
+    final r = BorderRadius.circular(radius == Ui.r && identical(c, AppColors.slate) ? Ui.rCard : radius);
     return Padding(
       padding: margin,
       child: Material(

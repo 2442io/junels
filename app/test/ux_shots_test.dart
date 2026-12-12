@@ -528,6 +528,7 @@ void main() {
       'b4b_tippen': (const Size(412, 900), home()),
       'b4c_suchen': (const Size(412, 900), home()),
       'b5_einstellungen': (const Size(412, 1100), const SettingsPage()),
+      'b7_skills': (const Size(412, 1100), const SkillsPage()),
       if (busy != null) 'b6_arbeitet': (const Size(412, 900), home(chat: busy.id)),
       'b9_mac': (const Size(1440, 900), home()),
       'b10_mac_sache': (const Size(1440, 900), home(chat: 'c5')),
