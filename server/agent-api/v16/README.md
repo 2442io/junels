@@ -1,0 +1,118 @@
+# Junels Agent-API
+
+Speicher für die Junels-App (Abgleich zwischen Geräten) hinter der Weiche 1.4.x – mit SSO-Anmeldung,
+eigenem Bereich je Person und Datenschutz-Stufen in der App. Alles, was gespeichert wird, verschlüsselt
+die App vorher auf dem Gerät (Sync-Passwort); Server und SSO sehen nur unlesbare Blöcke.
+
+Nur Klar-URLs, keine Parameter in Adressen:
+
+| Adresse | Zweck |
+|---|---|
+| `GET /` | Info (JSON): Version, SSO an/aus – im Browser eine Startseite mit Link zum Konto |
+| `GET /_junels/health` | Gesundheits-Check (Monitoring, Weiche) |
+| `GET /login` | Anmelde-Seite im Browser (zeigt den SSO-Status) |
+| `GET /login/app/<prüfwert>` | App-Anmeldung: SSO → zurück in die App per `junels://sso/<code>` |
+| `POST /token` | Einmal-Code + geheimer Prüfwert → Zugangs-Token (JSON: `code`, `verifier`) |
+| `GET /login/<port>` | Ältere Apps: SSO → `http://127.0.0.1:<port>/sso/<token>` |
+| `POST /sync` | Abgleich (JSON: `token`, `account`, `since`, `items`) |
+| `POST /whoami` | Name und E-Mail zum Token |
+| `POST /logout` | Token ungültig machen |
+| `POST /wipe` | Zurücksetzen anfordern: schickt einen Bestätigungslink per E-Mail (ab v5) |
+| `GET/POST /admin/bestaetigen/<code>` | Link aus der E-Mail: mit SSO derselben Person öffnen, dann „Jetzt zurücksetzen“ |
+| `POST /status` | Konto-Übersicht für die App (JSON): Geräte, Daten je Kategorie, Anmeldungen |
+| `GET /admin` | Konto-Übersicht im Browser (SSO): Geräte, Daten, Anmeldungen, Abmelden, alles löschen |
+| `POST /admin/…` | Aktionen der Konto-Seite (mit Formular-Schutz): `loeschen`, `abmelden/<id>`, `geraet-entfernen/<id>` |
+
+Daten liegen im Kanal-Speicher (`shared/<kanal>/storage/junels/`), nie im Versionsordner.
+
+## Neu in v16
+- Inhaltlich gleich wie v15 (Webseite mit der Figur). Eigene Nummer, damit sich das Paket hochladen lässt, wenn auf dem Server schon eine v15 liegt.
+
+## Neu in v15
+- **Webseite mit der Figur** (ab Junels 1.131): Logo und Browser-Symbol zeigen die Junels-Figur statt des „J“, neuer Abschnitt
+  „Junels zeigt dir, was los ist“ mit den vier Farben (Grün, Violett, Gelb, Rot), alle App-Bilder neu mit Figur und Karten.
+  An der API ändert sich nichts.
+
+## Neu in v14
+- **Webseite im neuen Design „Begleiter“** (ab Junels 1.126): Texte auf „Begleiter“ umgestellt (Startbild mit „Wartet auf dich“ und „Zuletzt“,
+  Schnellmenü), alle App-Bilder neu im Schiefer-Design, dazu Startbild, Schnellmenü und Mac-Ansicht. Farben der Seite ruhiger
+  (Schiefer und gedämpftes Grün statt Regenbogen-Verlauf). An der API ändert sich nichts.
+
+## Neu in v13
+- **Feedback im Admin-Bereich** (ab Junels 1.114): `POST /feedback` (mit Zugangs-Token) ersetzt den Feedback-Stand eines Geräts –
+  Daumen hoch/runter, Gründe, Kommentar, Frage und Antwort-Auszug. **Enthält Inhalte** (unverschlüsselt) und wird von der App nur
+  gesendet, wenn der Nutzer es einschaltet (Standard: aus). Leere Liste löscht den Stand des Geräts.
+- Admin-Bereich: neuer Abschnitt „Feedback“ mit Zahlen, Tabelle der neuesten 200 Bewertungen, Export als CSV
+  (`GET /admin/feedback.csv`) und Markdown (`/admin/feedback.md`, als Vorlage für Tickets) sowie „Feedback am Server löschen“.
+
+## Neu in v12
+- **Geteilte Chats** (ab Junels 1.110): `POST /share` (mit Zugangs-Token; `op` = `create` | `list` | `delete`), `GET /s/<id>` (Seite) und
+  `GET /s/<id>/data` (verschlüsselter Block). Die App verschlüsselt auf dem Gerät; der Schlüssel entsteht aus dem Link-Anhang hinter `#`
+  (erreicht den Server nie) **und** einem Code, den der Empfänger eintippt. Der Server speichert nur unlesbare Daten, mit Ablaufdatum
+  (1, 7, 30 oder 365 Tage), höchstens 100 je Person, je 2 MB. Abgelaufenes löscht der Cron bzw. der nächste Aufruf.
+- Die Seite `/s/<id>` ist die einzige mit JavaScript (eigene, strenge Content-Security-Policy mit Nonce), `noindex`.
+- Webseite wie v11.
+
+## Neu in v11
+- **Webseite überarbeitet** (DE/EN): neue Funktionen seit Junels 1.104 – Begleiten (selbstständig im Web) mit Rückfrage und Bericht,
+  „Meine Daten“ in Profilen, Wetterkarte, MCP in beide Richtungen, Systemcheck & Geräte-Setups; zwei neue Fragen in „Gut zu wissen“.
+- **Neue App-Bilder**: Begleiten, Bericht, Wetterkarte, Systemcheck (Galerie und Abschnitt „Begleiten & Web-Jobs“).
+- API unverändert gegenüber v10.
+
+## Neu in v10
+- Auswertung **je Gerät** gespeichert (`stats/<gerät>.json`); Admin-Bereich und App zeigen die **Summe aller Geräte** plus eine Zeile je Gerät.
+- Neu im Analytics-Bereich: **Gedächtnis** (Erinnerungen, im Systemprompt, angeheftet, nachgeschlagen, gesparte Tokens) und
+  **Schnellantworten** (Wetter, Börsenkurse, direkte Websuche, Wissensfragen – Anzahl und Durchschnittszeit, ab Junels 1.88).
+- `POST /status` liefert die zusammengerechnete Auswertung mit (`stats`) – die App zeigt sie unter Auswertung → „Alle Geräte“.
+
+## Neu in v9
+- Begrenzung beim Zurücksetzen zählt nur E-Mails, die wirklich verschickt wurden (fehlgeschlagene Versuche sperren nicht mehr).
+- Übersicht liefert leere Daten als Objekt (behebt den grauen Block in der App).
+
+## Neu in v8
+- **Admin-Bereich** im neuen Junels-Design: Übersicht, **Analytics** (Nutzung, Themen, Funktionen, Tokens, Nutzungszeit,
+  geschätzte Ersparnis an Arbeitsstunden), Geräte, Daten, Sicherheit. Die Zahlen berechnet die App (ab Junels 1.74) und
+  schickt sie per `POST /api/stats` – keine Inhalte, keine Chat-Titel.
+- E-Mail: liest `MAIL_*` auch direkt aus `.env` / `env/<kanal>.env`, zeigt bei Fehlern den Grund (ohne Passwort);
+  „Test-E-Mail an mich senden“ unter Admin → Sicherheit.
+
+## Neu in v7
+- Webseite auf Deutsch (`/`) und Englisch (`/en`), mit echten App-Bildern (`app/img`, ausgeliefert unter `/img/…`)
+- Webseite im hellen, freundlichen Junels-Design mit Animationen (Handy-Vorschau, Lauftext, bewegte Bilder, Fragen & Antworten)
+- E-Mail per SMTP aus der env (`MAIL_HOST`, `MAIL_PORT`, `MAIL_USER`, `MAIL_PASS`, `MAIL_FROM`, `MAIL_FROM_NAME`, `MAIL_ENCRYPTION`)
+
+## Neu in v6
+- **Webseite** unter `/`: im Browser eine richtige Seite mit allen Funktionen von Junels (Download, Mein Konto) –
+  Apps bekommen dort weiterhin JSON.
+- **API unter `/api`** (z. B. `/api/sync`, `/api/login/app/…`); `/api` im Browser zeigt eine Übersicht der Schnittstelle.
+  Die bisherigen Adressen ohne `/api` funktionieren weiter. Konto-Seite: `/admin`.
+
+## Neu in v5
+- **Sync-Passwort zurücksetzen mit zwei Faktoren:** angemeldet per SSO **und** Bestätigungslink per E-Mail
+  (30 Minuten, einmal gültig, nur für dieselbe Person, höchstens 3 Anfragen pro Stunde). Erst nach Klick auf
+  „Jetzt zurücksetzen“ werden die Serverdaten gelöscht und das Passwort freigegeben – auch `POST /wipe` aus der App
+  verschickt nur noch die E-Mail.
+- E-Mail wie in den anderen Projekten per SMTP aus der env (`env/prod.env`):
+  `MAIL_HOST`, `MAIL_PORT` (465 = SSL, 587 = STARTTLS), `MAIL_USER`, `MAIL_PASS`, `MAIL_FROM`, `MAIL_FROM_NAME`, `MAIL_ENCRYPTION`.
+  Ohne `MAIL_HOST` wird PHP `mail()` verwendet. Fehler stehen im Log („E-Mail fehlgeschlagen: …“, ohne Passwort).
+- Der Abgleich liefert `epoch` (Kennung des Datenbestands): nach einem Zurücksetzen lädt die App alles neu hoch.
+
+## Neu in v4
+- `agent.2442.io` im Browser zeigt eine Startseite mit „Mein Konto: Geräte & Daten“ (die App bekommt weiter JSON).
+
+## Neu in v3
+- **Konto-Übersicht** unter `/admin` (Anmeldung per SSO): welche Geräte abgleichen (Name, System, App-Version,
+  letzter Abgleich), welche Daten gespeichert sind (Anzahl und Größe je Kategorie – Inhalte bleiben verschlüsselt),
+  angemeldete Apps (einzeln abmelden), „Alle Daten auf dem Server löschen“ (z. B. bei anderem Sync-Passwort).
+- `POST /status` liefert dieselbe Übersicht als JSON für die App.
+- Die App meldet beim Abgleich ihr Gerät (Kennung, Name, System, Version) – nur Metadaten.
+
+## Neu in v2
+- Anmeldung springt per App-Link (`junels://sso/<code>`) direkt zurück in die App – kein Hängen mehr,
+  wenn das Handy die App im Hintergrund pausiert. Der Code ist 10 Minuten und nur einmal gültig und
+  funktioniert nur zusammen mit dem geheimen Prüfwert der App (wie PKCE).
+- `/login/<port>` bleibt für ältere App-Versionen.
+
+## Neu in v1
+- Erste Version hinter der Weiche: SSO-Anmeldung über `/sso.php` der Domain, eigener Speicher je Person,
+  Klar-URLs für alle Aufrufe, Health für Abnahme und Monitoring.
