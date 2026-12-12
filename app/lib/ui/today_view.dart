@@ -56,24 +56,32 @@ class TodayPanel extends StatelessWidget {
     final c = AppColors.of(context);
     final t = Theme.of(context).textTheme;
     final need = <Conversation>[], rest = <Conversation>[];
-    var running = 0, fresh = 0;
+    int running, fresh;
+    final work = <Conversation>[], news = <Conversation>[];
     for (final x in app.conversations) {
       if (AppController.isRoutineChat(x)) continue;
       final h = app.hintFor(x);
       if (h == ChatHint.action || h == ChatHint.question || h == ChatHint.error) {
         need.add(x);
-        continue;
+      } else if (h == ChatHint.running || h == ChatHint.queued) {
+        work.add(x);
+      } else if (h == ChatHint.answer) {
+        news.add(x);
+      } else if (x.entries.isNotEmpty || x.private) {
+        rest.add(x);
       }
-      if (h == ChatHint.running || h == ChatHint.queued) running++;
-      if (h == ChatHint.answer) fresh++;
-      if (x.entries.isNotEmpty || x.private) rest.add(x);
     }
-    rest.sort((a, b) => b.updated.compareTo(a.updated));
-    need.sort((a, b) => b.updated.compareTo(a.updated));
+    running = work.length;
+    fresh = news.length;
+    for (final l in [need, work, news, rest]) {
+      l.sort((a, b) => b.updated.compareTo(a.updated));
+    }
+    // Karten zeigen höchstens drei je Art – der Rest steht unter „Früher“
+    rest.insertAll(0, [...need.skip(3), ...work.skip(3), ...news.skip(3)]);
     final waiting = app.notifier.visible.where((i) => i.waiting).length + app.memory.pending.length;
     final parts = sentence(fresh: fresh, running: running, need: need.length + waiting);
     final name = app.settings.callName.trim().split(RegExp(r'\s+')).first;
-    Color tone(ChatHint h) => switch (h) { ChatHint.answer => c.mint, ChatHint.running => c.blue, _ => c.amber };
+    Color tone(ChatHint h) => switch (h) { ChatHint.answer => c.violet, ChatHint.running => c.mint, _ => c.amber };
     final big = t.headlineSmall?.copyWith(fontSize: compact ? 18 : 22, height: 1.28, fontWeight: FontWeight.w500, letterSpacing: -0.2);
     Widget label(String s) => Padding(
           padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
@@ -87,7 +95,48 @@ class TodayPanel extends StatelessWidget {
             for (var i = 0; i < rows.length; i++) ...[if (i > 0) Divider(height: 1, color: c.border), rows[i]],
           ]),
         );
-    final total = need.length + rest.length;
+    void open(Conversation x) {
+      app.selectConversation(x);
+      // Mac: falls gerade ein anderer Bereich offen ist, zurück zur Sache
+      context.getInheritedWidgetOfExactType<ShellNav>()?.go(AppSection.chat);
+    }
+
+    final total = need.length + work.length + news.length + rest.length;
+    final cards = <Widget>[
+      for (final x in need.take(3)) _needCard(context, x, () => open(x)),
+      if (waiting > 0)
+        SacheCard(
+          tone: c.amber,
+          kicker: tr('Braucht dich'),
+          title: waiting == 1 ? tr('Eine Mitteilung wartet') : '$waiting ${tr('Mitteilungen warten')}',
+          sub: tr('Erinnerungen, Freigaben und Gedächtnis-Einträge'),
+          action: tr('Ansehen'),
+          strong: true,
+          compact: compact,
+          onTap: () => openSection(context, AppSection.inbox),
+        ),
+      for (final x in work.take(3))
+        SacheCard(
+          tone: c.mint,
+          kicker: app.hintFor(x) == ChatHint.queued ? tr('Wartet') : tr('Arbeitet'),
+          title: app.isLocked(x) ? tr('Privater Chat') : tr(x.title),
+          sub: app.isLocked(x) ? '' : stepLine(x),
+          busy: app.hintFor(x) == ChatHint.running,
+          compact: compact,
+          selected: app.current?.id == x.id,
+          onTap: () => open(x),
+        ),
+      for (final x in news.take(3))
+        SacheCard(
+          tone: c.violet,
+          kicker: tr('Neu für dich'),
+          title: app.isLocked(x) ? tr('Privater Chat') : tr(x.title),
+          sub: app.isLocked(x) ? '' : snippet(x, max: compact ? 70 : 120),
+          compact: compact,
+          selected: app.current?.id == x.id,
+          onTap: () => open(x),
+        ),
+    ];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text.rich(
         TextSpan(children: [
@@ -113,30 +162,50 @@ class TodayPanel extends StatelessWidget {
           ),
         ),
       ],
-      if (need.isNotEmpty || waiting > 0) ...[
-        label(tr('Wartet auf dich')),
-        block(edge: c.amber.withValues(alpha: 0.5), [
-          for (final x in need.take(4)) _row(context, x),
-          if (waiting > 0)
-            _SacheRow(
-              icon: Icons.notifications_active_outlined,
-              tone: c.amber,
-              title: waiting == 1 ? tr('Eine Mitteilung wartet') : '$waiting ${tr('Mitteilungen warten')}',
-              sub: tr('Erinnerungen, Freigaben und Gedächtnis-Einträge'),
-              onTap: () => openSection(context, AppSection.inbox),
-            ),
-        ]),
-      ],
+      if (cards.isNotEmpty) const SizedBox(height: 14),
+      for (final w in cards) Padding(padding: const EdgeInsets.only(bottom: 10), child: w),
       if (rest.isNotEmpty) ...[
-        label(tr('Zuletzt')),
+        label(tr('Früher')),
         block([for (final x in rest.take(recent)) _row(context, x)]),
       ],
       if (onAll != null && total > 0)
         Padding(
           padding: const EdgeInsets.only(top: 4),
-          child: TextButton(onPressed: onAll, child: Text(total > recent ? '${tr('Alle zeigen')} ($total)' : tr('Suchen, Ordner und mehr'))),
+          child: TextButton(onPressed: onAll, child: Text(rest.length > recent ? '${tr('Alle zeigen')} ($total)' : tr('Suchen, Ordner und mehr'))),
         ),
     ]);
+  }
+
+  /// Woran Junels in dieser Sache gerade sitzt: „Schritt 4 · sucht im Web“.
+  static String stepLine(Conversation x) {
+    final st = x.entries.lastOrNull?.steps.lastOrNull;
+    if (st == null) return tr('denkt nach …');
+    final what = (st.tool ?? '').isEmpty ? tr('denkt nach …') : st.tool!.replaceAll('_', ' ');
+    return '${tr('Schritt')} ${st.step} · $what';
+  }
+
+  Widget _needCard(BuildContext context, Conversation x, VoidCallback open) {
+    final c = AppColors.of(context);
+    final h = app.hintFor(x);
+    final locked = app.isLocked(x);
+    final pending = x.entries.expand((e) => e.actions).where((a) => a['status'] == 'pending').firstOrNull;
+    final who = pending == null ? '' : ((pending['name'] ?? '').isNotEmpty ? pending['name']! : (pending['to'] ?? ''));
+    final err = h == ChatHint.error;
+    return SacheCard(
+      tone: err ? c.red : c.amber,
+      kicker: err ? tr('Hinweis') : tr('Braucht dich'),
+      title: locked ? tr('Privater Chat') : tr(x.title),
+      sub: locked
+          ? ''
+          : pending != null
+              ? [tr('Freigabe'), if (who.isNotEmpty) '${tr('an')} $who', if ((pending['subject'] ?? '').isNotEmpty) pending['subject']!].join(' · ')
+              : snippet(x, max: compact ? 70 : 120),
+      action: err ? tr('Ansehen') : (pending != null ? tr('Ansehen & freigeben') : tr('Antworten')),
+      strong: true,
+      compact: compact,
+      selected: app.current?.id == x.id,
+      onTap: open,
+    );
   }
 
   Widget _row(BuildContext context, Conversation x) {
@@ -149,9 +218,9 @@ class TodayPanel extends StatelessWidget {
       ChatHint.action => (c.amber, Icons.touch_app_outlined, pending != null ? tr('Freigabe') : tr('braucht dich')),
       ChatHint.question => (c.amber, Icons.help_outline, tr('Rückfrage')),
       ChatHint.error => (c.red, Icons.error_outline, tr('Fehler')),
-      ChatHint.running => (c.blue, Icons.autorenew, tr('läuft')),
-      ChatHint.queued => (c.blue, Icons.hourglass_empty, tr('wartet')),
-      ChatHint.answer => (c.mint, Icons.mark_chat_unread_outlined, tr('neue Antwort')),
+      ChatHint.running => (c.mint, Icons.autorenew, tr('läuft')),
+      ChatHint.queued => (c.mint, Icons.hourglass_empty, tr('wartet')),
+      ChatHint.answer => (c.violet, Icons.mark_chat_unread_outlined, tr('neue Antwort')),
       ChatHint.none => (c.muted, locked ? Icons.lock_outline : Icons.chat_bubble_outline, ''),
     };
     final detail = locked
@@ -210,6 +279,82 @@ class _SacheRow extends StatelessWidget {
             const SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 2)),
           ],
         ]),
+      ),
+    );
+  }
+}
+
+/// Eine Sache als Karte: Zustand oben (Farbe wie die Figur), Titel, eine Zeile dazu – und höchstens ein Knopf.
+class SacheCard extends StatelessWidget {
+  const SacheCard({
+    super.key,
+    required this.tone,
+    required this.kicker,
+    required this.title,
+    required this.onTap,
+    this.sub = '',
+    this.action,
+    this.strong = false,
+    this.busy = false,
+    this.compact = false,
+    this.selected = false,
+  });
+  final Color tone;
+  final String kicker, title, sub;
+  final String? action;
+
+  /// Hervorgehoben (Rand in der Zustandsfarbe): Junels braucht dich.
+  final bool strong;
+
+  /// Laufender Balken: Junels arbeitet gerade daran.
+  final bool busy;
+  final bool compact, selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: strong ? Color.alphaBlend(tone.withValues(alpha: 0.10), scheme.surface) : (selected ? Color.alphaBlend(c.mint.withValues(alpha: 0.12), scheme.surface) : scheme.surface),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22), side: BorderSide(color: strong ? tone : c.border)),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(16, compact ? 11 : 14, 16, compact ? 12 : 14),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Container(width: 7, height: 7, decoration: BoxDecoration(color: tone, shape: BoxShape.circle)),
+              const SizedBox(width: 7),
+              Text(kicker.toUpperCase(), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.7, color: tone)),
+            ]),
+            const SizedBox(height: 6),
+            Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: compact ? 14.5 : 16.5, fontWeight: FontWeight.w600, height: 1.3, color: scheme.onSurface)),
+            if (busy) ...[
+              const SizedBox(height: 10),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(2),
+                child: LinearProgressIndicator(minHeight: 4, color: tone, backgroundColor: c.raised),
+              ),
+            ],
+            if (sub.isNotEmpty) ...[
+              SizedBox(height: busy ? 8 : 4),
+              Text(sub, maxLines: compact ? 1 : 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: compact ? 12.5 : 13.5, height: 1.4, color: c.muted)),
+            ],
+            if (action != null) ...[
+              const SizedBox(height: 12),
+              // der ganze Knopf gehört zur Karte: ein Tipp genügt
+              Container(
+                height: 44,
+                padding: const EdgeInsets.symmetric(horizontal: 22),
+                decoration: BoxDecoration(color: tone, borderRadius: BorderRadius.circular(22)),
+                alignment: Alignment.center,
+                child: Text(action!, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: Color(0xFF2A2208))),
+              ),
+            ],
+          ]),
+        ),
       ),
     );
   }

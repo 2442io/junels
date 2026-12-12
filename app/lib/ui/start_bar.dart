@@ -72,9 +72,8 @@ class StartBar extends StatelessWidget implements PreferredSizeWidget {
           Expanded(
             child: Text(all ? tr('Alle Sachen') : 'Junels', maxLines: 1, overflow: TextOverflow.ellipsis, style: t.titleLarge?.copyWith(fontWeight: FontWeight.w700, letterSpacing: -0.3)),
           ),
-          if (!all) IconButton(tooltip: tr('Suchen, Ordner, alle Sachen'), icon: const Icon(Icons.search), onPressed: () => onAll(true)),
-          const SizedBox(width: 4),
-          ModelChip(app: app, maxWidth: 132),
+          // Das Feld unten sucht mit – hier oben steht das Modell nur, wenn etwas fehlt oder lädt
+          if (!app.canChat || app.status == EngineStatus.loading || app.status == EngineStatus.error) ModelChip(app: app, maxWidth: 150),
         ]),
       ),
     );

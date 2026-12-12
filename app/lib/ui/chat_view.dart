@@ -33,6 +33,7 @@ import 'transcribe_page.dart' show openTranscriber;
 import 'theme.dart';
 import 'junels_figure.dart';
 import 'quick_menu.dart';
+import 'today_view.dart';
 import 'weather_card.dart';
 import 'prompt_editor.dart';
 import 'system_check.dart';
@@ -1637,6 +1638,62 @@ class _InputBarState extends State<_InputBar> {
     return best;
   }
 
+  /// Ein Feld für alles: Beim Tippen auf dem Startbild erscheinen passende frühere Sachen und Skills.
+  /// Antippen = dort weitermachen bzw. Skill einsetzen; Senden = neue Sache.
+  Widget _matches(BuildContext context, AppController app) {
+    final q = _ctrl.text.trim().toLowerCase();
+    if (q.length < 2 || q.startsWith('/')) return const SizedBox.shrink();
+    final (convs, skills) = startMatches(
+      q,
+      [for (final c in app.conversations) if (!c.private && c.entries.isNotEmpty && c.id != AppController.feedId && !AppController.isRoutineChat(c)) c],
+      app.skills.enabled,
+    );
+    final c = AppColors.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    Widget row(IconData icon, String title, String trail, VoidCallback onTap) => InkWell(
+          onTap: onTap,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 46),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            child: Row(children: [
+              Icon(icon, size: 17, color: c.muted),
+              const SizedBox(width: 12),
+              Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: scheme.onSurface))),
+              if (trail.isNotEmpty) Text(trail, style: TextStyle(fontSize: 12, color: c.muted)),
+            ]),
+          ),
+        );
+    final rows = <Widget>[
+      for (final x in convs)
+        row(Icons.subdirectory_arrow_right, tr(x.title), TodayPanel.when(x.updated), () {
+          _ctrl.clear();
+          _afterSend();
+          app.selectConversation(x);
+        }),
+      for (final s in skills)
+        row(skillIcon(s.icon), s.name, '/${s.command}', () {
+          final v = '/${s.command} ';
+          _ctrl.value = TextEditingValue(text: v, selection: TextSelection.collapsed(offset: v.length));
+        }),
+      row(Icons.search, tr('Alle Sachen durchsuchen'), '', () {
+        _ctrl.clear();
+        _afterSend();
+        ShellControls.openLeft?.call();
+      }),
+    ];
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: scheme.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: BorderSide(color: c.border)),
+        clipBehavior: Clip.antiAlias,
+        child: Column(children: [
+          for (var i = 0; i < rows.length; i++) ...[if (i > 0) Divider(height: 1, color: c.border), rows[i]],
+        ]),
+      ),
+    );
+  }
+
   /// Zeile über dem Eingabefeld auf dem Startbild: „Neue Sache“ oder „Weiter in …“.
   Widget _target(BuildContext context, AppController app, Conversation last) {
     final c = AppColors.of(context);
@@ -1934,6 +1991,7 @@ class _InputBarState extends State<_InputBar> {
                       ),
                     ),
                   // Startbild: neue Sache oder an der letzten weitermachen
+                  if (_lastSache(app) != null) ValueListenableBuilder<TextEditingValue>(valueListenable: _ctrl, builder: (context, _, __) => _matches(context, app)),
                   if (_lastSache(app) case final last?) _target(context, app, last),
                   // Skills: „/“ tippen zeigt passende Skills
                   ValueListenableBuilder<TextEditingValue>(

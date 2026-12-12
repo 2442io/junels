@@ -1147,3 +1147,24 @@ bool suggestContinue(Conversation last, ChatHint hint, {DateTime? now, Duration 
   if (hint == ChatHint.question || hint == ChatHint.running || hint == ChatHint.queued) return true;
   return (now ?? DateTime.now()).difference(last.updated) <= fresh;
 }
+
+/// Startbild, ein Feld für alles: frühere Sachen und Skills, die zum Getippten passen (höchstens drei bzw. zwei).
+/// Titel-Treffer am Wortanfang zuerst, dann die zuletzt bewegten.
+(List<Conversation>, List<T>) startMatches<T>(String query, List<Conversation> convs, List<T> skills, {String Function(T)? skillName}) {
+  final q = query.trim().toLowerCase();
+  if (q.length < 2) return (const [], const []);
+  int rank(String title) {
+    final t = title.toLowerCase();
+    if (t.startsWith(q)) return 0;
+    if (RegExp('(^|[^\\p{L}\\p{N}])${RegExp.escape(q)}', unicode: true).hasMatch(t)) return 1;
+    return t.contains(q) ? 2 : 9;
+  }
+
+  final hits = [for (final c in convs) if (rank(c.title) < 9) c]
+    ..sort((a, b) {
+      final r = rank(a.title).compareTo(rank(b.title));
+      return r != 0 ? r : b.updated.compareTo(a.updated);
+    });
+  final name = skillName ?? (T s) => (s as dynamic).name as String;
+  return (hits.take(3).toList(), [for (final s in skills) if (name(s).toLowerCase().contains(q)) s].take(2).toList());
+}
