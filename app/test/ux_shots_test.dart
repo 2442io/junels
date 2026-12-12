@@ -539,6 +539,32 @@ void main() {
       'b12_abend': (const Size(412, 1200), home()),
       'b13_sonne': (const Size(412, 600), home()),
       'b14_mac_morgen': (const Size(1440, 900), home()),
+      // alle Aufmachungen der Figur nebeneinander
+      'b15_figuren': (
+        const Size(900, 300),
+        Scaffold(
+          backgroundColor: const Color(0xFF3F5468),
+          body: Center(
+            child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+              for (final (name, look) in [
+                ('Regen', JunelsLook.of('rain', DateTime(2026, 5, 20))),
+                ('Regen + Wind', JunelsLook.of('rain', DateTime(2026, 5, 20), wind: 45)),
+                ('Wind', JunelsLook.of('cloud', DateTime(2026, 5, 20), wind: 45)),
+                ('Sonne', JunelsLook.of('sun', DateTime(2026, 7, 10))),
+                ('Winter', JunelsLook.of('cloud', DateTime(2027, 1, 15))),
+                ('Wintersonne', JunelsLook.of('sun', DateTime(2027, 1, 15))),
+                ('Ostern', JunelsLook.of('cloud', DateTime(2026, 4, 5))),
+                ('Weihnachten', JunelsLook.of('cloud', DateTime(2026, 12, 24))),
+              ])
+                Column(mainAxisSize: MainAxisSize.min, children: [
+                  JunelsFigure(mood: JunelsMood.idle, size: 92, look: look),
+                  const SizedBox(height: 10),
+                  Text(name, style: const TextStyle(fontSize: 12, color: Colors.white)),
+                ]),
+            ]),
+          ),
+        ),
+      ),
     };
     final today = DateTime.now();
     DateTime at(int h, int m) => DateTime(today.year, today.month, today.day, h, m);
@@ -550,7 +576,7 @@ void main() {
         weather: weatherCardData({
           'name': 'Wien'
         }, {
-          'current': {'temperature_2m': temp, 'weather_code': code},
+          'current': {'temperature_2m': temp, 'weather_code': code, 'wind_speed_10m': code == 61 ? 42 : 8},
           'daily': {
             'time': [for (var i = 0; i < 7; i++) iso(i)],
             'weather_code': [code, 3, 3, 2, 61, 3, 0],

@@ -857,14 +857,33 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
       ];
       expect([for (final c in TodayPanel.doneToday(list, now: now)) c.id], ['heute']);
     });
-    test('Figur trägt, was zum Wetter passt', () {
-      expect(JunelsWear.forWeather('rain'), JunelsWear.umbrella);
-      expect(JunelsWear.forWeather('storm'), JunelsWear.umbrella);
-      expect(JunelsWear.forWeather('snow'), JunelsWear.hat);
-      expect(JunelsWear.forWeather('sun'), JunelsWear.shades);
-      expect(JunelsWear.forWeather('sun', night: true), JunelsWear.none);
-      expect(JunelsWear.forWeather('cloud'), JunelsWear.none);
-      expect(JunelsWear.forWeather(null), JunelsWear.none);
+    test('Figur ist gekleidet nach Wetter, Jahreszeit und Festtag', () {
+      final may = DateTime(2026, 5, 20), jan = DateTime(2027, 1, 15), xmas = DateTime(2026, 12, 12);
+      expect(JunelsLook.of('rain', may).wear, JunelsWear.umbrella);
+      expect(JunelsLook.of('storm', xmas).wear, JunelsWear.umbrella); // Regen geht immer vor
+      expect(JunelsLook.of('snow', may).wear, JunelsWear.hat);
+      expect(JunelsLook.of('cloud', jan).wear, JunelsWear.hat); // Winter
+      expect(JunelsLook.of(null, jan).wear, JunelsWear.hat);
+      expect(JunelsLook.of('cloud', xmas).wear, JunelsWear.santa);
+      expect(JunelsLook.of(null, DateTime(2026, 12, 27)).wear, JunelsWear.hat);
+      final sun = JunelsLook.of('sun', may);
+      expect((sun.wear, sun.shades), (JunelsWear.straw, true));
+      final winterSun = JunelsLook.of('sun', jan);
+      expect((winterSun.wear, winterSun.shades), (JunelsWear.hat, true));
+      expect(JunelsLook.of('sun', may, night: true).shades, isFalse);
+      expect(JunelsLook.of('cloud', may).wear, JunelsWear.none);
+      expect(JunelsLook.of('cloud', may, wind: 45).windy, isTrue);
+      expect(JunelsLook.of('cloud', may, wind: 12).windy, isFalse);
+      expect(JunelsLook.of('cloud', may).windy, isFalse);
+    });
+    test('Ostern: Karfreitag bis Ostermontag Hasenohren', () {
+      expect(JunelsLook.easter(2026), DateTime(2026, 4, 5));
+      expect(JunelsLook.easter(2027), DateTime(2027, 3, 28));
+      expect(JunelsLook.of('cloud', DateTime(2026, 4, 3)).wear, JunelsWear.bunny);
+      expect(JunelsLook.of('sun', DateTime(2026, 4, 6)).wear, JunelsWear.bunny);
+      expect(JunelsLook.of('cloud', DateTime(2026, 4, 2)).wear, JunelsWear.none);
+      expect(JunelsLook.of('cloud', DateTime(2026, 4, 7)).wear, JunelsWear.none);
+      expect(JunelsLook.of('rain', DateTime(2026, 4, 5)).wear, JunelsWear.umbrella);
     });
     test('erste Zeile ohne Formatierung', () {
       expect(TodayPanel.firstLine('\n**Heute** zwei Termine\nund mehr'), 'Heute zwei Termine');

@@ -47,27 +47,65 @@ JunelsMood moodOf(AppController app) => moodFromHints(
       news: app.feedUnread > 0,
     );
 
-/// Was die Figur zum Wetter trägt (nur im Himmel des Startbilds).
-enum JunelsWear {
-  none,
-  umbrella,
-  hat,
-  shades;
+/// Was die Figur auf dem Kopf trägt (nur im Himmel des Startbilds).
+enum JunelsWear { none, umbrella, hat, santa, bunny, straw }
 
-  /// Regen und Gewitter: Schirm · Schnee: Mütze · Sonne am Tag: Sonnenbrille.
-  static JunelsWear forWeather(String? kind, {bool night = false}) => switch (kind) {
-        'rain' || 'storm' => JunelsWear.umbrella,
-        'snow' => JunelsWear.hat,
-        'sun' => night ? JunelsWear.none : JunelsWear.shades,
-        _ => JunelsWear.none,
-      };
+/// Wie die Figur im Himmel aussieht – nach Wetter, Jahreszeit und Festtag.
+class JunelsLook {
+  const JunelsLook({this.wear = JunelsWear.none, this.shades = false, this.windy = false});
+  final JunelsWear wear;
+
+  /// Sonnenbrille (Sonne am Tag).
+  final bool shades;
+
+  /// Der Wind zerrt an ihr.
+  final bool windy;
+
+  /// Ab dieser Windstärke (km/h) wird die Figur verblasen.
+  static const windFrom = 30;
+
+  /// Ostersonntag eines Jahres (gregorianisch).
+  static DateTime easter(int year) {
+    final a = year % 19, b = year ~/ 100, c = year % 100;
+    final d = b ~/ 4, e = b % 4, f = (b + 8) ~/ 25, g = (b - f + 1) ~/ 3;
+    final h = (19 * a + b - d - g + 15) % 30;
+    final i = c ~/ 4, k = c % 4;
+    final l = (32 + 2 * e + 2 * i - h - k) % 7;
+    final m = (a + 11 * h + 22 * l) ~/ 451;
+    final month = (h + l - 7 * m + 114) ~/ 31, day = (h + l - 7 * m + 114) % 31 + 1;
+    return DateTime(year, month, day);
+  }
+
+  /// Regen und Gewitter: Schirm (geht immer vor) · Advent bis Stefanitag: rote Weihnachtsmütze ·
+  /// Karfreitag bis Ostermontag: Hasenohren · Schnee oder Winter (Dez–Feb): Mütze · Sonne am Tag: Strohhut und
+  /// Sonnenbrille (im Winter Mütze und Sonnenbrille) · starker Wind: sie wird verblasen.
+  static JunelsLook of(String? kind, DateTime day, {bool night = false, num? wind}) {
+    final e = easter(day.year);
+    final d = DateTime(day.year, day.month, day.day);
+    final xmas = day.month == 12 && day.day <= 26;
+    final eastertide = !d.isBefore(e.subtract(const Duration(days: 2))) && !d.isAfter(e.add(const Duration(days: 1)));
+    final winter = day.month == 12 || day.month <= 2;
+    final sunny = kind == 'sun' && !night;
+    final wear = kind == 'rain' || kind == 'storm'
+        ? JunelsWear.umbrella
+        : xmas
+            ? JunelsWear.santa
+            : eastertide
+                ? JunelsWear.bunny
+                : kind == 'snow' || winter
+                    ? JunelsWear.hat
+                    : sunny
+                        ? JunelsWear.straw
+                        : JunelsWear.none;
+    return JunelsLook(wear: wear, shades: sunny, windy: (wind ?? 0) >= windFrom);
+  }
 }
 
 class JunelsFigure extends StatefulWidget {
-  const JunelsFigure({super.key, required this.mood, this.size = 44, this.wear = JunelsWear.none});
+  const JunelsFigure({super.key, required this.mood, this.size = 44, this.look = const JunelsLook()});
   final JunelsMood mood;
   final double size;
-  final JunelsWear wear;
+  final JunelsLook look;
 
   /// Farbe zum Zustand.
   static Color colorOf(JunelsMood m, AppColors c) => switch (m) {
@@ -118,7 +156,7 @@ class _JunelsFigureState extends State<JunelsFigure> with SingleTickerProviderSt
         animation: _t,
         builder: (context, _) => CustomPaint(
           size: Size.square(widget.size),
-          painter: _FigurePainter(mood: widget.mood, color: color ?? c.mint, t: _t.value * 12, eye: const Color(0xFF16261F), wear: widget.wear),
+          painter: _FigurePainter(mood: widget.mood, color: color ?? c.mint, t: _t.value * 12, eye: const Color(0xFF16261F), look: widget.look),
         ),
       ),
     );
@@ -126,9 +164,10 @@ class _JunelsFigureState extends State<JunelsFigure> with SingleTickerProviderSt
 }
 
 class _FigurePainter extends CustomPainter {
-  _FigurePainter({required this.mood, required this.color, required this.t, required this.eye, this.wear = JunelsWear.none});
+  _FigurePainter({required this.mood, required this.color, required this.t, required this.eye, this.look = const JunelsLook()});
   final JunelsMood mood;
-  final JunelsWear wear;
+  final JunelsLook look;
+  JunelsWear get wear => look.wear;
   final Color color, eye;
 
   /// Sekunden (läuft 0…12 im Kreis).
@@ -139,7 +178,7 @@ class _FigurePainter extends CustomPainter {
     final s = size.width / 60; // gezeichnet auf 60 × 60
     canvas.scale(s);
     // mit Schirm oder Mütze etwas kleiner, damit alles ins Feld passt (um den Fußpunkt)
-    final k = switch (wear) { JunelsWear.umbrella => 0.8, JunelsWear.hat => 0.9, _ => 1.0 };
+    final k = switch (wear) { JunelsWear.umbrella => 0.8, JunelsWear.bunny => 0.84, JunelsWear.none => 1.0, _ => 0.9 };
     if (k != 1.0) {
       canvas.translate(30, 58);
       canvas.scale(k);
@@ -172,6 +211,19 @@ class _FigurePainter extends CustomPainter {
         dx = 2.2 * wave(0.5);
     }
 
+    if (look.windy) {
+      // Wind von links: sie lehnt sich dagegen und wird ein Stück verblasen, Luftstriche ziehen vorbei
+      rot += 0.15 + 0.05 * wave(0.7);
+      dx += 1.5 + 1.2 * wave(1.1);
+      final air = Paint()
+        ..color = Colors.white.withValues(alpha: 0.55)
+        ..strokeWidth = 1.6
+        ..strokeCap = StrokeCap.round;
+      for (final (i, y) in [24.0, 35.0, 46.0].indexed) {
+        final x = ((t * 26 + i * 9) % 22) - 8;
+        canvas.drawLine(Offset(x, y), Offset(x + 7 + i * 2, y), air);
+      }
+    }
     canvas.save();
     canvas.translate(30 + dx, 55 + dy);
     canvas.rotate(rot);
@@ -219,34 +271,63 @@ class _FigurePainter extends CustomPainter {
         canvas.drawOval(Rect.fromCenter(center: Offset(x + ex, 36 + ey), width: 6.4, height: ry * 2), e);
       }
     }
-    // Was sie zum Wetter trägt – bewegt sich mit dem Körper; der Punkt wird zum Knauf bzw. zur Bommel
+    // Was sie trägt – bewegt sich mit dem Körper; der Punkt wird zum Knauf bzw. zur Bommel
+    if (look.shades) {
+      for (final x in [15.5, 31.5]) {
+        canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x, 31, 13, 9.5), const Radius.circular(4)), e);
+        canvas.drawLine(Offset(x + 3, 33.5), Offset(x + 6, 33.5), Paint()
+          ..color = Colors.white.withValues(alpha: 0.7)
+          ..strokeWidth = 1.2
+          ..strokeCap = StrokeCap.round);
+      }
+      canvas.drawLine(const Offset(28, 34.5), const Offset(32, 34.5), Paint()
+        ..color = eye
+        ..strokeWidth = 2);
+    }
+    const cream = Color(0xFFF5F6F8), straw = Color(0xFFF2D595);
     switch (wear) {
       case JunelsWear.none:
         break;
-      case JunelsWear.shades:
-        for (final x in [15.5, 31.5]) {
-          canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x, 31, 13, 9.5), const Radius.circular(4)), e);
-          canvas.drawLine(Offset(x + 3, 33.5), Offset(x + 6, 33.5), Paint()
-            ..color = Colors.white.withValues(alpha: 0.7)
-            ..strokeWidth = 1.2
-            ..strokeCap = StrokeCap.round);
-        }
-        canvas.drawLine(const Offset(28, 34.5), const Offset(32, 34.5), Paint()
-          ..color = eye
-          ..strokeWidth = 2);
       case JunelsWear.hat:
         canvas.drawPath(
           Path()
             ..moveTo(11, 25)
             ..cubicTo(11, 5, 49, 5, 49, 25)
             ..close(),
-          Paint()..color = const Color(0xFFF5F6F8),
+          Paint()..color = cream,
         );
-        canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(8.5, 20, 43, 8), const Radius.circular(4)), Paint()..color = const Color(0xFFF2D595));
+        canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(8.5, 20, 43, 8), const Radius.circular(4)), Paint()..color = straw);
         canvas.drawCircle(const Offset(30, 8), 5, fill);
+      case JunelsWear.santa:
+        // rote Zipfelmütze, der Zipfel fällt nach rechts; weißer Rand und weiße Bommel
+        canvas.drawPath(
+          Path()
+            ..moveTo(11, 23)
+            ..cubicTo(12, 3, 34, -3, 44, 7)
+            ..quadraticBezierTo(52, 13, 52, 21)
+            ..quadraticBezierTo(48, 14, 45, 15)
+            ..lineTo(48, 23)
+            ..close(),
+          Paint()..color = const Color(0xFFD9423B),
+        );
+        canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(8, 19.5, 44, 8.5), const Radius.circular(4.2)), Paint()..color = cream);
+        canvas.drawCircle(const Offset(52.5, 22.5), 4.4, Paint()..color = cream);
+      case JunelsWear.bunny:
+        for (final (x, a) in [(20.0, -0.16), (40.0, 0.16)]) {
+          canvas.save();
+          canvas.translate(x, 21);
+          canvas.rotate(a);
+          canvas.drawOval(const Rect.fromLTWH(-5, -24, 10, 27), fill);
+          canvas.drawOval(const Rect.fromLTWH(-2.3, -20, 4.6, 16), Paint()..color = const Color(0xFFFFB4B4));
+          canvas.restore();
+        }
+      case JunelsWear.straw:
+        canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(17, 8, 26, 14), const Radius.circular(7)), Paint()..color = straw);
+        canvas.drawRect(const Rect.fromLTWH(17, 15.5, 26, 3.4), Paint()..color = const Color(0xFFE07A5F));
+        canvas.drawOval(const Rect.fromLTWH(4, 16.5, 52, 9), Paint()..color = straw);
       case JunelsWear.umbrella:
         canvas.drawLine(const Offset(30, 19), const Offset(30, 4), Paint()
-          ..color = const Color(0xFFF5F6F8)
+          ..color = cream
           ..strokeWidth = 2.4
           ..strokeCap = StrokeCap.round);
         canvas.drawPath(
@@ -257,15 +338,17 @@ class _FigurePainter extends CustomPainter {
             ..quadraticBezierTo(30, 2, 20.7, 8)
             ..quadraticBezierTo(11.3, 2, 2, 8)
             ..close(),
-          Paint()..color = const Color(0xFFF2D595),
+          Paint()..color = straw,
         );
         canvas.drawCircle(const Offset(30, -10), 3.2, fill);
     }
     canvas.restore();
-    if (wear == JunelsWear.hat || wear == JunelsWear.umbrella) return;
+    // mit Kopfbedeckung gibt es keinen frei schwebenden Punkt
+    if (wear != JunelsWear.none) return;
 
     // Der schwebende Punkt spielt mit
     var px = 42.0, py = 8.0, pr = 4.5;
+    if (look.windy) px += 5 + 2 * wave(0.7);
     switch (mood) {
       case JunelsMood.idle || JunelsMood.done:
         py -= 1.5 * (1 + wave(3.4));
@@ -294,7 +377,7 @@ class _FigurePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_FigurePainter old) => old.t != t || old.mood != mood || old.color != color || old.wear != wear;
+  bool shouldRepaint(_FigurePainter old) => old.t != t || old.mood != mood || old.color != color || old.look.wear != look.wear || old.look.shades != look.shades || old.look.windy != look.windy;
 }
 
 /// Die Plätze der Figur: ihr Sitz in der Eingabe und – solange sie arbeitet – der aktuelle Schritt auf der Karte.

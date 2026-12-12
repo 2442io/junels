@@ -1991,7 +1991,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       final w = jsonDecode(await httpGetText(Uri.https('api.open-meteo.com', '/v1/forecast', {
         'latitude': '${place['latitude']}',
         'longitude': '${place['longitude']}',
-        'current': 'temperature_2m,weather_code',
+        'current': 'temperature_2m,weather_code,wind_speed_10m',
         'daily': 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max',
         'timezone': 'auto',
         'forecast_days': '7',

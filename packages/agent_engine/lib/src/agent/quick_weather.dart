@@ -281,6 +281,7 @@ Map<String, Object?> weatherCardData(Map<String, dynamic> place, Map<String, dyn
     'day': (day ?? 0).clamp(0, days.isEmpty ? 0 : days.length - 1),
     if (c != null && c['temperature_2m'] != null) 'now': (c['temperature_2m'] as num).round(),
     if (nowCode != null) 'nowKind': weatherKind(nowCode),
+    if (c != null && c['wind_speed_10m'] != null) 'wind': (c['wind_speed_10m'] as num).round(),
     'days': days,
   };
 }

@@ -14,6 +14,11 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.138.0', [
+    'Die Figur im Himmel des Startbilds ist jetzt nach Wetter, Jahreszeit und Festtag gekleidet: bei Regen und Gewitter immer mit Regenschirm; bei Sonne am Tag im Sommer-Outfit mit Strohhut und Sonnenbrille; im Winter (Dezember bis Februar) und bei Schnee mit Mütze; im Advent bis zum Stefanitag mit roter Weihnachtsmütze; von Karfreitag bis Ostermontag mit Hasenohren',
+    'Bei starkem Wind (ab 30 km/h) wird die Figur verblasen: Sie lehnt sich gegen den Wind, Luftstriche ziehen vorbei. Dafür holt die Wetterabfrage jetzt auch die Windstärke mit',
+    'Jahreszeit und Festtag gelten auch ohne Wetter – die Mütze sitzt also schon, bevor du nach dem Wetter gefragt hast',
+  ]),
   ('1.137.0', [
     'Startbild: Junels steht selbst im Himmel – bei Regen und Gewitter mit Schirm, bei Schnee mit Mütze, bei Sonne mit Sonnenbrille',
     'Startbild: Der nächste Termin von heute steht im Himmel (Uhrzeit und Titel). Er kommt nur aus dem Kalender am Gerät und erst, nachdem Junels den Kalender schon einmal für dich gelesen hat – das Startbild fragt nie selbst nach einer Berechtigung und ruft dafür nichts aus dem Netz ab',
