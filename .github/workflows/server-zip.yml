@@ -1,0 +1,35 @@
+# Packt die neueste Server-Version (server/agent-api/vN – Webseite und API) als Zip und legt sie ins Release "aktuell":
+#   https://github.com/2442io/junels/releases/download/aktuell/junels-api.zip   (immer die neueste)
+#   …/junels-api_vN.zip                                                          (mit Versionsnummer)
+# Das Zip wird über /control hochgeladen und zugewiesen.
+name: Server-Zip
+
+on:
+  push:
+    branches: [main]
+    paths: ['server/agent-api/v*/**', '.github/workflows/server-zip.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  zip:
+    name: Server-Zip
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Neueste Version packen
+        run: |
+          N=$(ls -d server/agent-api/v[0-9]* | sed 's#.*/v##' | sort -n | tail -1)
+          echo "Version v$N"
+          mkdir -p dist
+          (cd "server/agent-api/v$N" && zip -qr "$GITHUB_WORKSPACE/dist/junels-api_v$N.zip" . -x '.*')
+          cp "dist/junels-api_v$N.zip" dist/junels-api.zip
+          unzip -l "dist/junels-api_v$N.zip" | tail -1
+      - name: Ins Release "aktuell" legen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view aktuell >/dev/null 2>&1 || gh release create aktuell --title "Aktuelle Version" --notes "Immer die neueste Version." --target main
+          gh release upload aktuell dist/*.zip --clobber
