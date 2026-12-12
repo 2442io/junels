@@ -1433,4 +1433,6 @@ const enStrings = <String, String>{
   'Lade zuerst ein Modell – danach kann es losgehen.': 'Load a model first – then we can start.',
   'Schreib unten los oder wähl links eine Sache, an der wir weitermachen.': 'Start typing below or pick a thing on the left to continue.',
   'Alle zeigen': 'Show all',
+  'Weiter in': 'Continue in',
+  'Es läuft ein Band – Junels antwortet, sobald es eine Pause macht.': 'A recording is playing – Junels answers as soon as it pauses.',
 };

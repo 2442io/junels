@@ -1139,3 +1139,11 @@ String formatDuration(int ms) {
   if (s < 3600) return '${s ~/ 60} min ${s % 60} s';
   return '${s ~/ 3600} h ${(s % 3600) ~/ 60} min';
 }
+
+/// Tippen auf dem Startbild: neue Sache oder an der letzten weitermachen?
+/// Vorschlag „weiter“, wenn die letzte Sache erst vor Kurzem bewegt wurde oder noch läuft bzw. auf eine Antwort wartet.
+bool suggestContinue(Conversation last, ChatHint hint, {DateTime? now, Duration fresh = const Duration(minutes: 10)}) {
+  if (last.private || last.entries.isEmpty) return false;
+  if (hint == ChatHint.question || hint == ChatHint.running || hint == ChatHint.queued) return true;
+  return (now ?? DateTime.now()).difference(last.updated) <= fresh;
+}

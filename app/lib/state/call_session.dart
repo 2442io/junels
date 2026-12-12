@@ -112,7 +112,10 @@ class CallSession {
 
   ValueNotifier<double> get level => app.voice.mic.level;
 
-  final _vad = VoiceActivityDetector(endSilenceMs: 1100, maxUtteranceMs: 25000, preRollMs: 500, marginDb: 10);
+  // Redet das Gegenüber länger als 12 Sekunden am Stück (Ansage, Band), wird das Stück schon mitgeschrieben –
+  // geantwortet wird trotzdem erst in der Pause. Sonst stünde bis zu 25 Sekunden lang nichts am Bildschirm.
+  static const _partMs = 12000;
+  final _vad = VoiceActivityDetector(endSilenceMs: 1100, maxUtteranceMs: _partMs, preRollMs: 500, marginDb: 10);
 
   // Beim Warten aufs Abheben in kurzen Stücken hören: Ein Band redet ohne Pause – sonst käme 25 Sekunden lang keine Reaktion.
   final _waitVad = VoiceActivityDetector(endSilenceMs: 700, maxUtteranceMs: 6000, preRollMs: 300, marginDb: 10);
@@ -278,6 +281,8 @@ class CallSession {
     await _prepare();
     if (!live) return;
     _vad.reset();
+    tape.value = false;
+    _parts = 0;
     final out = app.voice.output;
     if (heard != null) _addLine(false, heard);
     // Begrüßung sofort (fester Satz), parallel denkt das Modell schon über das Anliegen nach
@@ -324,8 +329,51 @@ class CallSession {
         if (turn.value == CallTurn.hearing) turn.value = CallTurn.listening;
         return;
       }
+      // am Stück abgeschnitten (kein Sprechende): mitschreiben, weiter zuhören
+      if (pcm.length >= 16000 * (_partMs / 1000 - 0.4)) {
+        turn.value = CallTurn.listening; // redet es weiter, meldet die Erkennung gleich wieder „spricht“
+        unawaited(_heardPart(pcm));
+        return;
+      }
       unawaited(_heard(pcm));
     }
+  }
+
+  int _parts = 0;
+
+  /// Das Gegenüber redet ohne Pause: Stück mitschreiben und anzeigen, aber nicht dazwischenreden.
+  Future<void> _heardPart(Float32List pcm) async {
+    final at = DateTime.now();
+    String text;
+    try {
+      text = await _transcribe(pcm);
+    } catch (e) {
+      error.value = '${tr('Spracherkennung')}: $e';
+      return;
+    }
+    if (!live) return;
+    final junk = text.replaceAll(RegExp(r'[^\p{L}\p{N}]', unicode: true), '').length < 2 || RegExp(r'^\[.*\]$|^\(.*\)$').hasMatch(text.trim());
+    _parts++;
+    if (junk) {
+      tape.value = true;
+      waitNote.value = tr('Musik oder Geräusche ohne Worte – Junels wartet auf einen Menschen.');
+      return;
+    }
+    _addLine(false, text);
+    voiceLog('Anruf – Gegenüber (ohne Pause): $text');
+    _heardCount++;
+    _carry = _carry.isEmpty ? text : '$_carry $text';
+    if (isAnnouncement(text) || _parts >= 2) {
+      tape.value = true;
+      waitNote.value = tr('Es läuft ein Band – Junels antwortet, sobald es eine Pause macht.');
+    }
+    // Hört das Reden genau am Schnitt auf, käme kein weiteres Stück: dann jetzt antworten
+    final full = _carry;
+    await Future<void>.delayed(const Duration(milliseconds: 2600));
+    if (!live || _carry != full || _speechAt.isAfter(at) || turn.value == CallTurn.hearing || turn.value == CallTurn.speaking) return;
+    _carry = '';
+    _lastHeard = full;
+    await _reply(full);
   }
 
   DateTime _speechAt = DateTime.fromMillisecondsSinceEpoch(0);
@@ -361,6 +409,8 @@ class CallSession {
       return;
     }
     _addLine(false, text);
+    _parts = 0;
+    tape.value = false;
     voiceLog('Anruf – Gegenüber: $text');
     _heardCount++;
     final full = _carry.isEmpty ? text : '$_carry $text';

@@ -14,6 +14,11 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.127.0', [
+    'Startbild: Beim Tippen steht über dem Eingabefeld „Neue Sache“ oder „Weiter in: …“. Junels schlägt „weiter“ vor, wenn die letzte Sache in den letzten zehn Minuten bewegt wurde, noch läuft oder eine Rückfrage offen ist – sonst „Neue Sache“. Ein Tipp wechselt',
+    'Anruf-Assistent („Junels spricht“): Redet das Gegenüber ohne Pause – Ansage, Band, Warteschleife –, schreibt Junels jetzt alle 12 Sekunden mit und zeigt es an. Bisher stand bis zu 25 Sekunden lang nichts am Bildschirm. Geantwortet wird weiterhin erst in der Pause',
+    'Anruf-Assistent: Hinweis im Gespräch, wenn ein Band läuft („Junels antwortet, sobald es eine Pause macht“)',
+  ]),
   ('1.126.0', [
     'Neuer Aufbau im Design „Begleiter“ – Sachen statt Chats: Statt der drei Reiter Heute / Verlauf / Werkzeuge gibt es ein Startbild. Oben ein Satz zum Stand, darunter „Wartet auf dich“ (Freigaben, Rückfragen, Fehler, Mitteilungen) und „Zuletzt“ mit Stand je Sache (läuft, neue Antwort, Uhrzeit). Die Lupe öffnet alle Sachen mit Suche und Ordnern',
     'Der grüne Kreis ist weg – oben und in der Eingabe. In der Eingabeleiste sitzt links das Schnellmenü, in der Mitte tippst du, rechts startest du das Gespräch',

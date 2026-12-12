@@ -464,6 +464,28 @@ class _CallPageState extends State<CallPage> {
             ? const SizedBox.shrink()
             : Padding(padding: const EdgeInsets.all(8), child: Text(e, style: t.bodySmall?.copyWith(color: scheme.error))),
       ),
+      // Band oder Ansage ohne Pause: sagen, warum Junels gerade nicht antwortet
+      ValueListenableBuilder<bool>(
+        valueListenable: call.tape,
+        builder: (_, on, __) => !on
+            ? const SizedBox.shrink()
+            : Container(
+                width: double.infinity,
+                margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(color: scheme.tertiaryContainer, borderRadius: BorderRadius.circular(12)),
+                child: Row(children: [
+                  Icon(Icons.voicemail, color: scheme.onTertiaryContainer),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: ValueListenableBuilder<String>(
+                      valueListenable: call.waitNote,
+                      builder: (_, n, __) => Text(n, style: t.bodyMedium?.copyWith(color: scheme.onTertiaryContainer)),
+                    ),
+                  ),
+                ]),
+              ),
+      ),
       Expanded(
         child: ValueListenableBuilder<List<CallLine>>(
           valueListenable: call.lines,

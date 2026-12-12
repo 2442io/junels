@@ -312,6 +312,18 @@ void main() {
       expect(TodayPanel.when(DateTime(2026, 12, 10, 23, 50), now: now), 'gestern');
       expect(TodayPanel.when(DateTime(2026, 12, 3, 8, 0), now: now), '03.12.');
     });
+    test('Tippen auf dem Startbild: weiter in der letzten Sache nur, wenn sie frisch ist oder auf etwas wartet', () {
+      final now = DateTime(2026, 12, 12, 10, 0);
+      Conversation conv(Duration ago, {bool private = false}) => Conversation(id: 'x', title: 'E-Bikes', private: private)
+        ..entries.add(ChatEntry(role: 'assistant', text: 'b'))
+        ..updated = now.subtract(ago);
+      expect(suggestContinue(conv(const Duration(minutes: 3)), ChatHint.none, now: now), isTrue);
+      expect(suggestContinue(conv(const Duration(hours: 2)), ChatHint.none, now: now), isFalse);
+      expect(suggestContinue(conv(const Duration(hours: 2)), ChatHint.question, now: now), isTrue);
+      expect(suggestContinue(conv(const Duration(hours: 2)), ChatHint.running, now: now), isTrue);
+      expect(suggestContinue(conv(const Duration(minutes: 1), private: true), ChatHint.none, now: now), isFalse);
+      expect(suggestContinue(Conversation(id: 'y', title: 'leer')..updated = now, ChatHint.none, now: now), isFalse);
+    });
     test('Auszug der letzten Antwort: eine Zeile, ohne Formatierung, gekürzt', () {
       final c = Conversation(id: 't', entries: [ChatEntry(role: 'assistant', text: '**Fertig.**\n\n- Punkt eins\n- Punkt zwei ${'x' * 200}')]);
       final sn = TodayPanel.snippet(c, max: 40);

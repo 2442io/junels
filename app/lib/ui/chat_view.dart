@@ -1616,7 +1616,58 @@ class _InputBarState extends State<_InputBar> {
 
   void _afterSend() {
     _open = false;
+    _into = null;
     widget.onSent();
+  }
+
+  // Startbild: null = der Vorschlag gilt, true = an der letzten Sache weitermachen, false = neue Sache
+  bool? _into;
+
+  /// Die Sache, an der man vom Startbild aus weitermachen könnte (die zuletzt bewegte, nicht privat).
+  Conversation? _lastSache(AppController app) {
+    if (app.settings.uiStyle != 'begleiter') return null;
+    final cur = app.current;
+    if (cur != null && (cur.entries.isNotEmpty || cur.private || cur.id == AppController.feedId)) return null; // man ist schon in einer Sache
+    Conversation? best;
+    for (final c in app.conversations) {
+      if (c.private || c.entries.isEmpty || c.id == AppController.feedId || AppController.isRoutineChat(c)) continue;
+      if (best == null || c.updated.isAfter(best.updated)) best = c;
+    }
+    return best;
+  }
+
+  /// Zeile über dem Eingabefeld auf dem Startbild: „Neue Sache“ oder „Weiter in …“.
+  Widget _target(BuildContext context, AppController app, Conversation last) {
+    final c = AppColors.of(context);
+    final into = _into ?? suggestContinue(last, app.hintFor(last));
+    Widget chip(String label, bool on, bool value, IconData icon) => Flexible(
+          child: InkWell(
+            borderRadius: BorderRadius.circular(18),
+            onTap: () => setState(() => _into = value),
+            child: Container(
+              height: 36,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(
+                color: on ? c.mint.withValues(alpha: 0.18) : Colors.transparent,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: on ? c.mint : c.border),
+              ),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(icon, size: 15, color: on ? c.mint : c.muted),
+                const SizedBox(width: 6),
+                Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, fontWeight: on ? FontWeight.w600 : FontWeight.w400, color: on ? Theme.of(context).colorScheme.onSurface : c.muted))),
+              ]),
+            ),
+          ),
+        );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+      child: Row(children: [
+        chip(tr('Neue Sache'), !into, false, Icons.add),
+        const SizedBox(width: 8),
+        chip('${tr('Weiter in')}: ${tr(last.title)}', into, true, Icons.subdirectory_arrow_right),
+      ]),
+    );
   }
 
   void _expand() {
@@ -1773,6 +1824,9 @@ class _InputBarState extends State<_InputBar> {
     // Läuft gerade eine Antwort hier, geht der Text als Kommentar an den Agenten
     if (app.runningHere && app.attachments.isNotEmpty) return;
     _ctrl.clear();
+    // Startbild: je nach Wahl an der letzten Sache weitermachen statt eine neue zu beginnen
+    final last = _lastSache(app);
+    if (last != null && (_into ?? suggestContinue(last, app.hintFor(last)))) app.selectConversation(last);
     app.send(text);
     _afterSend();
   }
@@ -1882,6 +1936,8 @@ class _InputBarState extends State<_InputBar> {
                         ]),
                       ),
                     ),
+                  // Startbild: neue Sache oder an der letzten weitermachen
+                  if (_lastSache(app) case final last?) _target(context, app, last),
                   // Skills: „/“ tippen zeigt passende Skills
                   ValueListenableBuilder<TextEditingValue>(
                     valueListenable: _ctrl,
