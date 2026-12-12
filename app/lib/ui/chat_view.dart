@@ -947,7 +947,13 @@ class _LiveStatusState extends State<_LiveStatus> {
                         ? tr('Rechnet')
                         : t.contains('weather')
                             ? tr('Holt das Wetter')
-                            : '${tr('Nutzt')} $tool';
+                            : t.contains('calendar') || t.contains('kalender')
+                                ? tr('Schaut in den Kalender')
+                                : t.contains('mail')
+                                    ? tr('Liest deine Mails')
+                                    : t.contains('file') || t.contains('datei') || t.contains('doc')
+                                        ? tr('Arbeitet mit Dateien')
+                                        : '${tr('Nutzt')} ${tool.replaceAll('_', ' ')}';
     return done ? tr('Wertet aus') : what;
   }
 

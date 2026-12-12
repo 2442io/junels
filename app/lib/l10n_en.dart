@@ -1520,4 +1520,7 @@ const enStrings = <String, String>{
   'Heute habe ich': 'Today I finished',
   'Sachen für dich erledigt': 'things for you',
   'Als Nächstes von selbst': 'Next on its own',
+  'Schaut in den Kalender': 'Checking the calendar',
+  'Liest deine Mails': 'Reading your mail',
+  'Arbeitet mit Dateien': 'Working with files',
 };

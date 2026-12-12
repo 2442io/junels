@@ -14,6 +14,13 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.141.0', [
+    'Begleiten: Junels tippt nie mehr erfundene Angaben in ein Formular (kein „Max Mustermann“, keine Beispiel-Adresse). Bei Name, E-Mail, Telefon oder Adresse trägt er zuerst deine hinterlegten Daten ein; fehlt dort etwas, fragt er dich. Diese Sperre sitzt im Programm, nicht im Ermessen des Modells',
+    'Begleiten: Bei Cookie-Hinweisen klickt Junels „nur notwendige“ bzw. „ablehnen“ – auch wenn das Modell „alle akzeptieren“ wählen wollte',
+    'Begleiten: Die Anrede (Frau / Herr / …) wird erfragt statt geraten und richtig angeklickt; bisher scheiterte das mit „Option nicht gefunden“',
+    'Begleiten: Freiwillige Werbe-Kästchen (Newsletter) bleiben leer, außer du willst sie. „Teilnehmen“, „Mitmachen“, „Abonnieren“ gelten jetzt als verbindlich: Junels fragt dich davor und zeigt, welchen Bedingungen du mit dem Klick zustimmst',
+    'Laufende Sache: Statt „Nutzt calen…“ steht jetzt „Schaut in den Kalender“',
+  ]),
   ('1.140.0', [
     'Die Figur hat jetzt Gesten: Sie winkt, lässt ihren Ball blinken oder einmal um sich kreisen, hüpft, sieht sich um, dreht sich und nickt',
     'Gesten kündigen an, was los ist: Winken bei einer Rückfrage, blinkender Ball bei etwas Neuem, ein Hüpfer, wenn sie fertig ist, Nicken, wenn sie dich gehört hat. Solange sie arbeitet, kreist der Ball um sie',

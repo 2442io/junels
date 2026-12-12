@@ -2186,6 +2186,73 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
         handOver: (m) async => true,
       ).run(goal: 'x', history: [], ctx: ToolContext());
       check(out2.kind == 'frage' && out2.steps <= 4, 'Pilot: bricht Leerlauf ab und fragt (${out2.kind}, ${out2.steps})');
+      // Gewinnspiel-Formular (wie SPAR): Cookies, Anrede, Name, E-Mail, Pflicht- und Werbe-Kästchen, „Jetzt teilnehmen“
+      {
+        List<Map<String, dynamic>> form() => [
+              {'id': 1, 'kind': 'button', 'label': 'ALLES ABLEHNEN'},
+              {'id': 2, 'kind': 'button', 'label': 'OPTIONEN'},
+              {'id': 3, 'kind': 'button', 'label': 'ALLE AKZEPTIEREN'},
+              {'id': 4, 'kind': 'radio', 'label': 'Frau', 'checked': false},
+              {'id': 5, 'kind': 'radio', 'label': 'Herr', 'checked': false},
+              {'id': 6, 'kind': 'input', 'label': 'Name', 'name': 'name', 'type': 'text', 'filled': 0},
+              {'id': 7, 'kind': 'input', 'label': 'E-mail', 'name': 'email', 'type': 'email', 'filled': 0},
+              {'id': 8, 'kind': 'checkbox', 'label': '*Ja, ich akzeptiere die Teilnahmebedingungen.', 'checked': true},
+              {'id': 9, 'kind': 'checkbox', 'label': 'Ja, ich möchte den Newsletter abonnieren und stimme daher zu', 'checked': false},
+              {'id': 10, 'kind': 'button', 'label': 'Jetzt teilnehmen'},
+            ];
+        check(WebPilot.privacyChoice('ALLE AKZEPTIEREN', form()) == '1', 'Pilot: „alle akzeptieren“ wird zu „alles ablehnen“');
+        check(WebPilot.privacyChoice('Alle akzeptieren', [{'id': 1, 'kind': 'button', 'label': 'Ablehnen'}, {'id': 2, 'kind': 'button', 'label': 'Nur notwendige Cookies'}]) == '2',
+            'Pilot: „nur notwendige“ geht vor „ablehnen“');
+        check(WebPilot.privacyChoice('Jetzt teilnehmen', form()) == null && WebPilot.privacyChoice('ALLE AKZEPTIEREN', [{'id': 3, 'kind': 'button', 'label': 'ALLE AKZEPTIEREN'}]) == null,
+            'Pilot: andere Knöpfe und Seiten ohne Ablehnen bleiben unberührt');
+        check(WebPilot.inventedValue({'label': 'Name', 'type': 'text'}, 'Max Mustermann', 'fülle das aus'), 'Pilot: „Max Mustermann“ ist erfunden');
+        check(WebPilot.inventedValue({'label': 'Dein Text', 'type': 'text'}, 'max@example.com', 'x'), 'Pilot: Beispiel-Adresse ist immer erfunden');
+        check(WebPilot.inventedValue({'label': 'E-mail', 'type': 'email'}, 'c@firma.at', 'fülle das aus'), 'Pilot: E-Mail, die der Nutzer nicht genannt hat');
+        check(!WebPilot.inventedValue({'label': 'E-mail', 'type': 'email'}, 'c@firma.at', 'Nutzer: meine Mail ist C@Firma.at'), 'Pilot: genannte E-Mail ist erlaubt');
+        check(!WebPilot.inventedValue({'label': 'Suche', 'type': 'search', 'search': 1}, 'Brotkasten', 'x') && !WebPilot.inventedValue({'label': 'Produktname', 'type': 'text'}, 'Brotkasten', 'x'),
+            'Pilot: Suchfelder und Sachfelder bleiben frei');
+        check(WebPilot.binding.hasMatch('Jetzt teilnehmen') && WebPilot.binding.hasMatch('Newsletter abonnieren'), 'Pilot: „teilnehmen“ ist verbindlich');
+        check(WebPilot.consents(form()).length == 1 && WebPilot.consents(form()).first.contains('Teilnahmebedingungen'), 'Pilot: angekreuzte Einwilligungen werden genannt');
+        // Lauf 1: Cookies, erfundener Name, erfundene E-Mail → Frage statt Tippen
+        final b = _FakeBrowser()..els = form();
+        final h = <String>[];
+        var k = 0;
+        final a1 = ['{"aktion":"klick","ziel":"3"}', '{"aktion":"tippen","ziel":"6","text":"Max Mustermann"}', '{"aktion":"tippen","ziel":"7","text":"max.mustermann@example.com"}'];
+        final o1 = await WebPilot(browser: BrowserTool(() => b), ask: (sys, user) async => a1[k++], handOver: (m) async => true)
+            .run(goal: 'fülle für mich https://gewinn.example/ aus', history: h, startUrl: 'https://gewinn.example/', ctx: ToolContext(requestNetwork: (_) async => true));
+        check(o1.kind == 'frage' && o1.text.contains('E-mail'), 'Pilot: fragt nach der E-Mail statt eine zu erfinden (${o1.kind}: ${o1.text})');
+        check(b.scripts.any((x) => x.contains('[data-jid="1"]')) && !b.scripts.any((x) => x.contains('[data-jid="3"]')), 'Pilot: klickt „alles ablehnen“, nie „alle akzeptieren“');
+        check(!b.scripts.any((x) => x.contains('Mustermann') || x.contains('example.com')), 'Pilot: erfundene Werte erreichen die Seite nie');
+        check(h.any((x) => x.contains('hinterlegten Daten')), 'Pilot: versucht zuerst die hinterlegten Daten (${h.join(' / ')})');
+        // Lauf 2: Anrede über „wählen“, Werbe-Kästchen, Absenden nur mit Bestätigung
+        final b2 = _FakeBrowser()..els = form();
+        final h2 = <String>[];
+        var k2 = 0;
+        String? asked;
+        final a2 = ['{"aktion":"haken","ziel":"9"}', '{"aktion":"klick","ziel":"10"}'];
+        final o2 = await WebPilot(
+          browser: BrowserTool(() => b2),
+          ask: (sys, user) async => a2[k2 < a2.length ? k2++ : a2.length - 1],
+          handOver: (m) async => true,
+          confirmSubmit: (button, summary) async {
+            asked = '$button | $summary';
+            return false;
+          },
+        ).run(goal: 'mach beim Gewinnspiel mit', history: h2, ctx: ToolContext(requestNetwork: (_) async => true));
+        check(h2.any((x) => x.contains('freiwillige Werbe-Einwilligung')) && !b2.scripts.any((x) => x.contains('[data-jid="9"]')), 'Pilot: Newsletter-Kästchen bleibt leer');
+        check(asked != null && asked!.startsWith('Jetzt teilnehmen') && asked!.contains('Teilnahmebedingungen') && o2.kind == 'frage' && !b2.scripts.any((x) => x.contains('[data-jid="10"]')),
+            'Pilot: „Jetzt teilnehmen“ nur mit Bestätigung, Einwilligungen stehen dabei ($asked)');
+        final b3 = _FakeBrowser()..els = form();
+        var k3 = 0;
+        final a3 = ['{"aktion":"waehlen","ziel":"4","text":"Frau"}', '{"aktion":"klick","ziel":"4"}'];
+        final o3 = await WebPilot(browser: BrowserTool(() => b3), ask: (sys, user) async => a3[k3++], handOver: (m) async => true).run(goal: 'mach mit', history: [], ctx: ToolContext(requestNetwork: (_) async => true));
+        check(o3.kind == 'frage' && o3.text.contains('Anrede') && o3.text.contains('Frau, Herr') && !b3.scripts.any((x) => x.contains('[data-jid="4"]')),
+            'Pilot: Anrede wird erfragt, nicht geraten (${o3.text})');
+        final b4 = _FakeBrowser()..els = form();
+        final o4 = await WebPilot(browser: BrowserTool(() => b4), ask: (sys, user) async => b4.scripts.any((x) => x.contains('[data-jid="5"]')) ? '{"aktion":"frage","text":"weiter?"}' : '{"aktion":"waehlen","ziel":"5","text":"Herr"}', handOver: (m) async => true)
+            .run(goal: 'mach mit', history: ['Nutzer: Anrede Herr'], ctx: ToolContext(requestNetwork: (_) async => true));
+        check(o4.text == 'weiter?' && b4.scripts.any((x) => x.contains('[data-jid="5"]')), 'Pilot: genannte Anrede wird angeklickt (auch über „wählen“)');
+      }
     }
     check(cleanModelText('<think>hmm</think>\nAntwort') == 'Antwort', 'Qwen <think>');
     check(cleanModelText('Antwort<end_of_turn>') == 'Antwort', 'Endmarker');
@@ -2830,6 +2897,9 @@ class _FakeBrowser implements BrowserDriver {
   final opened = <String>[];
   final scripts = <String>[];
   bool shown = false, allow = true, captcha = false;
+
+  /// Eigene Elemente der Seite (sonst der kleine Test-Shop)
+  List<Map<String, dynamic>>? els;
   int settled = 0, confirms = 0, handOvers = 0;
   @override
   Future<void> show() async => shown = true;
@@ -2858,7 +2928,7 @@ class _FakeBrowser implements BrowserDriver {
     if (!js.contains('data-jid]')) return jsonEncode('{"ok":true}'); // Android: doppelt kodiert
     return jsonEncode({
       'url': 'https://shop.example/', 'title': 'Shop', 'captcha': captcha, 'more': true, 'text': 'Willkommen',
-      'els': [
+      'els': els ?? [
         {'id': 1, 'kind': 'input', 'label': 'Suche', 'type': 'search', 'search': 1},
         {'id': 2, 'kind': 'input', 'label': 'Passwort', 'type': 'password', 'secret': 1},
         {'id': 3, 'kind': 'button', 'label': 'Jetzt kaufen'},

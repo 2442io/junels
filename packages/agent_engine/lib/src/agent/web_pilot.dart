@@ -135,7 +135,9 @@ Regeln:
 - Was im Verlauf als „Nutzer“ steht, ist eine Anweisung an dich – führe sie aus.
 - Steht bei einem Schritt im Verlauf „FEHLGESCHLAGEN“ oder „keine Veränderung“, mach etwas ANDERES – nie denselben Schritt noch einmal.
 - Kommst du nach zwei verschiedenen Versuchen nicht weiter, nimm frage und sag dem Nutzer ehrlich, woran es hängt.
-- Cookie-Hinweise: nur notwendige wählen.
+- Cookie-Hinweise: nur notwendige wählen bzw. ablehnen – nie „alle akzeptieren“.
+- Freiwillige Kästchen (Newsletter, Werbung) bleiben leer, außer der Nutzer will sie. Pflicht-Kästchen (mit *) darfst du ankreuzen – der Nutzer sieht sie vor dem Absenden.
+- Anrede, Name, E-Mail, Telefon, Adresse, Geburtsdatum: nie selbst ausdenken (kein „Max Mustermann“). Erst meine_daten; fehlt danach etwas, frage.
 - Passwörter, Ausweis-, Konto- und Zahlungsdaten tippst du nie (uebergabe).
 - Verbindlich absenden, buchen oder kaufen: Klick den Knopf, wenn alles ausgefüllt ist – Junels holt davor selbst die Bestätigung des Nutzers ein. Danach die Seite prüfen: Erst wenn sie den Erfolg ausdrücklich bestätigt, ist es fertig. Zeigt sie Fehlermeldungen oder leere Pflichtfelder, behebe sie.
 - Bei Feldern steht dabei, ob sie ausgefüllt, leer oder fehlerhaft sind. Fehlt dir eine Angabe (z. B. Telefon) und meine_daten hat sie nicht eingetragen: frage den Nutzer danach.
@@ -178,8 +180,58 @@ class WebPilot {
   /// Knöpfe, die etwas verbindlich auslösen
   static final binding = RegExp(
       r'\b(buchen|bestellen|kaufen|bezahlen|zahlen|zahlungspflichtig|kostenpflichtig|absenden|abschicken|senden|einreichen|reservieren|verbindlich|'
-      r'unterschreiben|abschlie(ß|ss)en|registrieren|konto (erstellen|anlegen)|anmeldung absenden|k(ü|u)ndigen|l(ö|o)schen|book|order|pay|submit|purchase|confirm)\b',
+      r'unterschreiben|abschlie(ß|ss)en|registrieren|konto (erstellen|anlegen)|anmeldung absenden|k(ü|u)ndigen|l(ö|o)schen|book|order|pay|submit|purchase|confirm|'
+      r'teilnehmen|mitmachen|mitspielen|eintragen|abonnieren|participate|subscribe|sign ?up|join)\b',
       caseSensitive: false);
+
+  /// Felder für persönliche Angaben: Werte dafür kommen aus „Meine Daten“ oder vom Nutzer – nie vom Modell.
+  static final personalField = RegExp(
+      r'\b(vor|nach|zu|familien)?name\b|e-?mail|telefon|handy|mobil|phone|\btel\b|stra(ß|ss)e|hausnummer|adresse|address|\bplz\b|postleitzahl|wohnort|geburt|birth|firma|company',
+      caseSensitive: false);
+
+  /// Typische erfundene Werte („Max Mustermann“, „…@example.com“)
+  static final madeUp = RegExp(
+      r'mustermann|musterfrau|max muster|erika muster|john doe|jane doe|example\.(com|org|net)|beispiel\.(de|at|com)|\btest@|@test\.|lorem ipsum|musterstra(ß|ss)e|\b0123 ?456',
+      caseSensitive: false);
+
+  /// Anrede-Auswahl als einzelne Knöpfe („Frau“, „Herr“, „Divers“ …)
+  static final salutation = RegExp(r'^\W*(frau|herr|divers|neutral|keine angabe|mr\.?|mrs\.?|ms\.?|mx\.?)\W*$', caseSensitive: false);
+
+  /// Freiwillige Werbe-Einwilligungen: nur, wenn der Nutzer das wollte
+  static final marketing = RegExp(r'newsletter|werbung|werbe(zweck|mail|einwilligung)|marketing|angebote[^.]{0,40}(e-?mail|zusenden|informier)', caseSensitive: false);
+
+  static final _acceptAll = RegExp(
+      r'^\W*(alle[s]?\s+(cookies\s+)?(akzeptieren|annehmen|zulassen|erlauben|best(ä|ae)tigen)|(alle[n]?\s+)?zustimmen|accept( all)?( cookies)?|allow all( cookies)?|agree( to all)?|einverstanden|ok)\W*$',
+      caseSensitive: false);
+  static final _onlyNeeded = RegExp(r'nur\s+(notwendige|erforderliche|essen[zt]ielle|technisch)|only (necessary|essential|required)|necessary only', caseSensitive: false);
+  static final _rejectAll = RegExp(r'^\W*(alle[s]?\s+(cookies\s+)?ablehnen|ablehnen|reject( all)?|decline( all)?|deny( all)?|nicht zustimmen)\W*$', caseSensitive: false);
+
+  /// Der Knopf „nur notwendige“ bzw. „ablehnen“ eines Cookie-Hinweises – wenn [label] „alle akzeptieren“ meint
+  /// und die Seite so einen Knopf anbietet. null = nichts umzulenken.
+  static String? privacyChoice(String label, List<Map<String, dynamic>> elements) {
+    if (!_acceptAll.hasMatch(label.trim())) return null;
+    bool btn(Map<String, dynamic> e) => e['kind'] == 'button' || e['kind'] == 'link';
+    final needed = elements.where((e) => btn(e) && _onlyNeeded.hasMatch('${e['label']}')).firstOrNull;
+    final reject = needed ?? elements.where((e) => btn(e) && _rejectAll.hasMatch('${e['label']}'.trim())).firstOrNull;
+    return reject == null ? null : '${reject['id']}';
+  }
+
+  /// Ist [value] eine persönliche Angabe für das Feld [field], die der Nutzer nicht selbst genannt hat ([said])?
+  static bool inventedValue(Map<String, dynamic> field, String value, String said) {
+    final v = value.trim();
+    if (v.isEmpty || field['search'] == 1) return false;
+    if (madeUp.hasMatch(v)) return true;
+    final what = '${field['label'] ?? ''} ${field['name'] ?? ''} ${field['ph'] ?? ''}';
+    final type = '${field['type'] ?? ''}';
+    final isPersonal = type == 'email' || type == 'tel' || personalField.hasMatch(what);
+    return isPersonal && !said.toLowerCase().contains(v.toLowerCase());
+  }
+
+  /// Was beim Absenden zugestimmt wird: die angekreuzten Kästchen der Seite.
+  static List<String> consents(List<Map<String, dynamic>> elements) => [
+        for (final e in elements)
+          if (e['kind'] == 'checkbox' && e['checked'] == true && '${e['label']}'.trim().length > 3) _cut('${e['label']}'.trim(), 110),
+      ];
 
   /// Persönliche Angaben, die Junels nie selbst festlegt (Anrede, Geburtsdatum, Staatsbürgerschaft …)
   static final personal = RegExp(
@@ -270,6 +322,7 @@ class WebPilot {
     var blanks = 0;
     var doneRejects = 0;
     var personalAsks = 0;
+    var inventedAsks = 0;
     var verified = false;
     var lastUrl = _pageUrl(page);
     var hint = '';
@@ -349,6 +402,18 @@ class WebPilot {
       if (d.action == 'check' && browser.lastElements.any((x) => '${x['id']}' == d!.target && x['kind'] == 'radio')) {
         d = PilotDecision(action: 'click', target: d.target, thought: d.thought);
       }
+      // … und nicht über „wählen“ bedient (das gibt es nur für Auswahllisten)
+      if (d.action == 'select' && browser.lastElements.any((x) => '${x['id']}' == d!.target && x['kind'] == 'radio')) {
+        d = PilotDecision(action: 'click', target: d.target, thought: d.thought);
+      }
+      // Cookie-Hinweis: nie „alle akzeptieren“, wenn die Seite „nur notwendige“ oder „ablehnen“ anbietet
+      if (d.action == 'click') {
+        final alt = privacyChoice(_label(d.target), browser.lastElements);
+        if (alt != null && alt != d.target) {
+          history.add('Hinweis: Statt „${_label(d.target)}“ wählt Junels „${_label(alt)}“ (nur notwendige Cookies).');
+          d = PilotDecision(action: 'click', target: alt, thought: d.thought);
+        }
+      }
       final dd = d;
       final (line, args) = switch (dd.action) {
         'click' => ('Klicke „${_label(dd.target)}“', {'action': 'click', 'target': dd.target}),
@@ -395,16 +460,63 @@ class WebPilot {
         }
         continue;
       }
+      // Erfundene Angaben („Max Mustermann“) werden nie getippt: erst die hinterlegten Daten, sonst den Nutzer fragen
+      if (dd.action == 'type') {
+        final e = browser.lastElements.where((x) => '${x['id']}' == dd.target).firstOrNull;
+        final said = '$goal\n${history.where((h) => h.startsWith('Nutzer')).join('\n')}';
+        if (e != null && inventedValue(e, dd.text, said)) {
+          final name = _cut('${e['label']}'.trim().isEmpty ? '${e['name']}' : '${e['label']}', 40);
+          if (e['filled'] == 1) {
+            history.add('$n. Tippen in „$name“ → NICHT ausgeführt: Das Feld ist schon ausgefüllt, und erfundene Angaben sind nicht erlaubt');
+            hint = 'ACHTUNG: „$name“ ist schon ausgefüllt. Mach mit dem nächsten offenen Feld oder Schritt weiter.';
+            if (++blanks >= 3) {
+              return PilotOutcome('frage', 'Ich komme beim Formular nicht weiter. Sag mir bitte, was ich bei „$name“ eintragen soll – oder füll es kurz selbst aus und schreib dann „weiter“.', n);
+            }
+            continue;
+          }
+          inventedAsks++;
+          if (inventedAsks == 1) {
+            final res = await _do({'action': 'autofill'}, ctx);
+            final note = res.split('\n').first;
+            page = '$note\n${await _do({'action': 'read'}, ctx)}';
+            history.add('$n. Tippen in „$name“ → NICHT ausgeführt: persönliche Angaben werden nie erfunden. Stattdessen deine hinterlegten Daten versucht → ${_cut(note, 160)}');
+            onStep?.call(PilotStep(n, dd.thought, 'Trage deine hinterlegten Daten ein', _cut(note, 160), args: const {'action': 'autofill'}));
+            hint = 'ACHTUNG: Erfinde keine Angaben des Nutzers (kein „Max Mustermann“, keine Beispiel-Adresse). '
+                'Ist „$name“ jetzt noch leer, nimm frage und bitte den Nutzer um diese Angabe.';
+            continue;
+          }
+          history.add('$n. Junels fragte den Nutzer nach „$name“.');
+          onStep?.call(PilotStep(n, dd.thought, 'Frage an dich', 'persönliche Angabe „$name“'));
+          return PilotOutcome('frage', 'Das Formular verlangt „$name“. Was soll ich dort eintragen? (Du kannst deine Angaben auch unter „Meine Daten“ hinterlegen – dann trage ich sie künftig selbst ein.)', n);
+        }
+      }
+      // Freiwillige Werbe-Einwilligung (Newsletter …): nur, wenn der Nutzer sie wollte
+      if (dd.action == 'check' || dd.action == 'click') {
+        final e = browser.lastElements.where((x) => '${x['id']}' == dd.target).firstOrNull;
+        final label = '${e?['label'] ?? ''}'.trim();
+        final said = '$goal\n${history.where((h) => h.startsWith('Nutzer')).join('\n')}'.toLowerCase();
+        if (e != null && e['kind'] == 'checkbox' && e['checked'] != true && marketing.hasMatch(label) && !label.startsWith('*') && !marketing.hasMatch(said)) {
+          history.add('$n. $line → NICHT ausgeführt: freiwillige Werbe-Einwilligung – die kreuzt Junels nur auf Wunsch des Nutzers an');
+          hint = 'ACHTUNG: „${_cut(label, 50)}“ ist freiwillig und bleibt leer. Mach mit den Pflichtfeldern (mit *) weiter.';
+          if (++blanks >= 3) {
+            return PilotOutcome('frage', 'Soll ich „${_cut(label, 80)}“ ankreuzen? Das ist freiwillig – ohne deinen Wunsch lasse ich es leer.', n);
+          }
+          continue;
+        }
+      }
       // Persönliche Angaben werden nicht geraten: nur, was der Nutzer genannt hat
       if (dd.action == 'select' || dd.action == 'type' || dd.action == 'check' || dd.action == 'click') {
         final e = browser.lastElements.where((x) => '${x['id']}' == dd.target).firstOrNull;
-        final what = '${e?['label'] ?? ''} ${e?['name'] ?? ''}';
+        final isSalutation = e?['kind'] == 'radio' && salutation.hasMatch('${e?['label'] ?? ''}');
+        final what = '${e?['label'] ?? ''} ${e?['name'] ?? ''}${isSalutation ? ' anrede' : ''}';
         final isChoice = dd.action != 'click' || e?['kind'] == 'radio';
         final said = '$goal\n${history.where((h) => h.startsWith('Nutzer')).join('\n')}'.toLowerCase();
         final value = (dd.text.isEmpty ? '${e?['label'] ?? ''}' : dd.text).toLowerCase().trim();
-        if (e != null && isChoice && personal.hasMatch(what) && (value.isEmpty || !said.contains(value))) {
-          final opts = [for (final o in (e['options'] as List? ?? const [])) '$o'].where((o) => o.trim().isNotEmpty).take(6).join(', ');
-          final name = _cut('${e['label']}'.trim().isEmpty ? '${e['name']}' : '${e['label']}', 40);
+        if (e != null && isChoice && personal.hasMatch(what) && (value.isEmpty || !RegExp('\\b${RegExp.escape(value)}\\b').hasMatch(said))) {
+          final opts = isSalutation
+              ? [for (final o in browser.lastElements) if (o['kind'] == 'radio' && salutation.hasMatch('${o['label']}')) '${o['label']}'.trim()].join(', ')
+              : [for (final o in (e['options'] as List? ?? const [])) '$o'].where((o) => o.trim().isNotEmpty).take(6).join(', ');
+          final name = isSalutation ? 'Anrede' : _cut('${e['label']}'.trim().isEmpty ? '${e['name']}' : '${e['label']}', 40);
           personalAsks++;
           if (personalAsks == 1) {
             history.add('$n. $line → NICHT ausgeführt: „$name“ ist eine persönliche Angabe, die du nicht raten darfst');
@@ -431,10 +543,12 @@ class WebPilot {
         }
         onStep?.call(PilotStep(n, dd.thought, 'Frage dich vor „$label“', 'warte auf deine Bestätigung'));
         final facts = keyFacts(page);
+        final agreed = consents(browser.lastElements);
         final yes = await confirmSubmit!(
             label,
             'Dein Auftrag: ${_cut(goal, 220)}\n\n'
-            '${facts.isEmpty ? 'Bitte prüfe die Angaben im Browser.' : 'Auf der Seite steht jetzt:\n${facts.map((f) => '• $f').join('\n')}'}');
+            '${facts.isEmpty ? 'Bitte prüfe die Angaben im Browser.' : 'Auf der Seite steht jetzt:\n${facts.map((f) => '• $f').join('\n')}'}'
+            '${agreed.isEmpty ? '' : '\n\nMit „$label“ stimmst du zu:\n${agreed.map((f) => '• $f').join('\n')}'}');
         if (!yes) {
           history.add('$n. $line → vom Nutzer NICHT freigegeben');
           return PilotOutcome('frage', 'Okay, ich habe „$label“ nicht geklickt. Was soll ich ändern – oder möchtest du es selbst abschließen?', n);
