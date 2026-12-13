@@ -49,7 +49,22 @@ JunelsMood moodOf(AppController app) => moodFromHints(
     );
 
 /// Was die Figur auf dem Kopf trägt (nur im Himmel des Startbilds).
-enum JunelsWear { none, umbrella, hat, santa, bunny, straw }
+enum JunelsWear { none, umbrella, hat, santa, bunny, straw, inventor, astronaut, chef, dj, scholar, pirate, crown }
+
+/// Kostüme, die man Junels selbst anziehen kann (Einstellungen → Darstellung). Gelten überall statt der
+/// Jahreszeit-Mütze; nur der Regenschirm geht vor.
+const junelsCostumes = <String, (String, JunelsWear)>{
+  'erfinder': ('Tüftler', JunelsWear.inventor),
+  'astronaut': ('Astronaut', JunelsWear.astronaut),
+  'koch': ('Koch', JunelsWear.chef),
+  'dj': ('DJ', JunelsWear.dj),
+  'professor': ('Professor', JunelsWear.scholar),
+  'pirat': ('Pirat', JunelsWear.pirate),
+  'krone': ('König', JunelsWear.crown),
+};
+
+/// Das gewählte Kostüm (aus den Einstellungen), null = Jahreszeit und Wetter entscheiden.
+final junelsCostume = ValueNotifier<JunelsWear?>(null);
 
 /// Wie die Figur im Himmel aussieht – nach Wetter, Jahreszeit und Festtag.
 class JunelsLook {
@@ -294,7 +309,8 @@ class _FigurePainter extends CustomPainter {
   /// Laufende Geste und ihr Fortschritt 0…1.
   final JunelsGesture? gesture;
   final double g;
-  JunelsWear get wear => look.wear;
+  // ausdrücklich gewünschtes Kostüm (Vorschau) > Regenschirm > gewähltes Kostüm > Jahreszeit
+  JunelsWear get wear => look.wear.index >= JunelsWear.inventor.index || look.wear == JunelsWear.umbrella ? look.wear : (junelsCostume.value ?? look.wear);
   final Color color, eye;
 
   /// Sekunden (läuft 0…12 im Kreis).
@@ -305,7 +321,7 @@ class _FigurePainter extends CustomPainter {
     final s = size.width / 60; // gezeichnet auf 60 × 60
     canvas.scale(s);
     // mit Schirm oder Mütze etwas kleiner, damit alles ins Feld passt (um den Fußpunkt)
-    final k = switch (wear) { JunelsWear.umbrella => 0.8, JunelsWear.bunny => 0.84, JunelsWear.none => 1.0, _ => 0.9 };
+    final k = switch (wear) { JunelsWear.umbrella => 0.8, JunelsWear.astronaut => 0.84, JunelsWear.bunny => 0.84, JunelsWear.none => 1.0, _ => 0.9 };
     if (k != 1.0) {
       canvas.translate(30, 58);
       canvas.scale(k);
@@ -487,6 +503,141 @@ class _FigurePainter extends CustomPainter {
         canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(17, 8, 26, 14), const Radius.circular(7)), Paint()..color = straw);
         canvas.drawRect(const Rect.fromLTWH(17, 15.5, 26, 3.4), Paint()..color = const Color(0xFFE07A5F));
         canvas.drawOval(const Rect.fromLTWH(4, 16.5, 52, 9), Paint()..color = straw);
+      case JunelsWear.inventor:
+        // Schutzbrille auf der Stirn und eine Fliege
+        canvas.drawRect(const Rect.fromLTWH(10, 19, 40, 3.6), Paint()..color = const Color(0xFF3A3F4B));
+        for (final x in [23.0, 37.0]) {
+          canvas.drawCircle(Offset(x, 20.8), 6.2, Paint()..color = const Color(0xFFC9A15A));
+          canvas.drawCircle(Offset(x, 20.8), 4.4, Paint()..color = const Color(0xFFBFE6FF));
+          canvas.drawCircle(Offset(x - 1.6, 19.2), 1.2, Paint()..color = Colors.white);
+        }
+        canvas.drawPath(
+            Path()
+              ..moveTo(30, 50)
+              ..lineTo(23, 46)
+              ..lineTo(23, 54)
+              ..close()
+              ..moveTo(30, 50)
+              ..lineTo(37, 46)
+              ..lineTo(37, 54)
+              ..close(),
+            Paint()..color = const Color(0xFFD9423B));
+        canvas.drawCircle(const Offset(30, 50), 2, Paint()..color = const Color(0xFFB0322C));
+      case JunelsWear.astronaut:
+        // Helmkugel mit Glanz und Antenne
+        canvas.drawCircle(const Offset(30, 33), 27, Paint()..color = Colors.white.withValues(alpha: 0.13));
+        canvas.drawCircle(
+            const Offset(30, 33),
+            27,
+            Paint()
+              ..color = cream
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 2.6);
+        canvas.drawArc(
+            Rect.fromCircle(center: const Offset(30, 33), radius: 21),
+            3.6,
+            0.9,
+            false,
+            Paint()
+              ..color = Colors.white.withValues(alpha: 0.8)
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 2.2
+              ..strokeCap = StrokeCap.round);
+        canvas.drawLine(const Offset(30, 6), const Offset(30, 0), Paint()
+          ..color = cream
+          ..strokeWidth = 2);
+        canvas.drawCircle(const Offset(30, -1), 2.6, fill);
+      case JunelsWear.chef:
+        // hohe Kochmütze
+        for (final (x, y, r) in [(21.0, 11.0, 7.5), (30.0, 6.5, 9.0), (39.0, 11.0, 7.5)]) {
+          canvas.drawCircle(Offset(x, y), r, Paint()..color = cream);
+        }
+        canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(17, 10, 26, 15), const Radius.circular(3)), Paint()..color = cream);
+        canvas.drawLine(const Offset(19, 21), const Offset(41, 21), Paint()
+          ..color = const Color(0xFFD5D8DE)
+          ..strokeWidth = 1.2);
+      case JunelsWear.dj:
+        // Kopfhörer; die Muscheln in der Farbe des Zustands
+        canvas.drawPath(
+            Path()
+              ..moveTo(9, 32)
+              ..cubicTo(9, 2, 51, 2, 51, 32),
+            Paint()
+              ..color = const Color(0xFF2B2F3A)
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 4.2
+              ..strokeCap = StrokeCap.round);
+        for (final x in [4.5, 46.5]) {
+          canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x, 25, 9, 16), const Radius.circular(4.5)), Paint()..color = const Color(0xFF2B2F3A));
+          canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x + 2, 28, 5, 10), const Radius.circular(2.5)), fill);
+        }
+      case JunelsWear.scholar:
+        // Doktorhut mit Quaste
+        canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(17, 13, 26, 11), const Radius.circular(3)), Paint()..color = const Color(0xFF2B2F3A));
+        canvas.drawPath(
+            Path()
+              ..moveTo(6, 13)
+              ..lineTo(30, 4)
+              ..lineTo(54, 13)
+              ..lineTo(30, 21)
+              ..close(),
+            Paint()..color = const Color(0xFF353A47));
+        canvas.drawPath(
+            Path()
+              ..moveTo(30, 12.5)
+              ..lineTo(47, 15)
+              ..lineTo(47, 27),
+            Paint()
+              ..color = const Color(0xFFF2C84B)
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1.6);
+        canvas.drawCircle(const Offset(47, 28), 2.2, Paint()..color = const Color(0xFFF2C84B));
+      case JunelsWear.pirate:
+        // Kopftuch mit Knoten und Augenklappe
+        canvas.drawPath(
+            Path()
+              ..moveTo(11, 25)
+              ..cubicTo(11, 6, 49, 6, 49, 25)
+              ..close(),
+            Paint()..color = const Color(0xFFC0392B));
+        for (final (x, y) in [(20.0, 15.0), (30.0, 12.0), (40.0, 16.0)]) {
+          canvas.drawCircle(Offset(x, y), 1.5, Paint()..color = cream);
+        }
+        canvas.drawPath(
+            Path()
+              ..moveTo(48, 21)
+              ..lineTo(57, 27)
+              ..lineTo(53, 29)
+              ..close()
+              ..moveTo(48, 22)
+              ..lineTo(55, 33)
+              ..lineTo(51, 34)
+              ..close(),
+            Paint()..color = const Color(0xFFC0392B));
+        canvas.drawLine(const Offset(13, 29), const Offset(47, 33), Paint()
+          ..color = const Color(0xFF1C1F26)
+          ..strokeWidth = 1.4);
+        canvas.drawOval(Rect.fromCenter(center: const Offset(22.5, 36), width: 10, height: 9), Paint()..color = const Color(0xFF1C1F26));
+      case JunelsWear.crown:
+        // goldene Krone mit Steinen
+        canvas.drawPath(
+            Path()
+              ..moveTo(13, 24)
+              ..lineTo(13, 10)
+              ..lineTo(21, 17)
+              ..lineTo(30, 6)
+              ..lineTo(39, 17)
+              ..lineTo(47, 10)
+              ..lineTo(47, 24)
+              ..close(),
+            Paint()..color = const Color(0xFFF2C84B));
+        canvas.drawRect(const Rect.fromLTWH(13, 20, 34, 4), Paint()..color = const Color(0xFFD9A93A));
+        for (final (x, col) in [(21.0, const Color(0xFFD9423B)), (30.0, const Color(0xFF4FA3E0)), (39.0, const Color(0xFF3FBF7F))]) {
+          canvas.drawCircle(Offset(x, 22), 1.7, Paint()..color = col);
+        }
+        for (final x in [13.0, 30.0, 47.0]) {
+          canvas.drawCircle(Offset(x, x == 30 ? 6 : 10), 1.8, Paint()..color = const Color(0xFFFFE9A3));
+        }
       case JunelsWear.umbrella:
         canvas.drawLine(const Offset(30, 19), const Offset(30, 4), Paint()
           ..color = cream

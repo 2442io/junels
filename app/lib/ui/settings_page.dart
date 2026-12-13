@@ -31,6 +31,8 @@ import 'setups_page.dart';
 import '../state/sync_service.dart' show PrivacyLevel;
 import 'notify_settings_page.dart';
 import 'self_test_page.dart';
+import 'costume_picker.dart';
+import 'junels_figure.dart' show junelsCostumes;
 import 'scan.dart';
 import 'theme.dart';
 import 'web_settings.dart';
@@ -65,7 +67,7 @@ const settingsHubs = <String, List<String>>{
   'voice': ['voice'],
   'ext': ['device', 'vault', 'ext'],
   'web': ['browser', 'sites'],
-  'app': ['app', 'notify'],
+  'app': ['app', 'costume', 'notify'],
   'account': ['sync', 'mydata', 'avoid', 'data'],
   'maint': ['updates', 'selftest', 'log'],
 };
@@ -161,6 +163,10 @@ List<SettingsEntry> settingsParts(AppController app) => [
           keywords: ['Browser', tr('Web-Job'), tr('Freigabe'), tr('Absenden'), tr('Rückfrage'), 'Website'], open: openSitePolicy),
       SettingsEntry('notify', tr('Alltag'), Icons.notifications_outlined, tr('Benachrichtigungen'), tr('Arten an/aus, Ruhezeit, Infos gesammelt'),
           keywords: ['Push', tr('Ruhezeit'), tr('Erinnerung'), tr('Warnung'), tr('Ton')], open: openNotifySettings),
+      SettingsEntry('costume', tr('Alltag'), Icons.face_retouching_natural_outlined, tr('Kostüm für Junels'),
+          app.settings.junelsCostume.isEmpty ? tr('Nach Jahreszeit und Wetter') : tr(junelsCostumes[app.settings.junelsCostume]?.$1 ?? ''),
+          keywords: [tr('Figur'), tr('Icon'), tr('Aussehen'), tr('Kostüm'), 'Avatar'],
+          open: openCostumePicker),
       SettingsEntry('app', tr('Alltag'), Icons.palette_outlined, tr('Darstellung & Designs'), tr('Hell/Dunkel, eigene Designs für Präsentationen und PDFs'),
           keywords: [tr('Dunkel'), tr('Hell'), 'Theme', 'Design', 'CI', tr('Präsentation'), tr('Schrift'), tr('Farben')]),
       SettingsEntry('sync', tr('Daten & Konto'), Icons.shield_outlined, tr('Konto, Datenschutz & Abgleich'),

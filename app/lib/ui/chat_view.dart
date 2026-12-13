@@ -1923,7 +1923,15 @@ class _InputBarState extends State<_InputBar> {
     Widget chip(String label, bool on, bool value, IconData icon) => Flexible(
           child: InkWell(
             borderRadius: BorderRadius.circular(18),
-            onTap: () => setState(() => _into = value),
+            // „Weiter in …“ öffnet die Sache gleich (Getipptes bleibt im Feld); „Neue Sache“ wählt nur aus
+            onTap: () {
+              if (value) {
+                setState(() => _into = null);
+                AppScope.read(context).selectConversation(last);
+              } else {
+                setState(() => _into = false);
+              }
+            },
             child: Container(
               height: 36,
               padding: const EdgeInsets.symmetric(horizontal: 12),

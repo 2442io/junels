@@ -14,6 +14,12 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.148.0', [
+    'Verlauf: eine Seite für alles (Schnellmenü ganz oben, am Mac oben in der Leiste) – über alles suchen und nach Art filtern: Chats, Gespräche (Voice), Mitschriften, was automatisch lief, was Junels selbst erledigt hat, was ihm aufgefallen ist, Vorschläge und was er sich gemerkt hat; nach Tagen geordnet, ein Tipp öffnet die Stelle',
+    'Startbild: „Weiter in …“ öffnet die letzte Sache jetzt sofort (vorher wurde nur umgeschaltet und es schien nichts zu passieren)',
+    'Mac: Code scannen steht nicht mehr ganz oben in der Leiste, sondern im Schnellmenü unter Wissen',
+    'Kostüme für Junels (Einstellungen → Darstellung): Tüftler, Astronaut, Koch, DJ, Professor, Pirat, König – oder wie bisher nach Jahreszeit und Wetter',
+  ]),
   ('1.147.1', [
     'Code scannen stürzte am Handy ab: die Erkennung auf dem Gerät wird beim Verkleinern der App nicht mehr umbenannt (ihr nativer Teil greift direkt auf diese Klassen zu), das Scan-Fenster fängt Fehler selbst ab',
     'Sicherheitsnetz: stürzt Junels beim Scannen doch ab, nimmt er ab dann „Foto aufnehmen + Code lesen“ über die Kamera-App; erkennt er den Code im Foto nicht, liest das Modell die Ziffern vom Bild. „Live-Scanner wieder versuchen“ steht in der Meide-Liste',

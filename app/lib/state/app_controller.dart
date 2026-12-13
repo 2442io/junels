@@ -11,6 +11,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:agent_engine/agent_engine.dart';
+import '../ui/junels_figure.dart' show junelsCostume, junelsCostumes;
 import 'package:archive/archive_io.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -738,6 +739,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       }
       _pollMemory();
       _memTimer = Timer.periodic(const Duration(seconds: 2), (_) => _pollMemory());
+      junelsCostume.value = junelsCostumes[settings.junelsCostume]?.$2;
       initialized = true;
       notifyListeners();
       unawaited(_reportLastCrash());
@@ -962,6 +964,14 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     }
     await saveGraph();
     return graph.nodes.length - before;
+  }
+
+  /// Kostüm der Figur wählen ('' = nach Jahreszeit und Wetter).
+  void setCostume(String key) {
+    settings.junelsCostume = key;
+    junelsCostume.value = junelsCostumes[key]?.$2;
+    unawaited(storage.saveSettings(settings));
+    notifyListeners();
   }
 
   /// Platz der schwebenden Figur merken.

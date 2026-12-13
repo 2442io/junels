@@ -608,6 +608,7 @@ class AppSettings {
     this.voiceSmartVad = true,
     this.homeCity = '',
     this.junelsDock = '',
+    this.junelsCostume = '',
     List<String>? avoidIngredients,
     this.notifyPrefs,
     this.countryCode = '43',
@@ -772,6 +773,7 @@ class AppSettings {
   bool voiceNearField; // Gesprächsmodus: leisere Stimmen im Hintergrund ignorieren
   bool voiceSmartVad; // Gesprächsmodus: Silero-Spracherkennung statt nur Lautstärke
   String homeCity; // Heimatort für Wetter und Morgen-Übersicht
+  String junelsCostume; // gewähltes Kostüm der Figur (leer = nach Jahreszeit und Wetter)
   String junelsDock; // Platz der schwebenden Figur (Ergebnisse, Unterseiten): "x,y" mit x 0/1, y 0…1
   List<String> avoidIngredients; // Meide-Liste: beim Scannen von Produkten davor warnen (z. B. Magermilchpulver)
   Map<String, dynamic>? notifyPrefs; // Benachrichtigungen: Arten aus, Ruhezeit, Infos gesammelt
@@ -892,6 +894,7 @@ class AppSettings {
         'homeCity': homeCity,
         'avoidIngredients': avoidIngredients,
         'junelsDock': junelsDock,
+        'junelsCostume': junelsCostume,
         if (notifyPrefs != null) 'notifyPrefs': notifyPrefs,
         'countryCode': countryCode,
         'watchFolders': watchFolders,
@@ -986,6 +989,7 @@ class AppSettings {
         voiceSmartVad: j['voiceSmartVad'] as bool? ?? true,
         homeCity: j['homeCity'] as String? ?? '',
         junelsDock: j['junelsDock'] as String? ?? '',
+        junelsCostume: j['junelsCostume'] as String? ?? '',
         avoidIngredients: (j['avoidIngredients'] as List?)?.map((e) => '$e').toList(),
         notifyPrefs: (j['notifyPrefs'] as Map?)?.cast<String, dynamic>(),
         countryCode: j['countryCode'] as String? ?? '43',

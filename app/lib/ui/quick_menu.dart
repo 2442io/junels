@@ -13,6 +13,7 @@ import 'call_page.dart';
 import 'conversation_page.dart';
 import 'nav.dart';
 import 'graph_page.dart';
+import 'history_page.dart';
 import 'profile_picker.dart';
 import 'scan.dart';
 import 'sidebar.dart';
@@ -51,6 +52,10 @@ List<MenuGroup> menuGroups(AppController app) {
   final todo = app.todoCount;
   final skills = app.skills.enabled.length;
   return [
+    // Alles an einem Ort: Chats, Gespräche, Mitschriften, Automatik, Aufgefallenes, Vorschläge
+    MenuGroup(Icons.history, tr('Verlauf'), tr('Über alles suchen – Chats, Gespräche, Mitschriften, Automatik'), [
+      MenuTarget(Icons.history, tr('Verlauf'), (c) => openHistory(c)),
+    ]),
     MenuGroup(Icons.auto_awesome_outlined, tr('Skills'), tr('Skills, Abläufe und Vorlagen'), [
       sec(AppSection.skills, badge: skills > 0 ? '$skills' : null),
       sec(AppSection.flows),
@@ -69,6 +74,7 @@ List<MenuGroup> menuGroups(AppController app) {
     MenuGroup(AppSection.knowledge.icon, tr('Wissen'), tr('Was Junels über dich weiß'), [
       sec(AppSection.knowledge, badge: app.memory.pending.isNotEmpty ? '${app.memory.pending.length}' : null),
       MenuTarget(Icons.hub_outlined, tr('Wissensnetz'), openGraph),
+      if (canScanCodes) MenuTarget(Icons.qr_code_scanner, tr('Code scannen'), (c) => scanCodeAndAsk(c)),
     ]),
     MenuGroup(Icons.notifications_none, tr('Mitteilungen'), tr('Erinnerungen und Ergebnisse'), [
       sec(AppSection.inbox, badge: todo > 0 ? '$todo' : null),
@@ -430,7 +436,6 @@ class QuickRail extends StatelessWidget {
       child: Column(children: [
         btn(Icons.home_outlined, tr('Zum Faden'), on: home, onTap: onHome),
         const SizedBox(height: 6),
-        if (canScanCodes) ...[btn(Icons.qr_code_scanner, tr('Code scannen'), onTap: () => scanCodeAndAsk(context)), const SizedBox(height: 6)],
         for (final g in groups.take(groups.length - 1)) ...[group(g), const SizedBox(height: 6)],
         const Spacer(),
         // Modell (Punkt = Zustand) – früher oben in „Alle Sachen“
