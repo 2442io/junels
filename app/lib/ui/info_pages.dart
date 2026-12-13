@@ -14,6 +14,16 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.152.0', [
+    'Scannen: Alle Scans landen im selben Chat „Scans“. Unter jedem Ergebnis: „Nächsten Code scannen“ und „Meide-Liste“',
+    'Chat-Titel lassen sich ändern: Titel oben antippen (Stift) – oder im Verlauf lange drücken',
+    'Menü aufgeräumt: „Skills & Automatik“ (Geplantes, Abläufe und Beobachtetes sind Reiter derselben Seite), „Wissen & Wissensnetz“ auf einer Seite, Ergebnisse stecken in den Benachrichtigungen',
+    'Glocke oben in der Farbe von Junels (rot, gelb, violett) mit Zahl – führt zu Benachrichtigungen und Ergebnissen',
+    'Zahlen im Menü sagen, was dahinter steckt („3 warten auf dich“). Die Skill-Anzahl ist keine Zahl mehr, weil nichts zu tun ist',
+    'Mac: schmale Leiste klappt beim Antippen auf, statt Menüs übereinander zu legen',
+    'Das 9-Quadrate-Schnellmenü ist im Design „Begleiter“ weg – das Menü steckt in Junels',
+    '„Ideen zum Ausprobieren“ zeigt Junels statt des „J“',
+  ]),
   ('1.151.0', [
     'Junels zieht sich passend zur Anfrage an: Koch beim Kochen, Forscher bei der Reise, Detektiv bei der Suche, Professor beim Wissensnetz, Zauberer bei Automatik, Ritter bei Sicherheit … Nach der Antwort zieht er sich wieder um. Abschaltbar unter Darstellung › Kostüm',
     'Wissensnetz füllt sich: „GitHub einlesen“ trägt alle öffentlichen Repos eines Kontos mit Funktionen (aus der README) und Technik ein – ganz ohne Sprachmodell. Beim Selbst-Eintragen eines Produkts gibt es ein Feld „Funktionen“. Sätze wie „Meine App X kann A, B und C“ lernt Junels nebenbei mit. Ein leeres Netz übernimmt beim Start Gedächtnis und Wissensquellen',

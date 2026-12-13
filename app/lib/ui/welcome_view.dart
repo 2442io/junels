@@ -15,6 +15,7 @@ import 'help_page.dart';
 import 'nav.dart';
 import 'skills_page.dart' show skillIcon;
 import 'system_check.dart';
+import 'junels_figure.dart';
 import 'theme.dart';
 import 'today_view.dart';
 
@@ -199,12 +200,17 @@ class _WelcomeViewState extends State<WelcomeView> {
     });
   }
 
+  /// Im Design „Begleiter“ ist das Logo Junels selbst (nicht das „J“).
+  Widget _mark(BuildContext context, double size) => AppScope.of(context).settings.uiStyle == 'begleiter'
+      ? JunelsFigure(mood: JunelsMood.done, size: size * 1.25, greet: true)
+      : BrandMark(size: size);
+
   /// Begrüßung als eine Zeile: Logo, Gruß und Untertitel links, Status rechts.
   Widget _heroRow(BuildContext context, String greet, bool noModel) {
     final t = Theme.of(context).textTheme;
     final c = AppColors.of(context);
     return Row(children: [
-      const BrandMark(size: 48),
+      _mark(context, 48),
       const SizedBox(width: 16),
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -245,7 +251,7 @@ class _WelcomeViewState extends State<WelcomeView> {
     final t = Theme.of(context).textTheme;
     final c = AppColors.of(context);
     return Column(children: [
-      const BrandMark(size: 56),
+      _mark(context, 56),
       const SizedBox(height: 16),
       Text(
         noModel ? tr('Willkommen bei Junels') : '$greet! ${tr('Woran arbeiten wir?')}',

@@ -9,6 +9,7 @@ import '../state/app_controller.dart';
 import '../state/app_scope.dart';
 import 'nav.dart';
 import 'quick_nav.dart';
+import 'sidebar.dart' show showChatMenu;
 import 'theme.dart';
 
 Future<void> openHistory(BuildContext context, {String? kind}) =>
@@ -27,8 +28,9 @@ const historyKinds = <String, (String, IconData)>{
 };
 
 class HistoryItem {
-  HistoryItem(this.kind, this.title, this.sub, this.time, this.search, this.open);
+  HistoryItem(this.kind, this.title, this.sub, this.time, this.search, this.open, {this.conv});
   final String kind, title, sub;
+  final Conversation? conv; // bei Chats: lange drücken = Menü (Umbenennen …)
   final DateTime time;
   final String search; // kleingeschrieben, für die Suche
   final void Function(BuildContext context) open;
@@ -63,6 +65,7 @@ List<HistoryItem> collectHistory(AppController app) {
       x.updated,
       locked ? '' : '${x.title} ${x.entries.map((e) => e.text).join(' ')}'.toLowerCase(),
       (c) => toChat(c, x),
+      conv: locked ? null : x,
     ));
   }
   // Ergebnisse (alles, was von selbst lief)
@@ -180,6 +183,7 @@ class _HistoryPageState extends State<HistoryPage> {
         subtitle: i.sub.isEmpty ? Text(tr(label), style: TextStyle(color: c.faint, fontSize: 12)) : Text(i.sub, maxLines: 2, overflow: TextOverflow.ellipsis),
         trailing: Text('${i.time.hour.toString().padLeft(2, '0')}:${i.time.minute.toString().padLeft(2, '0')}', style: TextStyle(fontFamily: Ui.mono, fontSize: 11, color: c.faint)),
         onTap: () => i.open(context),
+        onLongPress: i.conv == null ? null : () => showChatMenu(context, i.conv!),
       ));
     }
 

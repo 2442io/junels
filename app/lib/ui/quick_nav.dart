@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../state/app_scope.dart';
 import 'floating_junels.dart';
+import 'junels_bell.dart';
 import 'mac_sidebar.dart';
 import 'junels_figure.dart';
 import 'nav.dart';
@@ -40,6 +41,8 @@ class QuickNavButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final route = ModalRoute.of(context);
     if (route is PopupRoute) return const SizedBox.shrink();
+    // Design „Begleiter“: kein eigenes Schnellmenü-Symbol – das steckt in der Figur. Oben steht die Glocke.
+    if (AppScope.of(context).settings.uiStyle == 'begleiter') return const JunelsBell();
     // Handy: der schwebende Knopf rechts unten übernimmt (eine Hand reicht)
     if (MediaQuery.sizeOf(context).width < 700) return const SizedBox.shrink();
     // überall gleich: auf jeder Seite, auch am Desktop und auf der Startseite

@@ -12,7 +12,6 @@ import '../version.dart';
 import 'call_page.dart';
 import 'conversation_page.dart';
 import 'nav.dart';
-import 'graph_page.dart';
 import 'history_page.dart';
 import 'tour.dart';
 import 'profile_picker.dart';
@@ -26,9 +25,12 @@ import 'welcome_view.dart';
 
 /// Ein Ziel im Schnellmenü.
 class MenuTarget {
-  const MenuTarget(this.icon, this.title, this.open, {this.badge});
+  const MenuTarget(this.icon, this.title, this.open, {this.badge, this.hint});
   final IconData icon;
   final String title;
+
+  /// Was hinter der Zahl steckt („3 warten auf dich“) – steht unter dem Ziel.
+  final String? hint;
   final void Function(BuildContext context) open;
   final String? badge;
 }
@@ -51,38 +53,35 @@ class MenuGroup {
 List<MenuGroup> menuGroups(AppController app) {
   MenuTarget sec(AppSection s, {String? badge}) => MenuTarget(s.icon, s.title, (c) => openSection(c, s), badge: badge);
   final todo = app.todoCount;
-  final skills = app.skills.enabled.length;
+  final results = app.feedUnread;
+  final pending = app.memory.pending.length;
   return [
     // Alles an einem Ort: Chats, Gespräche, Mitschriften, Automatik, Aufgefallenes, Vorschläge
     MenuGroup(Icons.manage_search, tr('Verlauf'), tr('Über alles suchen – Chats, Gespräche, Mitschriften, Automatik'), [
       MenuTarget(Icons.manage_search, tr('Verlauf'), (c) => openHistory(c)),
     ]),
-    MenuGroup(Icons.auto_awesome_outlined, tr('Skills'), tr('Skills, Abläufe und Vorlagen'), [
-      sec(AppSection.skills, badge: skills > 0 ? '$skills' : null),
-      sec(AppSection.flows),
+    // Skills, Abläufe, Geplantes und Beobachtetes stehen auf EINER Seite (Reiter) – kein eigener Punkt mehr dafür
+    MenuGroup(Icons.auto_awesome_outlined, tr('Skills & Automatik'), tr('Skills, Abläufe, Geplantes, Beobachtetes, Vorlagen'), [
+      MenuTarget(Icons.auto_awesome_outlined, tr('Skills & Abläufe'), (c) => openSection(c, AppSection.skills)),
       sec(AppSection.prompts),
       MenuTarget(Icons.lightbulb_outline, tr('Ideen zum Ausprobieren'), openIdeas),
-    ]),
-    MenuGroup(Icons.schedule, tr('Automatik'), tr('Geplante Aufgaben und Beobachtungen'), [
-      sec(AppSection.tasks),
-      sec(AppSection.watch),
     ]),
     MenuGroup(Icons.phone_forwarded_outlined, tr('Gespräch & Anruf'), tr('Sprechen, telefonieren lassen, mitschreiben'), [
       MenuTarget(Icons.graphic_eq, tr('Gespräch'), (c) => openConversation(c)),
       MenuTarget(Icons.phone_forwarded_outlined, tr('Anrufen lassen'), openCallAssistant),
       MenuTarget(Icons.mic_none, tr('Mitschrift'), openTranscriber),
     ]),
-    MenuGroup(AppSection.knowledge.icon, tr('Wissen'), tr('Was Junels über dich weiß'), [
-      sec(AppSection.knowledge, badge: app.memory.pending.isNotEmpty ? '${app.memory.pending.length}' : null),
-      MenuTarget(Icons.hub_outlined, tr('Wissensnetz'), openGraph),
+    // Wissen, Gedächtnis und Wissensnetz auf einer Seite (das Netz steht oben als eigene Karte)
+    MenuGroup(AppSection.knowledge.icon, tr('Wissen'), tr('Was Junels weiß – Gedächtnis, Quellen, Wissensnetz'), [
+      MenuTarget(AppSection.knowledge.icon, tr('Wissen & Wissensnetz'), (c) => openSection(c, AppSection.knowledge),
+          badge: pending > 0 ? '$pending' : null, hint: pending > 0 ? tr('Erinnerungen warten auf deine Bestätigung') : null),
       if (canScanCodes) MenuTarget(Icons.qr_code_scanner, tr('Code scannen'), (c) => scanCodeAndAsk(c)),
     ]),
-    MenuGroup(Icons.notifications_none, tr('Mitteilungen'), tr('Erinnerungen und Ergebnisse'), [
-      sec(AppSection.inbox, badge: todo > 0 ? '$todo' : null),
-      MenuTarget(Icons.inbox_outlined, tr('Ergebnisse'), (c) {
-        app.openFeed();
-        openSection(c, AppSection.chat);
-      }, badge: app.feedUnread > 0 ? '${app.feedUnread}' : null),
+    // Ergebnisse gehören zu den Benachrichtigungen (die Glocke oben zeigt beides)
+    MenuGroup(Icons.notifications_none, tr('Benachrichtigungen'), tr('Was auf dich wartet und was Junels erledigt hat'), [
+      MenuTarget(Icons.notifications_none, tr('Benachrichtigungen'), (c) => openSection(c, AppSection.inbox),
+          badge: todo + results > 0 ? '${todo + results}' : null,
+          hint: [if (todo > 0) '$todo ${tr('warten auf dich')}', if (results > 0) '$results ${tr('neue Ergebnisse')}'].join(' · ')),
     ]),
     MenuGroup(AppSection.settings.icon, tr('Einstellungen'), tr('Modelle, Guardrails, Hilfe'), [
       sec(AppSection.settings),
@@ -91,7 +90,8 @@ List<MenuGroup> menuGroups(AppController app) {
       sec(AppSection.activity),
       sec(AppSection.analytics),
       MenuTarget(Icons.dashboard_outlined, tr('Artefakte & Metriken'), (c) => ShellControls.openRight?.call()),
-      MenuTarget(Icons.system_update_alt, tr('Versionen & Update'), openUpdates, badge: app.updates.available.value != null ? '1' : null),
+      MenuTarget(Icons.system_update_alt, tr('Versionen & Update'), openUpdates,
+          badge: app.updates.available.value != null ? '1' : null, hint: app.updates.available.value != null ? '${tr('Neue Version')} ${app.updates.available.value!.version}' : null),
       sec(AppSection.help),
       MenuTarget(Icons.tour_outlined, tr('Geführte Tour'), (c) => showTour(c, app, tourSteps)),
     ]),
@@ -320,7 +320,12 @@ Future<void> showQuickMenu(BuildContext context) async {
                       child: Icon(groups[i].icon, size: 20, color: c.mint),
                     ),
                     title: Text(groups[i].title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-                    subtitle: Text(groups[i].sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: c.muted)),
+                    // steht eine Zahl dran, sagt die Zeile, was dahinter steckt
+                    subtitle: Builder(builder: (_) {
+                      final hint = [for (final t in groups[i].targets) if (t.badge != null && (t.hint ?? '').isNotEmpty) t.hint!].join(' · ');
+                      return Text(hint.isEmpty ? groups[i].sub : hint,
+                          maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: hint.isEmpty ? c.muted : c.amber, fontWeight: hint.isEmpty ? null : FontWeight.w600));
+                    }),
                     trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                       if (groups[i].badge != null) _badge(ctx, groups[i].badge!),
                       const SizedBox(width: 6),
@@ -338,6 +343,7 @@ Future<void> showQuickMenu(BuildContext context) async {
                             contentPadding: const EdgeInsets.symmetric(horizontal: 6),
                             leading: Icon(t.icon, size: 19, color: c.muted),
                             title: Text(t.title, style: const TextStyle(fontSize: 15)),
+                            subtitle: t.badge == null || (t.hint ?? '').isEmpty ? null : Text(t.hint!, style: TextStyle(fontSize: 12, color: c.amber)),
                             trailing: t.badge == null ? null : _badge(ctx, t.badge!),
                             onTap: () => Navigator.pop(ctx, t),
                           ),

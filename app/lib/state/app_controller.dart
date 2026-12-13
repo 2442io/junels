@@ -2189,6 +2189,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       conv.entries
         ..add(ChatEntry(role: 'user', text: input.trim()))
         ..add(ChatEntry(role: 'assistant', text: error == null ? text : '', error: error, fast: 'produkt', durationMs: sw.elapsedMilliseconds, cards: cards));
+      if (conv.title == 'Neuer Chat') conv.title = 'Scans';
       conv.updated = DateTime.now();
       if (identical(conv, current)) conv.seen = conv.updated;
       await storage.saveConversation(conv);
@@ -2286,6 +2287,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     conv.entries
       ..add(ChatEntry(role: 'user', text: input.trim()))
       ..add(ChatEntry(role: 'assistant', text: text, fast: 'wissensnetz', durationMs: sw.elapsedMilliseconds));
+    if (conv.title == 'Neuer Chat') conv.title = isEnglish ? 'Knowledge web insights' : 'Wissensnetz ausgewertet';
     conv.updated = DateTime.now();
     if (identical(conv, current)) conv.seen = conv.updated;
     await storage.saveConversation(conv);
@@ -2611,6 +2613,23 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   // ------------------------------------------------------------------ Chats
+
+  /// Der eine Chat für alle Scans (wird beim ersten Scan angelegt, danach immer wieder genutzt).
+  static const scanChatId = 'scans';
+  Conversation openScanChat() {
+    var c = conversations.where((x) => x.id == scanChatId).firstOrNull;
+    if (c == null) {
+      c = Conversation(id: scanChatId, title: 'Scans');
+      conversations.insert(0, c);
+    } else if (conversations.first.id != scanChatId) {
+      conversations
+        ..remove(c)
+        ..insert(0, c);
+    }
+    current = c;
+    notifyListeners();
+    return c;
+  }
 
   void newConversation() {
     // Auch während eine Antwort läuft: die läuft im eigenen Chat weiter.

@@ -27,6 +27,7 @@ import 'scan.dart' show showCrashNotice;
 import 'update_page.dart';
 import 'top_notice.dart';
 import 'tour.dart';
+import 'junels_bell.dart';
 import 'theme.dart';
 import 'today_view.dart';
 import 'start_bar.dart';
@@ -400,6 +401,9 @@ class _HomeShellState extends State<HomeShell> {
       final calm = app.settings.uiStyle == 'begleiter'; // Mitteilungen, Gespräch und „Neu“ liegen bei der Figur bzw. im Feld
       final actions = <Widget>[
         if (!_focus && calm) ...[
+          // Glocke in der Farbe der Figur, mit Zahl – Benachrichtigungen und Ergebnisse
+          const JunelsBell(),
+          const SizedBox(width: 2),
           // Artefakte dieser Sache: nur zeigen, wenn es welche gibt
           if (app.artifacts.isNotEmpty || app.inspectorAttention || (!compact && _inspectorVisible))
             PillIconButton(
@@ -634,10 +638,26 @@ class _TitleBar extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           // Design „Begleiter“: Solange keine Sache offen ist, steht hier Junels selbst
-          Text(app.settings.uiStyle == 'begleiter' && (app.current == null || (app.current!.entries.isEmpty && !app.current!.private))
-                  ? 'Junels'
-                  : app.isLocked(app.current) ? tr('Privater Chat') : tr(app.current?.title ?? 'Neuer Chat'),
-              style: t.titleMedium?.copyWith(fontSize: 16.5), overflow: TextOverflow.ellipsis),
+          Builder(builder: (context) {
+            final home = app.settings.uiStyle == 'begleiter' && (app.current == null || (app.current!.entries.isEmpty && !app.current!.private));
+            final conv = app.current;
+            final title = Text(home ? 'Junels' : app.isLocked(conv) ? tr('Privater Chat') : tr(conv?.title ?? 'Neuer Chat'),
+                style: t.titleMedium?.copyWith(fontSize: 16.5), overflow: TextOverflow.ellipsis);
+            if (home || conv == null || app.isLocked(conv) || conv.id == AppController.feedId) return title;
+            // Titel antippen = umbenennen
+            return Tooltip(
+              message: tr('Chat umbenennen'),
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => renameChatDialog(context, conv),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Flexible(child: title),
+                  const SizedBox(width: 6),
+                  Icon(Icons.edit_outlined, size: 15, color: c.faint),
+                ]),
+              ),
+            );
+          }),
           // Design „Begleiter“: Modell, Profil und Verarbeitung stehen nicht mehr unter dem Titel
           // (Profil und Verarbeitung sind die Knöpfe über dem Eingabefeld, das Modell liegt im Schnellmenü).
           // Nur wenn mit dem Modell etwas nicht stimmt – fehlt, lädt, Fehler –, steht es hier.

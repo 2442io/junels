@@ -57,7 +57,7 @@ class _MacSidebarState extends State<MacSidebar> {
         listenable: ShellControls.pages,
         builder: (context, _) {
           final home = ShellControls.pages.value <= 1 && app.current == null;
-          Widget row(IconData icon, String label, {String? badge, bool on = false, VoidCallback? onTap, bool sub = false, Widget? trailing}) {
+          Widget row(IconData icon, String label, {String? badge, bool on = false, VoidCallback? onTap, bool sub = false, Widget? trailing, String? hint}) {
             final content = small
                 ? Center(child: Icon(icon, size: 20, color: on ? c.mint : scheme.onSurface))
                 : Row(children: [
@@ -65,10 +65,14 @@ class _MacSidebarState extends State<MacSidebar> {
                     Icon(icon, size: sub ? 17 : 19, color: on ? c.mint : (sub ? c.muted : scheme.onSurface)),
                     const SizedBox(width: 12),
                     Expanded(
-                      child: Text(label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: sub ? 13.5 : 14.5, fontWeight: on || !sub ? FontWeight.w600 : FontWeight.w400, color: on ? c.mint : scheme.onSurface)),
+                      child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: sub ? 13.5 : 14.5, fontWeight: on || !sub ? FontWeight.w600 : FontWeight.w400, color: on ? c.mint : scheme.onSurface)),
+                        // was hinter der Zahl steckt („3 warten auf dich“)
+                        if ((hint ?? '').isNotEmpty) Text(hint!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, color: c.amber)),
+                      ]),
                     ),
                     if (trailing != null) trailing,
                   ]);
@@ -79,7 +83,7 @@ class _MacSidebarState extends State<MacSidebar> {
                 borderRadius: BorderRadius.circular(12),
                 onTap: onTap,
                 child: Container(
-                  height: sub ? 36 : 42,
+                  height: (hint ?? '').isNotEmpty && !small ? (sub ? 44 : 50) : (sub ? 36 : 42),
                   margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
                   padding: const EdgeInsets.symmetric(horizontal: 6),
                   decoration: BoxDecoration(color: on ? c.mint.withValues(alpha: 0.14) : Colors.transparent, borderRadius: BorderRadius.circular(12)),
@@ -105,25 +109,17 @@ class _MacSidebarState extends State<MacSidebar> {
           for (var i = 0; i < groups.length; i++) {
             final g = groups[i];
             if (g.targets.length == 1) {
-              items.add(row(g.icon, g.title, badge: g.badge, onTap: () => _run(g.targets.single)));
+              items.add(row(g.icon, g.title, badge: g.badge, hint: g.targets.single.badge == null ? null : g.targets.single.hint, onTap: () => _run(g.targets.single)));
               continue;
             }
             if (small) {
-              // schmal: Gruppe als Symbol, Ziele im Menü daneben
-              items.add(Builder(
-                builder: (bctx) => row(g.icon, g.title, badge: g.badge, onTap: () async {
-                  final ctx = _nav;
-                  final box = bctx.findRenderObject();
-                  if (ctx == null || box is! RenderBox) return;
-                  final o = box.localToGlobal(Offset(box.size.width, 0));
-                  final t = await showMenu<MenuTarget>(
-                    context: ctx,
-                    position: RelativeRect.fromLTRB(o.dx, o.dy, o.dx + 1, o.dy + 1),
-                    items: [for (final t in g.targets) PopupMenuItem(value: t, child: Row(children: [Icon(t.icon, size: 18, color: c.muted), const SizedBox(width: 12), Text(t.title)]))],
-                  );
-                  if (t != null) _run(t);
-                }),
-              ));
+              // schmal: aufklappen statt schwebender Menüs (die lagen sonst übereinander, weil die Leiste über allem liegt)
+              items.add(row(g.icon, g.title, badge: g.badge, onTap: () {
+                setState(() => _open
+                  ..clear()
+                  ..add(i));
+                MacSidebar.collapsed.value = false;
+              }));
               continue;
             }
             final open = _open.contains(i);
@@ -133,7 +129,7 @@ class _MacSidebarState extends State<MacSidebar> {
                 trailing: Icon(open ? Icons.expand_less : Icons.expand_more, size: 18, color: c.faint)));
             if (open) {
               for (final t in g.targets) {
-                items.add(row(t.icon, t.title, badge: t.badge, sub: true, onTap: () => _run(t)));
+                items.add(row(t.icon, t.title, badge: t.badge, sub: true, hint: t.badge == null ? null : t.hint, onTap: () => _run(t)));
               }
             }
           }

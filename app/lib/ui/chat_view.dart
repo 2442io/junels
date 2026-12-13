@@ -2923,8 +2923,26 @@ class _FollowUps extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final items = _pick();
     final c = AppColors.of(context);
+    // nach einem Scan: gleich den nächsten Code – landet im selben Scan-Chat
+    if (entry.fast == 'produkt' && canScanCodes) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 10),
+        child: Wrap(spacing: 8, runSpacing: 8, children: [
+          ActionChip(
+            avatar: Icon(Icons.qr_code_scanner, size: 16, color: c.mint),
+            label: Text(tr('Nächsten Code scannen')),
+            onPressed: () => scanWithApp(AppScope.read(context)),
+          ),
+          ActionChip(
+            avatar: Icon(Icons.block, size: 16, color: c.mint),
+            label: Text(tr('Meide-Liste')),
+            onPressed: () => openAvoidList(context),
+          ),
+        ]),
+      );
+    }
+    final items = _pick();
     return Padding(
       padding: const EdgeInsets.only(top: 10),
       child: Wrap(spacing: 8, runSpacing: 8, children: [

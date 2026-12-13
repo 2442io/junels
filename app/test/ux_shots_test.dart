@@ -757,7 +757,7 @@ void main() {
         for (var i = 0; i < 5; i++) {
           await tester.pump(const Duration(milliseconds: 120));
         }
-        await tester.tap(find.text('Automatik'));
+        await tester.tap(find.text('Skills & Automatik'));
       },
       'b4b_tippen': () => tester.tap(find.text('Schreib oder sprich …')),
       'b8_skills_seite': () async {

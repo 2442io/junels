@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../state/app_scope.dart';
 import '../state/memory_store.dart';
+import 'graph_page.dart' show openGraph;
 import 'quick_nav.dart';
 import '../l10n.dart';
 
@@ -64,13 +65,41 @@ class _KnowledgePageState extends State<KnowledgePage> {
     final core = app.memory.core().toSet();
 
     return Scaffold(
-      appBar: JAppBar(title: Text(tr('Wissen & Gedächtnis'))),
+      appBar: JAppBar(title: Text(tr('Wissen & Wissensnetz'))),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 820),
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
             children: [
+              // Wissensnetz gehört hierher: oben als eigene Karte mit Stand
+              Card(
+                clipBehavior: Clip.antiAlias,
+                color: const Color(0xFF0B1220),
+                child: InkWell(
+                  onTap: () => openGraph(context),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Row(children: [
+                      const Icon(Icons.hub_outlined, size: 34, color: Color(0xFF6FB7FF)),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(tr('Wissensnetz'), style: t.titleMedium?.copyWith(color: Colors.white)),
+                          const SizedBox(height: 2),
+                          Text(
+                              app.graph.nodes.isEmpty
+                                  ? tr('Noch leer – lies deine GitHub-Repos ein oder trag Produkte mit Funktionen ein.')
+                                  : '${app.graph.products.length} ${tr('Projekte/Produkte')} · ${app.graph.nodes.length} ${tr('Punkte')} · ${app.graph.edges.length} ${tr('Verbindungen')}',
+                              style: t.bodySmall?.copyWith(color: Colors.white70)),
+                        ]),
+                      ),
+                      const Icon(Icons.chevron_right, color: Colors.white70),
+                    ]),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 18),
               Text(tr('Wissensbasis'), style: t.titleLarge),
               const SizedBox(height: 4),
               Text(

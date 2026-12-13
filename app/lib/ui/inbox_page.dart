@@ -121,6 +121,30 @@ class _InboxPageState extends State<InboxPage> {
                   style: t.labelMedium?.copyWith(color: c.muted),
                 ),
               ),
+            // Ergebnisse (was von selbst lief) gehören hierher – oben als eigene Zeile
+            if (!_archive)
+              Card(
+                margin: const EdgeInsets.only(bottom: 10, top: 4),
+                child: ListTile(
+                  leading: Icon(Icons.inbox_outlined, color: app.feedUnread > 0 ? c.violet : c.muted),
+                  title: Text(tr('Ergebnisse'), style: const TextStyle(fontWeight: FontWeight.w600)),
+                  subtitle: Text(app.feedUnread > 0 ? '${app.feedUnread} ${tr('neue Ergebnisse')}' : tr('Was Junels von selbst erledigt hat')),
+                  trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                    if (app.feedUnread > 0)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                        decoration: BoxDecoration(color: c.violet, borderRadius: BorderRadius.circular(10)),
+                        child: Text('${app.feedUnread}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF16261F))),
+                      ),
+                    const Icon(Icons.chevron_right),
+                  ]),
+                  onTap: () {
+                    Navigator.of(context).popUntil((r) => r.isFirst);
+                    app.openFeed();
+                    context.getInheritedWidgetOfExactType<ShellNav>()?.go(AppSection.chat);
+                  },
+                ),
+              ),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(children: [

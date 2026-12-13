@@ -72,7 +72,7 @@ Future<void> scanWithApp(AppController app, {bool newSache = true}) async {
   if (code == null) return; // abgebrochen
   // Foto-Weg ohne erkannten Code: Junels liest Ziffern bzw. Inhalt selbst vom Foto
   if (code.value.isEmpty && code.photo != null) {
-    if (newSache && (app.current?.entries.isNotEmpty ?? false)) app.newConversation();
+    app.openScanChat();
     final err = await app.addAttachment(code.photo!, code.photo!.split('/').last);
     if (err != null) {
       _say(err);
@@ -85,8 +85,8 @@ Future<void> scanWithApp(AppController app, {bool newSache = true}) async {
   final text = gtin != null
       ? '${tr('Barcode gescannt')}: $gtin (${code.format}). ${tr('Was ist drin – und ist etwas von meiner Meide-Liste dabei?')}'
       : '${tr('Code gescannt')} (${code.format}):\n${code.value}';
-  // eigene Sache fürs Produkt, außer man ist gerade mitten in einem Chat und scannt von dort
-  if (newSache && (app.current?.entries.isNotEmpty ?? false)) app.newConversation();
+  // alle Scans landen im selben Chat „Scans“ – so sieht man auch, was man schon gescannt hat
+  app.openScanChat();
   await app.send(text);
 }
 

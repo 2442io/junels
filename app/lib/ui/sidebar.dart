@@ -637,8 +637,15 @@ Future<String?> _pickFolder(BuildContext context, List<String> folders, String? 
       ),
     );
 
+/// Titel eines Chats ändern (Kopfzeile, Verlauf, Menü).
+Future<void> renameChatDialog(BuildContext context, Conversation conv) async {
+  final app = AppScope.read(context);
+  final t = await _askText(context, tr('Chat umbenennen'), tr(conv.title));
+  if (t != null) await app.renameConversation(conv, t);
+}
+
 Future<String?> _askText(BuildContext context, String title, String initial) async {
-  final ctrl = TextEditingController(text: initial);
+  final ctrl = TextEditingController(text: initial)..selection = TextSelection(baseOffset: 0, extentOffset: initial.length);
   final r = await showDialog<String>(
     context: context,
     builder: (ctx) => AlertDialog(
