@@ -279,6 +279,65 @@ final sensitiveField = RegExp(
     r'reisepass|pass(nummer|nr)|ausweis|personalausweis|steuer-?id|steuernummer|führerschein',
     caseSensitive: false);
 
+/// Zu welchem Eintrag von „Meine Daten“ ein Formularfeld gehört (null: zu keinem, oder sensibel).
+/// „name“ steht für Vor- und Nachname zusammen.
+String? myDataKeyFor(String label, [String type = '']) {
+  final l = label.toLowerCase();
+  if (sensitiveField.hasMatch(l)) return null;
+  bool has(String re) => RegExp(re, caseSensitive: false).hasMatch(l);
+  if (type == 'email' || has(r'e-?mail')) return 'email';
+  if (type == 'tel' || has(r'telefon|handy|mobil|phone')) return 'telefon';
+  if (has(r'vorname|first ?name|given')) return 'vorname';
+  if (has(r'nachname|familienname|zuname|last ?name|surname')) return 'nachname';
+  if (has(r'geburts|birth')) return 'geburtsdatum';
+  if (has(r'stra(ss|ß)e|adresse|address|anschrift')) return 'strasse';
+  if (has(r'\bplz\b|postleitzahl|zip|postal')) return 'plz';
+  if (has(r'\bort\b|stadt|wohnort|city|gemeinde')) return 'ort';
+  if (has(r'\bland\b|staat|country')) return 'land';
+  if (has(r'anrede|salutation|geschlecht')) return 'anrede';
+  if (has(r'titel|title|akad')) return 'titel';
+  if (has(r'firma|unternehmen|company|organisation')) return 'firma';
+  if (has(r'^\W*name\b|ihr name|dein name|vollständiger name|full name')) return 'name';
+  return null;
+}
+
+/// Will der Nutzer, dass eine genannte Angabe NICHT hinterlegt wird?
+final dontKeep = RegExp(r'nicht\s+(merken|speichern|hinterlegen)|(don.?t|do not)\s+(save|keep|remember)', caseSensitive: false);
+
+/// Was aus der Antwort des Nutzers auf die Frage nach [key] in „Meine Daten“ gehört (Schlüssel → Wert).
+/// Leer, wenn die Antwort nicht eindeutig ist oder der Nutzer „nicht merken“ dazugeschrieben hat.
+Map<String, String> myDataFromAnswer(String key, String answer) {
+  if (dontKeep.hasMatch(answer)) return const {};
+  final a = answer.trim();
+  if (a.isEmpty || a.contains('\n') || a.length > 80) return const {};
+  switch (key) {
+    case 'email':
+      final m = RegExp(r'[\w.+-]+@[\w-]+(\.[\w-]+)+').firstMatch(a);
+      return m == null ? const {} : {'email': m[0]!};
+    case 'telefon':
+      final m = RegExp(r'\+?\d[\d /()-]{5,}\d').firstMatch(a);
+      return m == null ? const {} : {'telefon': m[0]!.trim()};
+    case 'anrede':
+      final m = RegExp(r'\b(frau|herr|divers|neutral)\b', caseSensitive: false).firstMatch(a);
+      return m == null ? const {} : {'anrede': '${m[0]![0].toUpperCase()}${m[0]!.substring(1).toLowerCase()}'};
+    case 'name':
+      final words = a.split(RegExp(r'\s+'));
+      final ok = words.length >= 2 && words.length <= 4 && words.every((w) => RegExp(r"^[A-ZÄÖÜ][\p{L}'.-]*$", unicode: true).hasMatch(w));
+      return ok ? {'vorname': words.sublist(0, words.length - 1).join(' '), 'nachname': words.last} : const {};
+    case 'geburtsdatum':
+      final m = RegExp(r'\b\d{1,2}\.\s?\d{1,2}\.\s?\d{4}\b|\b\d{4}-\d{2}-\d{2}\b').firstMatch(a);
+      return m == null ? const {} : {'geburtsdatum': m[0]!};
+    case 'plz':
+      final m = RegExp(r'\b\d{4,5}\b').firstMatch(a);
+      return m == null ? const {} : {'plz': m[0]!};
+    case 'vorname' || 'nachname' || 'ort' || 'land' || 'titel' || 'firma' || 'strasse':
+      // nur eine knappe Antwort ohne Satz drumherum
+      final plain = a.split(RegExp(r'\s+')).length <= (key == 'strasse' || key == 'firma' ? 6 : 3) && !RegExp(r'[?!:]|\b(bitte|trag|nimm|schreib|ist|lautet)\b', caseSensitive: false).hasMatch(a);
+      return plain ? {key: a} : const {};
+  }
+  return const {};
+}
+
 /// Welche Formularfelder (F-Nummer → Wert) sich aus „Meine Daten“ füllen lassen.
 /// [fields]: Felder aus dem Formular-Leser (id, label, type, secret, filled, options).
 /// [data]: Schlüssel aus [myDataFields] plus Kundennummern („kunde:<Name>“).
@@ -286,22 +345,11 @@ Map<String, String> autofillPlan(List<Map<String, dynamic>> fields, Map<String, 
   final out = <String, String>{};
   final used = <String>{};
   String? pick(String label, String type) {
+    final key = myDataKeyFor(label, type);
+    if (key != null) return key;
     final l = label.toLowerCase();
     if (sensitiveField.hasMatch(l)) return null;
     bool has(String re) => RegExp(re, caseSensitive: false).hasMatch(l);
-    if (type == 'email' || has(r'e-?mail')) return 'email';
-    if (type == 'tel' || has(r'telefon|handy|mobil|phone')) return 'telefon';
-    if (has(r'vorname|first ?name|given')) return 'vorname';
-    if (has(r'nachname|familienname|zuname|last ?name|surname')) return 'nachname';
-    if (has(r'geburts|birth')) return 'geburtsdatum';
-    if (has(r'stra(ss|ß)e|adresse|address|anschrift')) return 'strasse';
-    if (has(r'\bplz\b|postleitzahl|zip|postal')) return 'plz';
-    if (has(r'\bort\b|stadt|wohnort|city|gemeinde')) return 'ort';
-    if (has(r'\bland\b|staat|country')) return 'land';
-    if (has(r'anrede|salutation|geschlecht')) return 'anrede';
-    if (has(r'titel|title|akad')) return 'titel';
-    if (has(r'firma|unternehmen|company|organisation')) return 'firma';
-    if (has(r'^name\b|ihr name|vollständiger name|full name')) return 'name';
     for (final k in data.keys.where((k) => k.startsWith('kunde:'))) {
       final who = k.substring(6).toLowerCase();
       if (has(r'kunden|vertrags|zählpunkt|mitglieds|referenz') && (l.contains(who) || data.keys.where((x) => x.startsWith('kunde:')).length == 1)) {

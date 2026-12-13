@@ -1,3 +1,56 @@
+/// Einmal den ungefähren Standort holen (für das Wetter am Startbild).
+final class JunelsLocator: NSObject, CLLocationManagerDelegate {
+  static let shared = JunelsLocator()
+  private let manager = CLLocationManager()
+  private var waiting: [FlutterResult] = []
+  private var timer: Timer?
+
+  override init() {
+    super.init()
+    manager.delegate = self
+    manager.desiredAccuracy = kCLLocationAccuracyKilometer
+  }
+
+  func get(ask: Bool, result: @escaping FlutterResult) {
+    let st = CLLocationManager.authorizationStatus()
+    if st == .denied || st == .restricted {
+      result(FlutterError(code: "permission", message: "Standort ist für Junels nicht erlaubt (Systemeinstellungen → Datenschutz → Ortungsdienste)", details: nil))
+      return
+    }
+    if st == .notDetermined && !ask {
+      result(FlutterError(code: "permission", message: "Standort ist für Junels noch nicht erlaubt", details: nil))
+      return
+    }
+    waiting.append(result)
+    if waiting.count > 1 { return }
+    manager.requestLocation()   // fragt beim ersten Mal nach der Erlaubnis
+    timer = Timer.scheduledTimer(withTimeInterval: 25, repeats: false) { [weak self] _ in self?.finish(nil, "Kein Standort gefunden") }
+  }
+
+  private func finish(_ loc: CLLocation?, _ err: String?) {
+    timer?.invalidate()
+    timer = nil
+    let all = waiting
+    waiting = []
+    for r in all {
+      if let l = loc {
+        r(["lat": l.coordinate.latitude, "lon": l.coordinate.longitude])
+      } else {
+        r(FlutterError(code: "location", message: err ?? "Standort nicht verfügbar", details: nil))
+      }
+    }
+  }
+
+  func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+    DispatchQueue.main.async { self.finish(locations.last, nil) }
+  }
+
+  func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+    // „noch unbekannt“ ist kein Fehler – weiter warten
+    if let e = error as? CLError, e.code == .locationUnknown { return }
+    DispatchQueue.main.async { self.finish(nil, "Standort nicht verfügbar – ist er für Junels erlaubt? (Systemeinstellungen → Datenschutz → Ortungsdienste)") }
+  }
+}
 
 // Kanal "junels/device" (Mac): E-Mail, WhatsApp, FaceTime-Anruf, Kalender (EventKit),
 // Kontakte, freigegebene Ordner (Lesezeichen), Dateien suchen/umbenennen/verschieben,
@@ -245,6 +298,9 @@ enum JunelsDevice {
         } catch {
           result(FlutterError(code: "calendar", message: error.localizedDescription, details: nil))
         }
+      // Ungefährer Standort fürs Wetter. ask=false: nur, wenn schon erlaubt (fragt nie von selbst).
+      case "location":
+        JunelsLocator.shared.get(ask: (a["ask"] as? Bool) ?? false, result: result)
       case "calendarList":
         let from = Date(timeIntervalSince1970: ((a["from"] as? NSNumber)?.doubleValue ?? 0) / 1000)
         let to = Date(timeIntervalSince1970: ((a["to"] as? NSNumber)?.doubleValue ?? 0) / 1000)

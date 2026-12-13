@@ -626,6 +626,8 @@ class AppSettings {
     this.tips = true,
     this.tipsDismissed = '',
     this.calendarOk = false,
+    this.autoWeather = false,
+    this.skyPlace = '',
     List<String>? researchSites,
     List<Map<String, dynamic>>? callTemplates,
   })  : voiceSpeed = voiceSpeed ?? {},
@@ -807,6 +809,12 @@ class AppSettings {
   /// Der Kalender des Geräts wurde schon einmal gelesen (Zugriff erteilt) – erst dann zeigt das Startbild den nächsten Termin.
   bool calendarOk;
 
+  /// Das Startbild holt das Wetter für den Standort des Geräts von selbst (vom Nutzer eingeschaltet).
+  bool autoWeather;
+
+  /// Zuletzt ermittelter Ortsname zum gerundeten Standort: „lat,lon|Name“ – spart die Ortsabfrage, solange du am selben Ort bist.
+  String skyPlace;
+
   /// /recherche: nur diese Seiten durchsuchen (leer = ganzes Web).
   final List<String> researchSites;
 
@@ -894,6 +902,8 @@ class AppSettings {
         'tips': tips,
         'tipsDismissed': tipsDismissed,
         'calendarOk': calendarOk,
+        'autoWeather': autoWeather,
+        'skyPlace': skyPlace,
         'researchSites': researchSites,
         if (callTemplates.isNotEmpty) 'callTemplates': callTemplates,
         'toolsVersion': toolsVersion,
@@ -985,6 +995,8 @@ class AppSettings {
         tips: j['tips'] as bool? ?? true,
         tipsDismissed: j['tipsDismissed'] as String? ?? '',
         calendarOk: j['calendarOk'] as bool? ?? false,
+        autoWeather: j['autoWeather'] as bool? ?? false,
+        skyPlace: j['skyPlace'] as String? ?? '',
         researchSites: (j['researchSites'] as List?)?.cast<String>(),
         callTemplates: [
           for (final t in (j['callTemplates'] as List?) ?? const []) if (t is Map) Map<String, dynamic>.from(t),

@@ -207,7 +207,7 @@ class Notifier extends ChangeNotifier {
 
   /// Meldung ins Postfach legen und – je nach Art und Einstellungen – als Push zustellen.
   Future<void> send(NotifyKind kind, String title, String body,
-      {String? target, String source = '', DateTime? at, bool inboxOnly = false}) async {
+      {String? target, String source = '', DateTime? at, bool inboxOnly = false, List<(String, String)> actions = const []}) async {
     title = title.trim().isEmpty ? 'Junels' : title.trim();
     body = body.trim();
     final now = DateTime.now();
@@ -290,7 +290,7 @@ class Notifier extends ChangeNotifier {
         if (count > 1) t = '$title (+${count - 1} weitere)';
       }
     }
-    await BackgroundWork.notify(t, b, conversationId: target, kind: kind.name, id: id);
+    await BackgroundWork.notify(t, b, conversationId: target, kind: kind.name, id: id, actions: actions);
   }
 
   void markRead(InboxItem i) {

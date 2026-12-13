@@ -688,6 +688,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         unawaited(_syncAlarms());
         Future<void>.delayed(const Duration(seconds: 5), _checkSchedule);
         Future<void>.delayed(const Duration(seconds: 3), refreshNextEvent);
+        Future<void>.delayed(const Duration(seconds: 4), refreshSkyWeather);
         Future<void>.delayed(const Duration(seconds: 8), _planFollowUps);
       }
 
@@ -753,6 +754,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       unawaited(notifier.syncNative());
       unawaited(_syncFeedFromDisk());
       unawaited(refreshNextEvent());
+      unawaited(refreshSkyWeather());
       final since = _backgroundSince;
       _backgroundSince = null;
       final c = current;
@@ -2412,10 +2414,10 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Benachrichtigen (Push + Postfach). [target] = Chat-Id oder watch:<id>; [source] bündelt Meldungen gleicher Herkunft.
   Future<void> notifyUser(NotifyKind kind, String title, String body,
-      {String? target, String source = '', DateTime? at}) async {
+      {String? target, String source = '', DateTime? at, List<(String, String)> actions = const []}) async {
     try {
       await BackgroundWork.requestNotifyPermission();
-      await notifier.send(kind, title, body, target: target, source: source, at: at);
+      await notifier.send(kind, title, body, target: target, source: source, at: at, actions: actions);
     } catch (e) {
       appLog('Mitteilungen', '$e', error: true);
     }
@@ -2441,6 +2443,32 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Oberfläche: fragt, welches Daten-Profil verwendet werden soll → Profil-Id, '' = keins, null = abgebrochen
   Future<String?> Function(String purpose, List<DataProfile> profiles)? dataChoiceHandler;
+
+  /// Nach welcher persönlichen Angabe Junels in einem Chat zuletzt gefragt hat (Chat → Eintrag von „Meine Daten“)
+  final Map<String, String> _dataAsk = {};
+
+  /// Legt die Antwort auf eine solche Frage in „Meine Daten“ ab – nur in noch leere Einträge, nie Sensibles.
+  /// Rückgabe: die Namen der hinterlegten Felder (nie die Werte).
+  Future<List<String>> keepMyData(String key, String answer) async {
+    if (dataLocked) return const [];
+    final got = myDataFromAnswer(key, answer);
+    if (got.isEmpty) return const [];
+    if (dataProfiles.isEmpty) {
+      dataProfiles = [DataProfile(name: 'Standard')];
+      defaultDataProfileId = dataProfiles.first.id;
+    }
+    final p = defaultDataProfile!;
+    final names = <String>[];
+    for (final e in got.entries) {
+      if ((p.data[e.key] ?? '').trim().isNotEmpty) continue;
+      p.data[e.key] = e.value;
+      names.add(myDataFields.where((f) => f.$1 == e.key).firstOrNull?.$2 ?? e.key);
+    }
+    if (names.isEmpty) return const [];
+    await saveDataProfiles();
+    appLog('Daten', '„Meine Daten“: ${names.join(', ')} aus deiner Antwort hinterlegt');
+    return names;
+  }
 
   DataProfile? get defaultDataProfile =>
       dataProfiles.where((p) => p.id == defaultDataProfileId).firstOrNull ?? dataProfiles.firstOrNull;
@@ -5516,7 +5544,10 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> _initDevice() async {
     deviceBridge
       ..onLaunchAction = ((a) {
-        pendingLaunch.value = a;
+        // Knopf in einer Mitteilung (Freigeben, Ja, Nein): gleich ausführen, sonst an die Oberfläche
+        handleNoticeAction(a).then((done) {
+          if (!done) pendingLaunch.value = a;
+        });
       })
       ..onShared = receiveShared
       ..onLink = ((u) {
@@ -5535,7 +5566,12 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     unawaited(refreshOnline());
     final (action, shared) = await deviceBridge.takeLaunch();
     if (shared != null) await receiveShared(shared);
-    if (action != null) pendingLaunch.value = action;
+    if (action != null) {
+      final a = action;
+      unawaited(handleNoticeAction(a).then((done) {
+        if (!done) pendingLaunch.value = a;
+      }));
+    }
     unawaited(updateQuickActions());
     if (settings.watchFolders.isNotEmpty) {
       unawaited(Future<void>.delayed(const Duration(seconds: 20), scanWatchFolders));
@@ -6011,6 +6047,109 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     return best;
   }
 
+  /// Wetter für den Standort des Geräts – fürs Startbild, ohne Chat-Eintrag.
+  Map<String, dynamic>? skyWeather;
+  DateTime? skyWeatherAt;
+  bool _skyBusy = false;
+  DateTime? _skyTried;
+
+  /// Standort auf zwei Nachkommastellen (rund 1 km) – genauer geht er nie aus dem Gerät hinaus.
+  static (double, double) roundPlace(double lat, double lon) => ((lat * 100).round() / 100, (lon * 100).round() / 100);
+
+  /// Holt das Wetter für den Standort. Läuft von selbst nur, wenn der Nutzer es eingeschaltet hat
+  /// ([AppSettings.autoWeather]) und höchstens alle 30 Minuten. [ask]: darf die Standort-Berechtigung erfragen.
+  /// Rückgabe: Fehlertext oder null.
+  Future<String?> refreshSkyWeather({bool ask = false}) async {
+    if (headless || !initialized || _skyBusy) return null;
+    if (!settings.autoWeather && !ask) return null;
+    final now = DateTime.now();
+    if (!ask && _skyTried != null && now.difference(_skyTried!) < const Duration(minutes: 30)) return null;
+    _skyBusy = true;
+    _skyTried = now;
+    try {
+      final pos = await deviceBridge.location(ask: ask).timeout(const Duration(seconds: 30));
+      if (pos == null) return 'Der Standort ist gerade nicht verfügbar.';
+      final (lat, lon) = roundPlace(pos.$1, pos.$2);
+      final en = appLang == 'en';
+      final key = '$lat,$lon';
+      var name = settings.skyPlace.startsWith('$key|') ? settings.skyPlace.substring(key.length + 1) : '';
+      if (name.isEmpty) {
+        try {
+          final g = jsonDecode(await httpGetText(Uri.https('api.bigdatacloud.net', '/data/reverse-geocode-client',
+                  {'latitude': '$lat', 'longitude': '$lon', 'localityLanguage': en ? 'en' : 'de'}))
+              .timeout(const Duration(seconds: 10))) as Map<String, dynamic>;
+          name = '${g['city'] ?? ''}'.trim().isNotEmpty ? '${g['city']}'.trim() : '${g['locality'] ?? ''}'.trim();
+        } catch (_) {}
+        if (name.isNotEmpty) {
+          settings.skyPlace = '$key|$name';
+          unawaited(storage.saveSettings(settings));
+        }
+      }
+      final w = jsonDecode(await httpGetText(Uri.https('api.open-meteo.com', '/v1/forecast', {
+        'latitude': '$lat',
+        'longitude': '$lon',
+        'current': 'temperature_2m,weather_code,wind_speed_10m',
+        'daily': 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max',
+        'timezone': 'auto',
+        'forecast_days': '7',
+      })).timeout(const Duration(seconds: 15))) as Map<String, dynamic>;
+      skyWeather = weatherCardData({'name': name.isEmpty ? (en ? 'Your location' : 'Dein Standort') : name}, w, 0, english: en).cast<String, dynamic>();
+      skyWeatherAt = DateTime.now();
+      appLog('Wetter', 'Wetter für den Standort aktualisiert (Startbild)');
+      notifyListeners();
+      return null;
+    } on PlatformException catch (e) {
+      appLog('Wetter', 'Standort: ${e.message}', error: true);
+      return e.message ?? 'Der Standort ist nicht verfügbar.';
+    } catch (e) {
+      appLog('Wetter', 'Standort-Wetter: $e', error: true);
+      return 'Der Wetterdienst ist gerade nicht erreichbar.';
+    } finally {
+      _skyBusy = false;
+    }
+  }
+
+  /// Schaltet das Wetter für den Standort ein (fragt dabei einmal nach der Berechtigung) oder aus.
+  Future<String?> setAutoWeather(bool on) async {
+    settings.autoWeather = on;
+    unawaited(storage.saveSettings(settings));
+    if (!on) {
+      skyWeather = null;
+      skyWeatherAt = null;
+      notifyListeners();
+      return null;
+    }
+    notifyListeners();
+    return refreshSkyWeather(ask: true);
+  }
+
+  /// Aktion aus einer Mitteilung („Freigeben“, „Ja“, „Nein“). true = erledigt, false = keine solche Aktion.
+  Future<bool> handleNoticeAction(String a) async {
+    final i = a.indexOf(':');
+    if (i < 0) return false;
+    final what = a.substring(0, i);
+    if (!const {'approve', 'yes', 'no'}.contains(what)) return false;
+    final conv = conversations.where((c) => c.id == a.substring(i + 1)).firstOrNull;
+    if (conv == null || isLocked(conv)) return true;
+    selectConversation(conv);
+    final entry = conv.entries.lastOrNull;
+    if (entry == null || entry.role != 'assistant') return true;
+    if (what == 'approve') {
+      final idx = entry.actions.indexWhere((x) => x['status'] == 'pending');
+      if (idx >= 0) await runAction(entry, idx, approval: 'Du hast in der Mitteilung „Freigeben“ getippt');
+    } else if (yesNoQuestion(entry.text) && !running) {
+      unawaited(send(what == 'yes' ? tr('Ja') : tr('Nein'), target: conv));
+    }
+    return true;
+  }
+
+  /// Knöpfe für die Mitteilung zu einer fertigen Antwort: Freigeben bei offener Aktion, Ja/Nein bei einer Ja-Nein-Frage.
+  static List<(String, String)> noticeActions(Conversation conv, ChatEntry answer) {
+    if (answer.actions.any((x) => x['status'] == 'pending')) return [('Freigeben', 'approve:${conv.id}')];
+    if (yesNoQuestion(answer.text)) return [('Ja', 'yes:${conv.id}'), ('Nein', 'no:${conv.id}')];
+    return const [];
+  }
+
   /// Was als Nächstes von selbst läuft: geplante Aufgabe oder Ablauf mit Zeitplan (Titel, Zeitpunkt).
   (String, DateTime)? nextAutomatic([DateTime? at]) {
     final now = at ?? DateTime.now();
@@ -6031,6 +6170,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   void _checkSchedule() {
     if (!initialized) return;
     unawaited(refreshNextEvent());
+    unawaited(refreshSkyWeather());
     unawaited(_syncFeedFromDisk());
     // Watchlist braucht kein Modell (Zusammenfassen wartet selbst auf eine freie Engine); offline pausiert
     if (deviceOnline) unawaited(watchlist.checkDue());
@@ -7231,10 +7371,13 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     final away = WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed || current?.id != conv.id;
     if (!voice && !headless && away && answer.text.trim().isNotEmpty && !(inFeed && noHistory)) {
       final body = cleanModelText(answer.text).replaceAll(RegExp(r'[*_#>`]'), '').replaceAll(RegExp(r'\s+'), ' ').trim();
-      unawaited(notifyUser(answer.error == null ? NotifyKind.ergebnis : NotifyKind.warnung,
-          answer.error == null ? 'Antwort ist fertig: ${conv.title}' : 'Fehler in „${conv.title}“',
+      // Wartet die Antwort auf dich, steht der Knopf gleich in der Mitteilung (Android)
+      final acts = answer.error == null ? noticeActions(conv, answer) : const <(String, String)>[];
+      final waits = acts.isNotEmpty;
+      unawaited(notifyUser(answer.error != null ? NotifyKind.warnung : (waits ? NotifyKind.aktion : NotifyKind.ergebnis),
+          answer.error != null ? 'Fehler in „${conv.title}“' : (waits ? 'Junels wartet auf dich: ${conv.title}' : 'Antwort ist fertig: ${conv.title}'),
           body.length > 200 ? '${body.substring(0, 200)}…' : body,
-          target: conv.id, source: 'chat:${conv.id}'));
+          target: conv.id, source: 'chat:${conv.id}', actions: acts));
     }
     if (eng is RemoteBackend) eng.close();
     // Schnelles Modell ist gescheitert → automatisch mit dem starken Modell wiederholen
@@ -7547,6 +7690,15 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       _dataChoice.remove(conv.id);
     } else {
       g.history.add('Nutzer: ${said.length > 400 ? '${said.substring(0, 400)}…' : said}');
+      // Antwort auf die Frage nach einer persönlichen Angabe: in „Meine Daten“ hinterlegen (außer „nicht merken“)
+      final asked = _dataAsk.remove(conv.id);
+      if (asked != null) {
+        final kept = await keepMyData(asked, said);
+        if (kept.isNotEmpty) {
+          g.log.add({'n': '', 'was': 'In „Meine Daten“ hinterlegt', 'warum': 'Damit ich künftig nicht mehr fragen muss', 'ergebnis': kept.join(', '), 'art': 'du'});
+          g.history.add('Hinweis: Der Nutzer hat diese Angabe jetzt hinterlegt – nimm meine_daten, um sie einzutragen.');
+        }
+      }
       g.log.add({'n': '', 'was': 'Deine Antwort', 'warum': '', 'ergebnis': said.length > 200 ? '${said.substring(0, 200)}…' : said, 'art': 'du'});
     }
     final guide = g;
@@ -7627,6 +7779,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           answer.text = out.text.isEmpty ? 'Erledigt.' : out.text;
         case 'frage':
           answer.text = out.text;
+          if (out.field != null) _dataAsk[conv.id] = out.field!;
         case 'uebergabe':
           answer.text = '🙋 ${out.text}\n\nSchreib „weiter“, sobald du so weit bist – dann mache ich weiter.';
         case 'limit':

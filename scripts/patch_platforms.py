@@ -171,6 +171,7 @@ def patch_android():
             ("android.permission.RECEIVE_BOOT_COMPLETED", "Geplante Prompts nach Neustart wieder einplanen"),
             ("android.permission.REQUEST_INSTALL_PACKAGES", "Updates direkt in der App installieren"),
             ("android.permission.READ_CALENDAR", "Termine vorlesen (nur auf Nachfrage)"),
+            ("android.permission.ACCESS_COARSE_LOCATION", "Wetter für den ungefähren Standort (nur wenn eingeschaltet)"),
             ("android.permission.READ_CONTACTS", "Empfänger für E-Mail, WhatsApp und Anrufe finden"),
         ]
         for name, why in perms:
@@ -468,7 +469,7 @@ def patch_macos():
         s = re.sub(r"(RegisterGeneratedPlugins\(registry: flutterViewController\))",
                    r"\1\n    JunelsFiles.register(flutterViewController)\n    JunelsDevice.register(flutterViewController)"
                    r"\n    self.isReleasedWhenClosed = false", s, count=1)
-        s = s.replace("import PDFKit", "import PDFKit\nimport UserNotifications\nimport EventKit\nimport Contacts\nimport Security\nimport Network\nimport AVFoundation\nimport LocalAuthentication", 1)
+        s = s.replace("import PDFKit", "import PDFKit\nimport UserNotifications\nimport EventKit\nimport Contacts\nimport Security\nimport Network\nimport AVFoundation\nimport LocalAuthentication\nimport CoreLocation", 1)
         return (s + (ROOT / "scripts/macos/JunelsFiles.swift").read_text()
                 + (ROOT / "scripts/macos/JunelsDevice.swift").read_text())
 
@@ -484,6 +485,8 @@ def patch_macos():
         # Kalender und Kontakte (nur auf Nachfrage), freigegebene Ordner merken
         d["com.apple.security.personal-information.calendars"] = True
         d["com.apple.security.personal-information.addressbook"] = True
+        # ungefährer Standort fürs Wetter am Startbild (nur wenn eingeschaltet)
+        d["com.apple.security.personal-information.location"] = True
         d["com.apple.security.files.bookmarks.app-scope"] = True
         # Apps steuern (nur Musik-Apps aus der Freigabeliste, z. B. Wiedergabe/Pause bei Spotify)
         d["com.apple.security.automation.apple-events"] = True
@@ -501,6 +504,8 @@ def patch_macos():
         d["NSMicrophoneUsageDescription"] = "Für die Spracheingabe. Die Erkennung läuft lokal auf dem Mac."
         d["NSLocalNetworkUsageDescription"] = "Für den Abgleich von Chats und Gedächtnis mit deinem Handy im WLAN."
         d["NSCalendarsUsageDescription"] = "Damit der Agent dir sagen kann, welche Termine du hast."
+        d["NSLocationUsageDescription"] = "Damit Junels dir am Startbild das Wetter für deinen Standort zeigt."
+        d["NSLocationWhenInUseUsageDescription"] = "Damit Junels dir am Startbild das Wetter für deinen Standort zeigt."
         d["NSAppleEventsUsageDescription"] = "Damit Junels freigegebene Apps wie Spotify steuern kann (Wiedergabe, Pause, nächster Titel) – nur Apps, die du erlaubt hast."
         d["NSCalendarsFullAccessUsageDescription"] = "Damit der Agent dir sagen kann, welche Termine du hast."
         d["NSContactsUsageDescription"] = "Damit der Agent Empfänger für E-Mails, WhatsApp und Anrufe findet."

@@ -1158,6 +1158,17 @@ class _SettingsSection extends StatelessWidget {
         const SizedBox(height: 6),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
+          title: Text(tr('Wetter für meinen Standort von selbst holen')),
+          subtitle: Text(tr('Das Startbild zeigt dann das Wetter für den Ort, an dem du gerade bist. Dafür gehen nur dein auf rund 1 km gerundeter Standort an Open-Meteo (Wetter) und BigDataCloud (Ortsname) – sonst nichts, höchstens alle 30 Minuten.')),
+          value: app.settings.autoWeather,
+          onChanged: (v) async {
+            final messenger = ScaffoldMessenger.of(context);
+            final err = await app.setAutoWeather(v);
+            if (err != null) messenger.showSnackBar(SnackBar(content: Text(tr(err))));
+          },
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
           title: Text(tr('Junels macht von sich aus Vorschläge')),
           subtitle: Text(tr('Höchstens ein Vorschlag auf dem Startbild: ein neues Ergebnis aus Beobachtungen oder ein Auftrag, den du oft gibst. Alles wird nur auf diesem Gerät erkannt.')),
           value: app.settings.tips,

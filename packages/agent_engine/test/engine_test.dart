@@ -2213,6 +2213,16 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
             'Pilot: Suchfelder und Sachfelder bleiben frei');
         check(WebPilot.binding.hasMatch('Jetzt teilnehmen') && WebPilot.binding.hasMatch('Newsletter abonnieren'), 'Pilot: „teilnehmen“ ist verbindlich');
         check(WebPilot.consents(form()).length == 1 && WebPilot.consents(form()).first.contains('Teilnahmebedingungen'), 'Pilot: angekreuzte Einwilligungen werden genannt');
+        // Antwort auf die Rückfrage → „Meine Daten“
+        check(myDataKeyFor('E-mail', 'email') == 'email' && myDataKeyFor('Name') == 'name' && myDataKeyFor('Vorname') == 'vorname' && myDataKeyFor('IBAN') == null && myDataKeyFor('Produktname') == null,
+            'Meine Daten: Feld → Eintrag');
+        check(myDataFromAnswer('email', 'nimm c.muster@firma.at bitte')['email'] == 'c.muster@firma.at', 'Meine Daten: E-Mail aus der Antwort');
+        final nm = myDataFromAnswer('name', 'Anna Maria Huber');
+        check(nm['vorname'] == 'Anna Maria' && nm['nachname'] == 'Huber', 'Meine Daten: Vor- und Nachname');
+        check(myDataFromAnswer('name', 'weiß ich nicht').isEmpty && myDataFromAnswer('name', 'Anna').isEmpty, 'Meine Daten: unklare Antwort wird nicht hinterlegt');
+        check(myDataFromAnswer('anrede', 'herr')['anrede'] == 'Herr' && myDataFromAnswer('telefon', '+43 664 1234567')['telefon'] == '+43 664 1234567', 'Meine Daten: Anrede und Telefon');
+        check(myDataFromAnswer('email', 'c@firma.at, aber nicht merken').isEmpty && myDataFromAnswer('ort', 'Wien – nicht speichern').isEmpty, 'Meine Daten: „nicht merken“ wird geachtet');
+        check(myDataFromAnswer('ort', 'Wien')['ort'] == 'Wien' && myDataFromAnswer('ort', 'trag bitte Wien ein').isEmpty, 'Meine Daten: nur knappe, eindeutige Antworten');
         // Lauf 1: Cookies, erfundener Name, erfundene E-Mail → Frage statt Tippen
         final b = _FakeBrowser()..els = form();
         final h = <String>[];
@@ -2220,6 +2230,7 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
         final a1 = ['{"aktion":"klick","ziel":"3"}', '{"aktion":"tippen","ziel":"6","text":"Max Mustermann"}', '{"aktion":"tippen","ziel":"7","text":"max.mustermann@example.com"}'];
         final o1 = await WebPilot(browser: BrowserTool(() => b), ask: (sys, user) async => a1[k++], handOver: (m) async => true)
             .run(goal: 'fülle für mich https://gewinn.example/ aus', history: h, startUrl: 'https://gewinn.example/', ctx: ToolContext(requestNetwork: (_) async => true));
+        check(o1.field == 'email', 'Pilot: die Frage nennt den Eintrag von „Meine Daten“ (${o1.field})');
         check(o1.kind == 'frage' && o1.text.contains('E-mail'), 'Pilot: fragt nach der E-Mail statt eine zu erfinden (${o1.kind}: ${o1.text})');
         check(b.scripts.any((x) => x.contains('[data-jid="1"]')) && !b.scripts.any((x) => x.contains('[data-jid="3"]')), 'Pilot: klickt „alles ablehnen“, nie „alle akzeptieren“');
         check(!b.scripts.any((x) => x.contains('Mustermann') || x.contains('example.com')), 'Pilot: erfundene Werte erreichen die Seite nie');
@@ -2246,6 +2257,7 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
         var k3 = 0;
         final a3 = ['{"aktion":"waehlen","ziel":"4","text":"Frau"}', '{"aktion":"klick","ziel":"4"}'];
         final o3 = await WebPilot(browser: BrowserTool(() => b3), ask: (sys, user) async => a3[k3++], handOver: (m) async => true).run(goal: 'mach mit', history: [], ctx: ToolContext(requestNetwork: (_) async => true));
+        check(o3.field == 'anrede', 'Pilot: Anrede-Frage nennt den Eintrag (${o3.field})');
         check(o3.kind == 'frage' && o3.text.contains('Anrede') && o3.text.contains('Frau, Herr') && !b3.scripts.any((x) => x.contains('[data-jid="4"]')),
             'Pilot: Anrede wird erfragt, nicht geraten (${o3.text})');
         final b4 = _FakeBrowser()..els = form();

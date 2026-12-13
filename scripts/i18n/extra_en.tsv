@@ -790,3 +790,13 @@ Als Nächstes von selbst	Next on its own
 Schaut in den Kalender	Checking the calendar
 Liest deine Mails	Reading your mail
 Arbeitet mit Dateien	Working with files
+Wetter für meinen Standort	Weather for my location
+Ab jetzt holt Junels das Wetter für deinen Standort von selbst. Abschalten: Einstellungen.	From now on Junels fetches the weather for your location on its own. Turn off: Settings.
+Wetter für den Standort eingeschaltet, aber	Weather for your location is on, but
+Wetter für meinen Standort von selbst holen	Fetch weather for my location automatically
+Das Startbild zeigt dann das Wetter für den Ort, an dem du gerade bist. Dafür gehen nur dein auf rund 1 km gerundeter Standort an Open-Meteo (Wetter) und BigDataCloud (Ortsname) – sonst nichts, höchstens alle 30 Minuten.	The start screen then shows the weather for where you are. Only your location, rounded to about 1 km, is sent to Open-Meteo (weather) and BigDataCloud (place name) – nothing else, at most every 30 minutes.
+Der Standort ist gerade nicht verfügbar.	Your location is not available right now.
+Der Wetterdienst ist gerade nicht erreichbar.	The weather service is not reachable right now.
+Standort ist für Junels noch nicht erlaubt	Location is not yet allowed for Junels
+Der Standort ist am Gerät ausgeschaltet	Location is turned off on this device
+Kein Standort gefunden	No location found

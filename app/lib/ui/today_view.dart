@@ -284,7 +284,11 @@ class TodayPanel extends StatelessWidget {
   Widget _header(BuildContext context, int need, int running, int fresh) {
     final c = AppColors.of(context);
     final now = clock();
-    final w = latestWeather(app.conversations, now: now);
+    var w = latestWeather(app.conversations, now: now);
+    // Wetter für den Standort (von selbst geholt), wenn es frischer ist als die letzte Wetter-Antwort
+    final sky = app.skyWeather, skyAt = app.skyWeatherAt;
+    final own = sky != null && skyAt != null && now.difference(skyAt) <= const Duration(hours: 6) && (w == null || skyAt.isAfter(w.$2));
+    if (own) w = (sky, skyAt, Conversation(id: '', title: ''));
     final days = w == null ? const <Map<String, dynamic>>[] : [for (final d in (w.$1['days'] as List? ?? const [])) (d as Map).cast<String, dynamic>()];
     final day = days.isEmpty ? null : days.first;
     final temp = w == null ? null : ((w.$1['now'] as num?) ?? (day?['max'] as num?))?.round();
@@ -329,7 +333,11 @@ class TodayPanel extends StatelessWidget {
         onTap: w == null
             ? null
             : () {
-                app.selectConversation(w.$3);
+                if (own) {
+                  app.send(tr('Wie wird das Wetter heute?'));
+                  return;
+                }
+                app.selectConversation(w!.$3);
                 context.getInheritedWidgetOfExactType<ShellNav>()?.go(AppSection.chat);
               },
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
@@ -354,11 +362,23 @@ class TodayPanel extends StatelessWidget {
             if (app.canChat)
               InkWell(
                 borderRadius: BorderRadius.circular(16),
-                onTap: () => app.send(tr('Wie wird das Wetter heute?')),
+                // einmal tippen: ab dann holt Junels das Wetter für deinen Standort von selbst
+                onTap: () async {
+                  if (app.settings.autoWeather) {
+                    app.send(tr('Wie wird das Wetter heute?'));
+                    return;
+                  }
+                  final messenger = ScaffoldMessenger.of(context);
+                  final err = await app.setAutoWeather(true);
+                  messenger.showSnackBar(SnackBar(
+                      content: Text(err == null
+                          ? tr('Ab jetzt holt Junels das Wetter für deinen Standort von selbst. Abschalten: Einstellungen.')
+                          : '${tr('Wetter für den Standort eingeschaltet, aber')}: ${tr(err)}')));
+                },
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
                   decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(16)),
-                  child: Text(tr('Wetter für heute holen'), style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: ink)),
+                  child: Text(tr(app.settings.autoWeather ? 'Wetter für heute holen' : 'Wetter für meinen Standort'), style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: ink)),
                 ),
               ),
             if (event != null) eventLine(),

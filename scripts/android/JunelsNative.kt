@@ -70,7 +70,13 @@ object JunelsNative {
                     prefs.edit().putString("notes", keep.toString()).apply()
                     setNoteAlarm(ctx, id, title, body, at, kind)
                 } else {
-                    notify(ctx, title, body, call.argument<String>("conversation"), id, call.argument<String>("kind"))
+                    val acts = ArrayList<Pair<String, String>>()
+                    for (m in call.argument<List<Map<String, Any?>>>("actions") ?: emptyList()) {
+                        val l = m["label"] as? String
+                        val a = m["id"] as? String
+                        if (l != null && a != null) acts.add(Pair(l, a))
+                    }
+                    notify(ctx, title, body, call.argument<String>("conversation"), id, call.argument<String>("kind"), acts)
                 }
                 result.success(true)
             }
@@ -203,7 +209,7 @@ object JunelsNative {
         bmp
     } catch (_: Throwable) { null }
 
-    fun notify(ctx: Context, title: String, body: String, conversation: String?, id: Int, kindName: String? = null) {
+    fun notify(ctx: Context, title: String, body: String, conversation: String?, id: Int, kindName: String? = null, actions: List<Pair<String, String>> = emptyList()) {
         val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val k = kindOf(kindName)
         val kindKey = k.channel.removePrefix("k_")
@@ -248,6 +254,16 @@ object JunelsNative {
             b.addAction(action("junels.SNOOZE", "Schlummern 10 Min", 1))
             b.addAction(action("junels.SNOOZE_1H", "1 Std", 2))
             b.addAction(action("junels.DONE", "Erledigt", 3))
+        }
+        // Knöpfe wie „Freigeben“, „Ja“, „Nein“: öffnen Junels, das die Aktion sofort ausführt
+        for ((i, a) in actions.take(3).withIndex()) {
+            val go = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)!!
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                .setAction("junels.ACT.$id.$i")
+                .putExtra("junels_action", a.second)
+            val pi = PendingIntent.getActivity(ctx, id * 8 + 4 + i, go, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            @Suppress("DEPRECATION")
+            b.addAction(Notification.Action.Builder(null, a.first, pi).build())
         }
         try {
             nm.notify(id, b.build())

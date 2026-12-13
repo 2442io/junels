@@ -66,7 +66,7 @@ class BackgroundWork {
   /// [kind]: aktion | warnung | erinnerung | ergebnis | info | ruhig – bestimmt Kanal, Farbe, Symbol, Ton.
   /// [id]: gleiche id ersetzt eine vorhandene Meldung (Bündeln).
   static Future<void> notify(String title, String body,
-      {String? conversationId, DateTime? at, String kind = 'info', String? id}) async {
+      {String? conversationId, DateTime? at, String kind = 'info', String? id, List<(String, String)> actions = const []}) async {
     try {
       final args = {
         'title': title,
@@ -75,6 +75,8 @@ class BackgroundWork {
         'kind': kind,
         'id': stableId(id ?? '${conversationId ?? title}${at?.millisecondsSinceEpoch ?? ''}'),
         if (at != null) 'at': at.millisecondsSinceEpoch,
+        // Knöpfe in der Mitteilung (Android): Beschriftung und Aktion, die Junels beim Tippen ausführt
+        if (actions.isNotEmpty) 'actions': [for (final a in actions) {'label': a.$1, 'id': a.$2}],
       };
       if (Platform.isAndroid) {
         await _channel.invokeMethod('notify', args);

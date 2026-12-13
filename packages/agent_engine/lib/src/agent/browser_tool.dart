@@ -101,7 +101,10 @@ const browserSnapshotJs = r'''
     // Eingabefelder: nie den eingegebenen Wert lesen (Passwörter, persönliche Daten) – nur Beschriftungen
     var isField=(tag==='input'&&!/^(submit|button|image|reset)$/.test(type))||tag==='textarea'||tag==='select';
     var lab=null;try{lab=e.id?e.ownerDocument.querySelector('label[for="'+CSS.escape(e.id)+'"]'):null;}catch(x){}
-    var label=(isField?'':txt(it(e)))||txt(e.getAttribute('aria-label'))||txt(lab?it(lab):'')||txt(e.getAttribute('placeholder'))||txt(e.getAttribute('title'))||(isField?'':txt(e.value))||(img?txt(img.alt):'')||txt(e.getAttribute('name'));
+    // Beschriftung auch aus aria-labelledby und aus einem umschließenden <label> (Kästchen und Auswahlknöpfe stehen oft so da)
+    var lblBy='';try{var ab=e.getAttribute('aria-labelledby');if(ab){var rt=(e.getRootNode&&e.getRootNode())||e.ownerDocument;lblBy=txt(ab.split(/\s+/).map(function(id){var x=rt.getElementById?rt.getElementById(id):e.ownerDocument.getElementById(id);return x?it(x):'';}).join(' '));}}catch(x){}
+    var wrap='';try{if(isField&&!lab&&e.closest){var wl=e.closest('label');if(wl){var wc=wl.cloneNode(true);Array.prototype.slice.call(wc.querySelectorAll('select,textarea,script,style')).forEach(function(x){x.remove();});wrap=txt(wc.textContent);}}}catch(x){}
+    var label=(isField?'':txt(it(e)))||txt(e.getAttribute('aria-label'))||lblBy||txt(lab?it(lab):'')||wrap||txt(e.getAttribute('placeholder'))||txt(e.getAttribute('title'))||(isField?'':txt(e.value))||(img?txt(img.alt):'')||txt(e.getAttribute('name'));
     if(!label&&tag!=='input'&&tag!=='textarea'&&tag!=='select')continue;
     n++;e.setAttribute('data-jid',String(n));
     var kind=tag==='a'?'link':(tag==='input'||tag==='textarea'||e.getAttribute('contenteditable')==='true'||e.getAttribute('role')==='searchbox')?'input':tag==='select'?'select':'button';
@@ -320,6 +323,9 @@ String formatForm(Map<String, dynamic> f) {
   if (req > 0) b.writeln('Pflichtfelder: ${req - openReq} von $req ausgefüllt${openReq > 0 ? ' – $openReq offen' : ''}');
   return b.toString();
 }
+
+/// Das Skript, mit dem Junels ein Element bedient (klicken, tippen, ankreuzen, wählen) – für den Prüfstand.
+String browserActJs(int id, String action, [String text = '']) => _actJs(id, action, text);
 
 String _actJs(int id, String action, [String text = '', bool submit = false, String attr = 'data-jid']) => '''
 (function(){

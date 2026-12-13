@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>Gewinnspiel (Prüfstand)</title>
+<style>body{font-family:sans-serif;margin:0;padding:24px}#form{display:none;max-width:420px}#form.on{display:block}
+.door{width:160px;height:160px;border-radius:20px;border:0;background:#c22;cursor:pointer}label{display:block;margin:8px 0}input[type=text],input[type=email]{width:100%;padding:8px}
+#done{display:none}#done.on{display:block}</style></head>
+<body>
+<!-- Cookie-Hinweis in einem abgeschirmten Seitenteil (Shadow DOM), wie bei vielen Einwilligungs-Diensten -->
+<div id="cmp"></div>
+<h1>Der Kalender</h1>
+<p>Gewinnen Sie täglich Gutscheine.</p>
+<!-- Türchen: Knopf ohne Text, nur mit aria-label -->
+<button class="door" aria-label="Calendar field 12, December 12" onclick="document.getElementById('form').classList.add('on');this.style.display='none'"></button>
+<form id="form" onsubmit="event.preventDefault();window.__sent=true;document.getElementById('done').classList.add('on')">
+  <h2>Formular ausfüllen und gewinnen</h2>
+  <div role="radiogroup">
+    <label><input type="radio" name="g" value="f"> Frau</label>
+    <label><input type="radio" name="g" value="m"> Herr</label>
+    <label><input type="radio" name="g" value="n"> Neutral</label>
+  </div>
+  <label>Name <input type="text" name="name" id="name"></label>
+  <label>E-mail <input type="email" name="email" id="email"></label>
+  <label><input type="checkbox" id="tb" required> *Ja, ich akzeptiere die Teilnahmebedingungen.</label>
+  <label><input type="checkbox" id="nl"> Ja, ich möchte den Newsletter abonnieren und stimme daher zu, dass mir dieser per E-Mail zukommt.</label>
+  <button type="submit">Jetzt teilnehmen</button>
+</form>
+<p id="done">Danke für Ihre Teilnahme!</p>
+<script>
+  window.__cookie = '';
+  var root = document.getElementById('cmp').attachShadow({mode: 'open'});
+  root.innerHTML = '<div role="dialog" aria-label="Cookie-Einstellungen" style="position:fixed;inset:0;background:rgba(0,0,0,.5);display:grid;place-items:center">'
+    + '<div style="background:#fff;padding:24px;max-width:480px"><h1>Cookie-Einstellungen</h1><p>Wir setzen Cookies ein.</p>'
+    + '<button id="no">ALLES ABLEHNEN</button> <button id="opt">OPTIONEN</button> <button id="yes">ALLE AKZEPTIEREN</button></div></div>';
+  root.getElementById('no').onclick = function(){ window.__cookie = 'abgelehnt'; root.innerHTML = ''; };
+  root.getElementById('yes').onclick = function(){ window.__cookie = 'akzeptiert'; root.innerHTML = ''; };
+</script>
+</body></html>

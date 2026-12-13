@@ -1,0 +1,38 @@
+name: Prüfstand Begleiten
+# Lässt den echten Seiten-Leser und den echten Pilot von Junels in einem echten Chrome laufen –
+# gegen mitgelieferte Seiten (entscheiden über rot/grün) und, von Hand gestartet, gegen echte Seiten.
+# Auf echten Seiten wird nie etwas eingetragen oder abgeschickt.
+on:
+  workflow_dispatch:
+    inputs:
+      echt:
+        description: 'Auch echte Seiten prüfen (SPAR, oesterreich.gv.at, wien.gv.at)'
+        type: boolean
+        default: true
+  push:
+    branches: [main]
+    paths:
+      - 'packages/agent_engine/lib/src/agent/browser_tool.dart'
+      - 'packages/agent_engine/lib/src/agent/web_pilot.dart'
+      - 'packages/agent_engine/lib/src/agent/web_job.dart'
+      - 'packages/agent_engine/tool/pilot_bench.dart'
+      - 'packages/agent_engine/tool/pruefstand/**'
+      - '.github/workflows/pruefstand.yml'
+jobs:
+  pruefstand:
+    name: Prüfstand
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dart-lang/setup-dart@v1
+      - name: Chrome starten
+        run: |
+          google-chrome --headless=new --no-sandbox --disable-gpu --remote-debugging-port=9222 --lang=de-AT about:blank > /tmp/chrome.log 2>&1 &
+          for i in $(seq 1 20); do curl -s http://127.0.0.1:9222/json/version > /dev/null && break; sleep 1; done
+          curl -s http://127.0.0.1:9222/json/version | head -3
+      - name: Prüfstand
+        working-directory: packages/agent_engine
+        run: |
+          dart pub get
+          dart run tool/pilot_bench.dart ${{ (github.event_name == 'workflow_dispatch' && inputs.echt) && '--live' || '' }}

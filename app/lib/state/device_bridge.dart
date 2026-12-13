@@ -45,6 +45,14 @@ class DeviceBridge implements DeviceActions {
     return [for (final m in r) ('${m['name']}', '${m['id']}')];
   }
 
+  /// Ungefährer Standort des Geräts (Breite, Länge). [ask]: darf die Berechtigung erfragen – sonst nur,
+  /// wenn sie schon erteilt ist. null = nicht verfügbar.
+  Future<(double, double)?> location({bool ask = false}) async {
+    final m = await _ch.invokeMapMethod<String, dynamic>('location', {'ask': ask});
+    final lat = (m?['lat'] as num?)?.toDouble(), lon = (m?['lon'] as num?)?.toDouble();
+    return lat == null || lon == null ? null : (lat, lon);
+  }
+
   Future<void> launchApp(String id) => _ch.invokeMethod('launchApp', {'id': id});
   Future<void> mediaKey(String id, String key) => _ch.invokeMethod('mediaKey', {'id': id, 'key': key});
   Future<void> openInApp(String id, String url) => _ch.invokeMethod('openInApp', {'id': id, 'url': url});

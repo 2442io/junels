@@ -249,6 +249,61 @@ object JunelsDevice {
                     start(ctx, intent)
                     result.success(true)
                 }
+                // Ungefährer Standort fürs Wetter. ask=false: nur, wenn die Berechtigung schon erteilt ist (fragt nie von selbst).
+                "location" -> {
+                    val perm = Manifest.permission.ACCESS_COARSE_LOCATION
+                    if (call.argument<Boolean>("ask") != true && !granted(ctx, perm)) {
+                        result.error("permission", "Standort ist für Junels noch nicht erlaubt", null)
+                    } else withPermission(ctx, activity, perm, result) {
+                        try {
+                            val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as android.location.LocationManager
+                            var best: android.location.Location? = null
+                            for (p in lm.getProviders(true)) {
+                                val l = try { lm.getLastKnownLocation(p) } catch (_: SecurityException) { null } ?: continue
+                                if (best == null || l.time > best!!.time) best = l
+                            }
+                            fun send(l: android.location.Location) = result.success(mapOf("lat" to l.latitude, "lon" to l.longitude))
+                            val known = best
+                            if (known != null && System.currentTimeMillis() - known.time < 2 * 3600_000L) {
+                                send(known)
+                            } else {
+                                val provider = when {
+                                    lm.isProviderEnabled(android.location.LocationManager.NETWORK_PROVIDER) -> android.location.LocationManager.NETWORK_PROVIDER
+                                    lm.isProviderEnabled(android.location.LocationManager.GPS_PROVIDER) -> android.location.LocationManager.GPS_PROVIDER
+                                    else -> null
+                                }
+                                if (provider == null) {
+                                    if (known != null) send(known) else result.error("location", "Der Standort ist am Gerät ausgeschaltet", null)
+                                } else {
+                                    var done = false
+                                    val main = Handler(Looper.getMainLooper())
+                                    val listener = object : android.location.LocationListener {
+                                        override fun onLocationChanged(l: android.location.Location) {
+                                            if (done) return
+                                            done = true
+                                            lm.removeUpdates(this)
+                                            send(l)
+                                        }
+                                        override fun onProviderEnabled(provider: String) {}
+                                        override fun onProviderDisabled(provider: String) {}
+                                        @Deprecated("alt") override fun onStatusChanged(provider: String?, status: Int, extras: android.os.Bundle?) {}
+                                    }
+                                    @Suppress("DEPRECATION")
+                                    lm.requestSingleUpdate(provider, listener, Looper.getMainLooper())
+                                    main.postDelayed({
+                                        if (!done) {
+                                            done = true
+                                            lm.removeUpdates(listener)
+                                            if (known != null) send(known) else result.error("location", "Kein Standort gefunden", null)
+                                        }
+                                    }, 12000)
+                                }
+                            }
+                        } catch (e: Exception) {
+                            result.error("location", e.message ?: "Standort nicht verfügbar", null)
+                        }
+                    }
+                }
                 "calendarList" -> withPermission(ctx, activity, Manifest.permission.READ_CALENDAR, result) {
                     Thread {
                         try {

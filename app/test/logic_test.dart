@@ -952,4 +952,18 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
       expect(JunelsGesture.fit(JunelsGesture.orbit, JunelsWear.none), JunelsGesture.orbit);
     });
   });
+
+  group('Mitteilungen mit Knöpfen, Standort', () {
+    test('Freigeben bei offener Aktion, Ja/Nein bei einer Ja-Nein-Frage, sonst nichts', () {
+      final conv = Conversation(id: 'c1', title: 'x');
+      final pending = ChatEntry(role: 'assistant', text: 'Die Mail ist fertig.')..actions.add({'status': 'pending', 'name': 'Sarah'});
+      expect(AppController.noticeActions(conv, pending), [('Freigeben', 'approve:c1')]);
+      expect(AppController.noticeActions(conv, ChatEntry(role: 'assistant', text: 'Soll ich den Termin buchen?')), [('Ja', 'yes:c1'), ('Nein', 'no:c1')]);
+      expect(AppController.noticeActions(conv, ChatEntry(role: 'assistant', text: 'Hier sind drei Angebote.')), isEmpty);
+    });
+    test('Standort verlässt das Gerät nur auf rund 1 km gerundet', () {
+      expect(AppController.roundPlace(48.208176, 16.373819), (48.21, 16.37));
+      expect(AppController.roundPlace(-33.8688, 151.2093), (-33.87, 151.21));
+    });
+  });
 }

@@ -6,6 +6,7 @@
 import 'dart:convert';
 
 import 'browser_tool.dart';
+import 'web_job.dart';
 import 'tool.dart';
 
 /// Eine Entscheidung des Modells.
@@ -94,10 +95,13 @@ class PilotStep {
 
 /// Wie der Lauf endete. kind: frage | fertig | uebergabe | limit | stopp | fehler
 class PilotOutcome {
-  PilotOutcome(this.kind, this.text, this.steps);
+  PilotOutcome(this.kind, this.text, this.steps, {this.field});
   final String kind;
   final String text;
   final int steps;
+
+  /// Bei einer Frage nach einer persönlichen Angabe: der Eintrag von „Meine Daten“ (z. B. „email“), sonst null.
+  final String? field;
 }
 
 const pilotSystemPrompt = '''
@@ -487,7 +491,13 @@ class WebPilot {
           }
           history.add('$n. Junels fragte den Nutzer nach „$name“.');
           onStep?.call(PilotStep(n, dd.thought, 'Frage an dich', 'persönliche Angabe „$name“'));
-          return PilotOutcome('frage', 'Das Formular verlangt „$name“. Was soll ich dort eintragen? (Du kannst deine Angaben auch unter „Meine Daten“ hinterlegen – dann trage ich sie künftig selbst ein.)', n);
+          final key = myDataKeyFor('${e['label'] ?? ''} ${e['name'] ?? ''}', '${e['type'] ?? ''}');
+          return PilotOutcome(
+              'frage',
+              'Das Formular verlangt „$name“. Was soll ich dort eintragen?'
+                  '${key == null ? '' : ' Ich hinterlege die Angabe dann in „Meine Daten“ und frage künftig nicht mehr – schreib „nicht merken“ dazu, wenn du das nicht willst.'}',
+              n,
+              field: key);
         }
       }
       // Freiwillige Werbe-Einwilligung (Newsletter …): nur, wenn der Nutzer sie wollte
@@ -525,7 +535,13 @@ class WebPilot {
           }
           history.add('$n. Junels fragte den Nutzer nach „$name“.');
           onStep?.call(PilotStep(n, dd.thought, 'Frage an dich', 'persönliche Angabe „$name“'));
-          return PilotOutcome('frage', 'Das Formular verlangt „$name“. Was soll ich dort eintragen?${opts.isEmpty ? '' : ' Zur Auswahl: $opts.'}', n);
+          final key = isSalutation ? 'anrede' : myDataKeyFor(what);
+          return PilotOutcome(
+              'frage',
+              'Das Formular verlangt „$name“. Was soll ich dort eintragen?${opts.isEmpty ? '' : ' Zur Auswahl: $opts.'}'
+                  '${key == null ? '' : ' Ich hinterlege die Angabe dann in „Meine Daten“ – schreib „nicht merken“ dazu, wenn du das nicht willst.'}',
+              n,
+              field: key);
         }
       }
       // Verbindliches Absenden: der Nutzer entscheidet
