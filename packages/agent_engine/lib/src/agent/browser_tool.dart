@@ -442,6 +442,15 @@ class BrowserTool extends AgentTool {
     return myData?.call() ?? const <String, String>{};
   }
 
+  /// Anmeldung aus dem Tresor: gibt es Zugangsdaten für diese Website?
+  Future<bool> Function(String host)? hasLogin;
+
+  /// Zugangsdaten holen – die App fragt vorher nach Fingerabdruck/Gerätecode. null = keine oder nicht bestätigt.
+  /// Die Werte gehen direkt in die Felder; das Modell sieht sie nie.
+  Future<(String user, String pass)?> Function(String host)? useLogin;
+
+  String get currentHost => _host;
+
   static const _noData = 'Der Nutzer möchte hier keine gespeicherten Daten verwenden. Frag ihn nach den nötigen Angaben und trag sie mit type ein.';
 
   final SeenStore? seen;
@@ -616,6 +625,8 @@ class BrowserTool extends AgentTool {
         return _form(d);
       case 'autofill' || 'ausfüllen':
         return _autofill(d);
+      case 'login' || 'anmelden':
+        return _login(d);
       case 'locate' || 'standort':
         return _locate(d, target);
       case 'collect' || 'sammeln':
@@ -815,6 +826,31 @@ class BrowserTool extends AgentTool {
             ? 'Ausfüllen aus „Meine Daten“ hat nicht geklappt.'
             : 'Aus „Meine Daten“ ausgefüllt (die Werte sieht nur der Nutzer): ${done.join(', ')}. '
                 'Prüfe, was noch offen ist; 🔒-Felder trägt der Nutzer selbst ein, absenden tut der Nutzer.');
+  }
+
+  /// Mit den Zugangsdaten aus dem Tresor anmelden (Benutzername + Passwort direkt in die Felder).
+  Future<String> _login(BrowserDriver d) async {
+    final use = useLogin;
+    if (use == null) return 'FEHLGESCHLAGEN: Anmelden aus dem Tresor ist hier nicht eingerichtet.';
+    if (_lastUrl.isEmpty) await _read(d);
+    await _form(d);
+    final pw = _lastFields.where((f) => '${f['type']}' == 'password').firstOrNull;
+    if (pw == null) return 'FEHLGESCHLAGEN: Auf dieser Seite ist kein Passwortfeld.';
+    final cred = await use(_host);
+    if (cred == null) {
+      return 'FEHLGESCHLAGEN: Für $_host liegt keine Anmeldung im Tresor oder der Nutzer hat nicht bestätigt. Übergib die Anmeldung an den Nutzer (uebergabe).';
+    }
+    final idx = _lastFields.indexOf(pw);
+    final user = [
+      for (final f in _lastFields.take(idx))
+        if ('${f['kind']}' == 'input' && const {'email', 'text', 'input', 'tel', ''}.contains('${f['type'] ?? ''}')) f
+    ].lastOrNull;
+    d.showActivity('meldet dich an (Tresor)');
+    if (user != null && cred.$1.isNotEmpty) await _act(d, _actJs(_num(user['id']), 'type', cred.$1, false, 'data-jfid'));
+    await _act(d, _actJs(_num(pw['id']), 'type', cred.$2, false, 'data-jfid'));
+    return _form(d,
+        note: 'Anmeldedaten aus dem Tresor eingetragen (der Nutzer hat mit Fingerabdruck/Code bestätigt; die Werte sieht die KI nicht). '
+            'Jetzt auf den Knopf zum Anmelden klicken.');
   }
 
   /// In ein Suchfeld tippen: Erscheinen Vorschläge oder Treffer von selbst, bleibt es dabei (das Modell wählt aus);

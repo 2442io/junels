@@ -32,6 +32,7 @@ import '../state/sync_service.dart' show PrivacyLevel;
 import 'notify_settings_page.dart';
 import 'self_test_page.dart';
 import 'compute_page.dart';
+import 'logins_page.dart';
 import 'costume_picker.dart';
 import 'junels_figure.dart' show junelsCostumes;
 import 'scan.dart';
@@ -66,7 +67,7 @@ const settingsHubs = <String, List<String>>{
   'agent': ['agent', 'systemprompt'],
   'guard': ['guard'],
   'voice': ['voice'],
-  'ext': ['device', 'vault', 'ext'],
+  'ext': ['device', 'vault', 'logins', 'ext'],
   'web': ['browser', 'sites'],
   'app': ['app', 'costume', 'notify'],
   'account': ['sync', 'mydata', 'avoid', 'data'],
@@ -116,6 +117,10 @@ List<SettingsEntry> settingsParts(AppController app) => [
       SettingsEntry('models', 'KI', Icons.memory, tr('Modell auf dem Gerät'),
           app.engine == null ? tr('Kein Modell geladen · Systemcheck, Modelle laden') : tr('Systemcheck, Modell laden, automatische Modellwahl'),
           keywords: [tr('Systemcheck'), 'Context', 'GGUF', tr('schnelles Modell'), tr('starkes Modell'), 'Download', 'lokal']),
+      SettingsEntry('logins', tr('Verbindungen'), Icons.key_outlined, tr('Anmeldungen'),
+          tr('Junels meldet dich beim Begleiten selbst an – nach Fingerabdruck, die KI sieht kein Passwort'),
+          keywords: [tr('Passwort'), 'Login', tr('Anmelden'), tr('Tresor'), tr('Zugangsdaten')],
+          open: openLogins),
       SettingsEntry('rechner', 'KI', Icons.dns_outlined, tr('Junels-Rechner'),
           app.settings.computeHost
               ? tr('Dieses Gerät rechnet für deine anderen Geräte')

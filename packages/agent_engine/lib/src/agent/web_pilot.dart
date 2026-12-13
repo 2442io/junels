@@ -23,6 +23,7 @@ const _pilotActions = {
   'type': 'type', 'tippen': 'type', 'tippe': 'type', 'eingeben': 'type', 'schreiben': 'type', 'fill': 'type',
   'select': 'select', 'waehlen': 'select', 'wählen': 'select', 'auswaehlen': 'select', 'auswählen': 'select',
   'check': 'check', 'haken': 'check', 'ankreuzen': 'check',
+  'login': 'login', 'anmelden': 'login', 'tresor': 'login',
   'autofill': 'autofill', 'meine_daten': 'autofill', 'meinedaten': 'autofill', 'daten': 'autofill',
   'locate': 'locate', 'mein_ort': 'locate', 'meinort': 'locate', 'standort': 'locate', 'ort': 'locate',
   'scroll': 'scroll', 'scrollen': 'scroll',
@@ -72,7 +73,7 @@ PilotDecision? parsePilotDecision(String raw) {
 
 /// Grammatik (GBNF) für lokale Modelle: erzwingt genau das JSON-Objekt mit einer erlaubten Aktion.
 String pilotGrammar() {
-  const acts = ['klick', 'tippen', 'waehlen', 'haken', 'meine_daten', 'mein_ort', 'scrollen', 'zurueck', 'neu_laden', 'oeffnen', 'frage', 'uebergabe', 'fertig'];
+  const acts = ['klick', 'tippen', 'waehlen', 'haken', 'meine_daten', 'anmelden', 'mein_ort', 'scrollen', 'zurueck', 'neu_laden', 'oeffnen', 'frage', 'uebergabe', 'fertig'];
   final b = StringBuffer()
     ..writeln(r'root ::= "{" ws "\"gedanke\":" ws str "," ws "\"aktion\":" ws act "," ws "\"ziel\":" ws str "," ws "\"text\":" ws str ws "}"')
     ..writeln('act ::= ${acts.map((a) => '"\\"$a\\""').join(' | ')}')
@@ -145,6 +146,7 @@ Aktionen:
 - tippen (ziel, text): Text in ein Feld schreiben. Bei Suchfeldern erscheinen danach oft Vorschläge oder Treffer als neue Elemente – dann einen davon anklicken
 - waehlen (ziel, text = Option): Auswahlfeld
 - haken (ziel): Kästchen ankreuzen
+- anmelden: meldet den Nutzer mit seinen Zugangsdaten aus dem Tresor an (Benutzername + Passwort, er bestätigt mit Fingerabdruck). Nimm das auf Anmeldeseiten, bevor du an den Nutzer übergibst.
 - meine_daten: trägt die hinterlegten Daten des Nutzers (Name, Adresse, E-Mail, Telefon) in alle passenden Felder ein. Du kennst diese Werte nicht – nimm diese Aktion, statt danach zu fragen.
 - mein_ort (ziel = Nummer des Suchfelds): trägt PLZ/Ort des Nutzers in dieses Orts-, Filial- oder Adress-Suchfeld ein und sucht. Tippe nie selbst einen Ort, den du nicht kennst.
 - scrollen (text = runter oder rauf): wenn das Gesuchte nicht zu sehen ist
@@ -354,8 +356,14 @@ class WebPilot {
   /// Der nächste Schritt, wenn er eindeutig ist – sonst null (dann entscheidet das Modell).
   /// [loose]: auch weichere Fälle (das Modell wollte gerade scrollen oder fragen).
   static PilotDecision? autoStep(String goal, String page, List<String> history, List<Map<String, dynamic>> els,
-      {required String Function(String id) label, bool loose = false}) {
+      {required String Function(String id) label, bool loose = false, bool login = false}) {
     if (els.isEmpty) return null;
+    // Anmeldeseite und Zugangsdaten im Tresor: anmelden (einmal je Seite)
+    if (login &&
+        els.any((e) => e['kind'] == 'input' && e['type'] == 'password') &&
+        !(history.isNotEmpty && history.sublist(history.length > 4 ? history.length - 4 : 0).any((h) => h.contains('Zugangsdaten aus dem Tresor')))) {
+      return PilotDecision(action: 'login', thought: 'Anmeldeseite – deine Zugangsdaten aus dem Tresor');
+    }
     final recent = history.length > 12 ? history.sublist(history.length - 12) : history;
     int tries(String l) => history.where((h) => h.contains('Klicke „$l“')).length;
     bool clicked(String l) => tries(l) > 0;
@@ -495,7 +503,9 @@ class WebPilot {
       onThinking?.call(n + 1);
       // Eindeutige Schritte (Cookie-Hinweis, „Termin buchen“, freien Termin wählen, Formular mit Meine Daten) macht
       // Junels selbst – ohne das Modell zu fragen. Das kleine Modell am Handy scrollte sonst nur herum und fragte.
-      var d = _fromRecipe() ?? autoStep(goal, page, history, browser.lastElements, label: _label);
+      final canLogin = browser.lastElements.any((e) => e['kind'] == 'input' && e['type'] == 'password') &&
+          (await browser.hasLogin?.call(browser.currentHost) ?? false);
+      var d = _fromRecipe() ?? autoStep(goal, page, history, browser.lastElements, label: _label, login: canLogin);
       if (d == null) {
         var raw = await ask(pilotSystemPrompt, _user(goal, history, page, hint));
         if (isStopped?.call() ?? false) return PilotOutcome('stopp', '', n);
@@ -593,6 +603,7 @@ class WebPilot {
         'select' => ('Wähle „${_cut(dd.text, 40)}“ bei „${_label(dd.target)}“', {'action': 'select', 'target': dd.target, 'text': dd.text}),
         'check' => ('Kreuze „${_label(dd.target)}“ an', {'action': 'check', 'target': dd.target, 'text': 'ja'}),
         'autofill' => ('Trage deine hinterlegten Daten ein', {'action': 'autofill'}),
+        'login' => ('Melde dich mit deinen Zugangsdaten aus dem Tresor an', {'action': 'login'}),
         'locate' => ('Suche in deiner Nähe (PLZ/Ort aus deinen Daten)', {'action': 'locate', 'target': dd.target}),
         'scroll' => (
             RegExp(r'rauf|hoch|up|oben').hasMatch('${dd.text} ${dd.target}'.toLowerCase()) ? 'Scrolle nach oben' : 'Scrolle nach unten',
@@ -750,7 +761,7 @@ class WebPilot {
       final noChange = res.startsWith('HINWEIS: Nach dem Klick') || res.startsWith('HINWEIS: „') || stuckScroll;
       // Leerlauf über verschiedene Elemente hinweg: mehrere Schritte hintereinander ohne jede Wirkung
       idle = (noChange || failed) ? idle + 1 : 0;
-      if (dd.action == 'autofill' || dd.action == 'locate') {
+      if (dd.action == 'autofill' || dd.action == 'locate' || dd.action == 'login') {
         // danach wieder die bedienbaren Elemente (Nummern) zeigen
         page = '$note\n${await _do({'action': 'read'}, ctx)}';
       } else {
@@ -760,7 +771,7 @@ class WebPilot {
           ? 'FEHLGESCHLAGEN: ${_cut(note.replaceFirst(RegExp(r'^(FEHLER|FEHLGESCHLAGEN):\s*'), ''), 160)}'
           : noChange
               ? (stuckScroll ? 'keine Veränderung – die Seite ist dort schon am Ende; scrollen bringt nichts' : 'keine sichtbare Veränderung')
-              : (dd.action == 'autofill' || dd.action == 'locate')
+              : (dd.action == 'autofill' || dd.action == 'locate' || dd.action == 'login')
                   ? _cut(note, 160)
                   : _pageUrl(page).isNotEmpty && _pageUrl(page) != lastUrl
                       ? 'ok – neue Seite ${Uri.tryParse(_pageUrl(page))?.path ?? ''} (${_cut(_pageTitle(page), 50)})'

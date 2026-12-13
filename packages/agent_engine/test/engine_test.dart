@@ -2914,6 +2914,15 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
           {'id': 5, 'kind': 'link', 'label': 'Donnerstag, 01. Oktober 2026'}
         ], label: (_) => 'Donnerstag, 01. Oktober 2026') ==
         null, 'mit Wunschtermin entscheidet das Modell');
+    final loginEls = <Map<String, dynamic>>[
+      {'id': 1, 'kind': 'input', 'type': 'email', 'label': 'E-Mail', 'filled': 0},
+      {'id': 2, 'kind': 'input', 'type': 'password', 'label': 'Passwort', 'secret': 1, 'filled': 0},
+    ];
+    check(WebPilot.autoStep(goal, 'Anmelden', [], loginEls, label: (_) => '', login: true)?.action == 'login', 'Anmeldeseite + Tresor → anmelden');
+    check(WebPilot.autoStep(goal, 'Anmelden', ['1. Melde dich mit deinen Zugangsdaten aus dem Tresor an → ok'], loginEls, label: (_) => '', login: true)?.action != 'login',
+        'nicht zweimal hintereinander');
+    final steps = [RecipeStep('click', 'Servicestelle Wien'), RecipeStep('autofill', '')];
+    check(RecipeStep.fromJson(steps.first.toJson()).label == 'Servicestelle Wien', 'Weg-Schritt speichern/laden');
     check(WebPilot.autoStep('fass die Seite zusammen', 'x', [], [
           {'id': 1, 'kind': 'link', 'label': 'Termin buchen'}
         ], label: (_) => 'Termin buchen') ==

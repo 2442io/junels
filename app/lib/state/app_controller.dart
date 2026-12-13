@@ -24,6 +24,7 @@ import '../version.dart';
 import '../data/storage.dart';
 import 'background_work.dart';
 import 'goals.dart';
+import 'logins.dart';
 import 'recipes.dart';
 import 'app_control.dart';
 import 'loose_ends.dart';
@@ -2833,7 +2834,9 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
 
   late final BrowserTool browserTool = BrowserTool(() => headless ? null : browser,
       allow: siteAllow, myData: () => defaultDataProfile?.data ?? const {}, seen: _SeenFile(this), download: (u, n) => browser.download(u, n))
-    ..pickData = _pickData;
+    ..pickData = _pickData
+    ..hasLogin = Logins.has
+    ..useLogin = (host) => Logins.use(host, confirmFallback: (t) => browser.confirm('Anmelden?', t));
 
   // ------------------------------------------------------------ „Meine Daten“ (Profile, verschlüsselt)
 
