@@ -14,6 +14,7 @@ import 'conversation_page.dart';
 import 'nav.dart';
 import 'graph_page.dart';
 import 'history_page.dart';
+import 'tour.dart';
 import 'profile_picker.dart';
 import 'scan.dart';
 import 'sidebar.dart';
@@ -53,8 +54,8 @@ List<MenuGroup> menuGroups(AppController app) {
   final skills = app.skills.enabled.length;
   return [
     // Alles an einem Ort: Chats, Gespräche, Mitschriften, Automatik, Aufgefallenes, Vorschläge
-    MenuGroup(Icons.history, tr('Verlauf'), tr('Über alles suchen – Chats, Gespräche, Mitschriften, Automatik'), [
-      MenuTarget(Icons.history, tr('Verlauf'), (c) => openHistory(c)),
+    MenuGroup(Icons.manage_search, tr('Verlauf'), tr('Über alles suchen – Chats, Gespräche, Mitschriften, Automatik'), [
+      MenuTarget(Icons.manage_search, tr('Verlauf'), (c) => openHistory(c)),
     ]),
     MenuGroup(Icons.auto_awesome_outlined, tr('Skills'), tr('Skills, Abläufe und Vorlagen'), [
       sec(AppSection.skills, badge: skills > 0 ? '$skills' : null),
@@ -92,6 +93,7 @@ List<MenuGroup> menuGroups(AppController app) {
       MenuTarget(Icons.dashboard_outlined, tr('Artefakte & Metriken'), (c) => ShellControls.openRight?.call()),
       MenuTarget(Icons.system_update_alt, tr('Versionen & Update'), openUpdates, badge: app.updates.available.value != null ? '1' : null),
       sec(AppSection.help),
+      MenuTarget(Icons.tour_outlined, tr('Geführte Tour'), (c) => showTour(c, app, tourSteps)),
     ]),
   ];
 }

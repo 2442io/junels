@@ -14,6 +14,13 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.149.0', [
+    'Geführte Tour: Junels läuft selbst von Station zu Station, zieht sich passende Kostüme an und erklärt Eingabe, Farben, Startbild, Suche, Skills, Gespräch, Wissensnetz und Scannen. Beim ersten Start automatisch, nach Updates mit Neuem: „Nur Neues“, „Ganze Tour“ oder „Überspringen“. Jederzeit im Schnellmenü unter Einstellungen',
+    'Junels ist jetzt auf jeder Seite da – auch am Mac – und lässt sich überall hinziehen. Lass ihn an seinem Platz in der Eingabe los, dann setzt er sich wieder dorthin',
+    'Updates: Die Suche nach einer neuen Version läuft automatisch (beim Öffnen der Update-Seite und wenn du nach längerer Pause zurückkommst). Ist eine da, erscheint oben ein Hinweis mit „Ansehen“',
+    'Mac: Die Leiste links ist neu – mit Beschriftung, allen Bereichen zum Aufklappen, Modellstand und Version. Sie bleibt immer da (auch auf Unterseiten) und lässt sich schmal einklappen. Die alte Symbolleiste rechts entfällt',
+    'Verlauf hat ein eigenes Symbol (Lupe mit Liste) und verwechselt sich nicht mehr mit der Automatisierung',
+  ]),
   ('1.148.1', [
     'Gescannter Barcode: Junels schlägt das Produkt jetzt fest selbst nach (Open Food Facts) und prüft die Meide-Liste – ohne das Sprachmodell. Das kleine Modell am Handy hatte das Werkzeug nicht benutzt und behauptet, es könne nicht nachschauen. Die Warnung steht ganz oben, darunter Zutaten, Allergene, Spuren, Nutri-Score, Karte und Quelle',
   ]),

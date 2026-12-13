@@ -1,16 +1,22 @@
-// Junels schwebt dort, wo es keine Eingabe gibt (Ergebnisse, Unterseiten): antippen = Schnellmenü,
-// gedrückt halten oder ziehen = verschieben. Beim Loslassen rastet die Figur am nächsten Rand ein;
-// der Platz gilt überall und bleibt gespeichert.
+// Junels ist EINE Figur über allem – auf jeder Seite, Handy wie Mac.
+// Angedockt sitzt sie im Eingabefeld (wenn eins zu sehen ist), sonst links unten.
+// Antippen = Schnellmenü. Ziehen = verschieben; losgelassen rastet sie am nächsten Rand ein und bleibt dort.
+// Zieht man sie zurück aufs Eingabefeld, sitzt sie wieder dort.
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 
 import '../l10n.dart';
 import '../state/app_controller.dart';
 import 'junels_figure.dart';
+import 'nav.dart';
 import 'theme.dart';
 
+/// Läuft die schwebende Figur? Dann zeichnet der Sitz im Eingabefeld keine eigene (nur den Platz).
+final junelsFloating = ValueNotifier<bool>(false);
+
 class FloatingJunels extends StatefulWidget {
-  const FloatingJunels({super.key, required this.app, required this.onTap, this.badge, this.size = 56});
+  const FloatingJunels({super.key, required this.app, required this.onTap, this.badge, this.size = 52});
   final AppController app;
   final VoidCallback onTap;
 
@@ -22,9 +28,43 @@ class FloatingJunels extends StatefulWidget {
   State<FloatingJunels> createState() => _FloatingJunelsState();
 }
 
-class _FloatingJunelsState extends State<FloatingJunels> {
+class _FloatingJunelsState extends State<FloatingJunels> with SingleTickerProviderStateMixin {
   Offset? _drag; // Position während des Ziehens (oben links, in Pixeln)
   bool _settling = false;
+  Rect? _seat; // Sitz im Eingabefeld (in eigenen Koordinaten), wenn sichtbar
+  late final Ticker _ticker;
+
+  bool get _docked => widget.app.settings.junelsDock.isEmpty;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => junelsFloating.value = true);
+    // dem Sitz folgen (Tastatur hebt das Feld, Seiten wechseln)
+    _ticker = createTicker((_) {
+      final r = _measureSeat();
+      if (r != _seat && mounted) setState(() => _seat = r);
+    })
+      ..start();
+  }
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    WidgetsBinding.instance.addPostFrameCallback((_) => junelsFloating.value = false);
+    super.dispose();
+  }
+
+  Rect? _measureSeat() {
+    if (ShellControls.pages.value > 1) return null; // Unterseite: das Eingabefeld ist verdeckt
+    final seat = JunelsSeat.bar.currentContext?.findRenderObject();
+    final me = context.findRenderObject();
+    if (seat is! RenderBox || !seat.attached || !seat.hasSize || me is! RenderBox || !me.hasSize) return null;
+    final o = seat.localToGlobal(Offset.zero, ancestor: me);
+    final r = o & seat.size;
+    if (r.width < 8 || r.top < 0 || r.bottom > me.size.height + 4) return null;
+    return r;
+  }
 
   /// gespeicherter Platz: x 0 = links, 1 = rechts; y 0 = oben, 1 = unten (bezogen auf den freien Bereich)
   (double, double) get _dock {
@@ -39,60 +79,78 @@ class _FloatingJunelsState extends State<FloatingJunels> {
     final mq = MediaQuery.of(context);
     final scheme = Theme.of(context).colorScheme;
     final s = widget.size + 4; // mit Rand
-    return LayoutBuilder(builder: (context, box) {
-      const m = 16.0;
-      final left0 = m + mq.padding.left, right0 = box.maxWidth - s - m - mq.padding.right;
-      final top0 = m + mq.padding.top + kToolbarHeight, bottom0 = box.maxHeight - s - m - mq.padding.bottom;
-      final (dx, dy) = _dock;
-      final rest = Offset(left0 + (right0 - left0).clamp(0, double.infinity) * dx, top0 + (bottom0 - top0).clamp(0, double.infinity) * dy);
-      final pos = _drag ?? rest;
-      void end() {
-        final d = _drag;
-        if (d == null) return;
-        // am nächsten seitlichen Rand einrasten, Höhe behalten
-        final fx = d.dx + s / 2 < box.maxWidth / 2 ? 0.0 : 1.0;
-        final fy = bottom0 > top0 ? ((d.dy - top0) / (bottom0 - top0)).clamp(0.0, 1.0) : 1.0;
-        widget.app.setJunelsDock('${fx.toStringAsFixed(0)},${fy.toStringAsFixed(3)}');
-        setState(() {
-          _drag = null;
-          _settling = true;
-        });
-        Future.delayed(const Duration(milliseconds: 260), () {
-          if (mounted) setState(() => _settling = false);
-        });
-      }
+    return ValueListenableBuilder<bool>(
+      valueListenable: JunelsSeat.away,
+      builder: (context, away, _) => LayoutBuilder(builder: (context, box) {
+        const m = 16.0;
+        final left0 = m + mq.padding.left, right0 = box.maxWidth - s - m - mq.padding.right;
+        final top0 = m + mq.padding.top + kToolbarHeight, bottom0 = box.maxHeight - s - m - mq.padding.bottom - mq.viewInsets.bottom;
+        final Offset rest;
+        final seat = _seat;
+        if (_docked && seat != null) {
+          rest = seat.topLeft;
+        } else {
+          final (dx, dy) = _docked ? (0.0, 1.0) : _dock;
+          rest = Offset(left0 + (right0 - left0).clamp(0, double.infinity) * dx, top0 + (bottom0 - top0).clamp(0, double.infinity) * dy);
+        }
+        final pos = _drag ?? rest;
+        void end() {
+          final d = _drag;
+          if (d == null) return;
+          final st = _seat;
+          if (st != null && (d - st.topLeft).distance < 56) {
+            widget.app.setJunelsDock(''); // zurück ins Eingabefeld
+          } else {
+            // am nächsten seitlichen Rand einrasten, Höhe behalten
+            final fx = d.dx + s / 2 < box.maxWidth / 2 ? 0.0 : 1.0;
+            final fy = bottom0 > top0 ? ((d.dy - top0) / (bottom0 - top0)).clamp(0.0, 1.0) : 1.0;
+            widget.app.setJunelsDock('${fx.toStringAsFixed(0)},${fy.toStringAsFixed(3)}');
+          }
+          setState(() {
+            _drag = null;
+            _settling = true;
+          });
+          Future.delayed(const Duration(milliseconds: 260), () {
+            if (mounted) setState(() => _settling = false);
+          });
+        }
 
-      return Stack(children: [
-        AnimatedPositioned(
-          duration: _drag != null || !_settling ? Duration.zero : const Duration(milliseconds: 240),
-          curve: Curves.easeOutBack,
-          left: pos.dx,
-          top: pos.dy,
-          child: GestureDetector(
-            // Ziehen sofort, Halten zeigt es an – beides verschiebt
-            onPanStart: (_) => setState(() => _drag = pos),
-            onPanUpdate: (e) => setState(() {
-              final p = (_drag ?? pos) + e.delta;
-              _drag = Offset(p.dx.clamp(m, box.maxWidth - s - m), p.dy.clamp(m + mq.padding.top, box.maxHeight - s - m));
-            }),
-            onPanEnd: (_) => end(),
-            onPanCancel: end,
-            child: AnimatedScale(
-              scale: _drag != null ? 1.12 : 1,
-              duration: const Duration(milliseconds: 140),
-              child: Stack(clipBehavior: Clip.none, children: [
-                Material(
-                  color: scheme.surface,
-                  shape: CircleBorder(side: BorderSide(color: AppColors.of(context).borderStrong)),
-                  elevation: _drag != null ? 10 : 4,
-                  child: JunelsButton(app: widget.app, size: widget.size, tooltip: tr('Schnellmenü – ziehen zum Verschieben'), onTap: widget.onTap),
-                ),
-                if (widget.badge != null) Positioned(right: -4, top: -4, child: IgnorePointer(child: widget.badge!)),
-              ]),
+        // Unterwegs (läuft zur Karte, hört groß zu): die Bühne zeigt die Figur – hier nichts
+        if (away && _drag == null) return const SizedBox.shrink();
+        final onSeat = _docked && seat != null && _drag == null;
+        final size = onSeat ? seat.shortestSide : widget.size;
+        return Stack(children: [
+          AnimatedPositioned(
+            duration: _drag != null || !_settling ? Duration.zero : const Duration(milliseconds: 240),
+            curve: Curves.easeOutBack,
+            left: pos.dx,
+            top: pos.dy,
+            child: GestureDetector(
+              onPanStart: (_) => setState(() => _drag = pos),
+              onPanUpdate: (e) => setState(() {
+                final p = (_drag ?? pos) + e.delta;
+                _drag = Offset(p.dx.clamp(m, box.maxWidth - s - m), p.dy.clamp(m + mq.padding.top, box.maxHeight - s - m));
+              }),
+              onPanEnd: (_) => end(),
+              onPanCancel: end,
+              child: AnimatedScale(
+                scale: _drag != null ? 1.12 : 1,
+                duration: const Duration(milliseconds: 140),
+                child: Stack(clipBehavior: Clip.none, children: [
+                  // im Eingabefeld ohne eigenen Kreis (wie bisher), frei schwebend mit Kreis und Schatten
+                  Material(
+                    color: onSeat ? Colors.transparent : scheme.surface,
+                    shape: CircleBorder(side: BorderSide(color: onSeat ? Colors.transparent : AppColors.of(context).borderStrong)),
+                    elevation: onSeat ? 0 : (_drag != null ? 10 : 4),
+                    child: JunelsButton(app: widget.app, size: size, tooltip: tr('Schnellmenü – ziehen zum Verschieben'), onTap: widget.onTap),
+                  ),
+                  if (widget.badge != null) Positioned(right: -4, top: -4, child: IgnorePointer(child: widget.badge!)),
+                ]),
+              ),
             ),
           ),
-        ),
-      ]);
-    });
+        ]);
+      }),
+    );
   }
 }

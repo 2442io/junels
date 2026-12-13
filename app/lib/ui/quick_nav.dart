@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../state/app_scope.dart';
 import 'floating_junels.dart';
+import 'mac_sidebar.dart';
 import 'junels_figure.dart';
 import 'nav.dart';
 import 'quick_menu.dart';
@@ -230,59 +231,79 @@ class QuickFabLayer extends StatelessWidget {
   Widget build(BuildContext context) {
     final mq = MediaQuery.of(context);
     final phone = mq.size.width < 700;
+    final app = AppScope.of(context);
+    final companion = app.settings.uiStyle == 'begleiter';
+    // Mac (breit): feste Seitenleiste links auf jeder Seite – über dem Navigator, damit sie nie verschwindet
+    final side = companion && mq.size.width >= 1100;
+    Widget body = child;
+    if (side) {
+      body = ValueListenableBuilder<bool>(
+        valueListenable: MacSidebar.collapsed,
+        builder: (context, small, _) {
+          final w = small ? MacSidebar.narrow : MacSidebar.wide;
+          return Row(children: [
+            const MacSidebar(),
+            Expanded(child: MediaQuery(data: mq.copyWith(size: Size(mq.size.width - w, mq.size.height)), child: child)),
+          ]);
+        },
+      );
+    }
     return Stack(children: [
-      child,
-      if (phone && mq.viewInsets.bottom == 0)
-        ListenableBuilder(
-          listenable: Listenable.merge([ShellControls.pages, ShellControls.popup, ShellControls.immersive, ShellControls.pageActions]),
-          builder: (context, _) {
-            if (ShellControls.pages.value <= 1 || ShellControls.popup.value > 0 || ShellControls.immersive.value > 0) return const SizedBox.shrink();
-            final scheme = Theme.of(context).colorScheme;
-            void open() {
-              final ctx = ShellControls.navigatorKey.currentState?.overlay?.context;
-              if (ctx != null) showQuickNav(ctx);
-            }
+      Positioned.fill(child: body),
+      ListenableBuilder(
+        listenable: Listenable.merge([ShellControls.pages, ShellControls.popup, ShellControls.immersive, ShellControls.pageActions, MacSidebar.collapsed, JunelsSeat.away]),
+        builder: (context, _) {
+          if (ShellControls.popup.value > 0 || ShellControls.immersive.value > 0) return const SizedBox.shrink();
+          final scheme = Theme.of(context).colorScheme;
+          void open() {
+            final ctx = ShellControls.navigatorKey.currentState?.overlay?.context;
+            if (ctx != null) showQuickNav(ctx);
+          }
 
-            // Design „Begleiter“: Junels sitzt immer links unten – auch auf Unterseiten.
-            // Deren eigene Knöpfe („Neu“ …) stehen dafür oben im Schnellmenü (siehe PageFab).
-            final app = AppScope.of(context);
-            if (app.settings.uiStyle == 'begleiter') {
-              final extra = ShellControls.activeActions;
-              return Positioned.fill(
-                child: FloatingJunels(
-                  app: app,
-                  onTap: open,
-                  // Diese Seite hat eigene Menüpunkte (z. B. „Neu“): Die Figur macht darauf aufmerksam
-                  badge: extra.isEmpty
-                      ? null
-                      : Pulse(
-                          color: AppColors.of(context).mint,
-                          child: Container(
-                            width: 24,
-                            height: 24,
-                            decoration: BoxDecoration(color: AppColors.of(context).mint, shape: BoxShape.circle, border: Border.all(color: scheme.surface, width: 2)),
-                            child: Icon(extra.first.icon, size: 15, color: const Color(0xFF16261F)),
-                          ),
-                        ),
-                ),
-              );
-            }
+          // Design „Begleiter“: EINE Junels-Figur über allem – auf jeder Seite, Handy wie Mac. Sie sitzt im
+          // Eingabefeld (wenn eins zu sehen ist), sonst links unten; ziehen verschiebt sie frei.
+          if (companion) {
+            final extra = ShellControls.activeActions;
             return Positioned(
-              right: 16,
-              bottom: 16 + mq.padding.bottom,
-              child: Material(
-                color: scheme.primaryContainer,
-                shape: const CircleBorder(),
-                elevation: 4,
-                child: InkWell(
-                  customBorder: const CircleBorder(),
-                  onTap: open,
-                  child: SizedBox(width: 54, height: 54, child: Icon(Icons.apps_rounded, color: scheme.onPrimaryContainer, semanticLabel: tr('Schnellmenü'))),
-                ),
+              left: side ? (MacSidebar.collapsed.value ? MacSidebar.narrow : MacSidebar.wide) : 0,
+              top: 0,
+              right: 0,
+              bottom: 0,
+              child: FloatingJunels(
+                app: app,
+                onTap: open,
+                // Diese Seite hat eigene Menüpunkte (z. B. „Neu“): Die Figur macht darauf aufmerksam
+                badge: extra.isEmpty
+                    ? null
+                    : Pulse(
+                        color: AppColors.of(context).mint,
+                        child: Container(
+                          width: 24,
+                          height: 24,
+                          decoration: BoxDecoration(color: AppColors.of(context).mint, shape: BoxShape.circle, border: Border.all(color: scheme.surface, width: 2)),
+                          child: Icon(extra.first.icon, size: 15, color: const Color(0xFF16261F)),
+                        ),
+                      ),
               ),
             );
-          },
-        ),
+          }
+          if (!phone || mq.viewInsets.bottom > 0 || ShellControls.pages.value <= 1) return const SizedBox.shrink();
+          return Positioned(
+            right: 16,
+            bottom: 16 + mq.padding.bottom,
+            child: Material(
+              color: scheme.primaryContainer,
+              shape: const CircleBorder(),
+              elevation: 4,
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: open,
+                child: SizedBox(width: 54, height: 54, child: Icon(Icons.apps_rounded, color: scheme.onPrimaryContainer, semanticLabel: tr('Schnellmenü'))),
+              ),
+            ),
+          );
+        },
+      ),
     ]);
   }
 }

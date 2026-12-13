@@ -14,6 +14,7 @@ import '../state/app_controller.dart';
 import '../state/app_scope.dart';
 import '../l10n.dart';
 import '../state/voice_service.dart' show VoicePhase;
+import 'floating_junels.dart' show junelsFloating;
 import 'theme.dart';
 
 /// Was Junels gerade tut bzw. von dir braucht.
@@ -895,7 +896,20 @@ class JunelsButton extends StatelessWidget {
   final bool seat;
 
   @override
-  Widget build(BuildContext context) => Tooltip(
+  Widget build(BuildContext context) {
+    // Die schwebende Figur (über allem) sitzt auf diesem Platz – hier nur der Platz selbst
+    if (seat && app.settings.uiStyle == 'begleiter') {
+      return ValueListenableBuilder<bool>(
+        valueListenable: junelsFloating,
+        builder: (context, floating, _) => floating
+            ? SizedBox(key: JunelsSeat.bar, width: app.settings.junelsDock.isEmpty ? size : 0, height: size)
+            : _button(context),
+      );
+    }
+    return _button(context);
+  }
+
+  Widget _button(BuildContext context) => Tooltip(
         message: tooltip ?? 'Junels',
         child: InkResponse(
           onTap: onTap,

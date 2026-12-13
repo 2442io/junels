@@ -54,6 +54,14 @@ class _UpdatePageState extends State<UpdatePage> {
   bool _editToken = false;
 
   @override
+  void initState() {
+    super.initState();
+    // gleich beim Öffnen nachsehen – nicht erst auf Knopfdruck
+    final up = AppScope.read(context).updates;
+    if (up.lastCheck == null || DateTime.now().difference(up.lastCheck!).inSeconds > 30) WidgetsBinding.instance.addPostFrameCallback((_) => up.check());
+  }
+
+  @override
   void dispose() {
     _token.dispose();
     super.dispose();

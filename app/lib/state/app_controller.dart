@@ -966,6 +966,12 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     return graph.nodes.length - before;
   }
 
+  /// Tour gesehen oder übersprungen (bis zu dieser Version).
+  void setTourVersion(String v) {
+    settings.tourVersion = v;
+    unawaited(storage.saveSettings(settings));
+  }
+
   /// Kostüm der Figur wählen ('' = nach Jahreszeit und Wetter).
   void setCostume(String key) {
     settings.junelsCostume = key;

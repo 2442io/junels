@@ -1,3 +1,4 @@
+import 'dart:async';
 // Three-Pane-Layout mit drei Breakpoints (SRS Abschnitt 3):
 //   < 900 px   Smartphone / Tablet hochkant: Sidebar und Inspector als Drawer
 //   900–1200   Tablet quer: Sidebar als Drawer, Inspector fest rechts
@@ -23,6 +24,9 @@ import '../state/notifications.dart';
 import 'notify_style.dart';
 import 'profile_picker.dart';
 import 'scan.dart' show showCrashNotice;
+import 'update_page.dart';
+import 'top_notice.dart';
+import 'tour.dart';
 import 'theme.dart';
 import 'today_view.dart';
 import 'start_bar.dart';
@@ -189,12 +193,32 @@ class _HomeShellState extends State<HomeShell> {
       }
       app.lastCrash.addListener(crash);
       crash();
+      // Update gefunden (von selbst beim Start, alle 6 h und beim Zurückkommen): einmal je Version oben melden
+      String? told;
+      void update() {
+        final info = app.updates.available.value;
+        if (info == null || told == info.version || !mounted) return;
+        told = info.version;
+        TopNotice.show(Text('${tr('Neue Version')} ${info.version} ${tr('ist da')}'),
+            duration: const Duration(seconds: 8),
+            action: SnackBarAction(label: tr('Ansehen'), onPressed: () {
+              final ctx = ShellControls.navigatorKey.currentState?.overlay?.context;
+              if (ctx != null) openUpdates(ctx);
+            }));
+      }
+      app.updates.available.addListener(update);
+      update();
     });
     // kurz weg (Foto, Datei wählen, Bestätigung) zählt nicht – erst nach 30 s im Hintergrund wieder sperren
     DateTime? hiddenAt;
     void back() {
       final h = hiddenAt;
       hiddenAt = null;
+      // nach einer Weile im Hintergrund: gleich wieder nach Updates sehen
+      final up = AppScope.read(context).updates;
+      if (h != null && DateTime.now().difference(h).inMinutes >= 20 && (up.lastCheck == null || DateTime.now().difference(up.lastCheck!).inMinutes >= 30)) {
+        unawaited(up.check(quiet: true));
+      }
       if (h != null && DateTime.now().difference(h).inSeconds >= 30) AppScope.read(context).lockPrivateChats();
     }
     _life = AppLifecycleListener(
@@ -234,8 +258,16 @@ class _HomeShellState extends State<HomeShell> {
     app.pendingLaunch.addListener(() => _launch(app));
     if (app.pendingLaunch.value != null) WidgetsBinding.instance.addPostFrameCallback((_) => _launch(app));
     if (app.needsSystemCheck) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) openSystemCheck(context);
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!mounted) return;
+        await openSystemCheck(context);
+        // erster Start: danach führt Junels durch die App
+        if (mounted) await maybeStartTour(context, app, firstRun: true);
+      });
+    } else {
+      // nach einem Update: auf Wunsch nur das Neue zeigen
+      Future<void>.delayed(const Duration(milliseconds: 1500), () async {
+        if (mounted) await maybeStartTour(context, app);
       });
     }
   }
@@ -531,7 +563,8 @@ class _HomeShellState extends State<HomeShell> {
               : null,
           body: Row(
             children: [
-              if (desktop && !_focus) ...[
+              // „Begleiter“ am Mac: die Seitenleiste liegt global über dem Navigator (MacSidebar)
+              if (desktop && !_focus && app.settings.uiStyle != 'begleiter') ...[
                 ValueListenableBuilder<bool>(
                   valueListenable: DesktopSachen.all,
                   builder: (context, all, _) => AnimatedContainer(
