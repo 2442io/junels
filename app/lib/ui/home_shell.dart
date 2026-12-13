@@ -506,7 +506,8 @@ class _HomeShellState extends State<HomeShell> {
         Expanded(
           child: Column(children: [
             // Mac: Reiter „Übersicht“ + letzte Sachen über dem Chat
-            if (!_focus && app.settings.uiStyle == 'begleiter' && MediaQueryData.fromView(View.of(context)).size.width >= 1100) const ChatTabs(),
+            // Begleiter (Mac und Handy): Reiter „Übersicht“ + letzte Sachen über dem Chat
+            if (!_focus && app.settings.uiStyle == 'begleiter') const ChatTabs(),
             ListenableBuilder(listenable: app.browser, builder: (context, _) => const GuideCard()),
             Expanded(child: BrowserDock(browser: app.browser, child: const ChatView())),
           ]),
@@ -633,6 +634,9 @@ class _TitleBar extends StatelessWidget {
       EngineStatus.none => (c.faint, tr('Kein Modell geladen')),
     };
     final route = app.routingLabel;
+    // Startbild (Begleiter): oben steht die Suche über alle Sachen statt „Junels“
+    final atHome = app.settings.uiStyle == 'begleiter' && (app.current == null || (app.current!.entries.isEmpty && !app.current!.private));
+    if (atHome && app.canChat && app.status != EngineStatus.loading && app.status != EngineStatus.error) return const HomeSearchField();
     return InkWell(
       borderRadius: BorderRadius.circular(8),
       onTap: () => openSystemCheck(context),

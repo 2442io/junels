@@ -14,6 +14,11 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.158.0', [
+    'Startbild (Mac und Handy): Die Suche steht oben in der Kopfzeile statt „Junels“ und durchsucht alle Sachen',
+    'Reiter „Übersicht“ + deine letzten Sachen jetzt auch am Handy – die doppelte Liste darunter ist weg. Ordner-Reiter zeigen den Inhalt eines Ordners, die Suche die Treffer',
+    'Ordner- und Chat-Reiter lassen sich am Mac waagrecht scrollen: Mausrad, Trackpad oder mit der Maus ziehen',
+  ]),
   ('1.157.0', [
     'Mac: Startbild als Dashboard – links deine Sachen (was wartet, läuft, neu ist), rechts Ziele mit Fortschritt, Wissensnetz, gelernte Wege (mit Fehlerberichten), Junels-Rechner und Ideen',
     'Mac: Reiter über dem Chat – „Übersicht“ und deine letzten Sachen nebeneinander wie im Browser, mit Farbpunkt (wartet, neu, Fehler). ✕ blendet aus, + beginnt eine neue Sache',

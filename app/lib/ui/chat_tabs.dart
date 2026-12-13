@@ -7,6 +7,7 @@ import '../data/models.dart';
 import '../l10n.dart';
 import '../state/app_controller.dart';
 import '../state/app_scope.dart';
+import 'h_scroll.dart';
 import 'mac_sidebar.dart';
 import 'theme.dart';
 
@@ -27,14 +28,15 @@ class _ChatTabsState extends State<ChatTabs> {
     final c = AppColors.of(context);
     final scheme = Theme.of(context).colorScheme;
     final cur = app.current;
+    final narrow = MediaQuery.sizeOf(context).width < 700;
     final home = cur == null || (cur.entries.isEmpty && !cur.private);
     if (cur != null && !home) ChatTabs.hidden.remove(cur.id);
     final list = [
       for (final x in app.conversations)
         if (x.id != AppController.feedId && !AppController.isRoutineChat(x) && x.entries.isNotEmpty && !ChatTabs.hidden.contains(x.id)) x
     ]..sort((a, b) => a.pinned == b.pinned ? b.updated.compareTo(a.updated) : (a.pinned ? -1 : 1));
-    var tabs = list.take(6).toList();
-    if (cur != null && !home && !tabs.contains(cur)) tabs = [...tabs.take(5), cur];
+    var tabs = list.take(10).toList();
+    if (cur != null && !home && !tabs.contains(cur)) tabs = [...tabs.take(9), cur];
 
     Color? dot(Conversation x) => switch (app.hintFor(x)) {
           ChatHint.error => c.red,
@@ -53,7 +55,7 @@ class _ChatTabsState extends State<ChatTabs> {
               borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
               onTap: onTap,
               child: Container(
-                constraints: const BoxConstraints(maxWidth: 220, minWidth: 90),
+                constraints: BoxConstraints(maxWidth: narrow ? 160 : 220, minWidth: narrow ? 70 : 90),
                 height: 40,
                 padding: const EdgeInsets.only(left: 12, right: 4),
                 decoration: BoxDecoration(border: on ? Border(top: BorderSide(color: c.mint, width: 2)) : null),
@@ -87,7 +89,7 @@ class _ChatTabsState extends State<ChatTabs> {
         );
 
     return Container(
-      height: 44,
+      height: 49,
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
       decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.border))),
       child: Row(children: [
@@ -101,9 +103,7 @@ class _ChatTabsState extends State<ChatTabs> {
           },
         ),
         Expanded(
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(children: [
+          child: HScroll(children: [
               for (final x in tabs)
                 tab(
                   on: !home && cur?.id == x.id,
@@ -117,7 +117,6 @@ class _ChatTabsState extends State<ChatTabs> {
                   }),
                 ),
             ]),
-          ),
         ),
         IconButton(
           tooltip: tr('Neue Sache'),

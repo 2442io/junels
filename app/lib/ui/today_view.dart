@@ -13,6 +13,7 @@ import 'junels_figure.dart';
 import 'nav.dart';
 import 'sidebar.dart';
 import 'system_check.dart';
+import 'h_scroll.dart';
 import 'theme.dart';
 import 'weather_card.dart';
 import 'web_settings.dart';
@@ -1050,37 +1051,48 @@ class SachenBrowser extends StatefulWidget {
   /// Hochzählen = Suche aufs Startbild holen und Tastatur öffnen (z. B. „Alle Sachen durchsuchen“).
   static final focusRequest = ValueNotifier<int>(0);
 
+  /// Die Suche steht oben in der Kopfzeile (statt „Junels“) – Text und Fokus liegen hier.
+  static final search = TextEditingController();
+  static final searchFocus = FocusNode();
+
   @override
   State<SachenBrowser> createState() => _SachenBrowserState();
 }
 
 class _SachenBrowserState extends State<SachenBrowser> {
-  final _search = TextEditingController();
-  final _focus = FocusNode();
-  final _fieldKey = GlobalKey();
-  String _q = '';
+  final _listKey = GlobalKey();
+  String get _q => SachenBrowser.search.text;
   int _limit = 8;
 
   @override
   void initState() {
     super.initState();
     SachenBrowser.focusRequest.addListener(_onFocusRequest);
+    SachenBrowser.search.addListener(_onQuery);
   }
 
   @override
   void dispose() {
     SachenBrowser.focusRequest.removeListener(_onFocusRequest);
-    _search.dispose();
-    _focus.dispose();
+    SachenBrowser.search.removeListener(_onQuery);
     super.dispose();
+  }
+
+  void _onQuery() {
+    if (!mounted) return;
+    setState(() => _limit = 8);
+    // Ergebnisse sichtbar machen
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final ctx = _listKey.currentContext;
+      if (mounted && ctx != null && _q.trim().isNotEmpty) {
+        Scrollable.ensureVisible(ctx, duration: const Duration(milliseconds: 220), curve: Curves.easeOutCubic, alignment: 0.02);
+      }
+    });
   }
 
   void _onFocusRequest() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final ctx = _fieldKey.currentContext;
-      if (ctx != null) Scrollable.ensureVisible(ctx, duration: const Duration(milliseconds: 280), curve: Curves.easeOutCubic, alignment: 0.05);
-      _focus.requestFocus();
+      if (mounted) SachenBrowser.searchFocus.requestFocus();
     });
   }
 
@@ -1117,7 +1129,8 @@ class _SachenBrowserState extends State<SachenBrowser> {
 
     // ---- Liste des Reiters
     var list = switch (tab) {
-      '' => q.isEmpty ? normal.where((x) => !widget.shown.contains(x.id)).toList() : app.conversations.toList(),
+      // „Alle“ ohne Suche: keine Liste – die letzten Sachen stehen oben als Reiter
+      '' => q.isEmpty ? <Conversation>[] : app.conversations.toList(),
       '#pin' => pinned,
       _ => normal.where((x) => AppController.inFolder(x.folder, tab)).toList(),
     };
@@ -1265,45 +1278,8 @@ class _SachenBrowserState extends State<SachenBrowser> {
     ];
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      // ---- Suche
-      TextField(
-        key: _fieldKey,
-        controller: _search,
-        focusNode: _focus,
-        onChanged: (v) => setState(() {
-          _q = v;
-          _limit = 8;
-        }),
-        textInputAction: TextInputAction.search,
-        style: const TextStyle(fontSize: 15),
-        decoration: InputDecoration(
-          isDense: true,
-          filled: true,
-          fillColor: scheme.surface,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-          prefixIcon: Icon(Icons.search, size: 20, color: c.muted),
-          hintText: tr('Sachen durchsuchen …'),
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide(color: c.border)),
-          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide(color: c.border)),
-          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide(color: c.mint, width: 1.5)),
-          suffixIcon: _q.isEmpty
-              ? null
-              : IconButton(
-                  tooltip: tr('Leeren'),
-                  icon: const Icon(Icons.close, size: 18),
-                  onPressed: () => setState(() {
-                    _search.clear();
-                    _q = '';
-                  }),
-                ),
-        ),
-      ),
-      const SizedBox(height: 10),
       // ---- Themen als Reiter
-      SizedBox(
-        height: 38,
-        child: ListView(scrollDirection: Axis.horizontal, children: tabs),
-      ),
+      HScroll(height: 38, children: tabs),
       const SizedBox(height: 10),
       if (folderTab)
         Padding(
@@ -1323,13 +1299,16 @@ class _SachenBrowserState extends State<SachenBrowser> {
           ]),
         ),
       AnimatedSwitcher(
+        key: _listKey,
         duration: const Duration(milliseconds: 200),
         child: KeyedSubtree(
           key: ValueKey('$tab|$q'),
-          child: rows.isEmpty
+          child: rows.isEmpty && tab == '' && q.isEmpty
+              ? const SizedBox.shrink()
+              : rows.isEmpty
               ? Padding(
                   padding: const EdgeInsets.symmetric(vertical: 18),
-                  child: Text(q.isNotEmpty ? tr('Nichts gefunden.') : (tab == '' ? tr('Alles Weitere steht oben.') : tr('Noch nichts hier.')),
+                  child: Text(q.isNotEmpty ? tr('Nichts gefunden.') : tr('Noch nichts hier.'),
                       textAlign: TextAlign.center, style: TextStyle(fontSize: 13.5, color: c.muted)),
                 )
               : block(rows),
@@ -1341,5 +1320,46 @@ class _SachenBrowserState extends State<SachenBrowser> {
           child: TextButton(onPressed: () => setState(() => _limit += 20), child: Text('${tr('Mehr zeigen')} (${list.length - _limit})')),
         ),
     ]);
+  }
+}
+
+
+/// Suche oben in der Kopfzeile des Startbilds (statt „Junels“): durchsucht alle Sachen.
+class HomeSearchField extends StatelessWidget {
+  const HomeSearchField({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 560),
+      child: SizedBox(
+        height: 40,
+        child: ValueListenableBuilder<TextEditingValue>(
+          valueListenable: SachenBrowser.search,
+          builder: (context, v, _) => TextField(
+            controller: SachenBrowser.search,
+            focusNode: SachenBrowser.searchFocus,
+            textInputAction: TextInputAction.search,
+            style: const TextStyle(fontSize: 15),
+            decoration: InputDecoration(
+              isDense: true,
+              filled: true,
+              fillColor: scheme.surface,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              prefixIcon: Icon(Icons.search, size: 20, color: c.muted),
+              hintText: tr('Sachen durchsuchen …'),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(20), borderSide: BorderSide(color: c.border)),
+              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(20), borderSide: BorderSide(color: c.border)),
+              focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(20), borderSide: BorderSide(color: c.mint, width: 1.5)),
+              suffixIcon: v.text.isEmpty
+                  ? null
+                  : IconButton(tooltip: tr('Leeren'), icon: const Icon(Icons.close, size: 18), onPressed: SachenBrowser.search.clear),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
