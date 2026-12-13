@@ -729,7 +729,9 @@ class FirstStepsCard extends StatelessWidget {
           ),
         ]),
         const SizedBox(height: 8),
+        // ist nur noch einer offen, bleibt die Karte klein: Erledigtes wird dann nicht mehr aufgezählt
         for (final (i, s) in steps.indexed)
+          if (open > 1 || !s.$2)
           InkWell(
             borderRadius: BorderRadius.circular(12),
             onTap: s.$2 ? null : () => go(s.$1),
