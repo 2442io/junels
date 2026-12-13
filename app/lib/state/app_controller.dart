@@ -2138,6 +2138,71 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     return true;
   }
 
+  /// „Barcode gescannt: 4270001544360 …“ (oder „Was ist in 9001234567890 drin?“): fester Weg statt Sprachmodell –
+  /// ein kleines Modell ruft das Werkzeug sonst oft gar nicht auf und behauptet, es könne nicht nachschauen.
+  Future<bool> _quickProduct(Conversation conv, String input, void Function(String, bool)? onAnswer) async {
+    final m = RegExp(r'(?<!\d)(\d{8}|\d{12,14})(?!\d)').firstMatch(input);
+    if (m == null) return false;
+    final lower = input.toLowerCase();
+    if (!RegExp(r'barcode|strichcode|ean|gtin|gescannt|produkt|zutat|inhaltsstoff|meide|allergen|scanned|product|ingredient').hasMatch(lower)) return false;
+    final code = m.group(1)!;
+    final sw = Stopwatch()..start();
+    Future<void> reply(String text, {String? error, List<Map<String, String>> cards = const []}) async {
+      conv.entries
+        ..add(ChatEntry(role: 'user', text: input.trim()))
+        ..add(ChatEntry(role: 'assistant', text: error == null ? text : '', error: error, fast: 'produkt', durationMs: sw.elapsedMilliseconds, cards: cards));
+      conv.updated = DateTime.now();
+      if (identical(conv, current)) conv.seen = conv.updated;
+      await storage.saveConversation(conv);
+      notifyListeners();
+      onAnswer?.call(error ?? text, true);
+    }
+
+    if (!await _requestNetwork(conv, 'Produkt $code bei Open Food Facts nachschlagen')) {
+      await reply(isEnglish ? 'Without internet I can\'t look up the product. Tap “Online” to allow it.'
+          : 'Ohne Internet kann ich das Produkt nicht nachschlagen. Tippe auf „Online“, um es zu erlauben.');
+      return true;
+    }
+    try {
+      final p = await lookupProduct(code);
+      if (p == null) {
+        await reply(isEnglish
+            ? 'Product $code is not in Open Food Facts. Take a photo of the ingredient list and send it to me – I\'ll read it and check it against your avoid list.'
+            : 'Das Produkt $code ist nicht in Open Food Facts. Fotografier die Zutatenliste und schick sie mir – ich lese sie und prüfe sie gegen deine Meide-Liste.');
+        return true;
+      }
+      final avoid = settings.avoidIngredients;
+      final hits = checkIngredients(avoid, text: p.ingredients, tags: p.tags, traceTags: p.traceTags, tracesText: p.traces.join(', '));
+      final hard = [for (final h in hits) if (!h.traces) h.term];
+      final soft = [for (final h in hits) if (h.traces) h.term];
+      final title = [p.name, if (p.brand.isNotEmpty) p.brand].join(' – ');
+      final b = StringBuffer();
+      if (hard.isNotEmpty) b.writeln('⚠️ **Achtung: enthält ${hard.join(', ')}** – steht auf deiner Meide-Liste.\n');
+      if (soft.isNotEmpty) b.writeln('⚠️ Kann Spuren von ${soft.join(', ')} enthalten.\n');
+      b.writeln('**$title**${p.quantity.isEmpty ? '' : ' (${p.quantity})'}');
+      if (avoid.isEmpty) {
+        b.writeln('Deine Meide-Liste ist noch leer – sag mir z. B. „Warn mich vor Magermilchpulver“.');
+      } else if (hits.isEmpty) {
+        b.writeln(p.ingredients.isEmpty && p.tags.isEmpty
+            ? 'Zu diesem Produkt sind keine Zutaten hinterlegt – fotografier die Zutatenliste, dann prüfe ich sie.'
+            : '✓ Nichts von deiner Meide-Liste gefunden.');
+      }
+      if (p.ingredients.isNotEmpty) b.writeln('\n**Zutaten:** ${p.ingredients}');
+      if (p.allergens.isNotEmpty) b.writeln('**Allergene:** ${p.allergens.join(', ')}');
+      if (p.traces.isNotEmpty) b.writeln('**Spuren:** ${p.traces.join(', ')}');
+      final more = [if (p.nutriScore.isNotEmpty) 'Nutri-Score ${p.nutriScore}', if (p.vegan.isNotEmpty) 'vegan: ${p.vegan}', if (p.vegetarian.isNotEmpty) 'vegetarisch: ${p.vegetarian}'];
+      if (more.isNotEmpty) b.writeln(more.join(' · '));
+      b.writeln('\nQuelle: [Open Food Facts](${p.link}) – Angaben der Community, im Zweifel die Packung prüfen.');
+      final cards = [for (final c in parseResultCards(productReport(p, avoid))) {...c.toJson(), 'tag': 'Produkt'}];
+      appLog('Produkt', 'Schnellantwort $code in ${sw.elapsedMilliseconds} ms (${hard.length} Treffer)');
+      await reply(b.toString().trim(), cards: cards);
+    } catch (e) {
+      appLog('Produkt', 'Nachschlagen fehlgeschlagen: $e', error: true);
+      await reply('', error: isEnglish ? 'Open Food Facts is not reachable right now.' : 'Open Food Facts ist gerade nicht erreichbar.');
+    }
+    return true;
+  }
+
   // --------------------------------------------------------------- Internet
 
   Future<bool> _requestNetwork(Conversation conv, String purpose) async {
@@ -6853,6 +6918,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     }
     // Einfache Wetterfrage: direkt Open-Meteo, fertiger Satz – kein Sprachmodell, ~1 s statt Minuten
     if (skill == null && !headless && withDocs == null && attachments.isEmpty && await _quickWeather(conv, input, onAnswer)) return;
+    // Gescannter Produkt-Barcode: direkt Open Food Facts + Abgleich mit der Meide-Liste – kein Sprachmodell
+    if (skill == null && !headless && withDocs == null && attachments.isEmpty && await _quickProduct(conv, input, onAnswer)) return;
     // Börsenkurs: direkt Yahoo Finance, fertiger Satz – kein Sprachmodell, keine Websuche
     if (skill == null && !headless && withDocs == null && attachments.isEmpty && await _quickQuote(conv, input, onAnswer)) return;
     notifier.doneFor(conv.id); // offene Aktionen dieses Chats gelten als erledigt, sobald du weitermachst

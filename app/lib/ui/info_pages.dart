@@ -14,6 +14,9 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.148.1', [
+    'Gescannter Barcode: Junels schlägt das Produkt jetzt fest selbst nach (Open Food Facts) und prüft die Meide-Liste – ohne das Sprachmodell. Das kleine Modell am Handy hatte das Werkzeug nicht benutzt und behauptet, es könne nicht nachschauen. Die Warnung steht ganz oben, darunter Zutaten, Allergene, Spuren, Nutri-Score, Karte und Quelle',
+  ]),
   ('1.148.0', [
     'Verlauf: eine Seite für alles (Schnellmenü ganz oben, am Mac oben in der Leiste) – über alles suchen und nach Art filtern: Chats, Gespräche (Voice), Mitschriften, was automatisch lief, was Junels selbst erledigt hat, was ihm aufgefallen ist, Vorschläge und was er sich gemerkt hat; nach Tagen geordnet, ein Tipp öffnet die Stelle',
     'Startbild: „Weiter in …“ öffnet die letzte Sache jetzt sofort (vorher wurde nur umgeschaltet und es schien nichts zu passieren)',
