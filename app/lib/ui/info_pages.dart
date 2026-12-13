@@ -14,6 +14,14 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.155.0', [
+    'Gelernte Wege (selbst geschriebene Skills): Schafft Junels etwas auf einer Website, merkt er sich die Klicks – ohne persönliche Angaben, Termine oder verbindliche Knöpfe. Beim nächsten ähnlichen Auftrag geht er den Weg zuerst so, schneller und ohne das Modell bei jedem Schritt. Skills & Automatik › Gelernte Wege',
+    'Kurator: Einmal am Tag räumt Junels gelernte Wege ins Archiv, die 90 Tage nicht genutzt wurden oder öfter scheitern als klappen – mit Hinweis in den Benachrichtigungen',
+    'Anmeldungen aus dem Tresor: Zugangsdaten je Website speichern (Einstellungen › Verbindungen › Anmeldungen). Beim Begleiten meldet Junels dich selbst an – nach Fingerabdruck, Gesicht oder Gerätecode, direkt in die Felder; die KI sieht kein Passwort. Zahlungen gibt er weiterhin an dich ab',
+    'Teilaufgaben: Für Vergleiche zerlegt Junels einen Auftrag in 2–4 Teilaufgaben – mit Cloud oder Junels-Rechner gleichzeitig, sonst nacheinander',
+    'Rückgängig für Dateiänderungen: Vor jeder Änderung an einem Dokument, einer Präsentation oder Tabelle legt Junels einen Schnappschuss an – unter Aktivität zurücknehmen',
+    'Ziele als Werkzeug: Junels kann Ziele anzeigen, anlegen und Schritte abhaken; die Morgen-Übersicht nennt, was bei deinen Zielen ansteht (bei neu angelegter Übersicht)',
+  ]),
   ('1.154.0', [
     'Junels-Rechner: Ein zweiter Rechner (z. B. Mac mini) rechnet für Handy und iPad – mit seinem größeren Modell. Am Rechner „Als Rechner bereitstellen“, am Handy den QR-Code scannen oder Code eintippen. Verbindung im eigenen Netz, jede Nachricht verschlüsselt (ChaCha20 + HMAC, Schutz gegen Wiederholung), kein fremder Dienst. Unterwegs per VPN. Einstellungen › Modelle › Junels-Rechner',
     'Freigaben im Hintergrund: Muss Junels beim Begleiten vor einem verbindlichen Klick fragen und du bist nicht in der App, kommt eine Mitteilung mit „Ja“ und „Nein“',

@@ -703,8 +703,37 @@ class FileSource {
 /// Präsentationen, PDF- und Word-Dokumente von Junels über ihren Markdown; fremde Word-/Excel-Dateien
 /// (Anhänge) direkt im Dateiformat – deren Layout bleibt erhalten, geändert wird eine Kopie.
 class EditFileTool extends AgentTool {
-  EditFileTool(this.out);
+  EditFileTool(this.out, {this.onSnapshot});
   final OutputSpace out;
+
+  /// Vor jeder Änderung: Schnappschuss der Datei (und ihrer Quelle) – zum Rückgängigmachen.
+  /// Aufruf mit (Datei, Ordner des Schnappschusses).
+  final void Function(String file, String snapshot)? onSnapshot;
+
+  /// Kopie von Datei + Junels-Quelle in einen eigenen Ordner; gibt ihn zurück.
+  static Future<String?> snapshot(File f, Directory base) async {
+    try {
+      final dir = Directory('${base.path}/.schnappschuesse/${DateTime.now().millisecondsSinceEpoch}');
+      await dir.create(recursive: true);
+      await f.copy('${dir.path}/${f.uri.pathSegments.last}');
+      final meta = File('${f.parent.path}/.${f.uri.pathSegments.last}.junels.json');
+      if (await meta.exists()) await meta.copy('${dir.path}/.${f.uri.pathSegments.last}.junels.json');
+      return dir.path;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Schnappschuss zurückspielen (Datei und Quelle).
+  static Future<bool> restore(String file, String snapshot) async {
+    final name = File(file).uri.pathSegments.last;
+    final copy = File('$snapshot/$name');
+    if (!await copy.exists()) return false;
+    await copy.copy(file);
+    final meta = File('$snapshot/.$name.junels.json');
+    if (await meta.exists()) await meta.copy('${File(file).parent.path}/.$name.junels.json');
+    return true;
+  }
 
   @override
   Duration? get timeout => const Duration(minutes: 10);
@@ -778,6 +807,10 @@ class EditFileTool extends AgentTool {
     }
     final src = FileSource.load(f)!;
     final action = (args['aktion'] ?? 'anzeigen').toString();
+    if (action != 'anzeigen' && onSnapshot != null) {
+      final snap = await snapshot(f, out.dir);
+      if (snap != null) onSnapshot!(f.path, snap);
+    }
     final inhalt = (args['inhalt'] ?? '').toString().trim();
     final suchen = (args['suchen'] ?? '').toString();
     final zellen = (args['zellen'] ?? '').toString().trim();

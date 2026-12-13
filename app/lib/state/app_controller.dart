@@ -25,6 +25,7 @@ import '../data/storage.dart';
 import 'background_work.dart';
 import 'goals.dart';
 import 'logins.dart';
+import '../tools/agent_extras.dart';
 import 'recipes.dart';
 import 'app_control.dart';
 import 'loose_ends.dart';
@@ -252,6 +253,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         case 'watch':
           final w = watchlist.items.where((x) => x.id == u['id']).firstOrNull;
           if (w != null) await watchlist.remove(w);
+        case 'snapshot':
+          if (!await EditFileTool.restore(u['file']!, u['snap']!)) return 'Der Schnappschuss ist nicht mehr da.';
         case 'file_rename':
           await deviceBridge.fileRename(u['now']!, u['from']!.split('/').last);
         case 'file_move':
@@ -643,7 +646,16 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         CreateTextTool(out),
         CreateExcelTool(out),
         CreatePresentationTool(out),
-        EditFileTool(out),
+        EditFileTool(out, onSnapshot: (file, snap) {
+          // vor jeder Änderung ein Schnappschuss – unter Aktivität „Rückgängig“
+          unawaited(logActivity(Activity(
+              kind: 'file',
+              title: 'Datei geändert',
+              detail: file.split(Platform.pathSeparator).last,
+              approval: 'Im Chat beauftragt',
+              conversationId: current?.id,
+              undo: {'op': 'snapshot', 'file': file, 'snap': snap})));
+        }),
         LooseEndsTool(this),
         MailInboxTool(imapAccount),
         appControlTool,
@@ -692,6 +704,9 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         IngredientListTool(read: () => settings.avoidIngredients, write: setAvoidIngredients),
         // Wissensnetz: eintragen, verbinden, Einsichten (doppelt, Lücken, zusammenbringen)
         KnowledgeGraphTool(() => graph, save: saveGraph),
+        // Ziele mit Plan; Teilaufgaben (Unteragenten) für Vergleiche
+        GoalsTool(overview: _goalsOverview, create: (t) async => _goalText(await createGoal(t)), tick: _tickGoal),
+        SubtasksTool(_runSubtasks),
       ];
       refreshFreeDisk();
       settings = await storage.loadSettings();
@@ -2333,6 +2348,69 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       g.lastCheck = now;
     }
     if (list.isNotEmpty) await goals.save();
+  }
+
+  String _goalText(Goal g) {
+    String d(DateTime x) => '${x.day}.${x.month}.${x.year}';
+    final now = DateTime.now();
+    return [
+      '${g.title}${g.due == null ? '' : ' (bis ${d(g.due!)})'} – ${g.done}/${g.steps.length} erledigt${g.state == 'offen' ? '' : ', ${g.state}'}',
+      for (final s in g.steps) '  ${s.done ? '[x]' : '[ ]'} ${s.text}${s.due == null ? '' : ' – ${d(s.due!)}'}${s.overdue(now) ? ' (überfällig)' : ''}',
+    ].join('\n');
+  }
+
+  String _goalsOverview() {
+    if (goals.goals.isEmpty) return 'Noch keine Ziele. Mit aktion neu kann der Nutzer eines anlegen.';
+    return [for (final g in goals.goals) _goalText(g)].join('\n\n');
+  }
+
+  Future<String> _tickGoal(String goal, String step) async {
+    final g = goals.goals.where((x) => x.title.toLowerCase().contains(goal.toLowerCase())).firstOrNull ?? (goals.open.length == 1 ? goals.open.first : null);
+    if (g == null) throw ToolException('Ziel „$goal“ nicht gefunden. Vorhanden: ${goals.goals.map((x) => x.title).join(', ')}');
+    final st = g.steps.where((x) => !x.done && x.text.toLowerCase().contains(step.toLowerCase())).firstOrNull ?? (step.isEmpty ? g.next : null);
+    if (st == null) throw ToolException('Schritt „$step“ nicht gefunden.');
+    await goals.toggle(g, st);
+    notifyListeners();
+    return 'Abgehakt: ${st.text}. ${g.done}/${g.steps.length} erledigt${g.state == 'erreicht' ? ' – Ziel erreicht!' : ''}.';
+  }
+
+  /// Teilaufgaben: jede mit eigenem Lauf (nur Recherche-Werkzeuge). Cloud/Rechner: gleichzeitig, Gerät: nacheinander.
+  Future<String> _runSubtasks(List<String> tasks, ToolContext ctx) async {
+    const allowed = {'web_search', 'web_fetch', 'site_search', 'weather', 'news', 'knowledge_search', 'search_history', 'wissensnetz', 'calendar_list'};
+    final sub = [for (final t in activeTools) if (allowed.contains(t.name)) t];
+    Future<String> one(AgentBackend eng, String task) async {
+      final r = _makeRunner(eng, _systemText(voice: false, tools: sub), tools: sub);
+      var out = '';
+      await for (final ev in r.run(history: const [], userInput: '$task\n\n(Teilaufgabe: knapp antworten, Zahlen und Quellen nennen.)', context: ctx)) {
+        if (ev is FinalAnswer) out = ev.text;
+      }
+      return cleanModelText(out).trim();
+    }
+
+    final remote = switch (settings.routing) { 'cloud' => cloudProvider, 'onprem' => onPremProvider, _ => null };
+    final List<String> results;
+    if (remote != null) {
+      results = await Future.wait([
+        for (final t in tasks)
+          () async {
+            final b = await remoteBackend(remote);
+            try {
+              return await one(b, t);
+            } finally {
+              b.close();
+            }
+          }(),
+      ]);
+    } else {
+      final eng = engine;
+      if (eng == null) throw ToolException('Kein Modell geladen.');
+      results = [];
+      for (final t in tasks) {
+        results.add(await one(eng, t));
+      }
+    }
+    appLog('Teilaufgaben', '${tasks.length} erledigt (${remote == null ? 'nacheinander' : 'gleichzeitig'})');
+    return [for (var i = 0; i < tasks.length; i++) '### ${i + 1}. ${tasks[i]}\n${results[i].isEmpty ? '(keine Antwort)' : results[i]}'].join('\n\n');
   }
 
   /// Kurator (einmal am Tag): gelernte Wege, die lange nicht genutzt wurden oder öfter scheitern, ins Archiv.
@@ -6205,6 +6283,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         '1. Rufe meine Termine für heute aus dem Kalender ab (calendar_list).\n'
         '2. Hole das Wetter für $city für heute (weather).\n'
         '3. Hole die wichtigsten Nachrichten${topics.trim().isEmpty ? '' : ' zu: ${topics.trim()}'} (news, 5 Meldungen).\n'
+        '4. Schau in meine Ziele (ziele, aktion liste): was steht diese Woche an, was ist überfällig?\n'
         'Fasse alles kurz und übersichtlich zusammen: zuerst Termine, dann Wetter (mit Tipp, z. B. Schirm), $_morningNewsLine';
     final existing = prompts.where((p) => p.title == 'Morgen-Übersicht').firstOrNull;
     final p = SavedPrompt(
