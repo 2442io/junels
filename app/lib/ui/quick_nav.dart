@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 
 import '../state/app_scope.dart';
+import 'floating_junels.dart';
 import 'junels_figure.dart';
 import 'nav.dart';
 import 'quick_menu.dart';
@@ -247,23 +248,14 @@ class QuickFabLayer extends StatelessWidget {
             final app = AppScope.of(context);
             if (app.settings.uiStyle == 'begleiter') {
               final extra = ShellControls.activeActions;
-              return Positioned(
-                left: 16,
-                bottom: 16 + mq.padding.bottom,
-                child: Stack(clipBehavior: Clip.none, children: [
-                  Material(
-                    color: scheme.surface,
-                    shape: CircleBorder(side: BorderSide(color: AppColors.of(context).borderStrong)),
-                    elevation: 4,
-                    child: JunelsButton(app: app, size: 56, tooltip: tr('Schnellmenü'), onTap: open),
-                  ),
+              return Positioned.fill(
+                child: FloatingJunels(
+                  app: app,
+                  onTap: open,
                   // Diese Seite hat eigene Menüpunkte (z. B. „Neu“): Die Figur macht darauf aufmerksam
-                  if (extra.isNotEmpty)
-                    Positioned(
-                      right: -4,
-                      top: -4,
-                      child: IgnorePointer(
-                        child: Pulse(
+                  badge: extra.isEmpty
+                      ? null
+                      : Pulse(
                           color: AppColors.of(context).mint,
                           child: Container(
                             width: 24,
@@ -272,9 +264,7 @@ class QuickFabLayer extends StatelessWidget {
                             child: Icon(extra.first.icon, size: 15, color: const Color(0xFF16261F)),
                           ),
                         ),
-                      ),
-                    ),
-                ]),
+                ),
               );
             }
             return Positioned(

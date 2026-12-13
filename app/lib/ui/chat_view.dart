@@ -30,6 +30,7 @@ import 'nav.dart' show ShellControls;
 import 'quick_nav.dart';
 import 'job_panel.dart';
 import 'transcribe_page.dart' show openTranscriber;
+import 'floating_junels.dart';
 import 'scan.dart';
 import 'theme.dart';
 import 'junels_figure.dart';
@@ -133,9 +134,15 @@ class _ChatViewState extends State<ChatView> {
 
     // Sammlung „Ergebnisse“: Karten statt Chat-Verlauf, keine Eingabe (Nachfragen je Karte)
     if (isFeed) {
-      return Column(children: [
+      final feed = Column(children: [
         _FeedFilterBar(app: app),
         Expanded(child: _FeedView(key: ValueKey(app.feedFilter.value), app: app)),
+      ]);
+      if (app.settings.uiStyle != 'begleiter' || MediaQuery.sizeOf(context).width >= 700) return feed; // Mac: Leiste links
+      // Hier gibt es keine Eingabe – Junels schwebt (antippen = Schnellmenü, ziehen = verschieben)
+      return Stack(children: [
+        Positioned.fill(child: feed),
+        Positioned.fill(child: FloatingJunels(app: app, onTap: () => showQuickMenu(context))),
       ]);
     }
 

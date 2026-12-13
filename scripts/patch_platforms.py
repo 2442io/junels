@@ -173,6 +173,7 @@ def patch_android():
             ("android.permission.READ_CALENDAR", "Termine vorlesen (nur auf Nachfrage)"),
             ("android.permission.ACCESS_COARSE_LOCATION", "Wetter für den ungefähren Standort (nur wenn eingeschaltet)"),
             ("android.permission.READ_CONTACTS", "Empfänger für E-Mail, WhatsApp und Anrufe finden"),
+            ("android.permission.CAMERA", "Barcodes und QR-Codes scannen, Fotos aufnehmen (nur auf Tippen)"),
         ]
         for name, why in perms:
             if f'android:name="{name}"' not in s:
@@ -192,10 +193,12 @@ def patch_android():
                           '            <meta-data android:name="android.support.FILE_PROVIDER_PATHS"\n'
                           '                android:resource="@xml/junels_file_paths" />\n'
                           '        </provider>\n    </application>', 1)
-        if "com.google.mlkit.vision.DEPENDENCIES" not in s:
-            # Scanner-Modul (Barcode-Oberfläche und Erkennung) schon bei der Installation laden lassen
+        if ".JunelsScanActivity" not in s:
+            # Code-Scanner (Kamera) als eigenes Fenster
             s = s.replace("</application>",
-                          '    <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="barcode_ui,barcode" />\n'
+                          '    <activity android:name=".JunelsScanActivity" android:exported="false"\n'
+                          '            android:screenOrientation="portrait"\n'
+                          '            android:theme="@android:style/Theme.Black.NoTitleBar" />\n'
                           '    </application>', 1)
         if "SCHEDULE_EXACT_ALARM" not in s:
             s = re.sub(r"(<manifest[^>]*>)", r'\1\n    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />', s, count=1)
@@ -278,7 +281,7 @@ def patch_android():
     src = ROOT / "scripts/android"
     for kt in sorted(android.glob("app/src/main/kotlin/**/MainActivity.kt")):
         pkg = re.search(r"^package\s+([\w.]+)", kt.read_text(), re.M).group(1)
-        for name in ("MainActivity.kt", "AgentService.kt", "JunelsNative.kt", "AlarmReceiver.kt", "JunelsDevice.kt", "JunelsWidget.kt"):
+        for name in ("MainActivity.kt", "AgentService.kt", "JunelsNative.kt", "AlarmReceiver.kt", "JunelsDevice.kt", "JunelsWidget.kt", "JunelsScan.kt"):
             (kt.parent / name).write_text((src / name).read_text().replace("__PACKAGE__", pkg))
         log(f"Hintergrunddienst eingesetzt ({pkg})")
 
@@ -313,13 +316,14 @@ dependencies {
     implementation("androidx.core:core:1.13.1")
 }
 '''
-        if "play-services-code-scanner" not in s:
+        if "com.google.mlkit:barcode-scanning" not in s:
             s += '''
-// Barcode/QR-Code: Google Code Scanner (Kamera-Oberfläche der Play-Dienste) und ML Kit für Fotos
+// Barcode/QR-Code: eigener Scanner – Kamerabild mit CameraX, Erkennung mit ML Kit (in der App enthalten, offline)
 dependencies {
-    implementation("com.google.android.gms:play-services-base:18.5.0")
-    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
-    implementation("com.google.android.gms:play-services-mlkit-barcode-scanning:18.3.1")
+    implementation("com.google.mlkit:barcode-scanning:17.3.0")
+    implementation("androidx.camera:camera-camera2:1.4.1")
+    implementation("androidx.camera:camera-lifecycle:1.4.1")
+    implementation("androidx.camera:camera-view:1.4.1")
 }
 '''
         return s

@@ -18,14 +18,8 @@ import android.provider.ContactsContract
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import androidx.core.content.FileProvider
-import com.google.android.gms.common.moduleinstall.InstallStatusListener
-import com.google.android.gms.common.moduleinstall.ModuleInstall
-import com.google.android.gms.common.moduleinstall.ModuleInstallRequest
-import com.google.android.gms.common.moduleinstall.ModuleInstallStatusUpdate
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.barcode.BarcodeScanning
-import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
-import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import com.google.mlkit.vision.common.InputImage
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -61,6 +55,7 @@ object JunelsDevice {
 
     const val REQ_PERMISSION = 7301
     const val REQ_PHOTO = 7302
+    const val REQ_SCAN = 7310
     const val REQ_FOLDER = 7303
     const val REQ_AUTH = 7304
 
@@ -79,7 +74,7 @@ object JunelsDevice {
         androidx.core.content.ContextCompat.checkSelfPermission(ctx, perm) == PackageManager.PERMISSION_GRANTED
 
     /** Berechtigung anfragen (nur mit sichtbarer App) und danach [then] ausführen. */
-    private fun barcodeFormat(f: Int): String = when (f) {
+    fun barcodeFormat(f: Int): String = when (f) {
         Barcode.FORMAT_EAN_13 -> "EAN_13"
         Barcode.FORMAT_EAN_8 -> "EAN_8"
         Barcode.FORMAT_UPC_A -> "UPC_A"
@@ -122,6 +117,17 @@ object JunelsDevice {
                 val p = photoPath
                 photoPath = null
                 if (resultCode == Activity.RESULT_OK && p != null && File(p).length() > 0) r?.success(p) else r?.success(null)
+                return true
+            }
+            REQ_SCAN -> {
+                pending = null
+                val v = data?.getStringExtra("value")
+                val err = data?.getStringExtra("error")
+                when {
+                    resultCode == Activity.RESULT_OK && !v.isNullOrEmpty() -> r?.success(mapOf("value" to v, "format" to (data.getStringExtra("format") ?: "")))
+                    err != null -> r?.error("scan", err, null)
+                    else -> r?.success(null)
+                }
                 return true
             }
             REQ_AUTH -> {
@@ -474,40 +480,14 @@ object JunelsDevice {
                         }
                     }.start()
                 }
-                // Barcode/QR-Code: Google Code Scanner (Play-Dienste, braucht keine Kamera-Berechtigung der App).
-                // Das Scanner-Modul lädt Android beim ersten Mal nach – dann erst installieren, danach scannen.
+                // Barcode/QR-Code: eigener Scanner (CameraX + ML Kit in der App) – vorher Kamera-Berechtigung
                 "scanCode" -> {
-                    val act = activity ?: return result.error("scan", "App nicht sichtbar", null)
-                    var done = false
-                    fun reply(v: Any?) { if (!done) { done = true; main.post { result.success(v) } } }
-                    fun fail(msg: String) { if (!done) { done = true; main.post { result.error("scan", msg, null) } } }
-                    val opts = GmsBarcodeScannerOptions.Builder().enableAutoZoom().build()
-                    val scanner = GmsBarcodeScanning.getClient(act, opts)
-                    fun scan() {
-                        scanner.startScan()
-                            .addOnSuccessListener { b -> reply(mapOf("value" to (b.rawValue ?: b.displayValue ?: ""), "format" to barcodeFormat(b.format))) }
-                            .addOnCanceledListener { reply(null) }
-                            .addOnFailureListener { e -> fail(e.message ?: e.toString()) }
+                    if (activity == null) return result.error("scan", "App nicht sichtbar", null)
+                    withPermission(ctx, activity, Manifest.permission.CAMERA, result) {
+                        pending = result
+                        @Suppress("DEPRECATION")
+                        activity.startActivityForResult(Intent(activity, JunelsScanActivity::class.java), REQ_SCAN)
                     }
-                    val mi = ModuleInstall.getClient(act)
-                    mi.areModulesAvailable(scanner)
-                        .addOnSuccessListener { r ->
-                            if (r.areModulesAvailable()) { scan(); return@addOnSuccessListener }
-                            val listener = object : InstallStatusListener {
-                                override fun onInstallStatusUpdated(u: ModuleInstallStatusUpdate) {
-                                    when (u.installState) {
-                                        ModuleInstallStatusUpdate.InstallState.STATE_COMPLETED -> { mi.unregisterListener(this); main.post { scan() } }
-                                        ModuleInstallStatusUpdate.InstallState.STATE_FAILED,
-                                        ModuleInstallStatusUpdate.InstallState.STATE_CANCELED -> { mi.unregisterListener(this); fail("Scanner der Google-Play-Dienste ließ sich nicht laden (Fehler ${u.errorCode}).") }
-                                        else -> {}
-                                    }
-                                }
-                            }
-                            mi.installModules(ModuleInstallRequest.newBuilder().addApi(scanner).setListener(listener).build())
-                                .addOnSuccessListener { res -> if (res.areModulesAlreadyInstalled()) { mi.unregisterListener(listener); scan() } }
-                                .addOnFailureListener { e -> fail("Scanner der Google-Play-Dienste ließ sich nicht laden: ${e.message ?: e}") }
-                        }
-                        .addOnFailureListener { scan() }   // Prüfung nicht möglich: einfach versuchen
                 }
                 // Codes in einem Foto finden (ML Kit über die Play-Dienste)
                 "decodeImage" -> {
@@ -528,6 +508,10 @@ object JunelsDevice {
                 }
                 "takePhoto" -> {
                     if (activity == null) return result.error("photo", "App nicht sichtbar", null)
+                    if (!granted(ctx, Manifest.permission.CAMERA)) {
+                        withPermission(ctx, activity, Manifest.permission.CAMERA, result) { handle(ctx, activity, call, result) }
+                        return
+                    }
                     val dir = File(ctx.cacheDir, "shared").apply { mkdirs() }
                     val f = File(dir, "Foto_${System.currentTimeMillis()}.jpg")
                     val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)

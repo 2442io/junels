@@ -14,6 +14,11 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.146.0', [
+    'Code scannen neu gebaut: eigener Scanner in Junels (Kamerabild + Erkennung direkt auf dem Gerät), ohne das Modul der Google-Play-Dienste, das mit einem Fehler abbrach. Beim ersten Mal fragt Android nach der Kamera',
+    'Start: Junels öffnet immer das Startbild – nicht mehr „Ergebnisse“ (die Morgen-Übersicht hatte sich dort als „zuletzt“ vorgedrängt)',
+    'Junels schwebt jetzt auch in „Ergebnisse“ und auf allen Unterseiten: antippen öffnet das Schnellmenü, ziehen verschiebt die Figur; sie rastet am Rand ein und behält ihren Platz',
+  ]),
   ('1.145.1', [
     'Code scannen: Tippen auf das Scan-Symbol tat nichts. Jetzt kommt sofort „Kamera wird geöffnet …“; Fehler stehen oben als Meldung statt still zu verschwinden',
     'Android: Das Scanner-Modul der Google-Play-Dienste wird beim ersten Mal nachgeladen (und schon bei der Installation angefordert), danach öffnet sich die Kamera',

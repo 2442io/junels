@@ -720,10 +720,15 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         skills.syncFlow(wf.id, wf.name, wf.description, enabled: wf.enabled);
       }
       await connections.load();
-      // Nach längerer Pause mit neuem Chat starten, sonst im letzten weiterarbeiten
-      final last = conversations.isNotEmpty ? conversations.first : null;
-      current = last != null && DateTime.now().difference(last.updated) < idleNewChat ? last : null;
-      if (current == null) newConversation(); // neuer Chat steht gleich in der Liste
+      // Start: im neuen Design immer das Startbild (Junels, Karten, Suche). Sonst nach längerer Pause neuer Chat,
+      // davor im letzten eigenen Chat weiter – nie in „Ergebnisse“ oder einem Routinen-Chat (die ändern sich von selbst).
+      if (settings.uiStyle == 'begleiter') {
+        current = null;
+      } else {
+        final last = conversations.where((c) => c.id != feedId && !isRoutineChat(c)).firstOrNull;
+        current = last != null && DateTime.now().difference(last.updated) < idleNewChat ? last : null;
+        if (current == null) newConversation(); // neuer Chat steht gleich in der Liste
+      }
       _pollMemory();
       _memTimer = Timer.periodic(const Duration(seconds: 2), (_) => _pollMemory());
       initialized = true;
@@ -919,6 +924,13 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           ...mcpTools,
         ]
       : const [];
+
+  /// Platz der schwebenden Figur merken.
+  void setJunelsDock(String v) {
+    settings.junelsDock = v;
+    unawaited(storage.saveSettings(settings));
+    notifyListeners();
+  }
 
   /// Meide-Liste speichern (Werkzeug und Einstellungen).
   Future<void> setAvoidIngredients(List<String> list) async {
