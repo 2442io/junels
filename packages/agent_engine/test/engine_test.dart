@@ -2808,6 +2808,39 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
     await dir.delete(recursive: true);
   });
 
+  test('Wissensnetz: GitHub einlesen ohne Modell', () async {
+    final f = featuresFromReadme('# App\nIntro\n\n## Features\n- **Barcode-Scan**: liest Codes\n- [Offline-Modelle](x) – laufen lokal\n* Wissensnetz\n\n## Install\n- npm i');
+    check(f.length == 3 && f[0] == 'Barcode-Scan' && f[1] == 'Offline-Modelle' && f[2] == 'Wissensnetz', 'Funktionen aus der README: $f');
+    check(featuresFromReadme('Nur Text ohne Liste').isEmpty, 'ohne Aufzählung nichts');
+    final t1 = parseGithubTarget('https://github.com/2442io/junels.git');
+    final t2 = parseGithubTarget('2442io');
+    check(t1 == ('2442io', 'junels') && t2 == ('2442io', null) && parseGithubTarget('http://x y') == null, 'GitHub-Adressen erkennen');
+    final g = KnowledgeGraph();
+    final calls = <String>[];
+    Future<String> fake(Uri u) async {
+      calls.add(u.toString());
+      if (u.path.endsWith('/repos')) {
+        return jsonEncode([
+          {'name': 'junels', 'full_name': 'o/junels', 'description': 'Offline KI-Agent', 'language': 'Dart', 'topics': ['ai'], 'default_branch': 'main', 'html_url': 'https://github.com/o/junels'},
+          {'name': 'geobob', 'full_name': 'o/geobob', 'description': 'GEO Checker', 'language': 'PHP', 'topics': ['seo'], 'default_branch': 'main'},
+          {'name': 'alt', 'full_name': 'o/alt', 'fork': true},
+        ]);
+      }
+      if (u.path.contains('junels')) return '## Features\n- Web-Crawler für Seiten\n- Chat';
+      if (u.path.contains('geobob')) return '## Funktionen\n- Web-Crawler für Seiten\n- Bericht';
+      throw Exception('404');
+    }
+
+    final (p, n) = await importGithubIntoGraph(g, 'github.com/o', get: fake);
+    check(p == 2 && n == 4 && g.products.length == 2, 'Repos als Projekte, Forks ausgelassen: $p/$n');
+    check(g.byName('Web-Crawler für Seiten · geobob') != null, 'gleiche Funktion im zweiten Projekt bekommt eigenen Knoten');
+    check(g.byName('Dart')?.type == 'technik', 'Sprache als Technik');
+    check(g.duplicates().isNotEmpty, 'Doppelt gebauter Crawler wird erkannt');
+    final rep = graphInsightsReport(g);
+    check(rep != null && rep.contains('Doppelt gebaut') && rep.contains('Crawler'), 'Bericht ohne Modell');
+    check(graphInsightsReport(KnowledgeGraph()) == null, 'leeres Netz: kein Bericht');
+  });
+
   if (modelPath == null) {
     print('\nAE_TEST_MODEL nicht gesetzt: Engine-Tests übersprungen.');
     _summary();

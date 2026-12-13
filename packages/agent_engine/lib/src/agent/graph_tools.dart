@@ -1,8 +1,35 @@
 // Werkzeug „Wissensnetz“: Junels trägt Projekte, Produkte, Funktionen, Personen … ein, verbindet sie
 // und fragt das Netz ab – auch die Einsichten (doppelt gebaut, Lücken, was zusammenpasst).
 
+import 'dart:convert';
+
 import '../knowledge_graph.dart';
+import 'network_tools.dart' show httpGetText;
 import 'tool.dart';
+
+const insightLabels = {'doppelt': 'Doppelt gebaut', 'luecke': 'Lücke', 'synergie': 'Zusammenbringen'};
+
+/// Auswertung fürs Gespräch – ohne Sprachmodell lesbar (Markdown). null = zu wenig im Netz.
+String? graphInsightsReport(KnowledgeGraph g, {int each = 5}) {
+  if (g.products.length < 2) return null;
+  final b = StringBuffer('**Dein Wissensnetz** – ${g.products.length} Projekte/Produkte, ${g.nodes.length} Punkte, ${g.edges.length} Verbindungen.\n');
+  void part(String title, List<GraphInsight> l, String none, String step) {
+    b.writeln('\n**$title**');
+    if (l.isEmpty) {
+      b.writeln(none);
+      return;
+    }
+    for (final i in l.take(each)) {
+      b.writeln('- **${i.title}** – ${i.detail}');
+    }
+    b.writeln('_Erster Schritt: ${step}_');
+  }
+
+  part('Doppelt gebaut', g.duplicates(), 'Nichts Doppeltes gefunden.', 'die Funktion einmal sauber bauen und in beiden Projekten nutzen.');
+  part('Lücken', g.gaps(), 'Keine Lücken erkannt (dafür braucht es mindestens drei Projekte mit Funktionen).', 'prüfen, ob die fehlende Funktion den Nutzern dort wirklich fehlt.');
+  part('Zusammenbringen (Bundle / Joint Venture)', g.synergies(), 'Noch keine passenden Paare.', 'eine gemeinsame Zielgruppe benennen und ein kleines Bundle testen.');
+  return b.toString().trim();
+}
 
 class KnowledgeGraphTool extends AgentTool {
   KnowledgeGraphTool(this.graph, {required this.save});
@@ -107,8 +134,7 @@ class KnowledgeGraphTool extends AgentTool {
               '(add mit type=funktion und part_of=Produkt). Frag den Nutzer nach seinen Produkten oder lies seine Repos.';
         }
         if (list.isEmpty) return 'Keine Auffälligkeiten (${g.nodes.length} Knoten, ${g.edges.length} Verbindungen).';
-        const label = {'doppelt': 'Doppelt gebaut', 'luecke': 'Lücke', 'synergie': 'Zusammenbringen'};
-        return [for (final i in list) '- ${label[i.kind]}: ${i.title} – ${i.detail}'].join('\n');
+        return [for (final i in list) '- ${insightLabels[i.kind]}: ${i.title} – ${i.detail}'].join('\n');
       default:
         if (name.isEmpty) {
           return 'Wissensnetz: ${g.nodes.length} Knoten, ${g.edges.length} Verbindungen. Produkte/Projekte: '
@@ -119,4 +145,113 @@ class KnowledgeGraphTool extends AgentTool {
         return hits.map((n) => _describe(g, n)).join('\n\n');
     }
   }
+}
+
+// ------------------------------------------------------------------ GitHub einlesen (ohne Sprachmodell)
+
+/// Funktionen aus einer README: die Aufzählung unter einer Überschrift wie „Features“ / „Funktionen“,
+/// sonst die ersten Aufzählungspunkte. Kurz gehalten (Name einer Funktion, kein Satz).
+List<String> featuresFromReadme(String md, {int max = 12}) {
+  final lines = md.split('\n');
+  final head = RegExp(r'^#{1,4}\s*(.*)$');
+  final bullet = RegExp(r'^\s{0,3}[-*+]\s+(?:\[[ xX]\]\s*)?(.+)$');
+  final want = RegExp(r'feature|funktion|kann|what it does|highlights|capabilit|fähigkeit|leistung', caseSensitive: false);
+  List<String> collect(int from, {bool stopAtHeading = true}) {
+    final out = <String>[];
+    for (var i = from; i < lines.length && out.length < max; i++) {
+      final l = lines[i];
+      if (stopAtHeading && head.hasMatch(l) && out.isNotEmpty) break;
+      final m = bullet.firstMatch(l);
+      if (m == null) continue;
+      var t = m.group(1)!
+          .replaceAll(RegExp(r'!\[[^\]]*\]\([^)]*\)'), '')
+          .replaceAllMapped(RegExp(r'\[([^\]]+)\]\([^)]*\)'), (x) => x.group(1)!)
+          .replaceAll(RegExp(r'[*_`]'), '')
+          .replaceAll(RegExp(r'^[^\p{L}\p{N}]+', unicode: true), '')
+          .trim();
+      // „Name: Erklärung“ / „Name – Erklärung“ → Name
+      final cut = RegExp(r'\s[–—-]\s|:\s').firstMatch(t);
+      if (cut != null && cut.start >= 3) t = t.substring(0, cut.start);
+      if (t.length > 60) t = '${t.substring(0, 57).trimRight()}…';
+      if (t.length < 3 || t.startsWith('http')) continue;
+      if (!out.any((x) => x.toLowerCase() == t.toLowerCase())) out.add(t);
+    }
+    return out;
+  }
+
+  for (var i = 0; i < lines.length; i++) {
+    final m = head.firstMatch(lines[i]);
+    if (m != null && want.hasMatch(m.group(1)!)) {
+      final f = collect(i + 1);
+      if (f.isNotEmpty) return f;
+    }
+  }
+  return collect(0, stopAtHeading: false).take(8).toList();
+}
+
+/// Trägt eine Repo-Beschreibung ins Netz ein: Projekt, Funktionen (aus der README), Technik und Themen.
+/// Gibt die Zahl neuer Funktionen zurück.
+int addRepoToGraph(KnowledgeGraph g, {required String name, required String url, String description = '', String language = '', List<String> topics = const [], String readme = ''}) {
+  final p = g.upsert(name, type: 'projekt', summary: description, tags: topics, source: url);
+  var added = 0;
+  for (final f in featuresFromReadme(readme)) {
+    // gleiche Funktion gibt es schon bei einem anderen Projekt → eigener Knoten, damit „doppelt gebaut“ sichtbar wird
+    var fname = f;
+    final have = g.byName(f);
+    if (have != null && have.type == 'funktion' && !g.neighbors(have.id).any((x) => x.$2.id == p.id)) fname = '$f · $name';
+    final existed = g.byName(fname) != null;
+    final n = g.upsert(fname, type: 'funktion', source: url);
+    g.relate(n.id, p.id, 'teil_von');
+    if (!existed) added++;
+  }
+  if (language.isNotEmpty) {
+    final t = g.upsert(language, type: 'technik', source: url);
+    g.relate(p.id, t.id, 'nutzt');
+  }
+  return added;
+}
+
+/// GitHub-Konto, Organisation oder einzelnes Repo aus einer Eingabe wie „2442io“, „github.com/2442io“
+/// oder „https://github.com/2442io/junels“. (owner, repo?) oder null.
+(String, String?)? parseGithubTarget(String input) {
+  var s = input.trim().replaceFirst(RegExp(r'^https?://'), '').replaceFirst(RegExp(r'^(www\.)?github\.com/?'), '');
+  s = s.replaceAll(RegExp(r'\.git$'), '').replaceAll(RegExp(r'/+$'), '');
+  final parts = s.split('/').where((x) => x.isNotEmpty).toList();
+  final ok = RegExp(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$');
+  if (parts.isEmpty || !ok.hasMatch(parts[0])) return null;
+  if (parts.length >= 2 && ok.hasMatch(parts[1])) return (parts[0], parts[1]);
+  return (parts[0], null);
+}
+
+/// Liest öffentliche Repos eines Kontos (oder ein Repo) über die GitHub-API und trägt sie ein.
+/// [get] holt Text (für Tests austauschbar). Ergebnis: (Projekte, neue Funktionen).
+Future<(int, int)> importGithubIntoGraph(KnowledgeGraph g, String input, {Future<String> Function(Uri)? get, int maxRepos = 30}) async {
+  final target = parseGithubTarget(input);
+  if (target == null) throw ToolException('Das ist keine GitHub-Adresse oder kein Kontoname.');
+  final fetch = get ?? httpGetText;
+  final (owner, repo) = target;
+  final List<dynamic> repos;
+  if (repo != null) {
+    repos = [jsonDecode(await fetch(Uri.parse('https://api.github.com/repos/$owner/$repo')))];
+  } else {
+    repos = jsonDecode(await fetch(Uri.parse('https://api.github.com/users/$owner/repos?per_page=100&sort=pushed'))) as List<dynamic>;
+  }
+  var projects = 0, features = 0;
+  for (final r in repos.whereType<Map<String, dynamic>>().where((r) => r['fork'] != true && r['archived'] != true).take(maxRepos)) {
+    final full = '${r['full_name'] ?? '$owner/${r['name']}'}';
+    final branch = '${r['default_branch'] ?? 'main'}';
+    var readme = '';
+    try {
+      readme = await fetch(Uri.parse('https://raw.githubusercontent.com/$full/$branch/README.md'));
+    } catch (_) {}
+    features += addRepoToGraph(g,
+        name: '${r['name']}',
+        url: '${r['html_url'] ?? 'https://github.com/$full'}',
+        description: (r['description'] as String? ?? '').trim(),
+        language: r['language'] as String? ?? '',
+        topics: [for (final t in (r['topics'] as List<dynamic>? ?? const [])) '$t'],
+        readme: readme);
+    projects++;
+  }
+  return (projects, features);
 }

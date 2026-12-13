@@ -11,7 +11,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:agent_engine/agent_engine.dart';
-import '../ui/junels_figure.dart' show junelsCostume, junelsCostumes;
+import '../ui/junels_figure.dart' show junelsCostume, junelsCostumes, junelsTaskCostume, costumeForRequest;
 import 'package:archive/archive_io.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -574,6 +574,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       await knowledge.load();
       graph = KnowledgeGraph(File('${storage.root.path}/graph.json'));
       await graph.load();
+      // leeres Netz: gleich mit dem füllen, was Junels schon weiß (Gedächtnis, Wissensquellen)
+      if (graph.nodes.isEmpty) unawaited(importIntoGraph().catchError((Object _) => 0));
       outputsDir = Directory('${storage.documentsDir.path}/Ausgaben')..createSync(recursive: true);
       attachmentsDir = Directory('${storage.documentsDir.path}/Anhänge')..createSync(recursive: true);
       final out = OutputSpace(
@@ -952,6 +954,28 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
+  /// GitHub-Konto oder Repo ins Wissensnetz einlesen – direkt, ohne Sprachmodell (README → Funktionen, Sprache → Technik).
+  /// Gibt einen Satz fürs Ergebnis zurück.
+  Future<String> importGithub(String input) async {
+    final ask = consentHandler;
+    if (ask == null || await ask('GitHub-Repos fürs Wissensnetz lesen') == NetworkChoice.deny) {
+      return isEnglish ? 'Without internet I can\'t read GitHub.' : 'Ohne Internet kann ich GitHub nicht lesen.';
+    }
+    try {
+      final (p, f) = await importGithubIntoGraph(graph, input);
+      settings.graphGithub = input.trim();
+      unawaited(storage.saveSettings(settings));
+      await saveGraph();
+      appLog('Wissensnetz', 'GitHub $input: $p Projekte, $f Funktionen');
+      return p == 0
+          ? (isEnglish ? 'No public repos found there.' : 'Dort habe ich keine öffentlichen Repos gefunden.')
+          : (isEnglish ? '$p projects and $f features added.' : '$p Projekte und $f Funktionen eingetragen.');
+    } catch (e) {
+      appLog('Wissensnetz', 'GitHub $input: $e', error: true);
+      return e is ToolException ? e.message : (isEnglish ? 'GitHub is not reachable or the account doesn\'t exist.' : 'GitHub ist nicht erreichbar oder das Konto gibt es nicht.');
+    }
+  }
+
   /// Gedächtnis und Wissensquellen ins Wissensnetz übernehmen (als Notizen und Dokumente). Gibt die Zahl neuer Knoten zurück.
   Future<int> importIntoGraph() async {
     final before = graph.nodes.length;
@@ -976,6 +1000,14 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   void setCostume(String key) {
     settings.junelsCostume = key;
     junelsCostume.value = junelsCostumes[key]?.$2;
+    unawaited(storage.saveSettings(settings));
+    notifyListeners();
+  }
+
+  /// Junels passend zur Anfrage anziehen (an/aus).
+  void setCostumeByTask(bool on) {
+    settings.costumeByTask = on;
+    if (!on) junelsTaskCostume.value = null;
     unawaited(storage.saveSettings(settings));
     notifyListeners();
   }
@@ -2206,6 +2238,60 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       appLog('Produkt', 'Nachschlagen fehlgeschlagen: $e', error: true);
       await reply('', error: isEnglish ? 'Open Food Facts is not reachable right now.' : 'Open Food Facts ist gerade nicht erreichbar.');
     }
+    return true;
+  }
+
+  /// Nebenbei mitlernen: „Meine App X kann A, B und C“ → Projekt X mit drei Funktionen im Wissensnetz.
+  void _learnGraph(String input) {
+    final m = RegExp(
+            r'\b(?:meine?|unsere?|my|our)\s+(?:app|produkt|projekt|tool|plattform|seite|webseite|website|dienst|software|product|project|platform|service)\s+'
+            r'„?"?([\w.\-]{2,40})"?“?\s+(?:kann|bietet|hat|macht|can|offers|has|does)\s+(.{3,400})',
+            caseSensitive: false, unicode: true)
+        .firstMatch(input);
+    if (m == null) return;
+    final name = m.group(1)!;
+    final feats = [
+      for (final f in m.group(2)!.replaceAll(RegExp(r'[.!?]+\s*$'), '').split(RegExp(r',|;|\s+und\s+|\s+and\s+|\s+sowie\s+')))
+        if (f.trim().length >= 3 && f.trim().length <= 60) f.trim()
+    ];
+    if (feats.isEmpty) return;
+    final p = graph.upsert(name, type: 'produkt', source: 'Chat');
+    for (final f in feats.take(12)) {
+      final have = graph.byName(f);
+      final fname = have != null && have.type == 'funktion' && !graph.neighbors(have.id).any((x) => x.$2.id == p.id) ? '$f · $name' : f;
+      final n = graph.upsert(fname, type: 'funktion', source: 'Chat');
+      graph.relate(n.id, p.id, 'teil_von');
+    }
+    unawaited(saveGraph());
+    appLog('Wissensnetz', 'Mitgelernt: $name (${feats.length} Funktionen)');
+  }
+
+  /// „Werte mein Wissensnetz aus“ – fest selbst rechnen statt das kleine Modell raten zu lassen
+  /// (es hatte das Werkzeug nicht benutzt und alte Beobachtungen zusammengefasst).
+  Future<bool> _quickGraph(Conversation conv, String input, void Function(String, bool)? onAnswer) async {
+    final lower = input.toLowerCase();
+    if (!lower.contains('wissensnetz') && !lower.contains('knowledge web')) return false;
+    if (!RegExp(r'insight|auswert|werte|bewert|doppelt|lücke|luecke|gap|joint|bundle|synergie|zusammenbring|analys|evaluate|duplicate').hasMatch(lower)) return false;
+    final sw = Stopwatch()..start();
+    final report = graphInsightsReport(graph);
+    final prods = graph.products.length;
+    final text = report ??
+        (isEnglish
+            ? 'Your knowledge web is still almost empty ($prods ${prods == 1 ? 'project' : 'projects'}). For insights I need at least two products or projects with their features.\n\n'
+                '**How it fills up:**\n- Knowledge web › ⋯ › “Read GitHub” – I enter your repos with features and tech, no model needed\n'
+                '- “+” in the knowledge web: product plus features separated by commas\n- Or just tell me: “My app X can A, B and C”'
+            : 'Dein Wissensnetz ist noch fast leer ($prods ${prods == 1 ? 'Projekt' : 'Projekte'}). Für Einsichten brauche ich mindestens zwei Produkte oder Projekte mit ihren Funktionen.\n\n'
+                '**So füllt es sich:**\n- Wissensnetz › ⋯ › „GitHub einlesen“ – ich trage deine Repos mit Funktionen und Technik ein, ganz ohne Sprachmodell\n'
+                '- „+“ im Wissensnetz: Produkt und Funktionen mit Komma\n- Oder erzähl es mir einfach: „Meine App X kann A, B und C“');
+    conv.entries
+      ..add(ChatEntry(role: 'user', text: input.trim()))
+      ..add(ChatEntry(role: 'assistant', text: text, fast: 'wissensnetz', durationMs: sw.elapsedMilliseconds));
+    conv.updated = DateTime.now();
+    if (identical(conv, current)) conv.seen = conv.updated;
+    await storage.saveConversation(conv);
+    notifyListeners();
+    onAnswer?.call(text, true);
+    appLog('Wissensnetz', 'Schnellauswertung: $prods Projekte');
     return true;
   }
 
@@ -6755,6 +6841,36 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       onAnswer?.call('', true);
       return;
     }
+    // Junels zieht sich passend zur Anfrage an – und nach der Antwort eine Weile später wieder um
+    final wear = settings.costumeByTask && !noHistory ? costumeForRequest(input) : null;
+    if (wear != null) {
+      _costumeTimer?.cancel();
+      junelsTaskCostume.value = wear;
+    }
+    try {
+      await _send(input,
+          voice: voice, onAnswer: onAnswer, onToolStart: onToolStart, target: target, noHistory: noHistory, withDocs: withDocs, forceCloud: forceCloud, forceStrong: forceStrong);
+    } finally {
+      if (wear != null) {
+        _costumeTimer?.cancel();
+        _costumeTimer = Timer(const Duration(seconds: 45), () {
+          if (junelsTaskCostume.value == wear) junelsTaskCostume.value = null;
+        });
+      }
+    }
+  }
+
+  Timer? _costumeTimer;
+
+  Future<void> _send(String input,
+      {bool voice = false,
+      void Function(String text, bool done)? onAnswer,
+      void Function(String tool)? onToolStart,
+      Conversation? target,
+      bool noHistory = false,
+      List<Attachment>? withDocs,
+      bool forceCloud = false,
+      bool forceStrong = false}) async {
     // In diesem Chat läuft schon eine parallele Antwort (der Hauptlauf ist frei): nicht doppelt antworten – vormerken
     final busyConv = target ?? current;
     if (!running && busyConv != null && _side.containsKey(busyConv.id)) {
@@ -6926,6 +7042,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     if (skill == null && !headless && withDocs == null && attachments.isEmpty && await _quickWeather(conv, input, onAnswer)) return;
     // Gescannter Produkt-Barcode: direkt Open Food Facts + Abgleich mit der Meide-Liste – kein Sprachmodell
     if (skill == null && !headless && withDocs == null && attachments.isEmpty && await _quickProduct(conv, input, onAnswer)) return;
+    if (!headless) _learnGraph(input);
+    if (skill == null && !headless && withDocs == null && attachments.isEmpty && await _quickGraph(conv, input, onAnswer)) return;
     // Börsenkurs: direkt Yahoo Finance, fertiger Satz – kein Sprachmodell, keine Websuche
     if (skill == null && !headless && withDocs == null && attachments.isEmpty && await _quickQuote(conv, input, onAnswer)) return;
     notifier.doneFor(conv.id); // offene Aktionen dieses Chats gelten als erledigt, sobald du weitermachst

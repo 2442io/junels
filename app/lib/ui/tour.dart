@@ -78,7 +78,8 @@ Future<void> maybeStartTour(BuildContext context, AppController app, {bool first
   final pick = await showDialog<String>(
     context: context,
     builder: (c) => AlertDialog(
-      icon: const SizedBox(width: 64, height: 64, child: JunelsFigure(mood: JunelsMood.info, size: 64, look: JunelsLook(wear: JunelsWear.scholar))),
+      // Center: der Dialog streckt das Symbol sonst auf volle Breite (Figur riesig hinter dem Text)
+      icon: const Center(child: SizedBox(width: 72, height: 72, child: JunelsFigure(mood: JunelsMood.info, size: 72, look: JunelsLook(wear: JunelsWear.professor)))),
       title: Text('${tr('Neu in')} $appVersion'),
       content: Text('${tr('Seit deiner letzten Tour ist einiges dazugekommen')}: ${fresh.map((s) => tr(s.title)).join(', ')}.'),
       actions: [

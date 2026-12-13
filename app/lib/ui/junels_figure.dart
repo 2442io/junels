@@ -78,6 +78,38 @@ const junelsCostumes = <String, (String, JunelsWear)>{
 /// Das gewählte Kostüm (aus den Einstellungen), null = Jahreszeit und Wetter entscheiden.
 final junelsCostume = ValueNotifier<JunelsWear?>(null);
 
+/// Kostüm passend zur laufenden Anfrage (Kochen → Koch, Reise → Forscher …); geht vor dem gewählten.
+final junelsTaskCostume = ValueNotifier<JunelsWear?>(null);
+
+/// Welches Kostüm zu einer Anfrage passt – oder null. Erste passende Regel gewinnt.
+JunelsWear? costumeForRequest(String text) {
+  final t = text.toLowerCase();
+  const rules = <(String, JunelsWear)>[
+    (r'wissensnetz|doppelt gebaut|joint venture|statistik|analysier|forschung|studie|experiment|chemie|physik|formel|berechne|knowledge web|research|analy[sz]e', JunelsWear.professor),
+    (r'automatisier|jeden (tag|morgen|abend|montag)|täglich|wöchentlich|zeitplan|routine|von selbst|automat|every (day|morning)|schedule', JunelsWear.wizard),
+    (r'barcode|zutat|inhaltsstoff|rezept|kochen|koch |backen|essen|mittagessen|abendessen|frühstück|recipe|cook|bake|ingredient', JunelsWear.chef),
+    (r'weltraum|planet|rakete|mond|sterne|galaxie|nasa|space|rocket|astronom', JunelsWear.astronaut),
+    (r'reise|urlaub|flug|hotel|wandern|ausflug|sehenswürdig|route|trip|travel|flight|hike|vacation', JunelsWear.explorer),
+    (r'passwort|sicherheit|datenschutz|privatsphäre|verschlüssel|virus|hack|password|security|privacy', JunelsWear.knight),
+    (r'wikinger|skandinav|norweg|island|viking', JunelsWear.viking),
+    (r'pirat|schatz|segel|boot|insel|meer|treasure|sail', JunelsWear.pirate),
+    (r'cowboy|western|pferd|ranch|horse', JunelsWear.cowboy),
+    (r'witz|lustig|fasching|karneval|party|geburtstag|scherz|joke|funny|birthday', JunelsWear.clown),
+    (r'gitarre|konzert|band|rock|festival|guitar|concert', JunelsWear.rockstar),
+    (r'musik|song|lied|playlist|spotify|podcast|music', JunelsWear.dj),
+    (r'notfall|hilf mir schnell|rette|dringend|emergency|urgent|rescue', JunelsWear.hero),
+    (r'schnell erledig|kurz und knapp|still und leise|heimlich|ninja|quietly', JunelsWear.ninja),
+    (r'code|programmier|bug|fehler im|script|skript|flutter|php|python|api|repo|github|bastel|baue mir|erfinde|invent|program', JunelsWear.inventor),
+    (r'such|finde|recherch|vergleich|herausfinden|wer ist|was kostet|preis|search|find|compare|look up', JunelsWear.detective),
+    (r'lern|prüfung|studium|uni|schule|hausaufgabe|vokabel|erklär|zusammenfass|übersetz|learn|exam|study|explain|summar|translat', JunelsWear.scholar),
+    (r'strategie|business|verkauf|umsatz|firma|unternehmen|führung|könig|strategy|sales|revenue|company', JunelsWear.crown),
+  ];
+  for (final (re, wear) in rules) {
+    if (RegExp(re).hasMatch(t)) return wear;
+  }
+  return null;
+}
+
 /// Wie die Figur im Himmel aussieht – nach Wetter, Jahreszeit und Festtag.
 class JunelsLook {
   const JunelsLook({this.wear = JunelsWear.none, this.shades = false, this.windy = false});
@@ -321,8 +353,10 @@ class _FigurePainter extends CustomPainter {
   /// Laufende Geste und ihr Fortschritt 0…1.
   final JunelsGesture? gesture;
   final double g;
-  // ausdrücklich gewünschtes Kostüm (Vorschau) > Regenschirm > gewähltes Kostüm > Jahreszeit
-  JunelsWear get wear => look.wear.index >= JunelsWear.inventor.index || look.wear == JunelsWear.umbrella ? look.wear : (junelsCostume.value ?? look.wear);
+  // Vorschau mit festem Kostüm > passend zur Anfrage > Regenschirm > gewähltes Kostüm > Jahreszeit
+  JunelsWear get wear => look.wear.index >= JunelsWear.inventor.index
+      ? look.wear
+      : junelsTaskCostume.value ?? (look.wear == JunelsWear.umbrella ? look.wear : (junelsCostume.value ?? look.wear));
   final Color color, eye;
 
   /// Sekunden (läuft 0…12 im Kreis).

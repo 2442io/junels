@@ -14,6 +14,12 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.151.0', [
+    'Junels zieht sich passend zur Anfrage an: Koch beim Kochen, Forscher bei der Reise, Detektiv bei der Suche, Professor beim Wissensnetz, Zauberer bei Automatik, Ritter bei Sicherheit … Nach der Antwort zieht er sich wieder um. Abschaltbar unter Darstellung › Kostüm',
+    'Wissensnetz füllt sich: „GitHub einlesen“ trägt alle öffentlichen Repos eines Kontos mit Funktionen (aus der README) und Technik ein – ganz ohne Sprachmodell. Beim Selbst-Eintragen eines Produkts gibt es ein Feld „Funktionen“. Sätze wie „Meine App X kann A, B und C“ lernt Junels nebenbei mit. Ein leeres Netz übernimmt beim Start Gedächtnis und Wissensquellen',
+    'Wissensnetz auswerten: Junels rechnet Doppeltes, Lücken und Bundle-Ideen jetzt selbst aus, statt das kleine Modell raten zu lassen. Ist das Netz noch zu leer, sagt er dir, wie du es füllst',
+    'Fix: Im Hinweis „Neu in …“ lag die Figur riesig hinter dem Text',
+  ]),
   ('1.150.0', [
     'Faschingskoffer für Junels: Professor (Laborkittel, runde Brille, blubbernder Kolben), Zauberer, Detektiv, Ritter, Ninja, Wikinger, Clown, Rockstar, Superheld, Cowboy und Forscher – viele davon bewegen sich mit (Sterne funkeln, Bläschen steigen, Stirnband flattert). Auswahl in den Einstellungen unter Darstellung',
     'Die geführte Tour zieht Junels an jeder Station das passende Kostüm an – Detektiv bei der Suche, Zauberer bei der Automatik, Professor beim Wissensnetz, Ritter beim Datenschutz',

@@ -118,7 +118,7 @@ class _GraphPageState extends State<GraphPage> with SingleTickerProviderStateMix
                 _ => null,
               },
               itemBuilder: (_) => [
-                PopupMenuItem(value: 'repo', child: ListTile(dense: true, leading: const Icon(Icons.code), title: Text(tr('Repo einlesen lassen')))),
+                PopupMenuItem(value: 'repo', child: ListTile(dense: true, leading: const Icon(Icons.code), title: Text(tr('GitHub einlesen')))),
                 PopupMenuItem(value: 'import', child: ListTile(dense: true, leading: const Icon(Icons.download_outlined), title: Text(tr('Gedächtnis & Wissen übernehmen')))),
               ],
             ),
@@ -221,14 +221,14 @@ class _GraphPageState extends State<GraphPage> with SingleTickerProviderStateMix
             Text(tr('Dein Wissensnetz ist noch leer'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
             Text(
-              tr('Erzähl Junels von deinen Projekten und Produkten – er trägt sie ein und verbindet sie. Oder lass ihn ein GitHub-Repo lesen. '
+              tr('Erzähl Junels von deinen Projekten und Produkten – er trägt sie ein und verbindet sie. Oder lies deine GitHub-Repos ein – das geht ganz ohne Sprachmodell. '
                   'Dann zeigt er dir, was doppelt gebaut ist, wo Lücken sind und was zusammenpasst.'),
               textAlign: TextAlign.center,
               style: const TextStyle(color: Colors.white70),
             ),
             const SizedBox(height: 18),
             Wrap(spacing: 10, runSpacing: 10, alignment: WrapAlignment.center, children: [
-              FilledButton.icon(onPressed: () => _readRepo(app), icon: const Icon(Icons.code), label: Text(tr('Repo einlesen lassen'))),
+              FilledButton.icon(onPressed: () => _readRepo(app), icon: const Icon(Icons.code), label: Text(tr('GitHub einlesen'))),
               OutlinedButton.icon(onPressed: () => _import(app), icon: const Icon(Icons.download_outlined), label: Text(tr('Gedächtnis & Wissen übernehmen'))),
               OutlinedButton.icon(onPressed: () => _edit(app), icon: const Icon(Icons.add), label: Text(tr('Selbst eintragen'))),
             ]),
@@ -315,29 +315,33 @@ class _GraphPageState extends State<GraphPage> with SingleTickerProviderStateMix
   }
 
   Future<void> _readRepo(AppController app) async {
-    final ctrl = TextEditingController(text: 'https://github.com/');
-    final url = await showDialog<String>(
+    final ctrl = TextEditingController(text: app.settings.graphGithub.isEmpty ? 'github.com/' : app.settings.graphGithub);
+    final input = await showDialog<String>(
       context: context,
       builder: (c) => AlertDialog(
-        title: Text(tr('Repo einlesen lassen')),
+        title: Text(tr('GitHub einlesen')),
         content: TextField(
           controller: ctrl,
           autofocus: true,
           keyboardType: TextInputType.url,
-          decoration: InputDecoration(labelText: tr('Adresse des Repos'), helperText: tr('Junels liest README und Aufbau und trägt Projekt, Funktionen und Technik ein.')),
+          decoration: InputDecoration(
+              labelText: tr('Konto, Organisation oder Repo'),
+              helperMaxLines: 3,
+              helperText: tr('z. B. github.com/2442io – Junels trägt alle öffentlichen Repos mit Funktionen (aus der README) und Technik ein. Geht ohne Sprachmodell.')),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c), child: Text(tr('Abbrechen'))),
-          FilledButton(onPressed: () => Navigator.pop(c, ctrl.text.trim()), child: Text(tr('Los'))),
+          FilledButton(onPressed: () => Navigator.pop(c, ctrl.text.trim()), child: Text(tr('Einlesen'))),
         ],
       ),
     );
-    if (url == null || url.length < 12 || !mounted) return;
-    Navigator.of(context).popUntil((r) => r.isFirst);
-    if (app.current?.entries.isNotEmpty ?? false) app.newConversation();
-    await app.send('${tr('Lies das Repo')} $url (README, ${tr('Ordner und wichtigste Dateien')}). '
-        '${tr('Trag mit dem Werkzeug wissensnetz das Projekt ein (type=projekt) und seine wichtigsten Funktionen (type=funktion, part_of=Projekt) und Techniken (type=technik, uses).')} '
-        '${tr('Nenne danach, was es davon schon in meinen anderen Projekten gibt (insights doppelt) und was sich ergänzen würde.')}');
+    if (input == null || input.length < 2 || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(SnackBar(content: Text(tr('Lese GitHub …')), duration: const Duration(seconds: 30)));
+    final msg = await app.importGithub(input);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(msg)));
   }
 
   Future<void> _import(AppController app) async {
@@ -351,6 +355,7 @@ class _GraphPageState extends State<GraphPage> with SingleTickerProviderStateMix
     final summary = TextEditingController(text: n?.summary ?? '');
     final tags = TextEditingController(text: n?.tags.join(', ') ?? '');
     final partOf = TextEditingController();
+    final features = TextEditingController();
     var type = n?.type ?? 'produkt';
     final ok = await showDialog<bool>(
       context: context,
@@ -369,6 +374,8 @@ class _GraphPageState extends State<GraphPage> with SingleTickerProviderStateMix
               ),
               TextField(controller: summary, maxLines: 3, minLines: 1, decoration: InputDecoration(labelText: tr('Was ist es?'))),
               TextField(controller: tags, decoration: InputDecoration(labelText: tr('Schlagwörter / Zielgruppe'), helperText: tr('mit Komma'))),
+              if (type == 'produkt' || type == 'projekt')
+                TextField(controller: features, maxLines: 3, minLines: 1, decoration: InputDecoration(labelText: tr('Funktionen'), helperText: tr('mit Komma – daraus erkennt Junels Doppeltes und Lücken'))),
               if (type == 'funktion' || type == 'technik')
                 TextField(controller: partOf, decoration: InputDecoration(labelText: tr('Gehört zu (Produkt/Projekt)'), helperText: tr('mit Komma'))),
             ]),
@@ -400,6 +407,12 @@ class _GraphPageState extends State<GraphPage> with SingleTickerProviderStateMix
     for (final p in partOf.text.split(',').map((x) => x.trim()).where((x) => x.isNotEmpty)) {
       final o = g.byName(p) ?? g.upsert(p, type: 'produkt', source: tr('selbst eingetragen'));
       g.relate(node.id, o.id, 'teil_von');
+    }
+    for (final f in features.text.split(RegExp(r'[,;\n]')).map((x) => x.trim()).where((x) => x.length >= 2)) {
+      final have = g.byName(f);
+      final fname = have != null && have.type == 'funktion' && !g.neighbors(have.id).any((x) => x.$2.id == node.id) ? '$f · ${node.name}' : f;
+      final o = g.upsert(fname, type: 'funktion', source: tr('selbst eingetragen'));
+      g.relate(o.id, node.id, 'teil_von');
     }
     await app.saveGraph();
     _select(node.id);

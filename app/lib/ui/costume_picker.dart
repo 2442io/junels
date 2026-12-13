@@ -57,7 +57,14 @@ class _CostumeSheet extends StatelessWidget {
           Text(tr('Kostüm für Junels'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
           const SizedBox(height: 4),
           Text(tr('Gilt überall, wo Junels zu sehen ist. Bei Regen kommt trotzdem der Schirm.'), style: TextStyle(color: c.muted)),
-          const SizedBox(height: 16),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            value: app.settings.costumeByTask,
+            onChanged: app.setCostumeByTask,
+            title: Text(tr('Passend zur Anfrage umziehen')),
+            subtitle: Text(tr('Beim Kochen der Koch, bei der Reise der Forscher, bei der Suche der Detektiv …')),
+          ),
+          const SizedBox(height: 8),
           Flexible(
             child: SingleChildScrollView(
               child: Wrap(spacing: 10, runSpacing: 10, children: [

@@ -610,6 +610,8 @@ class AppSettings {
     this.junelsDock = '',
     this.junelsCostume = '',
     this.tourVersion = '',
+    this.graphGithub = '',
+    this.costumeByTask = true,
     List<String>? avoidIngredients,
     this.notifyPrefs,
     this.countryCode = '43',
@@ -774,6 +776,8 @@ class AppSettings {
   bool voiceNearField; // Gesprächsmodus: leisere Stimmen im Hintergrund ignorieren
   bool voiceSmartVad; // Gesprächsmodus: Silero-Spracherkennung statt nur Lautstärke
   String homeCity; // Heimatort für Wetter und Morgen-Übersicht
+  String graphGithub; // zuletzt eingelesenes GitHub-Konto/Repo fürs Wissensnetz
+  bool costumeByTask; // Junels zieht sich passend zur Anfrage an
   String tourVersion; // bis zu welcher Version die geführte Tour gezeigt/übersprungen wurde (leer = noch nie)
   String junelsCostume; // gewähltes Kostüm der Figur (leer = nach Jahreszeit und Wetter)
   String junelsDock; // Platz der schwebenden Figur (Ergebnisse, Unterseiten): "x,y" mit x 0/1, y 0…1
@@ -898,6 +902,8 @@ class AppSettings {
         'junelsDock': junelsDock,
         'junelsCostume': junelsCostume,
         'tourVersion': tourVersion,
+        'graphGithub': graphGithub,
+        'costumeByTask': costumeByTask,
         if (notifyPrefs != null) 'notifyPrefs': notifyPrefs,
         'countryCode': countryCode,
         'watchFolders': watchFolders,
@@ -994,6 +1000,8 @@ class AppSettings {
         junelsDock: j['junelsDock'] as String? ?? '',
         junelsCostume: j['junelsCostume'] as String? ?? '',
         tourVersion: j['tourVersion'] as String? ?? '',
+        graphGithub: j['graphGithub'] as String? ?? '',
+        costumeByTask: j['costumeByTask'] as bool? ?? true,
         avoidIngredients: (j['avoidIngredients'] as List?)?.map((e) => '$e').toList(),
         notifyPrefs: (j['notifyPrefs'] as Map?)?.cast<String, dynamic>(),
         countryCode: j['countryCode'] as String? ?? '43',

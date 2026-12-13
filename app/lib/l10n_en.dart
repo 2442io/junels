@@ -1686,4 +1686,13 @@ const enStrings = <String, String>{
   'Superheld': 'Superhero',
   'Cowboy': 'Cowboy',
   'Forscher': 'Explorer',
+  'GitHub einlesen': 'Read GitHub',
+  'Konto, Organisation oder Repo': 'Account, organisation or repo',
+  'z. B. github.com/2442io – Junels trägt alle öffentlichen Repos mit Funktionen (aus der README) und Technik ein. Geht ohne Sprachmodell.': 'e.g. github.com/2442io – Junels adds all public repos with features (from the README) and tech. Works without a language model.',
+  'Einlesen': 'Read',
+  'Lese GitHub …': 'Reading GitHub …',
+  'mit Komma – daraus erkennt Junels Doppeltes und Lücken': 'comma-separated – Junels uses them to spot duplicates and gaps',
+  'Passend zur Anfrage umziehen': 'Dress up to match the request',
+  'Beim Kochen der Koch, bei der Reise der Forscher, bei der Suche der Detektiv …': 'Chef for cooking, explorer for travel, detective for searching …',
+  'Erzähl Junels von deinen Projekten und Produkten – er trägt sie ein und verbindet sie. Oder lies deine GitHub-Repos ein – das geht ganz ohne Sprachmodell. Dann zeigt er dir, was doppelt gebaut ist, wo Lücken sind und was zusammenpasst.': 'Tell Junels about your projects and products – he adds and connects them. Or read in your GitHub repos – no language model needed. Then he shows you what\'s built twice, where the gaps are and what fits together.',
 };
