@@ -587,6 +587,14 @@ enum JunelsDevice {
         result(true)
       case "pinQuickAction":
         result(false)
+      case "scanCode":
+        JunelsScanner.shared.start(result)
+      case "decodeImage":
+        let path = a["path"] as? String ?? ""
+        DispatchQueue.global(qos: .userInitiated).async {
+          let codes = JunelsScanner.decode(path)
+          DispatchQueue.main.async { result(codes) }
+        }
       default:
         result(FlutterMethodNotImplemented)
       }
@@ -907,5 +915,146 @@ final class JunelsVoiceIO: NSObject, FlutterStreamHandler {
     let r = pending
     pending = nil
     r?(ok)
+  }
+}
+
+
+/// Code-Scanner am Mac: kleines Fenster mit dem Kamerabild; Vision erkennt Barcodes und QR-Codes.
+/// Sobald ein Code gelesen ist, schließt das Fenster von selbst. Schließen = abbrechen.
+final class JunelsScanner: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, NSWindowDelegate {
+  static let shared = JunelsScanner()
+  private var session: AVCaptureSession?
+  private var panel: NSPanel?
+  private var done: FlutterResult?
+  private var last = Date.distantPast
+  private let queue = DispatchQueue(label: "junels.scanner")
+
+  func start(_ result: @escaping FlutterResult) {
+    if done != nil {
+      panel?.makeKeyAndOrderFront(nil)
+      result(FlutterError(code: "scan", message: "Der Scanner ist schon offen.", details: nil))
+      return
+    }
+    switch AVCaptureDevice.authorizationStatus(for: .video) {
+    case .authorized:
+      open(result)
+    case .notDetermined:
+      AVCaptureDevice.requestAccess(for: .video) { ok in
+        DispatchQueue.main.async {
+          if ok { self.open(result) } else { result(FlutterError(code: "scan", message: "Kein Zugriff auf die Kamera.", details: nil)) }
+        }
+      }
+    default:
+      result(FlutterError(code: "scan", message: "Kamera nicht freigegeben: Systemeinstellungen → Datenschutz & Sicherheit → Kamera → Junels.", details: nil))
+    }
+  }
+
+  private func open(_ result: @escaping FlutterResult) {
+    guard let dev = AVCaptureDevice.default(for: .video), let input = try? AVCaptureDeviceInput(device: dev) else {
+      result(FlutterError(code: "scan", message: "Keine Kamera gefunden.", details: nil))
+      return
+    }
+    let s = AVCaptureSession()
+    s.sessionPreset = .high
+    guard s.canAddInput(input) else {
+      result(FlutterError(code: "scan", message: "Die Kamera ist gerade belegt.", details: nil))
+      return
+    }
+    s.addInput(input)
+    let out = AVCaptureVideoDataOutput()
+    out.alwaysDiscardsLateVideoFrames = true
+    out.setSampleBufferDelegate(self, queue: queue)
+    if s.canAddOutput(out) { s.addOutput(out) }
+
+    let p = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 560, height: 420), styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
+    p.title = "Code scannen – Barcode oder QR-Code vor die Kamera halten"
+    p.isReleasedWhenClosed = false
+    p.level = .floating
+    p.delegate = self
+    let v = NSView(frame: NSRect(x: 0, y: 0, width: 560, height: 420))
+    v.wantsLayer = true
+    v.layer?.backgroundColor = NSColor.black.cgColor
+    let preview = AVCaptureVideoPreviewLayer(session: s)
+    preview.videoGravity = .resizeAspect
+    preview.frame = v.bounds
+    preview.autoresizingMask = [.layerWidthSizable, .layerHeightSizable]
+    v.layer?.addSublayer(preview)
+    // Zielrahmen in der Mitte
+    let frame = CALayer()
+    frame.borderColor = NSColor(calibratedRed: 0.97, green: 0.83, blue: 0.45, alpha: 0.95).cgColor
+    frame.borderWidth = 3
+    frame.cornerRadius = 14
+    frame.frame = v.bounds.insetBy(dx: 110, dy: 120)
+    frame.autoresizingMask = [.layerWidthSizable, .layerHeightSizable]
+    v.layer?.addSublayer(frame)
+    p.contentView = v
+    p.center()
+    NSApp.activate(ignoringOtherApps: true)
+    p.makeKeyAndOrderFront(nil)
+    done = result
+    session = s
+    panel = p
+    queue.async { s.startRunning() }
+  }
+
+  func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
+    // läuft auf der eigenen Warteschlange; höchstens etwa viermal pro Sekunde prüfen
+    if Date().timeIntervalSince(last) < 0.25 { return }
+    last = Date()
+    guard let px = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
+    let req = VNDetectBarcodesRequest()
+    try? VNImageRequestHandler(cvPixelBuffer: px, options: [:]).perform([req])
+    guard let hits = req.results as? [VNBarcodeObservation],
+          let b = hits.first(where: { !($0.payloadStringValue ?? "").isEmpty }) else { return }
+    let value = b.payloadStringValue ?? ""
+    let format = JunelsScanner.format(b.symbology)
+    DispatchQueue.main.async { self.finish(["value": value, "format": format]) }
+  }
+
+  func windowWillClose(_ notification: Notification) {
+    finish(nil)
+  }
+
+  private func finish(_ value: Any?) {
+    guard let r = done else { return }
+    done = nil
+    let s = session
+    session = nil
+    queue.async { s?.stopRunning() }
+    if let p = panel {
+      panel = nil
+      p.delegate = nil
+      p.close()
+    }
+    if value != nil { NSSound(named: "Tink")?.play() }
+    r(value)
+  }
+
+  static func format(_ s: VNBarcodeSymbology) -> String {
+    if s == .ean13 { return "EAN_13" }
+    if s == .ean8 { return "EAN_8" }
+    if s == .upce { return "UPC_E" }
+    if s == .qr { return "QR" }
+    if s == .code128 { return "CODE_128" }
+    if s == .code39 { return "CODE_39" }
+    if s == .code93 { return "CODE_93" }
+    if s == .itf14 { return "ITF" }
+    if s == .dataMatrix { return "DATA_MATRIX" }
+    if s == .pdf417 { return "PDF417" }
+    if s == .aztec { return "AZTEC" }
+    return s.rawValue
+  }
+
+  /// Codes in einem Bild (Foto, Screenshot).
+  static func decode(_ path: String) -> [[String: String]] {
+    guard let img = NSImage(contentsOfFile: path),
+          let cg = img.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return [] }
+    let req = VNDetectBarcodesRequest()
+    try? VNImageRequestHandler(cgImage: cg, options: [:]).perform([req])
+    let hits = (req.results as? [VNBarcodeObservation]) ?? []
+    return hits.compactMap { b in
+      guard let v = b.payloadStringValue, !v.isEmpty else { return nil }
+      return ["value": v, "format": format(b.symbology)]
+    }
   }
 }

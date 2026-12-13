@@ -13,6 +13,7 @@ import 'call_page.dart';
 import 'conversation_page.dart';
 import 'nav.dart';
 import 'profile_picker.dart';
+import 'scan.dart';
 import 'sidebar.dart';
 import 'system_check.dart';
 import 'theme.dart';
@@ -201,6 +202,19 @@ Future<void> showQuickMenu(BuildContext context) async {
                         label: Text(tr('Sprechen')),
                       ),
                     ),
+                    // Kamera: Barcode oder QR-Code scannen (Produkt → Zutaten, Warnung vor der Meide-Liste)
+                    if (canScanCodes) ...[
+                      const SizedBox(width: 10),
+                      Tooltip(
+                        message: tr('Code scannen'),
+                        child: OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                              minimumSize: const Size(52, 52), padding: EdgeInsets.zero, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18))),
+                          onPressed: () => Navigator.pop(ctx, 'scan'),
+                          child: const Icon(Icons.qr_code_scanner, size: 22),
+                        ),
+                      ),
+                    ],
                   ]),
                 ),
                 // Modell und Version: früher oben in „Alle Sachen“, jetzt hier – antippen: Modelle & Systemcheck bzw. Update
@@ -333,6 +347,12 @@ Future<void> showQuickMenu(BuildContext context) async {
     app.goHome();
     return;
   }
+  if (picked == 'scan') {
+    Navigator.of(context).popUntil((r) => r.isFirst);
+    final ctx = ShellControls.navigatorKey.currentContext ?? context;
+    if (ctx.mounted) await scanCodeAndAsk(ctx);
+    return;
+  }
   if (picked == 'model') return openSystemCheck(context);
   if (picked == 'version') return openUpdates(context);
   if (picked is PageActionHandle) picked.run();
@@ -408,6 +428,7 @@ class QuickRail extends StatelessWidget {
       child: Column(children: [
         btn(Icons.home_outlined, tr('Zum Faden'), on: home, onTap: onHome),
         const SizedBox(height: 6),
+        if (canScanCodes) ...[btn(Icons.qr_code_scanner, tr('Code scannen'), onTap: () => scanCodeAndAsk(context)), const SizedBox(height: 6)],
         for (final g in groups.take(groups.length - 1)) ...[group(g), const SizedBox(height: 6)],
         const Spacer(),
         // Modell (Punkt = Zustand) – früher oben in „Alle Sachen“

@@ -30,6 +30,7 @@ import 'nav.dart' show ShellControls;
 import 'quick_nav.dart';
 import 'job_panel.dart';
 import 'transcribe_page.dart' show openTranscriber;
+import 'scan.dart';
 import 'theme.dart';
 import 'junels_figure.dart';
 import 'quick_menu.dart';
@@ -815,7 +816,15 @@ class _ResultCarouselState extends State<ResultCarousel> {
                             if (note.isNotEmpty) ...[
                               const SizedBox(height: 4),
                               Expanded(
-                                child: Text(note, maxLines: 4, overflow: TextOverflow.ellipsis, style: t.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+                                // Warnung (z. B. Zutat der Meide-Liste) rot und fett, Entwarnung grün
+                                child: Text(note,
+                                    maxLines: 4,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: note.startsWith('⚠')
+                                        ? t.bodySmall?.copyWith(color: scheme.error, fontWeight: FontWeight.w700)
+                                        : note.startsWith('✓')
+                                            ? t.bodySmall?.copyWith(color: AppColors.of(context).mint, fontWeight: FontWeight.w600)
+                                            : t.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
                               ),
                             ] else
                               const Spacer(),
@@ -2326,11 +2335,19 @@ class _InputBarState extends State<_InputBar> {
                           tooltip: tr('Anhängen'),
                           icon: const Icon(Icons.attach_file),
                           enabled: !app.runningHere,
-                          onSelected: (v) => v == 'photo' ? _photo() : _attach(),
+                          onSelected: (v) => v == 'photo'
+                              ? _photo()
+                              : v == 'scan'
+                                  ? scanCodeAndAsk(context, newSache: false)
+                                  : _attach(),
                           itemBuilder: (_) => [
                             PopupMenuItem(
                               value: 'photo',
                               child: ListTile(dense: true, leading: Icon(Icons.photo_camera_outlined), title: Text(tr('Foto aufnehmen'))),
+                            ),
+                            PopupMenuItem(
+                              value: 'scan',
+                              child: ListTile(dense: true, leading: Icon(Icons.qr_code_scanner), title: Text(tr('Code scannen'))),
                             ),
                             PopupMenuItem(
                               value: 'file',

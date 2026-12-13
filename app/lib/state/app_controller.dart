@@ -663,6 +663,10 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         FileSearchTool(deviceBridge),
         FileRenameTool(deviceBridge),
         FileMoveTool(deviceBridge),
+        // Kamera & Produkte: Code scannen, nachschlagen, vor Zutaten der Meide-Liste warnen
+        ScanCodeTool(() => DeviceBridge.supported ? deviceBridge : null, avoidList: () => settings.avoidIngredients),
+        ProductInfoTool(avoidList: () => settings.avoidIngredients),
+        IngredientListTool(read: () => settings.avoidIngredients, write: setAvoidIngredients),
       ];
       refreshFreeDisk();
       settings = await storage.loadSettings();
@@ -916,12 +920,20 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         ]
       : const [];
 
+  /// Meide-Liste speichern (Werkzeug und Einstellungen).
+  Future<void> setAvoidIngredients(List<String> list) async {
+    settings.avoidIngredients = [for (final x in list) if (x.trim().isNotEmpty) x.trim()];
+    await storage.saveSettings(settings);
+    notifyListeners();
+  }
+
   static const _phoneTools = {'contacts_search', 'compose_email', 'compose_whatsapp', 'call_phone', 'calendar_add', 'calendar_list'};
   static const _macFileTools = {'file_search', 'file_rename', 'file_move'};
 
   bool _toolAvailableHere(AgentTool t) {
     if (_phoneTools.contains(t.name)) return DeviceBridge.supported;
     if (_macFileTools.contains(t.name)) return Platform.isMacOS && settings.grantedFolders.isNotEmpty;
+    if (t.name == 'scan_code') return DeviceBridge.supported;
     if (t.name == 'computer') return Platform.isMacOS && allowedApps.any((a) => a.computer && !a.sensitive);
     return true;
   }
@@ -4539,6 +4551,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       'site_search' => a('site').isEmpty ? 'Shop' : a('site'),
       'web_fetch' => Uri.tryParse(a('url'))?.host.replaceFirst('www.', '') ?? 'Webseite',
       'browser' => 'Browser',
+      'scan_code' || 'product_info' => 'Produkt',
       _ => tool,
     };
   }
@@ -7361,7 +7374,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       // Ergebnisse (Produkte, Meldungen) als Karten fürs Karussell – mit Kategorie (Thema bzw. Suche)
       answer.cards = [
         for (final st in answer.steps)
-          if (st.isError != true && const {'site_search', 'news', 'web_fetch', 'web_search', 'browser'}.contains(st.tool))
+          if (st.isError != true && const {'site_search', 'news', 'web_fetch', 'web_search', 'browser', 'scan_code', 'product_info'}.contains(st.tool))
             for (final c in parseResultCards(st.observation ?? '')) {...c.toJson(), 'tag': cardTag(st.tool!, st.args)},
         // Links, die das Modell in die Antwort geschrieben hat (und die es wirklich gibt), ebenfalls als Karte
         for (final m in RegExp(r'https?://[^\s<>()\[\]]*[^\s<>()\[\].,;:!?\x27"]').allMatches(answer.text))
@@ -7672,7 +7685,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         answer.text = stripInventedLinks(answer.text, known);
         answer.cards = [
           for (final st in answer.steps)
-            if (st.isError != true && const {'site_search', 'news', 'web_fetch', 'web_search'}.contains(st.tool))
+            if (st.isError != true && const {'site_search', 'news', 'web_fetch', 'web_search', 'scan_code', 'product_info'}.contains(st.tool))
               for (final c in parseResultCards(st.observation ?? '')) {...c.toJson(), 'tag': cardTag(st.tool!, st.args)},
         ].take(60).toList();
         if (answer.cards.isNotEmpty) answer.text = _stripCardLinks(answer.text);

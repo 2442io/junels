@@ -18,7 +18,7 @@ class SharedContent {
   final bool send;
 }
 
-class DeviceBridge implements DeviceActions {
+class DeviceBridge implements DeviceActions, CodeScanner {
   DeviceBridge({required this.countryCodeOf});
   static const _ch = MethodChannel('junels/device');
   final String Function() countryCodeOf;
@@ -308,6 +308,21 @@ class DeviceBridge implements DeviceActions {
 
   /// Foto mit der Kamera aufnehmen (Android); liefert den Pfad.
   Future<String?> takePhoto() => _call<String>('takePhoto');
+
+  /// Barcode/QR-Code mit der Kamera lesen (Android: Google Code Scanner, Mac: Kamera-Fenster). null = abgebrochen.
+  @override
+  Future<ScannedCode?> scanCode() async {
+    final m = await _call<Map>('scanCode');
+    if (m == null || '${m['value'] ?? ''}'.isEmpty) return null;
+    return ScannedCode('${m['value']}', '${m['format'] ?? ''}');
+  }
+
+  /// Codes in einem Foto finden (Android: ML Kit, Mac: Vision).
+  @override
+  Future<List<ScannedCode>> decodeImage(String path) async {
+    final r = await _call<List>('decodeImage', {'path': path}) ?? const [];
+    return [for (final m in r) if (m is Map && '${m['value'] ?? ''}'.isNotEmpty) ScannedCode('${m['value']}', '${m['format'] ?? ''}')];
+  }
 
   /// Ordner auswählen (Android: Ordnerzugriff, Mac: Freigabe). {id, name, path?}
   Future<Map<String, String>?> pickFolder({String message = ''}) async {

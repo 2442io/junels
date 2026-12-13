@@ -14,6 +14,13 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.145.0', [
+    'Code scannen: Junels öffnet die Kamera und liest Barcodes und QR-Codes – im Schnellmenü neben Schreiben/Sprechen, am Handy auch unter Anhängen, am Mac in der Leiste. Der Agent kann die Kamera auch selbst öffnen („Scann mal das Produkt“) oder einen Code aus einem angehängten Foto lesen',
+    'Produkt-Barcodes schlägt Junels bei Open Food Facts nach (nach deiner Internet-Freigabe): Zutaten, Allergene, Spuren, Nutri-Score, vegan – als Karte mit Bild und Quelle',
+    'Meide-Liste: Zutaten, vor denen Junels warnt (z. B. Magermilchpulver). Steht etwas davon drin, kommt die Warnung zuerst und die Karte ist rot; „kann Spuren enthalten“ wird eigens genannt. Pflegen in Einstellungen → Konto & Daten → Meide-Liste oder einfach sagen: „Warn mich vor Palmöl“',
+    'Ist ein Produkt nicht bekannt, schlägt Junels ein Foto der Zutatenliste vor und prüft den gelesenen Text gegen die Liste',
+    'QR-Codes: Links, WLAN, Kontakte, Termine und Text werden erkannt; Links öffnet Junels nur auf Wunsch, Überweisungs-Codes werden nie ausgeführt',
+  ]),
   ('1.144.0', [
     'Erste Schritte: Solange noch etwas offen ist, zeigt das Startbild oben „Los geht’s“ – Modell laden, Meine Daten hinterlegen, ersten Auftrag geben. Erledigtes ist abgehakt, „Später“ blendet die Karte aus',
     'Rückgängig: Unter „Aktivität & Überwachung“ lassen sich Aktionen zurücknehmen – eine Gedächtnis-Notiz, die Internet-Freigabe für einen Chat, eine angelegte Beobachtung, das Umbenennen oder Verschieben einer Datei. Gesendete Mails und Kalender-Einträge lassen sich nicht zurückholen',

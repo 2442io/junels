@@ -31,6 +31,7 @@ import 'setups_page.dart';
 import '../state/sync_service.dart' show PrivacyLevel;
 import 'notify_settings_page.dart';
 import 'self_test_page.dart';
+import 'scan.dart';
 import 'theme.dart';
 import 'web_settings.dart';
 import 'update_page.dart';
@@ -65,7 +66,7 @@ const settingsHubs = <String, List<String>>{
   'ext': ['device', 'vault', 'ext'],
   'web': ['browser', 'sites'],
   'app': ['app', 'notify'],
-  'account': ['sync', 'mydata', 'data'],
+  'account': ['sync', 'mydata', 'avoid', 'data'],
   'maint': ['updates', 'selftest', 'log'],
 };
 
@@ -144,6 +145,12 @@ List<SettingsEntry> settingsParts(AppController app) => [
       SettingsEntry('mydata', tr('Alltag'), Icons.badge_outlined, tr('Meine Daten'),
           app.dataProfiles.every((p) => p.isEmpty) ? tr('Name, Adresse, E-Mail, Kundennummern – zum Ausfüllen von Formularen') : '${app.dataProfiles.length == 1 ? '${app.dataProfiles.first.data.length} Angaben' : '${app.dataProfiles.length} Profile'} · ${app.dataEncrypted ? 'verschlüsselt' : 'nur auf diesem Gerät'}',
           keywords: [tr('Formular'), tr('Ausfüllen'), tr('Adresse'), tr('Kundennummer'), 'Autofill'], open: openMyData),
+      SettingsEntry('avoid', tr('Alltag'), Icons.no_food_outlined, tr('Meide-Liste'),
+          app.settings.avoidIngredients.isEmpty
+              ? tr('Zutaten, vor denen Junels beim Scannen warnt')
+              : '${app.settings.avoidIngredients.take(4).join(', ')}${app.settings.avoidIngredients.length > 4 ? ' …' : ''}',
+          keywords: [tr('Zutaten'), tr('Inhaltsstoffe'), tr('Allergie'), tr('Barcode'), tr('Scannen'), 'QR', tr('Kamera'), tr('Unverträglichkeit')],
+          open: openAvoidList),
       SettingsEntry('browser', tr('Verbindungen'), Icons.public, tr('Browser & Recherche'),
           '${app.settings.browserRejectCookies ? tr('Cookie-Banner ablehnen') : tr('Cookie-Banner nicht ablehnen')} · '
               '${app.settings.researchSites.isEmpty ? tr('Recherche im ganzen Web') : '${tr('Recherche auf')} ${app.settings.researchSites.length} ${tr('Seiten')}'}',

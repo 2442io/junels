@@ -308,6 +308,14 @@ dependencies {
     implementation("androidx.core:core:1.13.1")
 }
 '''
+        if "play-services-code-scanner" not in s:
+            s += '''
+// Barcode/QR-Code: Google Code Scanner (Kamera-Oberfläche der Play-Dienste) und ML Kit für Fotos
+dependencies {
+    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
+    implementation("com.google.android.gms:play-services-mlkit-barcode-scanning:18.3.1")
+}
+'''
         return s
 
     edit(android / "app/build.gradle.kts", gradle_kts)
@@ -469,7 +477,7 @@ def patch_macos():
         s = re.sub(r"(RegisterGeneratedPlugins\(registry: flutterViewController\))",
                    r"\1\n    JunelsFiles.register(flutterViewController)\n    JunelsDevice.register(flutterViewController)"
                    r"\n    self.isReleasedWhenClosed = false", s, count=1)
-        s = s.replace("import PDFKit", "import PDFKit\nimport UserNotifications\nimport EventKit\nimport Contacts\nimport Security\nimport Network\nimport AVFoundation\nimport LocalAuthentication\nimport CoreLocation\nimport Carbon.HIToolbox", 1)
+        s = s.replace("import PDFKit", "import PDFKit\nimport UserNotifications\nimport EventKit\nimport Contacts\nimport Security\nimport Network\nimport AVFoundation\nimport LocalAuthentication\nimport CoreLocation\nimport Vision\nimport Carbon.HIToolbox", 1)
         return (s + (ROOT / "scripts/macos/JunelsFiles.swift").read_text()
                 + (ROOT / "scripts/macos/JunelsDevice.swift").read_text())
 
@@ -480,6 +488,8 @@ def patch_macos():
         # ausgehende Verbindungen: Modell-Downloads und Websuche, nur nach Freigabe in der App
         d["com.apple.security.network.client"] = True
         d["com.apple.security.device.audio-input"] = True
+        # Kamera: Barcode/QR-Code scannen (nur wenn der Nutzer „Code scannen“ wählt)
+        d["com.apple.security.device.camera"] = True
         # eingehende Verbindungen: Abgleich mit dem Handy im WLAN (nur wenn in der App eingeschaltet)
         d["com.apple.security.network.server"] = True
         # Kalender und Kontakte (nur auf Nachfrage), freigegebene Ordner merken
@@ -502,6 +512,7 @@ def patch_macos():
 
     def mac_info(d):
         d["NSMicrophoneUsageDescription"] = "Für die Spracheingabe. Die Erkennung läuft lokal auf dem Mac."
+        d["NSCameraUsageDescription"] = "Zum Scannen von Barcodes und QR-Codes. Das Bild bleibt auf dem Mac."
         d["NSLocalNetworkUsageDescription"] = "Für den Abgleich von Chats und Gedächtnis mit deinem Handy im WLAN."
         d["NSCalendarsUsageDescription"] = "Damit der Agent dir sagen kann, welche Termine du hast."
         d["NSLocationUsageDescription"] = "Damit Junels dir am Startbild das Wetter für deinen Standort zeigt."

@@ -18,6 +18,11 @@ import android.provider.ContactsContract
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import androidx.core.content.FileProvider
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.barcode.BarcodeScanning
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
+import com.google.mlkit.vision.common.InputImage
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
@@ -70,6 +75,23 @@ object JunelsDevice {
         androidx.core.content.ContextCompat.checkSelfPermission(ctx, perm) == PackageManager.PERMISSION_GRANTED
 
     /** Berechtigung anfragen (nur mit sichtbarer App) und danach [then] ausführen. */
+    private fun barcodeFormat(f: Int): String = when (f) {
+        Barcode.FORMAT_EAN_13 -> "EAN_13"
+        Barcode.FORMAT_EAN_8 -> "EAN_8"
+        Barcode.FORMAT_UPC_A -> "UPC_A"
+        Barcode.FORMAT_UPC_E -> "UPC_E"
+        Barcode.FORMAT_QR_CODE -> "QR"
+        Barcode.FORMAT_CODE_128 -> "CODE_128"
+        Barcode.FORMAT_CODE_39 -> "CODE_39"
+        Barcode.FORMAT_CODE_93 -> "CODE_93"
+        Barcode.FORMAT_CODABAR -> "CODABAR"
+        Barcode.FORMAT_ITF -> "ITF"
+        Barcode.FORMAT_DATA_MATRIX -> "DATA_MATRIX"
+        Barcode.FORMAT_PDF417 -> "PDF417"
+        Barcode.FORMAT_AZTEC -> "AZTEC"
+        else -> "UNBEKANNT"
+    }
+
     private fun withPermission(ctx: Context, activity: Activity?, perm: String, result: MethodChannel.Result, then: () -> Unit) {
         if (granted(ctx, perm)) return then()
         if (activity == null) {
@@ -447,6 +469,34 @@ object JunelsDevice {
                             main.post { result.error("contacts", e.message ?: e.toString(), null) }
                         }
                     }.start()
+                }
+                // Barcode/QR-Code: Google Code Scanner (Play-Dienste, braucht keine Kamera-Berechtigung der App)
+                "scanCode" -> {
+                    var done = false
+                    val opts = GmsBarcodeScannerOptions.Builder().enableAutoZoom().build()
+                    GmsBarcodeScanning.getClient(activity ?: ctx, opts).startScan()
+                        .addOnSuccessListener { b ->
+                            if (!done) { done = true; result.success(mapOf("value" to (b.rawValue ?: b.displayValue ?: ""), "format" to barcodeFormat(b.format))) }
+                        }
+                        .addOnCanceledListener { if (!done) { done = true; result.success(null) } }
+                        .addOnFailureListener { e -> if (!done) { done = true; result.error("scan", e.message ?: e.toString(), null) } }
+                }
+                // Codes in einem Foto finden (ML Kit über die Play-Dienste)
+                "decodeImage" -> {
+                    val path = call.argument<String>("path") ?: return result.error("scan", "Kein Bild", null)
+                    try {
+                        val img = InputImage.fromFilePath(ctx, Uri.fromFile(File(path)))
+                        BarcodeScanning.getClient().process(img)
+                            .addOnSuccessListener { list ->
+                                result.success(ArrayList(list.mapNotNull { b ->
+                                    val v = b.rawValue ?: b.displayValue
+                                    if (v.isNullOrEmpty()) null else mapOf("value" to v, "format" to barcodeFormat(b.format))
+                                }))
+                            }
+                            .addOnFailureListener { e -> result.error("scan", e.message ?: e.toString(), null) }
+                    } catch (e: Throwable) {
+                        result.error("scan", e.message ?: e.toString(), null)
+                    }
                 }
                 "takePhoto" -> {
                     if (activity == null) return result.error("photo", "App nicht sichtbar", null)

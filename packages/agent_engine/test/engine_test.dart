@@ -2772,6 +2772,75 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
     check(bad != null, 'kaputte Grammatik erkannt');
   });
 
+  await group('Produkte: Barcode, Meide-Liste, Open Food Facts', () async {
+    check(const ScannedCode('9001234567890', 'EAN_13').productCode == '9001234567890', 'EAN-13 ist ein Produkt');
+    check(const ScannedCode('https://id.gs1.org/01/09506000134352/10/ABC', 'QR').productCode == '09506000134352', 'GS1-Digital-Link → GTIN');
+    check(const ScannedCode('https://junels.app', 'QR').productCode == null, 'normaler QR-Link ist kein Produkt');
+    check(const ScannedCode('12345678', 'QR').productCode == null, 'Ziffern im QR-Code sind kein Barcode');
+    final text = 'Zucker, Palmfett, Mager-Milchpulver, Kakaobutter, Emulgator: Lecithine (Soja), Aroma.';
+    var h = checkIngredients(['Magermilchpulver'], text: text);
+    check(h.length == 1 && !h.first.traces, 'Magermilchpulver trotz Bindestrich erkannt');
+    h = checkIngredients(['Milch', 'Ei', 'Palmöl', 'Soja'], text: text);
+    check(h.map((x) => x.term).toSet().containsAll({'Milch', 'Soja'}) && !h.any((x) => x.term == 'Ei') && !h.any((x) => x.term == 'Palmöl'),
+        'Milch in Zusammensetzung, Soja als Wort; Ei nicht in „Lecithine“, Palmöl ≠ Palmfett');
+    h = checkIngredients(['Magermilchpulver'], tags: ['en:sugar', 'en:skimmed-milk-powder', 'en:milk']);
+    check(h.length == 1, 'Schlagwort von Open Food Facts (englisch) trifft deutschen Begriff');
+    h = checkIngredients(['Haselnuss'], text: 'Zucker, Kakao', traceTags: ['en:hazelnut']);
+    check(h.length == 1 && h.first.traces, 'nur Spuren → als Spur gemeldet');
+    h = checkIngredients(['E 322'], tags: ['en:e322']);
+    check(h.length == 1, 'E-Nummer mit Leerzeichen');
+    final json = jsonEncode({
+      'status': 1,
+      'product': {
+        'product_name_de': 'Schoko-Riegel', 'brands': 'Testmarke, Andere', 'quantity': '50 g',
+        'image_front_small_url': 'https://images.openfoodfacts.org/x.jpg',
+        'ingredients_text_de': text,
+        'allergens_tags': ['en:milk', 'en:soybeans'], 'traces_tags': ['en:hazelnut'],
+        'ingredients_tags': ['en:sugar', 'en:palm-fat', 'en:skimmed-milk-powder', 'en:dairy', 'en:milk'],
+        'nutriscore_grade': 'e', 'ingredients_analysis_tags': ['en:non-vegan', 'en:vegetarian'],
+      }
+    });
+    Uri? asked;
+    final p = await lookupProduct('9001234567890', fetcher: (u) async {
+      asked = u;
+      return json;
+    });
+    check(asked?.host == 'world.openfoodfacts.org' && asked!.path.contains('9001234567890'), 'fragt Open Food Facts');
+    check(p != null && p.name == 'Schoko-Riegel' && p.brand == 'Testmarke' && p.nutriScore == 'E' && p.vegan == 'nein', 'Produkt gelesen');
+    final r = productReport(p!, ['Magermilchpulver', 'Haselnuss', 'Gelatine'], format: 'EAN_13');
+    check(r.contains('WARNUNG: enthält Magermilchpulver') && r.contains('Spuren von Haselnuss') && !r.contains('Gelatine –'), 'Bericht warnt richtig');
+    final cards = parseResultCards(r);
+    check(cards.length == 1 && cards.first.image.isNotEmpty && cards.first.link.contains('/product/9001234567890') && cards.first.note.contains('Magermilchpulver'),
+        'Karte mit Bild, Link und Warnung');
+    final none = await lookupProduct('1', fetcher: (u) async => '{"status":0,"status_verbose":"product not found"}');
+    check(none == null, 'unbekanntes Produkt → null');
+    final ok = productReport(p, ['Gelatine']);
+    check(ok.contains('Nichts von der Meide-Liste') && parseResultCards(ok).first.note.contains('Nichts von deiner Liste'), 'ohne Treffer: Entwarnung');
+    // Meide-Liste über das Werkzeug pflegen
+    var list = <String>['Palmöl'];
+    final tool = IngredientListTool(read: () => list, write: (l) async => list = l);
+    await tool.run({'action': 'add', 'items': 'Magermilchpulver, palmöl'}, ToolContext());
+    check(list.length == 2 && list.contains('Magermilchpulver'), 'hinzufügen ohne Doppelte (Groß/klein egal)');
+    await tool.run({'action': 'remove', 'items': 'PALMÖL'}, ToolContext());
+    check(list.length == 1 && list.single == 'Magermilchpulver', 'entfernen');
+    // Scannen: Fake-Kamera, QR-Code und Produkt
+    final scanQr = ScanCodeTool(() => _FakeScanner(const ScannedCode('https://example.org/x', 'QR')), avoidList: () => list);
+    final q = await scanQr.run({}, ToolContext());
+    check(q.contains('Link') && q.contains('https://example.org/x'), 'QR-Code: Link erkannt');
+    final scanEan = ScanCodeTool(() => _FakeScanner(const ScannedCode('9001234567890', 'EAN_13')), avoidList: () => list, fetcher: (u) async => json);
+    final e = await scanEan.run({}, ToolContext(requestNetwork: (_) async => true));
+    check(e.contains('WARNUNG: enthält Magermilchpulver'), 'Barcode scannen → nachschlagen → warnen');
+    var refused = false;
+    try {
+      await scanEan.run({}, ToolContext(requestNetwork: (_) async => false));
+    } on ToolException {
+      refused = true;
+    }
+    check(refused, 'ohne Internet-Freigabe kein Nachschlagen');
+    final cancel = await ScanCodeTool(() => _FakeScanner(null), avoidList: () => list).run({}, ToolContext());
+    check(cancel.contains('abgebrochen'), 'Abbrechen');
+  });
+
   await group('Agent: Schleife mit Zufallsmodell', () async {
     final arts = <Artifact>[];
     for (final seed in [1, 2, 3]) {
@@ -3072,4 +3141,13 @@ class _SlowBackend implements AgentBackend {
     stops++;
     _stop = true;
   }
+}
+
+class _FakeScanner implements CodeScanner {
+  _FakeScanner(this.code);
+  final ScannedCode? code;
+  @override
+  Future<ScannedCode?> scanCode() async => code;
+  @override
+  Future<List<ScannedCode>> decodeImage(String path) async => [if (code != null) code!];
 }

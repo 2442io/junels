@@ -607,6 +607,7 @@ class AppSettings {
     this.voiceNearField = true,
     this.voiceSmartVad = true,
     this.homeCity = '',
+    List<String>? avoidIngredients,
     this.notifyPrefs,
     this.countryCode = '43',
     List<Map<String, String>>? watchFolders,
@@ -650,10 +651,12 @@ class AppSettings {
               ...AppSettings.deviceTools,
               'site_search',
               'browser',
+              'scan_code', 'product_info', 'ingredient_list',
             },
         installed = installed ?? {},
         watchFolders = watchFolders ?? [],
         providers = providers ?? [],
+        avoidIngredients = avoidIngredients ?? [],
         grantedFolders = grantedFolders ?? [];
 
   int contextSize;
@@ -767,6 +770,7 @@ class AppSettings {
   bool voiceNearField; // Gesprächsmodus: leisere Stimmen im Hintergrund ignorieren
   bool voiceSmartVad; // Gesprächsmodus: Silero-Spracherkennung statt nur Lautstärke
   String homeCity; // Heimatort für Wetter und Morgen-Übersicht
+  List<String> avoidIngredients; // Meide-Liste: beim Scannen von Produkten davor warnen (z. B. Magermilchpulver)
   Map<String, dynamic>? notifyPrefs; // Benachrichtigungen: Arten aus, Ruhezeit, Infos gesammelt
   String countryCode; // Landesvorwahl für WhatsApp (ohne +)
   List<Map<String, String>> watchFolders; // überwachte Ordner → Wissensbasis {id, name}
@@ -883,6 +887,7 @@ class AppSettings {
         'voiceNearField': voiceNearField,
         'voiceSmartVad': voiceSmartVad,
         'homeCity': homeCity,
+        'avoidIngredients': avoidIngredients,
         if (notifyPrefs != null) 'notifyPrefs': notifyPrefs,
         'countryCode': countryCode,
         'watchFolders': watchFolders,
@@ -976,6 +981,7 @@ class AppSettings {
         voiceNearField: j['voiceNearField'] as bool? ?? true,
         voiceSmartVad: j['voiceSmartVad'] as bool? ?? true,
         homeCity: j['homeCity'] as String? ?? '',
+        avoidIngredients: (j['avoidIngredients'] as List?)?.map((e) => '$e').toList(),
         notifyPrefs: (j['notifyPrefs'] as Map?)?.cast<String, dynamic>(),
         countryCode: j['countryCode'] as String? ?? '43',
         watchFolders: [for (final m in (j['watchFolders'] as List? ?? const [])) (m as Map).cast<String, String>()],
@@ -1003,7 +1009,7 @@ class AppSettings {
         ],
       ).._migrateTools((j['toolsVersion'] as num?)?.toInt() ?? 1);
 
-  static const toolsVersion = 18;
+  static const toolsVersion = 19;
   static const deviceTools = ['weather', 'news', 'contacts_search', 'compose_email', 'compose_whatsapp', 'call_phone', 'calendar_add', 'calendar_list', 'file_search', 'file_rename', 'file_move'];
 
   /// Neue Tools bei älteren Einstellungen einschalten.
@@ -1028,6 +1034,7 @@ class AppSettings {
     if (from < 16) enabledTools.add('skill_erstellen');
     if (from < 17) enabledTools.addAll(['create_word', 'create_excel']);
     if (from < 18) enabledTools.add('create_text');
+    if (from < 19) enabledTools.addAll(['scan_code', 'product_info', 'ingredient_list']);
   }
 }
 
