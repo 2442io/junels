@@ -2841,6 +2841,53 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
     check(graphInsightsReport(KnowledgeGraph()) == null, 'leeres Netz: kein Bericht');
   });
 
+  await group('Web-Pilot: feste Schritte ohne Modell', () async {
+    String lab(List<Map<String, dynamic>> els, String id) => '${els.firstWhere((e) => '${e['id']}' == id)['label']}';
+    const goal = 'buche mir einen verfügbaren Termin';
+    var els = <Map<String, dynamic>>[
+      {'id': 1, 'kind': 'link', 'label': 'Startseite'},
+      {'id': 2, 'kind': 'checkbox', 'label': 'Nutzeranalyse', 'checked': true},
+      {'id': 3, 'kind': 'button', 'label': 'Meine Auswahl speichern'},
+      {'id': 4, 'kind': 'link', 'label': 'Termin buchen'},
+    ];
+    var d = WebPilot.autoStep(goal, 'Wir verwenden Cookies …', [], els, label: (i) => lab(els, i));
+    check(d?.target == '3', 'Cookie-Hinweis: Auswahl speichern');
+    final h = <String>['1. Klicke „Meine Auswahl speichern“ → ok'];
+    d = WebPilot.autoStep(goal, 'Seite ohne Hinweis', h, els, label: (i) => lab(els, i));
+    check(d?.target == '4', 'dann „Termin buchen“');
+    h.add('2. Klicke „Termin buchen“ → keine sichtbare Veränderung');
+    els = [
+      {'id': 1, 'kind': 'link', 'label': 'Termin buchen'},
+      {'id': 5, 'kind': 'link', 'label': 'Donnerstag, 01. Oktober 2026'},
+      {'id': 6, 'kind': 'link', 'label': 'Freitag, 02. Oktober 2026'},
+    ];
+    d = WebPilot.autoStep(goal, 'x', h, els, label: (i) => lab(els, i));
+    check(d?.target == '5', 'frühester Tag');
+    h.add('3. Klicke „Donnerstag, 01. Oktober 2026“ → ok');
+    els = [
+      {'id': 6, 'kind': 'link', 'label': 'Freitag, 02. Oktober 2026'},
+      {'id': 7, 'kind': 'button', 'label': '09:00'},
+      {'id': 8, 'kind': 'button', 'label': '09:20'},
+    ];
+    d = WebPilot.autoStep(goal, 'x', h, els, label: (i) => lab(els, i));
+    check(d?.target == '7', 'dann früheste Uhrzeit');
+    els = [
+      {'id': 9, 'kind': 'input', 'type': 'text', 'label': 'Vorname', 'filled': 0},
+      {'id': 10, 'kind': 'input', 'type': 'email', 'label': 'E-Mail', 'filled': 0},
+      {'id': 11, 'kind': 'button', 'label': 'Termin verbindlich buchen'},
+    ];
+    d = WebPilot.autoStep(goal, 'x', h, els, label: (i) => lab(els, i));
+    check(d?.action == 'autofill', 'Formular: Meine Daten');
+    check(WebPilot.autoStep('buche mir Dienstag 10 Uhr', 'x', h, [
+          {'id': 5, 'kind': 'link', 'label': 'Donnerstag, 01. Oktober 2026'}
+        ], label: (_) => 'Donnerstag, 01. Oktober 2026') ==
+        null, 'mit Wunschtermin entscheidet das Modell');
+    check(WebPilot.autoStep('fass die Seite zusammen', 'x', [], [
+          {'id': 1, 'kind': 'link', 'label': 'Termin buchen'}
+        ], label: (_) => 'Termin buchen') ==
+        null, 'ohne Buchungsziel nichts');
+  });
+
   if (modelPath == null) {
     print('\nAE_TEST_MODEL nicht gesetzt: Engine-Tests übersprungen.');
     _summary();

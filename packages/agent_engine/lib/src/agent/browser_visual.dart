@@ -124,10 +124,29 @@ const cookieRejectJs = r'''
   // Texte – nur in Bannern/Dialogen, die nach Cookies/Einwilligung aussehen
   var deny=/^(alle |alles )?(ablehnen|verweigern)$|^nur (technisch )?(notwendige|erforderliche|essenzielle|essentielle)( cookies)?( (akzeptieren|zulassen|erlauben|verwenden))?$|^(ohne (zustimmung|einwilligung)|ohne akzeptieren) (fortfahren|weiter)|^(reject|decline|deny)( all)?( cookies)?$|^(only )?(necessary|essential|required)( cookies)?( only)?$|^continue without (accepting|agreeing)|^refuse|^tout refuser|^rifiuta/i;
   var boxes=Array.prototype.slice.call(document.querySelectorAll('[role=dialog],[aria-modal=true],[id*=cookie i],[class*=cookie i],[id*=consent i],[class*=consent i],[id*=gdpr i],[class*=gdpr i],[class*=cmp i],[id*=cmp i]')).filter(vis);
+  // eigene Banner ohne bekannte Namen: fest am Rand stehende Kästen, in denen es um Cookies geht
+  Array.prototype.slice.call(document.querySelectorAll('div,section,aside,form,dialog,footer')).forEach(function(e){
+    if(boxes.length>40||boxes.indexOf(e)>=0||!vis(e))return;var p=getComputedStyle(e).position;
+    if((p==='fixed'||p==='sticky')&&/cookie/i.test(txt(e).slice(0,1500)))boxes.push(e);});
   for(var k=0;k<boxes.length;k++){
     if(!/cookie|einwillig|zustimm|datenschutz|privacy|consent|tracking/i.test(txt(boxes[k]).slice(0,2500)))continue;
     var bs=boxes[k].querySelectorAll('button,a,[role=button],input[type=button],input[type=submit]');
     for(var j=0;j<bs.length;j++){if(vis(bs[j])&&deny.test(txt(bs[j])))return click(bs[j],'abgelehnt');}
+  }
+  // Kein „Ablehnen“: freiwillige Häkchen (Analyse, Marketing …) entfernen, dann „Auswahl speichern“
+  var save=/^(meine |ihre |deine )?auswahl (speichern|best(ä|ae)tigen|(ü|ue)bernehmen|akzeptieren)$|^(einstellungen|auswahl) (speichern|best(ä|ae)tigen)$|^speichern$|^save (my )?(selection|choices|preferences|settings)$|^confirm (my )?(choices|selection)$|^accept selected$/i;
+  var needed=/notwendig|erforderlich|essen[zt]iell|technisch|necessary|essential|required|strictly/i;
+  for(var k2=0;k2<boxes.length;k2++){
+    if(!/cookie|einwillig|consent/i.test(txt(boxes[k2]).slice(0,2500)))continue;
+    var bs2=boxes[k2].querySelectorAll('button,a,[role=button],input[type=button],input[type=submit]');
+    for(var j2=0;j2<bs2.length;j2++){
+      if(!vis(bs2[j2])||!save.test(txt(bs2[j2])))continue;
+      boxes[k2].querySelectorAll('input[type=checkbox],[role=switch],[role=checkbox]').forEach(function(c){
+        var lab='';try{lab=(c.id&&document.querySelector('label[for="'+CSS.escape(c.id)+'"]'))?txt(document.querySelector('label[for="'+CSS.escape(c.id)+'"]')):txt(c.closest('label')||c.parentElement||c);}catch(x){}
+        var on=c.checked===true||c.getAttribute('aria-checked')==='true';
+        if(on&&!c.disabled&&!needed.test(lab)){try{c.click();}catch(x){}}});
+      return click(bs2[j2],'nur notwendige gespeichert');
+    }
   }
   return JSON.stringify({clicked:null});
 })()

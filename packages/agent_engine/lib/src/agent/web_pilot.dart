@@ -131,6 +131,7 @@ Regeln:
 - Ein Schritt, der schon „ok“ war, aber nicht weitergeführt hat, wird nicht wiederholt.
 - Mehrstufige Buchungen (Schritt 1, 2, 3 …) der Reihe nach: erst den aktuellen Schritt abschließen (z. B. Standort wählen), nicht zu späteren Schritten springen.
 - Gibt es genau das Gewünschte nicht (z. B. keine Filiale in der genannten Straße, kein Termin zur gewünschten Zeit): frage und nenne die nächstbesten Möglichkeiten, statt selbst etwas anderes zu nehmen.
+- Nennt das Ziel KEINEN Tag und keine Uhrzeit („buche mir einen verfügbaren Termin“), nimm den frühesten freien Termin, den die Seite anbietet – frag nicht nach.
 - Nennt das Ziel Tag oder Uhrzeit, wähle nur einen Termin, der genau dazu passt (richtiger Wochentag UND Zeitfenster). Gibt es keinen, frage und nenne die nächsten freien Termine – nimm nicht still einen anderen.
 - Nennt das Ziel einen Ort, eine Filiale, ein Datum oder eine Uhrzeit, nimm genau diese (tippen) – mein_ort nur, wenn das Ziel keinen Ort nennt.
 - Verlangt die Seite Anmeldung oder Kundenkonto und du weißt nicht, ob der Nutzer eines hat: frage („Hast du schon ein Konto – anmelden oder neu anlegen?“).
@@ -262,6 +263,99 @@ class WebPilot {
     return out;
   }
 
+  // ------------------------------------------------------------ feste Schritte (ohne Modell)
+
+  static final _bookGoal = RegExp(r'termin|buch|reserv|ticket|platz|slot|book|appointment|reserve|schedule', caseSensitive: false);
+  static final _bookEntry = RegExp(
+      r'^\W*((jetzt |online[- ]?)?termin\w*\s*(buchen|vereinbaren|sichern|reservieren|w(ä|ae)hlen|ausw(ä|ae)hlen|finden|anfragen)|zur terminbuchung|'
+      r'(online[- ])?terminbuchung|termin(e)? online|freie termine( anzeigen)?|jetzt (buchen|reservieren)|termin|'
+      r'book( an)? appointment|book now|schedule( an)? appointment|find (a )?slot)\W*$',
+      caseSensitive: false);
+  static final _dateLabel = RegExp(
+      r'\b(montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b|'
+      r'\b\d{1,2}\.\s?(j(ä|a)nner|januar|februar|m(ä|a)rz|april|mai|juni|juli|august|september|oktober|november|dezember)\b|\b\d{1,2}\.\d{1,2}\.',
+      caseSensitive: false);
+  static final _timeLabel = RegExp(r'\b([01]?\d|2[0-3])[:.][0-5]\d\b');
+  static final _nextLabel = RegExp(r'^\W*(weiter|n(ä|ae)chster schritt|fortfahren|zur (eingabe|dateneingabe|buchung)|continue|next( step)?)\W*$', caseSensitive: false);
+  static final _cookieChoice = RegExp(
+      r'^\W*((meine |ihre )?auswahl (speichern|best(ä|ae)tigen|(ü|ue)bernehmen)|einstellungen speichern|nur (notwendige|erforderliche|essen[zt]ielle)( cookies)?( (akzeptieren|zulassen))?|'
+      r'(alle )?ablehnen|reject( all)?|decline( all)?|only (necessary|essential)( cookies)?|save (my )?(selection|choices|preferences))\W*$',
+      caseSensitive: false);
+  // Nennt das Ziel einen bestimmten Tag oder eine Zeit, wählt das Modell – sonst nimmt Junels den nächsten freien Termin
+  static final _goalNamesTime = RegExp(
+      r'\b\d{1,2}[:.]\d{2}\b|\b\d{1,2}\.\s?\d{1,2}\.|\b\d{1,2}\.\s?(j(ä|a)nner|januar|februar|m(ä|a)rz|april|mai|juni|juli|august|september|oktober|november|dezember)|'
+      r'montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag|morgen|(ü|ue)bermorgen|n(ä|ae)chste woche|vormittag|nachmittag|abend|fr(ü|u)h|\bum \d',
+      caseSensitive: false);
+
+  /// Der nächste Schritt, wenn er eindeutig ist – sonst null (dann entscheidet das Modell).
+  /// [loose]: auch weichere Fälle (das Modell wollte gerade scrollen oder fragen).
+  static PilotDecision? autoStep(String goal, String page, List<String> history, List<Map<String, dynamic>> els,
+      {required String Function(String id) label, bool loose = false}) {
+    if (els.isEmpty) return null;
+    final recent = history.length > 12 ? history.sublist(history.length - 12) : history;
+    int tries(String l) => history.where((h) => h.contains('Klicke „$l“')).length;
+    bool clicked(String l) => tries(l) > 0;
+    bool clickable(Map<String, dynamic> e) => const {'button', 'link', 'radio'}.contains(e['kind']);
+    String id(Map<String, dynamic> e) => '${e['id']}';
+    PilotDecision click(Map<String, dynamic> e, String why) => PilotDecision(action: 'click', target: id(e), thought: why);
+
+    // 1. Cookie-Hinweis: nur notwendige / ablehnen / Auswahl speichern
+    if (RegExp(r'cookie', caseSensitive: false).hasMatch(page.length > 6000 ? page.substring(0, 6000) : page)) {
+      for (final e in els) {
+        if (clickable(e) && _cookieChoice.hasMatch('${e['label']}'.trim()) && !clicked(label(id(e)))) {
+          return click(e, 'Cookie-Hinweis: nur notwendige Cookies');
+        }
+      }
+    }
+    final booking = _bookGoal.hasMatch(goal);
+    // 2. Formular mit leeren persönlichen Feldern: zuerst Meine Daten eintragen (einmal je Seite)
+    final personalEmpty = els.where((e) =>
+        e['kind'] == 'input' &&
+        e['filled'] == 0 &&
+        e['secret'] != 1 &&
+        e['search'] != 1 &&
+        (const {'email', 'tel'}.contains(e['type']) || personalField.hasMatch('${e['label']} ${e['name'] ?? ''} ${e['ph'] ?? ''}'))).length >= 2; // ein einzelnes E-Mail-Feld ist meist der Newsletter
+    if (personalEmpty && !recent.any((h) => h.contains('Trage deine hinterlegten Daten ein'))) {
+      return PilotDecision(action: 'autofill', thought: 'Formular: deine hinterlegten Daten eintragen');
+    }
+    if (!booking) return null;
+    // 3. Einstieg: „Termin buchen“, „Zur Terminbuchung“ … (je Knopf höchstens zweimal)
+    for (final e in els) {
+      final l = '${e['label']}'.trim();
+      if (clickable(e) && _bookEntry.hasMatch(l) && tries(label(id(e))) < (loose ? 2 : 1)) return click(e, 'Zur Terminbuchung');
+    }
+    // 4. Eingebettete Buchung (iframe) direkt öffnen
+    for (final e in els) {
+      if (e['kind'] == 'frame' &&
+          !RegExp(r'youtube|vimeo|maps|recaptcha|hcaptcha|facebook|twitter|instagram|doubleclick|googletag|linkedin|spotify', caseSensitive: false).hasMatch('${e['href']}') &&
+          !history.any((h) => h.contains('${e['href']}')) && !clicked(label(id(e)))) {
+        return click(e, 'Die Buchung steckt in einem eingebetteten Fenster – öffnen');
+      }
+    }
+    // 5. Freien Termin wählen: erst ein Tag, dann eine Uhrzeit – der früheste, den die Seite anbietet
+    if (!_goalNamesTime.hasMatch(goal)) {
+      final dayPicked = history.any((h) => RegExp(r'Klicke „[^“]*“').hasMatch(h) && _dateLabel.hasMatch(h.split('→').first));
+      bool slotOk(Map<String, dynamic> e) {
+        final l = '${e['label']}';
+        return clickable(e) && !binding.hasMatch(l) && !clicked(label(id(e))) && !RegExp(r'ausgebucht|belegt|nicht verf|keine', caseSensitive: false).hasMatch(l);
+      }
+
+      final times = els.where((e) => slotOk(e) && _timeLabel.hasMatch('${e['label']}') && '${e['label']}'.length < 60).toList();
+      final days = els.where((e) => slotOk(e) && _dateLabel.hasMatch('${e['label']}') && '${e['label']}'.length < 70).toList();
+      if (times.isNotEmpty && (dayPicked || days.isEmpty)) return click(times.first, 'Frühester freier Zeitpunkt');
+      if (days.isNotEmpty && !dayPicked) return click(days.first, 'Frühester freier Tag');
+      if (times.isNotEmpty) return click(times.first, 'Frühester freier Zeitpunkt');
+    }
+    // 6. Nach einer Auswahl: „Weiter“
+    final lastClick = history.reversed.where((h) => h.contains('Klicke „')).firstOrNull ?? '';
+    if (_dateLabel.hasMatch(lastClick) || _timeLabel.hasMatch(lastClick) || loose) {
+      for (final e in els) {
+        if (clickable(e) && _nextLabel.hasMatch('${e['label']}') && tries(label(id(e))) < 2) return click(e, 'Auswahl getroffen – weiter');
+      }
+    }
+    return null;
+  }
+
   bool _isBinding(String id) {
     final e = browser.lastElements.where((x) => '${x['id']}' == id).firstOrNull;
     if (e == null || e['kind'] != 'button') return false;
@@ -335,19 +429,29 @@ class WebPilot {
       if (isStopped?.call() ?? false) return PilotOutcome('stopp', '', n);
       _notes(history);
       onThinking?.call(n + 1);
-      var raw = await ask(pilotSystemPrompt, _user(goal, history, page, hint));
-      if (isStopped?.call() ?? false) return PilotOutcome('stopp', '', n);
-      var d = parsePilotDecision(raw);
+      // Eindeutige Schritte (Cookie-Hinweis, „Termin buchen“, freien Termin wählen, Formular mit Meine Daten) macht
+      // Junels selbst – ohne das Modell zu fragen. Das kleine Modell am Handy scrollte sonst nur herum und fragte.
+      var d = autoStep(goal, page, history, browser.lastElements, label: _label);
       if (d == null) {
-        raw = await ask(pilotSystemPrompt,
-            '${_user(goal, history, page, hint)}\n(Deine letzte Antwort war kein gültiges JSON. Antworte NUR mit {"gedanke":"…","aktion":"…","ziel":"…","text":"…"}.)');
+        var raw = await ask(pilotSystemPrompt, _user(goal, history, page, hint));
+        if (isStopped?.call() ?? false) return PilotOutcome('stopp', '', n);
         d = parsePilotDecision(raw);
-      }
-      if (d == null) {
-        // Das Modell wollte dem Nutzer offenbar etwas sagen
-        final t = raw.trim();
-        final plain = t.isNotEmpty && !t.contains('{') && !t.contains('"aktion"');
-        return PilotOutcome(plain ? 'frage' : 'fehler', plain ? t : '', n);
+        if (d == null) {
+          raw = await ask(pilotSystemPrompt,
+              '${_user(goal, history, page, hint)}\n(Deine letzte Antwort war kein gültiges JSON. Antworte NUR mit {"gedanke":"…","aktion":"…","ziel":"…","text":"…"}.)');
+          d = parsePilotDecision(raw);
+        }
+        // Will das Modell scrollen, neu laden oder fragen, obwohl die Seite einen klaren nächsten Schritt anbietet: den nehmen
+        if (d == null || d.action == 'scroll' || d.action == 'ask' || d.action == 'reload') {
+          final alt = autoStep(goal, page, history, browser.lastElements, label: _label, loose: true);
+          if (alt != null) d = alt;
+        }
+        if (d == null) {
+          // Das Modell wollte dem Nutzer offenbar etwas sagen
+          final t = raw.trim();
+          final plain = t.isNotEmpty && !t.contains('{') && !t.contains('"aktion"');
+          return PilotOutcome(plain ? 'frage' : 'fehler', plain ? t : '', n);
+        }
       }
       n++;
       hint = '';

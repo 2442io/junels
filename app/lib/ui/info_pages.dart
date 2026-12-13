@@ -14,6 +14,11 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.153.0', [
+    'Begleiten arbeitet selbstständiger: Eindeutige Schritte macht Junels jetzt selbst, ohne das Sprachmodell zu fragen – Cookie-Hinweis (nur notwendige), „Termin buchen“ öffnen, eingebettete Buchung öffnen, den frühesten freien Tag und die früheste Uhrzeit wählen, „Weiter“, Formular mit Meine Daten füllen. Nennst du keinen Wunschtermin, nimmt er den frühesten statt zu fragen. Verbindliches Buchen bestätigst weiterhin du',
+    'Cookie-Banner ohne „Ablehnen“-Knopf: Junels entfernt die freiwilligen Häkchen (Analyse, Marketing) und klickt „Meine Auswahl speichern“ – auch bei Bannern, die keinen bekannten Namen haben',
+    'Ideen zum Ausprobieren sind jetzt ein Reiter der Skills-Seite – mit der Junels-Figur',
+  ]),
   ('1.152.0', [
     'Scannen: Alle Scans landen im selben Chat „Scans“. Unter jedem Ergebnis: „Nächsten Code scannen“ und „Meide-Liste“',
     'Chat-Titel lassen sich ändern: Titel oben antippen (Stift) – oder im Verlauf lange drücken',

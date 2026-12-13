@@ -16,6 +16,7 @@ import 'nav.dart' show ShellNav, AppSection;
 import 'browser_panel.dart' show RecordPage;
 import 'quick_nav.dart';
 import 'theme.dart';
+import 'welcome_view.dart' show WelcomeView;
 import 'answer_views.dart' show OutputViewField, outputViewIcon;
 import 'package:agent_engine/agent_engine.dart' show OutputView, Workflow;
 import '../data/models.dart' show ScheduleKind, SavedPrompt, newId;
@@ -108,6 +109,7 @@ class _SkillsPageState extends State<SkillsPage> {
     ('skill', 'Skills', Icons.auto_awesome),
     ('flow', tr('Abläufe'), Icons.account_tree_outlined),
     ('watch', tr('Beobachtet'), Icons.radar),
+    ('ideas', tr('Ideen'), Icons.lightbulb_outline),
   ];
   bool _showBasis = false;
   bool _onlyProblems = false;
@@ -131,7 +133,7 @@ class _SkillsPageState extends State<SkillsPage> {
       listenable: lib,
       builder: (context, _) {
         final own = lib.own;
-        int count(String k) => k == 'all' ? own.length : own.where((s) => skillKind(app, s) == k).length;
+        int count(String k) => k == 'ideas' ? 0 : k == 'all' ? own.length : own.where((s) => skillKind(app, s) == k).length;
         final legacyPlans = [
           for (final p in app.prompts)
             if (p.schedule != ScheduleKind.off && lib.forPrompt(p.id) == null) p
@@ -197,11 +199,16 @@ class _SkillsPageState extends State<SkillsPage> {
               builder: (context) => PageFab(
                 icon: Icons.add,
                 label: tr('Neu'),
-                onPressed: () => showCreateSheet(context, preferred: _tabs[DefaultTabController.of(context).index].$1),
+                onPressed: () {
+                  final k = _tabs[DefaultTabController.of(context).index].$1;
+                  showCreateSheet(context, preferred: k == 'ideas' ? 'all' : k);
+                },
               ),
             ),
             body: TabBarView(children: [
-              for (final t in _tabs) _tabBody(context, app, t.$1, legacyPlans),
+              for (final t in _tabs)
+                // Ideen zum Ausprobieren gehören zu den Skills: ein Tipp setzt den Text ins Eingabefeld
+                t.$1 == 'ideas' ? WelcomeView(app: app, ideas: true, onlyIdeas: true) : _tabBody(context, app, t.$1, legacyPlans),
             ]),
           ),
         );

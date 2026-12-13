@@ -8063,7 +8063,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     try {
       final pilot = WebPilot(
         browser: browserTool,
-        maxSteps: 20,
+        maxSteps: 30,
         maxPageChars: ((eng.contextSize - 2500) * 2.4).clamp(2500, 10000).round(),
         ask: (sys, user) => _pilotAsk(eng, sys, user),
         // im Modus „Nur Schritte“ schickt der Browser dabei selbst eine Mitteilung

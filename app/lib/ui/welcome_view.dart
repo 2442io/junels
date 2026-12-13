@@ -13,18 +13,21 @@ import 'call_page.dart';
 import 'conversation_page.dart';
 import 'help_page.dart';
 import 'nav.dart';
-import 'skills_page.dart' show skillIcon;
+import 'skills_page.dart' show skillIcon, SkillsPage;
 import 'system_check.dart';
 import 'junels_figure.dart';
 import 'theme.dart';
 import 'today_view.dart';
 
 class WelcomeView extends StatefulWidget {
-  const WelcomeView({super.key, required this.app, this.ideas = false});
+  const WelcomeView({super.key, required this.app, this.ideas = false, this.onlyIdeas = false});
   final AppController app;
 
   /// Als eigene Seite „Ideen zum Ausprobieren“ (Design „Begleiter“): immer Ideen, Skills und Tipps zeigen.
   final bool ideas;
+
+  /// Nur die Ideen (als Reiter der Skills-Seite) – mit Junels oben statt Kacheln drumherum.
+  final bool onlyIdeas;
 
   @override
   State<WelcomeView> createState() => _WelcomeViewState();
@@ -145,6 +148,28 @@ class _WelcomeViewState extends State<WelcomeView> {
           ),
         ),
       );
+    }
+    if (widget.onlyIdeas) {
+      return LayoutBuilder(builder: (context, box) {
+        final wide = box.maxWidth >= 640;
+        return SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(wide ? 24 : 16, 16, wide ? 24 : 16, 90),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 900),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Row(children: [
+                  const JunelsFigure(mood: JunelsMood.done, size: 64, greet: true, playful: true),
+                  const SizedBox(width: 14),
+                  Expanded(child: Text(tr('Probier mich aus – tipp eine Idee an, dann steht sie im Eingabefeld.'), style: t.titleMedium)),
+                ]),
+                const SizedBox(height: 16),
+                _ideas(context, wide, cols: wide ? 2 : null),
+              ]),
+            ),
+          ),
+        );
+      });
     }
     return LayoutBuilder(builder: (context, box) {
       final wide = box.maxWidth >= 640;
@@ -591,11 +616,6 @@ class _HoverCardState extends State<_HoverCard> {
 
 /// Ideen, Skills und Tipps als eigene Seite – im Design „Begleiter“ über das Schnellmenü erreichbar.
 void openIdeas(BuildContext context) {
-  final app = AppScope.read(context);
-  Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(
-    builder: (ctx) => Scaffold(
-      appBar: AppBar(title: Text(tr('Ideen zum Ausprobieren'))),
-      body: SafeArea(child: WelcomeView(app: app, ideas: true)),
-    ),
-  ));
+  // Ideen sind jetzt ein Reiter der Skills-Seite
+  Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => const SkillsPage(filter: 'ideas')));
 }

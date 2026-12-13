@@ -1705,4 +1705,6 @@ const enStrings = <String, String>{
   'Was Junels von selbst erledigt hat': 'What Junels did on its own',
   'Noch leer – lies deine GitHub-Repos ein oder trag Produkte mit Funktionen ein.': 'Still empty – read in your GitHub repos or add products with features.',
   'Projekte/Produkte': 'projects/products',
+  'Ideen': 'Ideas',
+  'Probier mich aus – tipp eine Idee an, dann steht sie im Eingabefeld.': 'Try me – tap an idea and it lands in the input field.',
 };
