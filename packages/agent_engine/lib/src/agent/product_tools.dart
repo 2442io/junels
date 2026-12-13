@@ -405,7 +405,7 @@ class IngredientListTool extends AgentTool {
   @override
   Future<String> run(Map<String, dynamic> args, ToolContext ctx) async {
     final action = '${args['action'] ?? 'list'}';
-    final items = [for (final x in '${args['items'] ?? ''}'.split(RegExp(r'[,;\n]| und ')) if (x.trim().isNotEmpty) x.trim()];
+    final items = [for (final x in '${args['items'] ?? ''}'.split(RegExp(r'[,;\n]| und '))) if (x.trim().isNotEmpty) x.trim()];
     final cur = [...read()];
     bool same(String a, String b) => foldText(a) == foldText(b);
     if (action == 'add') {
