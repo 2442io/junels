@@ -93,6 +93,36 @@ class PilotStep {
   final bool isError;
 }
 
+/// Ein Schritt eines gelernten Wegs: was angeklickt/gewählt wurde (über die Beschriftung, nicht die Nummer –
+/// die ändert sich von Mal zu Mal). Persönliche Angaben und Termine werden nie gespeichert.
+class RecipeStep {
+  RecipeStep(this.action, this.label, {this.text = ''});
+  final String action; // click | select | check | autofill | locate
+  final String label;
+  final String text;
+
+  Map<String, String> toJson() => {'a': action, 'l': label, if (text.isNotEmpty) 't': text};
+  factory RecipeStep.fromJson(Map<String, dynamic> j) => RecipeStep('${j['a'] ?? ''}', '${j['l'] ?? ''}', text: '${j['t'] ?? ''}');
+
+  /// Aus einem Schritt des Piloten – null, wenn er nicht wiederverwendbar ist (Tippen, Termine, Cookie, Fehler …).
+  static RecipeStep? fromPilot(PilotStep s) {
+    if (s.isError) return null;
+    final a = '${s.args['action'] ?? ''}';
+    if (a == 'autofill' || a == 'locate') return RecipeStep(a, '');
+    if (!const {'click', 'select', 'check'}.contains(a)) return null;
+    final m = RegExp(r'„([^“]*)“').allMatches(s.line).toList();
+    final label = m.isEmpty ? '' : (a == 'select' ? m.last.group(1)! : m.first.group(1)!);
+    if (label.isEmpty || label.startsWith('Element ')) return null;
+    // Termine, Uhrzeiten und Cookie-Knöpfe sind jedes Mal anders bzw. erledigt Junels sowieso
+    if (WebPilot._dateLabel.hasMatch(label) || WebPilot._timeLabel.hasMatch(label) || WebPilot._cookieChoice.hasMatch(label)) return null;
+    if (WebPilot.binding.hasMatch(label)) return null; // Verbindliches bestätigt der Nutzer jedes Mal neu
+    // persönliche Auswahl (Anrede, Geburtsjahr …) und freiwillige Einwilligungen nie wiederholen
+    if (a != 'click' && (WebPilot.personal.hasMatch(label) || WebPilot.personalField.hasMatch(label) || WebPilot.marketing.hasMatch(label))) return null;
+    if (a == 'check') return null;
+    return RecipeStep(a, label, text: a == 'select' ? (m.length > 1 ? m.first.group(1)! : '') : '');
+  }
+}
+
 /// Wie der Lauf endete. kind: frage | fertig | uebergabe | limit | stopp | fehler
 class PilotOutcome {
   PilotOutcome(this.kind, this.text, this.steps, {this.field});
@@ -162,7 +192,15 @@ class WebPilot {
     this.confirmSubmit,
     this.maxSteps = 18,
     this.maxPageChars = 7000,
+    this.recipe = const [],
   });
+
+  /// Gelernter Weg vom letzten erfolgreichen Mal: wird zuerst versucht, das Modell nur bei Abweichungen gefragt.
+  final List<RecipeStep> recipe;
+
+  /// Wie viele Schritte aus dem gelernten Weg kamen (für die Statistik des Skills).
+  int recipeHits = 0;
+  int _rp = 0;
 
   final BrowserTool browser;
 
@@ -261,6 +299,32 @@ class WebPilot {
       if (out.length >= 8) break;
     }
     return out;
+  }
+
+  /// Nächster Schritt aus dem gelernten Weg, wenn die Seite ihn anbietet (bis zu zwei Schritte voraus).
+  PilotDecision? _fromRecipe() {
+    if (_rp >= recipe.length) return null;
+    final els = browser.lastElements;
+    String norm(String x) => x.toLowerCase().replaceAll(RegExp(r'\s+'), ' ').replaceAll('…', '').trim();
+    for (var k = _rp; k < recipe.length && k < _rp + 3; k++) {
+      final r = recipe[k];
+      if (r.action == 'autofill' || r.action == 'locate') {
+        if (k == _rp) {
+          _rp = k + 1;
+          recipeHits++;
+          return PilotDecision(action: r.action, thought: 'Gelernter Weg: wie beim letzten Mal');
+        }
+        continue;
+      }
+      final want = norm(r.label);
+      final e = els.where((x) => norm('${x['label']}') == want).firstOrNull ??
+          (want.length >= 6 ? els.where((x) => norm('${x['label']}').startsWith(want) || want.startsWith(norm('${x['label']}')) && norm('${x['label']}').length >= 6).firstOrNull : null);
+      if (e == null) continue;
+      _rp = k + 1;
+      recipeHits++;
+      return PilotDecision(action: r.action, target: '${e['id']}', text: r.text.isNotEmpty ? r.text : (r.action == 'check' ? 'ja' : ''), thought: 'Gelernter Weg: wie beim letzten Mal');
+    }
+    return null;
   }
 
   // ------------------------------------------------------------ feste Schritte (ohne Modell)
@@ -431,7 +495,7 @@ class WebPilot {
       onThinking?.call(n + 1);
       // Eindeutige Schritte (Cookie-Hinweis, „Termin buchen“, freien Termin wählen, Formular mit Meine Daten) macht
       // Junels selbst – ohne das Modell zu fragen. Das kleine Modell am Handy scrollte sonst nur herum und fragte.
-      var d = autoStep(goal, page, history, browser.lastElements, label: _label);
+      var d = _fromRecipe() ?? autoStep(goal, page, history, browser.lastElements, label: _label);
       if (d == null) {
         var raw = await ask(pilotSystemPrompt, _user(goal, history, page, hint));
         if (isStopped?.call() ?? false) return PilotOutcome('stopp', '', n);

@@ -168,16 +168,17 @@ class ComputeHost {
           await res.close();
           return;
         }
+        final eng = e!;
         final msgs = [for (final m in (q['msgs'] as List? ?? const [])) ChatMessage('${(m as List)[0]}', '${m[1]}')];
-        final prompt = await e!.formatChat(msgs);
+        final prompt = await eng.formatChat(msgs);
         final s = (q['smp'] as List?)?.map((x) => (x as num).toDouble()).toList();
         final sampling = s == null || s.length < 4 ? const SamplingParams() : SamplingParams(temperature: s[0], topP: s[1], minP: s[2], seed: s[3].round());
         var closed = false;
         unawaited(res.done.then((_) {}, onError: (_) {
           closed = true;
-          e.stop();
+          eng.stop();
         }));
-        await for (final ev in e.generate(prompt, grammar: q['g'] as String?, sampling: sampling, maxTokens: (q['max'] as num?)?.toInt() ?? 1024)) {
+        await for (final ev in eng.generate(prompt, grammar: q['g'] as String?, sampling: sampling, maxTokens: (q['max'] as num?)?.toInt() ?? 1024)) {
           if (closed) break;
           switch (ev) {
             case TokenEvent(:final text):

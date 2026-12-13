@@ -24,6 +24,7 @@ import '../version.dart';
 import '../data/storage.dart';
 import 'background_work.dart';
 import 'goals.dart';
+import 'recipes.dart';
 import 'app_control.dart';
 import 'loose_ends.dart';
 import 'conversation_mode.dart';
@@ -288,6 +289,11 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Ziele mit Plan (Schritte, Fristen, Nachfassen)
   final GoalStore goals = GoalStore();
+
+  /// Gelernte Wege auf Websites (selbst geschriebene Skills) und ihr Kurator
+  final RecipeStore recipes = RecipeStore();
+  final _pilotLearned = <String, List<RecipeStep>>{};
+  DateTime? _curatedAt;
 
   /// Wissensnetz: Projekte, Produkte, Funktionen … und ihre Verbindungen (wächst mit).
   late final KnowledgeGraph graph;
@@ -578,6 +584,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       await knowledge.load();
       goals.file = File('${storage.root.path}/goals.json');
       await goals.load();
+      recipes.file = File('${storage.root.path}/recipes.json');
+      await recipes.load();
       graph = KnowledgeGraph(File('${storage.root.path}/graph.json'));
       await graph.load();
       // leeres Netz: gleich mit dem füllen, was Junels schon weiß (Gedächtnis, Wissensquellen)
@@ -2324,6 +2332,20 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       g.lastCheck = now;
     }
     if (list.isNotEmpty) await goals.save();
+  }
+
+  /// Kurator (einmal am Tag): gelernte Wege, die lange nicht genutzt wurden oder öfter scheitern, ins Archiv.
+  Future<void> curateSkills() async {
+    if (headless) return;
+    final now = DateTime.now();
+    if (_curatedAt != null && now.difference(_curatedAt!).inHours < 20) return;
+    _curatedAt = now;
+    final gone = await recipes.curate(now);
+    if (gone.isEmpty) return;
+    appLog('Kurator', 'Archiviert: ${gone.join(', ')}');
+    await notifier.send(NotifyKind.info, isEnglish ? 'Tidied up learned ways' : 'Gelernte Wege aufgeräumt',
+        '${gone.length} ${isEnglish ? 'archived (unused for a long time or failing)' : 'ins Archiv (lange nicht genutzt oder oft gescheitert)'}: ${gone.join(', ')}',
+        source: 'kurator', inboxOnly: true);
   }
 
   /// „/ziel …“ oder „Mein Ziel: …“ → Ziel mit Plan anlegen und im Chat zeigen.
@@ -6061,8 +6083,10 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     _watchTimer = Timer.periodic(const Duration(minutes: 30), (_) {
       scanWatchFolders();
       unawaited(checkGoals());
+      unawaited(curateSkills());
     });
     unawaited(Future<void>.delayed(const Duration(minutes: 1), checkGoals));
+    unawaited(Future<void>.delayed(const Duration(minutes: 2), curateSkills));
   }
 
   /// „Teilen an Junels“ / Dateien aufs Dock-Symbol: als Anhang bzw. Text ins Eingabefeld.
@@ -8250,9 +8274,15 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     _pilotNotes.clear();
     appLog('Pilot', 'Start: ${guide.goal}${startUrl == null ? ' (weiter)' : ''}');
     final sw = Stopwatch()..start();
+    // Schon einmal geschafft? Dann zuerst den gelernten Weg gehen
+    final recipe = startUrl == null ? null : recipes.match(guide.goal, guide.url);
+    if (startUrl != null) _pilotLearned[conv.id] = [];
+    final learned = _pilotLearned[conv.id] ??= [];
+    if (recipe != null) appLog('Pilot', 'Gelernter Weg: ${recipe.name} (${recipe.steps.length} Schritte)');
     try {
       final pilot = WebPilot(
         browser: browserTool,
+        recipe: recipe?.steps ?? const [],
         maxSteps: 30,
         maxPageChars: ((eng.contextSize - 2500) * 2.4).clamp(2500, 10000).round(),
         ask: (sys, user) => _pilotAsk(eng, sys, user),
@@ -8283,6 +8313,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         },
         onStep: (s) {
           appLog('Pilot', '${s.nr}. ${s.line} → ${s.result}${s.thought.isEmpty ? '' : ' (${s.thought})'}', error: s.isError);
+          final r = RecipeStep.fromPilot(s);
+          if (r != null && !s.result.startsWith('keine sichtbare')) learned.add(r);
           answer.steps.add(StepLog(step: s.nr)
             ..thought = s.thought.isEmpty ? s.line : '${s.line} – ${s.thought}'
             ..tool = s.args.isEmpty ? null : 'browser'
@@ -8308,11 +8340,23 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         },
       );
       final out = await pilot.run(goal: guide.goal, history: guide.history, startUrl: startUrl, ctx: ctx);
-      appLog('Pilot', 'Ende: ${out.kind} nach ${out.steps} Schritten');
+      appLog('Pilot', 'Ende: ${out.kind} nach ${out.steps} Schritten${recipe == null ? '' : ' (${pilot.recipeHits} aus dem gelernten Weg)'}');
+      if (recipe != null && out.kind != 'stopp') unawaited(recipes.used(recipe, ok: out.kind == 'fertig'));
+      var learnedNote = '';
+      if (out.kind == 'fertig') {
+        final r = await recipes.learn(guide.goal, guide.url, learned, used: recipe);
+        _pilotLearned.remove(conv.id);
+        if (r != null && recipe == null) {
+          learnedNote = '\n\n_${isEnglish ? 'I\'ve learned the way' : 'Den Weg habe ich mir gemerkt'} („${r.name}“) – '
+              '${isEnglish ? 'next time it\'s faster.' : 'beim nächsten Mal geht es schneller.'}_';
+        } else if (recipe != null && pilot.recipeHits > 0) {
+          learnedNote = '\n\n_${isEnglish ? 'Took the learned way' : 'Gelernten Weg genutzt'}: ${pilot.recipeHits} ${isEnglish ? 'steps without asking the model' : 'Schritte ohne das Modell'}._';
+        }
+      }
       switch (out.kind) {
         case 'fertig':
           guide.state = 'fertig';
-          answer.text = out.text.isEmpty ? 'Erledigt.' : out.text;
+          answer.text = '${out.text.isEmpty ? 'Erledigt.' : out.text}$learnedNote';
         case 'frage':
           answer.text = out.text;
           if (out.field != null) _dataAsk[conv.id] = out.field!;

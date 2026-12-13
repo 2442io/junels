@@ -12,6 +12,7 @@ import 'package:offline_agent/state/memory_store.dart';
 import 'package:offline_agent/state/automation.dart';
 import 'package:offline_agent/state/guide.dart';
 import 'package:offline_agent/state/goals.dart';
+import 'package:offline_agent/state/recipes.dart';
 import 'package:offline_agent/state/notifications.dart';
 import 'package:offline_agent/state/skills.dart';
 import 'package:offline_agent/state/skill_import.dart';
@@ -1016,6 +1017,34 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
       expect(store.dueForCheck(now).length, 1);
       expect(goalFromInput('Mein Ziel: Bis März ein neues Auto'), 'Bis März ein neues Auto');
       expect(goalFromInput('Wie wird das Wetter?'), isNull);
+    });
+  });
+
+  group('Gelernte Wege', () {
+    test('Lernen, wiederfinden, Kurator', () async {
+      final st = RecipeStore();
+      final steps = [RecipeStep('click', 'Termin buchen'), RecipeStep('click', 'Servicestelle Wien'), RecipeStep('autofill', '')];
+      final r = await st.learn('buche mir einen verfügbaren Termin', 'https://www.digitalaustria.gv.at/x.html', steps);
+      expect(r, isNotNull);
+      expect(r!.name, contains('digitalaustria.gv.at'));
+      expect(st.match('Buche einen verfügbaren Termin für mich', 'https://www.digitalaustria.gv.at/x.html')?.id, r.id);
+      expect(st.match('buche mir einen verfügbaren Termin', 'https://example.com/'), isNull);
+      expect(st.match('wie ist das wetter', 'https://www.digitalaustria.gv.at/x.html'), isNull);
+      await st.used(r, ok: false);
+      await st.used(r, ok: false);
+      await st.used(r, ok: false);
+      expect(await st.curate(), [r.name], reason: 'ein Erfolg, drei Fehlschläge → Archiv');
+      expect(st.active, isEmpty);
+    });
+    test('Persönliches und Termine werden nie gelernt', () {
+      PilotStep s(String line, String a) => PilotStep(1, '', line, 'ok', args: {'action': a});
+      expect(RecipeStep.fromPilot(s('Klicke „Zur Terminbuchung“', 'click'))?.label, 'Zur Terminbuchung');
+      expect(RecipeStep.fromPilot(s('Klicke „Donnerstag, 01. Oktober 2026“', 'click')), isNull);
+      expect(RecipeStep.fromPilot(s('Klicke „09:20“', 'click')), isNull);
+      expect(RecipeStep.fromPilot(s('Klicke „Termin verbindlich buchen“', 'click')), isNull);
+      expect(RecipeStep.fromPilot(s('Wähle „Herr“ bei „Anrede“', 'select')), isNull);
+      expect(RecipeStep.fromPilot(s('Tippe „Max“ in „Vorname“', 'type')), isNull);
+      expect(RecipeStep.fromPilot(s('Trage deine hinterlegten Daten ein', 'autofill'))?.action, 'autofill');
     });
   });
 }
