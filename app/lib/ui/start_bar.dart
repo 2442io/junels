@@ -8,7 +8,9 @@ import '../state/app_controller.dart';
 import 'quick_menu.dart';
 import 'sidebar.dart';
 import 'system_check.dart';
+import 'junels_bell.dart';
 import 'theme.dart';
+import 'today_view.dart' show HomeSearchField;
 
 /// Aktives Modell als kleine Pille – antippen: Modelle & Systemcheck.
 class ModelChip extends StatelessWidget {
@@ -68,9 +70,14 @@ class StartBar extends StatelessWidget implements PreferredSizeWidget {
         padding: EdgeInsets.fromLTRB(all ? 4 : 18, 8, 12, 8),
         child: Row(children: [
           if (all) IconButton(tooltip: tr('Zurück'), icon: const Icon(Icons.arrow_back), onPressed: () => onAll(false)),
+          // Startbild: oben die Suche über alle Sachen (statt „Junels“) – wie am Mac
           Expanded(
-            child: Text(all ? tr('Alle Sachen') : 'Junels', maxLines: 1, overflow: TextOverflow.ellipsis, style: t.titleLarge?.copyWith(fontWeight: FontWeight.w700, letterSpacing: -0.3)),
+            child: all
+                ? Text(tr('Alle Sachen'), maxLines: 1, overflow: TextOverflow.ellipsis, style: t.titleLarge?.copyWith(fontWeight: FontWeight.w700, letterSpacing: -0.3))
+                : const HomeSearchField(),
           ),
+          const SizedBox(width: 6),
+          const JunelsBell(),
           // Das Feld unten sucht mit – hier oben steht das Modell nur, wenn etwas fehlt oder lädt
           if (!app.canChat || app.status == EngineStatus.loading || app.status == EngineStatus.error) ModelChip(app: app, maxWidth: 150),
         ]),
