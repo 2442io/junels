@@ -8,12 +8,14 @@ import '../data/models.dart';
 import '../l10n.dart';
 import '../state/app_controller.dart';
 import 'chat_style.dart';
+import 'guardrails_page.dart';
 import 'junels_figure.dart';
 import 'nav.dart';
 import 'sidebar.dart';
 import 'system_check.dart';
 import 'theme.dart';
 import 'weather_card.dart';
+import 'web_settings.dart';
 
 class TodayPanel extends StatelessWidget {
   const TodayPanel({super.key, required this.app, required this.greet, this.compact = false, this.recent = 6, this.onAll});
@@ -237,6 +239,27 @@ class TodayPanel extends StatelessWidget {
     // höchstens ein Vorschlag auf einmal; die Morgen-Übersicht steht nicht doppelt da
     final tip = suggested ? null : _tip(context, skip: briefing);
     if (tip != null) cards.add(tip);
+    // Sehr knappes Werkzeug-Budget: sagen, warum Aufträge abbrechen
+    final tight = app.tightBudget;
+    if (tight != null) {
+      cards.insert(
+          0,
+          SacheCard(
+            tone: c.amber,
+            kicker: tr('Hinweis'),
+            title: '${tr('Dein Werkzeug-Budget steht auf')} $tight ${tr(tight == 1 ? 'Aufruf je Auftrag' : 'Aufrufe je Auftrag')}',
+            sub: tr('Damit bricht Junels die meisten Aufträge ab. Üblich sind 10 bis 25.'),
+            compact: compact,
+            actions: [
+              (tr('Ändern'), () => openGuardrails(context)),
+              (tr('So lassen'), () => app.dismissTip('budget')),
+            ],
+            onTap: () => openGuardrails(context),
+          ));
+    }
+    // Erste Schritte, solange noch etwas offen ist
+    final first = app.firstSteps;
+    if (first.isNotEmpty) cards.insert(0, FirstStepsCard(app: app, steps: first));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _header(context, need.length + waiting, running, fresh),
       if (!app.canChat) ...[
@@ -660,6 +683,93 @@ class _SacheRow extends StatelessWidget {
 }
 
 /// Eine Sache als Karte: Zustand oben (Farbe wie die Figur), Titel, eine Zeile dazu – und höchstens ein Knopf.
+/// „Drei Schritte, dann arbeite ich für dich“ – die Figur führt durch Modell, Meine Daten und den ersten Auftrag.
+class FirstStepsCard extends StatelessWidget {
+  const FirstStepsCard({super.key, required this.app, required this.steps});
+  final AppController app;
+  final List<(String, bool)> steps;
+
+  /// Beschriftung eines Schritts: (Titel, Erklärung).
+  static (String, String) textOf(String id) => switch (id) {
+        'model' => ('Modell laden', 'Der Systemcheck schlägt eines vor, das zu diesem Gerät passt.'),
+        'data' => ('Meine Daten hinterlegen', 'Name, E-Mail, Adresse – dann füllt Junels Formulare selbst aus. Bleibt verschlüsselt auf diesem Gerät.'),
+        _ => ('Ersten Auftrag geben', 'Zum Beispiel: „Such mir die drei besten Angebote für …“'),
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final open = steps.where((s) => !s.$2).length;
+    void go(String id) {
+      switch (id) {
+        case 'model':
+          openSystemCheck(context);
+        case 'data':
+          openMyData(context);
+        default:
+          ShellControls.openInput?.call();
+      }
+    }
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 14, 10, 8),
+      decoration: BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(Ui.rCard), border: Border.all(color: c.mint.withValues(alpha: 0.75))),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const JunelsFigure(mood: JunelsMood.idle, size: 40, greet: true, playful: true),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(tr('LOS GEHT’S'), style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, letterSpacing: 0.8, color: c.mint)),
+              const SizedBox(height: 2),
+              Text(open == 1 ? tr('Noch ein Schritt, dann arbeite ich für dich') : '${tr('Noch')} $open ${tr('Schritte, dann arbeite ich für dich')}',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: scheme.onSurface)),
+            ]),
+          ),
+        ]),
+        const SizedBox(height: 8),
+        for (final (i, s) in steps.indexed)
+          InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: s.$2 ? null : () => go(s.$1),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 2),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                s.$2
+                    ? Icon(Icons.check_circle, size: 22, color: c.mint)
+                    : Container(
+                        width: 22,
+                        height: 22,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: c.borderStrong, width: 1.5)),
+                        child: Text('${i + 1}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: c.muted)),
+                      ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(tr(textOf(s.$1).$1),
+                        style: TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w600,
+                            color: s.$2 ? c.faint : scheme.onSurface,
+                            decoration: s.$2 ? TextDecoration.lineThrough : null)),
+                    if (!s.$2) Text(tr(textOf(s.$1).$2), style: TextStyle(fontSize: 12.5, height: 1.35, color: c.muted)),
+                  ]),
+                ),
+                if (!s.$2) Icon(Icons.chevron_right, size: 20, color: c.muted),
+              ]),
+            ),
+          ),
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton(onPressed: () => app.dismissTip('start'), child: Text(tr('Später'))),
+        ),
+      ]),
+    );
+  }
+}
+
 class SacheCard extends StatelessWidget {
   const SacheCard({
     super.key,

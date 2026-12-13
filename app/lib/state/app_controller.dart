@@ -229,6 +229,59 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     await activity.add(a);
     notifyListeners();
   }
+
+  /// Nimmt eine protokollierte Aktion zurück. Rückgabe: was geschah (für die Meldung).
+  Future<String> undoActivity(Activity a) async {
+    final u = a.undo;
+    if (u == null || a.undone) return 'Das lässt sich nicht zurücknehmen.';
+    try {
+      switch (u['op']) {
+        case 'memory':
+          final n = memory.notes.where((x) => x.text == u['text']).firstOrNull;
+          if (n != null) await memory.remove(n);
+        case 'internet':
+          final conv = conversations.where((x) => x.id == a.conversationId).firstOrNull;
+          if (conv != null) {
+            conv.internetAllowed = false;
+            await storage.saveConversation(conv);
+          }
+        case 'watch':
+          final w = watchlist.items.where((x) => x.id == u['id']).firstOrNull;
+          if (w != null) await watchlist.remove(w);
+        case 'file_rename':
+          await deviceBridge.fileRename(u['now']!, u['from']!.split('/').last);
+        case 'file_move':
+          final from = u['from']!;
+          await deviceBridge.fileMove(u['now']!, from.substring(0, from.lastIndexOf('/')));
+        default:
+          return 'Das lässt sich nicht zurücknehmen.';
+      }
+    } catch (e) {
+      appLog('Aktivität', 'Rückgängig fehlgeschlagen: $e', error: true);
+      return 'Das Zurücknehmen hat nicht geklappt.';
+    }
+    a.undone = true;
+    await activity.save();
+    notifyListeners();
+    return 'Zurückgenommen.';
+  }
+
+  /// Die ersten Schritte am Startbild: (Kennung, erledigt). Leer, sobald alles erledigt oder weggeklickt ist.
+  List<(String, bool)> get firstSteps {
+    if (settings.tipsDismissed.split(',').contains('start')) return const [];
+    final steps = [
+      ('model', canChat),
+      ('data', dataProfiles.any((p) => !p.isEmpty)),
+      ('task', conversations.any((x) => !isRoutineChat(x) && x.entries.any((e) => e.role == 'user'))),
+    ];
+    return steps.every((s) => s.$2) ? const [] : steps;
+  }
+
+  /// Sehr knappes Werkzeug-Budget (1–4 Aufrufe je Auftrag): damit bricht Junels die meisten Aufträge ab.
+  int? get tightBudget {
+    final n = guard.maxToolCalls;
+    return n > 0 && n < 5 && !settings.tipsDismissed.split(',').contains('budget') ? n : null;
+  }
   late final KnowledgeBase knowledge;
   String? knowledgeProgress; // Statuszeile beim Laden von Quellen
   CancelToken? _knowledgeCancel;
@@ -548,7 +601,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           }
           await memory.add(f, category: category, confirmed: !settings.memoryConfirm);
           unawaited(logActivity(Activity(kind: 'memory', title: 'Notiz fürs Gedächtnis', detail: f,
-              approval: settings.memoryConfirm ? 'Wartet auf deine Bestätigung' : 'Automatisch (Bestätigung aus)')));
+              approval: settings.memoryConfirm ? 'Wartet auf deine Bestätigung' : 'Automatisch (Bestätigung aus)', undo: {'op': 'memory', 'text': f})));
           notifyListeners();
           return settings.memoryConfirm
               ? 'Vorgemerkt: „$f“ – der Nutzer bestätigt es unter Wissen & Gedächtnis, dann gilt es.'
@@ -2030,7 +2083,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       case NetworkChoice.chat:
         unawaited(logActivity(Activity(kind: 'internet', title: 'Internet für einen Chat freigegeben', detail: purpose,
             approval: voiceAsk != null ? 'Du hast im Gespräch „Ja“ gesagt' : 'Du hast „Für diesen Chat“ gewählt',
-            conversationId: conv.id)));
+            conversationId: conv.id, undo: const {'op': 'internet'})));
         conv.internetAllowed = true;
         await storage.saveConversation(conv);
         notifyListeners();
@@ -7224,7 +7277,12 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
             final act = acts[tool];
             if (act != null && !isError) {
               final detail = output.split('\n').first;
+              // Umbenennen und Verschieben lassen sich zurücknehmen: alter und neuer Pfad
+              final from = '${answer.steps.lastOrNull?.args?['path'] ?? ''}';
+              final now = detail.contains(': ') ? detail.substring(detail.indexOf(': ') + 2).trim() : '';
+              final undo = (tool == 'file_rename' || tool == 'file_move') && from.isNotEmpty && now.isNotEmpty ? {'op': tool, 'from': from, 'now': now} : null;
               unawaited(logActivity(Activity(
+                  undo: undo,
                   kind: act.$1,
                   title: act.$2,
                   detail: detail.length > 160 ? '${detail.substring(0, 160)}…' : detail,

@@ -5,7 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 
 class Activity {
-  Activity({required this.kind, required this.title, this.detail = '', this.approval = '', this.conversationId, DateTime? time})
+  Activity({required this.kind, required this.title, this.detail = '', this.approval = '', this.conversationId, DateTime? time, this.undo, this.undone = false})
       : time = time ?? DateTime.now();
 
   /// mail | whatsapp | calendar | file | task | browser | memory | internet | call
@@ -18,6 +18,13 @@ class Activity {
   final String? conversationId;
   final DateTime time;
 
+  /// Wie sich die Aktion zurücknehmen lässt (null: gar nicht – z. B. eine gesendete Mail).
+  /// op: memory | internet | watch | file_rename | file_move, dazu die nötigen Angaben.
+  final Map<String, String>? undo;
+
+  /// Wurde schon zurückgenommen.
+  bool undone;
+
   Map<String, Object?> toJson() => {
         'k': kind,
         't': title,
@@ -25,6 +32,8 @@ class Activity {
         if (approval.isNotEmpty) 'a': approval,
         if (conversationId != null) 'c': conversationId,
         'at': time.toIso8601String(),
+        if (undo != null) 'u': undo,
+        if (undone) 'x': true,
       };
 
   factory Activity.fromJson(Map<String, dynamic> j) => Activity(
@@ -34,6 +43,8 @@ class Activity {
         approval: j['a'] as String? ?? '',
         conversationId: j['c'] as String?,
         time: DateTime.tryParse(j['at'] as String? ?? ''),
+        undo: (j['u'] as Map?)?.map((k, v) => MapEntry('$k', '$v')),
+        undone: j['x'] == true,
       );
 }
 
@@ -58,6 +69,10 @@ class ActivityLog {
     while (items.length > maxItems) {
       items.removeAt(0);
     }
+    await save();
+  }
+
+  Future<void> save() async {
     try {
       final tmp = File('${file.path}.tmp');
       await tmp.writeAsString(jsonEncode(items.map((e) => e.toJson()).toList()));

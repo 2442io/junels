@@ -154,6 +154,7 @@ class _GuardrailsPageState extends State<GuardrailsPage> {
                 const SizedBox(height: 4),
                 _Budget(
                     label: tr('Werkzeug-Aufrufe'),
+                    warnBelow: 5,
                     value: g.maxToolCalls,
                     auto: g.level == 'strict' ? 10 : 25,
                     onChanged: (v) {
@@ -320,7 +321,10 @@ class _GuardrailsPageState extends State<GuardrailsPage> {
 }
 
 class _Budget extends StatelessWidget {
-  const _Budget({required this.label, required this.value, required this.auto, required this.onChanged});
+  const _Budget({required this.label, required this.value, required this.auto, required this.onChanged, this.warnBelow = 0});
+
+  /// Unter diesem eigenen Wert erscheint ein Hinweis (0 = nie).
+  final int warnBelow;
   final String label;
   final int value;
   final int auto;
@@ -329,11 +333,24 @@ class _Budget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final v = value > 0 ? value : auto;
-    return Row(children: [
-      Expanded(child: Text(label)),
-      IconButton(icon: const Icon(Icons.remove_circle_outline), onPressed: v > 1 ? () => onChanged(v - 1) : null),
-      SizedBox(width: 36, child: Text('$v${value > 0 ? '' : '*'}', textAlign: TextAlign.center)),
-      IconButton(icon: const Icon(Icons.add_circle_outline), onPressed: () => onChanged(v + 1)),
+    final tight = warnBelow > 0 && value > 0 && value < warnBelow;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Expanded(child: Text(label)),
+        // eigener Wert: ein Tipp stellt wieder den Standard der Stufe ein
+        if (value > 0) TextButton(onPressed: () => onChanged(0), child: Text('${tr('Standard')} ($auto)')),
+        IconButton(icon: const Icon(Icons.remove_circle_outline), onPressed: v > 1 ? () => onChanged(v - 1) : null),
+        SizedBox(width: 36, child: Text('$v${value > 0 ? '' : '*'}', textAlign: TextAlign.center)),
+        IconButton(icon: const Icon(Icons.add_circle_outline), onPressed: () => onChanged(v + 1)),
+      ]),
+      if (tight)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Text(
+            '${tr('Mit so wenigen Aufrufen bricht Junels die meisten Aufträge ab – schon Suchen, Lesen und Antworten sind drei. Üblich:')} $auto.',
+            style: TextStyle(fontSize: 12.5, color: AppColors.of(context).amber),
+          ),
+        ),
     ]);
   }
 }

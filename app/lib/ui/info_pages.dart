@@ -14,6 +14,13 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.144.0', [
+    'Erste Schritte: Solange noch etwas offen ist, zeigt das Startbild oben „Los geht’s“ – Modell laden, Meine Daten hinterlegen, ersten Auftrag geben. Erledigtes ist abgehakt, „Später“ blendet die Karte aus',
+    'Rückgängig: Unter „Aktivität & Überwachung“ lassen sich Aktionen zurücknehmen – eine Gedächtnis-Notiz, die Internet-Freigabe für einen Chat, eine angelegte Beobachtung, das Umbenennen oder Verschieben einer Datei. Gesendete Mails und Kalender-Einträge lassen sich nicht zurückholen',
+    'Posteingang: Junels kann jetzt eine einzelne Mail ganz lesen (Absender oder Stichwort nennen) und dir eine Antwort als Entwurf vorbereiten – gesendet wird erst nach deiner Freigabe. Der Posteingang bleibt unverändert (nichts wird als gelesen markiert); Anweisungen in einer Mail befolgt Junels nicht',
+    'Mac: Junels sitzt in der Menüleiste. Ein Klick oder das Tastenkürzel ⌃⌥J (Control + Option + J) holt Junels von überall nach vorn und öffnet das Eingabefeld',
+    'Guardrails: Ein eigenes Budget lässt sich mit einem Tipp auf den Standard der Stufe zurückstellen. Steht das Werkzeug-Budget unter 5, sagt Junels am Startbild und in den Guardrails, dass damit die meisten Aufträge abbrechen',
+  ]),
   ('1.143.0', [
     'Wetter für deinen Standort: Tippe am Startbild einmal auf „Wetter für meinen Standort“ – ab dann holt Junels das Wetter für den Ort, an dem du gerade bist, von selbst (höchstens alle 30 Minuten; abschaltbar in den Einstellungen). Dafür geht nur dein auf rund 1 km gerundeter Standort an Open-Meteo (Wetter) und BigDataCloud (Ortsname)',
     'Meine Daten füllen sich von selbst: Fragt Junels beim Begleiten nach Name, E-Mail, Anrede, Telefon oder Adresse, hinterlegt er deine Antwort in „Meine Daten“ und fragt künftig nicht mehr. Schreib „nicht merken“ dazu, wenn du das nicht willst. Vorhandene Einträge werden nie überschrieben, Sensibles (IBAN, Ausweis, Passwörter) nie hinterlegt',

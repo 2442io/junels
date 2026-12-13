@@ -1,6 +1,8 @@
 // App-Logik-Tests: laufen bei jedem Build (CI). Ein Fehler hier stoppt die Veröffentlichung.
 // Geprüft wird das Verhalten, das im Alltag schon einmal kaputt war.
 
+import 'package:offline_agent/state/activity_log.dart';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:offline_agent/ui/top_notice.dart';
@@ -964,6 +966,25 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
     test('Standort verlässt das Gerät nur auf rund 1 km gerundet', () {
       expect(AppController.roundPlace(48.208176, 16.373819), (48.21, 16.37));
       expect(AppController.roundPlace(-33.8688, 151.2093), (-33.87, 151.21));
+    });
+  });
+
+  group('Rückgängig, erste Schritte', () {
+    test('Protokoll-Eintrag merkt sich, wie er zurückzunehmen ist', () {
+      final a = Activity(kind: 'file', title: 'Datei verschoben', undo: {'op': 'file_move', 'from': '/a/x.pdf', 'now': '/b/x.pdf'});
+      final b = Activity.fromJson(jsonDecode(jsonEncode(a.toJson())) as Map<String, dynamic>);
+      expect(b.undo, {'op': 'file_move', 'from': '/a/x.pdf', 'now': '/b/x.pdf'});
+      expect(b.undone, isFalse);
+      b.undone = true;
+      expect(Activity.fromJson(jsonDecode(jsonEncode(b.toJson())) as Map<String, dynamic>).undone, isTrue);
+      // ohne Rückweg (gesendete Mail): nichts gespeichert
+      expect(Activity(kind: 'mail', title: 'E-Mail gesendet').toJson().containsKey('u'), isFalse);
+    });
+    test('erste Schritte haben Titel und Erklärung', () {
+      for (final id in ['model', 'data', 'task']) {
+        expect(FirstStepsCard.textOf(id).$1, isNotEmpty);
+        expect(FirstStepsCard.textOf(id).$2, isNotEmpty);
+      }
     });
   });
 }

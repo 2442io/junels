@@ -290,6 +290,11 @@ class _HomeShellState extends State<HomeShell> {
       } else {
         Navigator.of(context).push(MaterialPageRoute(builder: (_) => pageFor(s)));
       }
+    } else if (a == 'ask') {
+      // Menüleiste / Tastenkürzel am Mac: zum Faden und gleich das Eingabefeld
+      Navigator.of(context).popUntil((r) => r.isFirst);
+      app.goHome();
+      WidgetsBinding.instance.addPostFrameCallback((_) => ShellControls.openInput?.call());
     } else if (a == 'newchat') {
       app.newConversation();
     } else if (a.startsWith('prompt:')) {

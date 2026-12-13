@@ -1,3 +1,78 @@
+/// Junels in der Menüleiste: von überall einen Auftrag geben – per Klick oder mit ⌃⌥J.
+final class JunelsMenuBar: NSObject {
+  static let shared = JunelsMenuBar()
+  private var item: NSStatusItem?
+  private var hotKey: EventHotKeyRef?
+
+  func install() {
+    if item != nil { return }
+    let it = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+    it.button?.image = JunelsMenuBar.figure()
+    it.button?.toolTip = "Junels – neuer Auftrag: ⌃⌥J"
+    let menu = NSMenu()
+    func add(_ title: String, _ id: String) {
+      let m = NSMenuItem(title: title, action: #selector(run(_:)), keyEquivalent: "")
+      m.target = self
+      m.representedObject = id
+      menu.addItem(m)
+    }
+    add("Neuer Auftrag  ⌃⌥J", "ask")
+    add("Gespräch starten", "conversation")
+    menu.addItem(NSMenuItem.separator())
+    add("Junels zeigen", "show")
+    it.menu = menu
+    item = it
+    registerHotKey()
+  }
+
+  @objc func run(_ sender: NSMenuItem) {
+    fire(sender.representedObject as? String ?? "show")
+  }
+
+  func fire(_ id: String) {
+    NSApp.activate(ignoringOtherApps: true)
+    NSApp.windows.first?.makeKeyAndOrderFront(nil)
+    if id != "show" { JunelsDevice.launch(id) }
+  }
+
+  /// Die Figur als einfarbiges Symbol (passt sich heller und dunkler Menüleiste an).
+  static func figure() -> NSImage {
+    let img = NSImage(size: NSSize(width: 18, height: 18), flipped: true) { _ in
+      let s: CGFloat = 18.0 / 60.0
+      NSColor.black.setFill()
+      NSColor.black.setStroke()
+      NSBezierPath(roundedRect: NSRect(x: 9 * s, y: 19 * s, width: 42 * s, height: 36 * s), xRadius: 15 * s, yRadius: 15 * s).fill()
+      NSBezierPath(ovalIn: NSRect(x: 37.5 * s, y: 3.5 * s, width: 9 * s, height: 9 * s)).fill()
+      let hook = NSBezierPath()
+      hook.lineWidth = 6 * s
+      hook.lineCapStyle = .round
+      hook.move(to: NSPoint(x: 9 * s, y: 51 * s))
+      hook.curve(to: NSPoint(x: 5 * s, y: 44 * s), controlPoint1: NSPoint(x: 5 * s, y: 50 * s), controlPoint2: NSPoint(x: 4 * s, y: 47 * s))
+      hook.stroke()
+      // Augen ausstanzen
+      NSGraphicsContext.current?.compositingOperation = .destinationOut
+      NSBezierPath(ovalIn: NSRect(x: 19.3 * s, y: 31 * s, width: 6.4 * s, height: 10 * s)).fill()
+      NSBezierPath(ovalIn: NSRect(x: 34.3 * s, y: 31 * s, width: 6.4 * s, height: 10 * s)).fill()
+      return true
+    }
+    img.isTemplate = true
+    return img
+  }
+
+  /// Tastenkürzel ⌃⌥J, das überall gilt (auch wenn Junels im Hintergrund ist).
+  private func registerHotKey() {
+    var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+    InstallEventHandler(GetApplicationEventTarget(), { _, _, _ in
+      DispatchQueue.main.async { JunelsMenuBar.shared.fire("ask") }
+      return noErr
+    }, 1, &spec, nil, nil)
+    var ref: EventHotKeyRef?
+    let id = EventHotKeyID(signature: OSType(0x4A55_4E4C), id: 1)  // 'JUNL'
+    RegisterEventHotKey(UInt32(kVK_ANSI_J), UInt32(controlKey | optionKey), id, GetApplicationEventTarget(), 0, &ref)
+    hotKey = ref
+  }
+}
+
 /// Einmal den ungefähren Standort holen (für das Wetter am Startbild).
 final class JunelsLocator: NSObject, CLLocationManagerDelegate {
   static let shared = JunelsLocator()
@@ -67,6 +142,7 @@ enum JunelsDevice {
     channel = ch
     FlutterEventChannel(name: "junels/mic", binaryMessenger: controller.engine.binaryMessenger).setStreamHandler(JunelsVoiceIO.shared)
     startNetworkMonitor()
+    JunelsMenuBar.shared.install()
     ch.setMethodCallHandler { call, result in
       let a = call.arguments as? [String: Any] ?? [:]
       switch call.method {

@@ -372,7 +372,18 @@ class ActivityPage extends StatelessWidget {
           if (a.approval.isNotEmpty) a.approval,
           if (a.detail.isNotEmpty) a.detail.replaceAll('\n', ' '),
         ].join(' · '), maxLines: 2, overflow: TextOverflow.ellipsis),
-        trailing: Text('lokal', style: t.labelSmall?.copyWith(color: scheme.primary)),
+        trailing: a.undone
+            ? Text(tr('zurückgenommen'), style: t.labelSmall?.copyWith(color: scheme.outline))
+            : a.undo != null
+                ? TextButton(
+                    onPressed: () async {
+                      final messenger = ScaffoldMessenger.of(context);
+                      final msg = await app.undoActivity(a);
+                      messenger.showSnackBar(SnackBar(content: Text(tr(msg))));
+                    },
+                    child: Text(tr('Rückgängig')),
+                  )
+                : Text('lokal', style: t.labelSmall?.copyWith(color: scheme.primary)),
         onTap: a.conversationId == null
             ? null
             : () {

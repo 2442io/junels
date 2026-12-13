@@ -65,7 +65,8 @@ class WatchlistService {
           kind: 'internet',
           title: 'Beobachtung „${item.title}“ angelegt',
           detail: item.target,
-          approval: 'Du hast den Eintrag angelegt und damit den Abruf erlaubt')));
+          approval: 'Du hast den Eintrag angelegt und damit den Abruf erlaubt',
+          undo: {'op': 'watch', 'id': item.id})));
     }
     await save();
     app.refreshUi();
