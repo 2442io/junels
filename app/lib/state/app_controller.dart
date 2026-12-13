@@ -2500,7 +2500,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
 
     final notes = [for (final x in memory.notes) if (inRange(x.created)) x];
     section('Über dich gemerkt', [for (final x in notes) '${x.text}${x.confirmed ? '' : ' _(wartet auf deine Bestätigung)_'}']);
-    final nodes = [for (final x in graph.nodes) if (inRange(x.created)) x];
+    final nodes = [for (final x in graph.nodes.values) if (inRange(x.created)) x];
     const typeName = {'projekt': 'Projekt', 'produkt': 'Produkt', 'funktion': 'Funktion', 'technik': 'Technik', 'person': 'Person', 'idee': 'Idee'};
     section('Ins Wissensnetz aufgenommen', [for (final x in nodes) '${x.name} _(${typeName[x.type] ?? x.type})_']);
     final newWays = [for (final r in recipes.recipes) if (inRange(r.created)) r];
