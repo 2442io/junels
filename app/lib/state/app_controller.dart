@@ -2413,6 +2413,18 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     return [for (var i = 0; i < tasks.length; i++) '### ${i + 1}. ${tasks[i]}\n${results[i].isEmpty ? '(keine Antwort)' : results[i]}'].join('\n\n');
   }
 
+  /// Fehlerberichte an ein stärkeres Modell geben: neuer Chat, Bericht als Auftrag.
+  /// [how]: strong (starkes Modell auf dem Gerät) | cloud | onprem (Junels-Rechner/eigener Server)
+  Future<void> analyzeFailures(List<Recipe> list, String how) async {
+    if (list.isEmpty) return;
+    newConversation();
+    final conv = current!;
+    conv.title = list.length == 1 ? 'Fehleranalyse: ${list.first.name}' : 'Fehleranalyse: ${list.length} Wege';
+    if (how == 'cloud' || how == 'onprem') conv.routing = how;
+    notifyListeners();
+    await send(failureAnalysisPrompt(list), forceStrong: how == 'strong', forceCloud: how == 'cloud');
+  }
+
   /// Kurator (einmal am Tag): gelernte Wege, die lange nicht genutzt wurden oder öfter scheitern, ins Archiv.
   Future<void> curateSkills() async {
     if (headless) return;
@@ -2422,8 +2434,10 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     final gone = await recipes.curate(now);
     if (gone.isEmpty) return;
     appLog('Kurator', 'Archiviert: ${gone.join(', ')}');
+    final failed = recipes.recipes.where((r) => gone.contains(r.name) && r.failLog.isNotEmpty).length;
     await notifier.send(NotifyKind.info, isEnglish ? 'Tidied up learned ways' : 'Gelernte Wege aufgeräumt',
-        '${gone.length} ${isEnglish ? 'archived (unused for a long time or failing)' : 'ins Archiv (lange nicht genutzt oder oft gescheitert)'}: ${gone.join(', ')}',
+        '${gone.length} ${isEnglish ? 'archived (unused for a long time or failing)' : 'ins Archiv (lange nicht genutzt oder oft gescheitert)'}: ${gone.join(', ')}'
+        '${failed == 0 ? '' : isEnglish ? '\n$failed with failure report – Skills & automation › Learned ways › Failure reports.' : '\n$failed mit Fehlerbericht – Skills & Automatik › Gelernte Wege › Fehlerberichte.'}',
         source: 'kurator', inboxOnly: true);
   }
 
@@ -8423,7 +8437,17 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       );
       final out = await pilot.run(goal: guide.goal, history: guide.history, startUrl: startUrl, ctx: ctx);
       appLog('Pilot', 'Ende: ${out.kind} nach ${out.steps} Schritten${recipe == null ? '' : ' (${pilot.recipeHits} aus dem gelernten Weg)'}');
-      if (recipe != null && out.kind != 'stopp') unawaited(recipes.used(recipe, ok: out.kind == 'fertig'));
+      if (recipe != null && out.kind != 'stopp') {
+        // Fehlschlag mit Ablauf merken – daraus wird der Fehlerbericht für ein stärkeres Modell
+        unawaited(recipes.used(recipe,
+            ok: out.kind == 'fertig',
+            outcome: out.kind,
+            goal: guide.goal,
+            url: browserTool.currentHost.isEmpty ? guide.url : 'https://${browserTool.currentHost}',
+            steps: [for (final x in guide.log) '${x['was']}${(x['ergebnis'] ?? '').isEmpty ? '' : ' → ${x['ergebnis']}'}'],
+            note: out.text,
+            recipeHits: pilot.recipeHits));
+      }
       var learnedNote = '';
       if (out.kind == 'fertig') {
         final r = await recipes.learn(guide.goal, guide.url, learned, used: recipe);

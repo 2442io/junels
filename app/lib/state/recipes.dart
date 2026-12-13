@@ -13,9 +13,10 @@ import '../data/models.dart' show newId;
 
 class Recipe {
   Recipe({String? id, required this.name, required this.host, required this.startUrl, required this.goal, required this.steps,
-      DateTime? created, this.uses = 0, this.wins = 0, this.fails = 0, this.lastUsed, this.archived = false})
+      DateTime? created, this.uses = 0, this.wins = 0, this.fails = 0, this.lastUsed, this.archived = false, this.archivedWhy = '', List<Map<String, dynamic>>? failLog})
       : id = id ?? newId(),
-        created = created ?? DateTime.now();
+        created = created ?? DateTime.now(),
+        failLog = failLog ?? [];
   final String id;
   String name;
   final String host;
@@ -26,6 +27,10 @@ class Recipe {
   int uses, wins, fails;
   DateTime? lastUsed;
   bool archived;
+  String archivedWhy; // „90 Tage nicht genutzt“ | „öfter gescheitert als geklappt“
+
+  /// Die letzten Fehlschläge mit Ablauf – für den Fehlerbericht (höchstens 5).
+  final List<Map<String, dynamic>> failLog;
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -40,6 +45,8 @@ class Recipe {
         'fails': fails,
         if (lastUsed != null) 'last': lastUsed!.toIso8601String(),
         if (archived) 'archived': true,
+        if (archivedWhy.isNotEmpty) 'why': archivedWhy,
+        if (failLog.isNotEmpty) 'failLog': failLog,
       };
 
   factory Recipe.fromJson(Map<String, dynamic> j) => Recipe(
@@ -55,6 +62,8 @@ class Recipe {
         fails: (j['fails'] as num?)?.toInt() ?? 0,
         lastUsed: DateTime.tryParse('${j['last'] ?? ''}'),
         archived: j['archived'] == true,
+        archivedWhy: '${j['why'] ?? ''}',
+        failLog: [for (final f in (j['failLog'] as List? ?? const [])) (f as Map).cast<String, dynamic>()],
       );
 }
 
@@ -144,11 +153,24 @@ class RecipeStore extends ChangeNotifier {
     return r;
   }
 
-  Future<void> used(Recipe r, {required bool ok}) async {
+  /// [outcome]: wie der Lauf endete (frage, limit, fehler …), [steps]: was Junels getan hat, [note]: letzte Meldung.
+  Future<void> used(Recipe r, {required bool ok, String outcome = '', String goal = '', String url = '', List<String> steps = const [], String note = '', int recipeHits = 0}) async {
     r
       ..uses = r.uses + 1
       ..lastUsed = DateTime.now();
-    if (!ok) r.fails++;
+    if (!ok) {
+      r.fails++;
+      r.failLog.add({
+        'at': DateTime.now().toIso8601String(),
+        'outcome': outcome,
+        'goal': goal,
+        'url': url,
+        'hits': recipeHits,
+        'steps': steps.length > 25 ? steps.sublist(steps.length - 25) : steps,
+        'note': note.length > 600 ? '${note.substring(0, 600)}…' : note,
+      });
+      if (r.failLog.length > 5) r.failLog.removeRange(0, r.failLog.length - 5);
+    }
     await save();
   }
 
@@ -161,6 +183,7 @@ class RecipeStore extends ChangeNotifier {
       final idle = n.difference(r.lastUsed ?? r.created).inDays;
       if (idle >= 90 || (r.fails >= 3 && r.fails > r.wins)) {
         r.archived = true;
+        r.archivedWhy = idle >= 90 ? '90 Tage nicht genutzt' : 'öfter gescheitert als geklappt';
         out.add(r.name);
       }
     }
@@ -168,8 +191,65 @@ class RecipeStore extends ChangeNotifier {
     return out;
   }
 
+  /// Wege mit Fehlschlägen (die gescheiterten zuerst).
+  List<Recipe> get failing => [for (final r in recipes) if (r.failLog.isNotEmpty) r]..sort((a, b) => b.fails.compareTo(a.fails));
+
   Future<void> remove(Recipe r) async {
     recipes.remove(r);
     await save();
   }
 }
+
+const _outcomeText = {
+  'frage': 'hat nachgefragt / kam nicht weiter',
+  'limit': 'Schrittlimit erreicht',
+  'uebergabe': 'an den Nutzer übergeben',
+  'fehler': 'Fehler (Modell lieferte keinen Schritt)',
+};
+
+/// Fehlerbericht zu einem gelernten Weg – zum Weitergeben an ein stärkeres Modell (Markdown).
+String failureReport(Recipe r) {
+  String d(String iso) {
+    final x = DateTime.tryParse(iso);
+    return x == null ? iso : '${x.day}.${x.month}.${x.year} ${x.hour.toString().padLeft(2, '0')}:${x.minute.toString().padLeft(2, '0')}';
+  }
+
+  final b = StringBuffer()
+    ..writeln('## Gelernter Weg: ${r.name}')
+    ..writeln('- Website: ${r.host} (Start: ${r.startUrl})')
+    ..writeln('- Auftrag beim Lernen: ${r.goal}')
+    ..writeln('- Genutzt: ${r.uses}× · geklappt: ${r.wins}× · gescheitert: ${r.fails}×${r.archived ? ' · archiviert (${r.archivedWhy})' : ''}')
+    ..writeln()
+    ..writeln('### Gelernte Schritte')
+    ..writeln(r.steps.isEmpty ? '(keine)' : '');
+  for (final (i, s) in r.steps.indexed) {
+    b.writeln('${i + 1}. ${switch (s.action) { 'autofill' => 'Meine Daten eintragen', 'locate' => 'Ort aus Meine Daten', 'select' => 'Wähle „${s.text}“ bei „${s.label}“', _ => 'Klicke „${s.label}“' }}');
+  }
+  for (final (i, f) in r.failLog.reversed.indexed) {
+    b
+      ..writeln()
+      ..writeln('### Fehlschlag ${i + 1} – ${d('${f['at']}')}')
+      ..writeln('- Ergebnis: ${_outcomeText[f['outcome']] ?? f['outcome']}')
+      ..writeln('- Auftrag: ${f['goal']}')
+      ..writeln('- Seite: ${f['url']}')
+      ..writeln('- Schritte aus dem gelernten Weg: ${f['hits'] ?? 0} von ${r.steps.length}');
+    final steps = [for (final x in (f['steps'] as List? ?? const [])) '$x'];
+    if (steps.isNotEmpty) {
+      b.writeln('- Ablauf:');
+      for (final x in steps) {
+        b.writeln('  - $x');
+      }
+    }
+    if ('${f['note'] ?? ''}'.isNotEmpty) b.writeln('- Letzte Meldung von Junels: ${f['note']}');
+  }
+  return b.toString().trim();
+}
+
+/// Auftrag an ein stärkeres Modell: Ursache finden und den Weg reparieren.
+String failureAnalysisPrompt(List<Recipe> list) => 'Junels (ein Agent, der Websites für mich bedient) ist mit diesen gelernten Wegen wiederholt gescheitert. '
+    'Bitte analysiere die Fehlerberichte:\n'
+    '1. Was ist jeweils die wahrscheinlichste Ursache (z. B. Seite hat sich geändert, falscher Knopf, Anmeldung/Captcha, fehlende Angabe, Timing)?\n'
+    '2. Woran erkennt man das im Ablauf?\n'
+    '3. Wie sieht ein korrigierter Weg aus (nummerierte Schritte mit den Beschriftungen der Knöpfe)?\n'
+    '4. Was soll ich an Junels ändern oder ergänzen (Meine Daten, Anmeldung im Tresor, Auftrag genauer formulieren …)?\n\n'
+    '${list.map(failureReport).join('\n\n---\n\n')}';

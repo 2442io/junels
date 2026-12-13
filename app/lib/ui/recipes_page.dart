@@ -1,6 +1,7 @@
 // Gelernte Wege: was Junels sich auf Websites selbst beigebracht hat – mit Nutzung, Erfolg und Archiv (Kurator).
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../l10n.dart';
 import '../state/app_scope.dart';
@@ -32,6 +33,12 @@ class _RecipesPageState extends State<RecipesPage> {
         final archived = app.recipes.recipes.where((r) => r.archived).length;
         return Scaffold(
           appBar: JAppBar(title: Text(_archive ? tr('Archiv') : tr('Gelernte Wege')), actions: [
+            if (app.recipes.failing.isNotEmpty)
+              TextButton.icon(
+                icon: Icon(Icons.bug_report_outlined, size: 18, color: c.amber),
+                label: Text('${tr('Fehlerberichte')} (${app.recipes.failing.length})'),
+                onPressed: () => showFailureReport(context, app.recipes.failing),
+              ),
             if (archived > 0 || _archive)
               TextButton(onPressed: () => setState(() => _archive = !_archive), child: Text(_archive ? tr('Aktive') : '${tr('Archiv')} ($archived)')),
           ]),
@@ -67,7 +74,7 @@ class _RecipesPageState extends State<RecipesPage> {
         leading: Icon(Icons.route_outlined, color: r.archived ? c.faint : c.mint),
         title: Text(r.name, style: const TextStyle(fontWeight: FontWeight.w600)),
         subtitle: Text(
-          '${r.steps.length} ${tr('Schritte')} · ${r.uses}× ${tr('genutzt')} · ${r.wins} ${tr('geklappt')}${r.fails > 0 ? ' · ${r.fails} ${tr('gescheitert')}' : ''}'
+          '${r.archived && r.archivedWhy.isNotEmpty ? '${tr(r.archivedWhy)} · ' : ''}${r.steps.length} ${tr('Schritte')} · ${r.uses}× ${tr('genutzt')} · ${r.wins} ${tr('geklappt')}${r.fails > 0 ? ' · ${r.fails} ${tr('gescheitert')}' : ''}'
           ' · ${tr('zuletzt')} ${d(r.lastUsed ?? r.created)}',
           style: TextStyle(fontSize: 12.5, color: r.fails > r.wins ? c.amber : c.muted),
         ),
@@ -90,6 +97,12 @@ class _RecipesPageState extends State<RecipesPage> {
           Padding(
             padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
             child: Wrap(spacing: 4, children: [
+              if (r.failLog.isNotEmpty)
+                TextButton.icon(
+                  icon: Icon(Icons.bug_report_outlined, size: 18, color: c.amber),
+                  label: Text('${tr('Fehlerbericht')} (${r.failLog.length})'),
+                  onPressed: () => showFailureReport(context, [r]),
+                ),
               TextButton.icon(
                 icon: const Icon(Icons.edit_outlined, size: 18),
                 label: Text(tr('Umbenennen')),
@@ -136,4 +149,74 @@ class _RecipesPageState extends State<RecipesPage> {
       ),
     );
   }
+}
+
+
+/// Fehlerbericht zeigen: kopieren oder gleich einem stärkeren Modell zum Lösen geben.
+Future<void> showFailureReport(BuildContext context, List<Recipe> list) {
+  final app = AppScope.read(context);
+  final report = list.map(failureReport).join('\n\n---\n\n');
+  final strong = app.settings.strongModelId != null;
+  final cloud = app.cloudProvider != null;
+  final onprem = app.onPremProvider != null;
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (c) {
+      final col = AppColors.of(c);
+      Future<void> go(String how) async {
+        Navigator.pop(c);
+        Navigator.of(context).popUntil((r) => r.isFirst);
+        await app.analyzeFailures(list, how);
+      }
+
+      return SafeArea(
+        child: SizedBox(
+          height: MediaQuery.sizeOf(c).height * 0.82,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text(list.length == 1 ? tr('Fehlerbericht') : '${tr('Fehlerberichte')} (${list.length})', style: Theme.of(c).textTheme.titleLarge),
+              const SizedBox(height: 4),
+              Text(tr('Was Junels versucht hat und wo es gescheitert ist – ohne Passwörter und persönliche Angaben.'),
+                  style: TextStyle(color: col.muted, fontSize: 13)),
+              const SizedBox(height: 10),
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(color: col.raised, borderRadius: BorderRadius.circular(12), border: Border.all(color: col.border)),
+                  child: SingleChildScrollView(child: SelectableText(report, style: TextStyle(fontFamily: Ui.mono, fontSize: 12.5, height: 1.4))),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(tr('Mit einem stärkeren Modell Ursache finden und lösen'), style: const TextStyle(fontWeight: FontWeight.w600)),
+              const SizedBox(height: 6),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                if (cloud) FilledButton.icon(onPressed: () => go('cloud'), icon: const Icon(Icons.cloud_outlined, size: 18), label: Text(tr('Cloud-Modell'))),
+                if (onprem) FilledButton.icon(onPressed: () => go('onprem'), icon: const Icon(Icons.dns_outlined, size: 18), label: Text(tr('Junels-Rechner / eigener Server'))),
+                if (strong) FilledButton.tonalIcon(onPressed: () => go('strong'), icon: const Icon(Icons.memory, size: 18), label: Text(tr('Starkes Modell am Gerät'))),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    await Clipboard.setData(ClipboardData(text: failureAnalysisPrompt(list)));
+                    if (c.mounted) {
+                      ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(tr('Bericht mit Auftrag kopiert – z. B. in Claude einfügen.'))));
+                    }
+                  },
+                  icon: const Icon(Icons.copy, size: 18),
+                  label: Text(tr('Kopieren')),
+                ),
+              ]),
+              if (!cloud && !onprem && !strong)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(tr('Tipp: Verbinde unter Einstellungen › Modelle einen Junels-Rechner oder ein Cloud-Modell – oder kopiere den Bericht.'),
+                      style: TextStyle(color: col.muted, fontSize: 12.5)),
+                ),
+            ]),
+          ),
+        ),
+      );
+    },
+  );
 }

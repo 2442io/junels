@@ -1032,9 +1032,17 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
       expect(st.match('wie ist das wetter', 'https://www.digitalaustria.gv.at/x.html'), isNull);
       await st.used(r, ok: false);
       await st.used(r, ok: false);
-      await st.used(r, ok: false);
+      await st.used(r, ok: false, outcome: 'frage', goal: 'Termin buchen', steps: ['Klicke „Termin buchen“ → keine sichtbare Veränderung'], note: 'Ich komme hier nicht weiter');
+      expect(r.failLog.length, 3);
+      final rep = failureReport(r);
+      expect(rep, contains('Fehlschlag 1'));
+      expect(rep, contains('keine sichtbare Veränderung'));
+      expect(rep, contains('hat nachgefragt'));
+      expect(failureAnalysisPrompt([r]), contains('Ursache'));
       expect(await st.curate(), [r.name], reason: 'ein Erfolg, drei Fehlschläge → Archiv');
       expect(st.active, isEmpty);
+      expect(r.archivedWhy, 'öfter gescheitert als geklappt');
+      expect(st.failing.single.id, r.id);
     });
     test('Persönliches und Termine werden nie gelernt', () {
       PilotStep s(String line, String a) => PilotStep(1, '', line, 'ok', args: {'action': a});

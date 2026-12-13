@@ -14,6 +14,11 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.156.0', [
+    'Fehlerberichte für gelernte Wege: Scheitert ein Weg, merkt sich Junels den Ablauf (Schritte, wo es hakte, letzte Meldung – ohne Passwörter und persönliche Angaben). Unter Skills & Automatik › Gelernte Wege › Fehlerberichte stehen alle gescheiterten Wege zusammengefasst',
+    'Ein Tipp gibt die Berichte einem stärkeren Modell – Cloud, Junels-Rechner oder starkes Modell am Gerät – mit dem Auftrag: Ursache finden, korrigierten Weg vorschlagen, sagen, was zu ändern ist. Oder kopieren, z. B. für Claude',
+    'Der Kurator sagt in seiner Meldung, welche archivierten Wege einen Fehlerbericht haben',
+  ]),
   ('1.155.0', [
     'Gelernte Wege (selbst geschriebene Skills): Schafft Junels etwas auf einer Website, merkt er sich die Klicks – ohne persönliche Angaben, Termine oder verbindliche Knöpfe. Beim nächsten ähnlichen Auftrag geht er den Weg zuerst so, schneller und ohne das Modell bei jedem Schritt. Skills & Automatik › Gelernte Wege',
     'Kurator: Einmal am Tag räumt Junels gelernte Wege ins Archiv, die 90 Tage nicht genutzt wurden oder öfter scheitern als klappen – mit Hinweis in den Benachrichtigungen',
