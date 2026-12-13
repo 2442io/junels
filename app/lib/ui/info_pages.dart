@@ -14,6 +14,10 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.159.0', [
+    'Reiter neu gestaltet: ruhige Pillen statt Karteikarten – der aktive Reiter ist erhaben, ✕ erscheint beim Darüberfahren (mittlere Maustaste schließt), Farbpunkt zeigt den Stand',
+    'Ordner stehen jetzt direkt unter den Reitern und sind von jedem Reiter aus erreichbar. Ein Ordner zeigt seinen Inhalt auf der Übersicht; am Mac lassen sich Sachen weiterhin auf einen Ordner ziehen',
+  ]),
   ('1.158.0', [
     'Startbild (Mac und Handy): Die Suche steht oben in der Kopfzeile statt „Junels“ und durchsucht alle Sachen',
     'Reiter „Übersicht“ + deine letzten Sachen jetzt auch am Handy – die doppelte Liste darunter ist weg. Ordner-Reiter zeigen den Inhalt eines Ordners, die Suche die Treffer',

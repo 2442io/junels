@@ -1,5 +1,5 @@
-// Mac (breit): Reiter über dem Chat – „Übersicht“ und die letzten Sachen nebeneinander, wie im Browser.
-// Ein Klick wechselt, ✕ blendet den Reiter aus (der Chat bleibt erhalten), + beginnt eine neue Sache.
+// Reiter über dem Chat (Begleiter, Mac und Handy): „Übersicht“ und die letzten Sachen als ruhige Pillen,
+// darunter die Ordner-Leiste – beides immer erreichbar.
 
 import 'package:flutter/material.dart';
 
@@ -10,6 +10,7 @@ import '../state/app_scope.dart';
 import 'h_scroll.dart';
 import 'mac_sidebar.dart';
 import 'theme.dart';
+import 'today_view.dart' show FolderBar;
 
 class ChatTabs extends StatefulWidget {
   const ChatTabs({super.key});
@@ -26,7 +27,6 @@ class _ChatTabsState extends State<ChatTabs> {
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
     final c = AppColors.of(context);
-    final scheme = Theme.of(context).colorScheme;
     final cur = app.current;
     final narrow = MediaQuery.sizeOf(context).width < 700;
     final home = cur == null || (cur.entries.isEmpty && !cur.private);
@@ -46,86 +46,137 @@ class _ChatTabsState extends State<ChatTabs> {
           _ => null,
         };
 
-    Widget tab({required bool on, required Widget icon, required String label, required VoidCallback onTap, VoidCallback? onClose, Color? mark}) => Padding(
-          padding: const EdgeInsets.only(right: 4),
-          child: Material(
-            color: on ? scheme.surface : Colors.transparent,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
-            child: InkWell(
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
-              onTap: onTap,
-              child: Container(
-                constraints: BoxConstraints(maxWidth: narrow ? 160 : 220, minWidth: narrow ? 70 : 90),
-                height: 40,
-                padding: const EdgeInsets.only(left: 12, right: 4),
-                decoration: BoxDecoration(border: on ? Border(top: BorderSide(color: c.mint, width: 2)) : null),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  icon,
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: Text(label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 13.5, fontWeight: on ? FontWeight.w600 : FontWeight.w400, color: on ? scheme.onSurface : c.muted)),
-                  ),
-                  if (mark != null) ...[
-                    const SizedBox(width: 6),
-                    Container(width: 7, height: 7, decoration: BoxDecoration(color: mark, shape: BoxShape.circle)),
-                  ],
-                  if (onClose != null)
-                    IconButton(
-                      tooltip: tr('Reiter schließen'),
-                      visualDensity: VisualDensity.compact,
-                      iconSize: 15,
-                      icon: Icon(Icons.close, color: c.faint),
-                      onPressed: onClose,
-                    )
-                  else
-                    const SizedBox(width: 8),
-                ]),
-              ),
-            ),
-          ),
-        );
-
     return Container(
-      height: 49,
-      padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
-      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.border))),
-      child: Row(children: [
-        tab(
-          on: home,
-          icon: Icon(Icons.dashboard_outlined, size: 17, color: home ? c.mint : c.muted),
-          label: tr('Übersicht'),
-          onTap: () {
-            MacSidebar.active.value = null;
-            app.goHome();
-          },
+      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.border.withValues(alpha: 0.6)))),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(10, 8, 6, 0),
+          child: Row(children: [
+            _TabPill(
+              on: home,
+              icon: Icons.space_dashboard_outlined,
+              label: narrow ? null : tr('Übersicht'),
+              tooltip: tr('Übersicht'),
+              onTap: () {
+                MacSidebar.active.value = null;
+                app.goHome();
+              },
+            ),
+            Container(width: 1, height: 20, margin: const EdgeInsets.symmetric(horizontal: 6), color: c.border),
+            Expanded(
+              child: HScroll(children: [
+                for (final x in tabs)
+                  _TabPill(
+                    on: !home && cur?.id == x.id,
+                    icon: x.pinned ? Icons.push_pin_outlined : null,
+                    label: app.isLocked(x) ? tr('Privater Chat') : tr(x.title),
+                    maxWidth: narrow ? 150 : 210,
+                    mark: dot(x),
+                    onTap: () => app.selectConversation(x),
+                    onClose: () => setState(() {
+                      ChatTabs.hidden.add(x.id);
+                      if (cur?.id == x.id) app.goHome();
+                    }),
+                  ),
+              ]),
+            ),
+            IconButton(
+              tooltip: tr('Neue Sache'),
+              visualDensity: VisualDensity.compact,
+              style: IconButton.styleFrom(backgroundColor: c.mint.withValues(alpha: 0.14)),
+              icon: Icon(Icons.add, size: 20, color: c.mint),
+              onPressed: app.newConversation,
+            ),
+          ]),
         ),
-        Expanded(
-          child: HScroll(children: [
-              for (final x in tabs)
-                tab(
-                  on: !home && cur?.id == x.id,
-                  icon: Icon(x.pinned ? Icons.push_pin_outlined : Icons.chat_bubble_outline, size: 16, color: c.muted),
-                  label: app.isLocked(x) ? tr('Privater Chat') : tr(x.title),
-                  mark: dot(x),
-                  onTap: () => app.selectConversation(x),
-                  onClose: () => setState(() {
-                    ChatTabs.hidden.add(x.id);
-                    if (cur?.id == x.id) app.goHome();
-                  }),
-                ),
-            ]),
-        ),
-        IconButton(
-          tooltip: tr('Neue Sache'),
-          icon: Icon(Icons.add, color: c.mint),
-          onPressed: () {
-            app.newConversation();
-          },
-        ),
+        // Ordner direkt darunter – von jedem Reiter aus erreichbar
+        FolderBar(home: home),
       ]),
+    );
+  }
+}
+
+/// Ein Reiter als ruhige Pille: aktiv erhaben (Fläche + leichter Schatten), sonst nur Text; ✕ beim Darüberfahren.
+class _TabPill extends StatefulWidget {
+  const _TabPill({required this.on, required this.onTap, this.label, this.icon, this.tooltip, this.mark, this.onClose, this.maxWidth = 210});
+  final bool on;
+  final String? label;
+  final IconData? icon;
+  final String? tooltip;
+  final Color? mark;
+  final VoidCallback onTap;
+  final VoidCallback? onClose;
+  final double maxWidth;
+
+  @override
+  State<_TabPill> createState() => _TabPillState();
+}
+
+class _TabPillState extends State<_TabPill> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final on = widget.on;
+    final fg = on ? scheme.onSurface : c.muted;
+    // am Handy (ohne Maus) steht das ✕ nur beim aktiven Reiter
+    final showClose = widget.onClose != null && (on || _hover);
+    final pill = MouseRegion(
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: GestureDetector(
+        onTap: widget.onTap,
+        onTertiaryTapUp: widget.onClose == null ? null : (_) => widget.onClose!(), // mittlere Maustaste schließt
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          curve: Curves.easeOut,
+          height: 34,
+          constraints: BoxConstraints(maxWidth: widget.maxWidth),
+          padding: EdgeInsets.only(left: 12, right: widget.onClose == null ? 12 : 4),
+          decoration: BoxDecoration(
+            color: on ? scheme.surface : (_hover ? scheme.surface.withValues(alpha: 0.45) : Colors.transparent),
+            borderRadius: BorderRadius.circular(11),
+            border: Border.all(color: on ? c.border : Colors.transparent),
+            boxShadow: on ? [BoxShadow(color: Colors.black.withValues(alpha: 0.18), blurRadius: 10, offset: const Offset(0, 3))] : null,
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            if (widget.icon != null) Icon(widget.icon, size: 16, color: on ? c.mint : c.muted),
+            if (widget.icon != null && widget.label != null) const SizedBox(width: 7),
+            if (widget.label != null)
+              Flexible(
+                child: Text(widget.label!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 13.5, fontWeight: on ? FontWeight.w600 : FontWeight.w500, color: fg, letterSpacing: -0.1)),
+              ),
+            if (widget.mark != null) ...[
+              const SizedBox(width: 7),
+              Container(width: 7, height: 7, decoration: BoxDecoration(color: widget.mark, shape: BoxShape.circle)),
+            ],
+            if (widget.onClose != null)
+              SizedBox(
+                width: 26,
+                child: AnimatedOpacity(
+                  duration: const Duration(milliseconds: 120),
+                  opacity: showClose ? 1 : 0,
+                  child: IconButton(
+                    tooltip: tr('Reiter schließen'),
+                    padding: EdgeInsets.zero,
+                    iconSize: 14,
+                    onPressed: showClose ? widget.onClose : null,
+                    icon: Icon(Icons.close, color: c.muted),
+                  ),
+                ),
+              ),
+          ]),
+        ),
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(right: 4),
+      child: widget.tooltip == null ? pill : Tooltip(message: widget.tooltip!, waitDuration: const Duration(milliseconds: 500), child: pill),
     );
   }
 }
