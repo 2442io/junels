@@ -14,6 +14,13 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.147.0', [
+    'Wissensnetz (Schnellmenü → Wissen): deine Projekte, Produkte, Funktionen, Technik, Personen und Ideen als leuchtender 3D-Sternenhimmel – Ähnliches liegt beieinander, Verbundenes ist verknüpft. Ziehen dreht, zwei Finger zoomen, Antippen zeigt Details, Verbindungen und Ähnliches',
+    'Es lernt mit: Erzählst du von deinen Projekten, trägt Junels sie selbst ein (Werkzeug „Wissensnetz“) und sagt dir gleich, wenn es so etwas schon gibt. „Repo einlesen lassen“ liest ein GitHub-Repo und trägt Projekt, Funktionen und Technik ein; Gedächtnis und Wissensquellen lassen sich übernehmen',
+    'Einsichten: doppelt gebaute Funktionen, Lücken in deinen Produkten und Produkte, die sich zu einem Joint Venture oder Bundle zusammenbringen lassen – auf Wunsch ausführlich bewertet von Junels',
+    'Gespeichert auf dem Gerät und – wenn eingeschaltet – mit den Wissensquellen verschlüsselt zwischen Mac und Handy abgeglichen',
+    'Hermes 4.3 36B (Nous Research, das Modell hinter Hermes Agent) im Katalog für den Mac; dazu „Nous Portal (Hermes)“ als Cloud-Anbieter für Hermes 4.3 36B, Hermes 4 70B und 405B',
+  ]),
   ('1.146.0', [
     'Code scannen neu gebaut: eigener Scanner in Junels (Kamerabild + Erkennung direkt auf dem Gerät), ohne das Modul der Google-Play-Dienste, das mit einem Fehler abbrach. Beim ersten Mal fragt Android nach der Kamera',
     'Start: Junels öffnet immer das Startbild – nicht mehr „Ergebnisse“ (die Morgen-Übersicht hatte sich dort als „zuletzt“ vorgedrängt)',

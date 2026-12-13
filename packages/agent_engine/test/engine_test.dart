@@ -1370,7 +1370,9 @@ Future<void> main() async {
     check(best(ModelKind.tts, s) == 'piper-de-thorsten', 'schwaches Gerät → Piper Thorsten');
     check(best(ModelKind.tts, phone12) == 'piper-de-thorsten', 'Handy → Piper (rechnet neben dem Sprachmodell flüssig)');
     check(modelCatalog.where((e) => e.kind == ModelKind.llm && !e.desktopOnly).length <= 6, 'schlanker Katalog: höchstens 6 Sprachmodelle fürs Handy');
-    check(modelCatalog.where((e) => e.kind == ModelKind.llm).length <= 9, 'insgesamt höchstens 9 Sprachmodelle');
+    check(modelCatalog.where((e) => e.kind == ModelKind.llm).length <= 10, 'insgesamt höchstens 10 Sprachmodelle');
+    check(best(ModelKind.llm, xl) != 'hermes-4.3-36b', 'Hermes nur auf Wunsch, nicht als Empfehlung');
+    check(modelCatalog.firstWhere((e) => e.id == 'hermes-4.3-36b').desktopOnly, 'Hermes nur am Mac');
     check(best(ModelKind.llm, xl) != 'qwen4-35b-a3b', 'Qwen 4 nur auf Wunsch, nicht als Empfehlung');
     check(best(ModelKind.llm, xl) != 'muse-glimmer-30b', 'Muse Glimmer nur auf Wunsch, nicht als Empfehlung');
     check(best(ModelKind.llm, xl) != 'qwen3-omni-30b', 'Qwen3-Omni nur auf Wunsch, nicht als Empfehlung');
@@ -2752,6 +2754,58 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
     check(refused, 'ohne Internet-Freigabe kein Nachschlagen');
     final cancel = await ScanCodeTool(() => _FakeScanner(null), avoidList: () => list).run({}, ToolContext());
     check(cancel.contains('abgebrochen'), 'Abbrechen');
+  });
+
+  await group('Wissensnetz: Graph, Ähnlichkeit, Einsichten', () async {
+    final g = KnowledgeGraph();
+    final anyai = g.upsert('anyai.fyi', type: 'produkt', summary: 'Suchplattform für KI-Tools', tags: ['KI', 'Creator']);
+    final snaff = g.upsert('snaff', type: 'produkt', summary: 'GEO-Checker: wie gut KI-Suchmaschinen eine Webseite zitieren', tags: ['KI', 'Marketing']);
+    final rtb = g.upsert('returnbob', type: 'produkt', summary: 'Link-in-Bio-Plattform für Creator', tags: ['Creator']);
+    final junels = g.upsert('Junels', type: 'produkt', summary: 'lokaler KI-Agent', tags: ['KI']);
+    check(g.byName('ANYAI.FYI')?.id == anyai.id && g.upsert('anyai.fyi').id == anyai.id, 'gleicher Name = derselbe Knoten');
+    void cap(String name, GraphNode p, {String type = 'funktion'}) => g.relate(g.upsert(name, type: type).id, p.id, 'teil_von');
+    cap('Crawler für Webseiten', anyai);
+    cap('Health-Monitoring', anyai);
+    cap('Webseiten-Crawler', snaff);
+    cap('Health Monitoring der Quellen', snaff);
+    cap('SSO-Anmeldung', rtb);
+    cap('Anmeldung per SSO', junels);
+    cap('Health-Monitoring', junels);
+    check(g.nodes.length == 4 + 6, 'Knoten angelegt (Health-Monitoring einmal)');
+    final sim = g.similar('Webseiten Crawler', limit: 3);
+    check(sim.isNotEmpty && sim.first.$1.name.contains('rawler'), 'Ähnlichkeit: Crawler findet Crawler');
+    final d = g.duplicates();
+    check(d.any((i) => i.title.contains('Crawler')), 'doppelt gebaut: Crawler in anyai und snaff');
+    check(d.any((i) => i.title.contains('SSO')), 'doppelt gebaut: SSO in returnbob und Junels');
+    final gaps = g.gaps();
+    check(gaps.any((i) => i.title.startsWith('returnbob') && i.title.contains('Health')), 'Lücke: returnbob hat kein Health-Monitoring');
+    final syn = g.synergies();
+    check(syn.isNotEmpty && syn.any((i) => i.nodes.contains(anyai.id)), 'Zusammenbringen gefunden');
+    final lay = g.layout3d();
+    check(lay.length == g.nodes.length && lay.values.every((p) => p.$1.abs() <= 1.0001 && p.$2.abs() <= 1.0001 && p.$3.abs() <= 1.0001), '3D-Lage für alle Knoten, normiert');
+    check(g.ownersOf(g.byName('Health-Monitoring')!.id).length == 2, 'Funktion kennt ihre Produkte');
+    // Speichern und laden
+    final dir = await Directory.systemTemp.createTemp('kg');
+    final f = File('${dir.path}/graph.json');
+    final g1 = KnowledgeGraph(f)
+      ..nodes.addAll(g.nodes)
+      ..edges.addAll(g.edges);
+    await g1.save();
+    final g2 = KnowledgeGraph(f);
+    await g2.load();
+    check(g2.nodes.length == g.nodes.length && g2.edges.length == g.edges.length, 'speichern und laden');
+    g2.remove(junels.id);
+    check(!g2.edges.values.any((e) => e.from == junels.id || e.to == junels.id), 'Löschen nimmt Verbindungen mit');
+    // Werkzeug
+    var saved = 0;
+    final t = KnowledgeGraphTool(() => g, save: () async => saved++);
+    final r = await t.run({'action': 'add', 'name': 'Crawler-Dienst', 'type': 'funktion', 'part_of': 'Mindboard', 'summary': 'Crawler für Webseiten'}, ToolContext());
+    check(saved == 1 && g.byName('Mindboard')?.type == 'produkt' && r.contains('Ähnlich schon vorhanden'), 'add legt an, verbindet und warnt vor Ähnlichem');
+    final ins = await t.run({'action': 'insights', 'kind': 'doppelt'}, ToolContext());
+    check(ins.contains('Doppelt gebaut'), 'insights liefert Doppeltes');
+    final find = await t.run({'action': 'find', 'name': 'snaff'}, ToolContext());
+    check(find.contains('snaff') && find.contains('gehört zu') || find.contains('← '), 'find zeigt Verbindungen');
+    await dir.delete(recursive: true);
   });
 
   if (modelPath == null) {

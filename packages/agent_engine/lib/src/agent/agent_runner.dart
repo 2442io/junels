@@ -795,7 +795,7 @@ String cleanModelText(String raw, {bool streaming = false}) {
   final open2 = RegExp(r'<(thinking|reasoning|thought|analysis)>').firstMatch(t);
   if (open2 != null) t = t.substring(0, open2.start);
   // übrig gebliebene Steuer-Marker
-  t = t.replaceAll(RegExp(r'<\|?(channel|turn|im_start|im_end|end_of_turn|start_of_turn|eot_id)\|?>'), '');
+  t = t.replaceAll(RegExp(r'<\|?(channel|turn|im_start|im_end|end_of_turn|start_of_turn|eot_id|end_of_text)\|?>|<seed:(bos|eos)>'), '');
   // Rollenname, der nach einem verschluckten Marker übrig bleibt („assistant\n…“, „model\n…“)
   t = t.replaceFirst(RegExp(r'^\s*(assistant|model)[ \t]*(\n|:\s)'), '');
   if (streaming) {

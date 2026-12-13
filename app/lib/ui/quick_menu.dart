@@ -12,6 +12,7 @@ import '../version.dart';
 import 'call_page.dart';
 import 'conversation_page.dart';
 import 'nav.dart';
+import 'graph_page.dart';
 import 'profile_picker.dart';
 import 'scan.dart';
 import 'sidebar.dart';
@@ -67,6 +68,7 @@ List<MenuGroup> menuGroups(AppController app) {
     ]),
     MenuGroup(AppSection.knowledge.icon, tr('Wissen'), tr('Was Junels über dich weiß'), [
       sec(AppSection.knowledge, badge: app.memory.pending.isNotEmpty ? '${app.memory.pending.length}' : null),
+      MenuTarget(Icons.hub_outlined, tr('Wissensnetz'), openGraph),
     ]),
     MenuGroup(Icons.notifications_none, tr('Mitteilungen'), tr('Erinnerungen und Ergebnisse'), [
       sec(AppSection.inbox, badge: todo > 0 ? '$todo' : null),

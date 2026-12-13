@@ -283,6 +283,9 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     return n > 0 && n < 5 && !settings.tipsDismissed.split(',').contains('budget') ? n : null;
   }
   late final KnowledgeBase knowledge;
+
+  /// Wissensnetz: Projekte, Produkte, Funktionen … und ihre Verbindungen (wächst mit).
+  late final KnowledgeGraph graph;
   String? knowledgeProgress; // Statuszeile beim Laden von Quellen
   CancelToken? _knowledgeCancel;
 
@@ -568,6 +571,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       unawaited(notifier.syncNative());
       knowledge = KnowledgeBase(Directory('${storage.root.path}/knowledge'));
       await knowledge.load();
+      graph = KnowledgeGraph(File('${storage.root.path}/graph.json'));
+      await graph.load();
       outputsDir = Directory('${storage.documentsDir.path}/Ausgaben')..createSync(recursive: true);
       attachmentsDir = Directory('${storage.documentsDir.path}/Anhänge')..createSync(recursive: true);
       final out = OutputSpace(
@@ -667,6 +672,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         ScanCodeTool(() => DeviceBridge.supported ? deviceBridge : null, avoidList: () => settings.avoidIngredients),
         ProductInfoTool(avoidList: () => settings.avoidIngredients),
         IngredientListTool(read: () => settings.avoidIngredients, write: setAvoidIngredients),
+        // Wissensnetz: eintragen, verbinden, Einsichten (doppelt, Lücken, zusammenbringen)
+        KnowledgeGraphTool(() => graph, save: saveGraph),
       ];
       refreshFreeDisk();
       settings = await storage.loadSettings();
@@ -924,6 +931,26 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           ...mcpTools,
         ]
       : const [];
+
+  /// Wissensnetz speichern (und Ansicht auffrischen).
+  Future<void> saveGraph() async {
+    await graph.save();
+    notifyListeners();
+  }
+
+  /// Gedächtnis und Wissensquellen ins Wissensnetz übernehmen (als Notizen und Dokumente). Gibt die Zahl neuer Knoten zurück.
+  Future<int> importIntoGraph() async {
+    final before = graph.nodes.length;
+    for (final n in memory.notes.where((n) => n.confirmed)) {
+      final name = n.text.length > 70 ? '${n.text.substring(0, 67)}…' : n.text;
+      graph.upsert(name, type: n.category == 'person' ? 'person' : 'notiz', summary: n.text, tags: [n.category], source: 'Gedächtnis');
+    }
+    for (final k in knowledge.sources) {
+      graph.upsert(k.name, type: 'dokument', summary: k.origin, source: k.origin);
+    }
+    await saveGraph();
+    return graph.nodes.length - before;
+  }
 
   /// Platz der schwebenden Figur merken.
   void setJunelsDock(String v) {

@@ -664,6 +664,15 @@ class SyncService implements SyncSource {
         });
       }
     }
+    if (_on(SyncCategory.knowledge)) {
+      // Wissensnetz: Knoten und Verbindungen einzeln (Änderungen auf einem Gerät überschreiben nur das Geänderte)
+      for (final n in app.graph.nodes.values) {
+        out['kgn:${n.id}'] = jsonEncode(n.toJson());
+      }
+      for (final e in app.graph.edges.values) {
+        out['kge:${e.key}'] = jsonEncode(e.toJson());
+      }
+    }
     if (_on(SyncCategory.setups)) {
       for (final e in app.settings.setups.entries) {
         out['setup:${e.key}'] = jsonEncode(e.value);
@@ -710,6 +719,20 @@ class SyncService implements SyncSource {
           app.conversations.sort((a, b) => b.updated.compareTo(a.updated));
           await app.storage.saveConversation(c);
         }
+      case 'kgn':
+        if (j == null) {
+          app.graph.remove(id);
+        } else {
+          app.graph.putNode(GraphNode.fromJson(j));
+        }
+        await app.graph.save();
+      case 'kge':
+        if (j == null) {
+          app.graph.removeEdge(id);
+        } else {
+          app.graph.putEdge(GraphEdge.fromJson(j));
+        }
+        await app.graph.save();
       case 'mem':
         if (j == null) {
           final n = app.memory.notes.where((x) => _memKey(x.text) == key).firstOrNull;

@@ -166,6 +166,19 @@ const modelCatalog = <CatalogEntry>[
     desktopOnly: true,
   ),
   CatalogEntry(
+    id: 'hermes-4.3-36b',
+    kind: ModelKind.llm,
+    name: 'Hermes 4.3 36B (Nous Research)',
+    description: 'Das Modell hinter Hermes Agent (Apache 2.0, auf Basis von ByteDance Seed 36B): denkt auf Wunsch Schritt für Schritt, '
+        'ist auf Werkzeuge trainiert und weicht selten aus. Dicht gerechnet (22 GB), daher langsamer als die MoE-Modelle – '
+        'für knifflige Aufgaben am Mac ab 48 GB, nicht für Sprache.',
+    url: 'https://huggingface.co/bartowski/NousResearch_Hermes-4.3-36B-GGUF/resolve/main/NousResearch_Hermes-4.3-36B-Q4_K_M.gguf',
+    fileName: 'NousResearch_Hermes-4.3-36B-Q4_K_M.gguf',
+    sizeBytes: 20752 * _mb,
+    minClass: DeviceClass.xl,
+    desktopOnly: true,
+  ),
+  CatalogEntry(
     id: 'muse-glimmer-30b',
     kind: ModelKind.llm,
     name: 'Muse Glimmer 30B (Meta)',

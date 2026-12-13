@@ -23,6 +23,8 @@ export 'src/agent/web_pilot.dart';
 export 'src/agent/answer_cleanup.dart';
 export 'src/agent/device_tools.dart';
 export 'src/agent/product_tools.dart';
+export 'src/agent/graph_tools.dart';
+export 'src/knowledge_graph.dart';
 export 'src/agent/call_script.dart';
 export 'src/qr_code.dart';
 export 'src/agent/ics.dart';

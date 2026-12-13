@@ -19,6 +19,8 @@ enum ProviderKind {
   openrouter('OpenRouter', 'https://openrouter.ai/api/v1', 'openrouter/auto', false),
   /// api.2442.io: wählt selbst einen freien Anbieter; „Modell“ = Favoriten in Reihenfolge (z. B. groq,gemini).
   api2442('2442 API', 'https://api.2442.io', '', false),
+  /// Nous Portal: die Hermes-Modelle von Nous Research (u. a. Hermes-4.3-36B, Hermes-4-70B, Hermes-4-405B), OpenAI-kompatibel.
+  nous('Nous Portal (Hermes)', 'https://inference-api.nousresearch.com/v1', 'Hermes-4.3-36B', false),
   ollama('Ollama (On-Prem)', 'http://192.168.1.10:11434/v1', 'qwen3:8b', true),
   compatible('OpenAI-kompatibler Server (On-Prem)', 'http://192.168.1.10:8000/v1', '', true);
 
