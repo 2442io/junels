@@ -236,7 +236,6 @@ ThemeData buildTheme(Brightness b, {bool warm = false, bool slate = false}) {
     // Mac/Desktop: Seiten blenden ruhig ein, statt seitlich hereinzuschieben (das schob die alte Seite sichtbar unter die Leiste)
     pageTransitionsTheme: const PageTransitionsTheme(builders: {
       TargetPlatform.android: ZoomPageTransitionsBuilder(),
-      TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
       TargetPlatform.macOS: _FadePageTransitionsBuilder(),
       TargetPlatform.windows: _FadePageTransitionsBuilder(),
       TargetPlatform.linux: _FadePageTransitionsBuilder(),
