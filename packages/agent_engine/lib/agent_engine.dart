@@ -52,6 +52,7 @@ export 'src/image_gen.dart';
 export 'src/knowledge.dart';
 export 'src/llama_engine.dart';
 export 'src/remote_backend.dart';
+export 'src/compute_link.dart';
 export 'src/speech_text.dart';
 export 'src/stt_engine.dart';
 export 'src/sync/sync_core.dart';

@@ -2841,6 +2841,38 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
     check(graphInsightsReport(KnowledgeGraph()) == null, 'leeres Netz: kein Bericht');
   });
 
+  await group('Junels-Rechner: verschlüsselt anfragen', () async {
+    const code = 'ABCD-EFGH-JKLM';
+    final host = ComputeHost(code: code, name: 'mini', engine: () => _EchoBackend(), modelName: () => 'Echo 1B', port: 47391);
+    await host.start();
+    try {
+      final info = await computeInfo('127.0.0.1:47391', code);
+      check(info.name == 'mini' && info.model == 'Echo 1B' && info.contextSize == 4096, 'Info vom Rechner');
+      final out = StringBuffer();
+      DoneEvent? done;
+      await for (final ev in computeGenerate('127.0.0.1:47391', code, [const ChatMessage('user', 'Hallo Rechner')])) {
+        if (ev is TokenEvent) out.write(ev.text);
+        if (ev is DoneEvent) done = ev;
+      }
+      check(out.toString() == 'Echo: Hallo Rechner' && done?.reason == FinishReason.done && done?.stats.generatedTokens == 3, 'Antwort kommt Stück für Stück: $out');
+      var refused = false;
+      await for (final ev in computeGenerate('127.0.0.1:47391', 'FALS-CHER-CODE', [const ChatMessage('user', 'x')])) {
+        if (ev is DoneEvent && ev.reason == FinishReason.error) refused = true;
+      }
+      check(refused, 'falscher Kopplungscode wird abgewiesen');
+      check(host.requests == 2, 'Anfragen gezählt');
+      final be = RemoteBackend(ProviderConfig(id: 'r', kind: ProviderKind.junels, name: 'R', baseUrl: '127.0.0.1:47391', model: ''), apiKey: code);
+      final buf = StringBuffer();
+      await for (final ev in be.generate(await be.formatChat([const ChatMessage('user', 'über Backend')]))) {
+        if (ev is TokenEvent) buf.write(ev.text);
+      }
+      check(buf.toString() == 'Echo: über Backend', 'als Anbieter „Junels-Rechner“ nutzbar');
+      check(ComputeKeys.show(ComputeKeys.newCode()).length == 14, 'Code-Format XXXX-XXXX-XXXX');
+    } finally {
+      await host.stop();
+    }
+  });
+
   await group('Web-Pilot: feste Schritte ohne Modell', () async {
     String lab(List<Map<String, dynamic>> els, String id) => '${els.firstWhere((e) => '${e['id']}' == id)['label']}';
     const goal = 'buche mir einen verfügbaren Termin';
@@ -3284,4 +3316,24 @@ class _FakeScanner implements CodeScanner {
   Future<ScannedCode?> scanCode() async => code;
   @override
   Future<List<ScannedCode>> decodeImage(String path) async => [if (code != null) code!];
+}
+
+/// Antwortet mit „Echo: <letzte Nachricht>“ in drei Stücken.
+class _EchoBackend implements AgentBackend {
+  @override
+  int get contextSize => 4096;
+  @override
+  Future<String> formatChat(List<ChatMessage> messages, {bool addAssistant = true}) async => messages.last.content;
+  @override
+  Future<int> countTokens(String text) async => text.length;
+  @override
+  Stream<GenerationEvent> generate(String prompt, {String? grammar, SamplingParams sampling = const SamplingParams(), int maxTokens = 1024}) async* {
+    yield TokenEvent('Echo');
+    yield TokenEvent(': ');
+    yield TokenEvent(prompt);
+    yield DoneEvent(FinishReason.done, GenerationStats.fromList([3, 1, 3, 10, 6, 4096, 0, 1]));
+  }
+
+  @override
+  void stop() {}
 }

@@ -14,6 +14,11 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.154.0', [
+    'Junels-Rechner: Ein zweiter Rechner (z. B. Mac mini) rechnet für Handy und iPad – mit seinem größeren Modell. Am Rechner „Als Rechner bereitstellen“, am Handy den QR-Code scannen oder Code eintippen. Verbindung im eigenen Netz, jede Nachricht verschlüsselt (ChaCha20 + HMAC, Schutz gegen Wiederholung), kein fremder Dienst. Unterwegs per VPN. Einstellungen › Modelle › Junels-Rechner',
+    'Freigaben im Hintergrund: Muss Junels beim Begleiten vor einem verbindlichen Klick fragen und du bist nicht in der App, kommt eine Mitteilung mit „Ja“ und „Nein“',
+    'Ziele: „Mein Ziel: bis März ein neues Auto“ – Junels macht einen Plan mit Schritten und Fristen, zeigt den Fortschritt und fasst wöchentlich nach. Skills & Automatik › Ziele',
+  ]),
   ('1.153.0', [
     'Begleiten arbeitet selbstständiger: Eindeutige Schritte macht Junels jetzt selbst, ohne das Sprachmodell zu fragen – Cookie-Hinweis (nur notwendige), „Termin buchen“ öffnen, eingebettete Buchung öffnen, den frühesten freien Tag und die früheste Uhrzeit wählen, „Weiter“, Formular mit Meine Daten füllen. Nennst du keinen Wunschtermin, nimmt er den frühesten statt zu fragen. Verbindliches Buchen bestätigst weiterhin du',
     'Cookie-Banner ohne „Ablehnen“-Knopf: Junels entfernt die freiwilligen Häkchen (Analyse, Marketing) und klickt „Meine Auswahl speichern“ – auch bei Bannern, die keinen bekannten Namen haben',

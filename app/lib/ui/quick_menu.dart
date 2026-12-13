@@ -12,6 +12,7 @@ import '../version.dart';
 import 'call_page.dart';
 import 'conversation_page.dart';
 import 'nav.dart';
+import 'goals_page.dart';
 import 'history_page.dart';
 import 'tour.dart';
 import 'profile_picker.dart';
@@ -61,8 +62,11 @@ List<MenuGroup> menuGroups(AppController app) {
       MenuTarget(Icons.manage_search, tr('Verlauf'), (c) => openHistory(c)),
     ]),
     // Skills, Abläufe, Geplantes und Beobachtetes stehen auf EINER Seite (Reiter) – kein eigener Punkt mehr dafür
-    MenuGroup(Icons.auto_awesome_outlined, tr('Skills & Automatik'), tr('Skills, Abläufe, Geplantes, Beobachtetes, Vorlagen'), [
+    MenuGroup(Icons.auto_awesome_outlined, tr('Skills & Automatik'), tr('Skills, Ziele, Abläufe, Geplantes, Vorlagen'), [
       MenuTarget(Icons.auto_awesome_outlined, tr('Skills & Abläufe'), (c) => openSection(c, AppSection.skills)),
+      MenuTarget(Icons.flag_outlined, tr('Ziele'), openGoals,
+          badge: app.goals.overdueCount() > 0 ? '${app.goals.overdueCount()}' : null,
+          hint: app.goals.overdueCount() > 0 ? '${app.goals.overdueCount()} ${tr('Schritte überfällig')}' : null),
       sec(AppSection.prompts),
       MenuTarget(Icons.lightbulb_outline, tr('Ideen zum Ausprobieren'), openIdeas),
     ]),

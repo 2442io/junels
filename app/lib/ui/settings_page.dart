@@ -31,6 +31,7 @@ import 'setups_page.dart';
 import '../state/sync_service.dart' show PrivacyLevel;
 import 'notify_settings_page.dart';
 import 'self_test_page.dart';
+import 'compute_page.dart';
 import 'costume_picker.dart';
 import 'junels_figure.dart' show junelsCostumes;
 import 'scan.dart';
@@ -61,7 +62,7 @@ class SettingsEntry {
 /// Die Einstellungen sind zu neun Bereichen zusammengelegt; jeder Bereich bündelt die einzelnen Seiten von früher.
 /// Reihenfolge = Reihenfolge im Bereich. Nichts ist entfallen – die alten Seiten hängen als Zeilen oder Abschnitte darin.
 const settingsHubs = <String, List<String>>{
-  'models': ['models', 'providers'],
+  'models': ['models', 'rechner', 'providers'],
   'agent': ['agent', 'systemprompt'],
   'guard': ['guard'],
   'voice': ['voice'],
@@ -115,6 +116,14 @@ List<SettingsEntry> settingsParts(AppController app) => [
       SettingsEntry('models', 'KI', Icons.memory, tr('Modell auf dem Gerät'),
           app.engine == null ? tr('Kein Modell geladen · Systemcheck, Modelle laden') : tr('Systemcheck, Modell laden, automatische Modellwahl'),
           keywords: [tr('Systemcheck'), 'Context', 'GGUF', tr('schnelles Modell'), tr('starkes Modell'), 'Download', 'lokal']),
+      SettingsEntry('rechner', 'KI', Icons.dns_outlined, tr('Junels-Rechner'),
+          app.settings.computeHost
+              ? tr('Dieses Gerät rechnet für deine anderen Geräte')
+              : app.providers.any((p) => p.kind == ProviderKind.junels)
+                  ? tr('Mit deinem Rechner gekoppelt')
+                  : tr('Mac mini o. ä. als Rechenkraft für Handy und iPad – verschlüsselt im eigenen Netz'),
+          keywords: ['Mac mini', tr('Rechner'), 'Server', tr('Koppeln'), 'WLAN', 'VPN', tr('Ressourcen')],
+          open: openComputePage),
       SettingsEntry('providers', 'KI', Icons.cloud_outlined, tr('Cloud & eigene Server'),
           app.providers.isEmpty ? tr('OpenAI, Claude, Gemini, Ollama … verbinden') : '${app.providers.length} Anbieter · wann die Cloud helfen darf',
           keywords: [tr('KI-Anbieter'), 'OpenAI', 'Anthropic', 'Claude', 'Gemini', 'Ollama', 'On-Prem', 'Hybrid', tr('API-Schlüssel'), 'Routing']),

@@ -23,6 +23,7 @@ import '../data/private_crypt.dart';
 import '../version.dart';
 import '../data/storage.dart';
 import 'background_work.dart';
+import 'goals.dart';
 import 'app_control.dart';
 import 'loose_ends.dart';
 import 'conversation_mode.dart';
@@ -284,6 +285,9 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     return n > 0 && n < 5 && !settings.tipsDismissed.split(',').contains('budget') ? n : null;
   }
   late final KnowledgeBase knowledge;
+
+  /// Ziele mit Plan (Schritte, Fristen, Nachfassen)
+  final GoalStore goals = GoalStore();
 
   /// Wissensnetz: Projekte, Produkte, Funktionen … und ihre Verbindungen (wächst mit).
   late final KnowledgeGraph graph;
@@ -572,6 +576,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       unawaited(notifier.syncNative());
       knowledge = KnowledgeBase(Directory('${storage.root.path}/knowledge'));
       await knowledge.load();
+      goals.file = File('${storage.root.path}/goals.json');
+      await goals.load();
       graph = KnowledgeGraph(File('${storage.root.path}/graph.json'));
       await graph.load();
       // leeres Netz: gleich mit dem füllen, was Junels schon weiß (Gedächtnis, Wissensquellen)
@@ -768,6 +774,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
 
       if (!headless) unawaited(sync.init());
       if (!headless && settings.mcpServe) unawaited(mcpServe.start());
+      if (!headless && settings.computeHost) unawaited(startComputeHost());
       if (!headless) unawaited(updates.init());
       if (!headless) unawaited(_initDevice());
       McpOAuth.onTokens = (_) => unawaited(_saveMcp());
@@ -2265,6 +2272,83 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     }
     unawaited(saveGraph());
     appLog('Wissensnetz', 'Mitgelernt: $name (${feats.length} Funktionen)');
+  }
+
+  // ------------------------------------------------------------ Ziele
+
+  /// Ziel anlegen: Junels macht daraus einen Plan mit 4–8 Schritten und Fristen.
+  Future<Goal> createGoal(String text, {String why = ''}) async {
+    final due = dueFromText(text);
+    final g = Goal(title: text.trim().replaceFirst(RegExp(r'[.!]+$'), ''), why: why, due: due);
+    final today = DateTime.now();
+    String two(int n) => n.toString().padLeft(2, '0');
+    final plan = canChat
+        ? await automationText(
+            'Ziel: ${g.title}${why.isEmpty ? '' : '\nWarum: $why'}\nHeute ist ${today.year}-${two(today.month)}-${two(today.day)}.'
+            '${due == null ? '' : ' Zieldatum: ${due.year}-${two(due.month)}-${two(due.day)}.'}\n\n'
+            'Zerlege das Ziel in 4 bis 8 konkrete, machbare Schritte in sinnvoller Reihenfolge. '
+            'Jede Zeile: „- Schritt | JJJJ-MM-TT“ (Frist). Nur die Liste, keine Einleitung.',
+            maxTokens: 500)
+        : '';
+    g.steps.addAll(parseGoalSteps(plan));
+    if (g.steps.isEmpty) {
+      g.steps.addAll([
+        GoalStep(isEnglish ? 'Clarify what exactly you want' : 'Klären, was genau du willst'),
+        GoalStep(isEnglish ? 'Research and compare options' : 'Möglichkeiten recherchieren und vergleichen'),
+        GoalStep(isEnglish ? 'Decide' : 'Entscheiden'),
+        GoalStep(isEnglish ? 'Do it' : 'Umsetzen'),
+      ]);
+    }
+    spreadDueDates(g);
+    await goals.add(g);
+    appLog('Ziele', 'Neu: ${g.title} (${g.steps.length} Schritte)');
+    notifyListeners();
+    return g;
+  }
+
+  /// Regelmäßig nachfassen: Fortschritt, nächster Schritt, Überfälliges – als Erinnerung.
+  Future<void> checkGoals() async {
+    if (headless) return;
+    final now = DateTime.now();
+    final list = goals.dueForCheck(now);
+    for (final g in list) {
+      final overdueSteps = g.overdue(now);
+      final next = g.next;
+      String d(DateTime x) => '${x.day}.${x.month}.';
+      final body = [
+        '${g.done} ${isEnglish ? 'of' : 'von'} ${g.steps.length} ${isEnglish ? 'steps done' : 'Schritten erledigt'}',
+        if (next != null) '${isEnglish ? 'Next' : 'Nächster'}: ${next.text}${next.due == null ? '' : ' (${isEnglish ? 'by' : 'bis'} ${d(next.due!)})'}',
+        if (overdueSteps.isNotEmpty) '⚠ ${overdueSteps.length} ${isEnglish ? 'overdue' : 'überfällig'}',
+      ].join(' · ');
+      await notifyUser(NotifyKind.erinnerung, '${isEnglish ? 'Goal' : 'Ziel'}: ${g.title}', body, source: 'goal:${g.id}');
+      g.lastCheck = now;
+    }
+    if (list.isNotEmpty) await goals.save();
+  }
+
+  /// „/ziel …“ oder „Mein Ziel: …“ → Ziel mit Plan anlegen und im Chat zeigen.
+  Future<bool> _quickGoal(Conversation conv, String input, void Function(String, bool)? onAnswer) async {
+    final text = goalFromInput(input);
+    if (text == null) return false;
+    final sw = Stopwatch()..start();
+    final g = await createGoal(text);
+    String d(DateTime x) => '${x.day}.${x.month}.${x.year}';
+    final b = StringBuffer('**${isEnglish ? 'New goal' : 'Neues Ziel'}: ${g.title}**${g.due == null ? '' : ' (${isEnglish ? 'by' : 'bis'} ${d(g.due!)})'}\n\n');
+    for (final s in g.steps) {
+      b.writeln('- [ ] ${s.text}${s.due == null ? '' : ' – ${d(s.due!)}'}');
+    }
+    b.write(isEnglish
+        ? '\nI\'ll check in weekly. Tick off steps under Skills & automation › Goals.'
+        : '\nIch frage wöchentlich nach, wie es läuft. Abhaken kannst du unter Skills & Automatik › Ziele.');
+    conv.entries
+      ..add(ChatEntry(role: 'user', text: input.trim()))
+      ..add(ChatEntry(role: 'assistant', text: b.toString(), fast: 'ziel', durationMs: sw.elapsedMilliseconds));
+    if (conv.title == 'Neuer Chat') conv.title = '${isEnglish ? 'Goal' : 'Ziel'}: ${g.title}';
+    conv.updated = DateTime.now();
+    await storage.saveConversation(conv);
+    notifyListeners();
+    onAnswer?.call(b.toString(), true);
+    return true;
   }
 
   /// „Werte mein Wissensnetz aus“ – fest selbst rechnen statt das kleine Modell raten zu lassen
@@ -4989,6 +5073,98 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
+  // ------------------------------------------------------------ Junels-Rechner (z. B. Mac mini)
+
+  ComputeHost? computeHost;
+  String? computeHostError;
+
+  /// Kopplungscode dieses Rechners (liegt im Tresor; wird beim ersten Mal erzeugt).
+  Future<String> computeCode() async {
+    var c = await Vault.read('compute:code');
+    if (c == null || c.isEmpty) {
+      c = ComputeKeys.newCode();
+      await Vault.write('compute:code', c);
+    }
+    return c;
+  }
+
+  Future<void> startComputeHost() async {
+    if (computeHost?.running ?? false) return;
+    try {
+      final code = await computeCode();
+      final h = ComputeHost(
+        code: code,
+        name: Platform.localHostname.replaceAll('.local', ''),
+        engine: () => engine,
+        modelName: () => loadedModel?.displayName ?? '',
+        onLog: (t, {error = false}) => appLog('Rechner', t, error: error),
+      );
+      await h.start();
+      computeHost = h;
+      computeHostError = null;
+      // solange er bereitsteht, im Hintergrund wach bleiben
+      unawaited(BackgroundWork.begin('rechner', 'Junels-Rechner ist bereit'));
+    } catch (e) {
+      computeHostError = '$e';
+      appLog('Rechner', 'Start fehlgeschlagen: $e', error: true);
+    }
+    notifyListeners();
+  }
+
+  Future<void> setComputeHosting(bool on) async {
+    settings.computeHost = on;
+    await storage.saveSettings(settings);
+    if (on) {
+      await startComputeHost();
+    } else {
+      await computeHost?.stop();
+      computeHost = null;
+      unawaited(BackgroundWork.end('rechner'));
+      notifyListeners();
+    }
+  }
+
+  /// Neuer Kopplungscode – alle bisher gekoppelten Geräte müssen neu koppeln.
+  Future<void> renewComputeCode() async {
+    await Vault.write('compute:code', ComputeKeys.newCode());
+    final was = computeHost?.running ?? false;
+    await computeHost?.stop();
+    computeHost = null;
+    if (was) await startComputeHost();
+    notifyListeners();
+  }
+
+  /// Mit einem Junels-Rechner koppeln: Verbindung prüfen, als eigenen Server eintragen und für Chats nutzen.
+  /// Gibt null zurück oder eine Fehlermeldung.
+  Future<String?> connectCompute(String address, String code, {bool useNow = true}) async {
+    try {
+      final info = await computeInfo(address, code);
+      final p = ProviderConfig(
+        id: 'rechner-${address.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '-')}',
+        kind: ProviderKind.junels,
+        name: 'Rechner ${info.name}',
+        baseUrl: address,
+        model: info.model.isEmpty ? 'Modell des Rechners' : info.model,
+        onPrem: true,
+        contextSize: info.contextSize,
+      );
+      await saveProvider(p, apiKey: ComputeKeys.normalize(code));
+      if (useNow) {
+        settings.onPremId = p.id;
+        settings.routing = 'onprem'; // ab jetzt rechnet der Rechner (umstellbar unter KI-Modus)
+        await storage.saveSettings(settings);
+        notifyListeners();
+      }
+      appLog('Rechner', 'Gekoppelt mit ${info.name} ($address) – ${info.model}');
+      return info.model.isEmpty ? 'Verbunden – auf dem Rechner ist aber gerade kein Modell geladen.' : null;
+    } catch (e) {
+      appLog('Rechner', 'Koppeln mit $address: $e', error: true);
+      return '$e'.contains('403') || '$e'.contains('Kopplungscode')
+          ? 'Der Kopplungscode passt nicht zu diesem Rechner.'
+          : 'Rechner nicht erreichbar ($address). Läuft dort Junels mit „Als Rechner bereitstellen“ und seid ihr im selben Netz?';
+    }
+  }
+
   Future<void> removeProvider(String id) async {
     settings.providers = [for (final x in providers) if (x.id != id) x.toJson()];
     if (settings.onPremId == id) settings.onPremId = null;
@@ -5009,6 +5185,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     await storage.saveSettings(settings);
     notifyListeners();
   }
+
+  Future<String?> providerKey(String id) => Vault.read('provider:$id');
 
   Future<bool> providerHasKey(String id) async => (await Vault.read('provider:$id'))?.isNotEmpty ?? false;
 
@@ -5880,7 +6058,11 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       unawaited(Future<void>.delayed(const Duration(seconds: 20), scanWatchFolders));
     }
     _watchTimer?.cancel();
-    _watchTimer = Timer.periodic(const Duration(minutes: 30), (_) => scanWatchFolders());
+    _watchTimer = Timer.periodic(const Duration(minutes: 30), (_) {
+      scanWatchFolders();
+      unawaited(checkGoals());
+    });
+    unawaited(Future<void>.delayed(const Duration(minutes: 1), checkGoals));
   }
 
   /// „Teilen an Junels“ / Dateien aufs Dock-Symbol: als Anhang bzw. Text ins Eingabefeld.
@@ -6431,6 +6613,12 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     final i = a.indexOf(':');
     if (i < 0) return false;
     final what = a.substring(0, i);
+    if (what == 'pilotyes' || what == 'pilotno') {
+      // Antwort auf „Soll ich … klicken?“ aus der Mitteilung
+      final c = _pilotConfirm;
+      if (c != null && !c.isCompleted) c.complete(what == 'pilotyes');
+      return true;
+    }
     if (!const {'approve', 'yes', 'no'}.contains(what)) return false;
     final conv = conversations.where((c) => c.id == a.substring(i + 1)).firstOrNull;
     if (conv == null || isLocked(conv)) return true;
@@ -7063,6 +7251,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     if (skill == null && !headless && withDocs == null && attachments.isEmpty && await _quickProduct(conv, input, onAnswer)) return;
     if (!headless) _learnGraph(input);
     if (skill == null && !headless && withDocs == null && attachments.isEmpty && await _quickGraph(conv, input, onAnswer)) return;
+    if (skill == null && !headless && withDocs == null && attachments.isEmpty && await _quickGoal(conv, input, onAnswer)) return;
     // Börsenkurs: direkt Yahoo Finance, fertiger Satz – kein Sprachmodell, keine Websuche
     if (skill == null && !headless && withDocs == null && attachments.isEmpty && await _quickQuote(conv, input, onAnswer)) return;
     notifier.doneFor(conv.id); // offene Aktionen dieses Chats gelten als erledigt, sobald du weitermachst
@@ -7990,6 +8179,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   // ------------------------------------------------------------ Web-Pilot (Begleiten)
 
   bool _pilotRunning = false, _pilotStop = false, _pilotNoGrammar = false;
+  Completer<bool>? _pilotConfirm;
   final _pilotNotes = <String>[];
 
   /// Eine Entscheidung des Modells holen (kurz, ohne Werkzeuge).
@@ -8070,11 +8260,15 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         handOver: (m) => browser.handOver('🙋 $m'),
         isStopped: () => _pilotStop,
         confirmSubmit: (button, summary) async {
-          if (!settings.browserShowActions) {
-            unawaited(notifyUser(NotifyKind.aktion, 'Junels braucht deine Bestätigung', 'Soll ich „$button“ klicken?',
-                target: conv.id, source: 'confirm:${conv.id}'));
+          // Bist du gerade nicht in der App, kommt die Frage als Mitteilung mit „Ja“/„Nein“ – Junels wartet im Hintergrund
+          final away = WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed;
+          final viaNotice = _pilotConfirm = Completer<bool>();
+          if (!settings.browserShowActions || away) {
+            unawaited(notifyUser(NotifyKind.aktion, 'Junels braucht deine Bestätigung', 'Soll ich „$button“ klicken?\n\n${summary.length > 300 ? '${summary.substring(0, 300)}…' : summary}',
+                target: conv.id, source: 'confirm:${conv.id}', actions: [('Ja, „$button“', 'pilotyes:${conv.id}'), ('Nein', 'pilotno:${conv.id}')]));
           }
-          final ok = await browser.confirm('Jetzt „$button“ klicken?', 'Das löst den Vorgang verbindlich aus.\n\n$summary');
+          final ok = await Future.any([browser.confirm('Jetzt „$button“ klicken?', 'Das löst den Vorgang verbindlich aus.\n\n$summary'), viaNotice.future]);
+          _pilotConfirm = null;
           guide.log.add({'n': '', 'was': '„$button“ – deine Entscheidung', 'warum': summary, 'ergebnis': ok ? 'von dir freigegeben' : 'von dir nicht freigegeben', 'art': 'du'});
           return ok;
         },

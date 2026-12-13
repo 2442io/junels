@@ -8,6 +8,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:io';
 
+import 'compute_link.dart';
 import 'llama_engine.dart';
 
 /// API-Dialekt eines Anbieters.
@@ -22,7 +23,9 @@ enum ProviderKind {
   /// Nous Portal: die Hermes-Modelle von Nous Research (u. a. Hermes-4.3-36B, Hermes-4-70B, Hermes-4-405B), OpenAI-kompatibel.
   nous('Nous Portal (Hermes)', 'https://inference-api.nousresearch.com/v1', 'Hermes-4.3-36B', false),
   ollama('Ollama (On-Prem)', 'http://192.168.1.10:11434/v1', 'qwen3:8b', true),
-  compatible('OpenAI-kompatibler Server (On-Prem)', 'http://192.168.1.10:8000/v1', '', true);
+  compatible('OpenAI-kompatibler Server (On-Prem)', 'http://192.168.1.10:8000/v1', '', true),
+  /// Eigener Rechner mit Junels (z. B. Mac mini): verschlüsselt im eigenen Netz, „Schlüssel“ = Kopplungscode.
+  junels('Junels-Rechner (eigener Mac)', '192.168.1.20', '', true);
 
   const ProviderKind(this.label, this.defaultUrl, this.defaultModel, this.onPrem);
   final String label;
@@ -32,8 +35,8 @@ enum ProviderKind {
   /// Läuft typischerweise im eigenen Netz.
   final bool onPrem;
 
-  bool get openAiStyle => this != anthropic && this != gemini && this != api2442;
-  bool get needsKey => !onPrem;
+  bool get openAiStyle => this != anthropic && this != gemini && this != api2442 && this != junels;
+  bool get needsKey => !onPrem || this == junels;
 }
 
 /// Verbindung zu einem Anbieter (ohne Schlüssel – der liegt im Tresor).
@@ -291,8 +294,13 @@ class RemoteBackend implements AgentBackend {
   @override
   Stream<GenerationEvent> generate(String prompt,
       {String? grammar, SamplingParams sampling = const SamplingParams(), int maxTokens = 1024}) {
-    final out = StreamController<GenerationEvent>();
     _stop = false;
+    // eigener Junels-Rechner: Grammatik und Format übernimmt sein lokales Modell
+    if (config.kind == ProviderKind.junels) {
+      return computeGenerate(config.baseUrl, apiKey ?? '', decode(prompt),
+          grammar: grammar, sampling: sampling, maxTokens: maxTokens, from: Platform.localHostname, onRequest: (r) => _req = r);
+    }
+    final out = StreamController<GenerationEvent>();
     final json = grammar != null && grammar.contains('final_answer');
     final msgs = decode(prompt);
     final sw = Stopwatch()..start();

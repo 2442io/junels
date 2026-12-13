@@ -11,6 +11,7 @@ import 'package:offline_agent/state/app_controller.dart';
 import 'package:offline_agent/state/memory_store.dart';
 import 'package:offline_agent/state/automation.dart';
 import 'package:offline_agent/state/guide.dart';
+import 'package:offline_agent/state/goals.dart';
 import 'package:offline_agent/state/notifications.dart';
 import 'package:offline_agent/state/skills.dart';
 import 'package:offline_agent/state/skill_import.dart';
@@ -423,7 +424,7 @@ void main() {
 
   group('Einstellungen zusammengelegt', () {
     test('Jede frühere Seite liegt in genau einem der neun Bereiche', () {
-      const before = ['models', 'providers', 'agent', 'systemprompt', 'guard', 'voice', 'ext', 'device', 'vault', 'mydata', 'avoid', 'browser', 'sites', 'notify', 'app', 'costume', 'sync', 'data', 'updates', 'selftest', 'log'];
+      const before = ['models', 'rechner', 'providers', 'agent', 'systemprompt', 'guard', 'voice', 'ext', 'device', 'vault', 'mydata', 'avoid', 'browser', 'sites', 'notify', 'app', 'costume', 'sync', 'data', 'updates', 'selftest', 'log'];
       final placed = [for (final h in settingsHubs.values) ...h];
       expect(settingsHubs.length, 9);
       expect(placed.toSet().length, placed.length, reason: 'keine Seite doppelt');
@@ -986,6 +987,35 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
         expect(FirstStepsCard.textOf(id).$1, isNotEmpty);
         expect(FirstStepsCard.textOf(id).$2, isNotEmpty);
       }
+    });
+  });
+
+  group('Ziele', () {
+    test('Schritte aus der Modellantwort', () {
+      final st = parseGoalSteps('Hier der Plan:\n- Budget festlegen | 2027-01-10\n2. Probefahrten machen (bis 20.1.2027)\n* Kaufen', now: DateTime(2026, 12, 13));
+      expect(st.map((x) => x.text).toList(), ['Budget festlegen', 'Probefahrten machen', 'Kaufen']);
+      expect(st[0].due, DateTime(2027, 1, 10));
+      expect(st[1].due, DateTime(2027, 1, 20));
+      expect(st[2].due, isNull);
+    });
+    test('Zieldatum aus dem Satz', () {
+      final now = DateTime(2026, 12, 13);
+      expect(dueFromText('bis März ein neues Auto', now: now), DateTime(2027, 3, 31));
+      expect(dueFromText('in 3 Monaten fit sein', now: now), DateTime(2027, 3, 13));
+      expect(dueFromText('bis 15.1. umziehen', now: now), DateTime(2027, 1, 15));
+      expect(dueFromText('einfach so', now: now), isNull);
+    });
+    test('Fristen verteilen, Überfälliges, Nachfassen', () {
+      final now = DateTime(2026, 12, 13);
+      final g = Goal(title: 'x', due: DateTime(2027, 1, 12), steps: [GoalStep('a'), GoalStep('b', due: DateTime(2026, 12, 1)), GoalStep('c')], created: DateTime(2026, 12, 1));
+      spreadDueDates(g, now: now);
+      expect(g.steps[0].due, isNotNull);
+      expect(g.steps[1].due, DateTime(2026, 12, 1));
+      expect(g.overdue(now).length, 1);
+      final store = GoalStore()..goals.add(g);
+      expect(store.dueForCheck(now).length, 1);
+      expect(goalFromInput('Mein Ziel: Bis März ein neues Auto'), 'Bis März ein neues Auto');
+      expect(goalFromInput('Wie wird das Wetter?'), isNull);
     });
   });
 }

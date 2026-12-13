@@ -319,7 +319,7 @@ class _ProviderEditorState extends State<_ProviderEditor> {
   Future<void> _save() async {
     final app = AppScope.read(context);
     final nav = Navigator.of(context);
-    if (_url.text.trim().isEmpty || (_model.text.trim().isEmpty && _kind != ProviderKind.api2442)) {
+    if (_url.text.trim().isEmpty || (_model.text.trim().isEmpty && _kind != ProviderKind.api2442 && _kind != ProviderKind.junels)) {
       setState(() => _status = 'Adresse und Modell angeben.');
       return;
     }
