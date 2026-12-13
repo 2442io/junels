@@ -536,7 +536,7 @@ void main() {
     }
     for (final e in shots.entries) {
       try {
-        await _shot(tester, e.key, e.value.$1, e.value.$2, slate: true, dpr: 2, after: e.key == 'm_quick' ? () => tester.tap(find.byTooltip('Schnellmenü').first) : null);
+        await _shot(tester, e.key, e.value.$1, e.value.$2, slate: true, dpr: 2, after: e.key == 'm_quick' ? () => tester.tap(find.byTooltip('Schnellmenü – ziehen zum Verschieben').first) : null);
         // ignore: avoid_print
         print('Bild: ${e.key}');
       } catch (err) {
@@ -731,9 +731,9 @@ void main() {
       },
     };
     final steps = <String, Future<void> Function()>{
-      'b3_menue': () => tester.tap(find.byTooltip('Schnellmenü').first),
+      'b3_menue': () => tester.tap(find.byTooltip('Schnellmenü – ziehen zum Verschieben').first),
       'b3b_menue_offen': () async {
-        await tester.tap(find.byTooltip('Schnellmenü').first);
+        await tester.tap(find.byTooltip('Schnellmenü – ziehen zum Verschieben').first);
         for (var i = 0; i < 5; i++) {
           await tester.pump(const Duration(milliseconds: 120));
         }
