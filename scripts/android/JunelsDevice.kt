@@ -18,6 +18,10 @@ import android.provider.ContactsContract
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import androidx.core.content.FileProvider
+import com.google.android.gms.common.moduleinstall.InstallStatusListener
+import com.google.android.gms.common.moduleinstall.ModuleInstall
+import com.google.android.gms.common.moduleinstall.ModuleInstallRequest
+import com.google.android.gms.common.moduleinstall.ModuleInstallStatusUpdate
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
@@ -470,16 +474,40 @@ object JunelsDevice {
                         }
                     }.start()
                 }
-                // Barcode/QR-Code: Google Code Scanner (Play-Dienste, braucht keine Kamera-Berechtigung der App)
+                // Barcode/QR-Code: Google Code Scanner (Play-Dienste, braucht keine Kamera-Berechtigung der App).
+                // Das Scanner-Modul lädt Android beim ersten Mal nach – dann erst installieren, danach scannen.
                 "scanCode" -> {
+                    val act = activity ?: return result.error("scan", "App nicht sichtbar", null)
                     var done = false
+                    fun reply(v: Any?) { if (!done) { done = true; main.post { result.success(v) } } }
+                    fun fail(msg: String) { if (!done) { done = true; main.post { result.error("scan", msg, null) } } }
                     val opts = GmsBarcodeScannerOptions.Builder().enableAutoZoom().build()
-                    GmsBarcodeScanning.getClient(activity ?: ctx, opts).startScan()
-                        .addOnSuccessListener { b ->
-                            if (!done) { done = true; result.success(mapOf("value" to (b.rawValue ?: b.displayValue ?: ""), "format" to barcodeFormat(b.format))) }
+                    val scanner = GmsBarcodeScanning.getClient(act, opts)
+                    fun scan() {
+                        scanner.startScan()
+                            .addOnSuccessListener { b -> reply(mapOf("value" to (b.rawValue ?: b.displayValue ?: ""), "format" to barcodeFormat(b.format))) }
+                            .addOnCanceledListener { reply(null) }
+                            .addOnFailureListener { e -> fail(e.message ?: e.toString()) }
+                    }
+                    val mi = ModuleInstall.getClient(act)
+                    mi.areModulesAvailable(scanner)
+                        .addOnSuccessListener { r ->
+                            if (r.areModulesAvailable()) { scan(); return@addOnSuccessListener }
+                            val listener = object : InstallStatusListener {
+                                override fun onInstallStatusUpdated(u: ModuleInstallStatusUpdate) {
+                                    when (u.installState) {
+                                        ModuleInstallStatusUpdate.InstallState.STATE_COMPLETED -> { mi.unregisterListener(this); main.post { scan() } }
+                                        ModuleInstallStatusUpdate.InstallState.STATE_FAILED,
+                                        ModuleInstallStatusUpdate.InstallState.STATE_CANCELED -> { mi.unregisterListener(this); fail("Scanner der Google-Play-Dienste ließ sich nicht laden (Fehler ${u.errorCode}).") }
+                                        else -> {}
+                                    }
+                                }
+                            }
+                            mi.installModules(ModuleInstallRequest.newBuilder().addApi(scanner).setListener(listener).build())
+                                .addOnSuccessListener { res -> if (res.areModulesAlreadyInstalled()) { mi.unregisterListener(listener); scan() } }
+                                .addOnFailureListener { e -> fail("Scanner der Google-Play-Dienste ließ sich nicht laden: ${e.message ?: e}") }
                         }
-                        .addOnCanceledListener { if (!done) { done = true; result.success(null) } }
-                        .addOnFailureListener { e -> if (!done) { done = true; result.error("scan", e.message ?: e.toString(), null) } }
+                        .addOnFailureListener { scan() }   // Prüfung nicht möglich: einfach versuchen
                 }
                 // Codes in einem Foto finden (ML Kit über die Play-Dienste)
                 "decodeImage" -> {

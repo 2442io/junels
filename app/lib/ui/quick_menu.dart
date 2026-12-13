@@ -348,9 +348,9 @@ Future<void> showQuickMenu(BuildContext context) async {
     return;
   }
   if (picked == 'scan') {
+    // app ist oben schon gelesen – nicht vom (womöglich schon geschlossenen) Kontext abhängen
     Navigator.of(context).popUntil((r) => r.isFirst);
-    final ctx = ShellControls.navigatorKey.currentContext ?? context;
-    if (ctx.mounted) await scanCodeAndAsk(ctx);
+    await scanWithApp(app);
     return;
   }
   if (picked == 'model') return openSystemCheck(context);

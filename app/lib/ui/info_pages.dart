@@ -14,6 +14,10 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.145.1', [
+    'Code scannen: Tippen auf das Scan-Symbol tat nichts. Jetzt kommt sofort „Kamera wird geöffnet …“; Fehler stehen oben als Meldung statt still zu verschwinden',
+    'Android: Das Scanner-Modul der Google-Play-Dienste wird beim ersten Mal nachgeladen (und schon bei der Installation angefordert), danach öffnet sich die Kamera',
+  ]),
   ('1.145.0', [
     'Code scannen: Junels öffnet die Kamera und liest Barcodes und QR-Codes – im Schnellmenü neben Schreiben/Sprechen, am Handy auch unter Anhängen, am Mac in der Leiste. Der Agent kann die Kamera auch selbst öffnen („Scann mal das Produkt“) oder einen Code aus einem angehängten Foto lesen',
     'Produkt-Barcodes schlägt Junels bei Open Food Facts nach (nach deiner Internet-Freigabe): Zutaten, Allergene, Spuren, Nutri-Score, vegan – als Karte mit Bild und Quelle',

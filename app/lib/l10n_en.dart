@@ -1572,4 +1572,7 @@ const enStrings = <String, String>{
   'Barcode': 'Barcode',
   'Scannen': 'Scan',
   'Unverträglichkeit': 'Intolerance',
+  'Zum Nachschlagen braucht Junels ein Modell – erst eines laden, dann scannen.': 'Junels needs a model to look things up – load one first, then scan.',
+  'Scannen nicht möglich': 'Scanning not possible',
+  'Kamera wird geöffnet …': 'Opening camera …',
 };

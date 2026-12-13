@@ -192,6 +192,11 @@ def patch_android():
                           '            <meta-data android:name="android.support.FILE_PROVIDER_PATHS"\n'
                           '                android:resource="@xml/junels_file_paths" />\n'
                           '        </provider>\n    </application>', 1)
+        if "com.google.mlkit.vision.DEPENDENCIES" not in s:
+            # Scanner-Modul (Barcode-Oberfläche und Erkennung) schon bei der Installation laden lassen
+            s = s.replace("</application>",
+                          '    <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="barcode_ui,barcode" />\n'
+                          '    </application>', 1)
         if "SCHEDULE_EXACT_ALARM" not in s:
             s = re.sub(r"(<manifest[^>]*>)", r'\1\n    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />', s, count=1)
         if ".AlarmReceiver" not in s:
@@ -312,6 +317,7 @@ dependencies {
             s += '''
 // Barcode/QR-Code: Google Code Scanner (Kamera-Oberfläche der Play-Dienste) und ML Kit für Fotos
 dependencies {
+    implementation("com.google.android.gms:play-services-base:18.5.0")
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
     implementation("com.google.android.gms:play-services-mlkit-barcode-scanning:18.3.1")
 }
