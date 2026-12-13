@@ -110,13 +110,19 @@ class _MacSidebarState extends State<MacSidebar> {
             }
             if (small) {
               // schmal: Gruppe als Symbol, Ziele im Menü daneben
-              items.add(PopupMenuButton<MenuTarget>(
-                tooltip: g.title,
-                position: PopupMenuPosition.over,
-                offset: const Offset(56, 0),
-                onSelected: _run,
-                itemBuilder: (_) => [for (final t in g.targets) PopupMenuItem(value: t, child: Row(children: [Icon(t.icon, size: 18, color: c.muted), const SizedBox(width: 12), Text(t.title)]))],
-                child: IgnorePointer(child: row(g.icon, g.title, badge: g.badge)),
+              items.add(Builder(
+                builder: (bctx) => row(g.icon, g.title, badge: g.badge, onTap: () async {
+                  final ctx = _nav;
+                  final box = bctx.findRenderObject();
+                  if (ctx == null || box is! RenderBox) return;
+                  final o = box.localToGlobal(Offset(box.size.width, 0));
+                  final t = await showMenu<MenuTarget>(
+                    context: ctx,
+                    position: RelativeRect.fromLTRB(o.dx, o.dy, o.dx + 1, o.dy + 1),
+                    items: [for (final t in g.targets) PopupMenuItem(value: t, child: Row(children: [Icon(t.icon, size: 18, color: c.muted), const SizedBox(width: 12), Text(t.title)]))],
+                  );
+                  if (t != null) _run(t);
+                }),
               ));
               continue;
             }
@@ -137,7 +143,8 @@ class _MacSidebarState extends State<MacSidebar> {
             EngineStatus.error => c.red,
             EngineStatus.none => c.faint,
           };
-          return AnimatedContainer(
+          // liegt über dem Navigator: eigene Material-Fläche für Text und Tipp-Effekte
+          return Material(type: MaterialType.transparency, child: AnimatedContainer(
             duration: const Duration(milliseconds: 200),
             curve: Curves.easeOutCubic,
             width: small ? MacSidebar.narrow : MacSidebar.wide,
@@ -196,7 +203,7 @@ class _MacSidebarState extends State<MacSidebar> {
                 const SizedBox(height: 8),
               ]),
             ),
-          );
+          ));
         },
       ),
     );

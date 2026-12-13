@@ -248,7 +248,9 @@ class QuickFabLayer extends StatelessWidget {
         },
       );
     }
-    return Stack(children: [
+    // Eigene Overlay-Ebene: Diese Ebene liegt über dem Navigator, Hinweise (Tooltips) der Figur und der
+    // Seitenleiste brauchen aber ein Overlay über sich – sonst zeigt Flutter statt der Figur einen Fehler.
+    return _LayerOverlay(child: Stack(children: [
       Positioned.fill(child: body),
       ListenableBuilder(
         listenable: Listenable.merge([ShellControls.pages, ShellControls.popup, ShellControls.immersive, ShellControls.pageActions, MacSidebar.collapsed, JunelsSeat.away]),
@@ -304,8 +306,29 @@ class QuickFabLayer extends StatelessWidget {
           );
         },
       ),
-    ]);
+    ]));
   }
+}
+
+/// Overlay mit einem einzigen Eintrag, der beim Neuaufbau der Eltern mitgezogen wird.
+class _LayerOverlay extends StatefulWidget {
+  const _LayerOverlay({required this.child});
+  final Widget child;
+  @override
+  State<_LayerOverlay> createState() => _LayerOverlayState();
+}
+
+class _LayerOverlayState extends State<_LayerOverlay> {
+  late final OverlayEntry _entry = OverlayEntry(builder: (_) => widget.child, maintainState: true);
+
+  @override
+  void didUpdateWidget(covariant _LayerOverlay old) {
+    super.didUpdateWidget(old);
+    _entry.markNeedsBuild();
+  }
+
+  @override
+  Widget build(BuildContext context) => Overlay(initialEntries: [_entry]);
 }
 
 /// Der Hauptknopf einer Unterseite („Neu“, „App freigeben“ …).
