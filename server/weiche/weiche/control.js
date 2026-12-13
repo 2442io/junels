@@ -6,6 +6,7 @@
   const B = JSON.parse(root.dataset.boot);
   const APP = B.app || { name: 'blastified', domain: 'blastified.ai', zip: 'brand2social-v50.zip', maintenance: 'Wir machen gerade ein Update. Deine Kampagnen und Daten sind sicher.', paths: ['/_q/', '/_t/'] };
   let S = null;              // Zustand vom Server
+  let R = null;              // Update-Liste von GitHub (ab 1.5.0): {web, weiche, local} oder {error}
   let busy = false;
   const openMt = new Set();   // offene Wartungs-Bereiche über Neuladen hinweg merken
 
@@ -43,7 +44,30 @@
   }
 
   async function load() {
-    try { S = await api('state'); render(); } catch (e) { root.innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+    try { S = await api('state'); render(); } catch (e) { root.innerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
+    if (S.updates) loadRemote();
+  }
+
+  // ─────────────────────────────────────────── Von GitHub holen (ab 1.5.0)
+  async function loadRemote() {
+    try { R = (await api('remote')).remote; } catch (e) { R = { error: e.message }; }
+    const box = document.getElementById('remote');
+    if (box) box.innerHTML = remoteHtml();
+  }
+  const mb = n => n ? ` · ${(n / 1048576).toFixed(1)} MB` : '';
+  function remoteHtml() {
+    if (!R) return '<p class="hint"><span class="spin"></span> Suche nach Updates…</p>';
+    if (R.error) return `<p class="err">${esc(R.error)}</p><button class="btn sm" data-remote="1">Nochmal suchen</button>`;
+    const w = R.web, g = R.weiche, bk = (S.weiche_backups || [])[0];
+    const webRow = !w ? '' : w.have
+      ? `<div class="rrow"><div><b>App ${esc(w.version)}</b><small>neueste auf GitHub – ist schon da ✓</small></div></div>`
+      : `<div class="rrow"><div><b>App ${esc(w.version)}</b><small>${w.newer ? 'neu auf GitHub' : 'auf GitHub (nicht neuer als die neueste hier)'}${mb(w.size)}</small></div>
+          <label class="chk"><input type="checkbox" id="pull-t" checked> danach auf T</label>
+          <button class="btn ${w.newer ? 'primary' : ''} sm" data-pull="1">Holen</button></div>`;
+    const weicheRow = !g ? '' : `<div class="rrow"><div><b>Weiche ${esc(S.weiche)}</b><small>${g.newer ? `Version ${esc(g.version)} verfügbar${mb(g.size)} – mit Sicherung und Selbsttest` : 'aktuell ✓'}</small></div>
+          ${g.newer ? `<button class="btn sm" data-wupdate="${esc(g.version)}">Weiche aktualisieren</button>` : ''}
+          ${bk ? `<button class="btn sm ghost" data-wrestore="1" title="Sicherung ${esc(bk.dir)}">Zurück auf ${esc(bk.version)}</button>` : ''}</div>`;
+    return webRow + weicheRow + `<p class="hint">Quelle: GitHub-Release „aktuell“, jede Datei mit Prüfsumme${R.built ? ' · gebaut ' + esc(when(R.built)) : ''}.</p><div id="pull-out" aria-live="polite"></div>`;
   }
 
   // ─────────────────────────────────────────── Darstellung
@@ -126,6 +150,7 @@
         promote: `${esc(LABEL[h.channel] || h.channel)}: ${esc(h.from || '–')} → <b>${esc(h.to)}</b> (befördert)`,
         rollback: `${esc(LABEL[h.channel] || h.channel)}: zurück auf <b>${esc(h.to)}</b>`,
         upload: `<b>${esc(h.to)}</b> hochgeladen`, live_failed: `${esc(LABEL[h.channel] || '')}: Live-Test ${esc(h.to)} rot`, delete: `${esc(h.to)} gelöscht`, check_failed: `${esc(LABEL[h.channel] || '')}: Prüfung ${esc(h.to)} fehlgeschlagen`,
+        pull: `<b>${esc(h.to)}</b> von GitHub geholt`, weiche_update: `Weiche ${esc(h.from || '')} → <b>${esc(h.to)}</b>`, weiche_failed: `Weiche ${esc(h.to)}: Update fehlgeschlagen`, weiche_restore: `Weiche zurück auf <b>${esc(h.to)}</b>`,
         hosts: 'Domains geändert', settings: 'Zugang geändert',
         access: `${esc(LABEL[h.channel] || '')}: Zugang geändert`,
         maintenance_on: `${esc(LABEL[h.channel] || '')}: Wartungsmodus gestartet`, maintenance_off: `${esc(LABEL[h.channel] || '')}: Wartungsmodus beendet`, setup: 'Eingerichtet', emergency_login: 'Notzugang benutzt', emergency_failed: 'Notzugang: falscher Versuch',
@@ -148,6 +173,11 @@
         <h2 id="h-ch">Kanäle</h2>
         <div class="chans">${chCard('t')}${arrow('t', 'q')}${chCard('q')}${arrow('q', 'prod')}${chCard('prod')}</div>
       </section>
+
+      ${S.updates ? `<section aria-labelledby="h-gh" class="block">
+        <h2 id="h-gh">Updates von GitHub</h2>
+        <div id="remote" class="remote">${remoteHtml()}</div>
+      </section>` : ''}
 
       <section aria-labelledby="h-up" class="block">
         <h2 id="h-up">Neue Version hochladen</h2>
@@ -232,6 +262,32 @@
     const b = e.target.closest('button');
     if (!b) return;
     const sel = ch => root.querySelector(`[data-sel="${ch}"]`).value;
+    if (b.dataset.remote) { R = null; document.getElementById('remote').innerHTML = remoteHtml(); loadRemote(); return; }
+    if (b.dataset.pull) {
+      const toT = (document.getElementById('pull-t') || {}).checked;
+      run(b, async () => {
+        const r = await api('pull', { to_t: !!toT });
+        toast(`${r.version} von GitHub geholt (${r.files} Dateien).`);
+        await load();
+        const out = document.getElementById('up-out');
+        if (out) out.innerHTML = `<p class="hint">${esc(r.version)} · SHA-256 <code>${esc(r.sha256)}</code></p>` + (r.audit ? abHtml(r.audit, 'Code-Prüfung ' + r.version) : '') + (r.assign ? (r.assign.switched ? healthHtml(r.assign.health, `Auf T aktiv`) + (r.assign.live ? abHtml(r.assign.live, 'Live-Test T') : '') : `<p class="err">Nicht auf T aktiviert: ${esc(r.assign.error || 'Prüfung fehlgeschlagen')}</p>${healthHtml(r.assign.health, '')}`) : '');
+      });
+      return;
+    }
+    if (b.dataset.wupdate) {
+      if (!confirm(`Weiche auf ${b.dataset.wupdate} aktualisieren?\n\nDie jetzige Weiche wird gesichert. Besteht die neue den Selbsttest nicht, springt sie sofort zurück.`)) return;
+      run(b, async () => {
+        const r = await api('weiche_update');
+        toast(`Weiche ${r.weiche} aktiv.` + (r.selftest && r.selftest.ok === null ? ' Selbsttest nicht möglich – bitte Seite prüfen.' : ''));
+        setTimeout(() => location.reload(), 1200);   // neue Oberfläche laden
+      });
+      return;
+    }
+    if (b.dataset.wrestore) {
+      if (!confirm('Die zuletzt gesicherte Weiche wieder einsetzen?')) return;
+      run(b, async () => { const r = await api('weiche_restore'); toast(`Weiche ${r.version} wieder aktiv.`); setTimeout(() => location.reload(), 1200); });
+      return;
+    }
     if (b.dataset.copy) {
       navigator.clipboard.writeText(b.dataset.copy).then(() => toast('Link kopiert.'), () => toast('Kopieren nicht möglich – Link markieren und kopieren.', 'bad'));
       return;

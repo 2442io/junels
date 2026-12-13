@@ -1,4 +1,4 @@
-# Weiche 1.4.1 – Versionsverwaltung für blastified und snaff
+# Weiche 1.5.0 – Versionsverwaltung für blastified, snaff und Junels
 
 **Ein Paket für beide Apps.** Der Code ist identisch; worin sich die Apps unterscheiden (Name, Präfix
 der Konstanten und Cookies, Health-Pfad, Asset-Ordner, Kanal-Pfade, Versionserkennung), steht im
@@ -30,6 +30,15 @@ Die Vorlagen nach `env/prod.env`, `env/q.env`, `env/t.env` kopieren und ausfüll
 | Versions-ZIP | `brand2social-vNN.zip` (Nummer aus `B2S_VERSION`) | `snaff_vNNN.zip` (Nummer aus `SNAFF_CODE_VERSION`) |
 | Datenbank je Kanal | eigene Datenbank | eine Datenbank, `DB_PREFIX` geo_ / q_geo_ / t_geo_ |
 | Notzugang im Passwort-Manager | `notzugang@blastified.ai` | `notzugang@snaff.ai` |
+
+## Neu in 1.5.0 – Updates direkt aus /control holen
+
+- Neuer Bereich **„Updates von GitHub“** über „Neue Version hochladen“. Er zeigt die neueste App-Version und Weiche aus der Update-Liste und holt sie mit einem Klick („Holen“, optional direkt auf T; „Weiche aktualisieren“).
+- **Quelle fest im App-Profil:** `'updates' => 'https://github.com/…/releases/download/aktuell/updates.json'`. Fehlt der Eintrag in `data/app.php`, liest die Weiche ihn aus `weiche/app.<name>.php`. Ohne Eintrag gibt es den Bereich nicht (blastified, snaff unverändert).
+- **Sicherheit:** nur https, nur github.com und dessen Download-Server, nur Dateien aus demselben Release-Ordner wie die Liste, jede Datei mit SHA-256. Holen und Weiche-Update zählen wie Hochladen (bei „2FA nötig“ nur mit zweitem Faktor) und stehen im Verlauf.
+- **Weiche-Update:** Getauscht wird nur `weiche/`; `data/`, `env/`, `versions/`, `shared/` bleiben. Die alte Weiche wird nach `data/weiche-alt-…` gesichert (die letzten drei bleiben). Danach ein Selbsttest: `/_weiche/health` muss die neue Nummer melden und `/control` ohne PHP-Fehler antworten. Sonst springt die Weiche sofort zurück. „Zurück auf …“ holt die letzte Sicherung.
+- **Notfall per FTP:** Ordner `weiche/` löschen und den neuesten `data/weiche-alt-…` in `weiche/` umbenennen.
+- Voraussetzung: PHP-Erweiterungen `curl` und `zip`; der Server muss github.com erreichen dürfen.
 
 ## Neu in 1.4.1 – App-Profil geht beim Update nicht mehr verloren
 

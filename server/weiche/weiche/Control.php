@@ -304,16 +304,17 @@ final class Control
     private static function api(string $action): void
     {
         require_once __DIR__ . '/Abnahme.php';
+        require_once __DIR__ . '/Updates.php';
         $me = self::me();
         if (!hash_equals(self::csrf($me), (string)($_SERVER['HTTP_X_CSRF'] ?? ''))) { self::json(['ok' => false, 'error' => 'Sitzung abgelaufen – Seite neu laden.'], 403); return; }
         $in = json_decode((string)file_get_contents('php://input'), true) ?: [];
-        $risky = in_array($action, ['assign', 'promote', 'rollback', 'upload', 'delete', 'hosts', 'settings', 'maintenance', 'access'], true);
+        $risky = in_array($action, ['assign', 'promote', 'rollback', 'upload', 'pull', 'weiche_update', 'weiche_restore', 'delete', 'hosts', 'settings', 'maintenance', 'access'], true);
         if ($risky && !empty(self::cfg()['require_mfa']) && !$me['mfa']) {
             self::json(['ok' => false, 'error' => 'Für diese Aktion ist eine Anmeldung mit zweitem Faktor nötig (oder der Notzugang).'], 403); return;
         }
         try {
             $r = match ($action) {
-                'state' => self::state(),
+                'state' => self::state() + ['updates' => Updates::manifestUrl() !== null, 'weiche_backups' => Updates::backups()],
                 'check' => self::check((string)($in['channel'] ?? ''), (string)($in['version'] ?? ''), false),
                 'audit' => self::audit((string)($in['version'] ?? '')),
                 'live' => self::liveTest((string)($in['channel'] ?? '')),
@@ -321,6 +322,10 @@ final class Control
                 'promote' => self::promote((string)($in['from'] ?? ''), (string)($in['to'] ?? ''), !empty($in['force'])),
                 'rollback' => self::rollback((string)($in['channel'] ?? '')),
                 'upload' => self::upload(),
+                'remote' => self::remote(),
+                'pull' => self::pull(!empty($in['to_t'])),
+                'weiche_update' => self::weicheUpdate(),
+                'weiche_restore' => self::weicheRestore(),
                 'delete' => self::delete((string)($in['version'] ?? '')),
                 'preview' => self::preview((string)($in['channel'] ?? ''), (string)($in['version'] ?? '')),
                 'maintenance' => self::maintenance($in),
@@ -713,8 +718,15 @@ final class Control
         $hash = hash_file('sha256', $f['tmp_name']);
         $expect = strtolower(trim((string)($_POST['sha256'] ?? '')));
         if ($expect !== '' && !hash_equals($expect, $hash)) throw new RuntimeException('Prüfsumme stimmt nicht – Datei nicht verwenden.');
+        return self::installZip($f['tmp_name'], $hash, !empty($_POST['to_t']), 'upload', '');
+    }
+
+    /** Versions-ZIP prüfen und nach versions/vNN entpacken – fürs Hochladen und fürs Holen von GitHub (ab 1.5.0). */
+    private static function installZip(string $file, string $hash, bool $toT, string $action, string $src): array
+    {
+        if (!class_exists('ZipArchive')) throw new RuntimeException('Auf dem Server fehlt die PHP-Erweiterung „zip“.');
         $zip = new ZipArchive();
-        if ($zip->open($f['tmp_name']) !== true) throw new RuntimeException('Keine gültige ZIP-Datei.');
+        if ($zip->open($file) !== true) throw new RuntimeException('Keine gültige ZIP-Datei.');
 
         // Namen prüfen, gemeinsamen Ordner (vNN/) erkennen
         $names = [];
@@ -762,14 +774,66 @@ final class Control
             self::rrmdir($tmp);
             throw $e;
         }
-        self::history(['action' => 'upload', 'to' => $v, 'note' => "$files Dateien, SHA-256 " . substr($hash, 0, 16) . '…' . ($skipped ? ", $skipped kanal-eigene Dateien ausgelassen" : '')]);
+        self::history(['action' => $action, 'to' => $v, 'note' => ($src !== '' ? "$src · " : '') . "$files Dateien, SHA-256 " . substr($hash, 0, 16) . '…' . ($skipped ? ", $skipped kanal-eigene Dateien ausgelassen" : '')]);
         $out = ['version' => $v, 'sha256' => $hash, 'files' => $files, 'skipped' => $skipped];
         try { $out['audit'] = self::audit($v)['audit']; } catch (Throwable $e) { $out['audit'] = ['status' => 'fail', 'items' => [['level' => 'fail', 'test' => 'Abnahme', 'msg' => $e->getMessage()]]]; }
-        if (!empty($_POST['to_t'])) {
-            try { $out['assign'] = self::assign('t', $v, false, 'assign', 'nach dem Hochladen'); }
+        if ($toT) {
+            try { $out['assign'] = self::assign('t', $v, false, 'assign', $action === 'pull' ? 'nach dem Holen' : 'nach dem Hochladen'); }
             catch (Throwable $e) { $out['assign'] = ['switched' => false, 'error' => $e->getMessage()]; }
         }
         return $out;
+    }
+
+    // ═══════════════════════════ Von GitHub holen (ab 1.5.0) ═════════════════
+
+    /** Was gibt es neu? Vergleicht die Update-Liste mit dem, was hier liegt. */
+    private static function remote(): array
+    {
+        $m = Updates::manifest();
+        $web = $m['web'] ?? null;
+        if ($web) {
+            $web['have'] = is_dir(Weiche::root() . '/versions/' . $web['version']);
+            $nums = array_map(fn($d) => (int)substr(basename($d), 1), glob(Weiche::root() . '/versions/v[0-9]*', GLOB_ONLYDIR) ?: []);
+            $web['newer'] = !$web['have'] && (int)preg_replace('/\D/', '', $web['version']) > ($nums ? max($nums) : 0);
+        }
+        $w = $m['weiche'] ?? null;
+        if ($w) $w['newer'] = version_compare($w['version'], Weiche::VERSION, '>');
+        return ['remote' => ['web' => $web, 'weiche' => $w, 'built' => $m['built'], 'local' => Weiche::VERSION]];
+    }
+
+    /** Neueste App-Version laden, prüfen und wie ein Hochladen einspielen. */
+    private static function pull(bool $toT): array
+    {
+        $web = Updates::manifest()['web'] ?? null;
+        if (!$web) throw new RuntimeException('In der Update-Liste ist keine App-Version.');
+        if (is_dir(Weiche::root() . '/versions/' . $web['version'])) throw new RuntimeException($web['version'] . ' ist schon vorhanden.');
+        $tmp = Updates::download($web);
+        try { return self::installZip($tmp, $web['sha256'], $toT, 'pull', 'von GitHub ' . $web['file']); }
+        finally { @unlink($tmp); }
+    }
+
+    private static function weicheUpdate(): array
+    {
+        $w = Updates::manifest()['weiche'] ?? null;
+        if (!$w) throw new RuntimeException('In der Update-Liste ist keine Weiche.');
+        if (!version_compare($w['version'], Weiche::VERSION, '>')) throw new RuntimeException('Weiche ' . Weiche::VERSION . ' ist schon aktuell.');
+        $tmp = Updates::download($w);
+        try {
+            $siteUrl = self::$ctx['origin'] . self::$ctx['dir'];
+            $r = Updates::replaceWeiche($tmp, $w['version'], $siteUrl);
+        } catch (Throwable $e) {
+            self::history(['action' => 'weiche_failed', 'to' => $w['version'], 'note' => $e->getMessage()]);
+            throw $e;
+        } finally { @unlink($tmp); }
+        self::history(['action' => 'weiche_update', 'from' => Weiche::VERSION, 'to' => $w['version'], 'note' => "Sicherung {$r['backup']} · Selbsttest: {$r['selftest']['msg']}"]);
+        return ['weiche' => $w['version'], 'from' => Weiche::VERSION] + $r;
+    }
+
+    private static function weicheRestore(): array
+    {
+        $r = Updates::restoreLatest();
+        self::history(['action' => 'weiche_restore', 'from' => Weiche::VERSION, 'to' => $r['version']]);
+        return $r;
     }
 
     private static function rrmdir(string $d): void

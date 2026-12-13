@@ -1,13 +1,15 @@
 # Packt die neueste Server-Version (server/agent-api/vN – Webseite und API) als Zip und legt sie ins Release "aktuell":
 #   https://github.com/2442io/junels/releases/download/aktuell/junels-api.zip   (immer die neueste)
 #   …/junels-api_vN.zip                                                          (mit Versionsnummer)
-# Das Zip wird über /control hochgeladen und zugewiesen.
+#   …/junels-weiche.zip, …/junels-weiche-X.Y.Z.zip                             (Weiche: Erstinstallation und Update)
+#   …/updates.json                                                               (Update-Liste für /control: Version, Adresse, SHA-256)
+# Ab Weiche 1.5.0 holt /control beides selbst („Updates von GitHub“); Hochladen geht weiterhin.
 name: Server-Zip
 
 on:
   push:
     branches: [main]
-    paths: ['server/agent-api/v*/**', '.github/workflows/server-zip.yml']
+    paths: ['server/agent-api/v*/**', 'server/weiche/**', '.github/workflows/server-zip.yml']
   workflow_dispatch:
 
 permissions:
@@ -27,9 +29,29 @@ jobs:
           (cd "server/agent-api/v$N" && zip -qr "$GITHUB_WORKSPACE/dist/junels-api_v$N.zip" . -x '.*')
           cp "dist/junels-api_v$N.zip" dist/junels-api.zip
           unzip -l "dist/junels-api_v$N.zip" | tail -1
+          echo "N=$N" >> "$GITHUB_ENV"
+      - name: Weiche packen und Update-Liste schreiben
+        run: |
+          W=$(grep -oP "const VERSION = '\K[0-9.]+" server/weiche/weiche/Weiche.php)
+          echo "Weiche $W"
+          rm -rf /tmp/w && mkdir -p /tmp/w && cp -a server/weiche /tmp/w/junels-agent-api
+          (cd /tmp/w && zip -qr "$GITHUB_WORKSPACE/dist/junels-weiche-$W.zip" junels-agent-api -x '*.DS_Store')
+          cp "dist/junels-weiche-$W.zip" dist/junels-weiche.zip
+          python3 - "$N" "$W" <<'PY'
+          import hashlib, json, os, sys, datetime
+          n, w = sys.argv[1], sys.argv[2]
+          base = 'https://github.com/2442io/junels/releases/download/aktuell/'
+          def pkg(f, v):
+              p = os.path.join('dist', f)
+              return {'version': v, 'url': base + f, 'sha256': hashlib.sha256(open(p, 'rb').read()).hexdigest(), 'size': os.path.getsize(p)}
+          m = {'app': 'junels', 'built': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
+               'web': pkg(f'junels-api_v{n}.zip', f'v{n}'), 'weiche': pkg(f'junels-weiche-{w}.zip', w)}
+          json.dump(m, open('dist/updates.json', 'w'), indent=1)
+          print(json.dumps(m, indent=1))
+          PY
       - name: Ins Release "aktuell" legen
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view aktuell >/dev/null 2>&1 || gh release create aktuell --title "Aktuelle Version" --notes "Immer die neueste Version." --target main
-          gh release upload aktuell dist/*.zip --clobber
+          gh release upload aktuell dist/*.zip dist/updates.json --clobber

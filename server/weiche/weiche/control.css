@@ -160,3 +160,10 @@ legend { font-weight: 700; padding: 0 4px; }
 .abn.ab-ok{border-left-color:#16a34a}.abn.ab-warn{border-left-color:#d97706}.abn.ab-fail{border-left-color:#dc2626}
 .abn p{margin:0 0 .3rem}.abn ul{margin:0;padding-left:1.1rem}.abn li{margin:.15rem 0;word-break:break-word}
 .abn li.l-fail{color:#991b1b}.abn li.l-warn{color:#92400e}.abn li.l-ok{color:#166534}.abn li.l-info{color:#64748b}
+
+/* Updates von GitHub (ab 1.5.0) */
+.remote { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 6px 16px 10px; }
+.rrow { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.rrow > div { flex: 1 1 220px; display: grid; gap: 2px; }
+.rrow small { color: var(--muted); font-size: 13px; }
+.remote .hint { margin: 10px 0 0; }
