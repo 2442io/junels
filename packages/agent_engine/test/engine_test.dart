@@ -2854,6 +2854,58 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
     check(m == 2 && g.byName('Login bauen')?.type == 'idee' && g.byName('Board Agent') != null, 'MCP-Einträge mit Quelle verbunden');
   });
 
+  await group('Wissensnetz: Dubletten, Fragen, Tempo', () async {
+    final g = KnowledgeGraph();
+    final geo = g.upsert('Geobob', type: 'projekt', summary: 'GEO Checker für Webseiten');
+    final jun = g.upsert('Junels', type: 'produkt', summary: 'lokaler KI-Agent');
+    check(g.upsert('Exporte', type: 'funktion').id == g.upsert('Export').id, 'Mehrzahl = derselbe Knoten');
+    g.relate(g.upsert('Login', type: 'funktion').id, geo.id, 'teil_von');
+    g.relate(g.upsert('PDF-Bericht', type: 'funktion').id, geo.id, 'teil_von');
+    g.relate(g.upsert('Web-Crawler', type: 'funktion').id, jun.id, 'teil_von');
+    g.relate(g.upsert('Login · Junels', type: 'funktion').id, jun.id, 'teil_von');
+    final dupA = g.upsert('Anmeldung per SSO', type: 'idee', summary: 'Anmelden mit Firmenkonto');
+    final dupB = g.upsert('SSO-Anmeldung', type: 'idee', summary: 'Anmelden mit dem Firmenkonto über SSO');
+    g.relate(dupB.id, jun.id, 'für');
+    final dn = g.duplicateNodes();
+    check(dn.any((d) => {d.keep, d.drop}.containsAll([dupA.id, dupB.id])), 'Dublette mit vertauschten Wörtern erkannt');
+    check(!dn.any((d) => g.nodes[d.keep]!.name.startsWith('Login') && g.nodes[d.drop]!.name.startsWith('Login')), 'Login in zwei Projekten ist keine Dublette');
+    final pair = dn.firstWhere((d) => {d.keep, d.drop}.containsAll([dupA.id, dupB.id]));
+    final kept = g.merge(pair.keep, pair.drop)!;
+    check(g.nodes.length == 8 && g.neighbors(kept.id).any((x) => x.$2.id == jun.id), 'Zusammenführen nimmt Verbindungen mit');
+    check(g.byName(pair.keep == dupA.id ? 'SSO-Anmeldung' : 'Anmeldung per SSO')?.id == kept.id, 'alter Name führt zum bleibenden Knoten');
+    final a1 = askGraph(g, 'Welche Funktionen hat Geobob?');
+    check(a1.direct && a1.text.contains('Login') && a1.text.contains('PDF-Bericht'), 'Frage: Funktionen eines Projekts');
+    final a2 = askGraph(g, 'Was haben Geobob und Junels gemeinsam?');
+    check(a2.text.contains('Gemeinsam') && a2.text.contains('Login'), 'Frage: Vergleich zweier Projekte: ${a2.text}');
+    final a3 = askGraph(g, 'Zu welchem Projekt gehört der Web-Crawler?');
+    check(a3.text.contains('Junels'), 'Frage: wozu gehört');
+    final a4 = askGraph(g, 'Wie viele Punkte hat das Netz?');
+    check(a4.text.contains('${g.nodes.length} Punkte'), 'Frage: wie viele');
+    check(graphContext(g, 'Geobob').contains('Geobob'), 'Auszug fürs Sprachmodell');
+    final t = KnowledgeGraphTool(() => g, save: () async {});
+    check((await t.run({'action': 'ask', 'question': 'Welche Funktionen hat Junels?'}, ToolContext())).contains('Web-Crawler'), 'Werkzeug: ask');
+    // Tempo: 3000 Punkte einlesen, anordnen, Dubletten suchen
+    final big = KnowledgeGraph();
+    final sw = Stopwatch()..start();
+    for (var p = 0; p < 60; p++) {
+      addDocumentToGraph(big,
+          project: 'Projekt $p', file: 'README $p.md', text: '## Features\n${List.generate(40, (i) => '- Funktion ${(p * 7 + i) % 300} Modul ${i % 9}').join('\n')}');
+    }
+    final tImport = sw.elapsedMilliseconds;
+    final lay = big.layout3d();
+    final tLayout = sw.elapsedMilliseconds - tImport;
+    big.upsert('Neu dazu', type: 'idee');
+    final lay2 = big.layout3d(prev: lay);
+    final tInc = sw.elapsedMilliseconds - tImport - tLayout;
+    big.duplicateNodes();
+    final tDup = sw.elapsedMilliseconds - tImport - tLayout - tInc;
+    check(lay.length == big.nodes.length - 1 && lay2.length == big.nodes.length, '${big.nodes.length} Punkte angeordnet');
+    final moved = lay.keys.where((k) => (lay[k]!.$1 - lay2[k]!.$1).abs() > 0.2).length;
+    check(moved < lay.length * 0.1, 'Neuer Punkt: der Rest bleibt, wo er war ($moved bewegt)');
+    check(tImport < 8000 && tLayout < 20000, 'Tempo: Einlesen ${tImport}ms, Anordnen ${tLayout}ms, neu ${tInc}ms, Dubletten ${tDup}ms');
+    print('  Wissensnetz-Tempo: ${big.nodes.length} Punkte, Einlesen ${tImport}ms, Anordnen ${tLayout}ms, schrittweise ${tInc}ms, Dubletten ${tDup}ms');
+  });
+
   await group('Junels-Rechner: verschlüsselt anfragen', () async {
     const code = 'ABCD-EFGH-JKLM';
     final host = ComputeHost(code: code, name: 'mini', engine: () => _EchoBackend(), modelName: () => 'Echo 1B', port: 47391);

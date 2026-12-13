@@ -4,6 +4,7 @@
 import 'dart:convert';
 
 import '../knowledge_graph.dart';
+import 'graph_ask.dart';
 import 'network_tools.dart' show httpGetText;
 import 'tool.dart';
 
@@ -45,19 +46,22 @@ class KnowledgeGraphTool extends AgentTool {
       'doppelentwicklung lücke gap joint venture kooperation zusammenbringen synergie überblick portfolio repo';
   @override
   String get description => 'Dein Netz aus Projekten, Produkten, Funktionen, Personen und Ideen: eintragen (add), verbinden (relate), '
-      'nachschlagen (find) oder auswerten (insights: doppelt gebaut, Lücken, was sich zusammenbringen lässt). '
+      'nachschlagen (find), Fragen dazu beantworten (ask: z. B. „Welche Funktionen hat X?“, „Wo wird Y genutzt?“, „Was haben X und Y gemeinsam?“), '
+      'Dubletten finden und zusammenführen (duplicates, merge) oder auswerten (insights: doppelt gebaut, Lücken, was sich zusammenbringen lässt). '
       'Trag Neues ein, sobald der Nutzer über seine Projekte erzählt.';
   @override
   List<ToolParam> get params => const [
-        ToolParam('action', ParamType.enumeration, 'add, relate, find, insights oder remove', values: ['add', 'relate', 'find', 'insights', 'remove']),
+        ToolParam('action', ParamType.enumeration, 'add, relate, find, ask, insights, duplicates, merge oder remove',
+            values: ['add', 'relate', 'find', 'ask', 'insights', 'duplicates', 'merge', 'remove']),
+        ToolParam('question', ParamType.string, 'Frage ans Netz in eigenen Worten (ask)'),
         ToolParam('name', ParamType.string, 'Name des Knotens (add/find/remove) bzw. Suchtext'),
         ToolParam('type', ParamType.enumeration, 'Art (add)', values: ['projekt', 'produkt', 'funktion', 'technik', 'person', 'kunde', 'idee', 'dokument', 'notiz']),
         ToolParam('summary', ParamType.string, 'ein, zwei Sätze, was es ist (add)'),
         ToolParam('tags', ParamType.string, 'Schlagwörter, Zielgruppe, Markt – mit Komma (add)'),
         ToolParam('part_of', ParamType.string, 'gehört zu (Produkt/Projekt), mehrere mit Komma (add)'),
         ToolParam('uses', ParamType.string, 'nutzt (Technik, andere Funktion), mit Komma (add)'),
-        ToolParam('from', ParamType.string, 'von (relate)'),
-        ToolParam('to', ParamType.string, 'zu (relate)'),
+        ToolParam('from', ParamType.string, 'von (relate) bzw. der Knoten, der aufgeht (merge)'),
+        ToolParam('to', ParamType.string, 'zu (relate) bzw. der Knoten, der bleibt (merge)'),
         ToolParam('relation', ParamType.enumeration, 'Beziehung (relate)', values: ['teil_von', 'nutzt', 'ergänzt', 'ähnlich', 'konkurriert', 'für', 'von', 'verwandt']),
         ToolParam('kind', ParamType.enumeration, 'welche Einsichten (insights)', values: ['alle', 'doppelt', 'luecken', 'synergien']),
         ToolParam('source', ParamType.string, 'woher (Repo-/Web-Adresse, Dokument); leer = dieser Chat'),
@@ -114,6 +118,24 @@ class KnowledgeGraphTool extends AgentTool {
         g.relate(a.id, b.id, rel);
         await save();
         return 'Verbunden: ${a.name} ${graphRelations[rel] ?? rel} ${b.name}.';
+      case 'ask':
+        final q = '${args['question'] ?? ''}'.trim().isEmpty ? name : '${args['question']}'.trim();
+        if (q.isEmpty) throw ToolException('question fehlt');
+        final a = askGraph(g, q);
+        return '${a.text}${a.context.isEmpty ? '' : '\n\nAuszug aus dem Wissensnetz:\n${a.context}'}';
+      case 'duplicates':
+        final d = g.duplicateNodes();
+        if (d.isEmpty) return 'Keine Dubletten im Wissensnetz (${g.nodes.length} Knoten).';
+        return '${d.length} mögliche Dubletten (bleibt = geht auf):\n'
+            '${d.take(25).map((x) => '- ${g.nodes[x.keep]?.name} = ${g.nodes[x.drop]?.name} (${x.why})').join('\n')}\n'
+            'Zusammenführen nur nach Rückfrage beim Nutzer: action=merge, to=bleibt, from=geht auf.';
+      case 'merge':
+        final keep = g.byName('${args['to'] ?? ''}'), drop = g.byName('${args['from'] ?? ''}');
+        if (keep == null || drop == null) throw ToolException('Nicht im Wissensnetz: ${keep == null ? args['to'] : args['from']}');
+        if (keep.id == drop.id) return 'Das ist schon derselbe Knoten.';
+        g.merge(keep.id, drop.id);
+        await save();
+        return 'Zusammengeführt: ${drop.name} ist jetzt Teil von ${keep.name}.';
       case 'remove':
         final n = g.byName(name);
         if (n == null) throw ToolException('Nicht im Wissensnetz: $name');

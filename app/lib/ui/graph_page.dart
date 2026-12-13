@@ -2,8 +2,12 @@
 // Ähnliches liegt beieinander, Verbundenes ist mit feinen Linien verknüpft. Ziehen dreht, zwei Finger zoomen,
 // Antippen zeigt Details. Darunter die Einsichten: doppelt gebaut, Lücken, was zusammenpasst.
 
+import 'dart:async';
 import 'dart:convert';
+import 'dart:isolate';
 import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' show PointMode;
 
 import 'package:agent_engine/agent_engine.dart';
 import 'package:flutter/material.dart';
@@ -14,6 +18,8 @@ import '../l10n.dart';
 import '../state/app_controller.dart';
 import '../state/app_scope.dart';
 import 'mcp_page.dart';
+import '../state/voice_service.dart' show appLog;
+import 'markdown_lite.dart';
 import 'quick_nav.dart';
 
 Future<void> openGraph(BuildContext context) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const GraphPage()));
@@ -39,19 +45,106 @@ class GraphPage extends StatefulWidget {
   State<GraphPage> createState() => _GraphPageState();
 }
 
+/// Lage im Hintergrund berechnen – eigene Funktion, damit nur die Daten (nicht die Seite) mitgeschickt werden.
+Future<Map<String, (double, double, double)>> _layoutInBackground(Map<String, dynamic> json, Map<String, (double, double, double)>? prev) =>
+    Isolate.run(() => KnowledgeGraph.layoutFromJson((json, prev)));
+
+/// Blickwinkel – ändert sich jedes Bild, ohne die Seite neu aufzubauen.
+class _Cam extends ChangeNotifier {
+  double yaw = 0.6, pitch = -0.35, zoom = 1;
+  void bump() => notifyListeners();
+}
+
+/// Was gezeichnet wird – einmal je Stand des Netzes vorbereitet, nicht in jedem Bild.
+class _Scene {
+  _Scene(KnowledgeGraph g, Map<String, (double, double, double)> pos, Set<String> hidden) {
+    final list = [for (final n in g.nodes.values) if (!hidden.contains(n.type)) n];
+    final index = <String, int>{};
+    for (final n in list) {
+      index[n.id] = ids.length;
+      ids.add(n.id);
+      names.add(n.name.length > 34 ? '${n.name.substring(0, 32)}…' : n.name);
+      types.add(n.type);
+      colors.add(graphColor(n.type));
+      big.add(n.type == 'produkt' || n.type == 'projekt');
+    }
+    final n = ids.length;
+    x = Float32List(n);
+    y = Float32List(n);
+    z = Float32List(n);
+    degree = Int32List(n);
+    final ea = <int>[], eb = <int>[];
+    for (final e in g.edges.values) {
+      final i = index[e.from], j = index[e.to];
+      if (i == null || j == null) continue;
+      ea.add(i);
+      eb.add(j);
+      degree[i]++;
+      degree[j]++;
+    }
+    from = Int32List.fromList(ea);
+    to = Int32List.fromList(eb);
+    final rnd = math.Random(3);
+    for (var i = 0; i < n; i++) {
+      final p = pos[ids[i]];
+      if (p != null) {
+        x[i] = p.$1;
+        y[i] = p.$2;
+        z[i] = p.$3;
+      } else {
+        // noch nicht eingeordnet: zu einem eingeordneten Nachbarn, sonst leise in die Mitte
+        (double, double, double)? near;
+        for (final e in g.edgesOf(ids[i])) {
+          near = pos[e.from == ids[i] ? e.to : e.from];
+          if (near != null) break;
+        }
+        final c = near ?? (0.0, 0.0, 0.0);
+        x[i] = c.$1 + (rnd.nextDouble() - 0.5) * 0.12;
+        y[i] = c.$2 + (rnd.nextDouble() - 0.5) * 0.12;
+        z[i] = c.$3 + (rnd.nextDouble() - 0.5) * 0.12;
+      }
+    }
+    sx = Float32List(n);
+    sy = Float32List(n);
+    depth = Float32List(n);
+    radius = Float32List(n);
+    visible = Uint8List(n);
+    order = List<int>.generate(n, (i) => i);
+    present = {for (final t in g.nodes.values) t.type};
+  }
+
+  final ids = <String>[], names = <String>[], types = <String>[];
+  final colors = <Color>[];
+  final big = <bool>[];
+  late final Float32List x, y, z, sx, sy, depth, radius;
+  late final Uint8List visible;
+  late final Int32List degree, from, to;
+  late final List<int> order;
+  late final Set<String> present;
+  Float32List? _lineBuf;
+
+  Float32List lineBuf() => _lineBuf ??= Float32List(math.max(4, from.length * 4));
+}
+
 class _GraphPageState extends State<GraphPage> with SingleTickerProviderStateMixin {
   late final Ticker _ticker;
-  double _yaw = 0.6, _pitch = -0.35, _zoom = 1, _zoomStart = 1;
+  final _cam = _Cam();
+  double _zoomStart = 1;
   bool _auto = true;
   Duration _last = Duration.zero;
   int _layoutVersion = -1;
+  bool _layoutBusy = false;
+  Timer? _layoutTimer;
   Map<String, (double, double, double)> _pos = {};
-  List<(String, Offset, double)> _screen = []; // id, Bildpunkt, Größe – fürs Antippen
+  _Scene? _scene;
+  String _sceneKey = '';
   String? _sel;
-  Set<String> _focus = {}; // hervorgehobene Knoten (Einsicht, Suche)
+  Set<String> _focus = {}; // hervorgehobene Knoten (Einsicht, Suche, Antwort)
   final Set<String> _hidden = {}; // ausgeblendete Arten
   final _search = TextEditingController();
   String _q = '';
+  String _matchKey = '';
+  Set<String> _matches = {};
 
   @override
   void initState() {
@@ -59,7 +152,10 @@ class _GraphPageState extends State<GraphPage> with SingleTickerProviderStateMix
     _ticker = createTicker((t) {
       final dt = (t - _last).inMicroseconds / 1e6;
       _last = t;
-      if (_auto && dt > 0 && dt < 0.2) setState(() => _yaw += dt * 0.12);
+      if (_auto && dt > 0 && dt < 0.2) {
+        _cam.yaw += dt * 0.12;
+        _cam.bump();
+      }
     })
       ..start();
   }
@@ -67,14 +163,48 @@ class _GraphPageState extends State<GraphPage> with SingleTickerProviderStateMix
   @override
   void dispose() {
     _ticker.dispose();
+    _layoutTimer?.cancel();
+    _cam.dispose();
     _search.dispose();
     super.dispose();
   }
 
-  void _relayout(KnowledgeGraph g) {
-    if (_layoutVersion == g.version) return;
-    _layoutVersion = g.version;
-    _pos = g.layout3d();
+  /// Neu anordnen, wenn sich das Netz geändert hat – gebündelt und im Hintergrund, die Ansicht bleibt flüssig.
+  void _scheduleLayout(KnowledgeGraph g) {
+    if (_layoutVersion == g.version || _layoutBusy) return;
+    _layoutTimer?.cancel();
+    _layoutTimer = Timer(Duration(milliseconds: _pos.isEmpty ? 0 : 600), () => _runLayout(g));
+  }
+
+  Future<void> _runLayout(KnowledgeGraph g) async {
+    if (_layoutBusy || !mounted) return;
+    _layoutBusy = true;
+    final v = g.version;
+    try {
+      final prev = _pos.isEmpty ? null : Map.of(_pos);
+      final res = g.nodes.length < 150 ? g.layout3d(prev: prev) : await _layoutInBackground(g.toJson(), prev);
+      if (!mounted) return;
+      setState(() {
+        _pos = res;
+        _layoutVersion = v;
+        _sceneKey = '';
+      });
+    } catch (e) {
+      appLog('Wissensnetz', 'Anordnen: $e', error: true);
+      _layoutVersion = v;
+    } finally {
+      _layoutBusy = false;
+      if (mounted && g.version != _layoutVersion) _scheduleLayout(g);
+    }
+  }
+
+  _Scene _sceneFor(KnowledgeGraph g) {
+    final key = '${g.version}|$_layoutVersion|${_hidden.join(',')}|${_pos.length}';
+    if (_scene == null || key != _sceneKey) {
+      _scene = _Scene(g, _pos, _hidden);
+      _sceneKey = key;
+    }
+    return _scene!;
   }
 
   void _select(String? id, {Set<String>? focus}) => setState(() {
@@ -84,26 +214,42 @@ class _GraphPageState extends State<GraphPage> with SingleTickerProviderStateMix
       });
 
   void _tap(Offset p) {
+    final s = _scene;
+    if (s == null) return;
     String? best;
     var bd = double.infinity;
-    for (final (id, o, r) in _screen) {
-      final d = (o - p).distance;
-      if (d <= r + 18 && d < bd) {
+    for (var i = 0; i < s.ids.length; i++) {
+      if (s.visible[i] == 0) continue;
+      final d = (Offset(s.sx[i], s.sy[i]) - p).distance;
+      if (d <= s.radius[i] + 18 && d < bd) {
         bd = d;
-        best = id;
+        best = s.ids[i];
       }
     }
     _select(best);
+  }
+
+  /// Sieht die Eingabe wie eine Frage aus?
+  static bool _isQuestion(String q) {
+    final f = q.trim().toLowerCase();
+    return f.endsWith('?') ||
+        RegExp(r'^(was|wer|wie|wo|wozu|welche\w*|gibt|hat|haben|zeig|vergleich|finde|liste|what|which|who|where|how|show|list|compare|does|do)\b').hasMatch(f) ||
+        f.split(RegExp(r'\s+')).length >= 4;
   }
 
   @override
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
     final g = app.graph;
-    _relayout(g);
+    _scheduleLayout(g);
+    final scene = g.nodes.isEmpty ? null : _sceneFor(g);
     final sel = _sel == null ? null : g.nodes[_sel];
-    final matches = _q.trim().isEmpty ? <String>{} : {for (final n in g.search(_q, limit: 30)) n.id};
-    final hi = {..._focus, ...matches};
+    final mk = '$_q|${g.version}';
+    if (mk != _matchKey) {
+      _matchKey = mk;
+      _matches = _q.trim().length < 2 || _isQuestion(_q) ? <String>{} : {for (final n in g.search(_q, limit: 30)) n.id};
+    }
+    final hi = {..._focus, ..._matches};
     if (sel != null) hi.addAll(g.neighbors(sel.id).map((x) => x.$2.id));
     return Theme(
       data: ThemeData.dark(useMaterial3: true).copyWith(scaffoldBackgroundColor: const Color(0xFF04060C)),
@@ -122,6 +268,7 @@ class _GraphPageState extends State<GraphPage> with SingleTickerProviderStateMix
                 'files' => _files(app),
                 'mcp' => _mcp(app),
                 'import' => _import(app),
+                'dups' => _insights(app),
                 _ => null,
               },
               itemBuilder: (_) => [
@@ -130,12 +277,13 @@ class _GraphPageState extends State<GraphPage> with SingleTickerProviderStateMix
                 PopupMenuItem(value: 'files', child: ListTile(dense: true, leading: const Icon(Icons.picture_as_pdf_outlined), title: Text(tr('PDF & Dateien übernehmen')))),
                 PopupMenuItem(value: 'mcp', child: ListTile(dense: true, leading: const Icon(Icons.hub_outlined), title: Text(tr('MCP-Server anbinden')))),
                 PopupMenuItem(value: 'import', child: ListTile(dense: true, leading: const Icon(Icons.download_outlined), title: Text(tr('Gedächtnis & Wissen übernehmen')))),
+                PopupMenuItem(value: 'dups', child: ListTile(dense: true, leading: const Icon(Icons.merge_type), title: Text(tr('Dubletten zusammenführen')))),
               ],
             ),
           ],
         ),
         floatingActionButton: PageFab(icon: Icons.add, label: tr('Hinzufügen'), onPressed: () => _edit(app)),
-        body: g.nodes.isEmpty
+        body: scene == null
             ? _empty(app)
             : Stack(children: [
                 Positioned.fill(
@@ -144,34 +292,35 @@ class _GraphPageState extends State<GraphPage> with SingleTickerProviderStateMix
                       behavior: HitTestBehavior.opaque,
                       onTapUp: (d) => _tap(d.localPosition),
                       onScaleStart: (_) {
-                        _zoomStart = _zoom;
+                        _zoomStart = _cam.zoom;
                         _auto = false;
                       },
-                      onScaleUpdate: (d) => setState(() {
+                      onScaleUpdate: (d) {
                         if (d.pointerCount >= 2) {
-                          _zoom = (_zoomStart * d.scale).clamp(0.5, 4.0);
+                          _cam.zoom = (_zoomStart * d.scale).clamp(0.5, 4.0);
                         } else {
-                          _yaw += d.focalPointDelta.dx * 0.008;
-                          _pitch = (_pitch + d.focalPointDelta.dy * 0.008).clamp(-1.4, 1.4);
+                          _cam.yaw += d.focalPointDelta.dx * 0.008;
+                          _cam.pitch = (_cam.pitch + d.focalPointDelta.dy * 0.008).clamp(-1.4, 1.4);
                         }
-                      }),
-                      child: CustomPaint(
-                        size: Size(box.maxWidth, box.maxHeight),
-                        painter: _StarPainter(
-                          graph: g,
-                          pos: _pos,
-                          yaw: _yaw,
-                          pitch: _pitch,
-                          zoom: _zoom,
-                          hidden: _hidden,
-                          highlight: hi,
-                          selected: _sel,
-                          onProjected: (s) => _screen = s,
+                        _cam.bump();
+                      },
+                      child: RepaintBoundary(
+                        child: CustomPaint(
+                          size: Size(box.maxWidth, box.maxHeight),
+                          painter: _StarPainter(scene: scene, cam: _cam, highlight: hi, selected: _sel),
                         ),
                       ),
                     );
                   }),
                 ),
+                if (_pos.isEmpty)
+                  Center(
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      const SizedBox(width: 28, height: 28, child: CircularProgressIndicator(strokeWidth: 2.5)),
+                      const SizedBox(height: 12),
+                      Text('${tr('Ordne')} ${g.nodes.length} ${tr('Punkte')} …', style: const TextStyle(color: Colors.white70)),
+                    ]),
+                  ),
                 // Suche + Legende
                 Positioned(
                   left: 12,
@@ -181,16 +330,26 @@ class _GraphPageState extends State<GraphPage> with SingleTickerProviderStateMix
                     TextField(
                       controller: _search,
                       onChanged: (v) => setState(() => _q = v),
-                      onSubmitted: (_) {
-                        final first = g.search(_q, limit: 1).firstOrNull;
-                        if (first != null) _select(first.id);
+                      textInputAction: TextInputAction.search,
+                      onSubmitted: (v) {
+                        if (_isQuestion(v)) {
+                          _askSheet(app, v);
+                          return;
+                        }
+                        final first = g.search(v, limit: 1).firstOrNull;
+                        if (first != null) _select(first.id, focus: {first.id, ..._matches});
                       },
                       decoration: InputDecoration(
                         isDense: true,
                         filled: true,
                         fillColor: Colors.white.withValues(alpha: 0.06),
                         prefixIcon: const Icon(Icons.search, size: 20),
-                        hintText: '${tr('Im Netz suchen')} · ${g.nodes.length} ${tr('Punkte')}, ${g.edges.length} ${tr('Verbindungen')}',
+                        suffixIcon: IconButton(
+                          tooltip: tr('Frage ans Netz stellen'),
+                          icon: const Icon(Icons.question_answer_outlined, size: 20),
+                          onPressed: () => _askSheet(app, _search.text),
+                        ),
+                        hintText: '${tr('Suchen oder fragen')} · ${g.nodes.length} ${tr('Punkte')}, ${g.edges.length} ${tr('Verbindungen')}',
                         border: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide.none),
                       ),
                     ),
@@ -199,7 +358,7 @@ class _GraphPageState extends State<GraphPage> with SingleTickerProviderStateMix
                       height: 30,
                       child: ListView(scrollDirection: Axis.horizontal, children: [
                         for (final t in graphTypes.entries)
-                          if (g.nodes.values.any((n) => n.type == t.key))
+                          if (scene.present.contains(t.key))
                             Padding(
                               padding: const EdgeInsets.only(right: 6),
                               child: FilterChip(
@@ -610,7 +769,7 @@ class _GraphPageState extends State<GraphPage> with SingleTickerProviderStateMix
         ..byAgent = false
         ..updated = DateTime.now();
       node = n;
-      g.upsert(n.name); // Änderung melden (Ansicht neu)
+      g.markChanged(); // Änderung melden (Verzeichnisse und Ansicht neu)
     } else {
       node = g.upsert(name.text.trim(), type: type, summary: summary.text.trim(), tags: tagList, source: tr('selbst eingetragen'));
     }
@@ -666,9 +825,122 @@ class _GraphPageState extends State<GraphPage> with SingleTickerProviderStateMix
     setState(() {});
   }
 
+  /// Frage ans Netz: direkte Antwort aus den Verbindungen, beteiligte Punkte leuchten auf.
+  Future<void> _askSheet(AppController app, String question) async {
+    final g = app.graph;
+    final examples = <String>[
+      if (g.products.isNotEmpty) '${tr('Welche Funktionen hat')} ${g.products.first.name}?',
+      if (g.products.length >= 2) '${tr('Was haben')} ${g.products[0].name} ${tr('und')} ${g.products[1].name} ${tr('gemeinsam?')}',
+      tr('Welche Projekte haben einen Login?'),
+      tr('Gibt es Dubletten?'),
+      tr('Was ist diese Woche neu?'),
+      tr('Wo habe ich Lücken?'),
+    ];
+    var q = question.trim();
+    GraphAnswer? ans = q.isEmpty ? null : askGraph(g, q);
+    if (ans != null && ans.nodes.isNotEmpty) _select(null, focus: ans.nodes.toSet());
+    final ctrl = TextEditingController(text: q);
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF0B1120),
+      builder: (c) => Theme(
+        data: ThemeData.dark(useMaterial3: true),
+        child: StatefulBuilder(builder: (c, setSheet) {
+          void run(String v) {
+            q = v.trim();
+            if (q.isEmpty) return;
+            ctrl.text = q;
+            final a = askGraph(g, q);
+            setSheet(() => ans = a);
+            if (a.nodes.isNotEmpty) _select(null, focus: a.nodes.toSet());
+          }
+
+          final a = ans;
+          return DraggableScrollableSheet(
+            expand: false,
+            initialChildSize: 0.55,
+            maxChildSize: 0.92,
+            builder: (c, scroll) => ListView(
+              controller: scroll,
+              padding: EdgeInsets.fromLTRB(16, 8, 16, 24 + MediaQuery.of(c).viewInsets.bottom),
+              children: [
+                Center(child: Container(width: 36, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(2)))),
+                const SizedBox(height: 10),
+                Text(tr('Frag dein Wissensnetz'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: ctrl,
+                  autofocus: a == null,
+                  textInputAction: TextInputAction.search,
+                  onSubmitted: run,
+                  decoration: InputDecoration(
+                    isDense: true,
+                    hintText: tr('z. B. Welche Projekte nutzen OAuth?'),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                    suffixIcon: IconButton(icon: const Icon(Icons.send), onPressed: () => run(ctrl.text)),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(spacing: 6, runSpacing: 6, children: [
+                  for (final e in examples)
+                    ActionChip(visualDensity: VisualDensity.compact, label: Text(e, style: const TextStyle(fontSize: 12)), onPressed: () => run(e)),
+                ]),
+                if (a != null) ...[
+                  const SizedBox(height: 14),
+                  MarkdownLite(a.text, selectable: true),
+                  if (a.nodes.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Wrap(spacing: 6, runSpacing: 6, children: [
+                      for (final id in a.nodes.toSet().take(20))
+                        if (g.nodes[id] != null)
+                          ActionChip(
+                            visualDensity: VisualDensity.compact,
+                            avatar: CircleAvatar(radius: 4, backgroundColor: graphColor(g.nodes[id]!.type)),
+                            label: Text(g.nodes[id]!.name, style: const TextStyle(fontSize: 12)),
+                            onPressed: () {
+                              Navigator.pop(c);
+                              _select(id, focus: a.nodes.toSet());
+                            },
+                          ),
+                    ]),
+                  ],
+                  const SizedBox(height: 12),
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    if (a.nodes.isNotEmpty)
+                      OutlinedButton.icon(
+                        icon: const Icon(Icons.blur_on),
+                        label: Text(tr('Im Netz zeigen')),
+                        onPressed: () {
+                          Navigator.pop(c);
+                          _select(null, focus: a.nodes.toSet());
+                        },
+                      ),
+                    FilledButton.tonalIcon(
+                      icon: const Icon(Icons.auto_awesome),
+                      label: Text(tr('Mit Junels vertiefen')),
+                      onPressed: () async {
+                        Navigator.pop(c);
+                        Navigator.of(context).popUntil((r) => r.isFirst);
+                        if (app.current?.entries.isNotEmpty ?? false) app.newConversation();
+                        await app.send('${tr('Frage an mein Wissensnetz (wissensnetz ask)')}: $q');
+                      },
+                    ),
+                  ]),
+                ],
+              ],
+            ),
+          );
+        }),
+      ),
+    );
+  }
+
   Future<void> _insights(AppController app) async {
     final g = app.graph;
+    var dupNodes = g.duplicateNodes();
     final dup = g.duplicates(), gaps = g.gaps(), syn = g.synergies();
+    final messenger = ScaffoldMessenger.of(context);
     Widget section(String title, IconData icon, Color color, List<GraphInsight> list, String empty) => Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -700,140 +972,202 @@ class _GraphPageState extends State<GraphPage> with SingleTickerProviderStateMix
       backgroundColor: const Color(0xFF0B1120),
       builder: (c) => Theme(
         data: ThemeData.dark(useMaterial3: true),
-        child: DraggableScrollableSheet(
-          expand: false,
-          initialChildSize: 0.6,
-          maxChildSize: 0.92,
-          builder: (c, scroll) => ListView(controller: scroll, padding: const EdgeInsets.fromLTRB(16, 8, 16, 24), children: [
-            Center(child: Container(width: 36, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(2)))),
-            const SizedBox(height: 10),
-            Text(tr('Einsichten'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-            if (g.products.length < 2)
+        child: StatefulBuilder(builder: (c, setSheet) {
+          Future<void> mergeSome(List<GraphDuplicate> list) async {
+            final n = g.mergeAll(list);
+            await app.saveGraph();
+            setSheet(() => dupNodes = g.duplicateNodes());
+            if (mounted) setState(() {});
+            messenger.showSnackBar(SnackBar(content: Text('$n ${n == 1 ? tr('Dublette zusammengeführt') : tr('Dubletten zusammengeführt')}')));
+          }
+
+          return DraggableScrollableSheet(
+            expand: false,
+            initialChildSize: 0.6,
+            maxChildSize: 0.92,
+            builder: (c, scroll) => ListView(controller: scroll, padding: const EdgeInsets.fromLTRB(16, 8, 16, 24), children: [
+              Center(child: Container(width: 36, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(2)))),
+              const SizedBox(height: 10),
+              Text(tr('Einsichten'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+              // Dubletten: dieselbe Sache mehrfach im Netz
               Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(tr('Für Einsichten braucht das Netz mindestens zwei Produkte oder Projekte mit ihren Funktionen.'), style: const TextStyle(color: Colors.white60)),
+                padding: const EdgeInsets.fromLTRB(4, 14, 4, 6),
+                child: Row(children: [
+                  const Icon(Icons.merge_type, size: 18, color: Color(0xFF9FD3FF)),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text('${tr('Dubletten')} (${dupNodes.length})', style: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF9FD3FF))),
+                  ),
+                  if (dupNodes.length > 1)
+                    TextButton(onPressed: () => mergeSome(dupNodes), child: Text(tr('Alle zusammenführen'))),
+                ]),
               ),
-            section(tr('Doppelt gebaut'), Icons.copy_all_outlined, const Color(0xFFFFC46B), dup, tr('Nichts Doppeltes gefunden.')),
-            section(tr('Lücken'), Icons.extension_outlined, const Color(0xFFFF8A65), gaps, tr('Keine Lücken erkannt.')),
-            section(tr('Zusammenbringen'), Icons.handshake_outlined, const Color(0xFF7EE0B5), syn, tr('Noch keine passenden Paare.')),
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              icon: const Icon(Icons.auto_awesome),
-              label: Text(tr('Junels ausführlich bewerten lassen')),
-              onPressed: () async {
-                Navigator.pop(c);
-                Navigator.of(context).popUntil((r) => r.isFirst);
-                if (app.current?.entries.isNotEmpty ?? false) app.newConversation();
-                await app.send(tr('Werte mein Wissensnetz aus (wissensnetz insights alle): Was baue ich doppelt, wo haben meine Produkte Lücken, '
-                    'und welche Produkte könnte ich zu einem Joint Venture oder Bundle zusammenbringen? Mit kurzer Begründung und erstem Schritt.'));
-              },
-            ),
-          ]),
-        ),
+              if (dupNodes.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 0, 4, 4),
+                  child: Text(tr('Keine Dubletten – jede Sache steht nur einmal im Netz.'), style: const TextStyle(color: Colors.white54, fontSize: 13)),
+                ),
+              for (final d in dupNodes.take(40))
+                if (g.nodes[d.keep] != null && g.nodes[d.drop] != null)
+                  ListTile(
+                    dense: true,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                    title: Text('${g.nodes[d.keep]!.name}  =  ${g.nodes[d.drop]!.name}'),
+                    subtitle: Text('${tr(d.why)} · ${tr(graphTypes[g.nodes[d.keep]!.type] ?? '')} · ${(d.score * 100).round()} %',
+                        style: const TextStyle(color: Colors.white60)),
+                    trailing: IconButton(tooltip: tr('Zusammenführen'), icon: const Icon(Icons.call_merge), onPressed: () => mergeSome([d])),
+                    onTap: () {
+                      Navigator.pop(context);
+                      _select(d.keep, focus: {d.keep, d.drop});
+                    },
+                  ),
+              if (g.products.length < 2)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(tr('Für Einsichten braucht das Netz mindestens zwei Produkte oder Projekte mit ihren Funktionen.'), style: const TextStyle(color: Colors.white60)),
+                ),
+              section(tr('Doppelt gebaut'), Icons.copy_all_outlined, const Color(0xFFFFC46B), dup, tr('Nichts Doppeltes gefunden.')),
+              section(tr('Lücken'), Icons.extension_outlined, const Color(0xFFFF8A65), gaps, tr('Keine Lücken erkannt.')),
+              section(tr('Zusammenbringen'), Icons.handshake_outlined, const Color(0xFF7EE0B5), syn, tr('Noch keine passenden Paare.')),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.auto_awesome),
+                label: Text(tr('Junels ausführlich bewerten lassen')),
+                onPressed: () async {
+                  Navigator.pop(c);
+                  Navigator.of(context).popUntil((r) => r.isFirst);
+                  if (app.current?.entries.isNotEmpty ?? false) app.newConversation();
+                  await app.send(tr('Werte mein Wissensnetz aus (wissensnetz insights alle): Was baue ich doppelt, wo haben meine Produkte Lücken, '
+                      'und welche Produkte könnte ich zu einem Joint Venture oder Bundle zusammenbringen? Mit kurzer Begründung und erstem Schritt.'));
+                },
+              ),
+            ]),
+          );
+        }),
       ),
     );
   }
 }
 
 /// Zeichnet die Punkte als leuchtende Sterne mit Tiefe (fern = kleiner, blasser).
+/// Für große Netze: Linien gebündelt, Leuchten nur bei wichtigen Punkten, höchstens 60 Beschriftungen.
 class _StarPainter extends CustomPainter {
-  _StarPainter({
-    required this.graph,
-    required this.pos,
-    required this.yaw,
-    required this.pitch,
-    required this.zoom,
-    required this.hidden,
-    required this.highlight,
-    required this.selected,
-    required this.onProjected,
-  });
-  final KnowledgeGraph graph;
-  final Map<String, (double, double, double)> pos;
-  final double yaw, pitch, zoom;
-  final Set<String> hidden, highlight;
+  _StarPainter({required this.scene, required this.cam, required this.highlight, required this.selected}) : super(repaint: cam);
+  final _Scene scene;
+  final _Cam cam;
+  final Set<String> highlight;
   final String? selected;
-  final void Function(List<(String, Offset, double)>) onProjected;
 
   static final Map<String, TextPainter> _labels = {};
 
   @override
   void paint(Canvas canvas, Size size) {
+    final s = scene;
+    final n = s.ids.length;
     final c = Offset(size.width / 2, size.height * 0.52);
-    final radius = math.min(size.width, size.height) * 0.42 * zoom;
-    final cy = math.cos(yaw), sy = math.sin(yaw), cp = math.cos(pitch), sp = math.sin(pitch);
-    final degree = <String, int>{};
-    for (final e in graph.edges.values) {
-      degree[e.from] = (degree[e.from] ?? 0) + 1;
-      degree[e.to] = (degree[e.to] ?? 0) + 1;
-    }
-    final proj = <String, (Offset, double, double)>{}; // Bildpunkt, Tiefe (0 fern … 1 nah), Skalierung
-    for (final n in graph.nodes.values) {
-      if (hidden.contains(n.type)) continue;
-      final p = pos[n.id];
-      if (p == null) continue;
-      final (x0, y0, z0) = p;
+    final rad = math.min(size.width, size.height) * 0.42 * cam.zoom;
+    final cy = math.cos(cam.yaw), sy = math.sin(cam.yaw), cp = math.cos(cam.pitch), sp = math.sin(cam.pitch);
+    final dim = highlight.isNotEmpty;
+    final on = Uint8List(n);
+    for (var i = 0; i < n; i++) {
+      final x0 = s.x[i], y0 = s.y[i], z0 = s.z[i];
       final x1 = x0 * cy + z0 * sy, z1 = -x0 * sy + z0 * cy;
       final y2 = y0 * cp - z1 * sp, z2 = y0 * sp + z1 * cp;
       final f = 2.8 / (2.8 + z2);
-      proj[n.id] = (c + Offset(x1 * radius * f, y2 * radius * f), ((1 - z2) / 2).clamp(0.0, 1.0), f);
+      s.sx[i] = c.dx + x1 * rad * f;
+      s.sy[i] = c.dy + y2 * rad * f;
+      s.depth[i] = ((1 - z2) / 2).clamp(0.0, 1.0);
+      s.radius[i] = (s.big[i] ? 4.2 : 2.6) * f + math.min(4, s.degree[i] * 0.35);
+      s.visible[i] = 1;
+      on[i] = !dim || highlight.contains(s.ids[i]) ? 1 : 0;
     }
-    final dim = highlight.isNotEmpty;
-    // Verbindungen
-    final line = Paint()..strokeWidth = 0.8;
-    for (final e in graph.edges.values) {
-      final a = proj[e.from], b = proj[e.to];
-      if (a == null || b == null) continue;
-      final on = highlight.contains(e.from) && highlight.contains(e.to);
-      line.color = const Color(0xFF7FB8FF).withValues(alpha: on ? 0.55 : (dim ? 0.05 : 0.16 * (a.$2 + b.$2) / 2 + 0.04));
-      canvas.drawLine(a.$1, b.$1, line);
+    // Verbindungen: in vier Helligkeitsstufen gebündelt gezeichnet
+    final e = s.from.length;
+    if (e > 0) {
+      final buf = s.lineBuf();
+      final lvl = Uint8List(e);
+      final counts = [0, 0, 0, 0, 0];
+      for (var k = 0; k < e; k++) {
+        final a = s.from[k], b = s.to[k];
+        final l = on[a] == 1 && on[b] == 1 && dim ? 4 : (dim ? 0 : (((s.depth[a] + s.depth[b]) / 2) * 3.99).floor() );
+        lvl[k] = l;
+        counts[l]++;
+      }
+      final start = [0, 0, 0, 0, 0];
+      for (var l = 1; l < 5; l++) {
+        start[l] = start[l - 1] + counts[l - 1] * 4;
+      }
+      final at = [...start];
+      for (var k = 0; k < e; k++) {
+        final a = s.from[k], b = s.to[k];
+        var p = at[lvl[k]];
+        buf[p++] = s.sx[a];
+        buf[p++] = s.sy[a];
+        buf[p++] = s.sx[b];
+        buf[p++] = s.sy[b];
+        at[lvl[k]] = p;
+      }
+      final line = Paint()..strokeWidth = 0.8;
+      for (var l = 0; l < 5; l++) {
+        if (counts[l] == 0) continue;
+        final alpha = l == 4 ? 0.55 : (dim ? 0.05 : 0.04 + 0.16 * (l + 0.5) / 4);
+        line.color = const Color(0xFF7FB8FF).withValues(alpha: alpha);
+        canvas.drawRawPoints(PointMode.lines, Float32List.sublistView(buf, start[l], start[l] + counts[l] * 4), line);
+      }
     }
     // Sterne, fern zuerst
-    final order = proj.entries.toList()..sort((a, b) => a.value.$2.compareTo(b.value.$2));
-    final glow = Paint()..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6);
+    final order = s.order..sort((a, b) => s.depth[a].compareTo(s.depth[b]));
+    final many = n > 250;
+    final blur = Paint()..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6);
     final core = Paint();
-    final screen = <(String, Offset, double)>[];
-    for (final en in order) {
-      final n = graph.nodes[en.key]!;
-      final (o, depth, f) = en.value;
-      final big = n.type == 'produkt' || n.type == 'projekt';
-      final r = (big ? 4.2 : 2.6) * f + math.min(4, (degree[n.id] ?? 0) * 0.35);
-      final on = !dim || highlight.contains(n.id);
-      final col = graphColor(n.type);
-      final a = on ? (0.35 + 0.65 * depth) : 0.12;
-      glow.color = col.withValues(alpha: a * 0.55);
-      canvas.drawCircle(o, r * 2.4, glow);
-      core.color = (n.id == selected ? Colors.white : col).withValues(alpha: math.min(1, a + 0.15));
+    final labels = <int>[];
+    for (final i in order) {
+      final o = Offset(s.sx[i], s.sy[i]);
+      final r = s.radius[i];
+      final lit = on[i] == 1;
+      final hi = dim && lit;
+      final depth = s.depth[i];
+      final a = lit ? (0.35 + 0.65 * depth) : 0.12;
+      final col = s.colors[i];
+      if (!many || s.big[i] || hi) {
+        blur.color = col.withValues(alpha: a * 0.55);
+        canvas.drawCircle(o, r * 2.4, blur);
+      }
+      final isSel = s.ids[i] == selected;
+      core.color = (isSel ? Colors.white : col).withValues(alpha: math.min(1, a + 0.15));
       canvas.drawCircle(o, r, core);
-      if (n.id == selected) {
+      if (isSel) {
         canvas.drawCircle(o, r + 6, Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1.5
           ..color = Colors.white70);
       }
-      screen.add((n.id, o, r));
-      // Beschriftung: wichtige, nahe oder hervorgehobene Punkte
-      final label = on && (big || highlight.contains(n.id) || (degree[n.id] ?? 0) >= 3 || (depth > 0.72 && graph.nodes.length < 120));
-      if (label) {
-        final key = '${n.id}|${n.name}';
-        final tp = _labels[key] ??= (TextPainter(
-          text: TextSpan(text: n.name.length > 34 ? '${n.name.substring(0, 32)}…' : n.name, style: const TextStyle(fontSize: 11, color: Colors.white)),
-          textDirection: TextDirection.ltr,
-          maxLines: 1,
-        )..layout());
-        canvas.saveLayer(null, Paint()..color = Colors.white.withValues(alpha: (a * 0.9).clamp(0.0, 1.0)));
-        // feine Linie zum Text wie im Sternbild
-        canvas.drawLine(o + Offset(r + 2, 0), o + Offset(r + 12, 0), Paint()
-          ..color = Colors.white38
-          ..strokeWidth = 0.6);
-        tp.paint(canvas, o + Offset(r + 14, -tp.height / 2));
-        canvas.restore();
-      }
+      if (lit && (s.big[i] || hi || isSel || s.degree[i] >= 3 || (depth > 0.72 && n < 120))) labels.add(i);
     }
-    if (_labels.length > 800) _labels.clear();
-    onProjected(screen);
+    // Beschriftung: wichtigste zuerst, höchstens 60
+    if (labels.length > 60) {
+      int rank(int i) => (s.ids[i] == selected ? 1000 : 0) + (dim && on[i] == 1 ? 500 : 0) + (s.big[i] ? 200 : 0) + s.degree[i];
+      labels.sort((a, b) => rank(b).compareTo(rank(a)));
+      labels.length = 60;
+    }
+    final tick = Paint()..strokeWidth = 0.6;
+    for (final i in labels) {
+      final o = Offset(s.sx[i], s.sy[i]);
+      final r = s.radius[i];
+      final level = ((0.35 + 0.65 * s.depth[i]) * 4).round().clamp(1, 4); // Helligkeit in Stufen → Text wiederverwendbar
+      final key = '${s.ids[i]}|${s.names[i]}|$level';
+      final tp = _labels[key] ??= (TextPainter(
+        text: TextSpan(text: s.names[i], style: TextStyle(fontSize: 11, color: Colors.white.withValues(alpha: level / 4 * 0.9))),
+        textDirection: TextDirection.ltr,
+        maxLines: 1,
+      )..layout());
+      tick.color = Colors.white.withValues(alpha: 0.35 * level / 4);
+      canvas.drawLine(o + Offset(r + 2, 0), o + Offset(r + 12, 0), tick);
+      tp.paint(canvas, o + Offset(r + 14, -tp.height / 2));
+    }
+    if (_labels.length > 1500) _labels.clear();
   }
 
   @override
-  bool shouldRepaint(covariant _StarPainter old) => true;
+  bool shouldRepaint(covariant _StarPainter old) => old.scene != scene || old.highlight != highlight || old.selected != selected;
 }

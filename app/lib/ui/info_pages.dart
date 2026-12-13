@@ -14,6 +14,14 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.162.0', [
+    'Wissensnetz deutlich schneller: Anordnen läuft im Hintergrund und nur noch einmal nach dem Einlesen statt bei jeder Änderung. Neue Punkte kommen zu ihren Nachbarn, der Rest bleibt stehen',
+    'Zeichnen für große Netze: Linien gebündelt, Leuchten nur bei wichtigen Punkten, höchstens 60 Beschriftungen, das Drehen baut die Seite nicht mehr neu auf',
+    'Namen werden über ein Verzeichnis gefunden statt durch Absuchen – Ordner mit vielen Dateien lesen sich in Sekunden ein',
+    'Dubletten: Junels erkennt Einträge, die dasselbe meinen (gleicher Name, Mehrzahl, vertauschte Wörter) und führt sie auf Knopfdruck zusammen – unter Einsichten, einzeln oder alle. Beim nächsten Einlesen entstehen sie nicht wieder',
+    'Fragen ans Netz: im Suchfeld einfach fragen – „Welche Funktionen hat Geobob?“, „Wo wird Login genutzt?“, „Was haben Junels und Mindboard gemeinsam?“, „Welche Projekte haben einen Crawler?“, „Gibt es Dubletten?“. Antwort sofort aus den Verbindungen, die Punkte leuchten auf; „Mit Junels vertiefen“ fürs Sprachmodell',
+    'Im Chat: „/netz <Frage>“ beantwortet direkt aus dem Wissensnetz',
+  ]),
   ('1.161.0', [
     'Wissensnetz: Quellen anbinden (Stecker-Symbol oben). Neben GitHub jetzt auch Ordner, PDF & Dateien und MCP-Server',
     'Ordner: Unterordner der ersten Ebene werden Projekte, PDFs/Markdown/Texte darin liefern über ihre Aufzählungen die Funktionen. Ordner wie node_modules oder build bleiben außen vor',

@@ -1004,6 +1004,13 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
+  /// Hinweis auf mögliche Dubletten nach dem Einlesen.
+  String _dupHint() {
+    final n = graph.duplicateNodes().length;
+    if (n == 0) return '';
+    return isEnglish ? ' $n possible duplicates – merge them under Insights.' : ' $n mögliche Dubletten – unter Einsichten zusammenführen.';
+  }
+
   /// Text einer Datei (PDF, Markdown, Text) – für das Wissensnetz.
   Future<String> _docText(String path) async {
     if (path.toLowerCase().endsWith('.pdf')) return (await NativeFiles.pdfText(path, maxPages: 60)).text;
@@ -1030,6 +1037,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         try {
           feats += addDocumentToGraph(graph, project: project, file: name, text: await _docText(path), source: root);
           docs++;
+          if (docs % 15 == 0) await Future<void>.delayed(Duration.zero); // Oberfläche atmen lassen
         } catch (e) {
           appLog('Wissensnetz', '$name: $e', error: true);
         }
@@ -1039,8 +1047,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       appLog('Wissensnetz', 'Ordner $root: ${tree.dirs.length} Projekte, $docs Dokumente, $feats Funktionen');
       notifyListeners();
       return isEnglish
-          ? '${tree.dirs.length} projects, $docs documents and $feats features from “$root”.'
-          : '${tree.dirs.length} Projekte, $docs Dokumente und $feats Funktionen aus „$root“ eingetragen.';
+          ? '${tree.dirs.length} projects, $docs documents and $feats features from “$root”.${_dupHint()}'
+          : '${tree.dirs.length} Projekte, $docs Dokumente und $feats Funktionen aus „$root“ eingetragen.${_dupHint()}';
     } catch (e) {
       appLog('Wissensnetz', 'Ordner: $e', error: true);
       return isEnglish ? 'Could not read the folder: $e' : 'Den Ordner konnte ich nicht lesen: $e';
@@ -1061,7 +1069,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     }
     await saveGraph();
     notifyListeners();
-    return isEnglish ? '$docs files, $feats features added.' : '$docs Dateien und $feats Funktionen eingetragen.';
+    return isEnglish ? '$docs files, $feats features added.${_dupHint()}' : '$docs Dateien und $feats Funktionen eingetragen.${_dupHint()}';
   }
 
   /// Ein MCP-Werkzeug (z. B. „list_cards“ eines Kanban-Boards) abfragen und die Einträge ins Netz übernehmen.
@@ -2671,6 +2679,23 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   /// (es hatte das Werkzeug nicht benutzt und alte Beobachtungen zusammengefasst).
   Future<bool> _quickGraph(Conversation conv, String input, void Function(String, bool)? onAnswer) async {
     final lower = input.toLowerCase();
+    // „/netz Welche Funktionen hat Geobob?“ oder „Wissensnetz: …“ – direkt aus den Verbindungen beantworten
+    final ask = RegExp(r'^\s*(?:/netz|/wissensnetz|wissensnetz:|knowledge web:)\s*(.+)$', caseSensitive: false, dotAll: true).firstMatch(input);
+    if (ask != null) {
+      final sw = Stopwatch()..start();
+      final a = askGraph(graph, ask.group(1)!.trim());
+      final text = a.direct ? a.text : '${a.text}\n\n_${isEnglish ? 'Ask me in plain words for a detailed answer.' : 'Für eine ausführliche Antwort frag mich ohne /netz.'}_';
+      conv.entries
+        ..add(ChatEntry(role: 'user', text: input.trim()))
+        ..add(ChatEntry(role: 'assistant', text: text, fast: 'wissensnetz', durationMs: sw.elapsedMilliseconds));
+      if (conv.title == 'Neuer Chat') conv.title = isEnglish ? 'Knowledge web' : 'Wissensnetz';
+      conv.updated = DateTime.now();
+      if (identical(conv, current)) conv.seen = conv.updated;
+      await storage.saveConversation(conv);
+      notifyListeners();
+      onAnswer?.call(text, true);
+      return true;
+    }
     if (!lower.contains('wissensnetz') && !lower.contains('knowledge web')) return false;
     if (!RegExp(r'insight|auswert|werte|bewert|doppelt|lücke|luecke|gap|joint|bundle|synergie|zusammenbring|analys|evaluate|duplicate').hasMatch(lower)) return false;
     final sw = Stopwatch()..start();
