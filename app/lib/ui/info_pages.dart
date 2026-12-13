@@ -14,6 +14,13 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.143.0', [
+    'Wetter für deinen Standort: Tippe am Startbild einmal auf „Wetter für meinen Standort“ – ab dann holt Junels das Wetter für den Ort, an dem du gerade bist, von selbst (höchstens alle 30 Minuten; abschaltbar in den Einstellungen). Dafür geht nur dein auf rund 1 km gerundeter Standort an Open-Meteo (Wetter) und BigDataCloud (Ortsname)',
+    'Meine Daten füllen sich von selbst: Fragt Junels beim Begleiten nach Name, E-Mail, Anrede, Telefon oder Adresse, hinterlegt er deine Antwort in „Meine Daten“ und fragt künftig nicht mehr. Schreib „nicht merken“ dazu, wenn du das nicht willst. Vorhandene Einträge werden nie überschrieben, Sensibles (IBAN, Ausweis, Passwörter) nie hinterlegt',
+    'Android: Wartet eine Antwort auf dich, stehen die Knöpfe gleich in der Mitteilung – „Freigeben“ bei einer vorbereiteten Aktion, „Ja“ / „Nein“ bei einer Ja-Nein-Frage. Ein Tipp öffnet Junels und führt es sofort aus',
+    'Begleiten liest jetzt auch Beschriftungen, die ein Feld umschließen: Kästchen und Auswahlknöpfe ohne eigene Kennung hatten bisher keinen Namen und waren für Junels unsichtbar oder hießen nur „g“',
+    'Neu im Hintergrund: ein Prüfstand, der den echten Seiten-Leser und Pilot von Junels in einem echten Chrome gegen Formular-Seiten laufen lässt – auch mit einem „unartigen“ Modell, das Cookies akzeptieren und Daten erfinden will',
+  ]),
   ('1.142.0', [
     'Startbild und „Alle Sachen“ sind jetzt eine Seite: unter den Karten steht die Suche, darunter die Themen als Reiter – Alle, Angeheftet, deine Ordner, Ergebnisse und „+ Ordner“',
     'Unter „Alle“ stehen angeheftete Sachen zuerst (mit Nadel), dann der Rest – „Früher“ und der Link „Alle zeigen“ entfallen; „Mehr zeigen“ lädt direkt weiter',
