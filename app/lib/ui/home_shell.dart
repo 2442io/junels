@@ -28,6 +28,7 @@ import 'update_page.dart';
 import 'top_notice.dart';
 import 'tour.dart';
 import 'junels_bell.dart';
+import 'chat_tabs.dart';
 import 'theme.dart';
 import 'today_view.dart';
 import 'start_bar.dart';
@@ -504,6 +505,8 @@ class _HomeShellState extends State<HomeShell> {
       final chatArea = Row(children: [
         Expanded(
           child: Column(children: [
+            // Mac: Reiter „Übersicht“ + letzte Sachen über dem Chat
+            if (!_focus && app.settings.uiStyle == 'begleiter' && MediaQueryData.fromView(View.of(context)).size.width >= 1100) const ChatTabs(),
             ListenableBuilder(listenable: app.browser, builder: (context, _) => const GuideCard()),
             Expanded(child: BrowserDock(browser: app.browser, child: const ChatView())),
           ]),

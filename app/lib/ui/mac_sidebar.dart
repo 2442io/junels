@@ -22,6 +22,9 @@ class MacSidebar extends StatefulWidget {
   /// eingeklappt (nur Symbole)
   static final collapsed = ValueNotifier<bool>(false);
 
+  /// Welcher Punkt gerade offen ist (zum Hervorheben) – null = Startbild/Chat.
+  static final active = ValueNotifier<String?>(null);
+
   @override
   State<MacSidebar> createState() => _MacSidebarState();
 }
@@ -36,13 +39,18 @@ class _MacSidebarState extends State<MacSidebar> {
     final ctx = _nav;
     if (ctx == null) return;
     Navigator.of(ctx).popUntil((r) => r.isFirst);
+    MacSidebar.active.value = null;
     app.goHome();
     openSection(ctx, AppSection.chat);
   }
 
+  /// Immer nur EINE Seite offen: erst zurück zum Start, dann das Ziel öffnen – nichts stapelt sich.
   void _run(MenuTarget t) {
     final ctx = _nav;
-    if (ctx != null) t.open(ctx);
+    if (ctx == null) return;
+    Navigator.of(ctx).popUntil((r) => r.isFirst);
+    MacSidebar.active.value = t.title;
+    t.open(ctx);
   }
 
   @override
@@ -54,8 +62,10 @@ class _MacSidebarState extends State<MacSidebar> {
     return ValueListenableBuilder<bool>(
       valueListenable: MacSidebar.collapsed,
       builder: (context, small, _) => ListenableBuilder(
-        listenable: ShellControls.pages,
+        listenable: Listenable.merge([ShellControls.pages, MacSidebar.active]),
         builder: (context, _) {
+          // ohne offene Seite ist nichts aus dem Menü aktiv
+          final active = ShellControls.pages.value <= 1 ? null : MacSidebar.active.value;
           final home = ShellControls.pages.value <= 1 && app.current == null;
           Widget row(IconData icon, String label, {String? badge, bool on = false, VoidCallback? onTap, bool sub = false, Widget? trailing, String? hint}) {
             final content = small
@@ -109,12 +119,16 @@ class _MacSidebarState extends State<MacSidebar> {
           for (var i = 0; i < groups.length; i++) {
             final g = groups[i];
             if (g.targets.length == 1) {
-              items.add(row(g.icon, g.title, badge: g.badge, hint: g.targets.single.badge == null ? null : g.targets.single.hint, onTap: () => _run(g.targets.single)));
+              items.add(row(g.icon, g.title,
+                  on: active == g.targets.single.title,
+                  badge: g.badge,
+                  hint: g.targets.single.badge == null ? null : g.targets.single.hint,
+                  onTap: () => _run(g.targets.single)));
               continue;
             }
             if (small) {
               // schmal: aufklappen statt schwebender Menüs (die lagen sonst übereinander, weil die Leiste über allem liegt)
-              items.add(row(g.icon, g.title, badge: g.badge, onTap: () {
+              items.add(row(g.icon, g.title, on: g.targets.any((t) => t.title == active), badge: g.badge, onTap: () {
                 setState(() => _open
                   ..clear()
                   ..add(i));
@@ -124,12 +138,13 @@ class _MacSidebarState extends State<MacSidebar> {
             }
             final open = _open.contains(i);
             items.add(row(g.icon, g.title,
+                on: !open && g.targets.any((t) => t.title == active),
                 badge: open ? null : g.badge,
                 onTap: () => setState(() => open ? _open.remove(i) : _open.add(i)),
                 trailing: Icon(open ? Icons.expand_less : Icons.expand_more, size: 18, color: c.faint)));
             if (open) {
               for (final t in g.targets) {
-                items.add(row(t.icon, t.title, badge: t.badge, sub: true, hint: t.badge == null ? null : t.hint, onTap: () => _run(t)));
+                items.add(row(t.icon, t.title, on: active == t.title, badge: t.badge, sub: true, hint: t.badge == null ? null : t.hint, onTap: () => _run(t)));
               }
             }
           }

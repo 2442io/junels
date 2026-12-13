@@ -233,6 +233,14 @@ ThemeData buildTheme(Brightness b, {bool warm = false, bool slate = false}) {
     colorScheme: scheme,
     fontFamily: Ui.font,
     visualDensity: VisualDensity.standard,
+    // Mac/Desktop: Seiten blenden ruhig ein, statt seitlich hereinzuschieben (das schob die alte Seite sichtbar unter die Leiste)
+    pageTransitionsTheme: const PageTransitionsTheme(builders: {
+      TargetPlatform.android: ZoomPageTransitionsBuilder(),
+      TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+      TargetPlatform.macOS: _FadePageTransitionsBuilder(),
+      TargetPlatform.windows: _FadePageTransitionsBuilder(),
+      TargetPlatform.linux: _FadePageTransitionsBuilder(),
+    }),
   );
   final text = base.textTheme.apply(bodyColor: onSurface, displayColor: onSurface);
   final tt = text.copyWith(
@@ -756,3 +764,13 @@ Future<T?> showSheet<T>({
         Flexible(child: builder(ctx)),
       ]),
     );
+
+
+/// Kurzes Einblenden ohne Verschieben (Desktop).
+class _FadePageTransitionsBuilder extends PageTransitionsBuilder {
+  const _FadePageTransitionsBuilder();
+
+  @override
+  Widget buildTransitions<T>(PageRoute<T> route, BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation, Widget child) =>
+      FadeTransition(opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut), child: child);
+}

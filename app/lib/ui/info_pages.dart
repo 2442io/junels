@@ -14,6 +14,11 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.157.0', [
+    'Mac: Startbild als Dashboard – links deine Sachen (was wartet, läuft, neu ist), rechts Ziele mit Fortschritt, Wissensnetz, gelernte Wege (mit Fehlerberichten), Junels-Rechner und Ideen',
+    'Mac: Reiter über dem Chat – „Übersicht“ und deine letzten Sachen nebeneinander wie im Browser, mit Farbpunkt (wartet, neu, Fehler). ✕ blendet aus, + beginnt eine neue Sache',
+    'Mac: Das Menü stapelt keine Seiten mehr – es ist immer nur eine Seite offen, der gewählte Punkt ist in der Leiste markiert. Seiten blenden ruhig ein, statt seitlich hereinzuschieben',
+  ]),
   ('1.156.0', [
     'Fehlerberichte für gelernte Wege: Scheitert ein Weg, merkt sich Junels den Ablauf (Schritte, wo es hakte, letzte Meldung – ohne Passwörter und persönliche Angaben). Unter Skills & Automatik › Gelernte Wege › Fehlerberichte stehen alle gescheiterten Wege zusammengefasst',
     'Ein Tipp gibt die Berichte einem stärkeren Modell – Cloud, Junels-Rechner oder starkes Modell am Gerät – mit dem Auftrag: Ursache finden, korrigierten Weg vorschlagen, sagen, was zu ändern ist. Oder kopieren, z. B. für Claude',
