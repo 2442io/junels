@@ -1,0 +1,31 @@
+Options -Indexes
+DirectoryIndex index.php
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Authorization-Header an PHP durchreichen
+    RewriteCond %{HTTP:Authorization} .
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+    # Interne Ordner und Dateien nie direkt ausliefern (Versionen laufen nur über die Weiche)
+    RewriteRule ^(weiche|data|env|shared|versions)(/|$) - [F,L]
+    RewriteRule ^cron\.php$ - [F,L]
+
+    # Alles andere → Weiche
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteRule ^ index.php [QSA,L]
+</IfModule>
+
+<FilesMatch "^\.(env|htaccess|user\.ini)|\.(log|md|jsonl|env|key)$">
+    Require all denied
+</FilesMatch>
+
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+</IfModule>
+<IfModule mod_php.c>
+  php_value upload_max_filesize 64M
+  php_value post_max_size 80M
+</IfModule>
