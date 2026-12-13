@@ -1403,7 +1403,7 @@ class FolderBar extends StatelessWidget {
             },
           ),
         ];
-        return HScroll(padding: const EdgeInsets.fromLTRB(12, 6, 12, 2), children: chips);
+        return Align(alignment: Alignment.centerLeft, child: HScroll(padding: const EdgeInsets.fromLTRB(12, 6, 12, 2), children: chips));
       },
     );
   }
