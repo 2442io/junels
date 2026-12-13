@@ -543,6 +543,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   final ValueNotifier<String> language = ValueNotifier('de');
 
   bool initialized = false;
+  final _initDone = Completer<void>();
+  Stopwatch? _startupWatch;
   String? initError;
 
   // ------------------------------------------------------------------ Start
@@ -737,6 +739,14 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         settings.activeProfileId = profiles.first.id;
       }
       models = await storage.loadModels();
+      // Modell sofort laden – parallel zum restlichen Start, nicht erst danach (spart beim Öffnen die Wartezeit)
+      if (!headless && settings.autoLoadLastModel && settings.lastModelId != null) {
+        final m = models.where((x) => x.id == settings.lastModelId).firstOrNull;
+        if (m != null) {
+          _startupWatch = Stopwatch()..start();
+          unawaited(loadModel(m));
+        }
+      }
       unawaited(_pruneRetiredModels());
       prompts = await storage.loadPrompts();
       var migrated = false;
@@ -807,11 +817,9 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       if (!headless) unawaited(_initDevice());
       McpOAuth.onTokens = (_) => unawaited(_saveMcp());
 
-      if (!headless && settings.autoLoadLastModel && settings.lastModelId != null) {
-        final m = models.where((x) => x.id == settings.lastModelId).firstOrNull;
-        if (m != null) unawaited(loadModel(m));
-      }
+      if (!_initDone.isCompleted) _initDone.complete();
     } catch (e) {
+      if (!_initDone.isCompleted) _initDone.complete();
       initError = e.toString();
       appLog('Start', 'Start fehlgeschlagen: $e', error: true);
       initialized = true;
@@ -1523,8 +1531,14 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       }
       appLog('Modell', '${m.displayName} geladen in ${(sw.elapsedMilliseconds / 1000).toStringAsFixed(1)} s, '
           'Context ${engine!.contextSize}, ${device.threads} Threads');
-      // Großes Modell NICHT auf Verdacht vorladen – es wird bei der ersten komplexen Aufgabe geladen (~1 s)
-      if (!headless) unawaited(warmUp());
+      final sw0 = _startupWatch;
+      if (sw0 != null) {
+        _startupWatch = null;
+        appLog('Start', 'Modell bereit ${(sw0.elapsedMilliseconds / 1000).toStringAsFixed(1)} s nach dem Laden der Einstellungen');
+      }
+      // Großes Modell NICHT auf Verdacht vorladen – es wird bei der ersten komplexen Aufgabe geladen (~1 s).
+      // Vorwärmen erst, wenn der Start fertig ist (braucht Werkzeuge, Profile, MCP …).
+      if (!headless) unawaited(_initDone.future.then((_) => warmUp()));
     } catch (e) {
       engine = null;
       loadedModel = null;
@@ -2520,7 +2534,10 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       return cleanModelText(out).trim();
     }
 
-    final remote = switch (settings.routing) { 'cloud' => cloudProvider, 'onprem' => onPremProvider, _ => null };
+    final sm = settings.subtaskModel;
+    final remote = sm.startsWith('p:')
+        ? (providerById(sm.substring(2)) ?? cloudProvider)
+        : switch (sm.isEmpty ? settings.routing : sm) { 'cloud' => cloudProvider, 'onprem' => onPremProvider, _ => null };
     final List<String> results;
     if (remote != null) {
       results = await Future.wait([
@@ -5765,6 +5782,60 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     };
   }
 
+  /// Auswahl für Modell-Vorgaben (Skills, Teilaufgaben, Automatik): (Wert, Anzeige).
+  /// [remoteOnly]: nur Arten/Anbieter, die gleichzeitig laufen können (für Teilaufgaben).
+  List<(String, String)> modelChoices({String current = '', bool remoteOnly = false}) {
+    final out = <(String, String)>[
+      ('', tr('Wie eingestellt')),
+      if (!remoteOnly) ...[
+        ('local', tr('Lokal auf dem Gerät')),
+        ('strong', tr('Stärkstes Modell auf dem Gerät')),
+      ],
+      ('onprem', tr('Eigener Server (On-Prem)')),
+      ('cloud', tr('Cloud')),
+      if (!remoteOnly) ...[
+        ('hybrid-onprem', tr('Hybrid: lokal → eigener Server')),
+        ('hybrid-cloud', tr('Hybrid: lokal → Cloud')),
+        for (final m in models) ('m:${m.id}', '${tr('Gerät')}: ${m.displayName}'),
+      ],
+      for (final p in providers) ('p:${p.id}', '${p.kind == ProviderKind.junels ? tr('Rechner') : (p.onPrem ? 'On-Prem' : 'Cloud')}: ${p.name}${p.model.isEmpty ? '' : ' · ${p.model}'}'),
+    ];
+    // eine gespeicherte Vorgabe, die es nicht mehr gibt, trotzdem anzeigen (sonst Fehler in der Auswahl)
+    if (current.isNotEmpty && !out.any((x) => x.$1 == current)) out.add((current, '${tr('Nicht mehr vorhanden')} ($current)'));
+    return out;
+  }
+
+  /// Anzeige einer Modell-Vorgabe.
+  String modelChoiceLabel(String v) => modelChoices(current: v).firstWhere((x) => x.$1 == v, orElse: () => (v, v)).$2;
+
+  /// Ein bestimmtes Modell holen: 'p:<Anbieter>' (Cloud, eigener Server, Junels-Rechner) oder 'm:<lokales Modell>' (wird geladen,
+  /// später geht es zurück zum gewohnten). null = gibt es nicht oder gerade nicht erreichbar.
+  Future<(AgentBackend?, String?, bool)?> pinnedBackend(String spec) async {
+    if (spec.startsWith('p:')) {
+      final p = providerById(spec.substring(2));
+      if (p == null || (!p.onPrem && !deviceOnline)) return null;
+      return (await remoteBackend(p) as AgentBackend?, '${p.onPrem ? 'On-Prem' : 'Cloud'} · ${p.name} · ${p.model}', !p.onPrem);
+    }
+    if (spec.startsWith('m:')) {
+      final m = models.where((x) => x.id == spec.substring(2)).firstOrNull;
+      if (m == null) return null;
+      if (strongResident?.id == m.id && strongEngine != null) {
+        _touchStrong();
+        return (strongEngine as AgentBackend?, _modelLabel(m), false);
+      }
+      if (loadedModel?.id != m.id) {
+        final back = loadedModel;
+        statusMessage = 'Lade ${m.displayName} …';
+        notifyListeners();
+        await loadModel(m, remember: false);
+        if (loadedModel?.id != m.id) return null;
+        if (back != null) _scheduleSwapBack(back);
+      }
+      return (engine as AgentBackend?, _modelLabel(m), false);
+    }
+    return null;
+  }
+
   /// Wählt das Modell für eine Antwort: (Backend, Anzeige, ist Cloud).
   Future<(AgentBackend?, String?, bool)> _backendFor(Conversation conv,
       {bool forceCloud = false,
@@ -5774,6 +5845,13 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       bool voice = false,
       bool guideCloud = false,
       String? routing}) async {
+    // Ein bestimmtes Modell als Vorgabe (Skill): 'p:<Anbieter>' oder 'm:<lokales Modell>'
+    if (routing != null && (routing.startsWith('p:') || routing.startsWith('m:'))) {
+      final pinned = await pinnedBackend(routing);
+      if (pinned != null) return pinned;
+      appLog('Modellwahl', 'Vorgabe $routing nicht verfügbar – nehme die Einstellung');
+      routing = null;
+    }
     // routing: Vorgabe eines Skills (local | onprem | cloud | hybrid-onprem | hybrid-cloud)
     final r = routing == null ? routingOf(conv) : (routing.startsWith('hybrid') ? 'hybrid' : routing);
     Future<(AgentBackend?, String?, bool)> remote(ProviderConfig? p, bool cloud) async =>
@@ -6246,6 +6324,22 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     });
   }
 
+  /// Modelle für Teilaufgaben und Automatik festlegen.
+  Future<void> setRoleModels({String? subtasks, String? automation}) async {
+    if (subtasks != null) settings.subtaskModel = subtasks;
+    if (automation != null) settings.automationModel = automation;
+    await storage.saveSettings(settings);
+    notifyListeners();
+  }
+
+  /// Modell eines Skills festlegen (Basis-Skills werden dabei zur eigenen Anpassung).
+  void setSkillModel(Skill s, String model) {
+    final c = s.builtin ? s.copy() : s; // Basis-Skill nicht selbst verändern – als Anpassung ablegen
+    c.model = model;
+    skills.upsert(c);
+    notifyListeners();
+  }
+
   Future<void> setAutoModel({bool? enabled, String? fastId, String? strongId}) async {
     if (enabled != null) settings.autoModel = enabled;
     if (fastId != null) settings.fastModelId = fastId.isEmpty ? null : fastId;
@@ -6708,6 +6802,13 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     final view = output.isNotEmpty ? output : (skill?.output ?? '');
     onProgress?.call(skill == null ? 'Modell wird vorbereitet …' : 'Skill „${skill.name}“: Modell wird vorbereitet …');
     // Skill-Vorgaben: Modell (wenn der Baustein keins festlegt) und Internet
+    // Vorgabe: Skill vor Automatik-Einstellung
+    final pinSpec = skill != null && skill.model.isNotEmpty ? skill.model : (provider.isEmpty ? settings.automationModel : '');
+    if (provider.isEmpty && pinSpec.startsWith('p:')) provider = pinSpec.substring(2);
+    if (provider.isEmpty && (pinSpec.startsWith('m:') || pinSpec == 'strong')) {
+      final spec = pinSpec == 'strong' ? (modelPair == null ? '' : 'm:${modelPair!.$2.id}') : pinSpec;
+      if (spec.isNotEmpty && await pinnedBackend(spec) != null) provider = 'local';
+    }
     if (skill != null && provider.isEmpty && skill.model.isNotEmpty) {
       provider = switch (skill.model) {
         'local' || 'hybrid-onprem' || 'hybrid-cloud' => 'local',
@@ -7612,8 +7713,10 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       final probe = isAffirmation(input) ? '${lastA.substring(math.max(0, lastA.length - 400))} $input' : input;
       if (requiredToolFor(probe)?.contains('create_') ?? false) forceStrong = true;
     }
+    final pin = skill?.model ?? '';
+    if (pin == 'strong') forceStrong = true;
     final (eng0, via, usedCloud) = await _backendFor(conv,
-        routing: (skill?.model ?? '').isEmpty ? null : skill!.model,
+        routing: pin.isEmpty || pin == 'strong' ? null : pin,
         guideCloud: guideCloud,
         forceCloud: forceCloud,
         input: input,

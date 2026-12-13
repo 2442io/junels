@@ -28,6 +28,7 @@ import 'prompt_editor.dart' show editPrompt, runSavedPrompt;
 import 'device_page.dart' show setupMorningBriefing;
 import 'watchlist_page.dart' show showWatchDialog, WatchlistPage;
 import '../l10n.dart';
+import 'model_assign_page.dart';
 
 const skillIcons = <String, IconData>{
   'auto_awesome': Icons.auto_awesome,
@@ -57,6 +58,12 @@ const skillIcons = <String, IconData>{
   'receipt_long': Icons.receipt_long_outlined,
   'gavel': Icons.gavel_outlined,
   'event_available': Icons.event_available_outlined,
+  'insights': Icons.insights,
+  'sensors': Icons.sensors,
+  'hub': Icons.hub_outlined,
+  'flag': Icons.flag_outlined,
+  'groups': Icons.groups_outlined,
+  'timeline': Icons.timeline,
 };
 
 IconData skillIcon(String name) => skillIcons[name] ?? Icons.auto_awesome;
@@ -145,6 +152,7 @@ class _SkillsPageState extends State<SkillsPage> {
             appBar: JAppBar(
               title: Text(tr('Skills & Abläufe')),
               actions: [
+                IconButton(tooltip: tr('Modelle zuweisen'), icon: const Icon(Icons.alt_route), onPressed: () => openModelAssign(context)),
                 PopupMenuButton<String>(
                   tooltip: tr('Mehr'),
                   onSelected: (v) async {
@@ -1446,7 +1454,8 @@ class _SkillEditorState extends State<SkillEditor> {
                     : tr('Wie im Chat eingestellt oder fest für diesen Skill'),
           ),
           items: [
-            for (final e in Skill.modelLabels.entries) DropdownMenuItem(value: e.key, child: Text(e.value, overflow: TextOverflow.ellipsis)),
+            for (final (v, label) in AppScope.read(context).modelChoices(current: s.model))
+              DropdownMenuItem(value: v, child: Text(label, overflow: TextOverflow.ellipsis)),
           ],
           onChanged: (v) => setState(() => s.model = v ?? ''),
         ),

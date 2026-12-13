@@ -32,6 +32,7 @@ import '../state/sync_service.dart' show PrivacyLevel;
 import 'notify_settings_page.dart';
 import 'self_test_page.dart';
 import 'compute_page.dart';
+import 'model_assign_page.dart';
 import 'logins_page.dart';
 import 'costume_picker.dart';
 import 'junels_figure.dart' show junelsCostumes;
@@ -63,7 +64,7 @@ class SettingsEntry {
 /// Die Einstellungen sind zu neun Bereichen zusammengelegt; jeder Bereich bündelt die einzelnen Seiten von früher.
 /// Reihenfolge = Reihenfolge im Bereich. Nichts ist entfallen – die alten Seiten hängen als Zeilen oder Abschnitte darin.
 const settingsHubs = <String, List<String>>{
-  'models': ['models', 'rechner', 'providers'],
+  'models': ['models', 'zuweisen', 'rechner', 'providers'],
   'agent': ['agent', 'systemprompt'],
   'guard': ['guard'],
   'voice': ['voice'],
@@ -121,6 +122,10 @@ List<SettingsEntry> settingsParts(AppController app) => [
           tr('Junels meldet dich beim Begleiten selbst an – nach Fingerabdruck, die KI sieht kein Passwort'),
           keywords: [tr('Passwort'), 'Login', tr('Anmelden'), tr('Tresor'), tr('Zugangsdaten')],
           open: openLogins),
+      SettingsEntry('zuweisen', 'KI', Icons.alt_route, tr('Modelle zuweisen'),
+          tr('Welches Modell für welchen Skill, für Teilaufgaben und die Automatik'),
+          keywords: [tr('Modell'), 'Skill', 'Agent', tr('Teilaufgaben'), tr('Automatik'), tr('stärkstes Modell')],
+          open: openModelAssign),
       SettingsEntry('rechner', 'KI', Icons.dns_outlined, tr('Junels-Rechner'),
           app.settings.computeHost
               ? tr('Dieses Gerät rechnet für deine anderen Geräte')

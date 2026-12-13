@@ -66,7 +66,8 @@ class Skill {
   /// Internet für diesen Skill: ask = wie im Chat (fragen), allow = ohne Rückfrage erlaubt, block = nie
   String internet;
 
-  /// Modell für diesen Skill: '' = wie eingestellt, local, onprem, cloud, hybrid-onprem, hybrid-cloud
+  /// Modell für diesen Skill: '' = wie eingestellt, local, onprem, cloud, hybrid-onprem, hybrid-cloud, strong,
+  /// oder ein bestimmtes: 'm:<lokales Modell>' bzw. 'p:<Anbieter>'
   String model;
 
   /// Ausgabeformat (OutputView): '' = automatisch, cards, table, list, steps, chart, pdf, word, excel, pptx
@@ -142,7 +143,11 @@ class Skill {
     'cloud': 'Cloud',
     'hybrid-onprem': 'Hybrid: lokal → eigener Server',
     'hybrid-cloud': 'Hybrid: lokal → Cloud',
+    'strong': 'Stärkstes Modell auf dem Gerät',
   };
+
+  /// Gültige Modellvorgabe? Neben den Arten oben auch ein bestimmtes Modell: 'm:<lokales Modell>' oder 'p:<Anbieter>'.
+  static bool validModel(Object? v) => v is String && (modelLabels.containsKey(v) || RegExp(r'^[mp]:.+').hasMatch(v));
 
   String get command => slug.isEmpty ? slugify(name) : slug;
 
@@ -202,7 +207,7 @@ class Skill {
         edited: j['edited'] == true,
         notifyKind: '${j['notifyKind'] ?? 'auto'}',
         internet: internetLabels.containsKey(j['internet']) ? '${j['internet']}' : 'ask',
-        model: modelLabels.containsKey(j['model']) ? '${j['model']}' : '',
+        model: validModel(j['model']) ? '${j['model']}' : '',
         output: OutputView.valid('${j['output'] ?? ''}') ? '${j['output'] ?? ''}' : '',
         job: j['job'] == true,
         macro: [for (final m in (j['macro'] as List? ?? const [])) MacroStep.fromJson((m as Map).cast<String, dynamic>())],
@@ -632,6 +637,126 @@ final builtinSkills = <Skill>[
     output: 'table',
     job: true,
     auto: false, // nur per /befehl – startet sonst ungefragt einen Web-Job
+    builtin: true,
+  ),
+  // ── Zukunftsforschung: bewährte Methoden als Skills (laufen am besten mit dem stärksten Modell)
+  Skill(
+    id: 'b-szenarien',
+    name: 'Szenarien (Zukunftsforschung)',
+    slug: 'szenarien',
+    icon: 'insights',
+    when: 'Wenn ich wissen will, wie sich ein Thema, ein Markt oder mein Projekt in 5–15 Jahren entwickeln könnte, oder Zukunftsszenarien möchte.',
+    instructions: '1. Frage, Zeithorizont (Standard 10 Jahre) und Bezug klären; eigene Projekte mit wissensnetz ask nachschlagen, wenn sie genannt sind.\n'
+        '2. Einflussfaktoren nach STEEP sammeln (Gesellschaft, Technik, Wirtschaft, Umwelt, Politik) – bei aktuellen Themen mit web_search/news belegen.\n'
+        '3. Die zwei Faktoren mit der größten Wirkung UND der größten Unsicherheit wählen und als Achsen eines Szenariokreuzes nehmen.\n'
+        '4. Vier Szenarien mit einprägsamem Namen: je ein kurzes Zukunftsbild (5–6 Sätze), was dafür spricht, frühe Signale, die es ankündigen.\n'
+        '5. Folgen für den Nutzer je Szenario und 3 robuste Schritte, die in allen Szenarien helfen („No-regret“).\n'
+        '6. create_word: Bericht mit Frage, Faktoren-Tabelle, Szenariokreuz, vier Szenarien, Signale, Strategien, Quellen. '
+        'Klar sagen: Szenarien sind Möglichkeiten, keine Vorhersagen.',
+    tools: ['web_search', 'web_fetch', 'news', 'wissensnetz', 'create_word', 'datetime'],
+    inputs: 'Thema oder Frage, Zeithorizont',
+    output: 'word',
+    model: 'strong',
+    builtin: true,
+  ),
+  Skill(
+    id: 'b-trendradar',
+    name: 'Trendradar',
+    slug: 'trendradar',
+    icon: 'radar',
+    when: 'Wenn ich wissen will, welche Trends für ein Thema, eine Branche oder mein Produkt wichtig werden.',
+    instructions: '1. Thema klären; aktuelle Entwicklungen mit news und web_search suchen (letzte 12 Monate, mehrere Quellen).\n'
+        '2. 10–15 Trends sammeln, je Feld (Gesellschaft, Technik, Wirtschaft, Umwelt, Politik).\n'
+        '3. Jeden Trend einordnen: Ring (Handeln jetzt · Vorbereiten 1–3 Jahre · Beobachten 3+ Jahre), Wirkung (hoch/mittel/gering), Beleg mit Quelle.\n'
+        '4. Als Tabelle ausgeben: Trend, Feld, Ring, Wirkung, was es für den Nutzer heißt, Quelle. Danach die 3 wichtigsten in zwei Sätzen.\n'
+        'Tipp an den Nutzer: unter „Wann“ vierteljährlich einplanen, dann zeigt Junels, was sich verschoben hat.',
+    tools: ['web_search', 'web_fetch', 'news', 'wissensnetz', 'create_excel'],
+    inputs: 'Thema, Branche oder Produkt',
+    output: 'table',
+    model: 'strong',
+    builtin: true,
+  ),
+  Skill(
+    id: 'b-signale',
+    name: 'Schwache Signale & Wild Cards',
+    slug: 'signale',
+    icon: 'sensors',
+    when: 'Wenn ich frühe Anzeichen von Veränderungen oder unwahrscheinliche, aber folgenreiche Ereignisse zu einem Thema suchen will.',
+    instructions: '1. news und web_search nach Neuem und Ungewöhnlichem zum Thema (Forschung, Start-ups, Randgruppen, Regulierung, Patente).\n'
+        '2. 5–8 schwache Signale: was ist neu, warum könnte es wachsen, Quelle.\n'
+        '3. 3 Wild Cards: unwahrscheinlich, aber mit großer Wirkung – je Auslöser, Folgen, Vorbereitung.\n'
+        '4. Als Karten ausgeben. Nichts erfinden: jedes Signal braucht eine Quelle.',
+    tools: ['web_search', 'web_fetch', 'news'],
+    inputs: 'Thema',
+    output: 'cards',
+    model: 'strong',
+    builtin: true,
+  ),
+  Skill(
+    id: 'b-zukunftsrad',
+    name: 'Zukunftsrad (Folgen abschätzen)',
+    slug: 'zukunftsrad',
+    icon: 'hub',
+    when: 'Wenn ich die Folgen einer Entscheidung, Veränderung oder eines Ereignisses durchdenken will („Was passiert, wenn …?“).',
+    instructions: '1. Das Ereignis oder die Entscheidung in die Mitte stellen.\n'
+        '2. Folgen 1. Ordnung (direkt, 4–6), zu jeder Folgen 2. Ordnung (2–3) und die wichtigsten 3. Ordnung.\n'
+        '3. Je Folge markieren: erwünscht / unerwünscht / offen und wie wahrscheinlich.\n'
+        '4. Als gegliederte Liste ausgeben (Einrückung = Ordnung), dann: größte Chance, größtes Risiko, was ich jetzt tun sollte.',
+    tools: ['wissensnetz', 'web_search'],
+    inputs: 'Ereignis oder Entscheidung',
+    output: 'list',
+    model: 'strong',
+    builtin: true,
+  ),
+  Skill(
+    id: 'b-backcasting',
+    name: 'Backcasting (vom Zielbild zurück)',
+    slug: 'backcasting',
+    icon: 'flag',
+    when: 'Wenn ich ein Zukunftsbild oder Ziel habe und wissen will, welche Schritte von heute dorthin führen.',
+    instructions: '1. Zielbild für ein Jahr (z. B. 2030) konkret beschreiben lassen oder aus der Nachricht nehmen – messbar formulieren.\n'
+        '2. Vom Zielbild rückwärts: Meilensteine je Zwischenjahr, was dafür wahr sein muss, Hürden.\n'
+        '3. Die ersten drei Schritte für die nächsten 90 Tage.\n'
+        '4. Als Schritte ausgeben und anbieten, daraus ein Ziel mit Plan zu machen (ziele).',
+    tools: ['ziele', 'wissensnetz', 'datetime', 'web_search'],
+    inputs: 'Zielbild, Zieljahr',
+    output: 'steps',
+    model: 'strong',
+    builtin: true,
+  ),
+  Skill(
+    id: 'b-delphi',
+    name: 'Delphi-Runde (simuliert)',
+    slug: 'delphi',
+    icon: 'groups',
+    when: 'Wenn ich eine Einschätzung aus mehreren Blickwinkeln zu einer Zukunftsfrage möchte („Wann / wie wahrscheinlich …?“).',
+    instructions: '1. Die Frage als Schätzfrage formulieren (Jahr, Wahrscheinlichkeit oder Zahl).\n'
+        '2. Fünf unterschiedliche Fachperspektiven festlegen (z. B. Technik, Wirtschaft, Recht, Nutzer, Skeptiker) – erfundene Rollen, keine echten Personen.\n'
+        '3. Runde 1: jede Perspektive schätzt mit Begründung (bei aktuellen Themen mit web_search belegen).\n'
+        '4. Runde 2: jede Perspektive sieht die anderen Schätzungen und passt an oder bleibt bei ihrer.\n'
+        '5. Als Tabelle: Perspektive, Runde 1, Runde 2, Hauptgrund. Dann Median, Spannbreite, wo Einigkeit und wo Streit herrscht.\n'
+        'Deutlich sagen: simulierte Runde, kein Ersatz für echte Fachleute.',
+    tools: ['web_search', 'web_fetch', 'calculator'],
+    inputs: 'Zukunftsfrage',
+    output: 'table',
+    model: 'strong',
+    builtin: true,
+  ),
+  Skill(
+    id: 'b-horizonte',
+    name: 'Drei Horizonte',
+    slug: 'horizonte',
+    icon: 'timeline',
+    when: 'Wenn ich für ein Unternehmen, Produktportfolio oder Thema heute, morgen und übermorgen zusammendenken will.',
+    instructions: '1. Bezug klären; bei eigenen Projekten wissensnetz ask nutzen („Welche Projekte habe ich?“).\n'
+        '2. Horizont 1 (heute): was trägt jetzt, was verliert an Kraft. Horizont 2 (Übergang, 2–5 Jahre): Innovationen, die Brücken bauen. '
+        'Horizont 3 (Zukunft, 5–15 Jahre): wie es dann aussehen könnte, mit ersten Keimen heute.\n'
+        '3. Je Horizont 3–5 Punkte; eigene Projekte zuordnen und Lücken nennen.\n'
+        '4. Als Tabelle mit den drei Horizonten, dann drei Empfehlungen.',
+    tools: ['wissensnetz', 'web_search', 'news'],
+    inputs: 'Unternehmen, Portfolio oder Thema',
+    output: 'table',
+    model: 'strong',
     builtin: true,
   ),
   Skill(

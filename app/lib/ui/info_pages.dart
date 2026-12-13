@@ -14,6 +14,12 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.163.0', [
+    'Zukunftsforschung als Skills: /szenarien (Szenariokreuz mit vier Zukunftsbildern), /trendradar, /signale (schwache Signale & Wild Cards), /zukunftsrad (Folgen 1.–3. Ordnung), /backcasting (vom Zielbild zurück, auf Wunsch als Ziel mit Plan), /delphi (simulierte Expertenrunde), /horizonte (Drei Horizonte) – mit deinem Wissensnetz verknüpft',
+    'Modelle zuweisen (Einstellungen › KI und in Skills & Abläufe): je Skill ein Modell – lokal, stärkstes Modell, ein bestimmtes Modell auf dem Gerät, eigener Server, Junels-Rechner oder ein bestimmter Cloud-Anbieter. Gilt im Chat wie in der Automatik',
+    'Agenten: eigenes Modell für Teilaufgaben (laufen mit Cloud/Rechner gleichzeitig) und für die Automatik (geplante Aufgaben, Abläufe)',
+    'Schnellerer Start: das zuletzt genutzte Modell lädt sofort parallel zum restlichen Start statt erst danach; das Vorwärmen folgt, wenn alles bereit ist. Im Protokoll steht, wie lange es gedauert hat',
+  ]),
   ('1.162.0', [
     'Wissensnetz deutlich schneller: Anordnen läuft im Hintergrund und nur noch einmal nach dem Einlesen statt bei jeder Änderung. Neue Punkte kommen zu ihren Nachbarn, der Rest bleibt stehen',
     'Zeichnen für große Netze: Linien gebündelt, Leuchten nur bei wichtigen Punkten, höchstens 60 Beschriftungen, das Drehen baut die Seite nicht mehr neu auf',

@@ -593,6 +593,8 @@ class AppSettings {
     this.mcpServePort = 8765,
     this.mcpServeInternet = false,
     this.hybridTarget = 'cloud',
+    this.subtaskModel = '',
+    this.automationModel = '',
     this.onPremId,
     this.cloudId,
     List<Map<String, dynamic>>? providers,
@@ -711,7 +713,7 @@ class AppSettings {
     'contextSize', 'contextAuto', 'lastModelId', 'autoLoadLastModel', 'enabledTools', 'darkMode', 'uiStyle', 'designVersion', 'appLanguage', 'guard', 'sttModelId',
     'ttsVoiceId', 'systemVoice', 'sttLanguage', 'autoSpeak', 'sendAfterVoice', 'voiceManualEnd', 'voiceWakeWord',
     'voiceBargeIn', 'routing', 'autoModel', 'hybridFirst', 'hybridTarget', 'voicePauseMs', 'voiceSmartTurn', 'voiceBackchannel', 'voiceModel', 'voiceModelId', 'pocketOffered', 'pocketVoice', 'voiceEnglish', 'voiceNearField',
-    'voiceSmartVad', 'activeProfileId', 'allowedApps', 'modelSpeeds', 'heartbeat', 'fastModelId', 'strongModelId',
+    'voiceSmartVad', 'activeProfileId', 'allowedApps', 'modelSpeeds', 'heartbeat', 'fastModelId', 'strongModelId', 'subtaskModel', 'automationModel',
   ];
 
   /// Momentaufnahme der gerätebezogenen Einstellungen.
@@ -763,6 +765,12 @@ class AppSettings {
 
   /// Bei hybrid: danach „cloud“ (mit Freigabe) oder „onprem“ (eigener Server, ohne Freigabe)
   String hybridTarget;
+
+  /// Modell für Teilaufgaben (Sub-Agenten): '' = wie eingestellt, sonst 'p:<Anbieter>'
+  String subtaskModel;
+
+  /// Modell für Automatik (geplante Aufgaben, Abläufe ohne eigene Wahl): '' = wie eingestellt, 'strong', 'm:…', 'p:…'
+  String automationModel;
   String? onPremId;
   String? cloudId;
 
@@ -890,6 +898,8 @@ class AppSettings {
         'mcpServePort': mcpServePort,
         'mcpServeInternet': mcpServeInternet,
         'hybridTarget': hybridTarget,
+        if (subtaskModel.isNotEmpty) 'subtaskModel': subtaskModel,
+        if (automationModel.isNotEmpty) 'automationModel': automationModel,
         if (onPremId != null) 'onPremId': onPremId,
         if (cloudId != null) 'cloudId': cloudId,
         'providers': providers,
@@ -991,6 +1001,8 @@ class AppSettings {
         mcpServePort: (j['mcpServePort'] as num?)?.toInt() ?? 8765,
         mcpServeInternet: j['mcpServeInternet'] as bool? ?? false,
         hybridTarget: j['hybridTarget'] as String? ?? 'cloud',
+        subtaskModel: j['subtaskModel'] as String? ?? '',
+        automationModel: j['automationModel'] as String? ?? '',
         onPremId: j['onPremId'] as String?,
         cloudId: j['cloudId'] as String?,
         providers: [for (final m in (j['providers'] as List? ?? const [])) (m as Map).cast<String, dynamic>()],
