@@ -9,6 +9,8 @@ import 'package:agent_engine/agent_engine.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:offline_agent/ui/quick_nav.dart' show QuickFabLayer;
+import 'package:offline_agent/ui/nav.dart' show ShellControls;
 import 'package:offline_agent/data/models.dart';
 import 'package:offline_agent/state/app_controller.dart';
 import 'package:offline_agent/state/app_scope.dart';
@@ -352,6 +354,9 @@ Future<void> _shot(WidgetTester tester, String name, Size size, Widget home, {bo
       theme: slate ? buildTheme(Brightness.dark, slate: true) : buildTheme(Brightness.light, warm: warm),
       darkTheme: slate ? buildTheme(Brightness.dark, slate: true) : buildTheme(Brightness.dark),
       themeMode: warm ? ThemeMode.light : ThemeMode.dark,
+      navigatorKey: slate ? ShellControls.navigatorKey : null,
+      // wie in der App: Seitenleiste (Mac) und schwebende Figur liegen über dem Navigator
+      builder: slate ? (context, child) => QuickFabLayer(child: child ?? const SizedBox()) : null,
       home: KeyedSubtree(key: ValueKey(name), child: home),
     ),
   ));
