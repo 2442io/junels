@@ -2808,7 +2808,7 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
     await dir.delete(recursive: true);
   });
 
-  test('Wissensnetz: GitHub einlesen ohne Modell', () async {
+  await group('Wissensnetz: GitHub einlesen ohne Modell', () async {
     final f = featuresFromReadme('# App\nIntro\n\n## Features\n- **Barcode-Scan**: liest Codes\n- [Offline-Modelle](x) – laufen lokal\n* Wissensnetz\n\n## Install\n- npm i');
     check(f.length == 3 && f[0] == 'Barcode-Scan' && f[1] == 'Offline-Modelle' && f[2] == 'Wissensnetz', 'Funktionen aus der README: $f');
     check(featuresFromReadme('Nur Text ohne Liste').isEmpty, 'ohne Aufzählung nichts');
