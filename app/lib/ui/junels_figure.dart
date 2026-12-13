@@ -50,7 +50,7 @@ JunelsMood moodOf(AppController app) => moodFromHints(
     );
 
 /// Was die Figur auf dem Kopf trägt (nur im Himmel des Startbilds).
-enum JunelsWear { none, umbrella, hat, santa, bunny, straw, inventor, astronaut, chef, dj, scholar, pirate, crown }
+enum JunelsWear { none, umbrella, hat, santa, bunny, straw, inventor, astronaut, chef, dj, scholar, pirate, crown, professor, wizard, detective, knight, ninja, viking, clown, rockstar, hero, cowboy, explorer }
 
 /// Kostüme, die man Junels selbst anziehen kann (Einstellungen → Darstellung). Gelten überall statt der
 /// Jahreszeit-Mütze; nur der Regenschirm geht vor.
@@ -59,9 +59,20 @@ const junelsCostumes = <String, (String, JunelsWear)>{
   'astronaut': ('Astronaut', JunelsWear.astronaut),
   'koch': ('Koch', JunelsWear.chef),
   'dj': ('DJ', JunelsWear.dj),
-  'professor': ('Professor', JunelsWear.scholar),
+  'professor': ('Professor', JunelsWear.professor),
+  'gelehrter': ('Gelehrter', JunelsWear.scholar),
   'pirat': ('Pirat', JunelsWear.pirate),
   'krone': ('König', JunelsWear.crown),
+  'zauberer': ('Zauberer', JunelsWear.wizard),
+  'detektiv': ('Detektiv', JunelsWear.detective),
+  'ritter': ('Ritter', JunelsWear.knight),
+  'ninja': ('Ninja', JunelsWear.ninja),
+  'wikinger': ('Wikinger', JunelsWear.viking),
+  'clown': ('Clown', JunelsWear.clown),
+  'rockstar': ('Rockstar', JunelsWear.rockstar),
+  'held': ('Superheld', JunelsWear.hero),
+  'cowboy': ('Cowboy', JunelsWear.cowboy),
+  'forscher': ('Forscher', JunelsWear.explorer),
 };
 
 /// Das gewählte Kostüm (aus den Einstellungen), null = Jahreszeit und Wetter entscheiden.
@@ -322,7 +333,7 @@ class _FigurePainter extends CustomPainter {
     final s = size.width / 60; // gezeichnet auf 60 × 60
     canvas.scale(s);
     // mit Schirm oder Mütze etwas kleiner, damit alles ins Feld passt (um den Fußpunkt)
-    final k = switch (wear) { JunelsWear.umbrella => 0.8, JunelsWear.astronaut => 0.84, JunelsWear.bunny => 0.84, JunelsWear.none => 1.0, _ => 0.9 };
+    final k = switch (wear) { JunelsWear.umbrella => 0.8, JunelsWear.astronaut => 0.84, JunelsWear.bunny => 0.84, JunelsWear.wizard => 0.8, JunelsWear.viking => 0.86, JunelsWear.clown => 0.86, JunelsWear.none => 1.0, _ => 0.9 };
     if (k != 1.0) {
       canvas.translate(30, 58);
       canvas.scale(k);
@@ -639,6 +650,198 @@ class _FigurePainter extends CustomPainter {
         for (final x in [13.0, 30.0, 47.0]) {
           canvas.drawCircle(Offset(x, x == 30 ? 6 : 10), 1.8, Paint()..color = const Color(0xFFFFE9A3));
         }
+      case JunelsWear.professor:
+        // Laborkittel-Kragen, runde Brille, blubbernder Kolben in der Hand
+        final coat = Paint()..color = cream;
+        canvas.drawPath(Path()..moveTo(9, 46)..lineTo(24, 55)..lineTo(9, 55)..close(), coat);
+        canvas.drawPath(Path()..moveTo(51, 46)..lineTo(36, 55)..lineTo(51, 55)..close(), coat);
+        final rim = Paint()
+          ..color = const Color(0xFF2B2F3A)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.6;
+        for (final x in [22.5, 37.5]) {
+          canvas.drawCircle(Offset(x, 36), 6.6, rim);
+        }
+        canvas.drawLine(const Offset(29.1, 35.5), const Offset(30.9, 35.5), rim);
+        // Kolben
+        canvas.drawPath(
+            Path()
+              ..moveTo(52, 36)
+              ..lineTo(52, 42)
+              ..lineTo(47, 52)
+              ..quadraticBezierTo(46, 55, 49, 55)
+              ..lineTo(59, 55)
+              ..quadraticBezierTo(62, 55, 61, 52)
+              ..lineTo(56, 42)
+              ..lineTo(56, 36)
+              ..close(),
+            Paint()..color = Colors.white.withValues(alpha: 0.85));
+        canvas.drawPath(
+            Path()
+              ..moveTo(49.6, 47)
+              ..lineTo(58.4, 47)
+              ..lineTo(60.4, 52.4)
+              ..quadraticBezierTo(60.8, 54, 59, 54)
+              ..lineTo(49, 54)
+              ..quadraticBezierTo(47.2, 54, 47.6, 52.4)
+              ..close(),
+            Paint()..color = const Color(0xFF6EE7A8));
+        for (var i = 0; i < 3; i++) {
+          final k = ((t * 0.9 + i / 3) % 1.0);
+          canvas.drawCircle(Offset(54 + 2.2 * math.sin((k + i) * 6), 46 - 16 * k), 1.1 + 0.9 * k, Paint()..color = const Color(0xFF6EE7A8).withValues(alpha: 1 - k));
+        }
+      case JunelsWear.wizard:
+        // hoher Zauberhut mit Sternen, die Spitze knickt ab
+        final blue = Paint()..color = const Color(0xFF3B4FB8);
+        canvas.drawPath(
+            Path()
+              ..moveTo(14, 23)
+              ..lineTo(27, -2)
+              ..quadraticBezierTo(33, -6, 38, -1)
+              ..quadraticBezierTo(34, -2, 32, 2)
+              ..lineTo(46, 23)
+              ..close(),
+            blue);
+        canvas.drawOval(const Rect.fromLTWH(5, 18.5, 50, 9), blue);
+        for (final (x, y, r) in [(25.0, 12.0, 2.4), (34.0, 7.0, 1.7), (36.0, 17.0, 1.9)]) {
+          final tw = 0.75 + 0.25 * wave(1.6, x / 10);
+          _star(canvas, Offset(x, y), r * tw, const Color(0xFFF2C84B));
+        }
+      case JunelsWear.detective:
+        // Schiebermütze und Lupe
+        final tweed = Paint()..color = const Color(0xFF8A6A4A);
+        canvas.drawPath(
+            Path()
+              ..moveTo(12, 24)
+              ..cubicTo(12, 9, 46, 6, 50, 19)
+              ..quadraticBezierTo(57, 21, 55, 25)
+              ..close(),
+            tweed);
+        canvas.drawCircle(const Offset(30, 11), 2, Paint()..color = const Color(0xFF6E5238));
+        canvas.drawLine(const Offset(16, 20), const Offset(46, 18), Paint()
+          ..color = const Color(0xFF6E5238)
+          ..strokeWidth = 1);
+        canvas.drawLine(const Offset(55, 54), const Offset(50, 47), Paint()
+          ..color = const Color(0xFF5A3E28)
+          ..strokeWidth = 3
+          ..strokeCap = StrokeCap.round);
+        canvas.drawCircle(const Offset(47, 43), 6, Paint()..color = const Color(0xFFBFE6FF).withValues(alpha: 0.55));
+        canvas.drawCircle(
+            const Offset(47, 43),
+            6,
+            Paint()
+              ..color = const Color(0xFFC9A15A)
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 2);
+      case JunelsWear.knight:
+        // Helm mit Nasenschutz und Federbusch
+        final steel = Paint()..color = const Color(0xFFB8C0CC);
+        canvas.drawPath(Path()..moveTo(10, 27)..cubicTo(10, 6, 50, 6, 50, 27)..close(), steel);
+        canvas.drawRect(const Rect.fromLTWH(10, 24, 40, 3.5), Paint()..color = const Color(0xFF8C95A3));
+        canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(28, 24, 4, 14), const Radius.circular(2)), steel);
+        for (var i = 0; i < 4; i++) {
+          canvas.drawOval(Rect.fromCenter(center: Offset(30 + i * 2.0 + 1.5 * wave(1.8, i * 0.2), 9 - i * 3.2), width: 8 - i, height: 6), Paint()..color = const Color(0xFFD9423B));
+        }
+      case JunelsWear.ninja:
+        // Stirnband mit flatternden Enden und Maske unter den Augen
+        final cloth = Paint()..color = const Color(0xFF23262E);
+        canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(9, 22, 42, 6), const Radius.circular(3)), cloth);
+        canvas.drawRect(const Rect.fromLTWH(24, 23.2, 12, 3.6), Paint()..color = const Color(0xFFB8C0CC));
+        final f = 2 * wave(0.8);
+        canvas.drawPath(Path()..moveTo(50, 24)..quadraticBezierTo(56, 22 + f, 60, 26 + f)..lineTo(58, 29 + f)..quadraticBezierTo(55, 26, 50, 27)..close(), cloth);
+        canvas.drawPath(Path()..moveTo(50, 26)..quadraticBezierTo(55, 30 - f, 57, 35 - f)..lineTo(54.5, 35.5 - f)..quadraticBezierTo(53, 31, 50, 28)..close(), cloth);
+        canvas.drawPath(
+            Path()
+              ..moveTo(9, 42)
+              ..lineTo(51, 42)
+              ..lineTo(51, 52)
+              ..quadraticBezierTo(30, 56, 9, 52)
+              ..close(),
+            cloth);
+      case JunelsWear.viking:
+        // Helm mit Hörnern
+        for (final m in [1.0, -1.0]) {
+          canvas.save();
+          canvas.translate(30, 0);
+          canvas.scale(m, 1);
+          canvas.drawPath(
+              Path()
+                ..moveTo(15, 20)
+                ..quadraticBezierTo(26, 18, 27, 4)
+                ..quadraticBezierTo(22, 14, 13, 14)
+                ..close(),
+              Paint()..color = cream);
+          canvas.restore();
+        }
+        canvas.drawPath(Path()..moveTo(12, 25)..cubicTo(12, 9, 48, 9, 48, 25)..close(), Paint()..color = const Color(0xFF9AA3B0));
+        canvas.drawRect(const Rect.fromLTWH(12, 21.5, 36, 3.5), Paint()..color = const Color(0xFFC9A15A));
+        canvas.drawRect(const Rect.fromLTWH(28.5, 11, 3, 11), Paint()..color = const Color(0xFFC9A15A));
+      case JunelsWear.clown:
+        // bunte Haarbüschel, kleiner Hut, rote Nase
+        for (final (x, y, c) in [(10.0, 24.0, 0xFFF26B5B), (7.0, 30.0, 0xFFF2C84B), (50.0, 24.0, 0xFF5BB8F2), (53.0, 30.0, 0xFF6EE7A8)]) {
+          canvas.drawCircle(Offset(x, y), 5, Paint()..color = Color(c));
+        }
+        canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(23, 7, 14, 13), const Radius.circular(2)), Paint()..color = const Color(0xFF2B2F3A));
+        canvas.drawRect(const Rect.fromLTWH(23, 15, 14, 2.6), Paint()..color = const Color(0xFFF26B5B));
+        canvas.drawOval(const Rect.fromLTWH(18, 18.5, 24, 4.5), Paint()..color = const Color(0xFF2B2F3A));
+        canvas.drawCircle(const Offset(30, 42.5), 3.6, Paint()..color = const Color(0xFFE5392F));
+        canvas.drawCircle(const Offset(29, 41.3), 1, Paint()..color = Colors.white.withValues(alpha: 0.8));
+      case JunelsWear.rockstar:
+        // Stirnband mit Blitz und E-Gitarre
+        canvas.drawRect(const Rect.fromLTWH(9, 22, 42, 4.2), Paint()..color = const Color(0xFF9B59D0));
+        canvas.drawPath(Path()..moveTo(31, 21)..lineTo(27, 25)..lineTo(30, 25)..lineTo(28, 28.5)..lineTo(33, 23.5)..lineTo(30, 23.5)..close(), Paint()..color = const Color(0xFFF2C84B));
+        canvas.save();
+        canvas.translate(48, 48);
+        canvas.rotate(-0.6 + 0.08 * wave(0.6));
+        canvas.drawRect(const Rect.fromLTWH(-1.2, -20, 2.4, 16), Paint()..color = const Color(0xFF5A3E28));
+        canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(-2.5, -23, 5, 4), const Radius.circular(1)), Paint()..color = const Color(0xFF23262E));
+        canvas.drawPath(
+            Path()
+              ..moveTo(0, -5)
+              ..cubicTo(6, -6, 7, 0, 5, 2)
+              ..cubicTo(8, 5, 5, 10, 0, 9)
+              ..cubicTo(-5, 10, -8, 5, -5, 2)
+              ..cubicTo(-7, 0, -6, -6, 0, -5)
+              ..close(),
+            Paint()..color = const Color(0xFFD9423B));
+        canvas.drawCircle(const Offset(0, 3), 1.6, Paint()..color = const Color(0xFF23262E));
+        canvas.restore();
+      case JunelsWear.hero:
+        // Augenmaske (Augen bleiben frei) und eigenes Zeichen auf der Brust
+        final mask = Path()
+          ..fillType = PathFillType.evenOdd
+          ..addRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(12, 30, 36, 12), const Radius.circular(6)))
+          ..addOval(Rect.fromCenter(center: const Offset(22.5, 36), width: 9, height: 9))
+          ..addOval(Rect.fromCenter(center: const Offset(37.5, 36), width: 9, height: 9));
+        canvas.drawPath(mask, Paint()..color = const Color(0xFF3B4FB8));
+        canvas.drawPath(Path()..moveTo(12, 34)..lineTo(5, 31 + 2 * wave(0.7))..lineTo(6, 37 + 2 * wave(0.7))..lineTo(12, 38)..close(), Paint()..color = const Color(0xFF3B4FB8));
+        canvas.drawCircle(const Offset(30, 49), 4.6, Paint()..color = const Color(0xFFF2C84B));
+        _star(canvas, const Offset(30, 49), 3.2, const Color(0xFFD9423B));
+      case JunelsWear.cowboy:
+        // Hut mit hochgebogener Krempe
+        final hat = Paint()..color = const Color(0xFFA0703F);
+        canvas.drawPath(Path()..moveTo(18, 22)..cubicTo(17, 6, 24, 7, 30, 11)..cubicTo(36, 7, 43, 6, 42, 22)..close(), hat);
+        canvas.drawPath(
+            Path()
+              ..moveTo(2, 15)
+              ..quadraticBezierTo(8, 25, 30, 25)
+              ..quadraticBezierTo(52, 25, 58, 15)
+              ..quadraticBezierTo(52, 20, 30, 20)
+              ..quadraticBezierTo(8, 20, 2, 15)
+              ..close(),
+            hat);
+        canvas.drawRect(const Rect.fromLTWH(18, 17.5, 24, 2.8), Paint()..color = const Color(0xFF5A3E28));
+      case JunelsWear.explorer:
+        // Tropenhelm und Fernglas um den Hals
+        final khaki = Paint()..color = const Color(0xFFD9C79A);
+        canvas.drawPath(Path()..moveTo(14, 23)..cubicTo(14, 5, 46, 5, 46, 23)..close(), khaki);
+        canvas.drawOval(const Rect.fromLTWH(6, 19.5, 48, 7), khaki);
+        canvas.drawRect(const Rect.fromLTWH(14, 18.5, 32, 3), Paint()..color = const Color(0xFF8A6A4A));
+        canvas.drawCircle(const Offset(30, 7.5), 1.8, Paint()..color = const Color(0xFFBFAE80));
+        for (final x in [25.5, 34.5]) {
+          canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x - 3.5, 46, 7, 9), const Radius.circular(2.5)), Paint()..color = const Color(0xFF2B2F3A));
+          canvas.drawCircle(Offset(x, 53), 2, Paint()..color = const Color(0xFF6B8CAE));
+        }
       case JunelsWear.umbrella:
         canvas.drawLine(const Offset(30, 19), const Offset(30, 4), Paint()
           ..color = cream
@@ -932,4 +1135,16 @@ class JunelsButton extends StatelessWidget {
           ),
         ),
       );
+}
+
+/// Fünfzackiger Stern (Zauberhut, Heldenzeichen).
+void _star(Canvas canvas, Offset c, double r, Color color) {
+  final p = Path();
+  for (var i = 0; i < 10; i++) {
+    final rr = i.isEven ? r : r * 0.45;
+    final a = -math.pi / 2 + i * math.pi / 5;
+    final o = Offset(c.dx + rr * math.cos(a), c.dy + rr * math.sin(a));
+    i == 0 ? p.moveTo(o.dx, o.dy) : p.lineTo(o.dx, o.dy);
+  }
+  canvas.drawPath(p..close(), Paint()..color = color);
 }

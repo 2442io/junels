@@ -14,6 +14,10 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.150.0', [
+    'Faschingskoffer für Junels: Professor (Laborkittel, runde Brille, blubbernder Kolben), Zauberer, Detektiv, Ritter, Ninja, Wikinger, Clown, Rockstar, Superheld, Cowboy und Forscher – viele davon bewegen sich mit (Sterne funkeln, Bläschen steigen, Stirnband flattert). Auswahl in den Einstellungen unter Darstellung',
+    'Die geführte Tour zieht Junels an jeder Station das passende Kostüm an – Detektiv bei der Suche, Zauberer bei der Automatik, Professor beim Wissensnetz, Ritter beim Datenschutz',
+  ]),
   ('1.149.0', [
     'Geführte Tour: Junels läuft selbst von Station zu Station, zieht sich passende Kostüme an und erklärt Eingabe, Farben, Startbild, Suche, Skills, Gespräch, Wissensnetz und Scannen. Beim ersten Start automatisch, nach Updates mit Neuem: „Nur Neues“, „Ganze Tour“ oder „Überspringen“. Jederzeit im Schnellmenü unter Einstellungen',
     'Junels ist jetzt auf jeder Seite da – auch am Mac – und lässt sich überall hinziehen. Lass ihn an seinem Platz in der Eingabe los, dann setzt er sich wieder dorthin',

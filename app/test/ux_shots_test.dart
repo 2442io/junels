@@ -665,6 +665,26 @@ void main() {
           ),
         ),
       ),
+      // alle Kostüme
+      'b18_kostueme': (
+        const Size(1000, 460),
+        Scaffold(
+          backgroundColor: const Color(0xFF3F5468),
+          body: Center(
+            child: Wrap(spacing: 14, runSpacing: 14, alignment: WrapAlignment.center, children: [
+              for (final e in junelsCostumes.entries)
+                SizedBox(
+                  width: 100,
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    JunelsFigure(mood: JunelsMood.idle, size: 84, look: JunelsLook(wear: e.value.$2)),
+                    const SizedBox(height: 6),
+                    Text(e.value.$1, style: const TextStyle(fontSize: 12, color: Colors.white)),
+                  ]),
+                ),
+            ]),
+          ),
+        ),
+      ),
     };
     final today = DateTime.now();
     DateTime at(int h, int m) => DateTime(today.year, today.month, today.day, h, m);

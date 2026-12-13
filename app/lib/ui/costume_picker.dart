@@ -58,10 +58,14 @@ class _CostumeSheet extends StatelessWidget {
           const SizedBox(height: 4),
           Text(tr('Gilt überall, wo Junels zu sehen ist. Bei Regen kommt trotzdem der Schirm.'), style: TextStyle(color: c.muted)),
           const SizedBox(height: 16),
-          Wrap(spacing: 10, runSpacing: 10, children: [
-            tile('', 'Nach Jahreszeit', null),
-            for (final e in junelsCostumes.entries) tile(e.key, e.value.$1, e.value.$2),
-          ]),
+          Flexible(
+            child: SingleChildScrollView(
+              child: Wrap(spacing: 10, runSpacing: 10, children: [
+                tile('', 'Nach Jahreszeit', null),
+                for (final e in junelsCostumes.entries) tile(e.key, e.value.$1, e.value.$2),
+              ]),
+            ),
+          ),
         ]),
       ),
     );
