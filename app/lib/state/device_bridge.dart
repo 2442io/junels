@@ -360,6 +360,21 @@ class DeviceBridge implements DeviceActions, CodeScanner {
     ];
   }
 
+  /// Für das Wissensnetz: Dokumente samt Unterordner (rel) und die Ordner der ersten Ebene (= Projekte).
+  Future<({List<(String path, String name, String rel)> files, List<String> dirs})> scanFolderTree(String id, {int max = 150}) async {
+    final r = await _call<List>('scanFolder', {'id': id, 'since': 0, 'max': max, 'dirs': true}) ?? const [];
+    final files = <(String, String, String)>[];
+    final dirs = <String>[];
+    for (final m in r.cast<Map>()) {
+      if (m['dir'] == true) {
+        dirs.add('${m['name']}');
+      } else {
+        files.add(('${m['path']}', '${m['name']}', '${m['rel'] ?? ''}'));
+      }
+    }
+    return (files: files, dirs: dirs);
+  }
+
   /// Schnellstart: Android-App-Verknüpfungen bzw. Mac-Dock-Menü.
   Future<void> setQuickActions(List<(String id, String label)> items) async {
     if (!supported) return;

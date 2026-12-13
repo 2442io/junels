@@ -673,9 +673,11 @@ object JunelsDevice {
                     try {
                         val tree = Uri.parse(call.argument<String>("id") ?: "")
                         val since = (call.argument<Number>("since") ?: 0).toLong()
+                        val max = (call.argument<Number>("max") ?: 30).toInt()
+                        val dirs = call.argument<Boolean>("dirs") ?: false
                         val outDir = File(ctx.cacheDir, "watch").apply { mkdirs() }
                         val out = ArrayList<Map<String, Any>>()
-                        fun walk(docId: String, depth: Int) {
+                        fun walk(docId: String, depth: Int, rel: String) {
                             val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, docId)
                             ctx.contentResolver.query(
                                 children,
@@ -684,7 +686,7 @@ object JunelsDevice {
                                     DocumentsContract.Document.COLUMN_MIME_TYPE, DocumentsContract.Document.COLUMN_LAST_MODIFIED
                                 ), null, null, null
                             )?.use { c ->
-                                while (c.moveToNext() && out.size < 30) {
+                                while (c.moveToNext() && out.size < max) {
                                     val id = c.getString(0)
                                     val name = c.getString(1) ?: ""
                                     val mime = c.getString(2) ?: ""
@@ -692,19 +694,20 @@ object JunelsDevice {
                                     val lower = name.lowercase()
                                     val wanted = lower.endsWith(".pdf") || lower.endsWith(".txt") || lower.endsWith(".md")
                                     if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
-                                        if (depth < 2) walk(id, depth + 1)
+                                        if (dirs && depth == 0 && !name.startsWith(".")) out.add(mapOf("dir" to true, "name" to name, "rel" to ""))
+                                        if (depth < 2) walk(id, depth + 1, if (rel.isEmpty()) name else "$rel/$name")
                                     } else if (name.isNotEmpty() && mod > since && wanted) {
-                                        val f = File(outDir, name)
+                                        val f = File(outDir, if (rel.isEmpty()) name else rel.replace('/', '_') + "_" + name)
                                         val input = ctx.contentResolver.openInputStream(DocumentsContract.buildDocumentUriUsingTree(tree, id))
                                         if (input != null) {
                                             input.use { inp -> f.outputStream().use { inp.copyTo(it) } }
-                                            out.add(mapOf("path" to f.absolutePath, "name" to name, "modified" to mod))
+                                            out.add(mapOf("path" to f.absolutePath, "name" to name, "modified" to mod, "rel" to rel))
                                         }
                                     }
                                 }
                             }
                         }
-                        walk(DocumentsContract.getTreeDocumentId(tree), 0)
+                        walk(DocumentsContract.getTreeDocumentId(tree), 0, "")
                         main.post { result.success(out) }
                     } catch (e: Throwable) {
                         main.post { result.error("folder", e.message ?: e.toString(), null) }

@@ -611,6 +611,7 @@ class AppSettings {
     this.junelsCostume = '',
     this.tourVersion = '',
     this.graphGithub = '',
+    List<Map<String, String>>? graphSources,
     this.computeHost = false,
     this.costumeByTask = true,
     List<String>? avoidIngredients,
@@ -638,6 +639,7 @@ class AppSettings {
     List<String>? researchSites,
     List<Map<String, dynamic>>? callTemplates,
   })  : voiceSpeed = voiceSpeed ?? {},
+        graphSources = graphSources ?? [],
         callTemplates = callTemplates ?? [],
         researchSites = researchSites ?? [],
         systemPrompts = systemPrompts ?? {},
@@ -778,6 +780,8 @@ class AppSettings {
   bool voiceSmartVad; // Gesprächsmodus: Silero-Spracherkennung statt nur Lautstärke
   String homeCity; // Heimatort für Wetter und Morgen-Übersicht
   bool computeHost; // dieses Gerät stellt sein Modell als Junels-Rechner bereit
+  /// Angebundene Quellen des Wissensnetzes (zum Aktualisieren): {kind: github|folder|mcp, …}
+  List<Map<String, String>> graphSources;
   String graphGithub; // zuletzt eingelesenes GitHub-Konto/Repo fürs Wissensnetz
   bool costumeByTask; // Junels zieht sich passend zur Anfrage an
   String tourVersion; // bis zu welcher Version die geführte Tour gezeigt/übersprungen wurde (leer = noch nie)
@@ -905,6 +909,7 @@ class AppSettings {
         'junelsCostume': junelsCostume,
         'tourVersion': tourVersion,
         'graphGithub': graphGithub,
+        'graphSources': graphSources,
         'computeHost': computeHost,
         'costumeByTask': costumeByTask,
         if (notifyPrefs != null) 'notifyPrefs': notifyPrefs,
@@ -1004,6 +1009,7 @@ class AppSettings {
         junelsCostume: j['junelsCostume'] as String? ?? '',
         tourVersion: j['tourVersion'] as String? ?? '',
         graphGithub: j['graphGithub'] as String? ?? '',
+        graphSources: [for (final x in (j['graphSources'] as List? ?? const [])) (x as Map).map((k, v) => MapEntry('$k', '$v'))],
         computeHost: j['computeHost'] as bool? ?? false,
         costumeByTask: j['costumeByTask'] as bool? ?? true,
         avoidIngredients: (j['avoidIngredients'] as List?)?.map((e) => '$e').toList(),

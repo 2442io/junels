@@ -2841,6 +2841,19 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
     check(graphInsightsReport(KnowledgeGraph()) == null, 'leeres Netz: kein Bericht');
   });
 
+  await group('Wissensnetz: Ordner, PDF und MCP anbinden', () async {
+    final g = KnowledgeGraph();
+    final n = addDocumentToGraph(g, project: 'Geobob', file: 'Pflichtenheft.pdf', text: 'Funktionen\n• Web-Crawler für Seiten\n▪ PDF-Bericht\n– Dashboard');
+    check(n == 3 && g.byName('Pflichtenheft.pdf')?.type == 'dokument' && g.byName('Geobob')?.type == 'projekt', 'PDF-Aufzählung → Funktionen: $n');
+    addDocumentToGraph(g, project: 'Junels', file: 'README.md', text: '## Features\n- Web-Crawler für Seiten');
+    check(g.byName('Web-Crawler für Seiten · Junels') != null, 'gleiche Funktion im zweiten Projekt eigener Knoten');
+    final items = mcpItems('Karten: {"cards":[{"title":"Login bauen","description":"OAuth","column":"Doing","labels":[{"name":"Auth"}]},{"name":"Export"}]}');
+    check(items.length == 2 && items.first.$1 == 'Login bauen' && items.first.$3.contains('Doing') && items.first.$3.contains('Auth'), 'MCP-JSON lesen: $items');
+    check(mcpItems('- Eins\n- Zwei\nText').length == 2, 'MCP-Aufzählung lesen');
+    final m = addMcpItemsToGraph(g, 'Board Agent', '[{"title":"Login bauen"},{"title":"Export"}]', type: 'idee');
+    check(m == 2 && g.byName('Login bauen')?.type == 'idee' && g.byName('Board Agent') != null, 'MCP-Einträge mit Quelle verbunden');
+  });
+
   await group('Junels-Rechner: verschlüsselt anfragen', () async {
     const code = 'ABCD-EFGH-JKLM';
     final host = ComputeHost(code: code, name: 'mini', engine: () => _EchoBackend(), modelName: () => 'Echo 1B', port: 47391);

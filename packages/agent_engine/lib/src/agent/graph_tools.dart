@@ -154,7 +154,7 @@ class KnowledgeGraphTool extends AgentTool {
 List<String> featuresFromReadme(String md, {int max = 12}) {
   final lines = md.split('\n');
   final head = RegExp(r'^#{1,4}\s*(.*)$');
-  final bullet = RegExp(r'^\s{0,3}[-*+]\s+(?:\[[ xX]\]\s*)?(.+)$');
+  final bullet = RegExp(r'^\s{0,6}(?:[-*+•▪◦‣●■–]|\d{1,2}[.)])\s+(?:\[[ xX]\]\s*)?(.+)$');
   final want = RegExp(r'feature|funktion|kann|what it does|highlights|capabilit|fähigkeit|leistung', caseSensitive: false);
   List<String> collect(int from, {bool stopAtHeading = true}) {
     final out = <String>[];
@@ -189,21 +189,125 @@ List<String> featuresFromReadme(String md, {int max = 12}) {
   return collect(0, stopAtHeading: false).take(8).toList();
 }
 
+/// Funktionen an ein Projekt hängen. Gibt es dieselbe Funktion schon bei einem anderen Projekt, bekommt sie einen
+/// eigenen Knoten („Login · Geobob“) – so wird „doppelt gebaut“ sichtbar. Zählt neue Funktionen.
+int addFeatures(KnowledgeGraph g, GraphNode p, Iterable<String> feats, {String source = ''}) {
+  var added = 0;
+  for (final f in feats) {
+    var fname = f;
+    final have = g.byName(f);
+    if (have != null && have.type == 'funktion' && !g.neighbors(have.id).any((x) => x.$2.id == p.id)) fname = '$f · ${p.name}';
+    final existed = g.byName(fname) != null;
+    final n = g.upsert(fname, type: 'funktion', source: source);
+    g.relate(n.id, p.id, 'teil_von');
+    if (!existed) added++;
+  }
+  return added;
+}
+
+/// Aufzählungszeichen aus PDFs (•, ▪, ●, –, ✓ …) zu Markdown-Listen, damit die Funktionen erkannt werden.
+String normalizeBullets(String text) => text
+    .split('\n')
+    .map((l) => l.replaceFirst(RegExp(r'^\s*[•▪●◦·‣∙■□➤►✓✔–—]\s*'), '- '))
+    .join('\n');
+
+/// Ein Dokument (PDF, Markdown, Text) ins Netz: Projekt, Dokument-Knoten, Funktionen aus Aufzählungen.
+/// Gibt die Zahl neuer Funktionen zurück.
+int addDocumentToGraph(KnowledgeGraph g, {required String project, required String file, required String text, String source = ''}) {
+  final p = g.upsert(project, type: g.byName(project)?.type ?? 'projekt', source: source);
+  final clean = text.replaceAll(RegExp(r'\s+'), ' ').trim();
+  final d = g.upsert(file, type: 'dokument', summary: clean.length > 220 ? '${clean.substring(0, 217)}…' : clean, source: source);
+  g.relate(d.id, p.id, 'teil_von');
+  return addFeatures(g, p, featuresFromReadme(normalizeBullets(text)), source: source);
+}
+
+/// Einträge aus der Antwort eines MCP-Werkzeugs (JSON-Liste von Objekten oder eine Aufzählung):
+/// (Name, Beschreibung, Schlagworte).
+List<(String, String, List<String>)> mcpItems(String text) {
+  List? findList(Object? v, int depth) {
+    if (depth > 4) return null;
+    if (v is List && v.any((x) => x is Map)) return v;
+    if (v is Map) {
+      for (final k in ['items', 'cards', 'results', 'data', 'issues', 'tasks', 'projects', 'records', 'entries', 'list']) {
+        final r = findList(v[k], depth + 1);
+        if (r != null) return r;
+      }
+      for (final x in v.values) {
+        final r = findList(x, depth + 1);
+        if (r != null) return r;
+      }
+    }
+    return null;
+  }
+
+  String pick(Map m, List<String> keys) {
+    for (final k in keys) {
+      final v = m[k];
+      if (v is String && v.trim().isNotEmpty) return v.trim();
+      if (v is Map && v['name'] is String) return '${v['name']}';
+    }
+    return '';
+  }
+
+  Object? json;
+  try {
+    json = jsonDecode(text.trim());
+  } catch (_) {
+    // MCP liefert oft Text mit eingebettetem JSON
+    final i = text.indexOf(RegExp(r'[\[{]'));
+    if (i >= 0) {
+      try {
+        json = jsonDecode(text.substring(i).trim());
+      } catch (_) {}
+    }
+  }
+  final out = <(String, String, List<String>)>[];
+  final list = findList(json, 0);
+  if (list != null) {
+    for (final m in list.whereType<Map>()) {
+      final name = pick(m, ['title', 'name', 'summary', 'subject', 'label', 'heading', 'key']);
+      if (name.isEmpty) continue;
+      var desc = pick(m, ['description', 'desc', 'body', 'text', 'content', 'notes', 'details']);
+      desc = desc.replaceAll(RegExp(r'\s+'), ' ');
+      if (desc.length > 220) desc = '${desc.substring(0, 217)}…';
+      final tags = <String>[
+        for (final k in ['column', 'status', 'state', 'list', 'board', 'project', 'category', 'type'])
+          if (pick(m, [k]).isNotEmpty) pick(m, [k]),
+        for (final k in ['labels', 'tags'])
+          if (m[k] is List) for (final t in m[k] as List) t is Map ? '${t['name'] ?? ''}' : '$t',
+      ].where((t) => t.isNotEmpty && t.length < 40).toList();
+      out.add((name.length > 90 ? '${name.substring(0, 87)}…' : name, desc, tags));
+      if (out.length >= 200) break;
+    }
+    return out;
+  }
+  for (final l in text.split('\n')) {
+    final m = RegExp(r'^\s*(?:[-*•]|\d+[.)])\s+(.{3,120})$').firstMatch(l);
+    if (m != null) out.add((m.group(1)!.trim(), '', const []));
+  }
+  return out;
+}
+
+/// MCP-Einträge ins Netz: jeder als Knoten (Art [type]), verbunden mit der Quelle (z. B. dem Board).
+int addMcpItemsToGraph(KnowledgeGraph g, String sourceName, String text, {String type = 'idee', String source = ''}) {
+  final items = mcpItems(text);
+  if (items.isEmpty) return 0;
+  final src = g.upsert(sourceName, type: 'produkt', source: source);
+  var added = 0;
+  for (final (name, desc, tags) in items) {
+    final existed = g.byName(name) != null;
+    final n = g.upsert(name, type: type, summary: desc, tags: tags, source: source);
+    g.relate(n.id, src.id, 'teil_von');
+    if (!existed) added++;
+  }
+  return added;
+}
+
 /// Trägt eine Repo-Beschreibung ins Netz ein: Projekt, Funktionen (aus der README), Technik und Themen.
 /// Gibt die Zahl neuer Funktionen zurück.
 int addRepoToGraph(KnowledgeGraph g, {required String name, required String url, String description = '', String language = '', List<String> topics = const [], String readme = ''}) {
   final p = g.upsert(name, type: 'projekt', summary: description, tags: topics, source: url);
-  var added = 0;
-  for (final f in featuresFromReadme(readme)) {
-    // gleiche Funktion gibt es schon bei einem anderen Projekt → eigener Knoten, damit „doppelt gebaut“ sichtbar wird
-    var fname = f;
-    final have = g.byName(f);
-    if (have != null && have.type == 'funktion' && !g.neighbors(have.id).any((x) => x.$2.id == p.id)) fname = '$f · $name';
-    final existed = g.byName(fname) != null;
-    final n = g.upsert(fname, type: 'funktion', source: url);
-    g.relate(n.id, p.id, 'teil_von');
-    if (!existed) added++;
-  }
+  final added = addFeatures(g, p, featuresFromReadme(readme), source: url);
   if (language.isNotEmpty) {
     final t = g.upsert(language, type: 'technik', source: url);
     g.relate(p.id, t.id, 'nutzt');
@@ -252,6 +356,91 @@ Future<(int, int)> importGithubIntoGraph(KnowledgeGraph g, String input, {Future
         topics: [for (final t in (r['topics'] as List<dynamic>? ?? const [])) '$t'],
         readme: readme);
     projects++;
+  }
+  return (projects, features);
+}
+
+
+// ------------------------------------------------------------------ Ordner und Dokumente (PDF, Markdown, Text)
+
+const _techByExt = {
+  'dart': 'Dart', 'php': 'PHP', 'py': 'Python', 'js': 'JavaScript', 'mjs': 'JavaScript', 'ts': 'TypeScript', 'tsx': 'TypeScript',
+  'jsx': 'JavaScript', 'swift': 'Swift', 'kt': 'Kotlin', 'java': 'Java', 'go': 'Go', 'rs': 'Rust', 'rb': 'Ruby', 'cs': 'C#',
+  'cpp': 'C++', 'c': 'C', 'sql': 'SQL', 'vue': 'Vue', 'svelte': 'Svelte', 'html': 'HTML', 'css': 'CSS', 'scss': 'CSS', 'r': 'R',
+};
+
+/// Name aus einem Dateinamen: „Produktblatt_Geobob-v2.pdf“ → „Produktblatt Geobob v2“.
+String docName(String file) {
+  var n = file.split(RegExp(r'[/\\]')).last;
+  n = n.replaceFirst(RegExp(r'\.[A-Za-z0-9]{1,5}$'), '').replaceAll(RegExp(r'[_]+'), ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
+  return n.isEmpty ? file : n;
+}
+
+/// Erster sinnvoller Absatz eines Texts (für die Beschreibung), höchstens [max] Zeichen.
+String docSummary(String text, {int max = 240}) {
+  for (final para in text.split(RegExp(r'\n\s*\n'))) {
+    final p = para.replaceAll(RegExp(r'^#+\s*', multiLine: true), '').replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (p.length < 40 || p.startsWith('![') || RegExp(r'^(\[|<|http|```)').hasMatch(p)) continue;
+    return p.length > max ? '${p.substring(0, max - 1).trimRight()}…' : p;
+  }
+  return '';
+}
+
+/// Ein Dokument (PDF, Markdown, Text) ins Netz: Projekt/Produkt mit Beschreibung und den Funktionen aus seinen Aufzählungen.
+/// [partOf]: gehört zu diesem Projekt (z. B. beim Einlesen eines Ordners) – dann wandern die Funktionen dorthin.
+/// Gibt die Zahl neuer Funktionen zurück.
+int addDocumentToGraph(KnowledgeGraph g, {required String name, required String text, String source = '', String type = 'produkt', GraphNode? partOf}) {
+  final p = partOf ?? g.upsert(docName(name), type: type, summary: docSummary(text), source: source);
+  var added = 0;
+  for (final f in featuresFromReadme(text, max: 15)) {
+    var fname = f;
+    final have = g.byName(f);
+    if (have != null && have.type == 'funktion' && !g.neighbors(have.id).any((x) => x.$2.id == p.id)) fname = '$f · ${p.name}';
+    final existed = g.byName(fname) != null;
+    final n = g.upsert(fname, type: 'funktion', source: source.isEmpty ? name : source);
+    g.relate(n.id, p.id, 'teil_von');
+    if (!existed) added++;
+  }
+  return added;
+}
+
+/// Ein Ordner ins Netz: der Ordner (oder jeder Unterordner mit README bzw. Code) wird ein Projekt;
+/// README/PDF/Markdown liefern Beschreibung und Funktionen, die Dateiendungen die Technik.
+/// [files]: (Pfad relativ zum Ordner, Inhalt oder '' für nicht gelesene Dateien). Ergebnis: (Projekte, Funktionen).
+(int, int) addFolderToGraph(KnowledgeGraph g, String folderName, List<(String path, String text)> files, {String source = ''}) {
+  // Projekte: Unterordner der ersten Ebene, die eine README oder Code haben – sonst der Ordner selbst
+  final byTop = <String, List<(String, String)>>{};
+  for (final f in files) {
+    final parts = f.$1.split(RegExp(r'[/\\]'));
+    byTop.putIfAbsent(parts.length > 1 ? parts.first : '', () => []).add(f);
+  }
+  bool looksLikeProject(List<(String, String)> l) =>
+      l.any((f) => RegExp(r'(^|/)readme\.(md|txt)$', caseSensitive: false).hasMatch(f.$1)) || l.where((f) => _techByExt.containsKey(f.$1.split('.').last.toLowerCase())).length >= 3;
+  final subs = [for (final e in byTop.entries) if (e.key.isNotEmpty && !e.key.startsWith('.') && looksLikeProject(e.value)) e.key];
+  final groups = subs.length >= 2
+      ? {for (final k in subs) k: byTop[k]!}
+      : {folderName: files};
+  var projects = 0, features = 0;
+  for (final e in groups.entries) {
+    final l = e.value;
+    final readme = l.where((f) => RegExp(r'readme\.(md|txt)$', caseSensitive: false).hasMatch(f.$1) && f.$2.isNotEmpty).firstOrNull;
+    final p = g.upsert(e.key, type: 'projekt', summary: readme == null ? '' : docSummary(readme.$2), source: source.isEmpty ? e.key : '$source/${e.key == folderName ? '' : e.key}');
+    projects++;
+    if (readme != null) features += addDocumentToGraph(g, name: readme.$1, text: readme.$2, partOf: p, source: source);
+    // Dokumente im Ordner (PDF, Markdown, Text) – ihre Aufzählungen ergänzen die Funktionen
+    for (final d in l.where((f) => f != readme && f.$2.isNotEmpty && RegExp(r'\.(pdf|md|txt)$', caseSensitive: false).hasMatch(f.$1)).take(20)) {
+      features += addDocumentToGraph(g, name: d.$1, text: d.$2, partOf: p, source: source);
+    }
+    // Technik aus den Dateiendungen (ab 2 Dateien)
+    final count = <String, int>{};
+    for (final f in l) {
+      final t = _techByExt[f.$1.split('.').last.toLowerCase()];
+      if (t != null) count[t] = (count[t] ?? 0) + 1;
+    }
+    for (final t in count.entries.where((x) => x.value >= 2)) {
+      final n = g.upsert(t.key, type: 'technik', source: source);
+      g.relate(p.id, n.id, 'nutzt');
+    }
   }
   return (projects, features);
 }

@@ -14,6 +14,13 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.161.0', [
+    'Wissensnetz: Quellen anbinden (Stecker-Symbol oben). Neben GitHub jetzt auch Ordner, PDF & Dateien und MCP-Server',
+    'Ordner: Unterordner der ersten Ebene werden Projekte, PDFs/Markdown/Texte darin liefern über ihre Aufzählungen die Funktionen. Ordner wie node_modules oder build bleiben außen vor',
+    'PDF & Dateien: einem bestehenden Projekt zuordnen oder je Datei ein Projekt – jede Datei wird ein Dokument im Netz',
+    'MCP-Server: ein Werkzeug wählen, das eine Liste liefert (z. B. Karten eines Kanban-Boards) – die Einträge kommen als Ideen, Projekte o. ä. ins Netz, verbunden mit der Quelle',
+    'Angebundene Quellen lassen sich mit „Alle aktualisieren“ neu einlesen oder wieder entfernen',
+  ]),
   ('1.160.0', [
     'Begleiten im Vollbild: In der Browser-Leiste gibt es jetzt einen Vollbild-Knopf. Die Seite füllt dann den ganzen Chat-Bereich, oben steht, was Junels gerade tut – bei einer Übergabe direkt mit „Weiter“. „Zum Chat“ bringt dich zurück, der Chat bleibt erhalten',
     '„Was hast du heute gelernt?“ (auch gestern, diese Woche, diesen Monat): Junels zeigt, was er über dich gemerkt, ins Wissensnetz aufgenommen, auf Websites gelernt oder wo er gescheitert ist, welche Quellen er gelesen und was sich bei deinen Zielen getan hat – ohne Modell, sofort. Auch als Karte auf der Übersicht und im Menü unter Wissen',

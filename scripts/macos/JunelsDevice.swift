@@ -458,18 +458,30 @@ enum JunelsDevice {
       case "scanFolder":
         guard let root = folders[a["id"] as? String ?? ""] else { return result(FlutterError(code: "folder", message: "Ordner nicht freigegeben", details: nil)) }
         let since = Date(timeIntervalSince1970: ((a["since"] as? NSNumber)?.doubleValue ?? 0) / 1000)
+        let max = (a["max"] as? NSNumber)?.intValue ?? 30
+        let dirs = a["dirs"] as? Bool ?? false
         DispatchQueue.global(qos: .utility).async {
           var out: [[String: Any]] = []
-          let keys: [URLResourceKey] = [.contentModificationDateKey, .isRegularFileKey]
+          let keys: [URLResourceKey] = [.contentModificationDateKey, .isRegularFileKey, .isDirectoryKey]
+          let rootPath = root.standardizedFileURL.path
           if let en = FileManager.default.enumerator(at: root, includingPropertiesForKeys: keys, options: [.skipsHiddenFiles, .skipsPackageDescendants]) {
             for case let u as URL in en {
-              if out.count >= 30 { break }
+              if out.count >= max { break }
               if en.level > 3 { en.skipDescendants(); continue }
+              let v = try? u.resourceValues(forKeys: Set(keys))
+              if v?.isDirectory == true {
+                // Unterordner der ersten Ebene = Projekte (fürs Wissensnetz)
+                if dirs && en.level == 1 { out.append(["dir": true, "name": u.lastPathComponent, "rel": ""]) }
+                if ["node_modules", "vendor", "build", "dist", ".git", "Pods"].contains(u.lastPathComponent) { en.skipDescendants() }
+                continue
+              }
               let ext = u.pathExtension.lowercased()
               guard ["pdf", "txt", "md"].contains(ext) else { continue }
-              let v = try? u.resourceValues(forKeys: Set(keys))
               guard v?.isRegularFile == true, let m = v?.contentModificationDate, m > since else { continue }
-              out.append(["path": u.path, "name": u.lastPathComponent, "modified": Int(m.timeIntervalSince1970 * 1000)])
+              var rel = u.deletingLastPathComponent().standardizedFileURL.path
+              rel = rel.hasPrefix(rootPath) ? String(rel.dropFirst(rootPath.count)) : ""
+              rel = rel.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+              out.append(["path": u.path, "name": u.lastPathComponent, "modified": Int(m.timeIntervalSince1970 * 1000), "rel": rel])
             }
           }
           DispatchQueue.main.async { result(out) }

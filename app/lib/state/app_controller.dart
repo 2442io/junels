@@ -989,6 +989,127 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
+  // ------------------------------------------------------------ Wissensnetz: Quellen anbinden
+
+  void _rememberGraphSource(Map<String, String> src) {
+    final key = '${src['kind']}|${src['id'] ?? src['input'] ?? ''}|${src['tool'] ?? ''}';
+    settings.graphSources.removeWhere((x) => '${x['kind']}|${x['id'] ?? x['input'] ?? ''}|${x['tool'] ?? ''}' == key);
+    settings.graphSources.add({...src, 'at': DateTime.now().toIso8601String()});
+    unawaited(storage.saveSettings(settings));
+  }
+
+  Future<void> removeGraphSource(Map<String, String> src) async {
+    settings.graphSources.remove(src);
+    await storage.saveSettings(settings);
+    notifyListeners();
+  }
+
+  /// Text einer Datei (PDF, Markdown, Text) – für das Wissensnetz.
+  Future<String> _docText(String path) async {
+    if (path.toLowerCase().endsWith('.pdf')) return (await NativeFiles.pdfText(path, maxPages: 60)).text;
+    final f = File(path);
+    final len = await f.length();
+    return len > 400000 ? (await f.openRead(0, 400000).transform(utf8.decoder).join()) : await f.readAsString();
+  }
+
+  /// Ordner ins Wissensnetz: Unterordner der ersten Ebene = Projekte, Dokumente darin liefern die Funktionen.
+  /// [picked]: schon gewählter Ordner {id, name} (zum Aktualisieren), sonst wird gefragt.
+  Future<String> importFolderIntoGraph({Map<String, String>? picked}) async {
+    final f = picked ?? await deviceBridge.pickFolder(message: 'Ordner fürs Wissensnetz wählen');
+    if (f == null || (f['id'] ?? '').isEmpty) return isEnglish ? 'No folder chosen.' : 'Kein Ordner gewählt.';
+    await deviceBridge.grantFolders([f['id']!]);
+    try {
+      final tree = await deviceBridge.scanFolderTree(f['id']!);
+      final root = f['name'] ?? 'Ordner';
+      for (final d in tree.dirs) {
+        graph.upsert(d, type: 'projekt', source: root);
+      }
+      var docs = 0, feats = 0;
+      for (final (path, name, rel) in tree.files) {
+        final project = rel.isEmpty ? root : rel.split('/').first;
+        try {
+          feats += addDocumentToGraph(graph, project: project, file: name, text: await _docText(path), source: root);
+          docs++;
+        } catch (e) {
+          appLog('Wissensnetz', '$name: $e', error: true);
+        }
+      }
+      await saveGraph();
+      _rememberGraphSource({'kind': 'folder', 'id': f['id']!, 'name': root});
+      appLog('Wissensnetz', 'Ordner $root: ${tree.dirs.length} Projekte, $docs Dokumente, $feats Funktionen');
+      notifyListeners();
+      return isEnglish
+          ? '${tree.dirs.length} projects, $docs documents and $feats features from “$root”.'
+          : '${tree.dirs.length} Projekte, $docs Dokumente und $feats Funktionen aus „$root“ eingetragen.';
+    } catch (e) {
+      appLog('Wissensnetz', 'Ordner: $e', error: true);
+      return isEnglish ? 'Could not read the folder: $e' : 'Den Ordner konnte ich nicht lesen: $e';
+    }
+  }
+
+  /// Einzelne Dateien (PDF, Markdown, Text) ins Wissensnetz – [project] leer = je Datei ein Projekt nach dem Dateinamen.
+  Future<String> importFilesIntoGraph(List<(String path, String name)> files, {String project = ''}) async {
+    var feats = 0, docs = 0;
+    for (final (path, name) in files) {
+      final p = project.trim().isEmpty ? name.replaceFirst(RegExp(r'\.[^.]+$'), '') : project.trim();
+      try {
+        feats += addDocumentToGraph(graph, project: p, file: name, text: await _docText(path), source: name);
+        docs++;
+      } catch (e) {
+        appLog('Wissensnetz', '$name: $e', error: true);
+      }
+    }
+    await saveGraph();
+    notifyListeners();
+    return isEnglish ? '$docs files, $feats features added.' : '$docs Dateien und $feats Funktionen eingetragen.';
+  }
+
+  /// Ein MCP-Werkzeug (z. B. „list_cards“ eines Kanban-Boards) abfragen und die Einträge ins Netz übernehmen.
+  Future<String> importMcpIntoGraph(String serverId, String toolName, {Map<String, dynamic> args = const {}, String type = 'idee', String? label}) async {
+    final srv = mcpServers.where((s) => s.id == serverId).firstOrNull;
+    final tool = mcpToolFor(serverId, toolName);
+    if (srv == null || tool == null) return isEnglish ? 'MCP tool not found.' : 'Das MCP-Werkzeug gibt es nicht (mehr).';
+    try {
+      final ctx = ToolContext(requestNetwork: (purpose) async {
+        final ask = consentHandler;
+        return ask != null && await ask(purpose) != NetworkChoice.deny;
+      });
+      final out = await tool.run(args, ctx);
+      final name = label?.trim().isNotEmpty == true ? label!.trim() : '${srv.name} · $toolName';
+      final n = addMcpItemsToGraph(graph, name, out, type: type, source: 'MCP ${srv.name}');
+      await saveGraph();
+      _rememberGraphSource({'kind': 'mcp', 'id': serverId, 'tool': toolName, 'name': name, 'type': type, 'args': jsonEncode(args)});
+      appLog('Wissensnetz', 'MCP $name: $n neue Einträge');
+      notifyListeners();
+      return n == 0
+          ? (isEnglish ? 'The tool answered, but I found no list entries.' : 'Das Werkzeug hat geantwortet, aber ich habe keine Einträge darin erkannt.')
+          : (isEnglish ? '$n entries from “$name” added.' : '$n Einträge aus „$name“ eingetragen.');
+    } catch (e) {
+      appLog('Wissensnetz', 'MCP $toolName: $e', error: true);
+      return '${isEnglish ? 'MCP failed' : 'MCP fehlgeschlagen'}: $e';
+    }
+  }
+
+  /// Alle angebundenen Quellen neu einlesen.
+  Future<String> refreshGraphSources() async {
+    final out = <String>[];
+    for (final s in [...settings.graphSources]) {
+      switch (s['kind']) {
+        case 'github':
+          out.add(await importGithub(s['input'] ?? ''));
+        case 'folder':
+          out.add(await importFolderIntoGraph(picked: {'id': s['id'] ?? '', 'name': s['name'] ?? ''}));
+        case 'mcp':
+          Map<String, dynamic> args = const {};
+          try {
+            args = (jsonDecode(s['args'] ?? '{}') as Map).cast<String, dynamic>();
+          } catch (_) {}
+          out.add(await importMcpIntoGraph(s['id'] ?? '', s['tool'] ?? '', args: args, type: s['type'] ?? 'idee', label: s['name']));
+      }
+    }
+    return out.isEmpty ? (isEnglish ? 'No sources connected yet.' : 'Noch keine Quellen angebunden.') : out.join('\n');
+  }
+
   /// GitHub-Konto oder Repo ins Wissensnetz einlesen – direkt, ohne Sprachmodell (README → Funktionen, Sprache → Technik).
   /// Gibt einen Satz fürs Ergebnis zurück.
   Future<String> importGithub(String input) async {
@@ -999,7 +1120,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     try {
       final (p, f) = await importGithubIntoGraph(graph, input);
       settings.graphGithub = input.trim();
-      unawaited(storage.saveSettings(settings));
+      _rememberGraphSource({'kind': 'github', 'input': input.trim(), 'name': input.trim()});
       await saveGraph();
       appLog('Wissensnetz', 'GitHub $input: $p Projekte, $f Funktionen');
       return p == 0

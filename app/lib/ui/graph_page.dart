@@ -2,15 +2,18 @@
 // Ähnliches liegt beieinander, Verbundenes ist mit feinen Linien verknüpft. Ziehen dreht, zwei Finger zoomen,
 // Antippen zeigt Details. Darunter die Einsichten: doppelt gebaut, Lücken, was zusammenpasst.
 
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:agent_engine/agent_engine.dart';
 import 'package:flutter/material.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../l10n.dart';
 import '../state/app_controller.dart';
 import '../state/app_scope.dart';
+import 'mcp_page.dart';
 import 'quick_nav.dart';
 
 Future<void> openGraph(BuildContext context) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const GraphPage()));
@@ -109,16 +112,23 @@ class _GraphPageState extends State<GraphPage> with SingleTickerProviderStateMix
           backgroundColor: const Color(0xFF04060C),
           title: Text(tr('Wissensnetz')),
           actions: [
+            IconButton(tooltip: tr('Quellen anbinden'), icon: const Icon(Icons.cable_outlined), onPressed: () => _sources(app)),
             IconButton(tooltip: tr('Einsichten'), icon: const Icon(Icons.tips_and_updates_outlined), onPressed: () => _insights(app)),
             PopupMenuButton<String>(
               tooltip: tr('Mehr'),
               onSelected: (v) => switch (v) {
                 'repo' => _readRepo(app),
+                'folder' => _run(app.importFolderIntoGraph),
+                'files' => _files(app),
+                'mcp' => _mcp(app),
                 'import' => _import(app),
                 _ => null,
               },
               itemBuilder: (_) => [
                 PopupMenuItem(value: 'repo', child: ListTile(dense: true, leading: const Icon(Icons.code), title: Text(tr('GitHub einlesen')))),
+                PopupMenuItem(value: 'folder', child: ListTile(dense: true, leading: const Icon(Icons.folder_open_outlined), title: Text(tr('Ordner anbinden')))),
+                PopupMenuItem(value: 'files', child: ListTile(dense: true, leading: const Icon(Icons.picture_as_pdf_outlined), title: Text(tr('PDF & Dateien übernehmen')))),
+                PopupMenuItem(value: 'mcp', child: ListTile(dense: true, leading: const Icon(Icons.hub_outlined), title: Text(tr('MCP-Server anbinden')))),
                 PopupMenuItem(value: 'import', child: ListTile(dense: true, leading: const Icon(Icons.download_outlined), title: Text(tr('Gedächtnis & Wissen übernehmen')))),
               ],
             ),
@@ -229,6 +239,9 @@ class _GraphPageState extends State<GraphPage> with SingleTickerProviderStateMix
             const SizedBox(height: 18),
             Wrap(spacing: 10, runSpacing: 10, alignment: WrapAlignment.center, children: [
               FilledButton.icon(onPressed: () => _readRepo(app), icon: const Icon(Icons.code), label: Text(tr('GitHub einlesen'))),
+              OutlinedButton.icon(onPressed: () => _run(app.importFolderIntoGraph), icon: const Icon(Icons.folder_open_outlined), label: Text(tr('Ordner anbinden'))),
+              OutlinedButton.icon(onPressed: () => _files(app), icon: const Icon(Icons.picture_as_pdf_outlined), label: Text(tr('PDF & Dateien'))),
+              OutlinedButton.icon(onPressed: () => _mcp(app), icon: const Icon(Icons.hub_outlined), label: Text(tr('MCP-Server'))),
               OutlinedButton.icon(onPressed: () => _import(app), icon: const Icon(Icons.download_outlined), label: Text(tr('Gedächtnis & Wissen übernehmen'))),
               OutlinedButton.icon(onPressed: () => _edit(app), icon: const Icon(Icons.add), label: Text(tr('Selbst eintragen'))),
             ]),
@@ -313,6 +326,203 @@ class _GraphPageState extends State<GraphPage> with SingleTickerProviderStateMix
     if (app.current?.entries.isNotEmpty ?? false) app.newConversation();
     await app.send('${tr('Schau im Wissensnetz nach')} „${n.name}“: ${tr('Was hängt damit zusammen, gibt es Ähnliches, Doppeltes oder Lücken – und was könnte ich daraus machen?')}');
   }
+
+  /// Länger dauernde Übernahme mit Hinweis unten.
+  Future<void> _run(Future<String> Function() job) async {
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(SnackBar(content: Text(tr('Lese ein …')), duration: const Duration(minutes: 2)));
+    final msg = await job();
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(msg), duration: const Duration(seconds: 6)));
+  }
+
+  /// PDF, Markdown oder Text wählen – zu einem Projekt oder je Datei ein Projekt.
+  Future<void> _files(AppController app) async {
+    final r = await FilePicker.platform.pickFiles(allowMultiple: true, type: FileType.custom, allowedExtensions: const ['pdf', 'md', 'txt', 'markdown']);
+    final files = [for (final f in r?.files ?? const <PlatformFile>[]) if (f.path != null) (f.path!, f.name)];
+    if (files.isEmpty || !mounted) return;
+    final projects = [for (final n in app.graph.nodes.values) if (n.type == 'projekt' || n.type == 'produkt') n.name]..sort();
+    final ctrl = TextEditingController(text: files.length == 1 ? files.first.$2.replaceFirst(RegExp(r'\.[^.]+$'), '') : '');
+    final project = await showDialog<String>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text('${files.length} ${files.length == 1 ? tr('Datei') : tr('Dateien')}'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Autocomplete<String>(
+            initialValue: ctrl.value,
+            optionsBuilder: (v) => projects.where((p) => p.toLowerCase().contains(v.text.toLowerCase())).take(8),
+            onSelected: (v) => ctrl.text = v,
+            fieldViewBuilder: (context, tc, fn, onSubmit) {
+              tc.addListener(() => ctrl.text = tc.text);
+              return TextField(
+                  controller: tc,
+                  focusNode: fn,
+                  autofocus: true,
+                  decoration: InputDecoration(labelText: tr('Zu Projekt oder Produkt'), helperText: tr('leer = je Datei ein Projekt nach dem Dateinamen'), helperMaxLines: 2));
+            },
+          ),
+          const SizedBox(height: 8),
+          Text(tr('Aufzählungen in den Dateien werden zu Funktionen – daraus erkennt Junels Doppeltes und Lücken.'), style: const TextStyle(fontSize: 12.5, color: Colors.white60)),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c), child: Text(tr('Abbrechen'))),
+          FilledButton(onPressed: () => Navigator.pop(c, ctrl.text), child: Text(tr('Übernehmen'))),
+        ],
+      ),
+    );
+    if (project == null) return;
+    await _run(() => app.importFilesIntoGraph(files, project: project));
+  }
+
+  /// MCP-Server anbinden: Werkzeug wählen, das eine Liste liefert (Karten, Aufgaben, Projekte …).
+  Future<void> _mcp(AppController app) async {
+    final servers = app.mcpServers.where((s) => s.enabled && s.tools.isNotEmpty).toList();
+    if (servers.isEmpty) {
+      final go = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: Text(tr('Noch kein MCP-Server')),
+          content: Text(tr('Richte zuerst einen MCP-Server ein (Adresse, ggf. Schlüssel) und lade seine Werkzeuge.')),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Abbrechen'))),
+            FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('MCP-Server einrichten'))),
+          ],
+        ),
+      );
+      if (go == true && mounted) await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const McpPage()));
+      return;
+    }
+    bool listy(McpToolSpec t) => RegExp(r'list|search|get_all|find|query|cards|items|projects|issues|tasks', caseSensitive: false).hasMatch(t.name);
+    bool noRequired(McpToolSpec t) => ((t.inputSchema['required'] as List?) ?? const []).isEmpty;
+    var srv = servers.first;
+    var tool = srv.tools.where((t) => listy(t) && noRequired(t)).firstOrNull ?? srv.tools.first;
+    var type = 'idee';
+    final label = TextEditingController(text: srv.name);
+    final args = TextEditingController(text: '{}');
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => StatefulBuilder(
+        builder: (c, set) => AlertDialog(
+          title: Text(tr('MCP-Server anbinden')),
+          content: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              DropdownButtonFormField<String>(
+                initialValue: srv.id,
+                decoration: InputDecoration(labelText: tr('Server')),
+                items: [for (final x in servers) DropdownMenuItem(value: x.id, child: Text(x.name))],
+                onChanged: (v) => set(() {
+                  srv = servers.firstWhere((x) => x.id == v);
+                  tool = srv.tools.where((t) => listy(t) && noRequired(t)).firstOrNull ?? srv.tools.first;
+                  label.text = srv.name;
+                }),
+              ),
+              DropdownButtonFormField<String>(
+                key: ValueKey(srv.id),
+                initialValue: tool.name,
+                isExpanded: true,
+                decoration: InputDecoration(labelText: tr('Werkzeug, das eine Liste liefert')),
+                items: [for (final t in srv.tools) DropdownMenuItem(value: t.name, child: Text(t.name, overflow: TextOverflow.ellipsis))],
+                onChanged: (v) => set(() => tool = srv.tools.firstWhere((t) => t.name == v)),
+              ),
+              if (tool.description.isNotEmpty)
+                Padding(padding: const EdgeInsets.only(top: 4), child: Text(tool.description, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: Colors.white60))),
+              if (!noRequired(tool))
+                TextField(
+                  controller: args,
+                  decoration: InputDecoration(labelText: tr('Angaben (JSON)'), helperText: '${tr('nötig')}: ${(tool.inputSchema['required'] as List).join(', ')}'),
+                ),
+              DropdownButtonFormField<String>(
+                initialValue: type,
+                decoration: InputDecoration(labelText: tr('Einträge sind')),
+                items: [for (final e in graphTypes.entries) DropdownMenuItem(value: e.key, child: Text(tr(e.value)))],
+                onChanged: (v) => type = v ?? 'idee',
+              ),
+              TextField(controller: label, decoration: InputDecoration(labelText: tr('Name der Quelle im Netz'))),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Abbrechen'))),
+            FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('Anbinden'))),
+          ],
+        ),
+      ),
+    );
+    if (ok != true) return;
+    Map<String, dynamic> a = const {};
+    try {
+      a = (jsonDecode(args.text.trim().isEmpty ? '{}' : args.text) as Map).cast<String, dynamic>();
+    } catch (_) {}
+    await _run(() => app.importMcpIntoGraph(srv.id, tool.name, args: a, type: type, label: label.text));
+  }
+
+  /// Angebundene Quellen: aktualisieren, entfernen, neue anbinden.
+  Future<void> _sources(AppController app) => showModalBottomSheet<void>(
+        context: context,
+        showDragHandle: true,
+        isScrollControlled: true,
+        builder: (c) => StatefulBuilder(
+          builder: (c, set) {
+            final list = app.settings.graphSources;
+            IconData icon(String? k) => switch (k) { 'github' => Icons.code, 'folder' => Icons.folder_outlined, 'mcp' => Icons.hub_outlined, _ => Icons.link };
+            Widget add(IconData i, String l, VoidCallback f) => OutlinedButton.icon(
+                onPressed: () {
+                  Navigator.pop(c);
+                  f();
+                },
+                icon: Icon(i, size: 18),
+                label: Text(l));
+            return SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Text(tr('Quellen des Wissensnetzes'), style: Theme.of(c).textTheme.titleLarge),
+                  const SizedBox(height: 4),
+                  Text(tr('Angebundene Quellen liest Junels beim Aktualisieren neu ein – neue Projekte, Funktionen und Einträge kommen dazu.'),
+                      style: const TextStyle(fontSize: 13, color: Colors.white60)),
+                  const SizedBox(height: 10),
+                  for (final s in list)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(icon(s['kind'])),
+                      title: Text(s['name'] ?? s['input'] ?? ''),
+                      subtitle: Text(switch (s['kind']) {
+                        'github' => 'GitHub',
+                        'folder' => tr('Ordner'),
+                        'mcp' => 'MCP · ${s['tool']}',
+                        _ => '',
+                      }),
+                      trailing: IconButton(
+                        tooltip: tr('Entfernen'),
+                        icon: const Icon(Icons.link_off),
+                        onPressed: () async {
+                          await app.removeGraphSource(s);
+                          set(() {});
+                        },
+                      ),
+                    ),
+                  if (list.isNotEmpty)
+                    FilledButton.icon(
+                      onPressed: () {
+                        Navigator.pop(c);
+                        _run(app.refreshGraphSources);
+                      },
+                      icon: const Icon(Icons.refresh),
+                      label: Text(tr('Alle aktualisieren')),
+                    ),
+                  const SizedBox(height: 12),
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    add(Icons.code, tr('GitHub'), () => _readRepo(app)),
+                    add(Icons.folder_open_outlined, tr('Ordner'), () => _run(app.importFolderIntoGraph)),
+                    add(Icons.picture_as_pdf_outlined, tr('PDF & Dateien'), () => _files(app)),
+                    add(Icons.hub_outlined, tr('MCP-Server'), () => _mcp(app)),
+                  ]),
+                ]),
+              ),
+            );
+          },
+        ),
+      );
 
   Future<void> _readRepo(AppController app) async {
     final ctrl = TextEditingController(text: app.settings.graphGithub.isEmpty ? 'github.com/' : app.settings.graphGithub);
