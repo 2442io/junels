@@ -313,8 +313,22 @@ class DeviceBridge implements DeviceActions, CodeScanner {
   @override
   Future<ScannedCode?> scanCode() async {
     final m = await _call<Map>('scanCode');
-    if (m == null || '${m['value'] ?? ''}'.isEmpty) return null;
-    return ScannedCode('${m['value']}', '${m['format'] ?? ''}');
+    if (m == null) return null;
+    final photo = m['photo'] as String?;
+    if ('${m['value'] ?? ''}'.isEmpty) return photo == null ? null : ScannedCode('', 'PHOTO', photo: photo);
+    return ScannedCode('${m['value']}', '${m['format'] ?? ''}', photo: photo);
+  }
+
+  /// Live-Scanner wieder erlauben (nach einem Absturz nutzt Junels sonst den Foto-Weg).
+  Future<void> scanReset() async => _call<bool>('scanReset');
+
+  /// Was beim letzten Absturz passiert ist (einmal abholen), sonst null.
+  Future<String?> takeCrash() async {
+    try {
+      return await _call<String>('takeCrash');
+    } catch (_) {
+      return null;
+    }
   }
 
   /// Codes in einem Foto finden (Android: ML Kit, Mac: Vision).

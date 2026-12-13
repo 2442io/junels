@@ -26,6 +26,7 @@ class MainActivity : FlutterActivity() {
     private var device: MethodChannel? = null
 
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
+        JunelsDevice.installCrashLog(applicationContext)
         launchConversation = intent?.getStringExtra("conversation")
         launchAction = intent?.getStringExtra("junels_action")
         launchShared = JunelsDevice.readShared(applicationContext, intent)

@@ -56,6 +56,7 @@ object JunelsDevice {
     const val REQ_PERMISSION = 7301
     const val REQ_PHOTO = 7302
     const val REQ_SCAN = 7310
+    const val REQ_SCAN_PHOTO = 7311
     const val REQ_FOLDER = 7303
     const val REQ_AUTH = 7304
 
@@ -74,6 +75,86 @@ object JunelsDevice {
         androidx.core.content.ContextCompat.checkSelfPermission(ctx, perm) == PackageManager.PERMISSION_GRANTED
 
     /** Berechtigung anfragen (nur mit sichtbarer App) und danach [then] ausführen. */
+    /** Code im Foto suchen; stürzte das schon einmal ab, geht nur noch das Foto zurück (Junels liest es dann mit dem Modell). */
+    private fun decodePhoto(ctx: Context, path: String, r: MethodChannel.Result?) {
+        val prefs = ctx.getSharedPreferences("junels_scan", Context.MODE_PRIVATE)
+        val flag = File(ctx.filesDir, "decode_running")
+        if (flag.exists()) { flag.delete(); prefs.edit().putBoolean("nodecode", true).apply() }
+        if (prefs.getBoolean("nodecode", false)) { r?.success(mapOf("photo" to path)); return }
+        try {
+            flag.writeText("1")
+            val img = InputImage.fromFilePath(ctx, Uri.fromFile(File(path)))
+            BarcodeScanning.getClient().process(img)
+                .addOnSuccessListener { list ->
+                    flag.delete()
+                    val b = list.firstOrNull { !(it.rawValue ?: it.displayValue).isNullOrEmpty() }
+                    if (b == null) r?.success(mapOf("photo" to path))
+                    else r?.success(mapOf("value" to (b.rawValue ?: b.displayValue ?: ""), "format" to barcodeFormat(b.format), "photo" to path))
+                }
+                .addOnFailureListener { flag.delete(); r?.success(mapOf("photo" to path)) }
+        } catch (e: Throwable) {
+            flag.delete()
+            r?.success(mapOf("photo" to path))
+        }
+    }
+
+    private var crashInstalled = false
+
+    /** Schreibt Java/Kotlin-Abstürze mit, damit Junels beim nächsten Start sagen kann, was passiert ist. */
+    fun installCrashLog(ctx: Context) {
+        if (crashInstalled) return
+        crashInstalled = true
+        val prev = Thread.getDefaultUncaughtExceptionHandler()
+        val f = File(ctx.filesDir, "last_crash.txt")
+        Thread.setDefaultUncaughtExceptionHandler { t, e ->
+            try {
+                val running = listOf("scan_running", "decode_running").filter { File(ctx.filesDir, it).exists() }
+                f.writeText("${java.util.Date()} · Thread ${t.name}${if (running.isEmpty()) "" else " · während: " + running.joinToString()}\n" +
+                    android.util.Log.getStackTraceString(e).take(6000))
+            } catch (_: Throwable) {}
+            prev?.uncaughtException(t, e)
+        }
+    }
+
+    private fun takeCrash(ctx: Context): String? {
+        val parts = mutableListOf<String>()
+        val f = File(ctx.filesDir, "last_crash.txt")
+        if (f.exists()) {
+            try { parts.add(f.readText()) } catch (_: Throwable) {}
+            f.delete()
+        }
+        // Grund vom System (auch Abstürze im nativen Code und „zu wenig Speicher“), Android 11+
+        if (Build.VERSION.SDK_INT >= 30) {
+            try {
+                val am = ctx.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+                val prefs = ctx.getSharedPreferences("junels_scan", Context.MODE_PRIVATE)
+                val seen = prefs.getLong("exitSeen", 0)
+                val info = am.getHistoricalProcessExitReasons(ctx.packageName, 0, 5).firstOrNull()
+                if (info != null && info.timestamp > seen) {
+                    prefs.edit().putLong("exitSeen", info.timestamp).apply()
+                    val bad = info.reason in listOf(
+                        android.app.ApplicationExitInfo.REASON_CRASH, android.app.ApplicationExitInfo.REASON_CRASH_NATIVE,
+                        android.app.ApplicationExitInfo.REASON_ANR, android.app.ApplicationExitInfo.REASON_LOW_MEMORY,
+                        android.app.ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE, android.app.ApplicationExitInfo.REASON_INITIALIZATION_FAILURE)
+                    if (bad && seen > 0) {
+                        val why = when (info.reason) {
+                            android.app.ApplicationExitInfo.REASON_CRASH -> "Absturz (Java/Kotlin)"
+                            android.app.ApplicationExitInfo.REASON_CRASH_NATIVE -> "Absturz im nativen Code"
+                            android.app.ApplicationExitInfo.REASON_ANR -> "App reagierte nicht"
+                            android.app.ApplicationExitInfo.REASON_LOW_MEMORY -> "zu wenig Arbeitsspeicher"
+                            android.app.ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE -> "zu viel Speicher/Rechenzeit"
+                            else -> "Start fehlgeschlagen"
+                        }
+                        parts.add("System: $why · ${java.util.Date(info.timestamp)} · PSS ${info.pss / 1024} MB · ${info.description ?: ""}")
+                    }
+                } else if (info != null && seen == 0L) {
+                    prefs.edit().putLong("exitSeen", info.timestamp).apply()
+                }
+            } catch (_: Throwable) {}
+        }
+        return if (parts.isEmpty()) null else parts.joinToString("\n\n")
+    }
+
     fun barcodeFormat(f: Int): String = when (f) {
         Barcode.FORMAT_EAN_13 -> "EAN_13"
         Barcode.FORMAT_EAN_8 -> "EAN_8"
@@ -119,7 +200,16 @@ object JunelsDevice {
                 if (resultCode == Activity.RESULT_OK && p != null && File(p).length() > 0) r?.success(p) else r?.success(null)
                 return true
             }
+            REQ_SCAN_PHOTO -> {
+                pending = null
+                val p = photoPath
+                photoPath = null
+                if (resultCode != Activity.RESULT_OK || p == null || File(p).length() == 0L) { r?.success(null); return true }
+                decodePhoto(ctx, p, r)
+                return true
+            }
             REQ_SCAN -> {
+                File(ctx.filesDir, "scan_running").delete()
                 pending = null
                 val v = data?.getStringExtra("value")
                 val err = data?.getStringExtra("error")
@@ -480,15 +570,53 @@ object JunelsDevice {
                         }
                     }.start()
                 }
-                // Barcode/QR-Code: eigener Scanner (CameraX + ML Kit in der App) – vorher Kamera-Berechtigung
+                // Barcode/QR-Code: eigener Scanner (CameraX + ML Kit in der App) – vorher Kamera-Berechtigung.
+                // Stürzte die App beim letzten Scannen ab (Merker blieb liegen), nimmt Junels ab dann
+                // „Foto aufnehmen + Code lesen“ über die Kamera-App.
                 "scanCode" -> {
                     if (activity == null) return result.error("scan", "App nicht sichtbar", null)
+                    val prefs = ctx.getSharedPreferences("junels_scan", Context.MODE_PRIVATE)
+                    val flag = File(ctx.filesDir, "scan_running")
+                    if (flag.exists()) {
+                        flag.delete()
+                        prefs.edit().putBoolean("photo", true).apply()
+                    }
+                    val photo = prefs.getBoolean("photo", false) || call.argument<Boolean>("photo") == true
                     withPermission(ctx, activity, Manifest.permission.CAMERA, result) {
-                        pending = result
-                        @Suppress("DEPRECATION")
-                        activity.startActivityForResult(Intent(activity, JunelsScanActivity::class.java), REQ_SCAN)
+                        try {
+                            if (photo) {
+                                val dir = File(ctx.cacheDir, "shared").apply { mkdirs() }
+                                val f = File(dir, "Code_${System.currentTimeMillis()}.jpg")
+                                val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)
+                                val intent = Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE)
+                                    .putExtra(android.provider.MediaStore.EXTRA_OUTPUT, uri)
+                                    .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                pending = result
+                                photoPath = f.absolutePath
+                                @Suppress("DEPRECATION")
+                                activity.startActivityForResult(intent, REQ_SCAN_PHOTO)
+                            } else {
+                                flag.writeText("1")
+                                pending = result
+                                @Suppress("DEPRECATION")
+                                activity.startActivityForResult(Intent(activity, JunelsScanActivity::class.java), REQ_SCAN)
+                            }
+                        } catch (e: Throwable) {
+                            flag.delete()
+                            pending = null
+                            result.error("scan", e.message ?: e.toString(), null)
+                        }
                     }
                 }
+                // Live-Scanner wieder versuchen (Einstellung)
+                "scanReset" -> {
+                    ctx.getSharedPreferences("junels_scan", Context.MODE_PRIVATE).edit().clear().apply()
+                    File(ctx.filesDir, "scan_running").delete()
+                    File(ctx.filesDir, "decode_running").delete()
+                    result.success(true)
+                }
+                // Letzter Absturz (Java/Kotlin-Fehler oder Grund vom System), einmal abholen
+                "takeCrash" -> result.success(takeCrash(ctx))
                 // Codes in einem Foto finden (ML Kit über die Play-Dienste)
                 "decodeImage" -> {
                     val path = call.argument<String>("path") ?: return result.error("scan", "Kein Bild", null)

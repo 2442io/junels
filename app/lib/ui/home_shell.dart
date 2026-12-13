@@ -22,6 +22,7 @@ import 'flows_page.dart';
 import '../state/notifications.dart';
 import 'notify_style.dart';
 import 'profile_picker.dart';
+import 'scan.dart' show showCrashNotice;
 import 'theme.dart';
 import 'today_view.dart';
 import 'start_bar.dart';
@@ -178,6 +179,17 @@ class _HomeShellState extends State<HomeShell> {
   @override
   void initState() {
     super.initState();
+    // Junels war beim letzten Mal abgestürzt: oben melden, Details zum Kopieren
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final app = AppScope.read(context);
+      void crash() {
+        final t = app.lastCrash.value;
+        if (t != null) showCrashNotice(t);
+      }
+      app.lastCrash.addListener(crash);
+      crash();
+    });
     // kurz weg (Foto, Datei wählen, Bestätigung) zählt nicht – erst nach 30 s im Hintergrund wieder sperren
     DateTime? hiddenAt;
     void back() {

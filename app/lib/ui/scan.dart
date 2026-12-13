@@ -3,12 +3,14 @@
 
 import 'package:agent_engine/agent_engine.dart' show ScannedCode;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../l10n.dart';
 import '../state/app_scope.dart';
 import '../state/app_controller.dart';
 import '../state/device_bridge.dart';
 import '../state/voice_service.dart' show appLog;
+import 'nav.dart';
 import 'top_notice.dart';
 
 bool get canScanCodes => DeviceBridge.supported;
@@ -18,6 +20,38 @@ Future<void> scanCodeAndAsk(BuildContext context, {bool newSache = true}) => sca
 
 /// Meldung oben im Kopf – braucht keinen Kontext (das Schnellmenü ist beim Ergebnis schon zu).
 void _say(String text) => TopNotice.show(Text(text), duration: const Duration(seconds: 5));
+
+/// „Junels ist beim letzten Mal abgestürzt“ – mit Details zum Kopieren (fürs Fehlersuchen).
+void showCrashNotice(String text) {
+  TopNotice.show(
+    Text(tr('Junels ist beim letzten Mal unerwartet beendet worden.')),
+    duration: const Duration(seconds: 8),
+    action: SnackBarAction(
+      label: tr('Details'),
+      onPressed: () {
+        final ctx = ShellControls.navigatorKey.currentContext;
+        if (ctx == null) return;
+        showDialog<void>(
+          context: ctx,
+          builder: (c) => AlertDialog(
+            title: Text(tr('Letzter Absturz')),
+            content: SingleChildScrollView(child: SelectableText(text, style: const TextStyle(fontFamily: 'monospace', fontSize: 11.5))),
+            actions: [
+              TextButton(
+                onPressed: () {
+                  Clipboard.setData(ClipboardData(text: text));
+                  Navigator.pop(c);
+                },
+                child: Text(tr('Kopieren')),
+              ),
+              FilledButton(onPressed: () => Navigator.pop(c), child: Text(tr('Schließen'))),
+            ],
+          ),
+        );
+      },
+    ),
+  );
+}
 
 Future<void> scanWithApp(AppController app, {bool newSache = true}) async {
   if (!app.canChat) {
@@ -36,6 +70,17 @@ Future<void> scanWithApp(AppController app, {bool newSache = true}) async {
   }
   TopNotice.hide();
   if (code == null) return; // abgebrochen
+  // Foto-Weg ohne erkannten Code: Junels liest Ziffern bzw. Inhalt selbst vom Foto
+  if (code.value.isEmpty && code.photo != null) {
+    if (newSache && (app.current?.entries.isNotEmpty ?? false)) app.newConversation();
+    final err = await app.addAttachment(code.photo!, code.photo!.split('/').last);
+    if (err != null) {
+      _say(err);
+      return;
+    }
+    await app.send(tr('Auf dem Foto ist ein Barcode oder QR-Code. Lies die Ziffern unter dem Strichcode bzw. den Inhalt ab; bei einer Produktnummer schlag das Produkt nach (product_info) und prüf die Meide-Liste.'));
+    return;
+  }
   final gtin = code.productCode;
   final text = gtin != null
       ? '${tr('Barcode gescannt')}: $gtin (${code.format}). ${tr('Was ist drin – und ist etwas von meiner Meide-Liste dabei?')}'
@@ -123,6 +168,15 @@ class _AvoidListPageState extends State<AvoidListPage> {
               final a = AppScope.read(context);
               Navigator.of(context).popUntil((r) => r.isFirst);
               scanWithApp(a);
+            },
+          ),
+        if (canScanCodes)
+          TextButton.icon(
+            icon: const Icon(Icons.restart_alt),
+            label: Text(tr('Live-Scanner wieder versuchen')),
+            onPressed: () async {
+              await app.deviceBridge.scanReset();
+              _say(tr('Beim nächsten Scannen öffnet sich wieder der Live-Scanner.'));
             },
           ),
         const SizedBox(height: 12),

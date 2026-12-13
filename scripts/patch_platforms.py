@@ -275,7 +275,14 @@ def patch_android():
         '<?xml version="1.0" encoding="utf-8"?>\n<paths>\n    <cache-path name="shared" path="shared/" />\n</paths>\n')
     # optionale JPEG2000-Klassen von PDFBox fehlen absichtlich
     (android / "app/proguard-rules.pro").write_text(
-        "-dontwarn com.gemalto.jp2.**\n-keep class com.tom_roush.pdfbox.** { *; }\n-keep class com.tom_roush.fontbox.** { *; }\n")
+        "-dontwarn com.gemalto.jp2.**\n-keep class com.tom_roush.pdfbox.** { *; }\n-keep class com.tom_roush.fontbox.** { *; }\n"
+        # Code-Scanner: die native Erkennung (barhopper) greift per JNI auf Klassen und Felder zu – nichts umbenennen
+        "-keep class com.google.android.libraries.barhopper.** { *; }\n"
+        "-keep class com.google.mlkit.** { *; }\n"
+        "-keep class com.google.android.gms.internal.mlkit_vision_barcode_bundled.** { *; }\n"
+        "-keep class com.google.android.gms.internal.mlkit_vision_barcode.** { *; }\n"
+        "-keep class com.google.android.gms.internal.mlkit_vision_common.** { *; }\n"
+        "-keep class androidx.camera.** { *; }\n")
 
     # Hintergrunddienst: MainActivity (MethodChannel) + AgentService ersetzen die Vorlage
     src = ROOT / "scripts/android"

@@ -14,6 +14,11 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.147.1', [
+    'Code scannen stürzte am Handy ab: die Erkennung auf dem Gerät wird beim Verkleinern der App nicht mehr umbenannt (ihr nativer Teil greift direkt auf diese Klassen zu), das Scan-Fenster fängt Fehler selbst ab',
+    'Sicherheitsnetz: stürzt Junels beim Scannen doch ab, nimmt er ab dann „Foto aufnehmen + Code lesen“ über die Kamera-App; erkennt er den Code im Foto nicht, liest das Modell die Ziffern vom Bild. „Live-Scanner wieder versuchen“ steht in der Meide-Liste',
+    'Absturz-Protokoll: Wird Junels unerwartet beendet, meldet er sich beim nächsten Start oben – mit Details zum Kopieren (Fehlerort oder Grund vom System, z. B. zu wenig Arbeitsspeicher)',
+  ]),
   ('1.147.0', [
     'Wissensnetz (Schnellmenü → Wissen): deine Projekte, Produkte, Funktionen, Technik, Personen und Ideen als leuchtender 3D-Sternenhimmel – Ähnliches liegt beieinander, Verbundenes ist verknüpft. Ziehen dreht, zwei Finger zoomen, Antippen zeigt Details, Verbindungen und Ähnliches',
     'Es lernt mit: Erzählst du von deinen Projekten, trägt Junels sie selbst ein (Werkzeug „Wissensnetz“) und sagt dir gleich, wenn es so etwas schon gibt. „Repo einlesen lassen“ liest ein GitHub-Repo und trägt Projekt, Funktionen und Technik ein; Gedächtnis und Wissensquellen lassen sich übernehmen',

@@ -740,6 +740,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       _memTimer = Timer.periodic(const Duration(seconds: 2), (_) => _pollMemory());
       initialized = true;
       notifyListeners();
+      unawaited(_reportLastCrash());
 
       if (!headless) {
         BackgroundWork.listen(
@@ -931,6 +932,17 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           ...mcpTools,
         ]
       : const [];
+
+  /// Ist Junels beim letzten Mal abgestürzt? Ins Protokoll und als Meldung oben.
+  final lastCrash = ValueNotifier<String?>(null);
+  Future<void> _reportLastCrash() async {
+    if (!DeviceBridge.supported) return;
+    final t = await deviceBridge.takeCrash();
+    if (t == null || t.trim().isEmpty) return;
+    appLog('Absturz', t, error: true);
+    lastCrash.value = t;
+    notifyListeners();
+  }
 
   /// Wissensnetz speichern (und Ansicht auffrischen).
   Future<void> saveGraph() async {

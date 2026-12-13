@@ -1613,4 +1613,9 @@ const enStrings = <String, String>{
   'Notiz': 'Note',
   'Adresse des Repos': 'Repository address',
   'Los': 'Go',
+  'Junels ist beim letzten Mal unerwartet beendet worden.': 'Junels was closed unexpectedly last time.',
+  'Details': 'Details',
+  'Letzter Absturz': 'Last crash',
+  'Live-Scanner wieder versuchen': 'Try the live scanner again',
+  'Beim nächsten Scannen öffnet sich wieder der Live-Scanner.': 'The live scanner opens again next time you scan.',
 };

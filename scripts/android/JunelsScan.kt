@@ -115,8 +115,13 @@ class JunelsScanActivity : Activity(), LifecycleOwner {
     private fun analyze(proxy: ImageProxy) {
         val img = proxy.image
         if (img == null || done) { proxy.close(); return }
-        val input = InputImage.fromMediaImage(img, proxy.imageInfo.rotationDegrees)
+        val input = try { InputImage.fromMediaImage(img, proxy.imageInfo.rotationDegrees) } catch (e: Throwable) {
+            proxy.close()
+            finishWith(null, "Bild nicht lesbar: ${e.message ?: e}")
+            return
+        }
         scanner.process(input)
+            .addOnFailureListener { e -> if (!done) { done = true; finishWith(null, "Erkennung fehlgeschlagen: ${e.message ?: e}") } }
             .addOnSuccessListener { list ->
                 val b = list.firstOrNull { !(it.rawValue ?: it.displayValue).isNullOrEmpty() }
                 if (b != null && !done) {

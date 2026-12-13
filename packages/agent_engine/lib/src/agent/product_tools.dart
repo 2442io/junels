@@ -9,8 +9,11 @@ import 'tool.dart';
 
 /// Ein gelesener Code (Barcode oder QR-Code).
 class ScannedCode {
-  const ScannedCode(this.value, this.format);
+  const ScannedCode(this.value, this.format, {this.photo});
   final String value;
+
+  /// Foto, auf dem der Code ist (Foto-Weg; ohne [value]: Code nicht erkannt – das Modell soll ihn vom Bild lesen)
+  final String? photo;
 
   /// z. B. EAN_13, EAN_8, UPC_A, UPC_E, QR, CODE_128 (wie vom Gerät gemeldet)
   final String format;
