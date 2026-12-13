@@ -740,7 +740,7 @@ class _FigurePainter extends CustomPainter {
         canvas.drawRect(const Rect.fromLTWH(10, 24, 40, 3.5), Paint()..color = const Color(0xFF8C95A3));
         canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(28, 24, 4, 14), const Radius.circular(2)), steel);
         for (var i = 0; i < 4; i++) {
-          canvas.drawOval(Rect.fromCenter(center: Offset(30 + i * 2.0 + 1.5 * wave(1.8, i * 0.2), 9 - i * 3.2), width: 8 - i, height: 6), Paint()..color = const Color(0xFFD9423B));
+          canvas.drawOval(Rect.fromCenter(center: Offset(30 + i * 2.0 + 1.5 * wave(1.8, i * 0.2), 9 - i * 3.2), width: 8.0 - i, height: 6), Paint()..color = const Color(0xFFD9423B));
         }
       case JunelsWear.ninja:
         // Stirnband mit flatternden Enden und Maske unter den Augen
