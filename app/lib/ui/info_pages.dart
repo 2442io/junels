@@ -14,6 +14,10 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.160.0', [
+    'Begleiten im Vollbild: In der Browser-Leiste gibt es jetzt einen Vollbild-Knopf. Die Seite füllt dann den ganzen Chat-Bereich, oben steht, was Junels gerade tut – bei einer Übergabe direkt mit „Weiter“. „Zum Chat“ bringt dich zurück, der Chat bleibt erhalten',
+    '„Was hast du heute gelernt?“ (auch gestern, diese Woche, diesen Monat): Junels zeigt, was er über dich gemerkt, ins Wissensnetz aufgenommen, auf Websites gelernt oder wo er gescheitert ist, welche Quellen er gelesen und was sich bei deinen Zielen getan hat – ohne Modell, sofort. Auch als Karte auf der Übersicht und im Menü unter Wissen',
+  ]),
   ('1.159.0', [
     'Reiter neu gestaltet: ruhige Pillen statt Karteikarten – der aktive Reiter ist erhaben, ✕ erscheint beim Darüberfahren (mittlere Maustaste schließt), Farbpunkt zeigt den Stand',
     'Ordner stehen jetzt direkt unter den Reitern und sind von jedem Reiter aus erreichbar. Ein Ordner zeigt seinen Inhalt auf der Übersicht; am Mac lassen sich Sachen weiterhin auf einen Ordner ziehen',

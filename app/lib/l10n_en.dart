@@ -1820,4 +1820,8 @@ const enStrings = <String, String>{
   'mit Fehlerbericht': 'with failure report',
   'rechnet für dich': 'computes for you',
   'Was Junels alles kann – ein Tipp setzt die Idee ins Eingabefeld.': 'What Junels can do – a tap puts the idea in the input field.',
+  'Heute gelernt': 'Learned today',
+  'Zeigen': 'Show',
+  'Was hast du heute gelernt?': 'What did you learn today?',
+  'Was Junels heute dazugelernt hat – über dich, im Wissensnetz, auf Websites.': 'What Junels learned today – about you, in the knowledge web, on websites.',
 };

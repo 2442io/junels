@@ -507,7 +507,12 @@ class _HomeShellState extends State<HomeShell> {
           child: Column(children: [
             // Mac: Reiter „Übersicht“ + letzte Sachen über dem Chat
             // Begleiter (Mac und Handy): Reiter „Übersicht“ + letzte Sachen über dem Chat
-            if (!_focus && app.settings.uiStyle == 'begleiter') const ChatTabs(),
+            if (!_focus && app.settings.uiStyle == 'begleiter')
+              // im Browser-Vollbild treten die Reiter zurück
+              ListenableBuilder(
+                listenable: app.browser,
+                builder: (context, _) => app.browser.full && app.browser.visible && app.browser.expanded ? const SizedBox.shrink() : const ChatTabs(),
+              ),
             ListenableBuilder(listenable: app.browser, builder: (context, _) => const GuideCard()),
             Expanded(child: BrowserDock(browser: app.browser, child: const ChatView())),
           ]),

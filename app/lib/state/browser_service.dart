@@ -358,11 +358,22 @@ return JSON.stringify({state:'ok',type:d.type,disp:d.disp,len:d.data.length});})
   void hide() {
     dismissed = true;
     expanded = false;
+    full = false;
     notifyListeners();
   }
 
   void toggleExpanded() {
     expanded = !expanded;
+    if (!expanded) full = false;
+    notifyListeners();
+  }
+
+  /// Vollbild: die Seite nimmt den ganzen Chat-Bereich ein – zum Mitverfolgen, was Junels tut.
+  bool full = false;
+
+  void toggleFull() {
+    full = !full;
+    if (full) expanded = true;
     notifyListeners();
   }
 

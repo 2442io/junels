@@ -102,6 +102,12 @@ class DashboardSide extends StatelessWidget {
                   : '${rechner!.name} · ${app.settings.routing == 'onprem' ? tr('rechnet für dich') : tr('bereit')}',
               style: t.bodySmall?.copyWith(color: c.muted)),
         ]),
+      card(Icons.school_outlined, tr('Heute gelernt'), action: tr('Zeigen'), onTap: () {
+        app.newConversation();
+        app.send(tr('Was hast du heute gelernt?'));
+      }, children: [
+        Text(tr('Was Junels heute dazugelernt hat – über dich, im Wissensnetz, auf Websites.'), style: t.bodySmall?.copyWith(color: c.muted)),
+      ]),
       card(Icons.lightbulb_outline, tr('Ideen zum Ausprobieren'), action: tr('Öffnen'), onTap: () => open(tr('Ideen zum Ausprobieren'), (ctx) async => openIdeas(ctx)), children: [
         Text(tr('Was Junels alles kann – ein Tipp setzt die Idee ins Eingabefeld.'), style: t.bodySmall?.copyWith(color: c.muted)),
       ]),

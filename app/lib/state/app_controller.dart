@@ -707,6 +707,10 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         // Ziele mit Plan; Teilaufgaben (Unteragenten) für Vergleiche
         GoalsTool(overview: _goalsOverview, create: (t) async => _goalText(await createGoal(t)), tick: _tickGoal),
         SubtasksTool(_runSubtasks),
+        LearnedTool((text) {
+          final (f, t, l) = learnedRange(text);
+          return learnedReport(f, t, l);
+        }),
       ];
       refreshFreeDisk();
       settings = await storage.loadSettings();
@@ -2463,6 +2467,82 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     await storage.saveConversation(conv);
     notifyListeners();
     onAnswer?.call(b.toString(), true);
+    return true;
+  }
+
+  // ------------------------------------------------------------ Was hat Junels gelernt?
+
+  /// Zeitraum aus der Frage: heute (Standard), gestern, diese Woche, diesen Monat.
+  static (DateTime, DateTime, String) learnedRange(String text, [DateTime? now]) {
+    final n = now ?? DateTime.now();
+    final today = DateTime(n.year, n.month, n.day);
+    final t = text.toLowerCase();
+    if (t.contains('gestern') || t.contains('yesterday')) return (today.subtract(const Duration(days: 1)), today, 'gestern');
+    if (t.contains('woche') || t.contains('week')) return (today.subtract(const Duration(days: 6)), today.add(const Duration(days: 1)), 'in den letzten 7 Tagen');
+    if (t.contains('monat') || t.contains('month')) return (today.subtract(const Duration(days: 29)), today.add(const Duration(days: 1)), 'in den letzten 30 Tagen');
+    return (today, today.add(const Duration(days: 1)), 'heute');
+  }
+
+  /// Was Junels in einem Zeitraum dazugelernt hat – Gedächtnis, Wissensnetz, gelernte Wege, Wissensquellen, Ziele.
+  String learnedReport(DateTime from, DateTime to, String label) {
+    bool inRange(DateTime? d) => d != null && !d.isBefore(from) && d.isBefore(to);
+    String hm(DateTime d) => '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+    final b = StringBuffer();
+    var total = 0;
+    void section(String title, List<String> lines) {
+      if (lines.isEmpty) return;
+      total += lines.length;
+      b
+        ..writeln('\n**$title** (${lines.length})')
+        ..writeAll([for (final l in lines.take(12)) '- $l'], '\n')
+        ..writeln(lines.length > 12 ? '\n- … und ${lines.length - 12} weitere' : '');
+    }
+
+    final notes = [for (final x in memory.notes) if (inRange(x.created)) x];
+    section('Über dich gemerkt', [for (final x in notes) '${x.text}${x.confirmed ? '' : ' _(wartet auf deine Bestätigung)_'}']);
+    final nodes = [for (final x in graph.nodes) if (inRange(x.created)) x];
+    const typeName = {'projekt': 'Projekt', 'produkt': 'Produkt', 'funktion': 'Funktion', 'technik': 'Technik', 'person': 'Person', 'idee': 'Idee'};
+    section('Ins Wissensnetz aufgenommen', [for (final x in nodes) '${x.name} _(${typeName[x.type] ?? x.type})_']);
+    final newWays = [for (final r in recipes.recipes) if (inRange(r.created)) r];
+    section('Neue Wege auf Websites', [for (final r in newWays) '${r.name} – ${r.steps.length} Schritte']);
+    final used = [for (final r in recipes.recipes) if (!inRange(r.created) && inRange(r.lastUsed)) r];
+    section('Gelernte Wege wieder genutzt', [for (final r in used) '${r.name} (${r.wins}× geklappt, ${r.fails}× gescheitert)']);
+    final failed = [
+      for (final r in recipes.recipes)
+        for (final f in r.failLog)
+          if (inRange(DateTime.tryParse('${f['at']}'))) '${r.name} – ${f['outcome']} um ${hm(DateTime.parse('${f['at']}'))} _(Fehlerbericht unter Gelernte Wege)_'
+    ];
+    section('Daraus lernen: gescheitert', failed);
+    section('Wissensquellen gelesen', [for (final k in knowledge.sources) if (inRange(k.updated)) '${k.name} – ${k.pages} ${k.pages == 1 ? 'Seite' : 'Seiten'}']);
+    final steps = [
+      for (final g in goals.goals)
+        for (final s in g.steps)
+          if (s.done && inRange(s.doneAt)) '${g.title}: ${s.text}'
+    ];
+    section('Neue Ziele', [for (final g in goals.goals) if (inRange(g.created)) '${g.title} – ${g.steps.length} Schritte']);
+    section('Bei Zielen erledigt', steps);
+    if (total == 0) {
+      return 'Ich habe $label nichts Neues gelernt.\n\nSo lerne ich dazu: Erzähl mir etwas über dich („Merk dir …“), lass mich etwas auf einer Website erledigen (/begleiten) – '
+          'dann merke ich mir den Weg –, lies GitHub-Repos ins Wissensnetz ein oder setz dir ein Ziel („Mein Ziel: …“).';
+    }
+    return '**Das habe ich $label gelernt** – $total ${total == 1 ? 'Sache' : 'Sachen'}:\n${b.toString().trimRight()}';
+  }
+
+  /// „Was hast du heute gelernt?“ – fest ausgerechnet, ohne Modell.
+  Future<bool> _quickLearned(Conversation conv, String input, void Function(String, bool)? onAnswer) async {
+    final t = input.toLowerCase();
+    if (!RegExp(r'(was|welche[ns]?)\b.{0,40}\b(gelernt|dazugelernt|gemerkt|neues? (weißt|kannst))|what did you learn|what have you learned').hasMatch(t)) return false;
+    if (t.length > 160) return false;
+    final (from, to, label) = learnedRange(t);
+    final text = learnedReport(from, to, label);
+    conv.entries
+      ..add(ChatEntry(role: 'user', text: input.trim()))
+      ..add(ChatEntry(role: 'assistant', text: text, fast: 'gelernt'));
+    if (conv.title == 'Neuer Chat') conv.title = 'Gelernt $label';
+    conv.updated = DateTime.now();
+    await storage.saveConversation(conv);
+    notifyListeners();
+    onAnswer?.call(text, true);
     return true;
   }
 
@@ -7372,6 +7452,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     if (!headless) _learnGraph(input);
     if (skill == null && !headless && withDocs == null && attachments.isEmpty && await _quickGraph(conv, input, onAnswer)) return;
     if (skill == null && !headless && withDocs == null && attachments.isEmpty && await _quickGoal(conv, input, onAnswer)) return;
+    if (skill == null && !headless && withDocs == null && attachments.isEmpty && await _quickLearned(conv, input, onAnswer)) return;
     // Börsenkurs: direkt Yahoo Finance, fertiger Satz – kein Sprachmodell, keine Websuche
     if (skill == null && !headless && withDocs == null && attachments.isEmpty && await _quickQuote(conv, input, onAnswer)) return;
     notifier.doneFor(conv.id); // offene Aktionen dieses Chats gelten als erledigt, sobald du weitermachst

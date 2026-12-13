@@ -74,3 +74,25 @@ class SubtasksTool extends AgentTool {
     return runAll(tasks.take(4).toList(), ctx);
   }
 }
+
+
+/// Was Junels in einem Zeitraum gelernt hat (Gedächtnis, Wissensnetz, gelernte Wege, Quellen, Ziele).
+class LearnedTool extends AgentTool {
+  LearnedTool(this.report);
+  final String Function(String period) report;
+
+  @override
+  String get name => 'gelernt';
+  @override
+  String get title => 'Was Junels gelernt hat';
+  @override
+  String get keywords => 'gelernt dazugelernt gemerkt neu heute gestern woche lernen wissen';
+  @override
+  String get description => 'Was Junels in einem Zeitraum dazugelernt hat: über den Nutzer Gemerktes, neue Punkte im Wissensnetz, '
+      'gelernte und gescheiterte Wege auf Websites, gelesene Wissensquellen, Ziele.';
+  @override
+  List<ToolParam> get params => const [ToolParam('zeitraum', ParamType.string, 'heute, gestern, woche oder monat')];
+
+  @override
+  Future<String> run(Map<String, dynamic> args, ToolContext ctx) async => report('${args['zeitraum'] ?? 'heute'}');
+}

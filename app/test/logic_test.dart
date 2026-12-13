@@ -1055,4 +1055,14 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
       expect(RecipeStep.fromPilot(s('Trage deine hinterlegten Daten ein', 'autofill'))?.action, 'autofill');
     });
   });
+
+  test('Gelernt: Zeitraum aus der Frage', () {
+    final now = DateTime(2026, 12, 13, 21);
+    final (f1, t1, l1) = AppController.learnedRange('Was hast du heute gelernt?', now);
+    expect(l1, 'heute');
+    expect(f1, DateTime(2026, 12, 13));
+    expect(t1, DateTime(2026, 12, 14));
+    expect(AppController.learnedRange('und gestern?', now).$3, 'gestern');
+    expect(AppController.learnedRange('was diese Woche', now).$1, DateTime(2026, 12, 7));
+  });
 }

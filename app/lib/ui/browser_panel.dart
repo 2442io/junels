@@ -26,11 +26,12 @@ class BrowserDock extends StatelessWidget {
         return LayoutBuilder(builder: (context, c) {
           final show = browser.visible;
           final open = show && browser.expanded;
-          // Beim Vormachen fast der ganze Platz für die Seite
-          final pageH = open ? c.maxHeight * 0.48 : 0.0;
+          final full = open && browser.full;
+          // Vollbild: die Seite füllt alles bis auf eine schmale Leiste (der Chat bleibt erhalten, nur ausgeblendet)
+          final pageH = full ? (c.maxHeight - _FullBar.height - 1).clamp(0.0, double.infinity) : open ? c.maxHeight * 0.48 : 0.0;
           return Column(
             children: [
-              if (show) _Bar(browser: browser),
+              if (show) full ? _FullBar(browser: browser) : _Bar(browser: browser),
               SizedBox(
                 key: const ValueKey('browser-page'),
                 height: pageH,
@@ -44,11 +45,63 @@ class BrowserDock extends StatelessWidget {
                 ),
               ),
               if (open) Divider(height: 1, color: Theme.of(context).colorScheme.outlineVariant),
-              Expanded(key: const ValueKey('browser-chat'), child: child),
+              Expanded(key: const ValueKey('browser-chat'), child: Offstage(offstage: full, child: child)),
             ],
           );
         });
       },
+    );
+  }
+}
+
+/// Leiste im Vollbild: was Junels gerade tut, Übergabe/Weiter, zurück zum Chat.
+class _FullBar extends StatelessWidget {
+  const _FullBar({required this.browser});
+  final BrowserService browser;
+  static const height = 56.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final t = Theme.of(context).textTheme;
+    final host = (Uri.tryParse(browser.url)?.host ?? '').replaceFirst('www.', '');
+    final hand = browser.handOverMessage;
+    return Material(
+      color: hand != null ? scheme.tertiaryContainer : scheme.secondaryContainer,
+      child: SizedBox(
+        height: height,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 6, 0),
+          child: Row(children: [
+            browser.loading
+                ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: scheme.onSecondaryContainer))
+                : Icon(hand != null ? Icons.pan_tool_alt_outlined : Icons.smart_toy_outlined, size: 20, color: scheme.onSecondaryContainer),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(hand ?? (browser.activity.isNotEmpty ? 'Junels ${browser.activity}' : (browser.loading ? 'Seite lädt …' : 'Junels schaut sich die Seite an')),
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: t.bodyMedium?.copyWith(color: scheme.onSecondaryContainer, fontWeight: FontWeight.w600)),
+                Text(host, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.labelSmall?.copyWith(color: scheme.onSecondaryContainer.withValues(alpha: 0.75))),
+              ]),
+            ),
+            if (hand != null) ...[
+              TextButton(onPressed: () => browser.finishHandOver(false), child: const Text('Abbrechen')),
+              FilledButton(onPressed: () => browser.finishHandOver(true), child: const Text('Weiter')),
+              const SizedBox(width: 6),
+            ],
+            IconButton(
+              tooltip: 'Im normalen Browser öffnen',
+              icon: Icon(Icons.open_in_new, size: 20, color: scheme.onSecondaryContainer),
+              onPressed: browser.hasPage ? () => NativeFiles.openUrl(browser.url) : null,
+            ),
+            FilledButton.tonalIcon(
+              onPressed: browser.toggleFull,
+              icon: const Icon(Icons.fullscreen_exit, size: 18),
+              label: const Text('Zum Chat'),
+            ),
+          ]),
+        ),
+      ),
     );
   }
 }
@@ -110,6 +163,12 @@ class _Bar extends StatelessWidget {
                       onPressed: browser.hasPage ? () => NativeFiles.openUrl(browser.url) : null,
                     ),
                   ],
+                  IconButton(
+                    tooltip: 'Vollbild – Junels zuschauen',
+                    visualDensity: VisualDensity.compact,
+                    icon: Icon(Icons.fullscreen, color: scheme.onSecondaryContainer),
+                    onPressed: browser.toggleFull,
+                  ),
                   IconButton(
                     tooltip: browser.expanded ? 'Seite einklappen' : 'Seite anzeigen',
                     visualDensity: VisualDensity.compact,

@@ -81,6 +81,11 @@ List<MenuGroup> menuGroups(AppController app) {
     MenuGroup(AppSection.knowledge.icon, tr('Wissen'), tr('Was Junels weiß – Gedächtnis, Quellen, Wissensnetz'), [
       MenuTarget(AppSection.knowledge.icon, tr('Wissen & Wissensnetz'), (c) => openSection(c, AppSection.knowledge),
           badge: pending > 0 ? '$pending' : null, hint: pending > 0 ? tr('Erinnerungen warten auf deine Bestätigung') : null),
+      MenuTarget(Icons.school_outlined, tr('Heute gelernt'), (c) {
+        openSection(c, AppSection.chat);
+        app.newConversation();
+        app.send(tr('Was hast du heute gelernt?'));
+      }),
       if (canScanCodes) MenuTarget(Icons.qr_code_scanner, tr('Code scannen'), (c) => scanCodeAndAsk(c)),
     ]),
     // Ergebnisse gehören zu den Benachrichtigungen (die Glocke oben zeigt beides)
