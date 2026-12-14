@@ -543,6 +543,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   final ValueNotifier<String> language = ValueNotifier('de');
 
   bool initialized = false;
+  String? _voiceHidden; // Systemprompt des letzten Auftrags – darf im Gespräch nicht vorgelesen werden
   final _initDone = Completer<void>();
   Stopwatch? _startupWatch;
   String? initError;
@@ -7563,10 +7564,9 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     }
     // Gespräch: nichts vorlesen, was nicht Antwort ist – keine Gedanken über Anweisungen, nichts aus dem
     // Systemprompt, kein Nachsprechen dessen, was du gerade gesagt hast
-    String? hiddenSystem;
     if (voice && onAnswer != null) {
       final raw = onAnswer;
-      onAnswer = (t, done) => raw(cleanSpokenAnswer(t, userInput: input, hidden: [voiceTurnHint(), hiddenSystem ?? '']), done);
+      onAnswer = (t, done) => raw(cleanSpokenAnswer(t, userInput: input, hidden: [voiceTurnHint(), _voiceHidden ?? '']), done);
     }
     // Junels zieht sich passend zur Anfrage an – und nach der Antwort eine Weile später wieder um
     final wear = settings.costumeByTask && !noHistory ? costumeForRequest(input) : null;
@@ -7968,7 +7968,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     }
     if (view.isNotEmpty && calc == null) turnInput = '$turnInput\n\n${OutputView.instruction(view)}';
     final system = _systemText(tools: runTools);
-    hiddenSystem = system;
+    _voiceHidden = system;
     // Zugeteiltes Wissen: Skill vor Gespräch; leer = alles wie bisher
     final kAssign = (skill?.knowledgeScope.isNotEmpty ?? false) ? skill!.knowledgeScope : (voice ? settings.voiceKnowledge : const <String>[]);
     final kNone = kAssign.contains('-');
@@ -8409,7 +8409,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         }
       }
       if (voice) {
-        final cleaned = cleanSpokenAnswer(answer.text, userInput: input, hidden: [voiceTurnHint(), hiddenSystem ?? '']);
+        final cleaned = cleanSpokenAnswer(answer.text, userInput: input, hidden: [voiceTurnHint(), _voiceHidden ?? '']);
         if (cleaned != answer.text.trim()) {
           appLog('Gespräch', 'Antwort gesäubert: ${answer.text.length - cleaned.length} Zeichen (Anweisungen/Systemprompt/Nachsprechen) entfernt');
           answer.text = cleaned;
