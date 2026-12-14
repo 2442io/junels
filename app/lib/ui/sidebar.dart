@@ -16,6 +16,7 @@ import 'system_check.dart';
 import 'chat_style.dart';
 import 'theme.dart';
 import 'update_page.dart';
+import 'settings_page.dart' show openSettings;
 import '../l10n.dart';
 
 class Sidebar extends StatefulWidget {
@@ -407,7 +408,7 @@ class ModelPill extends StatelessWidget {
     final route = app.routingLabel;
     return Panel(
       padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
-      onTap: () => openSystemCheck(context),
+      onTap: () => openSettings(context, section: 'models'),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           Container(

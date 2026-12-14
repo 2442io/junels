@@ -18,6 +18,7 @@ import 'recipes_page.dart';
 import 'tour.dart';
 import 'profile_picker.dart';
 import 'scan.dart';
+import 'settings_page.dart' show openSettings;
 import 'sidebar.dart';
 import 'system_check.dart';
 import 'theme.dart';
@@ -94,15 +95,18 @@ List<MenuGroup> menuGroups(AppController app) {
           badge: todo + results > 0 ? '${todo + results}' : null,
           hint: [if (todo > 0) '$todo ${tr('warten auf dich')}', if (results > 0) '$results ${tr('neue Ergebnisse')}'].join(' · ')),
     ]),
-    MenuGroup(AppSection.settings.icon, tr('Einstellungen'), tr('Modelle, Guardrails, Hilfe'), [
-      sec(AppSection.settings),
-      MenuTarget(Icons.bolt_outlined, tr('Modelle & Systemcheck'), openSystemCheck),
-      MenuTarget(Icons.badge_outlined, tr('Profil'), openProfilePicker),
+    // Einstellungen: die Bereiche direkt – kein „Einstellungen“ unter „Einstellungen“, keine doppelten Modell-Menüs
+    MenuGroup(AppSection.settings.icon, tr('Einstellungen'), tr('KI, Verbindungen, Konto, Hilfe'), [
+      MenuTarget(Icons.memory, tr('KI: Chat, Voice & Agent'), (c) => openSettings(c, section: 'ki'),
+          hint: app.loadedModel?.displayName ?? tr('Kein Modell geladen')),
+      MenuTarget(Icons.extension_outlined, tr('Verbindungen & Web'), (c) => openSettings(c, section: 'ext')),
+      MenuTarget(Icons.palette_outlined, tr('Darstellung & Mitteilungen'), (c) => openSettings(c, section: 'app')),
+      MenuTarget(Icons.manage_accounts_outlined, tr('Konto & Daten'), (c) => openSettings(c, section: 'account')),
+      MenuTarget(Icons.system_update_alt, tr('Updates & Wartung'), (c) => openSettings(c, section: 'maint'),
+          badge: app.updates.available.value != null ? '1' : null, hint: app.updates.available.value != null ? '${tr('Neue Version')} ${app.updates.available.value!.version}' : null),
       sec(AppSection.activity),
       sec(AppSection.analytics),
       MenuTarget(Icons.dashboard_outlined, tr('Artefakte & Metriken'), (c) => ShellControls.openRight?.call()),
-      MenuTarget(Icons.system_update_alt, tr('Versionen & Update'), openUpdates,
-          badge: app.updates.available.value != null ? '1' : null, hint: app.updates.available.value != null ? '${tr('Neue Version')} ${app.updates.available.value!.version}' : null),
       sec(AppSection.help),
       MenuTarget(Icons.tour_outlined, tr('Geführte Tour'), (c) => showTour(c, app, tourSteps)),
     ]),
@@ -380,7 +384,7 @@ Future<void> showQuickMenu(BuildContext context) async {
     await scanWithApp(app);
     return;
   }
-  if (picked == 'model') return openSystemCheck(context);
+  if (picked == 'model') return openSettings(context, section: 'models');
   if (picked == 'version') return openUpdates(context);
   if (picked is PageActionHandle) picked.run();
   if (picked == 'write' || picked == 'talk') {
@@ -466,7 +470,7 @@ class QuickRail extends StatelessWidget {
             EngineStatus.none => c.faint,
           };
           return Stack(clipBehavior: Clip.none, children: [
-            btn(Icons.memory_outlined, '${app.loadedModel?.displayName ?? tr('Kein Modell geladen')} · v$appVersion', onTap: () => openSystemCheck(context)),
+            btn(Icons.memory_outlined, '${app.loadedModel?.displayName ?? tr('Kein Modell geladen')} · v$appVersion', onTap: () => openSettings(context, section: 'models')),
             Positioned(right: 6, bottom: 6, child: IgnorePointer(child: Container(width: 8, height: 8, decoration: BoxDecoration(color: dot, shape: BoxShape.circle)))),
           ]);
         }),

@@ -66,10 +66,8 @@ class SettingsEntry {
 /// Reihenfolge = Reihenfolge im Bereich. Nichts ist entfallen – die alten Seiten hängen als Zeilen oder Abschnitte darin.
 const settingsHubs = <String, List<String>>{
   // KI an einem Ort: Chat, Voice, Agent und die Modelle – je nach Gerät
-  'ki': ['models', 'zuweisen', 'rechner', 'providers', 'agent', 'systemprompt', 'voice'],
-  'guard': ['guard'],
-  'ext': ['device', 'vault', 'logins', 'ext'],
-  'web': ['browser', 'sites'],
+  'ki': ['models', 'zuweisen', 'rechner', 'providers', 'agent', 'systemprompt', 'voice', 'guard'],
+  'ext': ['device', 'vault', 'logins', 'ext', 'browser', 'sites'],
   'app': ['app', 'costume', 'notify'],
   'account': ['sync', 'mydata', 'avoid', 'data'],
   'maint': ['updates', 'selftest', 'log'],
@@ -87,7 +85,7 @@ String settingsHubFor(String id) {
 /// Welcher Reiter in „KI“ zu einer früheren Seite gehört.
 String aiTabFor(String? id) => switch (id) {
       'voice' => 'voice',
-      'agent' || 'systemprompt' || 'zuweisen' => 'agent',
+      'agent' || 'systemprompt' || 'zuweisen' || 'guard' => 'agent',
       'providers' || 'rechner' => 'models',
       _ => 'chat',
     };
@@ -110,9 +108,8 @@ List<SettingsEntry> settingsEntries(AppController app) {
   return [
     hub('ki', 'KI', Icons.memory, tr('KI: Chat, Voice & Agent'),
         '${app.loadedModel?.displayName ?? tr('Kein Modell geladen')} · $cloud · ${tr('alle Modelle und Einstellungen an einem Ort')}'),
-    hub('guard', 'KI', Icons.shield_outlined, 'Guardrails', ''),
-    hub('ext', tr('Verbindungen'), Icons.extension_outlined, tr('Verbindungen'), tr('Kalender & Gerät, Mail-Konto & Tresor, MCP, Web-Zugänge, Apps')),
-    hub('web', tr('Verbindungen'), Icons.public, tr('Browser & Web'), tr('Recherche, Cookie-Banner, was Junels auf Websites darf')),
+    hub('ext', tr('Verbindungen'), Icons.extension_outlined, tr('Verbindungen & Web'),
+        tr('Kalender & Gerät, Mail-Konto & Tresor, MCP, Web-Zugänge, Apps, Browser & Websites')),
     hub('app', general, Icons.palette_outlined, tr('Darstellung & Benachrichtigungen'), tr('Design, Hell/Dunkel, eigene Designs, Mitteilungen und Ruhezeit')),
     hub('account', general, Icons.manage_accounts_outlined, tr('Konto & Daten'), old['sync']!.subtitle),
     hub('maint', general, Icons.health_and_safety_outlined, tr('Wartung'),

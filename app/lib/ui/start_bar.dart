@@ -3,6 +3,7 @@
 
 import 'package:flutter/material.dart';
 
+import 'settings_page.dart' show openSettings;
 import '../l10n.dart';
 import '../state/app_controller.dart';
 import 'quick_menu.dart';
@@ -32,7 +33,7 @@ class ModelChip extends StatelessWidget {
       message: tr('Modell & Systemcheck'),
       child: InkWell(
         borderRadius: BorderRadius.circular(22),
-        onTap: () => openSystemCheck(context),
+        onTap: () => openSettings(context, section: 'models'),
         child: Container(
           height: 44,
           constraints: BoxConstraints(maxWidth: maxWidth),

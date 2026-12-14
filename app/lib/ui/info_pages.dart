@@ -14,6 +14,11 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.172.0', [
+    'Menü „Einstellungen“ ohne doppeltes „Einstellungen“: direkt KI (Chat, Voice & Agent), Verbindungen & Web, Darstellung & Mitteilungen, Konto & Daten, Updates & Wartung, Aktivität, Auswertung, Hilfe, Tour',
+    '„Modelle & Systemcheck“ und „Profil“ sind keine eigenen Menüpunkte mehr – beides steht unter KI (Chat bzw. Agent). Die Modell-Anzeige oben führt jetzt ebenfalls dorthin',
+    'Guardrails stehen unter KI › Agent, Browser & Websites unter Verbindungen & Web – die Einstellungen haben fünf Bereiche statt neun',
+  ]),
   ('1.171.0', [
     'Mac: Nach einem Klick auf die Glocke (Mitteilungen) führt „Startbild“ in der Seitenleiste wieder zurück – auch jeder andere Menüpunkt schließt die Mitteilungen',
   ]),

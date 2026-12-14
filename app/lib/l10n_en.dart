@@ -1944,4 +1944,9 @@ const enStrings = <String, String>{
   'Hybrid: erst das Gerät, dann Server/Cloud': 'Hybrid: device first, then server/cloud',
   'Umschalten pro Chat über dem Eingabefeld (Gerät, Cloud, eigener Server, Hybrid).': 'Switch per chat above the input field (device, cloud, own server, hybrid).',
   'Chat': 'Chat',
+  'KI, Verbindungen, Konto, Hilfe': 'AI, connections, account, help',
+  'Verbindungen & Web': 'Connections & web',
+  'Darstellung & Mitteilungen': 'Appearance & notifications',
+  'Updates & Wartung': 'Updates & maintenance',
+  'Kalender & Gerät, Mail-Konto & Tresor, MCP, Web-Zugänge, Apps, Browser & Websites': 'Calendar & device, mail account & vault, MCP, web logins, apps, browser & websites',
 };

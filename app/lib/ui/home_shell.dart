@@ -35,6 +35,7 @@ import 'start_bar.dart';
 import 'web_settings.dart' show chooseDataProfile;
 import 'transcribe_page.dart';
 import 'call_page.dart';
+import 'settings_page.dart' show openSettings;
 import '../l10n.dart';
 
 /// Fragt, ob der Agent ins Internet darf.
@@ -645,7 +646,7 @@ class _TitleBar extends StatelessWidget {
     if (atHome && app.canChat && app.status != EngineStatus.loading && app.status != EngineStatus.error) return const HomeSearchField();
     return InkWell(
       borderRadius: BorderRadius.circular(8),
-      onTap: () => openSystemCheck(context),
+      onTap: () => openSettings(context, section: 'models'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,

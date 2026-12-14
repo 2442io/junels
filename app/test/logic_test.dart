@@ -427,7 +427,7 @@ void main() {
     test('Jede frühere Seite liegt in genau einem der Bereiche', () {
       const before = ['models', 'zuweisen', 'rechner', 'providers', 'agent', 'systemprompt', 'guard', 'voice', 'ext', 'device', 'vault', 'logins', 'mydata', 'avoid', 'browser', 'sites', 'notify', 'app', 'costume', 'sync', 'data', 'updates', 'selftest', 'log'];
       final placed = [for (final h in settingsHubs.values) ...h];
-      expect(settingsHubs.length, 7);
+      expect(settingsHubs.length, 5);
       expect(placed.toSet().length, placed.length, reason: 'keine Seite doppelt');
       expect(placed.toSet(), before.toSet(), reason: 'keine Seite verloren');
     });
@@ -438,7 +438,9 @@ void main() {
       expect(aiTabFor('systemprompt'), 'agent');
       expect(aiTabFor('providers'), 'models');
       expect(aiTabFor(null), 'chat');
-      expect(settingsHubFor('sites'), 'web');
+      expect(settingsHubFor('sites'), 'ext');
+      expect(settingsHubFor('guard'), 'ki');
+      expect(aiTabFor('guard'), 'agent');
       expect(settingsHubFor('selftest'), 'maint');
       expect(settingsHubFor('mydata'), 'account');
       expect(settingsHubFor('avoid'), 'account');
