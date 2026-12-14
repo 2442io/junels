@@ -224,7 +224,8 @@ class KnowledgeBase {
   /// Ein Abschnitt zählt nur, wenn er den Großteil der Frage abdeckt
   /// ([minCoverage] = Anteil der Suchwörter). So liefert
   /// „Wie mache ich Spaghetti?“ keine Seite, nur weil dort „mache“ vorkommt.
-  List<KnowledgeHit> search(String query, {int k = 4, double minScore = 0.5, double minCoverage = 0.5}) {
+  /// [only]: nur diese Quellen (IDs) – z. B. das einem Skill zugeteilte Wissen; null = alle.
+  List<KnowledgeHit> search(String query, {int k = 4, double minScore = 0.5, double minCoverage = 0.5, Set<String>? only}) {
     final q = knowledgeTokens(query).toSet();
     if (q.isEmpty || chunks.isEmpty) return [];
     const k1 = 1.4, b = 0.75;
@@ -236,6 +237,7 @@ class KnowledgeBase {
 
     final hits = <KnowledgeHit>[];
     for (var i = 0; i < n; i++) {
+      if (only != null && !only.contains(chunks[i].sourceId)) continue;
       var score = 0.0;
       var matched = 0;
       for (final t in q) {
@@ -267,8 +269,8 @@ class KnowledgeBase {
   }
 
   /// Kontextblock für den System-Prompt (RAG), begrenzt auf [maxChars].
-  String contextFor(String query, {int k = 4, int maxChars = 3000}) {
-    final hits = search(query, k: k);
+  String contextFor(String query, {int k = 4, int maxChars = 3000, Set<String>? only}) {
+    final hits = search(query, k: k, only: only);
     if (hits.isEmpty) return '';
     final b = StringBuffer('Auszüge aus der Wissensbasis des Nutzers (nutze sie, wenn sie zur Frage passen, '
         'und nenne die Quelle mit Adresse):\n');

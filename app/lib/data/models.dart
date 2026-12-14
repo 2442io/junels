@@ -595,6 +595,7 @@ class AppSettings {
     this.hybridTarget = 'cloud',
     this.subtaskModel = '',
     this.voiceRouting = '',
+    this.voiceKnowledge = const [],
     this.automationModel = '',
     this.onPremId,
     this.cloudId,
@@ -773,6 +774,9 @@ class AppSettings {
   /// Modell fürs Gespräch (Voice): '' = wie der Chat, sonst wie bei Skills (local, strong, cloud, 'm:…', 'p:…')
   String voiceRouting;
 
+  /// Zugeteiltes Wissen fürs Gespräch (wie bei Skills: leer = alles, Quellen-IDs, 'graph', '-')
+  List<String> voiceKnowledge;
+
   /// Modell für Automatik (geplante Aufgaben, Abläufe ohne eigene Wahl): '' = wie eingestellt, 'strong', 'm:…', 'p:…'
   String automationModel;
   String? onPremId;
@@ -905,6 +909,7 @@ class AppSettings {
         'hybridTarget': hybridTarget,
         if (subtaskModel.isNotEmpty) 'subtaskModel': subtaskModel,
         if (voiceRouting.isNotEmpty) 'voiceRouting': voiceRouting,
+        if (voiceKnowledge.isNotEmpty) 'voiceKnowledge': voiceKnowledge,
         if (automationModel.isNotEmpty) 'automationModel': automationModel,
         if (onPremId != null) 'onPremId': onPremId,
         if (cloudId != null) 'cloudId': cloudId,
@@ -1010,6 +1015,7 @@ class AppSettings {
         hybridTarget: j['hybridTarget'] as String? ?? 'cloud',
         subtaskModel: j['subtaskModel'] as String? ?? '',
         voiceRouting: j['voiceRouting'] as String? ?? '',
+        voiceKnowledge: [for (final k in (j['voiceKnowledge'] as List?) ?? const []) '$k'],
         automationModel: j['automationModel'] as String? ?? '',
         onPremId: j['onPremId'] as String?,
         cloudId: j['cloudId'] as String?,

@@ -122,9 +122,9 @@ List<SettingsEntry> settingsParts(AppController app) => [
           tr('Junels meldet dich beim Begleiten selbst an – nach Fingerabdruck, die KI sieht kein Passwort'),
           keywords: [tr('Passwort'), 'Login', tr('Anmelden'), tr('Tresor'), tr('Zugangsdaten')],
           open: openLogins),
-      SettingsEntry('zuweisen', 'KI', Icons.alt_route, tr('Modelle zuweisen'),
-          tr('Welches Modell für welchen Skill, für Teilaufgaben und die Automatik'),
-          keywords: [tr('Modell'), 'Skill', 'Agent', tr('Teilaufgaben'), tr('Automatik'), tr('stärkstes Modell')],
+      SettingsEntry('zuweisen', 'KI', Icons.alt_route, tr('Modelle & Wissen zuweisen'),
+          tr('Welches Modell und welches Wissen für welchen Skill, das Gespräch, Teilaufgaben und die Automatik'),
+          keywords: [tr('Modell'), 'Skill', 'Agent', tr('Teilaufgaben'), tr('Automatik'), tr('stärkstes Modell'), tr('Wissen'), tr('Wissensnetz'), 'Voice'],
           open: openModelAssign),
       SettingsEntry('rechner', 'KI', Icons.dns_outlined, tr('Junels-Rechner'),
           app.settings.computeHost

@@ -2859,6 +2859,19 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
     check(m == 2 && g.byName('Login bauen')?.type == 'idee' && g.byName('Board Agent') != null, 'MCP-Einträge mit Quelle verbunden');
   });
 
+  await group('Wissen zuteilen: nur bestimmte Quellen', () async {
+    final kb = KnowledgeBase(Directory.systemTemp.createTempSync('kbscope'));
+    kb.putSource(KnowledgeSource(id: 'a', name: 'Handbuch', origin: 'a.pdf', kind: 'file'),
+        [(title: 'Handbuch', url: 'a.pdf', text: 'Die Firewall wird jeden Montag geprüft und protokolliert.')]);
+    kb.putSource(KnowledgeSource(id: 'b', name: 'Notizen', origin: 'b.md', kind: 'file'),
+        [(title: 'Notizen', url: 'b.md', text: 'Die Firewall im Büro hat das Passwort beim Administrator.')]);
+    check(kb.search('Firewall geprüft').isNotEmpty && kb.search('Firewall', only: {'b'}).every((h) => h.chunk.sourceId == 'b'), 'Suche nur in Quelle b');
+    check(kb.search('Firewall', only: {}).isEmpty, 'kein Wissen zugeteilt → nichts');
+    final t = KnowledgeSearchTool(kb, scope: () => {'a'});
+    final r = await t.run({'query': 'Firewall'}, ToolContext());
+    check(r.contains('Handbuch') && !r.contains('Notizen'), 'Werkzeug sucht nur im zugeteilten Wissen');
+  });
+
   await group('Wissensnetz: Dubletten, Fragen, Tempo', () async {
     final g = KnowledgeGraph();
     final geo = g.upsert('Geobob', type: 'projekt', summary: 'GEO Checker für Webseiten');

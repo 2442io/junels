@@ -642,7 +642,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           return [for (final h in hits) h.text];
         }),
         HistorySearchTool(_searchHistory),
-        KnowledgeSearchTool(knowledge),
+        KnowledgeSearchTool(knowledge, scope: () => _knowledgeScope),
         CreateDocumentTool(out),
         CreateWordTool(out),
         CreateTextTool(out),
@@ -6328,6 +6328,33 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     });
   }
 
+  Set<String>? _knowledgeScope;
+
+  /// Anzeige eines zugeteilten Wissens ('graph', '-', Quellen-ID).
+  String knowledgeLabel(String k) => switch (k) {
+        'graph' => tr('Wissensnetz'),
+        '-' => tr('Kein Wissen'),
+        _ => knowledge.sources.where((s) => s.id == k).map((s) => s.name.isEmpty ? s.origin : s.name).firstOrNull ?? tr('Nicht mehr vorhanden'),
+      };
+
+  /// Zugeteiltes Wissen kurz zusammengefasst.
+  String knowledgeSummary(List<String> k) =>
+      k.isEmpty ? tr('Alles Wissen') : (k.contains('-') ? tr('Kein Wissen') : k.map(knowledgeLabel).join(', '));
+
+  /// Wissen eines Skills festlegen.
+  void setSkillKnowledge(Skill s, List<String> k) {
+    final c = s.builtin ? s.copy() : s;
+    c.knowledge = k;
+    skills.upsert(c);
+    notifyListeners();
+  }
+
+  Future<void> setVoiceKnowledge(List<String> k) async {
+    settings.voiceKnowledge = k;
+    await storage.saveSettings(settings);
+    notifyListeners();
+  }
+
   /// Modelle für Teilaufgaben, Automatik und das Gespräch (Voice) festlegen.
   Future<void> setRoleModels({String? subtasks, String? automation, String? voice}) async {
     if (voice != null) settings.voiceRouting = voice;
@@ -7900,11 +7927,25 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     }
     if (view.isNotEmpty && calc == null) turnInput = '$turnInput\n\n${OutputView.instruction(view)}';
     final system = _systemText(tools: runTools);
-    final rag = knowledge.isEmpty ? '' : knowledge.contextFor(turnInput, maxChars: ctxSize >= 8192 ? 4000 : 2000);
+    // Zugeteiltes Wissen: Skill vor Gespräch; leer = alles wie bisher
+    final kAssign = (skill?.knowledge.isNotEmpty ?? false) ? skill!.knowledge : (voice ? settings.voiceKnowledge : const <String>[]);
+    final kNone = kAssign.contains('-');
+    final kOnly = kAssign.isEmpty ? null : <String>{for (final k in kAssign) if (k != 'graph' && k != '-') k};
+    _knowledgeScope = kNone ? <String>{} : kOnly;
+    final ragOff = knowledge.isEmpty || kNone || (kOnly != null && kOnly.isEmpty);
+    final rag = ragOff ? '' : knowledge.contextFor(turnInput, maxChars: ctxSize >= 8192 ? 4000 : 2000, only: kOnly);
     final ragHits = rag.isEmpty
         ? const <KnowledgeHit>[]
-        : knowledge.search(turnInput).where((h) => rag.contains(h.chunk.url)).toList();
+        : knowledge.search(turnInput, only: kOnly).where((h) => rag.contains(h.chunk.url)).toList();
     if (rag.isNotEmpty) turnInput = '$rag\n\nFrage des Nutzers: $turnInput';
+    if (!kNone && kAssign.contains('graph') && graph.nodes.isNotEmpty) {
+      final gc = graphContext(graph, input, max: ctxSize >= 8192 ? 2500 : 1200);
+      if (gc.isNotEmpty) {
+        turnInput = 'Auszug aus dem Wissensnetz des Nutzers (Projekte, Produkte, Funktionen und ihre Verbindungen – nutze ihn, wenn er passt):\n$gc\n\n$turnInput';
+        appLog('Wissen', 'Wissensnetz-Auszug für ${skill?.name ?? 'Gespräch'}: ${gc.length} Zeichen');
+      }
+    }
+    if (kAssign.isNotEmpty) appLog('Wissen', 'Zugeteilt: ${kNone ? 'kein Wissen' : kAssign.map(knowledgeLabel).join(', ')}');
 
     // Sprache des Nutzers ausdrücklich vorgeben (kleine Modelle rutschen sonst ins Deutsche)
     final lang = detectLanguage(input) ?? (isEnglish ? 'en' : null);

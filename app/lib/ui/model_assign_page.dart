@@ -38,6 +38,95 @@ class _ModelAssignPageState extends State<ModelAssignPage> {
     );
   }
 
+  /// Wissen zuteilen: alles, kein, Wissensnetz und/oder einzelne Quellen der Wissensbasis.
+  Future<void> _pickKnowledge(AppController app, String title, List<String> current, ValueChanged<List<String>> onChanged) async {
+    var sel = [...current];
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (c) => StatefulBuilder(builder: (c, set) {
+        void toggle(String k, bool on) => set(() {
+              sel.remove('-');
+              if (on) {
+                if (!sel.contains(k)) sel.add(k);
+              } else {
+                sel.remove(k);
+              }
+            });
+        final sources = app.knowledge.sources;
+        return DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: 0.6,
+          maxChildSize: 0.92,
+          builder: (c, scroll) => ListView(controller: scroll, padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
+            Text('${tr('Wissen für')} $title', style: Theme.of(c).textTheme.titleMedium),
+            const SizedBox(height: 4),
+            Text(tr('Nur das Gewählte wird beim Antworten durchsucht. „Alles Wissen“ = wie bisher.'), style: Theme.of(c).textTheme.bodySmall),
+            RadioListTile<int>(
+              contentPadding: EdgeInsets.zero,
+              value: 0,
+              groupValue: sel.isEmpty ? 0 : (sel.contains('-') ? 1 : 2),
+              title: Text(tr('Alles Wissen')),
+              onChanged: (_) => set(() => sel = []),
+            ),
+            RadioListTile<int>(
+              contentPadding: EdgeInsets.zero,
+              value: 1,
+              groupValue: sel.isEmpty ? 0 : (sel.contains('-') ? 1 : 2),
+              title: Text(tr('Kein Wissen')),
+              subtitle: Text(tr('Nur das Modell und die Werkzeuge')),
+              onChanged: (_) => set(() => sel = ['-']),
+            ),
+            const Divider(),
+            Text(tr('Nur dieses Wissen'), style: Theme.of(c).textTheme.labelLarge),
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              secondary: const Icon(Icons.hub_outlined),
+              title: Text(tr('Wissensnetz')),
+              subtitle: Text('${app.graph.nodes.length} ${tr('Punkte')} – ${tr('Projekte, Produkte, Funktionen')}'),
+              value: sel.contains('graph'),
+              onChanged: (v) => toggle('graph', v ?? false),
+            ),
+            for (final src in sources)
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                secondary: Icon(src.kind == 'web' ? Icons.public : Icons.description_outlined),
+                title: Text(src.name.isEmpty ? src.origin : src.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                subtitle: Text('${src.pages} ${src.kind == 'web' ? tr('Seiten') : tr('Abschnitte')}', maxLines: 1),
+                value: sel.contains(src.id),
+                onChanged: (v) => toggle(src.id, v ?? false),
+              ),
+            if (sources.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Text(tr('Noch keine Webseiten oder Dokumente in der Wissensbasis (Wissen & Wissensnetz › Wissen).'),
+                    style: Theme.of(c).textTheme.bodySmall),
+              ),
+            const SizedBox(height: 12),
+            FilledButton(
+              onPressed: () {
+                Navigator.pop(c);
+                onChanged(sel);
+              },
+              child: Text(tr('Übernehmen')),
+            ),
+          ]),
+        );
+      }),
+    );
+  }
+
+  Widget _knowledgeChip(AppController app, String title, List<String> current, ValueChanged<List<String>> onChanged) => Align(
+        alignment: Alignment.centerLeft,
+        child: ActionChip(
+          visualDensity: VisualDensity.compact,
+          avatar: Icon(current.contains('-') ? Icons.block : Icons.menu_book_outlined, size: 16),
+          label: Text(app.knowledgeSummary(current), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5)),
+          onPressed: () => _pickKnowledge(app, title, current, onChanged),
+        ),
+      );
+
   Widget _row(BuildContext context, {required IconData icon, required String title, String? subtitle, required Widget picker}) {
     final wide = MediaQuery.sizeOf(context).width > 640;
     final label = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
@@ -69,16 +158,16 @@ class _ModelAssignPageState extends State<ModelAssignPage> {
     final q = _q.trim().toLowerCase();
     final skills = [
       for (final s in app.skills.all)
-        if (s.enabled && !s.runsFlow && (!_onlyAssigned || s.model.isNotEmpty) && (q.isEmpty || '${s.name} ${s.command} ${s.when}'.toLowerCase().contains(q))) s
-    ]..sort((a, b) => (a.model.isEmpty ? 1 : 0).compareTo(b.model.isEmpty ? 1 : 0));
+        if (s.enabled && !s.runsFlow && (!_onlyAssigned || s.model.isNotEmpty || s.knowledge.isNotEmpty) && (q.isEmpty || '${s.name} ${s.command} ${s.when}'.toLowerCase().contains(q))) s
+    ]..sort((a, b) => (a.model.isEmpty && a.knowledge.isEmpty ? 1 : 0).compareTo(b.model.isEmpty && b.knowledge.isEmpty ? 1 : 0));
     return Scaffold(
-      appBar: JAppBar(title: Text(tr('Modelle zuweisen'))),
+      appBar: JAppBar(title: Text(tr('Modelle & Wissen zuweisen'))),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 860),
           child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
             Text(
-              tr('Leg fest, welches Modell welche Arbeit macht. „Wie eingestellt“ folgt dem KI-Modus des Chats. '
+              tr('Leg fest, welches Modell welche Arbeit macht und welches Wissen dabei durchsucht wird. „Wie eingestellt“ folgt dem KI-Modus des Chats. '
                   'Ein bestimmtes Modell auf dem Gerät wird bei Bedarf geladen und danach wieder gegen das gewohnte getauscht.'),
               style: t.bodySmall,
             ),
@@ -94,7 +183,10 @@ class _ModelAssignPageState extends State<ModelAssignPage> {
                 title: tr('Gespräch (Voice)'),
                 subtitle: tr('Antworten im Gesprächsmodus – für schnelle erste Sätze z. B. lokal oder dein Junels-Rechner. '
                     'Bei „Wie eingestellt“ und „Lokal“ beantwortet ein eigenes Gesprächsmodell einfache Fragen zuerst.'),
-                picker: _picker(app, app.settings.voiceRouting, (v) => app.setRoleModels(voice: v))),
+                picker: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  _picker(app, app.settings.voiceRouting, (v) => app.setRoleModels(voice: v)),
+                  _knowledgeChip(app, tr('Gespräch (Voice)'), app.settings.voiceKnowledge, (k) => app.setVoiceKnowledge(k)),
+                ])),
             _row(context,
                 icon: Icons.schedule,
                 title: tr('Automatik'),
@@ -120,10 +212,16 @@ class _ModelAssignPageState extends State<ModelAssignPage> {
                   icon: skillIcon(s.icon),
                   title: s.name,
                   subtitle: '/${s.command}',
-                  picker: _picker(app, s.model, (v) {
-                    app.setSkillModel(s, v);
-                    setState(() {});
-                  })),
+                  picker: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    _picker(app, s.model, (v) {
+                      app.setSkillModel(s, v);
+                      setState(() {});
+                    }),
+                    _knowledgeChip(app, s.name, s.knowledge, (k) {
+                      app.setSkillKnowledge(s, k);
+                      setState(() {});
+                    }),
+                  ])),
           ]),
         ),
       ),

@@ -152,7 +152,7 @@ class _SkillsPageState extends State<SkillsPage> {
             appBar: JAppBar(
               title: Text(tr('Skills & Abläufe')),
               actions: [
-                IconButton(tooltip: tr('Modelle zuweisen'), icon: const Icon(Icons.alt_route), onPressed: () => openModelAssign(context)),
+                IconButton(tooltip: tr('Modelle & Wissen zuweisen'), icon: const Icon(Icons.alt_route), onPressed: () => openModelAssign(context)),
                 PopupMenuButton<String>(
                   tooltip: tr('Mehr'),
                   onSelected: (v) async {

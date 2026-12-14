@@ -29,6 +29,7 @@ class Skill {
     this.notifyKind = 'auto',
     this.internet = 'ask',
     this.model = '',
+    this.knowledge = const [],
     this.output = '',
     this.job = false,
     List<MacroStep>? macro,
@@ -69,6 +70,10 @@ class Skill {
   /// Modell für diesen Skill: '' = wie eingestellt, local, onprem, cloud, hybrid-onprem, hybrid-cloud, strong,
   /// oder ein bestimmtes: 'm:<lokales Modell>' bzw. 'p:<Anbieter>'
   String model;
+
+  /// Zugeteiltes Wissen: leer = alles wie bisher; sonst Quellen-IDs der Wissensbasis,
+  /// 'graph' = das Wissensnetz, '-' = kein Wissen.
+  List<String> knowledge;
 
   /// Ausgabeformat (OutputView): '' = automatisch, cards, table, list, steps, chart, pdf, word, excel, pptx
   String output;
@@ -177,6 +182,7 @@ class Skill {
         if (notifyKind != 'auto') 'notifyKind': notifyKind,
         if (internet != 'ask') 'internet': internet,
         if (model.isNotEmpty) 'model': model,
+        if (knowledge.isNotEmpty) 'knowledge': knowledge,
         if (output.isNotEmpty) 'output': output,
         if (job) 'job': true,
         if (macro.isNotEmpty) 'macro': [for (final m in macro) m.toJson()],
@@ -208,6 +214,7 @@ class Skill {
         notifyKind: '${j['notifyKind'] ?? 'auto'}',
         internet: internetLabels.containsKey(j['internet']) ? '${j['internet']}' : 'ask',
         model: validModel(j['model']) ? '${j['model']}' : '',
+        knowledge: [for (final k in (j['knowledge'] as List?) ?? const []) '$k'],
         output: OutputView.valid('${j['output'] ?? ''}') ? '${j['output'] ?? ''}' : '',
         job: j['job'] == true,
         macro: [for (final m in (j['macro'] as List? ?? const [])) MacroStep.fromJson((m as Map).cast<String, dynamic>())],

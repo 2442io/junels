@@ -14,6 +14,9 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.166.0', [
+    'Wissen zuteilen: je Skill und fürs Gespräch festlegen, welches Wissen durchsucht wird – alles, keins, das Wissensnetz und/oder einzelne Webseiten und Dokumente der Wissensbasis. Unter Einstellungen › KI › Modelle & Wissen zuweisen',
+  ]),
   ('1.165.0', [
     'Modell fürs Gespräch (Voice): unter Modelle zuweisen und direkt im Gesprächsmodus wählbar – lokal, stärkstes Modell, ein bestimmtes Modell, eigener Server, Junels-Rechner oder ein Cloud-Anbieter. Ein im Gespräch gerufener Skill behält sein eigenes Modell',
   ]),

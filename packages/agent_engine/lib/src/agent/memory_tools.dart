@@ -85,8 +85,11 @@ class HistorySearchTool extends AgentTool {
 
 /// Gezielte Suche in der Wissensbasis (zusätzlich zur automatischen Einbindung).
 class KnowledgeSearchTool extends AgentTool {
-  KnowledgeSearchTool(this.kb);
+  KnowledgeSearchTool(this.kb, {this.scope});
   final KnowledgeBase kb;
+
+  /// Zugeteiltes Wissen des laufenden Auftrags (Quellen-IDs), null = alles.
+  final Set<String>? Function()? scope;
 
   @override
   String get name => 'knowledge_search';
@@ -101,7 +104,9 @@ class KnowledgeSearchTool extends AgentTool {
   Future<String> run(Map<String, dynamic> args, ToolContext ctx) async {
     final q = (args['query'] ?? '').toString().trim();
     if (kb.isEmpty) return 'Die Wissensbasis ist leer.';
-    final hits = kb.search(q, k: 5, minScore: 0.2);
+    final only = scope?.call();
+    if (only != null && only.isEmpty) return 'Für diesen Auftrag ist kein Wissen zugeteilt.';
+    final hits = kb.search(q, k: 5, minScore: 0.2, only: only);
     if (hits.isEmpty) return 'Keine passenden Abschnitte zu "$q".';
     return [
       for (final (i, h) in hits.indexed)
