@@ -2867,9 +2867,9 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
         [(title: 'Notizen', url: 'b.md', text: 'Die Firewall im Büro hat das Passwort beim Administrator.')]);
     check(kb.search('Firewall geprüft').isNotEmpty && kb.search('Firewall', only: {'b'}).every((h) => h.chunk.sourceId == 'b'), 'Suche nur in Quelle b');
     check(kb.search('Firewall', only: {}).isEmpty, 'kein Wissen zugeteilt → nichts');
-    final t = KnowledgeSearchTool(kb, scope: () => {'a'});
-    final r = await t.run({'query': 'Firewall'}, ToolContext());
-    check(r.contains('Handbuch') && !r.contains('Notizen'), 'Werkzeug sucht nur im zugeteilten Wissen');
+    final r = await KnowledgeSearchTool(kb, scope: () => {'a'}).run({'query': 'Firewall geprüft Montag'}, ToolContext());
+    final r2 = await KnowledgeSearchTool(kb, scope: () => {'b'}).run({'query': 'Firewall geprüft Montag'}, ToolContext());
+    check(r.contains('Handbuch') && !r2.contains('Handbuch'), 'Werkzeug sucht nur im zugeteilten Wissen: $r / $r2');
   });
 
   await group('Wissensnetz: Dubletten, Fragen, Tempo', () async {
