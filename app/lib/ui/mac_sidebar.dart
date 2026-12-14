@@ -40,6 +40,8 @@ class _MacSidebarState extends State<MacSidebar> {
     if (ctx == null) return;
     Navigator.of(ctx).popUntil((r) => r.isFirst);
     MacSidebar.active.value = null;
+    // Mitteilungen (Glocke) u. a. sind eingebettete Bereiche – zurück zum Startbild auch dort
+    ShellControls.goSection?.call(AppSection.chat);
     app.goHome();
     openSection(ctx, AppSection.chat);
   }
@@ -49,6 +51,7 @@ class _MacSidebarState extends State<MacSidebar> {
     final ctx = _nav;
     if (ctx == null) return;
     Navigator.of(ctx).popUntil((r) => r.isFirst);
+    ShellControls.goSection?.call(AppSection.chat); // ein eingebetteter Bereich (z. B. Mitteilungen) bleibt sonst davor stehen
     MacSidebar.active.value = t.title;
     t.open(ctx);
   }

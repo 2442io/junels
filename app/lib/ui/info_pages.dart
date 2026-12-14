@@ -14,6 +14,9 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.171.0', [
+    'Mac: Nach einem Klick auf die Glocke (Mitteilungen) führt „Startbild“ in der Seitenleiste wieder zurück – auch jeder andere Menüpunkt schließt die Mitteilungen',
+  ]),
   ('1.170.0', [
     'Einstellungen › „KI: Chat, Voice & Agent“: alle Modelle und KI-Einstellungen an einem Ort, in vier Reitern. Chat: KI-Modus, Hauptmodell, automatische Modellwahl. Voice: Modell und Wissen fürs Gespräch, Spracherkennung, Stimme, Gesprächsablauf. Agent: Modelle für Teilaufgaben, Automatik und Skills, Profil, Werkzeuge, Systemprompt, Guardrails. Modelle: Systemcheck dieses Geräts, Junels-Rechner, Cloud & eigene Server',
     'Quellen werden geprüft, bevor sie genannt werden: Links und „Quelle: …“, die in diesem Auftrag nicht wirklich vorkamen (Suche, Seite, Wissen, deine Nachricht), entfernt Junels und sagt es dazu. Fragst du nach Quellen, sucht Junels sie',

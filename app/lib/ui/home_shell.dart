@@ -547,6 +547,7 @@ class _HomeShellState extends State<HomeShell> {
                   app.clearInspectorAttention();
                   setState(() => _inspectorChoice = !_inspectorVisible);
                 });
+      ShellControls.goSection = _go;
       return ShellNav(
         section: section,
         embedded: desktop && !_focus,

@@ -58,6 +58,10 @@ class ShellControls {
   ShellControls._();
   static VoidCallback? openLeft;
   static VoidCallback? openRight;
+
+  /// Bereich der Oberfläche wechseln (Desktop: eingebettete Bereiche wie Mitteilungen) – auch von außerhalb,
+  /// z. B. aus der Mac-Seitenleiste, die über dem Navigator liegt.
+  static ValueChanged<AppSection>? goSection;
   static final navigatorKey = GlobalKey<NavigatorState>();
 
   /// Anzahl offener Seiten (1 = nur Chat) und ob gerade ein Dialog/Blatt offen ist
