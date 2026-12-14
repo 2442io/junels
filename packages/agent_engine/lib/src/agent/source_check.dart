@@ -57,7 +57,7 @@ bool _known(String host, String evidence) {
   // Reste aufräumen: „Quelle: offizielle Website des … ()“ → Satz ohne erfundene Quelle
   t = t
       .replaceAll(RegExp(r'\(\s*\)'), '')
-      .replaceAll(RegExp(r'[ \t]+([.,;:!?])'), r'$1')
+      .replaceAllMapped(RegExp(r'[ \t]+([.,;:!?])'), (m) => m.group(1)!)
       .replaceAll(RegExp(r'[ \t]{2,}'), ' ');
   final out = <String>[];
   for (final l in t.split('\n')) {
