@@ -1000,18 +1000,18 @@ class _VoiceSection extends StatelessWidget {
             onChanged: (v) => app.setVoiceSettings(ttsVoiceId: v),
           )),
           if ((app.settings.ttsVoiceId ?? '').startsWith('pocket') && app.ttsVoicePath != null)
-            _row(context, tr('Sprecher'), DropdownButton<String>(
+            _row(context, tr('Sprecher (Frauen- oder Männerstimme)'), DropdownButton<String>(
               value: app.settings.pocketVoice,
               isDense: true,
               underline: const SizedBox(),
               items: [
-                DropdownMenuItem(value: '', child: Text(tr('Vorgabe des Pakets'))),
+                DropdownMenuItem(value: '', child: Text(tr('Vorgabe des Pakets (Jürgen)'))),
                 for (final v in AppController.pocketVoices)
                   DropdownMenuItem(value: v, child: Text(AppController.pocketVoiceLabel(v))),
               ],
               onChanged: (v) async {
                 await app.setPocketVoice(v ?? '');
-                await app.speakText(tr('Hallo! So klinge ich. Um 14:30 Uhr sind es z. B. 21 °C – ca. 5 % wärmer als gestern.'));
+                await app.speakText(tr('Hallo! So klinge ich. Seit 1998 gibt es IT-Sicherheit als Beruf, 2026 ist Cyber-Security im Meeting Thema – um 14:30 Uhr sind es 21 °C.'));
               },
             )),
           if (app.settings.ttsVoiceId == 'pocket-de' && app.ttsVoicePath != null)

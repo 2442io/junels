@@ -198,15 +198,40 @@ const _englishSpoken = <String, String>{
   'hardware': 'Hardwär', 'account': 'Äkaunt', 'accounts': 'Äkaunts', 'news': 'Njuhs', 'ok': 'okay', 'safari': 'Safari',
   'podcast': 'Podkahst', 'livestream': 'Laifstriem', 'shop': 'Schopp', 'shopping': 'Schopping', 'home': 'Hohm',
   'headset': 'Hedset', 'bluetooth': 'Bluhtuhs', 'wifi': 'Waifai', 'wlan': 'W-Lan', 'junels': 'Juhnels',
+  // Arbeit, IT und Technik – häufig in Antworten, von deutschen Stimmen sonst deutsch gelesen
+  'security': 'Sekjuriti', 'cyber': 'Saiber', 'cybersecurity': 'Saiber-Sekjuriti', 'framework': 'Frehmwörk', 'frameworks': 'Frehmwörks',
+  'workshop': 'Wörkschopp', 'workshops': 'Wörkschopps', 'feature': 'Fietscher', 'features': 'Fietschers', 'tool': 'Tuhl', 'tools': 'Tuhls',
+  'support': 'Sapport', 'service': 'Sörwis', 'services': 'Sörwises', 'manager': 'Männätscher', 'management': 'Männätschment',
+  'business': 'Bisness', 'startup': 'Startapp', 'startups': 'Startapps', 'design': 'Disain', 'designer': 'Disainer', 'interface': 'Interfehs',
+  'prompt': 'Prommpt', 'prompts': 'Prommpts', 'content': 'Kontent', 'story': 'Stori', 'stories': 'Storis', 'user': 'Juser', 'users': 'Jusers',
+  'login': 'Logg-in', 'logout': 'Logg-aut', 'password': 'Pahswörd', 'backup': 'Bäckapp', 'backups': 'Bäckapps', 'hacker': 'Häcker',
+  'phishing': 'Fisching', 'ransomware': 'Rännsomwär', 'malware': 'Mällwär', 'firewall': 'Feierwohl', 'compliance': 'Kompleiens',
+  'governance': 'Gawernänts', 'roadmap': 'Rohdmäpp', 'scrum': 'Skramm', 'dashboard': 'Däschbord', 'dashboards': 'Däschbords',
+  'workflow': 'Wörkflo', 'workflows': 'Wörkflos', 'insight': 'Insait', 'insights': 'Insaits', 'data': 'Däita', 'machine': 'Mäschien',
+  'learning': 'Lörning', 'deep': 'Diep', 'token': 'Tohken', 'tokens': 'Tohkens', 'chatbot': 'Tschättbott', 'chatbots': 'Tschättbotts',
+  'bot': 'Bott', 'bots': 'Botts', 'voice': 'Weuss', 'coach': 'Kohtsch', 'coaching': 'Kohtsching', 'consulting': 'Konsalting',
+  'performance': 'Pörformens', 'recruiting': 'Rikruting', 'onboarding': 'Onbording', 'newsletter': 'Njuhsletter',
+  'influencer': 'Influenzer', 'sharing': 'Schäring', 'community': 'Komjuniti', 'event': 'Iwent', 'events': 'Iwents',
+  'timeline': 'Taimlain', 'headline': 'Häddlain', 'keyword': 'Kiewörd', 'keywords': 'Kiewörds', 'search': 'Sörtsch',
+  'job': 'Dschobb', 'jobs': 'Dschobbs', 'remote': 'Rimoht', 'lifestyle': 'Laifstail', 'check': 'Tscheck', 'research': 'Rissörtsch',
+  'review': 'Riwju', 'reviews': 'Riwjus', 'rating': 'Reiting', 'ranking': 'Ränking', 'benchmark': 'Bentschmark', 'gadget': 'Gädschet',
+  'device': 'Diwais', 'devices': 'Diwaises', 'display': 'Displäi', 'screen': 'Skrien', 'screenshot': 'Skrienschott', 'touch': 'Tatsch',
+  'smartwatch': 'Smartwotsch', 'notebook': 'Nohtbuck', 'mac': 'Mäck', 'ios': 'Ei-O-Es', 'gemini': 'Dschemini', 'copilot': 'Kopailot',
+  'python': 'Paisen', 'javascript': 'Dschawaskript', 'java': 'Dschawa', 'flutter': 'Flatter', 'react': 'Riäckt', 'nvidia': 'Enn-Widia',
+  'kubernetes': 'Kubernetis', 'open': 'Ohpen', 'source': 'Sohrs', 'opensource': 'Ohpen-Sohrs', 'agile': 'agil', 'pitch': 'Pitsch',
+  'deal': 'Diel', 'deals': 'Diels', 'lead': 'Lied', 'leads': 'Lieds', 'sales': 'Sehls', 'cash': 'Käsch', 'flow': 'Floh',
+  'cashflow': 'Käschfloh', 'trade': 'Trehd', 'trading': 'Trehding', 'bitcoin': 'Bittkeun', 'blockchain': 'Blocktschehn', 'crypto': 'Kripto',
+  'privacy': 'Priwessi', 'cookie': 'Kucki', 'cookies': 'Kuckis', 'spam': 'Spämm', 'scan': 'Skänn', 'scanner': 'Skänner',
 };
 
 /// Abkürzungen, die man buchstabiert.
-const _spellOut = {'KI', 'EU', 'USA', 'BMW', 'ORF', 'PDF', 'URL', 'API', 'CEO', 'CSV', 'SMS', 'HTML', 'XML', 'BBC', 'ÖBB', 'AMS',
+const _spellOut = {'KI', 'EU', 'SEO', 'CRM', 'ERP', 'B2B', 'VPN', 'IoT', 'LLM', 'GPU', 'CPU', 'SSD', 'NFC', 'OCR', 'AGB', 'GmbH', 'BRZ', 'USA', 'BMW', 'ORF', 'PDF', 'URL', 'API', 'CEO', 'CSV', 'SMS', 'HTML', 'XML', 'BBC', 'ÖBB', 'AMS',
   'ÖAMTC', 'ARD', 'ZDF', 'SUV', 'USB', 'PC', 'TV', 'IT', 'HR', 'FAQ', 'GPS', 'QR', 'AI', 'UI', 'UX', 'ID', 'DSGVO', 'ICE', 'WC'};
 
-const _letterNames = {'A': 'A', 'B': 'Be', 'C': 'Ze', 'D': 'De', 'E': 'E', 'F': 'Eff', 'G': 'Ge', 'H': 'Ha', 'I': 'I', 'J': 'Jott',
-  'K': 'Ka', 'L': 'Ell', 'M': 'Emm', 'N': 'Enn', 'O': 'O', 'P': 'Pe', 'Q': 'Ku', 'R': 'Er', 'S': 'Ess', 'T': 'Te', 'U': 'U',
-  'V': 'Fau', 'W': 'We', 'X': 'Iks', 'Y': 'Üpsilon', 'Z': 'Zett', 'Ä': 'Ä', 'Ö': 'Ö', 'Ü': 'Ü'};
+// lautgetreu geschrieben: neuronale Stimmen lesen „I Te“ sonst als Wörter und verschlucken sie
+const _letterNames = {'A': 'Ah', 'B': 'Beh', 'C': 'Zeh', 'D': 'Deh', 'E': 'Eh', 'F': 'Eff', 'G': 'Geh', 'H': 'Hah', 'I': 'Ih', 'J': 'Jott',
+  'K': 'Kah', 'L': 'Ell', 'M': 'Emm', 'N': 'Enn', 'O': 'Oh', 'P': 'Peh', 'Q': 'Kuh', 'R': 'Err', 'S': 'Ess', 'T': 'Teh', 'U': 'Uh',
+  'V': 'Fau', 'W': 'Weh', 'X': 'Iks', 'Y': 'Üpsilon', 'Z': 'Zett', 'Ä': 'Äh', 'Ö': 'Öh', 'Ü': 'Üh'};
 
 String _spell(String w) => w.toUpperCase().split('').map((c) => _letterNames[c] ?? c).join(' ');
 
@@ -220,7 +245,7 @@ String _speakDomain(String host) {
     final p = parts[i];
     final last = i == parts.length - 1;
     if (p == 'www') {
-      out.add('We We We');
+      out.add('Weh Weh Weh');
     } else if (last) {
       out.add(_tldSpoken[p] ?? _spell(p));
     } else {
@@ -252,6 +277,14 @@ String _speakForeign(String t) {
     const tlds = {'com', 'de', 'at', 'ch', 'org', 'net', 'io', 'ai', 'eu', 'fyi', 'app', 'dev', 'co', 'uk', 'li', 'it', 'fr', 'es',
       'nl', 'be', 'us', 'tv', 'me', 'info', 'shop', 'gv'};
     return tlds.contains(tld) ? _speakDomain(h) : h;
+  });
+  // Abkürzung am Wortanfang eines Kompositums: „IT-Sicherheit“, „KI-Lösung“, „EU-Gesetz“ → buchstabiert + Wort (getrennt,
+  // sonst verschluckt die Stimme den zweiten Teil)
+  t = t.replaceAllMapped(RegExp(r'(?<![\p{L}\d-])([A-ZÄÖÜ][A-Za-zÄÖÜ0-9]{0,4})-(?=\p{L})', unicode: true), (m) {
+    final a = m.group(1)!;
+    return _spellOut.contains(a) || (a.length >= 2 && a.length <= 3 && a == a.toUpperCase() && RegExp(r'[A-Z]').hasMatch(a) && !_englishSpoken.containsKey(a.toLowerCase()))
+        ? '${_spell(a)} '
+        : m.group(0)!;
   });
   // englische Wörter und Marken
   t = t.replaceAllMapped(RegExp(r'(?<![\p{L}\d-])([A-Za-z][A-Za-z-]*[A-Za-z])(?![\p{L}\d-])', unicode: true), (m) {
@@ -304,7 +337,7 @@ const _enConnectors = {'a', 'i', 'in', 'an', 'so', 'no', 'go', 'me', 'we', 'he',
 /// Findet englische Passagen in deutschem Text: mindestens zwei englische Wörter hintereinander
 /// („Safe Mom“, „Open Source“) oder ein zusammengesetzter Name („MomCare“). Einzelne Lehnwörter
 /// („Meeting“) bleiben bei der deutschen Stimme (Lautschrift-Liste). Rückgabe: (Start, Ende).
-List<(int, int)> englishRuns(String t) {
+List<(int, int)> englishRuns(String t, {bool single = false}) {
   final runs = <(int, int)>[];
   final words = RegExp(r"[A-Za-zÄÖÜäöüß]+(?:'[a-z]+)?").allMatches(t).toList();
   bool hyphenGlued(int start, int end) =>
@@ -342,7 +375,9 @@ List<(int, int)> englishRuns(String t) {
       j--;
     }
     final start = first.start, end = words[j].end;
-    if (count >= 2 && !hyphenGlued(start, end)) runs.add((start, end));
+    // [single]: auch ein einzelnes, eindeutig englisches Wort (ab 5 Buchstaben, nicht in der Lautschrift-Liste)
+    final one = single && count == 1 && first.group(0)!.length >= 5 && !_englishSpoken.containsKey(first.group(0)!.toLowerCase());
+    if ((count >= 2 || one) && !hyphenGlued(start, end)) runs.add((start, end));
     i = j + 1;
   }
   return runs;
@@ -356,7 +391,7 @@ String normalizeForSpeech(String s, {String language = 'de', bool markEnglish = 
   // Englische Passagen vor der deutschen Aufbereitung herausnehmen (Platzhalter), am Ende markiert einsetzen
   final held = <String>[];
   if (markEnglish && language != 'en') {
-    final runs = englishRuns(t);
+    final runs = englishRuns(t, single: true);
     for (final r in runs.reversed) {
       if (held.length >= 60) break;
       final ph = String.fromCharCode(0xE100 + held.length);
@@ -376,7 +411,7 @@ String normalizeForSpeech(String s, {String language = 'de', bool markEnglish = 
     t = t.replaceAllMapped(RegExp(r'\b([0-3]?\d)\.\s?(1[0-2]|0?[1-9])\.(?:\s?(\d{4})\b)?'), (m) {
       final d = int.parse(m.group(1)!), mo = int.parse(m.group(2)!);
       if (d < 1 || d > 31) return m.group(0)!;
-      return '${germanOrdinal(d)} ${_months[mo - 1]}${m.group(3) == null ? '' : ' ${germanNumber(int.parse(m.group(3)!))}'}';
+      return '${germanOrdinal(d)} ${_months[mo - 1]}${m.group(3) == null ? '' : ' ${germanYear(int.parse(m.group(3)!))}'}';
     });
     t = t.replaceAllMapped(RegExp('\\b([0-3]?\\d)\\.\\s+(${_months.join('|')})\\b'), (m) {
       final d = int.parse(m.group(1)!);
@@ -404,6 +439,9 @@ String normalizeForSpeech(String s, {String language = 'de', bool markEnglish = 
       t = t.replaceAllMapped(RegExp('(\\d)\\s?${RegExp.escape(e.key)}(?![\\p{L}])', unicode: true), (m) => '${m.group(1)} ${e.value}');
     }
     t = t.replaceAll('&', ' und ');
+    // Jahreszahlen: 1998 → neunzehnhundert achtundneunzig, 2026 → zweitausend sechsundzwanzig (vor den Tausenderpunkten,
+    // damit „1.500“ eine Menge bleibt)
+    t = t.replaceAllMapped(RegExp(r'(?<![\d.,])(1[1-9]\d\d|20\d\d)(?![\d,]|\.\d)'), (m) => germanYear(int.parse(m.group(1)!)));
     // Tausenderpunkte: 1.000 → 1000
     t = t.replaceAll(RegExp(r'(?<=\d)\.(?=\d{3}(?!\d))'), '');
     // Übrige Zahlen als Wörter (neuronale Stimmen lesen Ziffern oft holprig): 3,5 → drei Komma fünf;
@@ -420,7 +458,7 @@ String normalizeForSpeech(String s, {String language = 'de', bool markEnglish = 
     t = t.replaceAllMapped(RegExp(r'(?<![\d.,])\d+(?![\d,])'), (m) {
       final d = m.group(0)!;
       if (d.length > 6 || (d.length > 1 && d.startsWith('0'))) return d.split('').map((c) => germanNumber(int.parse(c))).join(' ');
-      return germanNumber(int.parse(d));
+      return germanNumberSpoken(int.parse(d));
     });
   } else {
     t = t.replaceAll('&', ' and ');
@@ -429,6 +467,8 @@ String normalizeForSpeech(String s, {String language = 'de', bool markEnglish = 
   t = t.replaceAll(RegExp(r'\s*[()\[\]]\s*'), ', ');
   t = t.replaceAllMapped(RegExp(r'(\p{L})/(\p{L})', unicode: true), (m) => '${m.group(1)} ${language == 'en' ? 'or' : 'oder'} ${m.group(2)}');
   t = t.replaceAll(RegExp(r'["„“”«»]'), '');
+  // Bindestriche zwischen Wortteilen als Leerzeichen: „Open-Source-Modelle“, „E-Mail-Adresse“ – sonst verschluckt die Stimme Teile
+  if (language != 'en') t = t.replaceAllMapped(RegExp(r'(\p{L})-(?=\p{L})', unicode: true), (m) => '${m.group(1)} ');
   t = t.replaceAllMapped(RegExp(r'\s*,\s*([.!?])'), (m) => m.group(1)!);
   t = t.replaceAll(RegExp(r'\s*,\s*(,\s*)+'), ', ').replaceAll(RegExp(r'\s+'), ' ').replaceAll(RegExp(r'^[,\s]+'), '').trim();
   for (var i = 0; i < held.length; i++) {
@@ -459,6 +499,23 @@ String germanNumber(int n) {
     return '${k == 1 ? 'ein' : germanNumber(k)}tausend${r == 0 ? '' : germanNumber(r)}';
   }
   return '$n';
+}
+
+/// Zahl zum Sprechen: lange Zahlwörter an „tausend“ getrennt („zweitausend vierhundert“) – neuronale Stimmen
+/// verschlucken sonst Silben in einem einzigen langen Wort.
+String germanNumberSpoken(int n) {
+  if (n < 1000 || n >= 1000000) return germanNumber(n);
+  final k = n ~/ 1000, r = n % 1000;
+  return '${k == 1 ? 'eintausend' : '${germanNumber(k)}tausend'}${r == 0 ? '' : ' ${germanNumber(r)}'}';
+}
+
+/// Jahreszahl wie gesprochen: 1998 → neunzehnhundert achtundneunzig, 2026 → zweitausend sechsundzwanzig, 1900 → neunzehnhundert.
+String germanYear(int y) {
+  if (y >= 1100 && y < 2000) {
+    final r = y % 100;
+    return '${germanNumber(y ~/ 100)}hundert${r == 0 ? '' : ' ${germanNumber(r)}'}';
+  }
+  return germanNumberSpoken(y);
 }
 
 /// Ordnungszahl im Dativ/Akkusativ („am ersten“, „den dritten“, „zum zwanzigsten“).

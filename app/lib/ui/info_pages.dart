@@ -14,6 +14,13 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.164.0', [
+    'Unterbrechen im Gespräch: Reinreden ist jetzt an und reagiert erst auf anhaltende Stimme (kein Abbruch durch Klacken oder Echo). „Stopp“, „Warte“, „Moment“ oder der Name unterbrechen auch, wenn Reinreden aus ist',
+    'Keine verschluckten Wörter mehr bei Abkürzungen: „IT-Sicherheit“, „KI-Lösung“, „Open-Source-Modelle“ – Bindestriche werden zu kurzen Pausen, Buchstaben lautgetreu gesprochen („Ih Teh“)',
+    'Jahreszahlen wie gesprochen: 1998 → neunzehnhundert achtundneunzig, 2026 → zweitausend sechsundzwanzig; lange Zahlen getrennt, damit die Stimme keine Silben verschluckt',
+    'Englisch: über 120 weitere Begriffe in Lautschrift (Security, Framework, Workshop, Feature, Dashboard …); mit dem englischen Paket spricht Junels auch einzelne englische Wörter englisch',
+    'Frauenstimmen: bei Pocket TTS unter Einstellungen › Sprache › Sprecher – Anna, Vera, Eve, Mary, Jane, Alba u. a., jetzt mit „Frau“/„Mann“ gekennzeichnet',
+  ]),
   ('1.163.0', [
     'Zukunftsforschung als Skills: /szenarien (Szenariokreuz mit vier Zukunftsbildern), /trendradar, /signale (schwache Signale & Wild Cards), /zukunftsrad (Folgen 1.–3. Ordnung), /backcasting (vom Zielbild zurück, auf Wunsch als Ziel mit Plan), /delphi (simulierte Expertenrunde), /horizonte (Drei Horizonte) – mit deinem Wissensnetz verknüpft',
     'Modelle zuweisen (Einstellungen › KI und in Skills & Abläufe): je Skill ein Modell – lokal, stärkstes Modell, ein bestimmtes Modell auf dem Gerät, eigener Server, Junels-Rechner oder ein bestimmter Cloud-Anbieter. Gilt im Chat wie in der Automatik',

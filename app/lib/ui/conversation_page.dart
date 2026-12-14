@@ -506,7 +506,7 @@ void _showVoiceSettings(BuildContext context) {
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text(tr('Reinreden unterbricht')),
-                subtitle: Text((tr('Aus: Der Agent spricht immer zu Ende – unterbrechen per Tipp auf den Kreis ') + tr('(oder mit dem Namen). Ein: Jede Stimme unterbricht, auch Geräusche oder andere Personen.'))),
+                subtitle: Text(tr('Ein: Sprichst du länger als einen Moment, hört Junels sofort auf. Aus: Junels spricht zu Ende – unterbrechen mit „Stopp“, „Warte“, dem Namen oder einem Tipp auf den Kreis.')),
                 value: st.voiceBargeIn,
                 onChanged: st.voiceWakeWord ? null : (v) => app.setVoiceOptions(bargeIn: v),
               ),

@@ -1633,11 +1633,16 @@ Future<void> main() async {
   await group('Gesprochene Ausgabe: Datum, Uhrzeit, Zahlen', () async {
     String n(String x) => normalizeForSpeech(x);
     check(n('Dienstag, 1.12. um 16:30 Uhr') == 'Dienstag, ersten Dezember um sechzehn Uhr dreißig', n('Dienstag, 1.12. um 16:30 Uhr'));
-    check(n('am 3. Dezember 2026 um 9 Uhr') == 'am dritten Dezember zweitausendsechsundzwanzig um neun Uhr', n('am 3. Dezember 2026 um 9 Uhr'));
-    check(n('Termin: 24.12.2026, 10.15 Uhr') == 'Termin: vierundzwanzigsten Dezember zweitausendsechsundzwanzig, zehn Uhr fünfzehn', n('Termin: 24.12.2026, 10.15 Uhr'));
+    check(n('am 3. Dezember 2026 um 9 Uhr') == 'am dritten Dezember zweitausend sechsundzwanzig um neun Uhr', n('am 3. Dezember 2026 um 9 Uhr'));
+    check(n('Termin: 24.12.2026, 10.15 Uhr') == 'Termin: vierundzwanzigsten Dezember zweitausend sechsundzwanzig, zehn Uhr fünfzehn', n('Termin: 24.12.2026, 10.15 Uhr'));
     check(n('Es kostet 3,5 Euro und dauert 45 Minuten') == 'Es kostet drei Komma fünf Euro und dauert fünfundvierzig Minuten', n('Es kostet 3,5 Euro und dauert 45 Minuten'));
     check(n('Rückruf unter 0664 1234567').contains('null sechs sechs vier eins zwei drei'), n('Rückruf unter 0664 1234567'));
-    check(n('rund 1.500 Leute') == 'rund eintausendfünfhundert Leute', n('rund 1.500 Leute'));
+    check(n('rund 1.500 Leute') == 'rund eintausend fünfhundert Leute', n('rund 1.500 Leute'));
+    check(n('Seit 1998 und bis 2030.') == 'Seit neunzehnhundert achtundneunzig und bis zweitausend dreißig.', 'Jahreszahlen: ${n('Seit 1998 und bis 2030.')}');
+    check(n('Im Jahr 1900.').contains('neunzehnhundert.'), 'volles Jahrhundert');
+    check(n('Wir stärken die IT-Sicherheit.') == 'Wir stärken die Ih Teh Sicherheit.', 'IT-Sicherheit ganz gesprochen: ${n('Wir stärken die IT-Sicherheit.')}');
+    check(n('Eine KI-Lösung für Open-Source-Modelle') == 'Eine Kah Ih Lösung für Ohpen Sohrs Modelle', 'Komposita getrennt: ${n('Eine KI-Lösung für Open-Source-Modelle')}');
+    check(n('Die E-Mail-Adresse und das Security-Update') == 'Die I Mehl Adresse und das Sekjuriti Apdäit', 'englische Teile: ${n('Die E-Mail-Adresse und das Security-Update')}');
     check(germanNumber(101) == 'einhunderteins' && germanNumber(1971) == 'eintausendneunhunderteinundsiebzig' && germanNumber(31) == 'einunddreißig', 'Zahlwörter');
     check(germanOrdinal(1) == 'ersten' && germanOrdinal(20) == 'zwanzigsten' && germanOrdinal(31) == 'einunddreißigsten', 'Ordnungszahlen');
     check(normalizeForSpeech('at 4:30 pm', language: 'en').contains('4:30'), 'Englisch bleibt unverändert');

@@ -204,6 +204,7 @@ class ConversationMode {
   /// Bis wann eine Folgefrage ohne Namen angenommen wird.
   DateTime _followUntil = DateTime.fromMillisecondsSinceEpoch(0);
   bool _nameCheckBusy = false;
+  DateTime? _bargeSince; // Stimme während der Antwort seit … (unterbricht, wenn sie anhält)
 
   /// Anzeige: Der Agent wartet auf seinen Namen.
   final needsName = ValueNotifier<bool>(false);
@@ -562,19 +563,29 @@ class ConversationMode {
       if (_live.length > 1500) _live.removeAt(0);
     }
     if (ev == VadEvent.speechStart) {
-      // Mit Namens-Modus unterbrechen nur der Name oder ein Tipp – Geräusche nicht
-      if (busy && _autoBargeIn) _bargeIn('Stimme erkannt');
+      // Reinreden: erst bei anhaltender Stimme unterbrechen (ein Klacken oder Rest-Echo bricht nicht ab).
+      // Mit Namens-Modus unterbrechen nur der Name, „Stopp“ oder ein Tipp.
+      if (busy && _autoBargeIn) _bargeSince = DateTime.now();
       if (!busy) {
         _onSpeechResumed();
         _live.clear();
       }
-      if (state.value != ConvState.transcribing && !(busy && !_autoBargeIn)) state.value = ConvState.hearing;
-    } else if (ev == VadEvent.speechEnd) {
+      if (state.value != ConvState.transcribing && !busy) state.value = ConvState.hearing;
+    }
+    final since = _bargeSince;
+    if (since != null && busy && _vad.inSpeech &&
+        DateTime.now().difference(since).inMilliseconds >= (app.voice.mic.echoCancelling ? 250 : 500)) {
+      _bargeSince = null;
+      _bargeIn('Stimme erkannt');
+      state.value = ConvState.hearing;
+    }
+    if (ev == VadEvent.speechEnd) {
+      _bargeSince = null;
       final pcm = _vad.takeUtterance();
-      if (busy && _wake) {
+      final busyNow = state.value == ConvState.speaking || state.value == ConvState.thinking;
+      if (busyNow) {
+        // Kurzer Einwurf während der Antwort: „Stopp“, „Warte“ oder der Name unterbrechen – das eigene Echo nicht
         unawaited(_checkInterruptByName(pcm));
-      } else if (busy && !_autoBargeIn) {
-        // Geräusch/Sprechen während der Antwort: ignorieren (unterbrechen nur per Tipp)
       } else if (_smartTurn) {
         _onShortEnd(pcm);
       } else {
@@ -670,7 +681,9 @@ class ConversationMode {
   /// „Stopp“, „Junels stopp“, „hör auf“ … – reiner Halt-Befehl, keine Frage ans Modell.
   static bool isStopCommand(String text, String name) {
     final rest = stripWakeName(text, name) ?? text;
-    return RegExp(r'^(bitte\s+)?(stopp?|halt|ruhe|still|sei still|hör auf|hoer auf|aufhören|aufhoeren|genug|abbrechen|stop it)[\s.!,]*(bitte)?[\s.!]*$',
+    return RegExp(
+            r'^((ok(ay)?|nein|ja|äh|aeh|hey|moment)[\s,.!]*)?(bitte\s+)?(stopp?( mal)?|halt( stopp?)?|ruhe|still|sei still|sei mal still|hör auf|hoer auf|aufhören|aufhoeren|'
+            r'genug|das reicht|reicht|danke,? das reicht|abbrechen|warte( mal| kurz)?|moment( mal)?|unterbrechung|pause|stop it|wait|hold on|shut up)[\s.!,]*(bitte|danke)?[\s.!]*$',
             caseSensitive: false)
         .hasMatch(rest.trim());
   }

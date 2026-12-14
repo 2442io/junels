@@ -1944,16 +1944,20 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   /// Eingebaute Stimmen von Pocket TTS (gleich in allen Sprachpaketen).
+  /// (Frauenstimmen zuerst nach Jürgen, dann Männerstimmen – die Sprache kommt vom Paket, der Sprecher gibt nur den Klang.)
   static const pocketVoices = [
-    'juergen', 'alba', 'anna', 'azelma', 'bill_boerst', 'caro_davy', 'charles', 'cosette', 'daan', 'eponine',
-    'estelle', 'eve', 'fantine', 'george', 'giovanni', 'jane', 'javert', 'jean', 'lola', 'marius', 'mary',
-    'michael', 'paul', 'peter_yearsley', 'rafael', 'stuart_bell', 'vera',
+    'juergen',
+    'anna', 'vera', 'eve', 'mary', 'jane', 'alba', 'lola', 'estelle', 'cosette', 'fantine', 'eponine', 'azelma', 'caro_davy',
+    'paul', 'michael', 'george', 'charles', 'daan', 'giovanni', 'javert', 'jean', 'marius', 'rafael', 'bill_boerst',
+    'peter_yearsley', 'stuart_bell',
   ];
 
-  /// Anzeigename einer Pocket-Stimme („peter_yearsley“ → „Peter Yearsley“, „juergen“ → „Jürgen“).
+  static const pocketFemale = {'anna', 'vera', 'eve', 'mary', 'jane', 'alba', 'lola', 'estelle', 'cosette', 'fantine', 'eponine', 'azelma', 'caro_davy'};
+
+  /// Anzeigename einer Pocket-Stimme („peter_yearsley“ → „Peter Yearsley · Mann“, „anna“ → „Anna · Frau“).
   static String pocketVoiceLabel(String v) {
-    if (v == 'juergen') return 'Jürgen';
-    return v.split('_').map((w) => w.isEmpty ? w : w[0].toUpperCase() + w.substring(1)).join(' ');
+    final name = v == 'juergen' ? 'Jürgen' : v.split('_').map((w) => w.isEmpty ? w : w[0].toUpperCase() + w.substring(1)).join(' ');
+    return '$name · ${pocketFemale.contains(v) ? tr('Frau') : tr('Mann')}';
   }
 
   Future<void> setPocketVoice(String v) async {
