@@ -32,6 +32,7 @@ import '../state/sync_service.dart' show PrivacyLevel;
 import 'notify_settings_page.dart';
 import 'self_test_page.dart';
 import 'compute_page.dart';
+import 'conversation_page.dart' show ConversationOptions;
 import 'model_assign_page.dart';
 import 'logins_page.dart';
 import 'costume_picker.dart';
@@ -64,10 +65,9 @@ class SettingsEntry {
 /// Die Einstellungen sind zu neun Bereichen zusammengelegt; jeder Bereich bündelt die einzelnen Seiten von früher.
 /// Reihenfolge = Reihenfolge im Bereich. Nichts ist entfallen – die alten Seiten hängen als Zeilen oder Abschnitte darin.
 const settingsHubs = <String, List<String>>{
-  'models': ['models', 'zuweisen', 'rechner', 'providers'],
-  'agent': ['agent', 'systemprompt'],
+  // KI an einem Ort: Chat, Voice, Agent und die Modelle – je nach Gerät
+  'ki': ['models', 'zuweisen', 'rechner', 'providers', 'agent', 'systemprompt', 'voice'],
   'guard': ['guard'],
-  'voice': ['voice'],
   'ext': ['device', 'vault', 'logins', 'ext'],
   'web': ['browser', 'sites'],
   'app': ['app', 'costume', 'notify'],
@@ -81,8 +81,16 @@ String settingsHubFor(String id) {
   for (final h in settingsHubs.entries) {
     if (h.value.contains(id)) return h.key;
   }
-  return 'models';
+  return 'ki';
 }
+
+/// Welcher Reiter in „KI“ zu einer früheren Seite gehört.
+String aiTabFor(String? id) => switch (id) {
+      'voice' => 'voice',
+      'agent' || 'systemprompt' || 'zuweisen' => 'agent',
+      'providers' || 'rechner' => 'models',
+      _ => 'chat',
+    };
 
 /// Alle Einstellungen, geordnet nach dem, was man erledigen will.
 List<SettingsEntry> settingsEntries(AppController app) {
@@ -100,10 +108,9 @@ List<SettingsEntry> settingsEntries(AppController app) {
   final cloud = app.providers.isEmpty ? tr('keine Cloud verbunden') : '${app.providers.length} ${tr('Cloud-Anbieter')}';
   final general = tr('Allgemein');
   return [
-    hub('models', 'KI', Icons.memory, tr('Modelle'), '${app.engine == null ? tr('Kein Modell geladen') : tr('Modell auf dem Gerät')} · $cloud'),
-    hub('agent', 'KI', Icons.smart_toy_outlined, tr('Agent'), tr('Profil, Persönlichkeit, Werkzeuge, Systemprompt')),
+    hub('ki', 'KI', Icons.memory, tr('KI: Chat, Voice & Agent'),
+        '${app.loadedModel?.displayName ?? tr('Kein Modell geladen')} · $cloud · ${tr('alle Modelle und Einstellungen an einem Ort')}'),
     hub('guard', 'KI', Icons.shield_outlined, 'Guardrails', ''),
-    hub('voice', 'KI', Icons.graphic_eq, tr('Sprache & Stimme'), ''),
     hub('ext', tr('Verbindungen'), Icons.extension_outlined, tr('Verbindungen'), tr('Kalender & Gerät, Mail-Konto & Tresor, MCP, Web-Zugänge, Apps')),
     hub('web', tr('Verbindungen'), Icons.public, tr('Browser & Web'), tr('Recherche, Cookie-Banner, was Junels auf Websites darf')),
     hub('app', general, Icons.palette_outlined, tr('Darstellung & Benachrichtigungen'), tr('Design, Hell/Dunkel, eigene Designs, Mitteilungen und Ruhezeit')),
@@ -217,7 +224,7 @@ class SettingsPage extends StatefulWidget {
 }
 
 class _SettingsPageState extends State<SettingsPage> {
-  late String _section = settingsHubFor(widget.initial ?? 'models');
+  late String _section = settingsHubFor(widget.initial ?? 'ki');
   final _search = TextEditingController();
   String _q = '';
 
@@ -279,7 +286,7 @@ class _SettingsPageState extends State<SettingsPage> {
       final wide = box.maxWidth >= 760;
       if (!wide) {
         final init = widget.initial == null ? null : settingsHubFor(widget.initial!);
-        if (init != null && all.any((e) => e.id == init && e.isSection)) return _SectionPage(id: init);
+        if (init != null && all.any((e) => e.id == init && e.isSection)) return _SectionPage(id: init, tab: aiTabFor(widget.initial));
         return Scaffold(
           appBar: JAppBar(title: Text(tr('Einstellungen'))),
           body: ListView(
@@ -351,7 +358,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     constraints: const BoxConstraints(maxWidth: 760),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                       PageHeader(title: current.title, subtitle: current.subtitle, icon: current.icon),
-                      SettingsBody(id: current.id),
+                      SettingsBody(id: current.id, tab: aiTabFor(widget.initial)),
                     ]),
                   ),
                 ),
@@ -380,26 +387,31 @@ class _SectionIcon extends StatelessWidget {
 }
 
 class _SectionPage extends StatelessWidget {
-  const _SectionPage({required this.id});
+  const _SectionPage({required this.id, this.tab});
   final String id;
+  final String? tab;
   @override
   Widget build(BuildContext context) {
     final s = settingsEntries(AppScope.read(context)).firstWhere((x) => x.id == id);
     return Scaffold(
       appBar: JAppBar(title: Text(s.title)),
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 48), children: [SettingsBody(id: id)]),
+      body: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 48), children: [SettingsBody(id: id, tab: tab)]),
     );
   }
 }
 
 /// Inhalt eines Einstellungsbereichs.
 class SettingsBody extends StatelessWidget {
-  const SettingsBody({super.key, required this.id});
+  const SettingsBody({super.key, required this.id, this.tab});
   final String id;
+
+  /// Reiter im Bereich „KI“ (chat, voice, agent, models)
+  final String? tab;
 
   @override
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
+    if (id == 'ki') return _AiSettings(initial: tab ?? 'chat', part: (pid) => _part(context, app, pid));
     final parts = settingsHubs[id];
     if (parts == null || parts.length == 1) return _part(context, app, parts?.single ?? id);
     // Zusammengelegter Bereich: Seiten mit eigenem Inhalt stehen als Abschnitt da, eigene Seiten als Zeilen zum Antippen
@@ -1366,4 +1378,153 @@ Future<void> _editPronunciations(BuildContext context) async {
     if (k.isNotEmpty && v.isNotEmpty) m[k] = v;
   }
   await app.setPronunciations(m);
+}
+
+
+/// KI an einem Ort: oben die Reiter Chat · Voice · Agent · Modelle. Jeder Reiter zeigt, welches Modell dort arbeitet
+/// (nur was auf diesem Gerät läuft) und alle Einstellungen dazu – nichts mehr verstreut über mehrere Menüs.
+class _AiSettings extends StatefulWidget {
+  const _AiSettings({required this.initial, required this.part});
+  final String initial;
+  final Widget Function(String id) part;
+  @override
+  State<_AiSettings> createState() => _AiSettingsState();
+}
+
+class _AiSettingsState extends State<_AiSettings> {
+  late String _tab = widget.initial;
+
+  Widget _group(String? title, List<Widget> children, {String? hint}) => Padding(
+        padding: const EdgeInsets.only(bottom: 18),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (title != null) SectionLabel(title, padding: const EdgeInsets.fromLTRB(4, 0, 4, 6)),
+          if (hint != null)
+            Padding(padding: const EdgeInsets.fromLTRB(4, 0, 4, 8), child: Text(hint, style: Theme.of(context).textTheme.bodySmall)),
+          Panel(padding: const EdgeInsets.fromLTRB(12, 8, 12, 8), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children)),
+        ]),
+      );
+
+  /// „Hier arbeitet: …“ – welches Modell in diesem Bereich antwortet.
+  Widget _uses(AppController app, String label, String value, {VoidCallback? change}) => ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+        leading: const Icon(Icons.memory),
+        title: Text(label),
+        subtitle: Text(value),
+        trailing: change == null ? null : TextButton(onPressed: change, child: Text(tr('Ändern'))),
+      );
+
+  String _routingLabel(AppController app) => switch (app.settings.routing) {
+        'cloud' => '${tr('Cloud')}${app.cloudProvider == null ? '' : ' · ${app.cloudProvider!.name}'}',
+        'onprem' => '${tr('Eigener Server')}${app.onPremProvider == null ? '' : ' · ${app.onPremProvider!.name}'}',
+        'hybrid' => tr('Hybrid: erst das Gerät, dann Server/Cloud'),
+        _ => '${tr('Auf dem Gerät')} · ${app.loadedModel?.displayName ?? tr('kein Modell geladen')}',
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context);
+    final d = app.device;
+    final t = Theme.of(context).textTheme;
+    final tabs = <(String, IconData, String)>[
+      ('chat', Icons.chat_bubble_outline, tr('Chat')),
+      ('voice', Icons.graphic_eq, 'Voice'),
+      ('agent', Icons.smart_toy_outlined, tr('Agent')),
+      ('models', Icons.inventory_2_outlined, tr('Modelle')),
+    ];
+    final List<Widget> body = switch (_tab) {
+      'voice' => [
+          _group(tr('Wer antwortet im Gespräch'), [
+            _uses(app, tr('Modell fürs Gespräch'),
+                app.settings.voiceRouting.isEmpty ? '${tr('Wie im Chat')} – ${_routingLabel(app)}' : app.modelChoiceLabel(app.settings.voiceRouting),
+                change: () => openModelAssign(context)),
+            ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+              leading: const Icon(Icons.menu_book_outlined),
+              title: Text(tr('Wissen fürs Gespräch')),
+              subtitle: Text(app.knowledgeSummary(app.settings.voiceKnowledge)),
+              trailing: TextButton(onPressed: () => openModelAssign(context), child: Text(tr('Ändern'))),
+            ),
+          ]),
+          _group(tr('Hören & Sprechen'), [widget.part('voice')],
+              hint: tr('Spracherkennung und Stimme – angeboten wird nur, was auf diesem Gerät läuft.')),
+          _group(tr('Gesprächsablauf'), [const ConversationOptions()]),
+        ],
+      'agent' => [
+          _group(tr('Wer arbeitet als Agent'), [
+            _uses(app, tr('Teilaufgaben (Sub-Agenten)'),
+                app.settings.subtaskModel.isEmpty ? tr('Wie im Chat') : app.modelChoiceLabel(app.settings.subtaskModel),
+                change: () => openModelAssign(context)),
+            _uses(app, tr('Automatik (geplante Aufgaben, Abläufe)'),
+                app.settings.automationModel.isEmpty ? tr('Wie im Chat') : app.modelChoiceLabel(app.settings.automationModel),
+                change: () => openModelAssign(context)),
+            _NavTile(
+              icon: Icons.alt_route,
+              title: tr('Modell & Wissen je Skill'),
+              subtitle: '${app.skills.all.where((s) => s.model.isNotEmpty || s.knowledgeScope.isNotEmpty).length} ${tr('Skills mit eigener Vorgabe')}',
+              onTap: () => openModelAssign(context),
+            ),
+          ]),
+          widget.part('agent'),
+          _group(tr('Regeln'), [
+            _NavTile(
+              icon: Icons.article_outlined,
+              title: tr('Systemprompt'),
+              subtitle: app.systemPromptCustom ? tr('Eigener Text · ansehen, bearbeiten, zurücksetzen') : tr('Standard · ansehen, bearbeiten, zurücksetzen'),
+              onTap: () => openSystemPrompt(context),
+            ),
+            _NavTile(
+              icon: Icons.shield_outlined,
+              title: 'Guardrails',
+              subtitle: tr('Was der Agent darf – gilt in Chat, Voice und Automatik'),
+              onTap: () => openGuardrails(context),
+            ),
+          ]),
+        ],
+      'models' => [
+          _group(tr('Dieses Gerät'), [
+            ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+              leading: const Icon(Icons.speed),
+              title: Text('${tr('Geräteklasse')} ${d.deviceClass.name.toUpperCase()} · ${(d.totalMemory / (1 << 30)).toStringAsFixed(1)} GB RAM'),
+              subtitle: Text(tr('Modelle, Spracherkennung und Stimmen laden – nur was hier läuft')),
+              trailing: TextButton(onPressed: () => openSystemCheck(context), child: Text(tr('Systemcheck'))),
+            ),
+            _NavTile(
+              icon: Icons.dns_outlined,
+              title: tr('Junels-Rechner'),
+              subtitle: app.settings.computeHost
+                  ? tr('Dieses Gerät rechnet für deine anderen Geräte')
+                  : app.providers.any((p) => p.kind == ProviderKind.junels)
+                      ? tr('Mit deinem Rechner gekoppelt')
+                      : tr('Mac mini o. ä. als Rechenkraft für Handy und iPad – verschlüsselt im eigenen Netz'),
+              onTap: () => openComputePage(context),
+            ),
+          ]),
+          _group(tr('Cloud & eigene Server'), [widget.part('providers')]),
+        ],
+      _ => [
+          _group(tr('Wer antwortet im Chat'), [
+            _uses(app, tr('KI-Modus'), _routingLabel(app)),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+              child: Text(tr('Umschalten pro Chat über dem Eingabefeld (Gerät, Cloud, eigener Server, Hybrid).'), style: t.bodySmall),
+            ),
+          ]),
+          widget.part('models'),
+        ],
+    };
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: SegmentedButton<String>(
+          showSelectedIcon: false,
+          segments: [for (final (id, icon, label) in tabs) ButtonSegment(value: id, icon: Icon(icon, size: 18), label: Text(label))],
+          selected: {_tab},
+          onSelectionChanged: (v) => setState(() => _tab = v.first),
+        ),
+      ),
+      const SizedBox(height: 16),
+      ...body,
+    ]);
+  }
 }

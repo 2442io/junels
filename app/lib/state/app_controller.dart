@@ -4494,7 +4494,9 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         'Frag nur nach, wenn wirklich etwas Wesentliches fehlt; sonst handle mit sinnvollen Annahmen.');
     b.write('\n\nQUELLEN: Stütze dich auf Auszüge aus der Wissensbasis, angehängte Dokumente oder '
         'Webseiten, wenn vorhanden, und nenne sie im Text (Titel oder Adresse). Nutzt du nur dein eigenes '
-        'Wissen, sag das nicht extra – die App ergänzt die Quellenangabe automatisch.');
+        'Wissen, sag das nicht extra – die App ergänzt die Quellenangabe automatisch. Nenne NIE eine Adresse, Website oder '
+        '„Quelle: …“, die du in diesem Auftrag nicht mit einem Werkzeug gefunden hast – nicht geprüfte Quellen entfernt die App. '
+        'Fragt der Nutzer nach Quellen, such sie (web_search) statt sie aus dem Gedächtnis zu nennen.');
     if (files) b.write('\n\nDATEIEN: Wünscht der Nutzer ein Dokument, eine Präsentation, ein Diagramm oder ein Bild, '
         'erstelle es mit create_document (PDF), create_word (Word), create_excel (Excel-Tabelle), create_presentation, '
         'create_chart bzw. generate_image. Angehängte oder erstellte Dateien änderst du mit edit_file statt neu. '
@@ -8410,6 +8412,23 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           answer
             ..reaction = r
             ..text = '';
+        }
+      }
+      // Quellen nur nennen, wenn sie in diesem Auftrag wirklich vorkamen (Suche, Seite, Wissen, deine Nachricht)
+      if (answer.error == null && answer.text.isNotEmpty) {
+        final evidence = [
+          input,
+          turnInput,
+          for (final st in answer.steps) ...[st.observation ?? '', '${st.args}'],
+          for (final src in answer.sources) '${src.label} ${src.url ?? ''}',
+          for (final c in answer.cards) c.values.join(' '),
+        ].join('\n');
+        final chk = stripUnverifiedSources(answer.text, evidence);
+        if (chk.removed.isNotEmpty) {
+          appLog('Quellen', 'Nicht belegte Quellen entfernt: ${chk.removed.join(', ')}');
+          answer.text = voice
+              ? chk.text
+              : '${chk.text}\n\n_${isEnglish ? 'Source not verified (${chk.removed.join(', ')}) – removed. Ask me to look it up and I\'ll search for real sources.' : 'Nicht geprüfte Quelle entfernt (${chk.removed.join(', ')}). Sag „Such Quellen dazu“, dann recherchiere ich echte.'}_';
         }
       }
       if (voice) {

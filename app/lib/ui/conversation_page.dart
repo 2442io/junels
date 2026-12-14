@@ -460,18 +460,28 @@ void _showVoiceSettings(BuildContext context) {
     showDragHandle: true,
     // lang: bis fast ganz nach oben und scrollbar (sonst unten abgeschnitten)
     isScrollControlled: true,
-    builder: (ctx) {
-      final app = AppScope.of(ctx);
-      final st = app.settings;
-      final t = Theme.of(ctx).textTheme;
-      return SafeArea(
-        child: SingleChildScrollView(
-         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+    builder: (ctx) => const SafeArea(
+      child: SingleChildScrollView(
+        child: Padding(padding: EdgeInsets.fromLTRB(20, 0, 20, 20), child: ConversationOptions()),
+      ),
+    ),
+  );
+}
+
+/// Einstellungen fürs Gespräch – im Gesprächsmodus (Zahnrad) und unter Einstellungen › KI › Voice.
+class ConversationOptions extends StatelessWidget {
+  const ConversationOptions({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final ctx = context;
+    final app = AppScope.of(ctx);
+    final st = app.settings;
+    final t = Theme.of(ctx).textTheme;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
               if (app.voiceTooSlow) ...[
                 Text(tr('Gerätestimme aktiv'), style: t.titleMedium),
                 const SizedBox(height: 4),
@@ -608,13 +618,9 @@ void _showVoiceSettings(BuildContext context) {
                   ],
                 ),
               ),
-            ],
-          ),
-        ),
-      ),
-      );
-    },
-  );
+      ],
+    );
+  }
 }
 
 class _Orb extends StatefulWidget {
