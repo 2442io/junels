@@ -205,6 +205,7 @@ class ConversationMode {
   DateTime _followUntil = DateTime.fromMillisecondsSinceEpoch(0);
   bool _nameCheckBusy = false;
   DateTime? _bargeSince; // Stimme während der Antwort seit … (unterbricht, wenn sie anhält)
+  DateTime _speakingUntil = DateTime(2000); // zuletzt lief Junels' Stimme
 
   /// Anzeige: Der Agent wartet auf seinen Namen.
   final needsName = ValueNotifier<bool>(false);
@@ -481,11 +482,21 @@ class ConversationMode {
   }
 
   /// Tippen auf den Kreis: Agent sofort unterbrechen.
+  /// Unterbrechen: wirkt immer, solange Junels spricht, nachdenkt, erkennt oder noch Ton abspielt.
   void interrupt() {
-    if (state.value == ConvState.speaking || state.value == ConvState.thinking) {
+    final s = state.value;
+    if (s == ConvState.speaking || s == ConvState.thinking || s == ConvState.transcribing || canInterrupt) {
+      if (s == ConvState.transcribing) voiceLog('Erkennung verworfen: Tipp');
       _bargeIn();
+      app.voice.output.stop(); // auch Ton, der nach dem Antwortende noch läuft
       _startListening();
     }
+  }
+
+  /// Gibt es gerade etwas zu unterbrechen? (für den Knopf)
+  bool get canInterrupt {
+    final s = state.value;
+    return s == ConvState.speaking || s == ConvState.thinking || s == ConvState.transcribing || app.voice.output.speaking.value || app.running;
   }
 
   void _startListening() {
@@ -503,6 +514,11 @@ class ConversationMode {
     _followUntil = DateTime.now().add(const Duration(seconds: 15));
     if (manualEnd.value) {
       if (_manualBuf.length < 16000 * 0.4) return;
+      if (!_manualHeard) {
+        // keine Stimme in der Aufnahme – nichts zu erkennen, kein „bitte noch einmal“
+        error.value = 'Ich habe noch nichts gehört – sprich einfach, dann „Fertig“.';
+        return;
+      }
       final pcm = Float32List.fromList(_manualBuf);
       _manualBuf.clear();
       _manualHeard = false;
@@ -517,18 +533,26 @@ class ConversationMode {
     }
   }
 
-  /// Aktuelle Aufnahme verwerfen.
+  /// Aktuelle Aufnahme verwerfen – auch wenn sie schon erkannt wird oder die Antwort läuft.
   void discardSpeaking() {
     final s = state.value;
-    if (s != ConvState.hearing && s != ConvState.listening) return;
+    if (s == ConvState.transcribing || s == ConvState.thinking || s == ConvState.speaking) {
+      _bargeIn('Verworfen');
+    }
+    _turn++; // eine laufende Erkennung kommt nicht mehr an
     _vad.reset();
     _silero?.reset();
+    _live.clear();
+    userText.value = '';
+    error.value = null;
+    voiceLog('Aufnahme verworfen');
     _startListening();
   }
 
   void _onFrame(Float32List frame) {
     if (!active || muted.value) return;
     final s = state.value;
+    if (s == ConvState.speaking || app.voice.output.speaking.value) _speakingUntil = DateTime.now();
     // Während der Agent spricht, höhere Schwelle (Rest-Echo der eigenen Stimme).
     // Mit Echo-Unterdrückung reicht wenig, ohne (Mac-Ersatzweg) braucht es viel
     final aec = app.voice.mic.echoCancelling;
@@ -648,8 +672,12 @@ class ConversationMode {
         // „Regenbogen ? ? ?“ → „Regenbogen?“
         .replaceAllMapped(RegExp(r'\s*([?!.])(?:\s*[?!.])+'), (m) => m.group(1)!)
         .replaceAllMapped(RegExp(r'\s+([?!.,])'), (m) => m.group(1)!);
-    // Eigene Stimme über den Lautsprecher mitgehört → nicht darauf antworten (sonst Endlosschleife mit sich selbst)
-    final own = withoutEcho(text, app.voice.output.recentSpoken());
+    // Eigene Stimme über den Lautsprecher mitgehört → nicht darauf antworten (sonst Endlosschleife mit sich selbst).
+    // Nur prüfen, wenn du gesprochen hast, während (oder kurz nachdem) Junels sprach – wer später ähnliche Wörter
+    // sagt („Ich meinte das Bundesrechenzentrum in Wien“), ist kein Echo.
+    final startedAt = DateTime.now().subtract(Duration(milliseconds: audioMs + sttMs + 300));
+    final overlap = _speakingUntil.isAfter(startedAt.subtract(const Duration(milliseconds: 1200)));
+    final own = overlap ? withoutEcho(text, app.voice.output.recentSpoken(const Duration(seconds: 12))) : text;
     if (own == null) {
       voiceLog('Eigenes Echo ignoriert: "$text"');
       _startListening();

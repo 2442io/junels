@@ -206,7 +206,7 @@ class _ConversationPageState extends State<ConversationPage> {
                       valueListenable: conv.manualEnd,
                       builder: (context, manual, _) {
                         if (!manual) return const SizedBox(height: 8);
-                        if (st == ConvState.hearing || st == ConvState.listening) {
+                        if (st == ConvState.hearing || st == ConvState.listening || st == ConvState.transcribing) {
                           return Padding(
                             padding: const EdgeInsets.fromLTRB(24, 12, 24, 4),
                             child: Row(
@@ -435,7 +435,7 @@ class _ConversationPageState extends State<ConversationPage> {
                           _RoundButton(
                             icon: Icons.pan_tool_outlined,
                             label: tr('Unterbrechen'),
-                            onTap: st == ConvState.speaking || st == ConvState.thinking ? conv.interrupt : null,
+                            onTap: conv.interrupt, // wirkt immer, wenn es etwas zu unterbrechen gibt (auch Ton, der noch nachläuft)
                           ),
                           _RoundButton(
                             icon: Icons.call_end,

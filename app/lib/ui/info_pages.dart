@@ -14,6 +14,13 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.169.0', [
+    'Gespräch hängt nicht mehr: Korrekturen wie „Ich meinte das Bundesrechenzentrum in Wien“ galten als Mitteilung – Junels sagte nur „Alles klar.“. Jetzt kommt eine echte Antwort; mitten im Gespräch gibt es kein bloßes „Alles klar.“ mehr',
+    'Echo-Erkennung genauer: was du sagst, gilt nur noch als Junels\' eigenes Echo, wenn du gesprochen hast, während er sprach. Wer später ähnliche Wörter wiederholt, wird nicht mehr ignoriert',
+    '„Unterbrechen“ wirkt immer – auch während der Erkennung und bei Ton, der nach der Antwort noch nachläuft',
+    '„Verwerfen“ (Absender-Modus) wirkt jetzt auch während der Erkennung, leert die Anzeige und verwirft eine laufende Antwort',
+    '„Fertig“ ohne gehörte Stimme fragt nicht mehr „bitte noch einmal“',
+  ]),
   ('1.168.0', [
     'Gespräch: Junels liest nur noch die Antwort vor. Sätze, in denen das Modell über seine Anweisungen nachdenkt („Ich muss mich an die Rollenanweisungen halten …“), wörtliche Teile des Systemprompts oder des Gesprächs-Hinweises und das bloße Nachsprechen deiner Worte werden vorher entfernt – beim Vorlesen wie im Verlauf',
     'Der Gesprächs-Hinweis verbietet dem Modell ausdrücklich, laut nachzudenken oder Anweisungen preiszugeben',

@@ -7997,7 +7997,11 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           'wenn aktuelle Informationen (Wetter, Nachrichten, Preise) erst wieder online abrufbar sind.]';
     }
     // Reine Mitteilung: merken (wenn wichtig) und nur reagieren – nachfragen nur, wenn wirklich etwas fehlt
-    final infoGiven = skill == null && !guideNow && calc == null && docs.isEmpty && view.isEmpty && isInfoOnly(input);
+    // Korrektur oder Nachsatz („Ich meinte das BRZ in Wien“, „Nein, …“) ist keine Mitteilung – sonst kommt nur „Alles klar.“
+    final correction = RegExp(r'^\W*(ich (mein(t)?e|wollte)|gemeint|nein\b|doch\b|eigentlich|aber\b|nicht\b|no\b|i meant)', caseSensitive: false).hasMatch(input);
+    // vorige Runde (vor deiner Frage und der neuen Antwort) liegt keine 3 Minuten zurück
+    final recentTurn = conv.entries.length >= 3 && DateTime.now().difference(conv.entries[conv.entries.length - 3].time).inMinutes < 3;
+    final infoGiven = skill == null && !guideNow && calc == null && docs.isEmpty && view.isEmpty && !correction && !(voice && recentTurn) && isInfoOnly(input);
     if (infoGiven) {
       turnInput = '$turnInput\n\n[Das ist eine Mitteilung, keine Frage. Ist sie für später wichtig, speichere sie mit remember. '
           '${voice ? 'Antworte dann nur mit „Alles klar.“' : 'Antworte dann NUR mit einem passenden Emoji (meist 👍), ohne weiteren Text.'} '
