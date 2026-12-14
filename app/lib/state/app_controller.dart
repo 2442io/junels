@@ -6344,7 +6344,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   /// Wissen eines Skills festlegen.
   void setSkillKnowledge(Skill s, List<String> k) {
     final c = s.builtin ? s.copy() : s;
-    c.knowledge = k;
+    c.knowledgeScope = k;
     skills.upsert(c);
     notifyListeners();
   }
@@ -7928,7 +7928,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     if (view.isNotEmpty && calc == null) turnInput = '$turnInput\n\n${OutputView.instruction(view)}';
     final system = _systemText(tools: runTools);
     // Zugeteiltes Wissen: Skill vor Gespräch; leer = alles wie bisher
-    final kAssign = (skill?.knowledge.isNotEmpty ?? false) ? skill!.knowledge : (voice ? settings.voiceKnowledge : const <String>[]);
+    final kAssign = (skill?.knowledgeScope.isNotEmpty ?? false) ? skill!.knowledgeScope : (voice ? settings.voiceKnowledge : const <String>[]);
     final kNone = kAssign.contains('-');
     final kOnly = kAssign.isEmpty ? null : <String>{for (final k in kAssign) if (k != 'graph' && k != '-') k};
     _knowledgeScope = kNone ? <String>{} : kOnly;

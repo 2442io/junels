@@ -158,8 +158,8 @@ class _ModelAssignPageState extends State<ModelAssignPage> {
     final q = _q.trim().toLowerCase();
     final skills = [
       for (final s in app.skills.all)
-        if (s.enabled && !s.runsFlow && (!_onlyAssigned || s.model.isNotEmpty || s.knowledge.isNotEmpty) && (q.isEmpty || '${s.name} ${s.command} ${s.when}'.toLowerCase().contains(q))) s
-    ]..sort((a, b) => (a.model.isEmpty && a.knowledge.isEmpty ? 1 : 0).compareTo(b.model.isEmpty && b.knowledge.isEmpty ? 1 : 0));
+        if (s.enabled && !s.runsFlow && (!_onlyAssigned || s.model.isNotEmpty || s.knowledgeScope.isNotEmpty) && (q.isEmpty || '${s.name} ${s.command} ${s.when}'.toLowerCase().contains(q))) s
+    ]..sort((a, b) => (a.model.isEmpty && a.knowledgeScope.isEmpty ? 1 : 0).compareTo(b.model.isEmpty && b.knowledgeScope.isEmpty ? 1 : 0));
     return Scaffold(
       appBar: JAppBar(title: Text(tr('Modelle & Wissen zuweisen'))),
       body: Center(
@@ -217,7 +217,7 @@ class _ModelAssignPageState extends State<ModelAssignPage> {
                       app.setSkillModel(s, v);
                       setState(() {});
                     }),
-                    _knowledgeChip(app, s.name, s.knowledge, (k) {
+                    _knowledgeChip(app, s.name, s.knowledgeScope, (k) {
                       app.setSkillKnowledge(s, k);
                       setState(() {});
                     }),
