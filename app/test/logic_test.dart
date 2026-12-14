@@ -759,8 +759,10 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
       expect(AppController.isLookupQuestion('Erklär mir, wie Photosynthese funktioniert'), isFalse);
     });
     test('Sprechernamen lesbar', () {
-      expect(AppController.pocketVoiceLabel('juergen'), 'Jürgen');
-      expect(AppController.pocketVoiceLabel('peter_yearsley'), 'Peter Yearsley');
+      expect(AppController.pocketVoiceLabel('juergen'), 'Jürgen · Mann');
+      expect(AppController.pocketVoiceLabel('peter_yearsley'), 'Peter Yearsley · Mann');
+      expect(AppController.pocketVoiceLabel('anna'), 'Anna · Frau');
+      expect(AppController.pocketVoices.length, 27);
       expect(AppController.pocketVoices.toSet().length, AppController.pocketVoices.length);
     });
     test('Gesprächsmodell ist im Katalog und klein', () {
