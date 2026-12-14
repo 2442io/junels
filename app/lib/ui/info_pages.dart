@@ -14,6 +14,9 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.173.0', [
+    'Mitschrift auswerten (und jeder andere Auftrag): dasselbe Dokument wird nur noch einmal angelegt. Kleine Modelle erzeugten „Zusammenfassung Mitschrift“ immer wieder neu, bis die Zeit ablief – jetzt antwortet Junels nach der ersten Datei direkt',
+  ]),
   ('1.172.0', [
     'Menü „Einstellungen“ ohne doppeltes „Einstellungen“: direkt KI (Chat, Voice & Agent), Verbindungen & Web, Darstellung & Mitteilungen, Konto & Daten, Updates & Wartung, Aktivität, Auswertung, Hilfe, Tour',
     '„Modelle & Systemcheck“ und „Profil“ sind keine eigenen Menüpunkte mehr – beides steht unter KI (Chat bzw. Agent). Die Modell-Anzeige oben führt jetzt ebenfalls dorthin',

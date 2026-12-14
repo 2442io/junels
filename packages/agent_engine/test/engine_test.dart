@@ -2862,6 +2862,19 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
     check(m == 2 && g.byName('Login bauen')?.type == 'idee' && g.byName('Board Agent') != null, 'MCP-Einträge mit Quelle verbunden');
   });
 
+  await group('Dasselbe Dokument nicht mehrfach anlegen', () async {
+    final word = evalToolSpecs.firstWhere((t) => t.name == 'create_word');
+    final call = '{"thought": "", "action": "create_word", "args": {"title": "Zusammenfassung Mitschrift", "content": "Thema: Bach"}}';
+    final call2 = '{"thought": "", "action": "create_word", "args": {"title": "Zusammenfassung Mitschrift", "content": "Thema: Bach, Lager"}}';
+    final be = ScriptedBackend([call, call2, call2, '{"thought": "", "final_answer": "Fertig – siehe Dokument."}']);
+    final evs = await AgentRunner(engine: be, systemPrompt: 'T', tools: [word], maxSteps: 8)
+        .run(history: const [], userInput: 'Werte die Mitschrift aus', context: ToolContext())
+        .toList();
+    final made = evs.whereType<ToolResult>().where((e) => e.tool == 'create_word' && !e.isError).length;
+    check(made == 1, 'nur ein Dokument angelegt ($made)');
+    check(evs.whereType<FinalAnswer>().isNotEmpty, 'danach kommt die Antwort');
+  });
+
   await group('Quellen prüfen, bevor sie genannt werden', () async {
     final a = stripUnverifiedSources(
         'Das Bundesrechenzentrum hat seinen Sitz in Bonn. Quelle: offizielle Website des Bundesrechenzentrums (https://www.brz.bund.de).', 'Erzähl mir etwas');

@@ -391,6 +391,9 @@ class AgentRunner {
     final needs = [for (final n in (requiredTool ?? '').split('|')) if (n.isNotEmpty && activeTools.any((t) => t.name == n)) n];
     final need = needs.firstOrNull;
     var delivered = false; // Pflicht-Werkzeug erfolgreich genutzt
+    // Schon angelegte Dateien in diesem Auftrag: dasselbe Dokument nicht ein zweites, drittes Mal erzeugen
+    // (kleine Modelle legen sonst „Zusammenfassung Mitschrift“ immer wieder neu an, bis die Zeit abläuft)
+    final made = <String, String>{};
     var nudges = 0;
 
     for (var step = 1; step <= maxSteps + 1; step++) {
@@ -574,7 +577,13 @@ class AgentRunner {
       String observation;
       var isError = false;
       final sw = Stopwatch()..start();
-      if (callKey == lastCall || seenCalls.containsKey(callKey)) {
+      final makeKey = _makesFile(toolName) ? '$toolName|${_fileTitle(args)}' : null;
+      if (makeKey != null && made.containsKey(makeKey)) {
+        observation = 'Dieses Dokument ist schon angelegt (${made[makeKey]}). Lege es NICHT noch einmal an – '
+            'gib jetzt die final_answer und verweise auf die Datei.';
+        isError = true;
+        answerNext = true;
+      } else if (callKey == lastCall || seenCalls.containsKey(callKey)) {
         observation = 'Du hast dieses Tool gerade schon mit denselben Argumenten aufgerufen. '
             'Ergebnis damals: ${seenCalls[callKey] ?? ''}\nNutze das und gib jetzt die final_answer.';
         isError = true;
@@ -604,6 +613,13 @@ class AgentRunner {
       }
       lastCall = callKey;
       sw.stop();
+      if (makeKey != null && !isError && !observation.startsWith('Fehler') && !made.containsKey(makeKey)) {
+        made[makeKey] = observation.split('\n').first;
+        // Die Datei ist das Ergebnis – danach nur noch antworten, wenn nicht noch weitere Dateien verlangt sind
+        if (!RegExp(r'dateien|dokumente|und (eine|ein) (excel|tabelle|präsentation|pdf|word)|files|mail|schick|send|teil|ordner|kalender|termin|drucke|hochlad|upload', caseSensitive: false).hasMatch(ctx.userRequest)) {
+          answerNext = true;
+        }
+      }
       seenCalls.putIfAbsent(
           callKey, () => observation.length > 300 ? '${observation.substring(0, 300)} …' : observation);
       // Zweimal erfolglos (Fehler oder „ohne Ergebnis“) → nicht weiter probieren, antworten
@@ -635,6 +651,13 @@ class AgentRunner {
     emit(AgentFinished(AgentStopReason.stepLimit,
         message: 'Das Modell hat nach ${maxSteps + 1} Schritten keine gültige Antwort geliefert.'));
   }
+
+  /// Werkzeug, das eine Datei erzeugt (Word, Excel, PowerPoint, PDF …)?
+  static bool _makesFile(String tool) => tool.startsWith('create_') || tool == 'office' || tool == 'presentation';
+
+  /// Titel/Dateiname eines Datei-Auftrags (vereinfacht verglichen).
+  static String _fileTitle(Map<String, dynamic> args) =>
+      '${args['title'] ?? args['name'] ?? args['filename'] ?? args['file'] ?? args['titel'] ?? ''}'.toLowerCase().replaceAll(RegExp(r'[^a-z0-9äöüß]+'), ' ').trim();
 
   String _deliverHint(String tool, ToolContext ctx) {
     final refs = designReferencesIn(ctx.userRequest);
