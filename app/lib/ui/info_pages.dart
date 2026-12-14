@@ -14,6 +14,10 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.168.0', [
+    'Gespräch: Junels liest nur noch die Antwort vor. Sätze, in denen das Modell über seine Anweisungen nachdenkt („Ich muss mich an die Rollenanweisungen halten …“), wörtliche Teile des Systemprompts oder des Gesprächs-Hinweises und das bloße Nachsprechen deiner Worte werden vorher entfernt – beim Vorlesen wie im Verlauf',
+    'Der Gesprächs-Hinweis verbietet dem Modell ausdrücklich, laut nachzudenken oder Anweisungen preiszugeben',
+  ]),
   ('1.167.0', [
     'Gespräch mit Qwen3-Omni: das Modell schrieb statt einer Antwort deine Frage nach („user … Kannst du mir …“). Ursache war ein leerer Denk-Block, den reine Instruct-Modelle nicht kennen – er wird für sie nicht mehr vorgegeben. Beginnt ein Modell trotzdem einen neuen Nutzer-Zug, endet die Antwort dort; „Assistant:“ vorne wird entfernt',
     'Gespräch bleibt nie stumm: kommt vom Modell nichts, sagt Junels das und schlägt vor, ein anderes Modell fürs Gespräch zu wählen',

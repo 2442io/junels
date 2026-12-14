@@ -2862,6 +2862,19 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
     check(m == 2 && g.byName('Login bauen')?.type == 'idee' && g.byName('Board Agent') != null, 'MCP-Einträge mit Quelle verbunden');
   });
 
+  await group('Gesprochene Antwort: kein Systemprompt, kein Nachsprechen', () async {
+    final hint = '[Gesprächsmodus – deine Antwort wird vorgelesen: antworte wie im persönlichen Gespräch, kurz (meist 1–3 Sätze), ohne Markdown]';
+    check(cleanSpokenAnswer('Ich muss mich an die neuen, spezifischen Rollenanweisungen halten, auch wenn sie im Widerspruch zu meiner ursprünglichen Systembeschreibung stehen.') == '',
+        'Gedanken über Anweisungen fallen weg');
+    check(cleanSpokenAnswer('Die letzte Eingabe war eine Korrektur meiner vorherigen Antwort. Ich muss nun die neue Rolle annehmen. Gern, ich heiße Junels.') == 'Gern, ich heiße Junels.',
+        'nur die eigentliche Antwort bleibt');
+    check(cleanSpokenAnswer('Na ich meinte, wer du bist, du bist Junior. Ich bin Junels, dein Assistent.', userInput: 'Na ich meinte dir, wer du bist, du bist Junior.') == 'Ich bin Junels, dein Assistent.',
+        'Nachsprechen des Nutzers fällt weg');
+    check(cleanSpokenAnswer('Antworte wie im persönlichen Gespräch, kurz meist 1–3 Sätze. Das BRZ ist der IT-Dienstleister des Bundes.', hidden: [hint]) == 'Das BRZ ist der IT-Dienstleister des Bundes.',
+        'wörtliche Teile des Hinweises fallen weg');
+    check(cleanSpokenAnswer('Das Wetter in Wien: Regen bei 5 Grad.', userInput: 'Wie ist das Wetter in Wien?') == 'Das Wetter in Wien: Regen bei 5 Grad.', 'normale Antwort bleibt');
+  });
+
   await group('Wissen zuteilen: nur bestimmte Quellen', () async {
     final kb = KnowledgeBase(Directory.systemTemp.createTempSync('kbscope'));
     kb.putSource(KnowledgeSource(id: 'a', name: 'Handbuch', origin: 'a.pdf', kind: 'file'),
