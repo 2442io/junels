@@ -6328,8 +6328,9 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     });
   }
 
-  /// Modelle für Teilaufgaben und Automatik festlegen.
-  Future<void> setRoleModels({String? subtasks, String? automation}) async {
+  /// Modelle für Teilaufgaben, Automatik und das Gespräch (Voice) festlegen.
+  Future<void> setRoleModels({String? subtasks, String? automation, String? voice}) async {
+    if (voice != null) settings.voiceRouting = voice;
     if (subtasks != null) settings.subtaskModel = subtasks;
     if (automation != null) settings.automationModel = automation;
     await storage.saveSettings(settings);
@@ -7717,7 +7718,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       final probe = isAffirmation(input) ? '${lastA.substring(math.max(0, lastA.length - 400))} $input' : input;
       if (requiredToolFor(probe)?.contains('create_') ?? false) forceStrong = true;
     }
-    final pin = skill?.model ?? '';
+    // Vorgabe: Skill vor Gesprächs-Modell (Voice) – ein gerufener Skill behält sein eigenes Modell
+    final pin = (skill?.model ?? '').isNotEmpty ? skill!.model : (voice ? settings.voiceRouting : '');
     if (pin == 'strong') forceStrong = true;
     final (eng0, via, usedCloud) = await _backendFor(conv,
         routing: pin.isEmpty || pin == 'strong' ? null : pin,

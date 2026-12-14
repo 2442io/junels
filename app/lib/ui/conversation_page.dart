@@ -19,6 +19,7 @@ import 'internet_menu.dart';
 import 'call_page.dart';
 import 'system_check.dart';
 import '../l10n.dart';
+import 'model_assign_page.dart';
 
 /// [inChat]: im offenen Chat als Gespräch weitermachen (Wechsel Text → Sprache)
 Future<void> openConversation(BuildContext context, {bool inChat = false}) async {
@@ -558,6 +559,14 @@ void _showVoiceSettings(BuildContext context) {
                     : tr('Ein kleines, schnelles Modell antwortet im Gespräch; komplexe Fragen übernimmt das Hauptmodell. Nur wenn das Gerät genug Speicher hat.')),
                 value: st.voiceModel,
                 onChanged: (v) => app.setVoiceOptions(voiceModel: v),
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.alt_route),
+                title: Text(tr('Modell fürs Gespräch')),
+                subtitle: Text(app.modelChoiceLabel(st.voiceRouting)),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => openModelAssign(context),
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,

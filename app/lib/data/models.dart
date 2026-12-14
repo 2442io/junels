@@ -594,6 +594,7 @@ class AppSettings {
     this.mcpServeInternet = false,
     this.hybridTarget = 'cloud',
     this.subtaskModel = '',
+    this.voiceRouting = '',
     this.automationModel = '',
     this.onPremId,
     this.cloudId,
@@ -713,7 +714,7 @@ class AppSettings {
     'contextSize', 'contextAuto', 'lastModelId', 'autoLoadLastModel', 'enabledTools', 'darkMode', 'uiStyle', 'designVersion', 'appLanguage', 'guard', 'sttModelId',
     'ttsVoiceId', 'systemVoice', 'sttLanguage', 'autoSpeak', 'sendAfterVoice', 'voiceManualEnd', 'voiceWakeWord',
     'voiceBargeIn', 'routing', 'autoModel', 'hybridFirst', 'hybridTarget', 'voicePauseMs', 'voiceSmartTurn', 'voiceBackchannel', 'voiceModel', 'voiceModelId', 'pocketOffered', 'pocketVoice', 'voiceEnglish', 'voiceNearField',
-    'voiceSmartVad', 'activeProfileId', 'allowedApps', 'modelSpeeds', 'heartbeat', 'fastModelId', 'strongModelId', 'subtaskModel', 'automationModel',
+    'voiceSmartVad', 'activeProfileId', 'allowedApps', 'modelSpeeds', 'heartbeat', 'fastModelId', 'strongModelId', 'subtaskModel', 'automationModel', 'voiceRouting',
   ];
 
   /// Momentaufnahme der gerätebezogenen Einstellungen.
@@ -768,6 +769,9 @@ class AppSettings {
 
   /// Modell für Teilaufgaben (Sub-Agenten): '' = wie eingestellt, sonst 'p:<Anbieter>'
   String subtaskModel;
+
+  /// Modell fürs Gespräch (Voice): '' = wie der Chat, sonst wie bei Skills (local, strong, cloud, 'm:…', 'p:…')
+  String voiceRouting;
 
   /// Modell für Automatik (geplante Aufgaben, Abläufe ohne eigene Wahl): '' = wie eingestellt, 'strong', 'm:…', 'p:…'
   String automationModel;
@@ -900,6 +904,7 @@ class AppSettings {
         'mcpServeInternet': mcpServeInternet,
         'hybridTarget': hybridTarget,
         if (subtaskModel.isNotEmpty) 'subtaskModel': subtaskModel,
+        if (voiceRouting.isNotEmpty) 'voiceRouting': voiceRouting,
         if (automationModel.isNotEmpty) 'automationModel': automationModel,
         if (onPremId != null) 'onPremId': onPremId,
         if (cloudId != null) 'cloudId': cloudId,
@@ -1004,6 +1009,7 @@ class AppSettings {
         mcpServeInternet: j['mcpServeInternet'] as bool? ?? false,
         hybridTarget: j['hybridTarget'] as String? ?? 'cloud',
         subtaskModel: j['subtaskModel'] as String? ?? '',
+        voiceRouting: j['voiceRouting'] as String? ?? '',
         automationModel: j['automationModel'] as String? ?? '',
         onPremId: j['onPremId'] as String?,
         cloudId: j['cloudId'] as String?,

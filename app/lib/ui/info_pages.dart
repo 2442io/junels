@@ -14,6 +14,9 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.165.0', [
+    'Modell fürs Gespräch (Voice): unter Modelle zuweisen und direkt im Gesprächsmodus wählbar – lokal, stärkstes Modell, ein bestimmtes Modell, eigener Server, Junels-Rechner oder ein Cloud-Anbieter. Ein im Gespräch gerufener Skill behält sein eigenes Modell',
+  ]),
   ('1.164.0', [
     'Unterbrechen im Gespräch: Reinreden ist jetzt an und reagiert erst auf anhaltende Stimme (kein Abbruch durch Klacken oder Echo). „Stopp“, „Warte“, „Moment“ oder der Name unterbrechen auch, wenn Reinreden aus ist',
     'Keine verschluckten Wörter mehr bei Abkürzungen: „IT-Sicherheit“, „KI-Lösung“, „Open-Source-Modelle“ – Bindestriche werden zu kurzen Pausen, Buchstaben lautgetreu gesprochen („Ih Teh“)',

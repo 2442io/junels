@@ -1900,4 +1900,6 @@ const enStrings = <String, String>{
   'Vorgabe des Pakets (Jürgen)': 'Pack default (Jürgen)',
   'Hallo! So klinge ich. Seit 1998 gibt es IT-Sicherheit als Beruf, 2026 ist Cyber-Security im Meeting Thema – um 14:30 Uhr sind es 21 °C.': 'Hello! This is how I sound. IT security has been a profession since 1998, and in 2026 cyber security is a meeting topic – at 2:30 pm it is 21 °C.',
   'Ein: Sprichst du länger als einen Moment, hört Junels sofort auf. Aus: Junels spricht zu Ende – unterbrechen mit „Stopp“, „Warte“, dem Namen oder einem Tipp auf den Kreis.': 'On: if you speak for more than a moment, Junels stops right away. Off: Junels finishes – interrupt with “Stop”, “Wait”, its name or a tap on the circle.',
+  'Modell fürs Gespräch': 'Model for conversation',
+  'Antworten im Gesprächsmodus – für schnelle erste Sätze z. B. lokal oder dein Junels-Rechner. Bei „Wie eingestellt“ und „Lokal“ beantwortet ein eigenes Gesprächsmodell einfache Fragen zuerst.': 'Answers in conversation mode – for fast first sentences e.g. local or your Junels computer. With “As configured” and “Local”, a dedicated conversation model answers simple questions first.',
 };
