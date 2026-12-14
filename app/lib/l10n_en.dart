@@ -1914,4 +1914,10 @@ const enStrings = <String, String>{
   'Projekte, Produkte, Funktionen': 'projects, products, features',
   'Abschnitte': 'sections',
   'Noch keine Webseiten oder Dokumente in der Wissensbasis (Wissen & Wissensnetz › Wissen).': 'No websites or documents in the knowledge base yet (Knowledge & knowledge web › Knowledge).',
+  'Archiviert': 'Archived',
+  'Gelöscht': 'Deleted',
+  'Als gelesen – steht dann unter „Früher“': 'Mark as read – then listed under “Earlier”',
+  'Aus dem Ordner genommen': 'Removed from folder',
+  'Verschoben nach': 'Moved to',
+  'Verschieben · Löschen': 'Move · Delete',
 };

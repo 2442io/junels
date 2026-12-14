@@ -84,7 +84,8 @@ struct ae_engine {
     std::vector<llama_token_data> cand;
     llama_batch_ext *   batch = nullptr;
 
-    llama_token eom = -1;              // Muse Glimmer: <|eom|> beendet für uns die Antwort (Kanalwechsel nicht anzeigen)
+    llama_token eom = -1;
+    llama_token im_start = -1;         // ChatML: beginnt das Modell selbst einen neuen Zug, ist unsere Antwort zu Ende              // Muse Glimmer: <|eom|> beendet für uns die Antwort (Kanalwechsel nicht anzeigen)
 
     int32_t n_ctx   = 0;
     int32_t n_batch = 0;
@@ -270,6 +271,8 @@ ae_engine * ae_create(const char * model_path, int32_t n_ctx, int32_t n_threads,
     {
         auto t = tokenize(e->vocab, "<|eom|>", false);
         if (t.size() == 1 && llama_vocab_get_attr(e->vocab, t[0]) & LLAMA_TOKEN_ATTR_CONTROL) e->eom = t[0];
+        auto s2 = tokenize(e->vocab, "<|im_start|>", false);
+        if (s2.size() == 1 && llama_vocab_get_attr(e->vocab, s2[0]) & LLAMA_TOKEN_ATTR_CONTROL) e->im_start = s2[0];
     }
     e->n_ctx   = (int32_t) llama_n_ctx(ctx);
     e->n_batch = std::min(e->n_ctx, 512);
@@ -372,7 +375,13 @@ int32_t ae_format_chat(ae_engine * e, const char ** roles, const char ** content
     if (n < 0) { set_err(e, "Chat-Template fehlgeschlagen"); return -1; }
     std::string result(buf.data(), n);
     // Hybride Denkmodelle (Qwen3/3.5): Denkphase abschalten wie enable_thinking=false
-    if (add_assistant && t.find("<think>") != std::string::npos && t.find("enable_thinking") != std::string::npos) {
+    // Reine Instruct-Modelle (z. B. Qwen3-Omni-Instruct) kennen keinen Denkblock – ein leerer <think> verwirrt sie
+    // (sie beenden sofort ihren Zug und schreiben die Frage des Nutzers nach).
+    char gname[256] = {0};
+    llama_model_meta_val_str(e->model, "general.name", gname, sizeof gname);
+    const std::string mname(gname);
+    const bool instruct_only = mname.find("Instruct") != std::string::npos || mname.find("instruct") != std::string::npos;
+    if (add_assistant && !instruct_only && t.find("<think>") != std::string::npos && t.find("enable_thinking") != std::string::npos) {
         result += "<think>\n\n</think>\n\n";
     }
     return copy_out(result, out, out_len);
@@ -598,7 +607,7 @@ int32_t ae_next(ae_engine * e, char * buf, int32_t buf_len) {
     }
     if (e->ttft_ms < 0) e->ttft_ms = ms_since(e->t_begin);
 
-    if (llama_vocab_is_eog(e->vocab, tok) || tok == e->eom) {
+    if (llama_vocab_is_eog(e->vocab, tok) || tok == e->eom || tok == e->im_start) {
         e->finished = true;
         e->gen_ms = ms_since(e->t_gen_start);
         return ae_next(e, buf, buf_len);

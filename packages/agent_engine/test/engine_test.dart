@@ -1683,6 +1683,9 @@ Future<void> main() async {
     check(!fm.contains('0000') && fm.contains('abgebrochen') && beM.prompts.length == 2, 'zweimal Schleife: abgeschnitten mit Hinweis: $fm');
     // Denk-Abschnitte in anderen Schreibweisen
     check(cleanModelText('<thinking>Der Nutzer will …</thinking>Hallo!') == 'Hallo!', 'thinking-Block entfernt');
+    check(cleanModelText('user\nKannst du mir etwas über das BRZ sagen?') == '', 'neuer Nutzer-Zug ist keine Antwort');
+    check(cleanModelText('Assistant: Servus!') == 'Servus!', 'Rollenname vorne entfernt');
+    check(cleanModelText('Das BRZ ist der IT-Dienstleister des Bundes.\nuser\nUnd noch was?') == 'Das BRZ ist der IT-Dienstleister des Bundes.', 'Antwort endet vor einem neuen Nutzer-Zug');
     check(cleanModelText('<reasoning>erst rechnen</reasoning>\nDas Ergebnis ist 4.') == 'Das Ergebnis ist 4.', 'reasoning-Block entfernt');
     check(cleanModelText('Antwort.<thought>noch offen', streaming: true) == 'Antwort.', 'offener Denk-Block wird nicht gezeigt');
     // Datei-Aufträge

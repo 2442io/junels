@@ -14,6 +14,11 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.167.0', [
+    'Gespräch mit Qwen3-Omni: das Modell schrieb statt einer Antwort deine Frage nach („user … Kannst du mir …“). Ursache war ein leerer Denk-Block, den reine Instruct-Modelle nicht kennen – er wird für sie nicht mehr vorgegeben. Beginnt ein Modell trotzdem einen neuen Nutzer-Zug, endet die Antwort dort; „Assistant:“ vorne wird entfernt',
+    'Gespräch bleibt nie stumm: kommt vom Modell nichts, sagt Junels das und schlägt vor, ein anderes Modell fürs Gespräch zu wählen',
+    'Startbild: Karten wischen – nach rechts archivieren (unter „Früher“), nach links bzw. lange drücken: in Ordner verschieben, archivieren oder löschen. Jeweils mit Rückgängig',
+  ]),
   ('1.166.0', [
     'Wissen zuteilen: je Skill und fürs Gespräch festlegen, welches Wissen durchsucht wird – alles, keins, das Wissensnetz und/oder einzelne Webseiten und Dokumente der Wissensbasis. Unter Einstellungen › KI › Modelle & Wissen zuweisen',
   ]),

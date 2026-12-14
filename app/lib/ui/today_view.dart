@@ -124,7 +124,7 @@ class TodayPanel extends StatelessWidget {
 
     final total = need.length + work.length + news.length + rest.length;
     final cards = <Widget>[
-      for (final x in need.take(3)) _needCard(context, x, () => open(x)),
+      for (final x in need.take(3)) _swipe(context, x, _needCard(context, x, () => open(x))),
       if (waiting > 0)
         SacheCard(
           tone: c.amber,
@@ -151,15 +151,19 @@ class TodayPanel extends StatelessWidget {
           onTap: () => open(x),
         ),
       for (final x in news.take(3))
-        SacheCard(
-          check: true,
-          tone: c.violet,
-          kicker: tr('Neu für dich'),
-          title: app.isLocked(x) ? tr('Privater Chat') : tr(x.title),
-          sub: app.isLocked(x) ? '' : snippet(x, max: compact ? 70 : 120),
-          compact: compact,
-          selected: app.current?.id == x.id,
-          onTap: () => open(x),
+        _swipe(
+          context,
+          x,
+          SacheCard(
+            check: true,
+            tone: c.violet,
+            kicker: tr('Neu für dich'),
+            title: app.isLocked(x) ? tr('Privater Chat') : tr(x.title),
+            sub: app.isLocked(x) ? '' : snippet(x, max: compact ? 70 : 120),
+            compact: compact,
+            selected: app.current?.id == x.id,
+            onTap: () => open(x),
+          ),
         ),
     ];
     final now = clock();
@@ -542,6 +546,93 @@ class TodayPanel extends StatelessWidget {
     if (st == null) return tr('denkt nach …');
     final what = (st.tool ?? '').isEmpty ? tr('denkt nach …') : st.tool!.replaceAll('_', ' ');
     return '${tr('Schritt')} ${st.step} · $what';
+  }
+
+  /// Karte zum Wischen: nach rechts = archivieren (unter „Früher“), nach links = verschieben, archivieren oder löschen.
+  /// Lange drücken öffnet dieselbe Auswahl.
+  Widget _swipe(BuildContext context, Conversation x, Widget card) {
+    final c = AppColors.of(context);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    void archive() {
+      final undo = app.archiveFromBoard(x);
+      messenger?.hideCurrentSnackBar();
+      messenger?.showSnackBar(SnackBar(
+        content: Text('${tr('Archiviert')}: ${tr(x.title)}'),
+        action: SnackBarAction(label: tr('Rückgängig'), onPressed: undo),
+      ));
+    }
+
+    void delete() {
+      final undo = app.deleteConversationUndoable(x);
+      messenger?.hideCurrentSnackBar();
+      messenger?.showSnackBar(SnackBar(
+        content: Text('${tr('Gelöscht')}: ${tr(x.title)}'),
+        action: SnackBarAction(label: tr('Rückgängig'), onPressed: undo),
+      ));
+    }
+
+    Future<bool> menu() async {
+      final r = await showModalBottomSheet<String>(
+        context: context,
+        showDragHandle: true,
+        builder: (ctx) => SafeArea(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: Text(tr(x.title), maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(ctx).textTheme.titleMedium),
+            ),
+            ListTile(leading: const Icon(Icons.drive_file_move_outline), title: Text(tr('In Ordner verschieben')), onTap: () => Navigator.pop(ctx, 'move')),
+            ListTile(leading: const Icon(Icons.archive_outlined), title: Text(tr('Archivieren')), subtitle: Text(tr('Als gelesen – steht dann unter „Früher“')), onTap: () => Navigator.pop(ctx, 'archive')),
+            ListTile(
+              leading: Icon(Icons.delete_outline, color: c.red),
+              title: Text(tr('Löschen'), style: TextStyle(color: c.red)),
+              onTap: () => Navigator.pop(ctx, 'delete'),
+            ),
+          ]),
+        ),
+      );
+      if (!context.mounted) return false;
+      switch (r) {
+        case 'move':
+          final f = await pickChatFolder(context, app.chatFolders, x.folder);
+          if (f != null) {
+            await app.setFolder(x, f == '-' ? null : f);
+            app.archiveFromBoard(x);
+            messenger?.showSnackBar(SnackBar(content: Text(f == '-' ? tr('Aus dem Ordner genommen') : '${tr('Verschoben nach')} ${AppController.folderName(f)}')));
+          }
+        case 'archive':
+          archive();
+        case 'delete':
+          delete();
+      }
+      return false;
+    }
+
+    Widget bg(Alignment a, Color color, IconData icon, String label) => Container(
+          margin: const EdgeInsets.symmetric(vertical: 2),
+          decoration: BoxDecoration(color: color.withValues(alpha: 0.22), borderRadius: BorderRadius.circular(Ui.r)),
+          padding: const EdgeInsets.symmetric(horizontal: 22),
+          alignment: a,
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(icon, color: color),
+            const SizedBox(width: 8),
+            Text(label, style: TextStyle(color: color, fontWeight: FontWeight.w600)),
+          ]),
+        );
+
+    return Dismissible(
+      key: ValueKey('board-${x.id}'),
+      background: bg(Alignment.centerLeft, c.mint, Icons.archive_outlined, tr('Archivieren')),
+      secondaryBackground: bg(Alignment.centerRight, c.blue, Icons.more_horiz, tr('Verschieben · Löschen')),
+      confirmDismiss: (dir) async {
+        if (dir == DismissDirection.startToEnd) {
+          archive();
+          return false; // Karte verschwindet über den neuen Zustand, nicht über das Wischen
+        }
+        return menu();
+      },
+      child: GestureDetector(onLongPress: menu, child: card),
+    );
   }
 
   Widget _needCard(BuildContext context, Conversation x, VoidCallback open) {

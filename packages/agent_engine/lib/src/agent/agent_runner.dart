@@ -797,7 +797,10 @@ String cleanModelText(String raw, {bool streaming = false}) {
   // übrig gebliebene Steuer-Marker
   t = t.replaceAll(RegExp(r'<\|?(channel|turn|im_start|im_end|end_of_turn|start_of_turn|eot_id|end_of_text)\|?>|<seed:(bos|eos)>'), '');
   // Rollenname, der nach einem verschluckten Marker übrig bleibt („assistant\n…“, „model\n…“)
-  t = t.replaceFirst(RegExp(r'^\s*(assistant|model)[ \t]*(\n|:\s)'), '');
+  t = t.replaceFirst(RegExp(r'^\s*(assistant|model)[ \t]*(\n|:\s)', caseSensitive: false), '');
+  // Das Modell beginnt selbst einen neuen Zug des Nutzers („user\n<Frage>“, „User: …“) – das ist keine Antwort
+  final leak = RegExp(r'^\s*(user|nutzer|human)[ \t]*(\n|:\s)|\n(user|human)[ \t]*\n', caseSensitive: false).firstMatch(t);
+  if (leak != null) t = t.substring(0, leak.start);
   if (streaming) {
     final head = t.trimLeft();
     if (head.length >= 4 && head.length < 10 && 'assistant'.startsWith(head)) return '';

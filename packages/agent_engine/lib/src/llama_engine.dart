@@ -213,7 +213,19 @@ class LlamaEngine implements AgentBackend {
       'add': addAssistant,
     });
     if (r['ok'] != true) throw EngineException(r['error'] as String);
-    return r['text'] as String;
+    var text = r['text'] as String;
+    // Reine Instruct-Modelle (Qwen3-Omni-Instruct u. a.) kennen keinen Denkblock: ein vorgegebener leerer
+    // <think>-Block lässt sie sofort ihren Zug beenden und die Frage des Nutzers nachschreiben.
+    if (addAssistant && noThinkBlock && text.endsWith('<think>\n\n</think>\n\n')) {
+      text = text.substring(0, text.length - '<think>\n\n</think>\n\n'.length);
+    }
+    return text;
+  }
+
+  /// Modelldatei eines reinen Instruct-Modells (ohne Denkmodus)?
+  bool get noThinkBlock {
+    final f = config.modelPath.split(RegExp(r'[/\\]')).last.toLowerCase();
+    return f.contains('instruct') || f.contains('omni');
   }
 
   Future<int> countTokens(String text) async {

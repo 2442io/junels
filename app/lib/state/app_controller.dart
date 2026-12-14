@@ -4016,6 +4016,40 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
+  /// Vom Startbild „archivieren“: als gelesen markieren – die Karte wandert unter „Früher“. Gibt das Rückgängig zurück.
+  VoidCallback archiveFromBoard(Conversation c) {
+    final before = c.seen;
+    _markSeen(c);
+    notifyListeners();
+    return () {
+      c.seen = before;
+      if (!c.private) unawaited(storage.saveConversation(c));
+      notifyListeners();
+    };
+  }
+
+  /// Löschen mit Rückgängig: verschwindet sofort, wird erst nach [grace] endgültig gelöscht.
+  VoidCallback deleteConversationUndoable(Conversation c, {Duration grace = const Duration(seconds: 6)}) {
+    if (running && runningConvId == c.id) return () {};
+    final i = conversations.indexWhere((x) => x.id == c.id);
+    if (i < 0) return () {};
+    conversations.removeAt(i);
+    if (current?.id == c.id) current = null;
+    notifyListeners();
+    var undone = false;
+    Timer(grace, () {
+      if (undone) return;
+      _attachments.remove(c.id);
+      unawaited(storage.deleteConversation(c.id));
+    });
+    return () {
+      if (undone) return;
+      undone = true;
+      conversations.insert(i.clamp(0, conversations.length), c);
+      notifyListeners();
+    };
+  }
+
   Future<void> deleteConversation(Conversation c) async {
     if (running && runningConvId == c.id) return;
     conversations.removeWhere((x) => x.id == c.id);
@@ -8365,6 +8399,13 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
             ..reaction = r
             ..text = '';
         }
+      }
+      // Gespräch: nie stumm bleiben – kam vom Modell nichts Brauchbares, das ehrlich sagen
+      if (voice && answer.error == null && answer.text.trim().isEmpty && answer.reaction == null && answer.files.isEmpty) {
+        appLog('Gespräch', 'Modell gab keine Antwort (${via ?? 'Modell'}) – sage es dem Nutzer');
+        answer.text = isEnglish
+            ? 'Sorry, I didn\'t get an answer from the model just now. Please ask again – or switch the model for conversations.'
+            : 'Da ist gerade keine Antwort vom Modell gekommen. Frag bitte noch einmal – oder stell fürs Gespräch ein anderes Modell ein.';
       }
       if (runStarted != null) answer.durationMs = DateTime.now().difference(runStarted!).inMilliseconds;
       onAnswer?.call(answer.text, true);

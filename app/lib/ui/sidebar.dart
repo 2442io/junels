@@ -593,6 +593,9 @@ Future<void> showChatMenu(BuildContext context, Conversation conv, {VoidCallback
     }
 }
 
+/// Ordner wählen (auch für das Startbild). '-' = aus dem Ordner nehmen.
+Future<String?> pickChatFolder(BuildContext context, List<String> folders, String? current) => _pickFolder(context, folders, current);
+
 /// Ordner wählen oder neu anlegen. '-' = aus dem Ordner nehmen.
 Future<String?> _pickFolder(BuildContext context, List<String> folders, String? current, {String? title, bool topLevel = false}) =>
     showDialog<String>(
