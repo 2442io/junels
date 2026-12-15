@@ -83,7 +83,7 @@ const _filler = {
   'aber', 'doch', 'auch', 'noch', 'mal', 'bitte', 'sonst', 'jetzt', 'genauer', 'dazu', 'danach', 'darüber', 'nach', 'im', 'in', 'am', 'an',
   'auf', 'für', 'mit', 'von', 'zu', 'zum', 'zur', 'ist', 'sind', 'bist', 'hast', 'habe', 'kannst', 'kann', 'soll', 'sollst', 'willst',
   'was', 'wie', 'warum', 'wieso', 'nicht', 'kein', 'keine', 'so', 'ja', 'nein', 'ok', 'okay', 'internet', 'netz', 'web', 'online',
-  'schwachsinn', 'quatsch', 'unsinn', 'blödsinn', 'immer', 'wieder', 'einfach', 'mehr', 'etwas', 'was', 'please', 'it', 'for', 'me', 'the',
+  'schwachsinn', 'quatsch', 'unsinn', 'blödsinn', 'immer', 'wieder', 'einfach', 'mehr', 'etwas', 'please', 'it', 'for', 'me', 'the',
 };
 
 List<String> _content(String t) => [
