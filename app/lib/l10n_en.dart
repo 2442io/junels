@@ -1986,4 +1986,8 @@ const enStrings = <String, String>{
   'Qualitätsbericht der Woche': 'Weekly quality report',
   'Wöchentlicher Qualitätsbericht': 'Weekly quality report',
   'von': 'of',
+  'Frauen- und Männerstimmen werden geladen …': 'Female and male voices are loading …',
+  'Frauen- und Männerstimmen auf Deutsch laden (118 MB)': 'Load female and male German voices (118 MB)',
+  'Deutsche Pocket-Stimmen werden geladen – danach stehen Anna, Vera, Eve und die anderen hier zur Auswahl.': 'German Pocket voices are loading – then Anna, Vera, Eve and the others are available here.',
+  'Pocket TTS: natürlich und schnell – 27 Sprecher, Frauen und Männer, alle sprechen Deutsch. Direkt oben unter „Stimme“ wählen.': 'Pocket TTS: natural and fast – 27 speakers, women and men, all speak the package language. Pick one above under “Voice”.',
 };

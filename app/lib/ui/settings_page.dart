@@ -1019,32 +1019,7 @@ class _VoiceSection extends StatelessWidget {
           ),
         ],
         ...[
-          _row(context, tr('Stimme'), DropdownButton<String>(
-            value: app.settings.ttsVoiceId == '__system__' || tts.any((e) => e.id == app.settings.ttsVoiceId) ? app.settings.ttsVoiceId : null,
-            hint: Text(tr('wählen')),
-            isDense: true,
-            underline: const SizedBox(),
-            items: [
-              DropdownMenuItem(value: '__system__', child: Text(tr('Stimme des Geräts (schnell)'))),
-              for (final e in tts) DropdownMenuItem(value: e.id, child: Text(e.name.replaceFirst('Piper ', ''))),
-            ],
-            onChanged: (v) => app.setVoiceSettings(ttsVoiceId: v),
-          )),
-          if ((app.settings.ttsVoiceId ?? '').startsWith('pocket') && app.ttsVoicePath != null)
-            _row(context, tr('Sprecher (Frauen- oder Männerstimme)'), DropdownButton<String>(
-              value: app.settings.pocketVoice,
-              isDense: true,
-              underline: const SizedBox(),
-              items: [
-                DropdownMenuItem(value: '', child: Text(tr('Vorgabe des Pakets (Jürgen)'))),
-                for (final v in AppController.pocketVoices)
-                  DropdownMenuItem(value: v, child: Text(AppController.pocketVoiceLabel(v))),
-              ],
-              onChanged: (v) async {
-                await app.setPocketVoice(v ?? '');
-                await app.speakText(tr('Hallo! So klinge ich. Seit 1998 gibt es IT-Sicherheit als Beruf, 2026 ist Cyber-Security im Meeting Thema – um 14:30 Uhr sind es 21 °C.'));
-              },
-            )),
+          _row(context, tr('Stimme'), VoicePicker(app: app)),
           if (app.settings.ttsVoiceId == 'pocket-de' && app.ttsVoicePath != null)
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
@@ -1083,7 +1058,7 @@ class _VoiceSection extends StatelessWidget {
                     if (app.voice.output.engineLabel == 'Systemstimme') {
                       return tr('Zuletzt sprach die Systemstimme (die gewählte Stimme war nicht verfügbar).');
                     }
-                    if (id.startsWith('pocket')) return tr('Pocket TTS: natürlich und schnell. Unter „Sprecher“ gibt es 27 eingebaute Stimmen – alle sprechen die Sprache des Pakets.');
+                    if (id.startsWith('pocket')) return tr('Pocket TTS: natürlich und schnell – 27 Sprecher, Frauen und Männer, alle sprechen Deutsch. Direkt oben unter „Stimme“ wählen.');
                     if (app.device.isMobile) return tr('Piper: rechnet neben dem Sprachmodell flüssig – am Handy die schnellste Wahl.');
                     return tr('Natürlicher klingt Pocket TTS – im Systemcheck laden.');
                   }(),
@@ -1545,5 +1520,71 @@ class _AiSettingsState extends State<_AiSettings> {
       const SizedBox(height: 16),
       ...body,
     ]);
+  }
+}
+
+
+/// Stimme wählen – die Sprecher von Pocket TTS (Frauen und Männer, alle sprechen Deutsch) stehen direkt in der Liste.
+/// Ist das deutsche Pocket-Paket noch nicht geladen, bietet die Liste es an.
+class VoicePicker extends StatelessWidget {
+  const VoicePicker({super.key, required this.app});
+  final AppController app;
+
+  static String _label(CatalogEntry e) => e.name.replaceFirst('Piper ', '').replaceFirst(RegExp(r' – .*'), '');
+
+  @override
+  Widget build(BuildContext context) {
+    final tts = modelCatalog.where((e) => e.kind == ModelKind.tts && app.installedPath(e) != null).toList();
+    final pocketDe = modelCatalog.where((e) => e.id == 'pocket-de').firstOrNull;
+    final needPocket = pocketDe != null && app.installedPath(pocketDe) == null;
+    final id = app.settings.ttsVoiceId ?? '';
+    final speaker = app.settings.pocketVoice.isEmpty ? 'juergen' : app.settings.pocketVoice;
+    final items = <DropdownMenuItem<String>>[
+      DropdownMenuItem(value: '__system__', child: Text(tr('Stimme des Geräts (schnell)'))),
+      for (final e in tts)
+        if (e.id == 'pocket-de')
+          for (final v in AppController.pocketVoices)
+            DropdownMenuItem(value: 'pocket-de#$v', child: Text('${AppController.pocketVoiceLabel(v)} · ${tr('Deutsch')}'))
+        else if (e.id.startsWith('pocket'))
+          DropdownMenuItem(value: '${e.id}#$speaker', child: Text(_label(e)))
+        else
+          DropdownMenuItem(value: e.id, child: Text(e.name.replaceFirst('Piper ', ''))),
+      if (needPocket)
+        DropdownMenuItem(
+          value: 'dl:pocket-de',
+          child: Text((app.downloads['pocket-de']?.active ?? false)
+              ? tr('Frauen- und Männerstimmen werden geladen …')
+              : tr('Frauen- und Männerstimmen auf Deutsch laden (118 MB)')),
+        ),
+    ];
+    final current = id.startsWith('pocket') ? '$id#$speaker' : id;
+    final value = items.any((i) => i.value == current) ? current : null;
+    return DropdownButton<String>(
+      value: value,
+      hint: Text(tr('wählen')),
+      isDense: true,
+      isExpanded: false,
+      menuMaxHeight: 420,
+      underline: const SizedBox(),
+      items: items,
+      onChanged: (v) async {
+        if (v == null) return;
+        if (v.startsWith('dl:')) {
+          if (pocketDe == null || (app.downloads['pocket-de']?.active ?? false)) return;
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+              content: Text(tr('Deutsche Pocket-Stimmen werden geladen – danach stehen Anna, Vera, Eve und die anderen hier zur Auswahl.'))));
+          await app.startDownload(pocketDe);
+          return;
+        }
+        final hash = v.indexOf('#');
+        final voiceId = hash < 0 ? v : v.substring(0, hash);
+        await app.setVoiceSettings(ttsVoiceId: voiceId);
+        if (hash >= 0) {
+          final sp = v.substring(hash + 1);
+          await app.setPocketVoice(sp == 'juergen' ? '' : sp);
+          await app.speakText(tr('Hallo! So klinge ich. Seit 1998 gibt es IT-Sicherheit als Beruf, 2026 ist Cyber-Security im Meeting Thema – um 14:30 Uhr sind es 21 °C.'));
+        }
+      },
+    );
   }
 }

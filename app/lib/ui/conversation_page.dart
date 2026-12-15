@@ -1,5 +1,6 @@
 // Vollbild-Gesprächsmodus: sprechen wie mit einem Menschen.
 
+import 'settings_page.dart' show VoicePicker;
 import '../state/skills.dart' show Skill;
 import 'dart:io' show Platform;
 import 'dart:math' as math;
@@ -492,6 +493,12 @@ class ConversationOptions extends StatelessWidget {
                 TextButton(onPressed: () => app.markVoiceSlow(false), child: Text(tr('Gewählte Stimme trotzdem verwenden'))),
                 const SizedBox(height: 12),
               ],
+              Row(children: [
+                Text(tr('Stimme'), style: t.titleMedium),
+                const SizedBox(width: 12),
+                Expanded(child: Align(alignment: Alignment.centerRight, child: VoicePicker(app: app))),
+              ]),
+              const SizedBox(height: 12),
               Text(tr('Name des Agenten'), style: t.titleMedium),
               const SizedBox(height: 8),
               TextFormField(

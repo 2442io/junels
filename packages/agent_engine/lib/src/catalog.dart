@@ -246,7 +246,7 @@ const modelCatalog = <CatalogEntry>[
   CatalogEntry(
     id: 'pocket-de',
     kind: ModelKind.tts,
-    name: 'Pocket TTS Deutsch – Jürgen (männlich)',
+    name: 'Pocket TTS Deutsch – 27 Sprecher (Frauen & Männer)',
     description: 'Neue, sehr natürliche Stimme von Kyutai (100 M Parameter, CC-BY-4.0). Schneller als Echtzeit '
         'auf dem Prozessor – Standard am Mac. Enthält 27 eingebaute Sprecher.',
     url: 'https://github.com/2442io/junels/releases/download/stimmen/pocket-de.tar',

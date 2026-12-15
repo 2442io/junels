@@ -14,6 +14,10 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.177.0', [
+    'Frauenstimmen wieder sichtbar: Die 27 deutschen Pocket-Sprecher (Anna, Vera, Eve, Mary, Jane … und die Männerstimmen) stehen direkt in der Stimmen-Liste – in den Einstellungen und in den Gesprächs-Optionen',
+    'Fehlt das deutsche Pocket-Paket auf dem Gerät (z. B. am Handy), bietet die Liste es zum Laden an (118 MB)',
+  ]),
   ('1.176.0', [
     'Agent statt Absage: Sagt das Modell „ich bin nur ein Sprachmodell, ich kann nicht suchen“, sucht Junels selbst im Web und antwortet mit den Treffern',
     'Such-Wunsch wird erkannt („such mir …“, „recherchier das“, „du suchst sonst auch“) – Junels sucht sofort, mit dem Thema aus dem Gespräch',
