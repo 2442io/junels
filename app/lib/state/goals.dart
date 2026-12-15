@@ -9,11 +9,18 @@ import 'package:flutter/foundation.dart';
 import '../data/models.dart' show newId;
 
 class GoalStep {
-  GoalStep(this.text, {this.due, this.done = false, this.doneAt});
+  GoalStep(this.text, {this.due, this.done = false, this.doneAt, this.note = '', this.chatId, this.agent = false});
   String text;
+
+  /// Junels kann hier vorarbeiten (Recherche, Vergleich, Entwurf, Liste)
+  bool agent;
   DateTime? due;
   bool done;
   DateTime? doneAt;
+
+  /// Was Junels für diesen Schritt schon vorbereitet hat (Recherche, Entwurf, Vergleich) – und der Chat dazu.
+  String note;
+  String? chatId;
 
   bool overdue(DateTime now) => !done && due != null && due!.isBefore(DateTime(now.year, now.month, now.day));
 
@@ -22,15 +29,66 @@ class GoalStep {
         if (due != null) 'due': due!.toIso8601String().substring(0, 10),
         if (done) 'done': true,
         if (doneAt != null) 'at': doneAt!.toIso8601String(),
+        if (note.isNotEmpty) 'note': note,
+        if (chatId != null) 'chat': chatId,
+        if (agent) 'ag': true,
       };
   factory GoalStep.fromJson(Map<String, dynamic> j) => GoalStep('${j['t'] ?? ''}',
-      due: DateTime.tryParse('${j['due'] ?? ''}'), done: j['done'] == true, doneAt: DateTime.tryParse('${j['at'] ?? ''}'));
+      due: DateTime.tryParse('${j['due'] ?? ''}'),
+      done: j['done'] == true,
+      doneAt: DateTime.tryParse('${j['at'] ?? ''}'),
+      note: '${j['note'] ?? ''}',
+      chatId: j['chat'] as String?,
+      agent: j['ag'] == true);
+}
+
+/// Eintrag im Ziel-Tagebuch: was passiert ist, was hakt, ein neuer Messwert.
+class GoalNote {
+  GoalNote(this.text, {DateTime? at, this.value}) : at = at ?? DateTime.now();
+  final String text;
+  final DateTime at;
+  final double? value;
+  Map<String, dynamic> toJson() => {'t': text, 'at': at.toIso8601String(), if (value != null) 'v': value};
+  factory GoalNote.fromJson(Map<String, dynamic> j) =>
+      GoalNote('${j['t'] ?? ''}', at: DateTime.tryParse('${j['at'] ?? ''}'), value: (j['v'] as num?)?.toDouble());
+}
+
+/// Messbares Ziel aus dem Satz: „5000 € sparen“, „100 km laufen“, „20 Kunden gewinnen“ → (Einheit, Zielwert).
+(String, double)? metricFromText(String text) {
+  final m = RegExp(r'(\d{1,3}(?:[.\s]\d{3})+|\d+(?:,\d+)?)\s*(€|eur|euro|\$|km|kg|kunden|seiten|bücher|follower|abonnenten|nutzer|stunden|h|termine|bewerbungen|artikel|videos|posts|%|prozent)(?![a-zäöüß])',
+          caseSensitive: false)
+      .firstMatch(text);
+  if (m == null) return null;
+  final n = double.tryParse(m.group(1)!.replaceAll(RegExp(r'[.\s]'), '').replaceAll(',', '.'));
+  if (n == null || n <= 0) return null;
+  var unit = m.group(2)!;
+  if (RegExp(r'^(eur|euro)$', caseSensitive: false).hasMatch(unit)) unit = '€';
+  if (unit.toLowerCase() == 'prozent') unit = '%';
+  if (unit.toLowerCase() == 'h') unit = 'Stunden';
+  return (unit, n);
 }
 
 class Goal {
-  Goal({String? id, required this.title, this.why = '', this.due, List<GoalStep>? steps, DateTime? created, this.checkDays = 7, this.lastCheck, this.state = 'offen'})
+  Goal(
+      {String? id,
+      required this.title,
+      this.why = '',
+      this.due,
+      List<GoalStep>? steps,
+      DateTime? created,
+      this.checkDays = 7,
+      this.lastCheck,
+      this.state = 'offen',
+      this.unit = '',
+      this.start = 0,
+      this.current = 0,
+      this.target = 0,
+      List<GoalNote>? log,
+      this.chatId,
+      this.tip = ''})
       : id = id ?? newId(),
         steps = steps ?? [],
+        log = log ?? [],
         created = created ?? DateTime.now();
   final String id;
   String title;
@@ -42,8 +100,36 @@ class Goal {
   DateTime? lastCheck;
   String state; // offen | erreicht | pausiert
 
+  /// Messbar: Einheit, Startwert, aktueller Wert, Zielwert (target 0 = nicht messbar)
+  String unit;
+  double start, current, target;
+
+  /// Tagebuch: Fortschritt, Hindernisse, Messwerte
+  final List<GoalNote> log;
+
+  /// Gespräch zum Ziel (Coaching)
+  String? chatId;
+
+  /// Junels' letzter konkreter Tipp für den nächsten Schritt
+  String tip;
+
+  bool get measurable => target > 0 && target != start;
+  double get metricProgress => !measurable ? 0 : ((current - start) / (target - start)).clamp(0.0, 1.0);
   int get done => steps.where((s) => s.done).length;
-  double get progress => steps.isEmpty ? 0 : done / steps.length;
+  double get stepProgress => steps.isEmpty ? 0 : done / steps.length;
+
+  /// Messbare Ziele zählen den Wert, sonst die Schritte
+  double get progress => measurable ? metricProgress : stepProgress;
+
+  /// Liegt das Ziel im Zeitplan? Vergleicht Fortschritt mit der verstrichenen Zeit (null ohne Zieldatum).
+  double? pace(DateTime now) {
+    if (due == null || !open) return null;
+    final total = due!.difference(created).inHours;
+    if (total <= 0) return null;
+    final passed = (now.difference(created).inHours / total).clamp(0.0, 1.0);
+    if (passed < 0.05) return null;
+    return progress - passed; // < -0.15: hinten dran
+  }
   GoalStep? get next => steps.where((s) => !s.done).firstOrNull;
   List<GoalStep> overdue(DateTime now) => [for (final s in steps) if (s.overdue(now)) s];
   bool get open => state == 'offen';
@@ -58,6 +144,13 @@ class Goal {
         'check': checkDays,
         if (lastCheck != null) 'last': lastCheck!.toIso8601String(),
         'state': state,
+        if (target > 0) 'unit': unit,
+        if (target > 0) 'start': start,
+        if (target > 0) 'cur': current,
+        if (target > 0) 'target': target,
+        if (log.isNotEmpty) 'log': [for (final n in log) n.toJson()],
+        if (chatId != null) 'chat': chatId,
+        if (tip.isNotEmpty) 'tip': tip,
       };
 
   factory Goal.fromJson(Map<String, dynamic> j) => Goal(
@@ -70,6 +163,13 @@ class Goal {
         checkDays: (j['check'] as num?)?.toInt() ?? 7,
         lastCheck: DateTime.tryParse('${j['last'] ?? ''}'),
         state: '${j['state'] ?? 'offen'}',
+        unit: '${j['unit'] ?? ''}',
+        start: (j['start'] as num?)?.toDouble() ?? 0,
+        current: (j['cur'] as num?)?.toDouble() ?? 0,
+        target: (j['target'] as num?)?.toDouble() ?? 0,
+        log: [for (final n in (j['log'] as List? ?? const [])) GoalNote.fromJson((n as Map).cast())],
+        chatId: j['chat'] as String?,
+        tip: '${j['tip'] ?? ''}',
       );
 }
 
@@ -96,8 +196,10 @@ List<GoalStep> parseGoalSteps(String text, {DateTime? now}) {
         .replaceAll(RegExp(r'\s*[|–—-]\s*(bis\s*)?(\d{4}-\d{2}-\d{2}|\d{1,2}\.\d{1,2}\.(\d{2,4})?)\s*$'), '')
         .replaceAll(RegExp(r'\s*\((bis\s*)?(\d{4}-\d{2}-\d{2}|\d{1,2}\.\d{1,2}\.(\d{2,4})?)\)\s*$'), '')
         .trim();
+    final agent = RegExp(r'^\[(junels|ki|ai)\]\s*', caseSensitive: false).hasMatch(l);
+    if (agent) l = l.replaceFirst(RegExp(r'^\[[^\]]+\]\s*'), '');
     if (l.length < 3) continue;
-    out.add(GoalStep(l.length > 140 ? '${l.substring(0, 137)}…' : l, due: due));
+    out.add(GoalStep(l.length > 140 ? '${l.substring(0, 137)}…' : l, due: due, agent: agent));
     if (out.length >= 10) break;
   }
   return out;
@@ -195,8 +297,25 @@ class GoalStore extends ChangeNotifier {
   Future<void> toggle(Goal g, GoalStep s) async {
     s.done = !s.done;
     s.doneAt = s.done ? DateTime.now() : null;
-    if (g.steps.isNotEmpty && g.steps.every((x) => x.done)) g.state = 'erreicht';
-    if (!s.done && g.state == 'erreicht') g.state = 'offen';
+    if (s.done) g.log.insert(0, GoalNote('✓ ${s.text}'));
+    _checkReached(g);
+    if (!s.done && g.state == 'erreicht' && !(g.measurable && g.current >= g.target)) g.state = 'offen';
+    await save();
+  }
+
+  void _checkReached(Goal g) {
+    final valueOk = g.measurable && (g.target > g.start ? g.current >= g.target : g.current <= g.target);
+    if (valueOk || (!g.measurable && g.steps.isNotEmpty && g.steps.every((x) => x.done))) g.state = 'erreicht';
+  }
+
+  /// Fortschritt notieren – mit oder ohne neuen Messwert.
+  Future<void> note(Goal g, String text, {double? value}) async {
+    if (value != null) g.current = value;
+    final t = text.trim();
+    if (t.isEmpty && value == null) return;
+    g.log.insert(0, GoalNote(t.isEmpty ? '${_num(value!)} ${g.unit}' : t, value: value));
+    if (g.log.length > 60) g.log.removeRange(60, g.log.length);
+    _checkReached(g);
     await save();
   }
 
@@ -212,3 +331,50 @@ class GoalStore extends ChangeNotifier {
     ];
   }
 }
+
+String _num(double v) => v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(1).replaceAll('.', ',');
+
+/// Zahl für Anzeige: 5000 → „5000“, 2.5 → „2,5“
+String goalNum(double v) => _num(v);
+
+String _ymd(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+/// Stand des Ziels in wenigen Zeilen – Grundlage für Coaching, Vorarbeit und neuen Plan.
+String goalSummary(Goal g, DateTime now) {
+  final pace = g.pace(now);
+  return [
+    'Ziel: ${g.title}',
+    if (g.why.isNotEmpty) 'Warum: ${g.why}',
+    if (g.due != null) 'Zieldatum: ${_ymd(g.due!)} (heute ${_ymd(now)})',
+    if (g.measurable) 'Stand: ${goalNum(g.current)} von ${goalNum(g.target)} ${g.unit}',
+    'Schritte: ${g.done} von ${g.steps.length} erledigt',
+    for (final s in g.steps) '${s.done ? '[x]' : '[ ]'} ${s.text}${s.due == null ? '' : ' (bis ${_ymd(s.due!)})'}${s.overdue(now) ? ' – überfällig' : ''}',
+    if (pace != null) pace < -0.15 ? 'Im Verzug gegenüber dem Zeitplan.' : (pace > 0.1 ? 'Vor dem Zeitplan.' : 'Im Zeitplan.'),
+    if (g.log.isNotEmpty) 'Tagebuch: ${g.log.take(5).map((n) => '${_ymd(n.at)} ${n.text}').join(' | ')}',
+  ].join('\n');
+}
+
+/// Wöchentliches Nachfassen: ein konkreter Mini-Schritt statt nur „x von y erledigt“.
+String goalCoachPrompt(Goal g, DateTime now) => '${goalSummary(g, now)}\n\n'
+    'Du bist ein freundlicher, konkreter Coach. Schlag EINEN kleinen Schritt vor, den der Nutzer heute oder morgen in '
+    'höchstens 30 Minuten erledigen kann und der ihn beim nächsten offenen Schritt weiterbringt. '
+    'Höchstens zwei Sätze, Du-Form, keine Einleitung, keine Aufzählung.';
+
+/// Junels arbeitet einen Schritt vor – im Chat sichtbar, mit Werkzeugen.
+String goalStepPrompt(Goal g, GoalStep s, DateTime now) => 'Ich arbeite an meinem Ziel „${g.title}“'
+    '${g.due == null ? '' : ' (bis ${g.due!.day}.${g.due!.month}.${g.due!.year})'}${g.why.isEmpty ? '' : ' – warum: ${g.why}'}.\n'
+    'Nimm mir diesen Schritt so weit wie möglich ab: „${s.text}“.\n'
+    'Recherchiere, vergleiche, rechne oder entwirf, was dafür nötig ist, und liefere ein brauchbares Ergebnis '
+    '(z. B. Vergleich mit Empfehlung, Entwurf, Checkliste). Zum Schluss: was ich selbst noch tun muss – in höchstens drei Punkten.';
+
+/// Coaching-Gespräch zum Ziel.
+String goalTalkPrompt(Goal g, DateTime now) => 'Lass uns über mein Ziel sprechen.\n\n${goalSummary(g, now)}\n\n'
+    'Fass in zwei Sätzen zusammen, wo ich stehe, und frag mich dann, was mich gerade aufhält. '
+    'Hilf mir danach, den nächsten Schritt konkret und machbar zu machen.';
+
+/// Plan anpassen: offene Schritte neu, mit dem, was bisher passiert ist.
+String goalReplanPrompt(Goal g, DateTime now) => '${goalSummary(g, now)}\n\n'
+    'Der Plan passt nicht mehr. Plane die noch offenen Schritte neu: realistisch ab heute bis zum Zieldatum, '
+    'berücksichtige das Tagebuch und Überfälliges, erledigte Schritte nicht wiederholen. 3 bis 7 Schritte. '
+    'Schritte, bei denen du als KI vorarbeiten kannst, beginnen mit [Junels]. '
+    'Jede Zeile: „- Schritt | JJJJ-MM-TT“. Nur die Liste, keine Einleitung.';

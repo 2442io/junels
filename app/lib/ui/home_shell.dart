@@ -4,6 +4,7 @@ import 'dart:async';
 //   900–1200   Tablet quer: Sidebar als Drawer, Inspector fest rechts
 //   ≥ 1200     Mac / großes Tablet: alle drei Bereiche sichtbar
 
+import 'goals_page.dart' show openGoals;
 import 'package:flutter/material.dart';
 
 import '../state/app_controller.dart';
@@ -342,6 +343,12 @@ class _HomeShellState extends State<HomeShell> {
       Navigator.of(context).popUntil((r) => r.isFirst);
       app.goHome();
       WidgetsBinding.instance.addPostFrameCallback((_) => ShellControls.openInput?.call());
+    } else if (a == 'goals') {
+      openGoals(context);
+    } else if (a == 'showchat') {
+      // z. B. aus einer Ziel-Mitteilung: der Chat läuft schon, hier nur hinsehen
+      Navigator.of(context).popUntil((r) => r.isFirst);
+      ShellControls.goSection?.call(AppSection.chat);
     } else if (a == 'newchat') {
       app.newConversation();
     } else if (a.startsWith('prompt:')) {

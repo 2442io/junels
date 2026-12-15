@@ -6,6 +6,7 @@ import '../l10n.dart';
 import '../state/app_scope.dart';
 import '../state/goals.dart';
 import 'junels_figure.dart';
+import 'nav.dart';
 import 'quick_nav.dart';
 import 'theme.dart';
 
@@ -39,7 +40,7 @@ class _GoalsPageState extends State<GoalsPage> {
           ),
           TextField(controller: why, decoration: InputDecoration(labelText: tr('Warum? (optional)'))),
           const SizedBox(height: 8),
-          Text(tr('Junels macht daraus einen Plan mit Schritten und Fristen und fragt wöchentlich nach.'),
+          Text(tr('Junels macht daraus einen Plan mit Schritten und Fristen, arbeitet Schritte vor (Recherche, Vergleich, Entwurf) und coacht dich wöchentlich. Mit einer Zahl („5000 € sparen“) misst Junels den Fortschritt.'),
               style: TextStyle(fontSize: 12.5, color: AppColors.of(c).muted)),
         ]),
         actions: [
@@ -102,6 +103,146 @@ class _GoalsPageState extends State<GoalsPage> {
     await app.goals.save();
   }
 
+  /// Zum Chat wechseln – dort läuft die Vorarbeit bzw. das Gespräch sichtbar.
+  void _toChat() {
+    ShellControls.goSection?.call(AppSection.chat);
+    openSection(context, AppSection.chat);
+  }
+
+  void _work(Goal g, GoalStep s) {
+    final app = AppScope.read(context);
+    if (!app.canChat) return _snack(tr('Erst ein Modell laden – dann kann Junels vorarbeiten.'));
+    _toChat();
+    app.workOnStep(g, s);
+  }
+
+  void _talk(Goal g) {
+    final app = AppScope.read(context);
+    if (!app.canChat) return _snack(tr('Erst ein Modell laden – dann kann Junels vorarbeiten.'));
+    _toChat();
+    app.discussGoal(g);
+  }
+
+  Future<void> _replan(Goal g) async {
+    final app = AppScope.read(context);
+    if (!app.canChat) {
+      _snack(tr('Erst ein Modell laden – dann kann Junels vorarbeiten.'));
+      return;
+    }
+    setState(() => _busy = true);
+    final n = await app.replanGoal(g);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    _snack(n == 0 ? tr('Der Plan konnte nicht angepasst werden.') : '${tr('Plan angepasst')} – $n ${tr('Schritte')}');
+  }
+
+  void _snack(String t) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t)));
+
+  /// Fortschritt notieren: was passiert ist (und bei messbaren Zielen der neue Stand).
+  Future<void> _note(Goal g) async {
+    final app = AppScope.read(context);
+    final text = TextEditingController();
+    final value = TextEditingController(text: g.measurable ? goalNum(g.current) : '');
+    final unit = TextEditingController(text: g.unit);
+    final target = TextEditingController(text: g.target > 0 ? goalNum(g.target) : '');
+    var measure = g.measurable;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => StatefulBuilder(
+        builder: (c, set) => AlertDialog(
+          title: Text(tr('Fortschritt notieren')),
+          content: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              TextField(
+                controller: text,
+                autofocus: true,
+                maxLines: 3,
+                minLines: 1,
+                decoration: InputDecoration(labelText: tr('Was ist passiert, was hakt?'), hintText: tr('z. B. Zwei Händler angeschrieben, warte auf Antwort')),
+              ),
+              const SizedBox(height: 8),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                value: measure,
+                onChanged: (v) => set(() => measure = v),
+                title: Text(tr('Messbares Ziel')),
+                subtitle: Text(tr('Mit Zahl: z. B. gesparte €, gelaufene km, gewonnene Kunden')),
+              ),
+              if (measure)
+                Row(children: [
+                  Expanded(child: TextField(controller: value, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: tr('Stand jetzt')))),
+                  const SizedBox(width: 8),
+                  Expanded(child: TextField(controller: target, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: tr('Ziel')))),
+                  const SizedBox(width: 8),
+                  SizedBox(width: 70, child: TextField(controller: unit, decoration: InputDecoration(labelText: tr('Einheit')))),
+                ]),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Abbrechen'))),
+            FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('Speichern'))),
+          ],
+        ),
+      ),
+    );
+    if (ok != true) return;
+    double? parseN(String t) => double.tryParse(t.trim().replaceAll(RegExp(r'\s'), '').replaceAll(',', '.'));
+    double? v;
+    if (measure) {
+      final tg = parseN(target.text);
+      if (tg != null && tg > 0) g.target = tg;
+      g.unit = unit.text.trim();
+      final nv = parseN(value.text);
+      if (nv != null && nv != g.current) v = nv;
+    } else {
+      g.target = 0;
+    }
+    await app.goals.note(g, text.text, value: v);
+    if (text.text.trim().isEmpty && v == null) await app.goals.save();
+  }
+
+  /// Was Junels für einen Schritt vorbereitet hat.
+  void _showNote(Goal g, GoalStep s) {
+    final app = AppScope.read(context);
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (c) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(s.text, style: Theme.of(c).textTheme.titleMedium),
+            const SizedBox(height: 10),
+            Flexible(child: SingleChildScrollView(child: SelectableText(s.note))),
+            const SizedBox(height: 12),
+            Wrap(spacing: 8, children: [
+              if (s.chatId != null && app.conversations.any((x) => x.id == s.chatId))
+                FilledButton.icon(
+                  onPressed: () {
+                    Navigator.pop(c);
+                    final conv = app.conversations.firstWhere((x) => x.id == s.chatId);
+                    _toChat();
+                    app.selectConversation(conv);
+                  },
+                  icon: const Icon(Icons.chat_bubble_outline, size: 18),
+                  label: Text(tr('Ganzen Chat öffnen')),
+                ),
+              OutlinedButton.icon(
+                onPressed: () {
+                  Navigator.pop(c);
+                  _work(g, s);
+                },
+                icon: const Icon(Icons.refresh, size: 18),
+                label: Text(tr('Nochmal vorarbeiten')),
+              ),
+            ]),
+          ]),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
@@ -129,7 +270,7 @@ class _GoalsPageState extends State<GoalsPage> {
                   const SizedBox(height: 14),
                   Text(tr('Noch keine Ziele'), style: t.titleMedium),
                   const SizedBox(height: 6),
-                  Text(tr('Sag mir, was du erreichen willst – z. B. „Mein Ziel: bis März ein neues Auto“. Ich mache einen Plan und fasse wöchentlich nach.'),
+                  Text(tr('Sag mir, was du erreichen willst – z. B. „Mein Ziel: bis März ein neues Auto“. Ich mache einen Plan, arbeite Schritte für dich vor und helfe dir dranzubleiben.'),
                       textAlign: TextAlign.center, style: t.bodyMedium?.copyWith(color: c.muted)),
                 ]),
               ),
@@ -153,12 +294,39 @@ class _GoalsPageState extends State<GoalsPage> {
                       '${g.done}/${g.steps.length} ${tr('Schritte')}',
                       if (g.due != null) '${tr('bis')} ${_d(g.due!)}',
                       if (g.overdue(now).isNotEmpty) '${g.overdue(now).length} ${tr('überfällig')}',
+                      if (g.pace(now) case final p?) p < -0.15 ? tr('hinter dem Zeitplan') : (p > 0.1 ? tr('vor dem Zeitplan') : tr('im Zeitplan')),
                       if (g.state == 'erreicht') tr('erreicht'),
                       if (g.state == 'pausiert') tr('pausiert'),
                     ].join(' · '),
                     style: TextStyle(color: g.overdue(now).isNotEmpty ? c.amber : c.muted, fontSize: 12.5),
                   ),
                   children: [
+                    if (g.measurable)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Row(children: [
+                            Text('${goalNum(g.current)} / ${goalNum(g.target)} ${g.unit}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                            const Spacer(),
+                            TextButton(onPressed: () => _note(g), child: Text(tr('Stand eintragen'))),
+                          ]),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(6),
+                            child: LinearProgressIndicator(value: g.metricProgress, minHeight: 8, backgroundColor: c.border, color: c.mint),
+                          ),
+                        ]),
+                      ),
+                    if (g.tip.isNotEmpty && g.open)
+                      Container(
+                        margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(color: c.mintSoft, borderRadius: BorderRadius.circular(12)),
+                        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          const JunelsFigure(mood: JunelsMood.idle, size: 26),
+                          const SizedBox(width: 10),
+                          Expanded(child: Text(g.tip, style: const TextStyle(fontSize: 13.5))),
+                        ]),
+                      ),
                     if (g.why.isNotEmpty)
                       Padding(
                           padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
@@ -173,11 +341,43 @@ class _GoalsPageState extends State<GoalsPage> {
                         subtitle: s.due == null
                             ? null
                             : Text(_d(s.due!), style: TextStyle(color: s.overdue(now) ? c.amber : c.faint, fontSize: 12)),
-                        secondary: IconButton(icon: const Icon(Icons.edit_outlined, size: 18), onPressed: () => _editStep(g, s)),
+                        secondary: Row(mainAxisSize: MainAxisSize.min, children: [
+                          if (s.note.isNotEmpty)
+                            IconButton(
+                              tooltip: tr('Was Junels vorbereitet hat'),
+                              icon: Icon(Icons.description_outlined, size: 18, color: c.mint),
+                              onPressed: () => _showNote(g, s),
+                            )
+                          else if (!s.done)
+                            IconButton(
+                              tooltip: tr('Junels arbeitet vor – recherchiert, vergleicht, entwirft'),
+                              icon: Icon(Icons.smart_toy_outlined, size: 18, color: s.agent ? c.mint : c.faint),
+                              onPressed: () => _work(g, s),
+                            ),
+                          IconButton(icon: const Icon(Icons.edit_outlined, size: 18), onPressed: () => _editStep(g, s)),
+                        ]),
+                      ),
+                    if (g.log.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(tr('Tagebuch'), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: c.faint)),
+                          const SizedBox(height: 4),
+                          for (final n in g.log.take(4))
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 3),
+                              child: Text('${n.at.day}.${n.at.month}. · ${n.text}', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: c.muted)),
+                            ),
+                        ]),
                       ),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
                       child: Wrap(spacing: 4, children: [
+                        if (g.open) ...[
+                          FilledButton.tonalIcon(onPressed: () => _talk(g), icon: const Icon(Icons.forum_outlined, size: 18), label: Text(tr('Besprechen'))),
+                          TextButton.icon(onPressed: () => _note(g), icon: const Icon(Icons.edit_note, size: 18), label: Text(tr('Fortschritt notieren'))),
+                          TextButton.icon(onPressed: _busy ? null : () => _replan(g), icon: const Icon(Icons.auto_fix_high, size: 18), label: Text(tr('Plan anpassen'))),
+                        ],
                         TextButton.icon(onPressed: () => _editStep(g, null), icon: const Icon(Icons.add, size: 18), label: Text(tr('Schritt'))),
                         PopupMenuButton<int>(
                           tooltip: tr('Nachfassen'),

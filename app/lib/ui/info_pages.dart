@@ -14,6 +14,14 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.175.0', [
+    'Ziele sind jetzt mehr als eine Erinnerungsliste: Junels arbeitet Schritte selbst vor – recherchiert, vergleicht, entwirft – und hängt das Ergebnis an den Schritt',
+    'Ziele besprechen: eigener Coaching-Chat je Ziel, der beim nächsten Mal weitergeht',
+    'Messbare Ziele („5000 € sparen“, „100 km laufen“): Stand eintragen, Fortschrittsbalken, Ziel gilt bei Erreichen als geschafft',
+    'Tagebuch je Ziel, Zeitplan-Anzeige (im / hinter dem / vor dem Zeitplan) und „Plan anpassen“, wenn es hakt',
+    'Das wöchentliche Nachfassen schlägt einen konkreten Mini-Schritt vor und bietet „Junels arbeitet vor“, „Besprechen“ oder „Plan anpassen“ direkt in der Mitteilung an',
+    'Junels kennt deine offenen Ziele in jedem Gespräch und kann per Sprache Fortschritt notieren oder den Plan neu machen',
+  ]),
   ('1.174.0', [
     'Suche in der Seitenleiste links: „Menü durchsuchen“ findet jeden Menüpunkt und jede einzelne Einstellung – auch über Begriffe wie Stimme, Kalender, MCP oder Passwort',
     'Einstellungen am Mac: die zweite Liste mit den Bereichen ist weg – die Bereiche stehen schon in der Seitenleiste, rechts ist nur noch der Inhalt',

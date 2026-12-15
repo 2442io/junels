@@ -708,7 +708,16 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         // Wissensnetz: eintragen, verbinden, Einsichten (doppelt, Lücken, zusammenbringen)
         KnowledgeGraphTool(() => graph, save: saveGraph),
         // Ziele mit Plan; Teilaufgaben (Unteragenten) für Vergleiche
-        GoalsTool(overview: _goalsOverview, create: (t) async => _goalText(await createGoal(t)), tick: _tickGoal),
+        GoalsTool(
+            overview: _goalsOverview,
+            create: (t) async => _goalText(await createGoal(t)),
+            tick: _tickGoal,
+            note: _noteGoal,
+            replan: (goal) async {
+              final g = _findGoal(goal);
+              final n = await replanGoal(g);
+              return n == 0 ? 'Der Plan konnte nicht angepasst werden.' : 'Plan angepasst – $n neue Schritte.\n${_goalText(g)}';
+            }),
         SubtasksTool(_runSubtasks),
         LearnedTool((text) {
           final (f, t, l) = learnedRange(text);
@@ -2456,6 +2465,11 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   Future<Goal> createGoal(String text, {String why = ''}) async {
     final due = dueFromText(text);
     final g = Goal(title: text.trim().replaceFirst(RegExp(r'[.!]+$'), ''), why: why, due: due);
+    final metric = metricFromText(text);
+    if (metric != null) {
+      g.unit = metric.$1;
+      g.target = metric.$2;
+    }
     final today = DateTime.now();
     String two(int n) => n.toString().padLeft(2, '0');
     final plan = canChat
@@ -2463,6 +2477,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
             'Ziel: ${g.title}${why.isEmpty ? '' : '\nWarum: $why'}\nHeute ist ${today.year}-${two(today.month)}-${two(today.day)}.'
             '${due == null ? '' : ' Zieldatum: ${due.year}-${two(due.month)}-${two(due.day)}.'}\n\n'
             'Zerlege das Ziel in 4 bis 8 konkrete, machbare Schritte in sinnvoller Reihenfolge. '
+            'Schritte, bei denen du als KI vorarbeiten kannst (recherchieren, vergleichen, Liste oder Entwurf schreiben, rechnen), '
+            'beginnen mit [Junels]. '
             'Jede Zeile: „- Schritt | JJJJ-MM-TT“ (Frist). Nur die Liste, keine Einleitung.',
             maxTokens: 500)
         : '';
@@ -2496,7 +2512,21 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         if (next != null) '${isEnglish ? 'Next' : 'Nächster'}: ${next.text}${next.due == null ? '' : ' (${isEnglish ? 'by' : 'bis'} ${d(next.due!)})'}',
         if (overdueSteps.isNotEmpty) '⚠ ${overdueSteps.length} ${isEnglish ? 'overdue' : 'überfällig'}',
       ].join(' · ');
-      await notifyUser(NotifyKind.erinnerung, '${isEnglish ? 'Goal' : 'Ziel'}: ${g.title}', body, source: 'goal:${g.id}');
+      // Nicht nur erinnern: ein konkreter Mini-Schritt für heute, und Junels bietet an, selbst vorzuarbeiten
+      if (canChat && next != null) {
+        try {
+          final tip = await automationText(goalCoachPrompt(g, now), maxTokens: 140);
+          g.tip = tip.trim().replaceAll(RegExp(r'\s+'), ' ');
+          if (g.tip.length > 220) g.tip = '${g.tip.substring(0, 217)}…';
+        } catch (_) {}
+      }
+      final behind = (g.pace(now) ?? 0) < -0.15 || overdueSteps.length >= 2;
+      await notifyUser(NotifyKind.erinnerung, '${isEnglish ? 'Goal' : 'Ziel'}: ${g.title}', g.tip.isEmpty ? body : '$body\n${g.tip}',
+          source: 'goal:${g.id}',
+          actions: [
+            if (behind) (tr('Plan anpassen'), 'goalplan:${g.id}') else if (next != null) (tr('Junels arbeitet vor'), 'goalwork:${g.id}'),
+            (tr('Besprechen'), 'goaltalk:${g.id}'),
+          ]);
       g.lastCheck = now;
     }
     if (list.isNotEmpty) await goals.save();
@@ -2506,7 +2536,9 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     String d(DateTime x) => '${x.day}.${x.month}.${x.year}';
     final now = DateTime.now();
     return [
-      '${g.title}${g.due == null ? '' : ' (bis ${d(g.due!)})'} – ${g.done}/${g.steps.length} erledigt${g.state == 'offen' ? '' : ', ${g.state}'}',
+      '${g.title}${g.due == null ? '' : ' (bis ${d(g.due!)})'} – ${g.done}/${g.steps.length} erledigt${g.state == 'offen' ? '' : ', ${g.state}'}'
+          '${g.measurable ? ' · Stand ${goalNum(g.current)}/${goalNum(g.target)} ${g.unit}' : ''}',
+      if (g.log.isNotEmpty) '  Zuletzt: ${g.log.take(3).map((n) => n.text).join(' · ')}',
       for (final s in g.steps) '  ${s.done ? '[x]' : '[ ]'} ${s.text}${s.due == null ? '' : ' – ${d(s.due!)}'}${s.overdue(now) ? ' (überfällig)' : ''}',
     ].join('\n');
   }
@@ -2516,14 +2548,91 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     return [for (final g in goals.goals) _goalText(g)].join('\n\n');
   }
 
-  Future<String> _tickGoal(String goal, String step) async {
-    final g = goals.goals.where((x) => x.title.toLowerCase().contains(goal.toLowerCase())).firstOrNull ?? (goals.open.length == 1 ? goals.open.first : null);
+  Goal _findGoal(String goal) {
+    final q = goal.toLowerCase().trim();
+    final g = (q.isEmpty ? null : goals.goals.where((x) => x.title.toLowerCase().contains(q)).firstOrNull) ??
+        (goals.open.length == 1 ? goals.open.first : null);
     if (g == null) throw ToolException('Ziel „$goal“ nicht gefunden. Vorhanden: ${goals.goals.map((x) => x.title).join(', ')}');
+    return g;
+  }
+
+  Future<String> _noteGoal(String goal, String text, double? value) async {
+    final g = _findGoal(goal);
+    await goals.note(g, text, value: value);
+    notifyListeners();
+    return 'Notiert bei „${g.title}“.${g.measurable ? ' Stand: ${goalNum(g.current)} von ${goalNum(g.target)} ${g.unit}.' : ''}'
+        '${g.state == 'erreicht' ? ' Ziel erreicht!' : ''}';
+  }
+
+  Future<String> _tickGoal(String goal, String step) async {
+    final g = _findGoal(goal);
     final st = g.steps.where((x) => !x.done && x.text.toLowerCase().contains(step.toLowerCase())).firstOrNull ?? (step.isEmpty ? g.next : null);
     if (st == null) throw ToolException('Schritt „$step“ nicht gefunden.');
     await goals.toggle(g, st);
     notifyListeners();
     return 'Abgehakt: ${st.text}. ${g.done}/${g.steps.length} erledigt${g.state == 'erreicht' ? ' – Ziel erreicht!' : ''}.';
+  }
+
+  /// Junels arbeitet einen Schritt vor: in einem eigenen Chat recherchieren, vergleichen, entwerfen –
+  /// das Ergebnis hängt danach am Schritt (Kurzfassung + Chat).
+  Future<void> workOnStep(Goal g, GoalStep s) async {
+    newConversation();
+    final conv = current!;
+    conv.title = '${tr('Ziel')}: ${g.title}';
+    s.chatId = conv.id;
+    await goals.save();
+    await send(goalStepPrompt(g, s, DateTime.now()), target: conv);
+    final ans = conv.entries.lastWhere((e) => e.role == 'assistant', orElse: () => ChatEntry(role: 'assistant')).text.trim();
+    if (ans.isNotEmpty) {
+      s.note = ans.length > 900 ? '${ans.substring(0, 897)}…' : ans;
+      g.log.insert(0, GoalNote('${tr('Junels hat vorgearbeitet')}: ${s.text}'));
+      await goals.save();
+    }
+    notifyListeners();
+  }
+
+  /// Über das Ziel sprechen: eigener Coaching-Chat, der beim nächsten Mal weitergeht.
+  Future<void> discussGoal(Goal g) async {
+    final old = g.chatId == null ? null : conversations.where((c) => c.id == g.chatId).firstOrNull;
+    if (old != null) {
+      selectConversation(old);
+      return;
+    }
+    newConversation();
+    final conv = current!;
+    conv.title = '${tr('Ziel')}: ${g.title}';
+    g.chatId = conv.id;
+    await goals.save();
+    await send(goalTalkPrompt(g, DateTime.now()), target: conv);
+  }
+
+  /// Plan anpassen: erledigte Schritte bleiben, die offenen plant Junels neu – mit dem, was bisher passiert ist.
+  Future<int> replanGoal(Goal g) async {
+    if (!canChat) return 0;
+    final now = DateTime.now();
+    final plan = await automationText(goalReplanPrompt(g, now), maxTokens: 500);
+    final fresh = parseGoalSteps(plan, now: now);
+    if (fresh.isEmpty) return 0;
+    g.steps
+      ..removeWhere((x) => !x.done)
+      ..addAll(fresh);
+    final copy = Goal(title: g.title, due: g.due, steps: fresh);
+    spreadDueDates(copy, now: now);
+    g.log.insert(0, GoalNote(tr('Plan angepasst')));
+    if (g.state == 'erreicht') g.state = 'offen';
+    await goals.save();
+    notifyListeners();
+    return fresh.length;
+  }
+
+  /// Kurzfassung der offenen Ziele für den System-Prompt – Junels hat sie in jedem Gespräch im Blick.
+  String goalsPromptBlock() {
+    final open = goals.open.take(3).toList();
+    if (open.isEmpty) return '';
+    return [
+      'Ziele des Nutzers (beziehe dich nur darauf, wenn es zur Frage passt):',
+      for (final g in open) '- ${g.title}${g.next == null ? '' : ' – nächster Schritt: ${g.next!.text}'}',
+    ].join('\n');
   }
 
   /// Teilaufgaben: jede mit eigenem Lauf (nur Recherche-Werkzeuge). Cloud/Rechner: gleichzeitig, Gerät: nacheinander.
@@ -4552,6 +4661,10 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     }
     final mem = memory.promptBlock(canRecall: activeTools.any((t) => t.name == 'recall_memory'));
     if (mem.isNotEmpty) system.write('\n\n$mem');
+    if (activeTools.any((t) => t.name == 'ziele')) {
+      final gb = goalsPromptBlock();
+      if (gb.isNotEmpty) system.write('\n\n$gb');
+    }
     if (activeTools.any((t) => t.name == 'remember')) {
       system.write('\nWenn der Nutzer etwas Wichtiges über sich erzählt oder dich bittet, '
           'dir etwas zu merken, nutze das Tool remember.');
@@ -7133,6 +7246,20 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       // Antwort auf „Soll ich … klicken?“ aus der Mitteilung
       final c = _pilotConfirm;
       if (c != null && !c.isCompleted) c.complete(what == 'pilotyes');
+      return true;
+    }
+    if (what == 'goalwork' || what == 'goaltalk' || what == 'goalplan') {
+      final g = goals.goals.where((x) => x.id == a.substring(i + 1)).firstOrNull;
+      if (g == null) return true;
+      pendingLaunch.value = what == 'goalplan' ? 'goals' : 'showchat';
+      if (what == 'goaltalk') {
+        unawaited(discussGoal(g));
+      } else if (what == 'goalplan') {
+        unawaited(replanGoal(g));
+      } else {
+        final st = g.steps.where((x) => !x.done && x.agent && x.note.isEmpty).firstOrNull ?? g.next;
+        if (st != null) unawaited(workOnStep(g, st));
+      }
       return true;
     }
     if (!const {'approve', 'yes', 'no'}.contains(what)) return false;

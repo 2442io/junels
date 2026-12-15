@@ -1026,6 +1026,31 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
       expect(goalFromInput('Mein Ziel: Bis März ein neues Auto'), 'Bis März ein neues Auto');
       expect(goalFromInput('Wie wird das Wetter?'), isNull);
     });
+    test('Messbares Ziel, Tagebuch, Zeitplan, Vorarbeit', () async {
+      expect(metricFromText('Bis Juni 5.000 € sparen'), ('€', 5000.0));
+      expect(metricFromText('100 km laufen im Mai'), ('km', 100.0));
+      expect(metricFromText('20 Kunden gewinnen'), ('Kunden', 20.0));
+      expect(metricFromText('bis März ein neues Auto'), isNull);
+      expect(metricFromText('in 3 Monaten fit sein'), isNull);
+      final st = parseGoalSteps('- [Junels] Angebote vergleichen | 2027-01-10\n- Probefahrt machen', now: DateTime(2026, 12, 13));
+      expect(st[0].agent, isTrue);
+      expect(st[0].text, 'Angebote vergleichen');
+      expect(st[1].agent, isFalse);
+      final g = Goal(title: 'Sparen', unit: '€', target: 5000, due: DateTime(2027, 6, 30), created: DateTime(2026, 12, 1), steps: [GoalStep('a')]);
+      final store = GoalStore()..goals.add(g);
+      await store.note(g, 'Bonus angelegt', value: 1500);
+      expect(g.progress, closeTo(0.3, 0.001));
+      expect(g.log.first.value, 1500);
+      expect(g.pace(DateTime(2026, 12, 20))! > 0, isTrue);
+      expect(g.pace(DateTime(2027, 5, 1))! < -0.15, isTrue);
+      await store.note(g, '', value: 5000);
+      expect(g.state, 'erreicht');
+      final back = Goal.fromJson(g.toJson());
+      expect(back.target, 5000);
+      expect(back.log.length, 2);
+      expect(goalSummary(g, DateTime(2027, 1, 1)), contains('5000 von 5000 €'));
+      expect(goalStepPrompt(g, g.steps.first, DateTime(2027, 1, 1)), contains('„a“'));
+    });
   });
 
   group('Gelernte Wege', () {

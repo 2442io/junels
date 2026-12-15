@@ -3,10 +3,12 @@
 import 'package:agent_engine/agent_engine.dart';
 
 class GoalsTool extends AgentTool {
-  GoalsTool({required this.overview, required this.create, required this.tick});
+  GoalsTool({required this.overview, required this.create, required this.tick, required this.note, required this.replan});
   final String Function() overview;
   final Future<String> Function(String text) create;
   final Future<String> Function(String goal, String step) tick;
+  final Future<String> Function(String goal, String text, double? value) note;
+  final Future<String> Function(String goal) replan;
 
   @override
   String get name => 'ziele';
@@ -16,12 +18,15 @@ class GoalsTool extends AgentTool {
   String get keywords => 'ziel ziele plan vorhaben vornehmen erreichen fortschritt schritt abhaken erledigt bis märz monat jahr';
   @override
   String get description => 'Die Ziele des Nutzers mit Plan: anzeigen (liste – Fortschritt, nächste Schritte, Überfälliges), '
-      'neu anlegen (neu – Junels macht einen Plan mit Schritten und Fristen) oder einen Schritt abhaken (erledigt).';
+      'neu anlegen (neu – Junels macht einen Plan mit Schritten und Fristen), einen Schritt abhaken (erledigt), '
+      'Fortschritt notieren (notiz – was passiert ist, was hakt, optional neuer Messwert wie „1200 € gespart“) '
+      'oder den Plan neu machen (plan – wenn der Nutzer hinterherhinkt oder sich etwas geändert hat).';
   @override
   List<ToolParam> get params => const [
-        ToolParam('aktion', ParamType.enumeration, 'liste, neu oder erledigt', values: ['liste', 'neu', 'erledigt']),
-        ToolParam('text', ParamType.string, 'neu: das Ziel in einem Satz („bis März ein neues Auto“); erledigt: Teil des Ziels'),
-        ToolParam('schritt', ParamType.string, 'erledigt: Teil des Schritt-Textes ("" sonst)'),
+        ToolParam('aktion', ParamType.enumeration, 'liste, neu, erledigt, notiz oder plan', values: ['liste', 'neu', 'erledigt', 'notiz', 'plan']),
+        ToolParam('text', ParamType.string, 'neu: das Ziel in einem Satz („bis März ein neues Auto“); erledigt/notiz/plan: Teil des Ziel-Titels'),
+        ToolParam('schritt', ParamType.string, 'erledigt: Teil des Schritt-Textes; notiz: was passiert ist ("" sonst)'),
+        ToolParam('wert', ParamType.string, 'notiz: neuer Messwert als Zahl, z. B. 1200 ("" sonst)'),
       ];
 
   @override
@@ -34,6 +39,11 @@ class GoalsTool extends AgentTool {
         return create(text);
       case 'erledigt':
         return tick(text, '${args['schritt'] ?? ''}'.trim());
+      case 'notiz':
+        final v = double.tryParse('${args['wert'] ?? ''}'.trim().replaceAll(RegExp(r'[^\d,.-]'), '').replaceAll(',', '.'));
+        return note(text, '${args['schritt'] ?? ''}'.trim(), v);
+      case 'plan':
+        return replan(text);
       default:
         return overview();
     }
