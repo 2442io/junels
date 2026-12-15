@@ -8708,7 +8708,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         _complexConv[conv.id] = true; // nächste Runde: stärkeres Modell, wenn eines da ist
         final searched = answer.steps.any((st) => const {'web_search', 'web_fetch', 'browser', 'site_search'}.contains(st.tool));
         final search = activeTools.where((t) => t.name == 'web_search').firstOrNull;
-        if (!searched && search != null && deviceOnline && !conv.internetOff) {
+        if (!searched && search != null && deviceOnline && !conv.internetOff && !ToolRouter.wantsSkill(input)) {
           await _answerFromSearch(eng, history, input, answer, onAnswer, search, ctx);
         }
       }

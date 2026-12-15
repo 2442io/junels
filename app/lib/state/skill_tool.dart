@@ -23,7 +23,11 @@ class SkillCreateTool extends AgentTool {
     return 'Legt einen eigenen Skill an: eine wiederverwendbare Anleitung mit erlaubten Werkzeugen, aufrufbar mit /name. '
         'Nur wenn der Nutzer ausdrücklich einen Skill (oder eine wiederkehrende Fähigkeit) haben will. '
         'werkzeuge: kommagetrennt aus: $list. ergebnis: Werkzeug, mit dem das Ergebnis entstehen MUSS (z. B. create_presentation) oder leer. '
-        'anleitung: nummerierte, konkrete Schritte.';
+        'anleitung: nummerierte, konkrete Schritte. '
+        'Soll der Skill nur auf bestimmten Seiten suchen (Whitelist, z. B. vier Portale), schreib die Domains in die Anleitung '
+        'und lass web_search mit „site:domain“ je Seite suchen (z. B. „Grundstück Wien site:willhaben.at“), '
+        'Treffer anderer Seiten verwerfen. Angaben, die je Aufruf wechseln (Ort, Preis, Größe), gehören in angaben. '
+        'Du KANNST Skills anlegen – sag nie, das ginge nicht.';
   }
 
   @override

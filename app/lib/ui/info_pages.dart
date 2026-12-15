@@ -14,6 +14,10 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.178.0', [
+    '„Bau einen Skill, der …“ legt jetzt wirklich einen Skill an, statt den Satz im Web zu suchen und abzusagen',
+    'Skills mit Whitelist: Soll ein Skill nur auf bestimmten Seiten suchen (z. B. vier Immobilienportale), sucht er gezielt mit „site:“ je Portal und verwirft andere Treffer; wechselnde Angaben (Ort, Preis, Größe) fragt er beim Aufruf ab',
+  ]),
   ('1.177.0', [
     'Frauenstimmen wieder sichtbar: Die 27 deutschen Pocket-Sprecher (Anna, Vera, Eve, Mary, Jane … und die Männerstimmen) stehen direkt in der Stimmen-Liste – in den Einstellungen und in den Gesprächs-Optionen',
     'Fehlt das deutsche Pocket-Paket auf dem Gerät (z. B. am Handy), bietet die Liste es zum Laden an (118 MB)',

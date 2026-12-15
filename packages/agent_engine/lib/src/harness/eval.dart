@@ -145,7 +145,9 @@ const agentCases = <AgentCase>[
   AgentCase('bild', 'Erstellen', 'Zeichne mir ein Bild von einem Fuchs im Schnee',
       tools: {'generate_image'}, notTools: {'weather'}, call: {'generate_image'}),
   AgentCase('skill', 'Erstellen', 'Erstelle einen Skill, der mir jeden Freitag einen Wochenrückblick schreibt',
-      tools: {'skill_erstellen'}, call: {'skill_erstellen'}),
+      tools: {'skill_erstellen'}, required: 'skill_erstellen', call: {'skill_erstellen'}),
+  AgentCase('skill-portale', 'Erstellen', 'Bau einen Skill, der auf den Immobilienportalen sucht bzw. Google nutzt, und mach eine Whitelist für die 4 Anbieter',
+      tools: {'skill_erstellen'}, required: 'skill_erstellen', call: {'skill_erstellen'}),
   // ---- Rechnen, Zeit, Gedächtnis, Dateien
   AgentCase('prozent', 'Rechnen & Wissen', 'Was sind 17,5 % von 2.340 Euro?',
       tools: {'calculator'}, call: {'calculator'}, answerAny: ['409,5', '409.5', '409,50']),

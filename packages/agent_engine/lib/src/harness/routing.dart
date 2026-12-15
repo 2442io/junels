@@ -29,6 +29,8 @@ class ToolRouter {
         !RegExp(r'neue (präsentation|powerpoint|datei|pdf|tabelle|mappe)|kalender|termin', caseSensitive: false).hasMatch(text)) {
       return 'edit_file|create_presentation|create_document|create_word|create_excel';
     }
+    // „Bau mir einen Skill, der …“ – den Skill anlegen, nicht die Beschreibung im Web suchen
+    if (wantsSkill(text)) return 'skill_erstellen';
     if (_makeVerb.hasMatch(text)) {
       if (deckWord.hasMatch(text)) return 'create_presentation';
       if (excelWord.hasMatch(text)) return 'create_excel';
@@ -44,6 +46,14 @@ class ToolRouter {
     if (asksAboutName(text)) return 'web_search';
     return null;
   }
+
+  static final _skillIntent = RegExp(
+      r'\b(bau|baue|bauen|erstell\w*|mach\w*|leg\w*|schreib\w*|entwirf|entwerf\w*|entwickel\w*|programmier\w*|anleg\w*|create|build|make)\b[^.?!]{0,40}\bskills?\b|'
+      r'\bskills?\b[^.?!]{0,30}\b(bauen|erstellen|anlegen|machen|entwerfen|programmieren)\b|\bneue[nr]? skills?\b',
+      caseSensitive: false);
+
+  /// Will der Nutzer einen neuen Skill anlegen lassen?
+  static bool wantsSkill(String text) => _skillIntent.hasMatch(text);
 
   static final _nameQuestion = RegExp(
       r'^\s*(was|wer|wie)\s+(ist|sind|war|kann|macht|bedeutet|heißt|funktioniert|kostet)\s+(?:(?:der|die|das|ein|eine)\s+)?(.+?)[\s?!.]*$',

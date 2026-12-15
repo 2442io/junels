@@ -75,6 +75,8 @@ final _localPlace = RegExp(
 bool wantsWebSearch(String text) {
   final t = text.trim();
   if (t.isEmpty || t.length > 400) return false;
+  // „Bau einen Skill, der auf den Portalen sucht“ ist ein Bau-Auftrag, keine Suche
+  if (RegExp(r'\bskills?\b|automatisier|workflow|ablauf', caseSensitive: false).hasMatch(t)) return false;
   return _searchVerb.hasMatch(t) && !_localPlace.hasMatch(t);
 }
 
