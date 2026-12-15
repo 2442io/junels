@@ -42,6 +42,7 @@ import 'theme.dart';
 import 'web_settings.dart';
 import 'update_page.dart';
 import 'quick_nav.dart';
+import 'mac_sidebar.dart' show MacSidebar;
 import '../l10n.dart';
 
 /// Ein Eintrag der Einstellungen: entweder ein Bereich (eigener Inhalt) oder eine eigene Seite.
@@ -319,6 +320,27 @@ class _SettingsPageState extends State<SettingsPage> {
         );
       }
       final current = all.firstWhere((e) => e.id == _section && e.isSection, orElse: () => all.first);
+      // Mac mit fester Seitenleiste: die Bereiche (und die Suche) stehen schon links – keine zweite Liste
+      if (MacSidebar.shown) {
+        return Scaffold(
+          appBar: JAppBar(title: Text(tr('Einstellungen'))),
+          body: ListView(
+            key: ValueKey(current.id),
+            padding: const EdgeInsets.fromLTRB(28, 24, 28, 48),
+            children: [
+              Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 820),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    PageHeader(title: current.title, subtitle: current.subtitle, icon: current.icon),
+                    SettingsBody(id: current.id, tab: aiTabFor(widget.initial)),
+                  ]),
+                ),
+              ),
+            ],
+          ),
+        );
+      }
       return Scaffold(
         appBar: JAppBar(title: Text(tr('Einstellungen'))),
         body: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

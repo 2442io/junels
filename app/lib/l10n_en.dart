@@ -1949,4 +1949,5 @@ const enStrings = <String, String>{
   'Darstellung & Mitteilungen': 'Appearance & notifications',
   'Updates & Wartung': 'Updates & maintenance',
   'Kalender & Gerät, Mail-Konto & Tresor, MCP, Web-Zugänge, Apps, Browser & Websites': 'Calendar & device, mail account & vault, MCP, web logins, apps, browser & websites',
+  'Menü durchsuchen': 'Search menu',
 };

@@ -14,6 +14,10 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.174.0', [
+    'Suche in der Seitenleiste links: „Menü durchsuchen“ findet jeden Menüpunkt und jede einzelne Einstellung – auch über Begriffe wie Stimme, Kalender, MCP oder Passwort',
+    'Einstellungen am Mac: die zweite Liste mit den Bereichen ist weg – die Bereiche stehen schon in der Seitenleiste, rechts ist nur noch der Inhalt',
+  ]),
   ('1.173.0', [
     'Mitschrift auswerten (und jeder andere Auftrag): dasselbe Dokument wird nur noch einmal angelegt. Kleine Modelle erzeugten „Zusammenfassung Mitschrift“ immer wieder neu, bis die Zeit ablief – jetzt antwortet Junels nach der ersten Datei direkt',
   ]),

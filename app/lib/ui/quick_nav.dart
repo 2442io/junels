@@ -238,6 +238,7 @@ class QuickFabLayer extends StatelessWidget {
     final companion = app.settings.uiStyle == 'begleiter';
     // Mac (breit): feste Seitenleiste links auf jeder Seite – über dem Navigator, damit sie nie verschwindet
     final side = companion && mq.size.width >= 1100;
+    MacSidebar.shown = side;
     Widget body = child;
     if (side) {
       body = ValueListenableBuilder<bool>(
