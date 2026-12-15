@@ -3785,6 +3785,140 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     return f;
   }
 
+  // ---------------------------------------------------------------- Qualitätsbericht
+
+  /// Runden der letzten [days] Tage (ohne private Chats) für den Qualitätsbericht.
+  List<QualityTurn> qualityTurns({int days = 7, DateTime? now}) {
+    final from = (now ?? DateTime.now()).subtract(Duration(days: days));
+    final out = <QualityTurn>[];
+    for (final c in conversations) {
+      if (c.private) continue;
+      final es = c.entries;
+      for (var i = 0; i < es.length; i++) {
+        final a = es[i];
+        if (a.role != 'assistant' || a.time.isBefore(from) || a.reaction != null) continue;
+        var q = '', next = '';
+        for (var k = i - 1; k >= 0; k--) {
+          if (es[k].role == 'user') {
+            q = es[k].text;
+            break;
+          }
+        }
+        for (var k = i + 1; k < es.length; k++) {
+          if (es[k].role == 'user') {
+            next = es[k].text;
+            break;
+          }
+        }
+        if (q.isEmpty) continue; // Begrüßung, Mitteilung ohne Frage
+        out.add(QualityTurn(
+          chat: c.title,
+          time: a.time,
+          question: q,
+          answer: a.text,
+          error: a.error,
+          truncated: a.truncated,
+          rating: a.rating,
+          feedback: [a.feedback ?? '', ...a.feedbackTags].where((x) => x.isNotEmpty).join(' · '),
+          model: a.via ?? (a.fast != null ? 'Schnellweg (${a.fast})' : ''),
+          tools: [for (final st in a.steps) if (st.tool != null) st.tool!],
+          nextUser: next,
+          seconds: a.durationMs == null ? null : a.durationMs! ~/ 1000,
+        ));
+      }
+    }
+    out.sort((a, b) => a.time.compareTo(b.time));
+    return out;
+  }
+
+  /// Fehlerzeilen aus dem App-Protokoll seit [from].
+  List<String> _logErrorsSince(DateTime from) {
+    final f = voiceLogFile;
+    if (f == null || !f.existsSync()) return const [];
+    final stamp = from.toIso8601String().substring(0, 19).replaceFirst('T', ' ');
+    try {
+      return [
+        for (final l in f.readAsLinesSync())
+          if (l.contains('FEHLER') && l.length > 19 && l.substring(0, 19).compareTo(stamp) >= 0) l
+      ];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// Qualitätsbericht: Chats und Fehler der letzten Woche prüfen, unbeantwortete Themen zusammenfassen.
+  /// Liegt als Markdown-Datei unter „berichte“ – zum Teilen bzw. zur Analyse.
+  Future<File> buildQualityReport({int days = 7, bool summarize = true}) async {
+    final now = DateTime.now();
+    final from = now.subtract(Duration(days: days));
+    final turns = qualityTurns(days: days, now: now);
+    final issues = findIssues(turns);
+    var summary = '';
+    if (summarize && issues.isNotEmpty && canChat) {
+      try {
+        summary = (await automationText(qualitySummaryPrompt(issues), maxTokens: 400)).trim();
+      } catch (e) {
+        appLog('Qualität', 'Zusammenfassung fehlgeschlagen: $e', error: true);
+      }
+    }
+    final md = qualityReportMarkdown(
+      from: from,
+      to: now,
+      turnCount: turns.length,
+      issues: issues,
+      logErrors: _logErrorsSince(from),
+      summary: summary,
+      version: appVersion,
+      device: Platform.operatingSystem,
+      models: [
+        if (loadedModel != null) loadedModel!.displayName,
+        if (cloudProvider != null) 'Cloud: ${cloudProvider!.name} · ${cloudProvider!.model}',
+        if (onPremProvider != null) 'Rechner: ${onPremProvider!.name} · ${onPremProvider!.model}',
+      ],
+    );
+    final dir = Directory('${storage.root.path}/berichte')..createSync(recursive: true);
+    final stamp = '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+    final f = File('${dir.path}/Junels-Qualitaetsbericht $stamp.md');
+    await f.writeAsString(md);
+    appLog('Qualität', 'Bericht: ${turns.length} Runden, ${issues.length} mit Problem → ${f.path}');
+    return f;
+  }
+
+  /// Bisherige Berichte, neueste zuerst.
+  List<File> qualityReports() {
+    final dir = Directory('${storage.root.path}/berichte');
+    if (!dir.existsSync()) return const [];
+    return [for (final e in dir.listSync()) if (e is File && e.path.endsWith('.md')) e]
+      ..sort((a, b) => b.path.compareTo(a.path));
+  }
+
+  /// Einmal pro Woche von selbst (Einstellung „Wöchentlicher Qualitätsbericht“).
+  Future<void> checkQualityReport() async {
+    if (!settings.qualityWeekly) return;
+    final now = DateTime.now();
+    final last = settings.qualityLast;
+    if (last == null) {
+      // erst ab jetzt zählen – der erste Bericht kommt nach einer Woche
+      settings.qualityLast = now;
+      await saveSettingsNow();
+      return;
+    }
+    if (now.difference(last).inDays < 7 || running) return;
+    settings.qualityLast = now;
+    await saveSettingsNow();
+    final f = await buildQualityReport();
+    final issues = findIssues(qualityTurns()).length;
+    await notifyUser(
+        NotifyKind.info,
+        tr('Qualitätsbericht der Woche'),
+        issues == 0
+            ? tr('Diese Woche keine Probleme gefunden.')
+            : '$issues ${tr('Antworten mit Problem – zusammengefasst zum Weitergeben.')}',
+        source: 'quality',
+        actions: [(tr('Ansehen'), 'quality:open')]);
+    appLog('Qualität', 'Wochenbericht erstellt: ${f.path}');
+  }
+
   // ---------------------------------------------------------------- Chat teilen
 
   /// Chat als Markdown: Fragen und Antworten in Reihenfolge, Karten und Web-Quellen als Links.
@@ -4648,6 +4782,16 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   /// Vollständiger Text, den das Modell bekommt (für die Vorschau) – ohne Werkzeugbeschreibungen.
   String systemPromptPreview({bool voice = false}) => _systemText(voice: voice);
 
+  /// Wer Junels ist und was es kann – gegen „Ich bin Gemma, ein Sprachmodell ohne Internetzugang“.
+  String agentIdentity({bool online = true}) => isEnglish
+      ? 'You are Junels, an AI agent inside an app – not a bare language model. The app runs tools for you'
+          '${online ? ' (web search, reading web pages, files, calendar, documents …)' : ''}. Never say you are just a language model, '
+          'cannot search or have no internet access, and never name the underlying model or its maker. If a tool would help, use it.'
+      : 'Du bist Junels, ein KI-Agent in einer App – kein reines Sprachmodell. Die App führt Werkzeuge für dich aus'
+          '${online ? ' (Websuche, Webseiten lesen, Dateien, Kalender, Dokumente …)' : ''}. Sag nie, du seist nur ein Sprachmodell, '
+          'könntest nicht suchen oder hättest keinen Internetzugang, und nenne nie das zugrunde liegende Modell oder seinen Hersteller. '
+          'Hilft ein Werkzeug, nutze es.';
+
   String _systemText({bool voice = false, List<AgentTool>? tools}) {
     final activeTools = tools ?? this.activeTools;
     // Standard: Datei- und Browser-Regeln nur, wenn die Werkzeuge dabei sind (kürzerer Prompt = schnellerer Start)
@@ -4659,6 +4803,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     if (imageModel != null && activeTools.any((t) => t.name.startsWith('create_')) && !systemPromptCustom) {
       system.write('\nFür Bilder in Folien/Dokumenten schreibe ![kurze englische Bildbeschreibung](auto) – sie werden automatisch erzeugt.');
     }
+    // Kleine Modelle halten sich sonst für ein „reines Sprachmodell ohne Internet“ und sagen ab
+    system.write('\n\n${agentIdentity(online: deviceOnline && this.activeTools.any((t) => t.name == 'web_search'))}');
     final mem = memory.promptBlock(canRecall: activeTools.any((t) => t.name == 'recall_memory'));
     if (mem.isNotEmpty) system.write('\n\n$mem');
     if (activeTools.any((t) => t.name == 'ziele')) {
@@ -5276,7 +5422,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   Future<bool> _askKnowledge(AgentBackend eng, List<ChatMessage> history, String input, ChatEntry answer,
       void Function(String, bool)? onAnswer) async {
     final mem = memory.promptBlock(canRecall: false);
-    final sys = '${activeProfile.systemPrompt.trim()}${mem.isEmpty ? '' : '\n\n$mem'}\n\n'
+    final sys = '${activeProfile.systemPrompt.trim()}\n\n${agentIdentity(online: deviceOnline)}${mem.isEmpty ? '' : '\n\n$mem'}\n\n'
         '${isEnglish ? 'Answer in English.' : 'Antworte auf Deutsch.'} Beantworte die Frage direkt aus deinem Wissen – '
         'konkret, mit Zahlen und Namen, knapp (1–5 Sätze). Keine Werkzeuge, kein Nachdenken in der Antwort. '
         'Bist du dir nicht sicher oder braucht die Antwort aktuelle Daten (Preise, Kurse, Ergebnisse, Nachrichten, Termine), '
@@ -5307,13 +5453,80 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       return false;
     }
     final t = cleanModelText(buf.toString()).trim();
-    if (t.length < 3 || _unsure.hasMatch(t)) {
+    // „Ich kann nicht im Internet suchen“ ist keine Antwort – dann sucht Junels selbst
+    if (t.length < 3 || _unsure.hasMatch(t) || deniesCapability(t)) {
       answer.text = '';
+      onAnswer?.call('', false);
       notifyListeners();
       return false;
     }
     answer.text = t;
     return true;
+  }
+
+  /// Das Modell hat abgesagt („kann nicht suchen“): Junels sucht selbst und lässt das Modell nur noch
+  /// aus den Treffern antworten. Klappt auch das nicht, bleibt eine ehrliche Antwort statt der Absage.
+  Future<void> _answerFromSearch(AgentBackend eng, List<ChatMessage> history, String input, ChatEntry answer,
+      void Function(String, bool)? onAnswer, AgentTool search, ToolContext ctx) async {
+    final q = searchQueryFrom(input, [for (final m in history) if (m.role == 'user') m.content]);
+    appLog('Agent', 'Modell hat abgesagt – suche selbst: $q');
+    final log = StepLog(step: answer.steps.length + 1)
+      ..tool = search.name
+      ..args = {'query': q}
+      ..thought = isEnglish ? 'The model declined – I search the web myself.' : 'Das Modell wollte absagen – ich suche selbst im Web.';
+    answer.steps.add(log);
+    final old = answer.text;
+    answer.text = '';
+    notifyListeners();
+    final sw = Stopwatch()..start();
+    try {
+      final out = await search.run({'query': q}, ctx).timeout(const Duration(seconds: 60));
+      log
+        ..observation = out
+        ..durationMs = sw.elapsedMilliseconds;
+      final cut = out.indexOf(moreCardsMarker);
+      final data = cut < 0 ? out : out.substring(0, cut);
+      final sys = '${_systemText(tools: const [])}\n\nUnter der Nachricht des Nutzers stehen nach „---“ frische Ergebnisse einer Websuche. '
+          'Beantworte damit, was der Nutzer will – konkret, mit Namen, Zahlen und Adressen aus den Ergebnissen. '
+          'Sag nicht, dass du nicht suchen kannst: Die Suche ist erledigt. Stehen die Antworten nicht darin, sag das in einem Satz '
+          'und nenne die besten Fundstellen.';
+      final msgs = [
+        ChatMessage('system', sys),
+        ...history.length > 4 ? history.sublist(history.length - 4) : history,
+        ChatMessage('user', '${input.trim()}\n\n---\nErgebnis (Websuche nach „$q“):\n$data'),
+      ];
+      final buf = StringBuffer();
+      await for (final ev in eng.generate(skipThinking(await eng.formatChat(msgs)), sampling: const SamplingParams(temperature: 0.3), maxTokens: 900)) {
+        if (ev is TokenEvent) {
+          buf.write(ev.text);
+          final t = cleanModelText(buf.toString(), streaming: true);
+          if (t.length > 12) {
+            answer.text = t;
+            onAnswer?.call(t, false);
+            notifyListeners();
+          }
+        }
+      }
+      final t = fixSelfIdentity(stripMetaPreamble(cleanModelText(buf.toString())), english: isEnglish);
+      answer.text = t.isEmpty || deniesCapability(t) ? _searchFallbackText(q, data) : t;
+    } catch (e) {
+      log
+        ..observation = 'Fehler: $e'
+        ..isError = true;
+      answer.text = old;
+    }
+    onAnswer?.call(answer.text, true);
+    notifyListeners();
+  }
+
+  /// Letzter Ausweg: die Treffer selbst zeigen statt einer Absage.
+  String _searchFallbackText(String q, String data) {
+    final cards = parseResultCards(data).take(5).toList();
+    if (cards.isEmpty) return isEnglish ? 'I searched for „$q“ but found nothing useful.' : 'Ich habe nach „$q“ gesucht, aber nichts Brauchbares gefunden.';
+    return [
+      isEnglish ? 'Here is what I found for „$q“:' : 'Das habe ich zu „$q“ gefunden:',
+      for (final c in cards) '- ${c.title}${c.link.isEmpty ? '' : ' – ${c.link}'}',
+    ].join('\n');
   }
 
   static final _lookupNoun = RegExp(
@@ -6680,9 +6893,11 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     _watchTimer = Timer.periodic(const Duration(minutes: 30), (_) {
       scanWatchFolders();
       unawaited(checkGoals());
+      unawaited(checkQualityReport());
       unawaited(curateSkills());
     });
     unawaited(Future<void>.delayed(const Duration(minutes: 1), checkGoals));
+    unawaited(Future<void>.delayed(const Duration(minutes: 3), checkQualityReport));
     unawaited(Future<void>.delayed(const Duration(minutes: 2), curateSkills));
   }
 
@@ -7246,6 +7461,10 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       // Antwort auf „Soll ich … klicken?“ aus der Mitteilung
       final c = _pilotConfirm;
       if (c != null && !c.isCompleted) c.complete(what == 'pilotyes');
+      return true;
+    }
+    if (what == 'quality') {
+      pendingLaunch.value = 'quality';
       return true;
     }
     if (what == 'goalwork' || what == 'goaltalk' || what == 'goalplan') {
@@ -8277,6 +8496,17 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     // Weiß es das nicht sicher, gezielt suchen (Websuche mit Auszügen) – kein langes Herumprobieren.
     var knowledgeDone = pilotDone;
     if (pilotDone) direct = null;
+    // Ausdrücklicher Such-Wunsch („such mir …“, „recherchier das“, „du suchst sonst auch“): sofort suchen –
+    // kleine Modelle entscheiden sich sonst gegen das Werkzeug und sagen ab
+    if (!pilotDone && direct == null && calc == null && docs.isEmpty && skill == null && !guideNow && !runner.isStopped &&
+        deviceOnline && !conv.internetOff && wantsWebSearch(input)) {
+      final search = activeTools.where((t) => t.name == 'web_search').firstOrNull;
+      if (search != null) {
+        final q = searchQueryFrom(input, [for (final m in history) if (m.role == 'user') m.content]);
+        direct = (search, {'query': q});
+        appLog('Agent', 'Such-Wunsch erkannt – suche direkt: $q');
+      }
+    }
     if (!pilotDone && direct == null && calc == null && docs.isEmpty && skill == null && !runner.isStopped && isKnowledgeQuestion(input) &&
         !runTools.any((t) => t.name == 'computer' || t.name == 'browser' || t.name == 'control_app')) {
       final kSw = Stopwatch()..start();
@@ -8447,6 +8677,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
                   .replaceAll(RegExp(r'^\s*[*#]*\s*(begleiten|browser)\s+(aktion|action)\s+\w+\s*[*:]*\s*$\n?', multiLine: true, caseSensitive: false), '')
                   .trim()
               ..truncated = truncated;
+            if (truncated) answer.text = trimToSentence(answer.text);
             onAnswer?.call(text, true);
             final last = answer.steps.lastOrNull;
             if (last != null && finalThought != null && finalThought.isNotEmpty) {
@@ -8470,6 +8701,17 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     } catch (e) {
       answer.error = e.toString();
     } finally {
+      // Denk-Vorspann („Der Benutzer drängt erneut … Strategie: …“) und „Ich bin Gemma …“ gehören nicht in die Antwort
+      if (answer.text.isNotEmpty) answer.text = fixSelfIdentity(stripMetaPreamble(answer.text), english: isEnglish);
+      // Absage statt Agent („ich kann nicht im Internet suchen“): selbst suchen und mit den Treffern antworten
+      if (answer.error == null && !runner.isStopped && deniesCapability(answer.text)) {
+        _complexConv[conv.id] = true; // nächste Runde: stärkeres Modell, wenn eines da ist
+        final searched = answer.steps.any((st) => const {'web_search', 'web_fetch', 'browser', 'site_search'}.contains(st.tool));
+        final search = activeTools.where((t) => t.name == 'web_search').firstOrNull;
+        if (!searched && search != null && deviceOnline && !conv.internetOff) {
+          await _answerFromSearch(eng, history, input, answer, onAnswer, search, ctx);
+        }
+      }
       if (answer.error != null) appLog('Agent', 'Antwort fehlgeschlagen: ${answer.error}', error: true);
       for (final st in answer.steps) {
         if (st.isError == true) {
@@ -8617,7 +8859,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     // Schnelles Modell ist gescheitert → automatisch mit dem starken Modell wiederholen
     final pairNow = modelPair;
     if (!usedCloud && !forceStrong && !voice && !headless && pairNow != null && via == _modelLabel(pairNow.$1) &&
-        current?.id == conv.id && answer.text != '_(gestoppt)_' && answer.reaction == null && (answer.error != null || answer.text.trim().isEmpty)) {
+        current?.id == conv.id && answer.text != '_(gestoppt)_' && answer.reaction == null && (answer.error != null || answer.text.trim().isEmpty || deniesCapability(answer.text))) {
       final i = conv.entries.indexOf(answer);
       if (i > 0) {
         appLog('Modellwahl', 'Schnelles Modell ohne Antwort – wiederhole mit ${pairNow.$2.displayName}');
@@ -8630,7 +8872,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     if (!usedCloud && via?.startsWith('On-Prem') != true && esc != null && !headless) {
       // „gescheitert“ = Fehler, leer – oder das Modell sagt selbst, dass es die Antwort nicht weiß
       final head = answer.text.trim().length > 300 ? answer.text.trim().substring(0, 300) : answer.text.trim();
-      final failed = answer.error != null || head.isEmpty || (answer.reaction == null && _unsure.hasMatch(head));
+      final failed = answer.error != null || head.isEmpty || (answer.reaction == null && (_unsure.hasMatch(head) || deniesCapability(head)));
       answer.cloudOffer = true;
       final toCloud = escalatesToCloud(conv);
       final ask = cloudConsentHandler;

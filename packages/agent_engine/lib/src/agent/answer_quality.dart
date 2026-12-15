@@ -1,0 +1,282 @@
+/// Qualität der Antworten: Absagen erkennen („ich bin nur ein Sprachmodell, ich kann nicht suchen“),
+/// Selbstauskunft des Basismodells ersetzen, Denk-Vorspann entfernen, Such-Wunsch erkennen
+/// – und die Bausteine für den wöchentlichen Qualitätsbericht.
+library;
+
+// ---------------------------------------------------------------- Absagen
+
+final _denial = RegExp(
+    r'(ich (bin|als) (nur |lediglich |ein |eine )*(großes |reines |textbasiertes )?(sprachmodell|ki-modell|language model)|'
+    r'als (großes |reines )?(sprachmodell|ki|ki-modell)[^.]{0,80}(kann|habe) ich (nicht|kein)|'
+    r'(kann|könnte) ich (leider )?(keine?n?|nicht) (live-|echtzeit-|direkte |aktive |aktuelle )*(suche|websuche|internetsuche|recherche|im (web|internet|netz))|'
+    r'(kann|darf) (leider )?(nicht|keine?) (im (internet|web|netz)|online) (suchen|recherchieren|nachsehen)|'
+    r'\b(keinen|keine|kein)\b[^.\n]{0,40}\b(zugriff|zugang)\b[^.\n]{0,40}(internet|web|portal|datenbank|echtzeit|live)|'
+    r'\b(bin|als)\b[^.\n]{0,40}\b(großes|reines|textbasiertes) sprachmodell|keine live-aktionen|'
+    r'(bin|ich bin) kein(e)? (live-)?(webbrowser|browser|suchmaschine|autonomer agent|agent)|'
+    r'keine externen aktionen|kein echtzeit-web|nicht in echtzeit|'
+    r"i (am|'m) (just |only )?(a |an )?(large )?language model|i (can't|cannot|can not|don't have the ability to) (browse|search|access the internet))",
+    caseSensitive: false);
+
+/// Sagt die Antwort ab, weil sich das Modell für ein reines Sprachmodell ohne Werkzeuge hält?
+bool deniesCapability(String text) {
+  final t = text.trim();
+  if (t.isEmpty) return false;
+  return _denial.hasMatch(t.length > 1500 ? t.substring(0, 1500) : t);
+}
+
+// ---------------------------------------------------------------- Selbstauskunft
+
+final _selfId = RegExp(
+    r'(ich bin|i am|i\x27m)\s+(\*\*)?(gemma|qwen|llama|mistral|phi|deepseek|granite|smollm|hermes|olmo|ministral|gpt|claude|gemini)\b[^.!\n]*[.!]?',
+    caseSensitive: false);
+/// „Ich bin Gemma 4, ein großes Sprachmodell von Google DeepMind.“ → „Ich bin Junels, dein KI-Agent.“
+/// (Nur die Selbstauskunft – über Modelle reden darf Junels weiterhin.)
+String fixSelfIdentity(String text, {String name = 'Junels', bool english = false}) {
+  if (!_selfId.hasMatch(text)) return text;
+  return text
+      .replaceAllMapped(_selfId, (_) => english ? "I'm $name, your AI agent." : 'Ich bin $name, dein KI-Agent.')
+      .replaceAll(RegExp(r' {2,}'), ' ');
+}
+
+// ---------------------------------------------------------------- Denk-Vorspann
+
+final _metaHead = RegExp(
+    r'^\s*(\*\*)?(der|die) (benutzer|nutzer|user|anwender)(in)?\b[^\n]{0,200}\b(fragt|möchte|will|stellt|drängt|ist|hat|bittet|wünscht|erwartet|sagt|schreibt|meint|wiederholt|akzeptiert)|'
+    r'^\s*(\*\*)?(strategie|vorgehen|überlegung|gedanken?|denkprozess|analyse der (frage|anfrage))(\*\*)?\s*:',
+    caseSensitive: false);
+// nach einem Denk-Absatz gehören auch „Ziel:“, „Plan:“ und Aufzählungen noch dazu
+final _metaMore = RegExp(r'^\s*((\*\*)?(ziel|plan|antwort-?plan|ansatz)(\*\*)?\s*:|(\d+\.|[-*•])\s)', caseSensitive: false);
+
+/// Entfernt einen Vorspann, in dem das Modell über die Frage nachdenkt („Der Benutzer drängt erneut … Strategie: …“).
+/// Bleibt danach nichts übrig, kommt der Text unverändert zurück.
+String stripMetaPreamble(String text) {
+  final paras = text.split(RegExp(r'\n\s*\n'));
+  if (paras.isEmpty || !_metaHead.hasMatch(paras.first)) return text;
+  var i = 1;
+  while (i < paras.length && (_metaHead.hasMatch(paras[i]) || _metaMore.hasMatch(paras[i]))) {
+    i++;
+  }
+  final rest = paras.sublist(i).join('\n\n').trim();
+  return rest.length < 20 ? text : rest;
+}
+
+// ---------------------------------------------------------------- Such-Wunsch
+
+final _searchVerb = RegExp(
+    r'\b(such\w*|recherchier\w*|googl\w*|nachschauen|schau\w* (mal )?(nach|online|im (netz|internet|web))|finde?\s+(mir|uns|was|etwas|aktuelle)|'
+    r'im (internet|netz|web)|online (nach|suchen|finden)|search|look (it )?up|find me)\b',
+    caseSensitive: false);
+final _localPlace = RegExp(
+    r'\b(datei\w*|ordner|mail\w*|e-mail\w*|kalender|termin\w*|notiz\w*|wissen\w*|wissensnetz|chat\w*|verlauf|foto\w*|bild\w*|dokument\w*|'
+    r'kontakt\w*|nachricht\w*|downloads?|festplatte|auf (dem|meinem) (gerät|mac|handy)|in meine\w*|files?|folder)\b',
+    caseSensitive: false);
+
+/// Will der Nutzer, dass Junels im Web sucht? („such mir …“, „recherchier das“, „du suchst sonst auch“)
+bool wantsWebSearch(String text) {
+  final t = text.trim();
+  if (t.isEmpty || t.length > 400) return false;
+  return _searchVerb.hasMatch(t) && !_localPlace.hasMatch(t);
+}
+
+const _filler = {
+  'du', 'dich', 'dir', 'ich', 'mir', 'mich', 'wir', 'uns', 'es', 'das', 'die', 'der', 'den', 'dem', 'ein', 'eine', 'einen', 'und', 'oder',
+  'aber', 'doch', 'auch', 'noch', 'mal', 'bitte', 'sonst', 'jetzt', 'genauer', 'dazu', 'danach', 'darüber', 'nach', 'im', 'in', 'am', 'an',
+  'auf', 'für', 'mit', 'von', 'zu', 'zum', 'zur', 'ist', 'sind', 'bist', 'hast', 'habe', 'kannst', 'kann', 'soll', 'sollst', 'willst',
+  'was', 'wie', 'warum', 'wieso', 'nicht', 'kein', 'keine', 'so', 'ja', 'nein', 'ok', 'okay', 'internet', 'netz', 'web', 'online',
+  'schwachsinn', 'quatsch', 'unsinn', 'blödsinn', 'immer', 'wieder', 'einfach', 'mehr', 'etwas', 'was', 'please', 'it', 'for', 'me', 'the',
+};
+
+List<String> _content(String t) => [
+      for (final w in t.toLowerCase().split(RegExp(r'[^\p{L}\d-]+', unicode: true)))
+        if (w.length >= 2 && !_filler.contains(w) && !_searchVerb.hasMatch(w)) w
+    ];
+
+/// Suchbegriffe: aus der Nachricht – ist sie nur ein Nachsatz („Du suchst sonst auch“, „such genauer“, „?“),
+/// aus der letzten inhaltlichen Frage davor (neueste zuerst durchsuchen).
+String searchQueryFrom(String input, List<String> earlierUser) {
+  final own = _content(input);
+  if (own.length >= 3) return own.take(10).join(' ');
+  for (final prev in earlierUser.reversed) {
+    final c = _content(prev);
+    if (c.length >= 3 && !deniesCapability(prev)) {
+      final merged = [...c, for (final w in own) if (!c.contains(w)) w];
+      return merged.take(10).join(' ');
+    }
+  }
+  return own.isEmpty ? input.trim() : own.join(' ');
+}
+
+// ---------------------------------------------------------------- Unzufriedenheit
+
+final _frustrated = RegExp(
+    r'\b(schwachsinn|quatsch|unsinn|blödsinn|bullshit|nutzlos|unbrauchbar|stimmt nicht|falsch|so nicht|nicht das|verstehst du nicht|'
+    r'hab ich (doch )?(schon )?gesagt|nochmal|noch ?mal|wieder nicht|warum (nutzt|machst|kannst) du (das )?(nicht|kein)|du bist (aber|doch) (ein )?agent|'
+    r'wrong|useless|not what i)\b',
+    caseSensitive: false);
+
+/// Klingt die Nachricht nach Unzufriedenheit mit der vorigen Antwort?
+bool soundsFrustrated(String text) => _frustrated.hasMatch(text) || RegExp(r'^\s*\?+\s*$').hasMatch(text);
+
+// ---------------------------------------------------------------- Wochenbericht
+
+/// Eine Runde (Frage → Antwort) für den Qualitätsbericht.
+class QualityTurn {
+  QualityTurn({
+    required this.chat,
+    required this.time,
+    required this.question,
+    required this.answer,
+    this.error,
+    this.truncated = false,
+    this.rating,
+    this.feedback = '',
+    this.model = '',
+    this.tools = const [],
+    this.nextUser = '',
+    this.seconds,
+  });
+  final String chat;
+  final DateTime time;
+  final String question;
+  final String answer;
+  final String? error;
+  final bool truncated;
+  final int? rating;
+  final String feedback;
+  final String model;
+  final List<String> tools;
+  final String nextUser;
+  final int? seconds;
+}
+
+/// Ein Problem einer Runde.
+class QualityIssue {
+  QualityIssue(this.turn, this.kinds);
+  final QualityTurn turn;
+  final List<String> kinds;
+}
+
+double _jaccard(String a, String b) {
+  final x = _content(a).toSet(), y = _content(b).toSet();
+  if (x.isEmpty || y.isEmpty) return 0;
+  return x.intersection(y).length / x.union(y).length;
+}
+
+/// Was an dieser Runde schiefging (leer = nichts).
+List<String> issueKinds(QualityTurn t) => [
+      if (t.error != null && t.error!.isNotEmpty) 'Fehler',
+      if (t.answer.contains('_(gestoppt)_')) 'Abgebrochen',
+      if (t.error == null && t.answer.trim().isEmpty) 'Keine Antwort',
+      if (deniesCapability(t.answer)) 'Absage („kann ich nicht“)',
+      if (t.truncated) 'Abgeschnitten',
+      if (t.rating != null && t.rating! < 0) 'Daumen runter',
+      if (t.answer.contains('Nicht geprüfte Quelle entfernt') || t.answer.contains('Source not verified')) 'Quelle erfunden',
+      if (t.nextUser.isNotEmpty && soundsFrustrated(t.nextUser)) 'Nutzer unzufrieden',
+      if (t.nextUser.isNotEmpty && _jaccard(t.question, t.nextUser) >= 0.6) 'Frage wiederholt',
+      if ((t.seconds ?? 0) >= 180) 'Sehr langsam',
+    ];
+
+List<QualityIssue> findIssues(Iterable<QualityTurn> turns) => [
+      for (final t in turns)
+        if (issueKinds(t) case final k when k.isNotEmpty) QualityIssue(t, k)
+    ];
+
+String _cut(String t, int n) {
+  final one = t.replaceAll(RegExp(r'\s+'), ' ').trim();
+  return one.length > n ? '${one.substring(0, n)} …' : one;
+}
+
+String _d(DateTime d) => '${d.day}.${d.month}.${d.year} ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+
+/// Der Bericht als Markdown – zum Weitergeben an die Entwicklung (oder an eine KI zur Analyse).
+String qualityReportMarkdown({
+  required DateTime from,
+  required DateTime to,
+  required int turnCount,
+  required List<QualityIssue> issues,
+  required List<String> logErrors,
+  String summary = '',
+  String version = '',
+  String device = '',
+  List<String> models = const [],
+}) {
+  final b = StringBuffer('# Junels – Qualitätsbericht\n\n');
+  b.writeln('Zeitraum: ${_d(from)} – ${_d(to)}  ');
+  if (version.isNotEmpty) b.writeln('Version: $version  ');
+  if (device.isNotEmpty) b.writeln('Gerät: $device  ');
+  if (models.isNotEmpty) b.writeln('Modelle: ${models.join(', ')}  ');
+  b.writeln('Runden: $turnCount · mit Problem: ${issues.length}'
+      '${turnCount == 0 ? '' : ' (${(issues.length * 100 / turnCount).round()} %)'}');
+  if (summary.trim().isNotEmpty) {
+    b.writeln('\n## Zusammenfassung\n\n${summary.trim()}');
+  }
+  final kinds = <String, int>{}, byModel = <String, int>{}, byTool = <String, int>{};
+  for (final i in issues) {
+    for (final k in i.kinds) {
+      kinds[k] = (kinds[k] ?? 0) + 1;
+    }
+    final m = i.turn.model.isEmpty ? 'unbekannt' : i.turn.model;
+    byModel[m] = (byModel[m] ?? 0) + 1;
+    for (final t in i.turn.tools.isEmpty ? const ['(kein Werkzeug)'] : i.turn.tools.toSet()) {
+      byTool[t] = (byTool[t] ?? 0) + 1;
+    }
+  }
+  void table(String title, Map<String, int> m) {
+    if (m.isEmpty) return;
+    b.writeln('\n## $title\n\n| | Anzahl |\n|---|---|');
+    for (final e in (m.entries.toList()..sort((a, b) => b.value.compareTo(a.value)))) {
+      b.writeln('| ${e.key} | ${e.value} |');
+    }
+  }
+
+  table('Probleme nach Art', kinds);
+  table('Probleme nach Modell', byModel);
+  table('Probleme nach Werkzeug', byTool);
+  if (issues.isNotEmpty) {
+    b.writeln('\n## Einzelne Fälle\n');
+    for (final (n, i) in issues.indexed) {
+      final t = i.turn;
+      b.writeln('### ${n + 1}. ${_cut(t.question, 80)}');
+      b.writeln('- **Wann:** ${_d(t.time)} · Chat „${_cut(t.chat, 50)}“');
+      b.writeln('- **Problem:** ${i.kinds.join(', ')}');
+      if (t.model.isNotEmpty) b.writeln('- **Modell:** ${t.model}${t.seconds == null ? '' : ' · ${t.seconds} s'}');
+      b.writeln('- **Werkzeuge:** ${t.tools.isEmpty ? 'keine' : t.tools.join(', ')}');
+      b.writeln('- **Frage:** ${_cut(t.question, 400)}');
+      if (t.error != null && t.error!.isNotEmpty) b.writeln('- **Fehler:** ${_cut(t.error!, 300)}');
+      if (t.answer.trim().isNotEmpty) b.writeln('- **Antwort:** ${_cut(t.answer, 500)}');
+      if (t.feedback.isNotEmpty) b.writeln('- **Kommentar:** ${_cut(t.feedback, 300)}');
+      if (t.nextUser.isNotEmpty) b.writeln('- **Danach schrieb der Nutzer:** ${_cut(t.nextUser, 200)}');
+      b.writeln();
+    }
+  }
+  if (logErrors.isNotEmpty) {
+    b.writeln('\n## Fehler im Protokoll (${logErrors.length})\n\n```');
+    for (final l in logErrors.take(80)) {
+      b.writeln(_cut(l, 300));
+    }
+    b.writeln('```');
+  }
+  return b.toString();
+}
+
+/// Auftrag an das Modell: Themen zusammenfassen, die nicht beantwortet werden konnten.
+String qualitySummaryPrompt(List<QualityIssue> issues) {
+  final lines = [
+    for (final i in issues.take(40)) '- [${i.kinds.join(', ')}] ${_cut(i.turn.question, 160)}',
+  ].join('\n');
+  return 'Hier sind Anfragen an einen KI-Assistenten aus der letzten Woche, die nicht gut beantwortet wurden, mit der Art des Problems:\n'
+      '$lines\n\n'
+      'Fasse in 3 bis 6 Stichpunkten zusammen, welche THEMEN bzw. Arten von Aufgaben nicht beantwortet werden konnten '
+      'und was die wahrscheinliche Ursache ist (z. B. Websuche nicht genutzt, Modell zu klein, Werkzeug fehlt). '
+      'Nur die Stichpunkte, auf Deutsch, keine Einleitung.';
+}
+
+/// Abgeschnittene Antwort („Ich habe **keinen direkten, akt“): bis zum letzten ganzen Satz kürzen,
+/// offene Fettschrift schließen.
+String trimToSentence(String text) {
+  var t = text.trimRight();
+  final m = RegExp(r'[.!?:](\*\*)?(?=\s)|\n').allMatches('$t ').lastOrNull;
+  if (m != null && m.end >= 12 && m.end < t.length) t = t.substring(0, m.end).trimRight();
+  if ('**'.allMatches(t).length.isOdd) t = t.replaceFirst(RegExp(r'\*\*(?!.*\*\*)', dotAll: true), '');
+  return t;
+}

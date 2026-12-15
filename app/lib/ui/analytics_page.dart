@@ -1,5 +1,6 @@
 // Auswertung: Nutzung, Themen, Funktionen, Tokens, Zeit – und geschätzte Ersparnis an Arbeitsstunden.
 
+import 'package:agent_engine/agent_engine.dart' show findIssues;
 import 'package:flutter/material.dart';
 
 import '../state/app_controller.dart';
@@ -63,6 +64,7 @@ class AnalyticsPage extends StatelessWidget {
         _Section(tr('Funktionen'), child: _Bars(s.topFeatures, c.blue)),
         _Section(tr('Gesparte Zeit nach Art'), child: _Bars(s.topSaved, c.mint, hours: true)),
         if (s.topSkills.isNotEmpty) _Section('Skills', child: _Bars(s.topSkills, c.amber)),
+        _Section(tr('Qualität der Antworten (7 Tage)'), child: _Quality(app: app)),
         _Section(tr('Feedback'), child: _Feedback(app: app)),
         _Section(tr('Gedächtnis & Schnellantworten'), child: _MemoryFast(app: app, s: s)),
         if (sync.config.serverUrl.isNotEmpty) _Section(tr('Alle Geräte (Agent-API)'), child: _ServerStats(sync: sync)),
@@ -455,6 +457,81 @@ class _Feedback extends StatelessWidget {
       Wrap(spacing: 8, children: [
         OutlinedButton.icon(icon: const Icon(Icons.table_chart_outlined, size: 18), label: Text(tr('Als CSV exportieren')), onPressed: () => export(false)),
         OutlinedButton.icon(icon: const Icon(Icons.description_outlined, size: 18), label: Text(tr('Als Markdown (für Tickets)')), onPressed: () => export(true)),
+      ]),
+    ]);
+  }
+}
+
+
+/// Wöchentlicher Qualitätsbericht: was nicht beantwortet werden konnte – zum Weitergeben.
+class _Quality extends StatefulWidget {
+  const _Quality({required this.app});
+  final AppController app;
+
+  @override
+  State<_Quality> createState() => _QualityState();
+}
+
+class _QualityState extends State<_Quality> {
+  bool _busy = false;
+
+  Future<void> _make() async {
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _busy = true);
+    try {
+      final f = await widget.app.buildQualityReport();
+      await NativeFiles.share(f.path);
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('${tr('Export fehlgeschlagen')}: $e')));
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = widget.app;
+    final c = AppColors.of(context);
+    final t = Theme.of(context).textTheme;
+    final turns = app.qualityTurns();
+    final issues = findIssues(turns);
+    final kinds = <String, num>{};
+    for (final i in issues) {
+      for (final k in i.kinds) {
+        kinds[k] = (kinds[k] ?? 0) + 1;
+      }
+    }
+    final top = (kinds.entries.toList()..sort((a, b) => b.value.compareTo(a.value))).take(6).toList();
+    final reports = app.qualityReports();
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(
+          turns.isEmpty
+              ? tr('Diese Woche noch keine Fragen.')
+              : '${issues.length} ${tr('von')} ${turns.length} ${tr('Antworten mit Problem (Absage, Fehler, abgeschnitten, Daumen runter, Frage wiederholt …)')}',
+          style: t.bodyMedium),
+      if (top.isNotEmpty) ...[const SizedBox(height: 8), _Bars(top, c.red)],
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        title: Text(tr('Wöchentlicher Qualitätsbericht')),
+        subtitle: Text(tr('Junels prüft einmal pro Woche alle Chats und Fehler, fasst zusammen, was nicht beantwortet werden konnte, und meldet sich mit einem Bericht zum Weitergeben. Private Chats bleiben außen vor.')),
+        value: app.settings.qualityWeekly,
+        onChanged: (v) async {
+          app.settings.qualityWeekly = v;
+          await app.saveSettingsNow();
+          setState(() {});
+        },
+      ),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        FilledButton.tonalIcon(
+          onPressed: _busy ? null : _make,
+          icon: _busy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.summarize_outlined, size: 18),
+          label: Text(tr('Bericht jetzt erstellen und teilen')),
+        ),
+        for (final f in reports.take(3))
+          OutlinedButton.icon(
+            onPressed: () => NativeFiles.share(f.path),
+            icon: const Icon(Icons.ios_share, size: 16),
+            label: Text(f.uri.pathSegments.last.replaceAll('Junels-Qualitaetsbericht ', '').replaceAll('.md', '')),
+          ),
       ]),
     ]);
   }

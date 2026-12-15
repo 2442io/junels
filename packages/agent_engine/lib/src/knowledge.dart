@@ -270,7 +270,11 @@ class KnowledgeBase {
 
   /// Kontextblock für den System-Prompt (RAG), begrenzt auf [maxChars].
   String contextFor(String query, {int k = 4, int maxChars = 3000, Set<String>? only}) {
-    final hits = search(query, k: k, only: only);
+    // Automatisch eingefügt wird nur, was wirklich passt: Zahlen zählen nicht, kurze Nachsätze
+    // („nimm die ersten 4“) brauchen jedes Wort im Treffer – sonst hängt fremdes Wissen an der Frage
+    final words = {for (final t in knowledgeTokens(query)) if (!RegExp(r'^\d+$').hasMatch(t)) t};
+    if (words.length < 2) return '';
+    final hits = search(query, k: k, only: only, minCoverage: words.length <= 3 ? 1.0 : 0.5);
     if (hits.isEmpty) return '';
     final b = StringBuffer('Auszüge aus der Wissensbasis des Nutzers (nutze sie, wenn sie zur Frage passen, '
         'und nenne die Quelle mit Adresse):\n');

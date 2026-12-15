@@ -14,6 +14,15 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.176.0', [
+    'Agent statt Absage: Sagt das Modell „ich bin nur ein Sprachmodell, ich kann nicht suchen“, sucht Junels selbst im Web und antwortet mit den Treffern',
+    'Such-Wunsch wird erkannt („such mir …“, „recherchier das“, „du suchst sonst auch“) – Junels sucht sofort, mit dem Thema aus dem Gespräch',
+    'Junels stellt sich als Junels vor, nicht als Gemma oder Qwen; Denk-Vorspann („Der Benutzer drängt erneut … Strategie: …“) kommt nicht mehr in die Antwort',
+    'Abgeschnittene Antworten enden beim letzten ganzen Satz',
+    'Wissensbasis: kurze Nachsätze („nimm die ersten 4“) holen kein fremdes Wissen mehr als Quelle dazu',
+    'Mehrere Modelle: Sagt das kleine Modell ab, übernimmt automatisch das stärkere (am Gerät, Rechner oder in der Cloud – je nach Einstellung)',
+    'Wöchentlicher Qualitätsbericht: Junels prüft Chats und Fehler, fasst zusammen, was nicht beantwortet werden konnte, und meldet sich mit einem Bericht zum Weitergeben (Auswertung)',
+  ]),
   ('1.175.0', [
     'Ziele sind jetzt mehr als eine Erinnerungsliste: Junels arbeitet Schritte selbst vor – recherchiert, vergleicht, entwirft – und hängt das Ergebnis an den Schritt',
     'Ziele besprechen: eigener Coaching-Chat je Ziel, der beim nächsten Mal weitergeht',

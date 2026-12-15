@@ -5,6 +5,7 @@ import 'dart:async';
 //   ≥ 1200     Mac / großes Tablet: alle drei Bereiche sichtbar
 
 import 'goals_page.dart' show openGoals;
+import 'analytics_page.dart' show AnalyticsPage;
 import 'package:flutter/material.dart';
 
 import '../state/app_controller.dart';
@@ -343,6 +344,8 @@ class _HomeShellState extends State<HomeShell> {
       Navigator.of(context).popUntil((r) => r.isFirst);
       app.goHome();
       WidgetsBinding.instance.addPostFrameCallback((_) => ShellControls.openInput?.call());
+    } else if (a == 'quality') {
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AnalyticsPage()));
     } else if (a == 'goals') {
       openGoals(context);
     } else if (a == 'showchat') {

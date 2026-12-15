@@ -596,6 +596,8 @@ class AppSettings {
     this.subtaskModel = '',
     this.voiceRouting = '',
     this.voiceKnowledge = const [],
+    this.qualityWeekly = true,
+    this.qualityLast,
     this.automationModel = '',
     this.onPremId,
     this.cloudId,
@@ -715,7 +717,7 @@ class AppSettings {
     'contextSize', 'contextAuto', 'lastModelId', 'autoLoadLastModel', 'enabledTools', 'darkMode', 'uiStyle', 'designVersion', 'appLanguage', 'guard', 'sttModelId',
     'ttsVoiceId', 'systemVoice', 'sttLanguage', 'autoSpeak', 'sendAfterVoice', 'voiceManualEnd', 'voiceWakeWord',
     'voiceBargeIn', 'routing', 'autoModel', 'hybridFirst', 'hybridTarget', 'voicePauseMs', 'voiceSmartTurn', 'voiceBackchannel', 'voiceModel', 'voiceModelId', 'pocketOffered', 'pocketVoice', 'voiceEnglish', 'voiceNearField',
-    'voiceSmartVad', 'activeProfileId', 'allowedApps', 'modelSpeeds', 'heartbeat', 'fastModelId', 'strongModelId', 'subtaskModel', 'automationModel', 'voiceRouting',
+    'voiceSmartVad', 'activeProfileId', 'allowedApps', 'modelSpeeds', 'heartbeat', 'fastModelId', 'strongModelId', 'subtaskModel', 'automationModel', 'voiceRouting', 'qualityLast',
   ];
 
   /// Momentaufnahme der gerätebezogenen Einstellungen.
@@ -776,6 +778,10 @@ class AppSettings {
 
   /// Zugeteiltes Wissen fürs Gespräch (wie bei Skills: leer = alles, Quellen-IDs, 'graph', '-')
   List<String> voiceKnowledge;
+
+  /// Einmal pro Woche: Chats und Fehler prüfen, Unbeantwortetes zusammenfassen (Qualitätsbericht)
+  bool qualityWeekly;
+  DateTime? qualityLast;
 
   /// Modell für Automatik (geplante Aufgaben, Abläufe ohne eigene Wahl): '' = wie eingestellt, 'strong', 'm:…', 'p:…'
   String automationModel;
@@ -910,6 +916,8 @@ class AppSettings {
         if (subtaskModel.isNotEmpty) 'subtaskModel': subtaskModel,
         if (voiceRouting.isNotEmpty) 'voiceRouting': voiceRouting,
         if (voiceKnowledge.isNotEmpty) 'voiceKnowledge': voiceKnowledge,
+        if (!qualityWeekly) 'qualityWeekly': false,
+        if (qualityLast != null) 'qualityLast': qualityLast!.toIso8601String(),
         if (automationModel.isNotEmpty) 'automationModel': automationModel,
         if (onPremId != null) 'onPremId': onPremId,
         if (cloudId != null) 'cloudId': cloudId,
@@ -1016,6 +1024,8 @@ class AppSettings {
         subtaskModel: j['subtaskModel'] as String? ?? '',
         voiceRouting: j['voiceRouting'] as String? ?? '',
         voiceKnowledge: [for (final k in (j['voiceKnowledge'] as List?) ?? const []) '$k'],
+        qualityWeekly: j['qualityWeekly'] != false,
+        qualityLast: DateTime.tryParse('${j['qualityLast'] ?? ''}'),
         automationModel: j['automationModel'] as String? ?? '',
         onPremId: j['onPremId'] as String?,
         cloudId: j['cloudId'] as String?,

@@ -2862,6 +2862,48 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
     check(m == 2 && g.byName('Login bauen')?.type == 'idee' && g.byName('Board Agent') != null, 'MCP-Einträge mit Quelle verbunden');
   });
 
+  await group('Agent statt Absage', () async {
+    check(deniesCapability('Ich habe **keinen direkten, aktiven Zugriff auf das Internet**.'), 'Absage: kein Zugriff');
+    check(deniesCapability('Ich bin kein Live-Webbrowser oder eine Suchmaschine.'), 'Absage: kein Browser');
+    check(deniesCapability('Ich kann keine externen Aktionen ausführen, wie das Durchsuchen von Webseiten.'), 'Absage: keine Aktionen');
+    check(deniesCapability('Ich bin Gemma 4, ein großes Sprachmodell, entwickelt von Google DeepMind.'), 'Absage: großes Sprachmodell');
+    check(!deniesCapability('Hier sind drei Grundstücke in Wien-Liesing mit Preisen.'), 'normale Antwort ist keine Absage');
+    final id = fixSelfIdentity('Ich bin Gemma 4, ein großes Sprachmodell, entwickelt von Google DeepMind. Ich helfe dir gern.');
+    check(id.startsWith('Ich bin Junels') && !id.contains('Gemma') && !id.contains('Google') && id.contains('helfe dir gern'), 'Selbstauskunft ersetzt: $id');
+    final meta = stripMetaPreamble('Der Benutzer drängt erneut auf eine Live-Suche und ist frustriert.\n\n'
+        '**Ziel:** Die Frustration anerkennen.\n\n**Strategie:**\n1. Anerkennung\n2. Klarheit\n\nHier sind die besten Portale für Grundstücke in Wien.');
+    check(meta == 'Hier sind die besten Portale für Grundstücke in Wien.', 'Denk-Vorspann entfernt: $meta');
+    check(stripMetaPreamble('**Ziel:** 5000 € bis Juni.\n\nSo kommst du hin.') == '**Ziel:** 5000 € bis Juni.\n\nSo kommst du hin.', 'echtes „Ziel:“ bleibt');
+    check(wantsWebSearch('Was für ein Schwachsinn. Du suchst sonst auch.'), 'Such-Wunsch im Vorwurf erkannt');
+    check(wantsWebSearch('Such noch genauer dazu.'), 'Such-Wunsch: genauer');
+    check(!wantsWebSearch('Such in meinen Dateien nach dem Vertrag'), 'lokale Suche ist keine Websuche');
+    check(!wantsWebSearch('Wie spät ist es?'), 'keine Suche ohne Wunsch');
+    final q = searchQueryFrom('Du suchst sonst auch.', ['Ich suche ein Grundstück in Wien Umgebung, eine Stunde Fahrzeit, Westen', 'Was für ein Schwachsinn']);
+    check(q.contains('grundstück') && q.contains('wien') && !q.contains('suchst'), 'Suchbegriffe aus der vorigen Frage: $q');
+    check(trimToSentence('Das ist der Grund. Ich habe **keinen direkten, akt') == 'Das ist der Grund.', 'abgeschnittene Antwort gekürzt');
+    final kb = KnowledgeBase(Directory.systemTemp.createTempSync('kbq'));
+    kb.putSource(KnowledgeSource(id: 's', name: 'SSO', origin: 'https://sso.example', kind: 'web'), [
+      (title: 'SSO Anmeldung', url: 'https://sso.example/login', text: 'Melde dich an. Die ersten 4 Schritte zur Registrierung bei SSO.'),
+    ]);
+    check(kb.contextFor('nimm die dir ersten 4.').isEmpty, 'kurzer Nachsatz holt kein fremdes Wissen');
+    check(kb.contextFor('SSO Registrierung Schritte').isNotEmpty, 'passende Frage findet Wissen');
+  });
+
+  await group('Qualitätsbericht', () async {
+    final t0 = DateTime(2026, 12, 10, 19);
+    final turns = [
+      QualityTurn(chat: 'Ziel: Grundstück', time: t0, question: 'Such Grundstücke in Wien', answer: 'Ich bin kein Webbrowser und kann nicht im Internet suchen.', model: 'Gemma 4 E2B', nextUser: 'Was für ein Schwachsinn. Du suchst sonst auch.'),
+      QualityTurn(chat: 'Wetter', time: t0, question: 'Wetter morgen?', answer: 'Morgen 5 Grad, bewölkt.', model: 'Gemma 4 E2B', tools: const ['weather']),
+      QualityTurn(chat: 'Mail', time: t0, question: 'Schreib die Mail', answer: '', error: 'Zeitlimit', model: 'Qwen'),
+    ];
+    final issues = findIssues(turns);
+    check(issues.length == 2, 'zwei Runden mit Problem (${issues.length})');
+    check(issues.first.kinds.contains('Absage („kann ich nicht“)') && issues.first.kinds.contains('Nutzer unzufrieden'), 'Absage + Unzufriedenheit: ${issues.first.kinds}');
+    final md = qualityReportMarkdown(from: t0.subtract(const Duration(days: 7)), to: t0, turnCount: 3, issues: issues, logErrors: const ['2026-12-10 19:00:00  FEHLER  [Agent] x'], version: '1.176.0');
+    check(md.contains('# Junels – Qualitätsbericht') && md.contains('Such Grundstücke in Wien') && md.contains('Zeitlimit') && md.contains('FEHLER'), 'Bericht enthält Fälle und Protokoll');
+    check(qualitySummaryPrompt(issues).contains('THEMEN'), 'Auftrag für die Zusammenfassung');
+  });
+
   await group('Dasselbe Dokument nicht mehrfach anlegen', () async {
     final word = evalToolSpecs.firstWhere((t) => t.name == 'create_word');
     final call = '{"thought": "", "action": "create_word", "args": {"title": "Zusammenfassung Mitschrift", "content": "Thema: Bach"}}';

@@ -26,6 +26,7 @@ export 'src/agent/product_tools.dart';
 export 'src/agent/graph_ask.dart';
 export 'src/agent/spoken_guard.dart';
 export 'src/agent/source_check.dart';
+export 'src/agent/answer_quality.dart';
 export 'src/agent/graph_tools.dart';
 export 'src/knowledge_graph.dart';
 export 'src/agent/call_script.dart';
