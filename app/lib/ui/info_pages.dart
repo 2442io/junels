@@ -14,6 +14,10 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.180.0', [
+    'Tippen und senden, während das Modell noch lädt: Fortschrittsbalken über der Eingabe, die Nachricht wartet und geht automatisch raus, sobald das Modell bereit ist (oder „Bearbeiten“ holt sie zurück)',
+    'Tippfehler-Erkennung beim Eintippen: Vorschläge unter dem Eingabefeld („eun → ein“), beim Senden wird automatisch korrigiert; Wörter lassen sich auf „nie korrigieren“ setzen. Mac: Wörterbuch von macOS, Android/iOS: Rechtschreibdienst des Systems (rote Unterstreichung) – nichts verlässt das Gerät',
+  ]),
   ('1.179.0', [
     'Magnitude (magnitude.dev) eingebaut: Junels erkennt die schnelle Engine auf dem Mac, bindet sie mit einem Klick ein (Einstellungen → KI → Anbieter) und der Junels-Rechner rechnet damit – Handy und iPad nutzen sie Ende-zu-Ende verschlüsselt (ChaCha20 + HMAC, Kopplungscode)',
     'Sicherheit: Magnitude nur über 127.0.0.1 erreichbar; unverschlüsseltes http ins Internet wird blockiert (Schlüssel und Chats wären mitlesbar), http im eigenen Netz bekommt einen Hinweis',

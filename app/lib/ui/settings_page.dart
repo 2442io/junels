@@ -192,7 +192,7 @@ List<SettingsEntry> settingsParts(AppController app) => [
           keywords: [tr('Figur'), tr('Icon'), tr('Aussehen'), tr('Kostüm'), 'Avatar'],
           open: openCostumePicker),
       SettingsEntry('app', tr('Alltag'), Icons.palette_outlined, tr('Darstellung & Designs'), tr('Hell/Dunkel, eigene Designs für Präsentationen und PDFs'),
-          keywords: [tr('Dunkel'), tr('Hell'), 'Theme', 'Design', 'CI', tr('Präsentation'), tr('Schrift'), tr('Farben')]),
+          keywords: [tr('Dunkel'), tr('Hell'), 'Theme', 'Design', 'CI', tr('Präsentation'), tr('Schrift'), tr('Farben'), tr('Tippfehler'), tr('Rechtschreibung'), tr('Autokorrektur')]),
       SettingsEntry('sync', tr('Daten & Konto'), Icons.shield_outlined, tr('Konto, Datenschutz & Abgleich'),
           app.sync.config.level >= 0
               ? 'Stufe ${app.sync.config.level}: ${PrivacyLevel.all[app.sync.config.level].title}'
@@ -539,6 +539,32 @@ class SettingsBody extends StatelessWidget {
       case 'app':
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           group(tr('Darstellung'), [_SettingsSection(app: app)]),
+          group(tr('Eingabe'), [
+            SwitchListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+              secondary: const Icon(Icons.spellcheck),
+              title: Text(tr('Tippfehler erkennen und beim Senden korrigieren')),
+              subtitle: Text(app.settings.spellIgnore.isEmpty
+                  ? tr('Mit dem Wörterbuch des Geräts – nichts verlässt das Gerät. Vorschläge erscheinen unter dem Eingabefeld.')
+                  : '${tr('Nie korrigiert')}: ${app.settings.spellIgnore.take(8).join(', ')}'),
+              value: app.settings.autoFixTypos,
+              onChanged: (v) async {
+                app.settings.autoFixTypos = v;
+                await app.saveSettingsNow();
+              },
+            ),
+            if (app.settings.spellIgnore.isNotEmpty)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  onPressed: () async {
+                    app.settings.spellIgnore = [];
+                    await app.saveSettingsNow();
+                  },
+                  child: Text(tr('Liste „Nie korrigiert“ leeren')),
+                ),
+              ),
+          ]),
           group('Designs', [
             _NavTile(
               icon: Icons.palette_outlined,

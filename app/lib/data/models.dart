@@ -598,6 +598,8 @@ class AppSettings {
     this.voiceKnowledge = const [],
     this.qualityWeekly = true,
     this.magnitudeOffered = false,
+    this.autoFixTypos = true,
+    this.spellIgnore = const [],
     this.computeViaMagnitude = false,
     this.qualityLast,
     this.automationModel = '',
@@ -786,6 +788,10 @@ class AppSettings {
 
   /// Magnitude auf diesem Rechner: schon angeboten / Junels-Rechner rechnet damit
   bool magnitudeOffered;
+
+  /// Tippfehler beim Senden automatisch korrigieren; Wörter, die nie korrigiert werden
+  bool autoFixTypos;
+  List<String> spellIgnore;
   bool computeViaMagnitude;
   DateTime? qualityLast;
 
@@ -924,6 +930,8 @@ class AppSettings {
         if (voiceKnowledge.isNotEmpty) 'voiceKnowledge': voiceKnowledge,
         if (!qualityWeekly) 'qualityWeekly': false,
         if (magnitudeOffered) 'magnitudeOffered': true,
+        if (!autoFixTypos) 'autoFixTypos': false,
+        if (spellIgnore.isNotEmpty) 'spellIgnore': spellIgnore,
         if (computeViaMagnitude) 'computeViaMagnitude': true,
         if (qualityLast != null) 'qualityLast': qualityLast!.toIso8601String(),
         if (automationModel.isNotEmpty) 'automationModel': automationModel,
@@ -1034,6 +1042,8 @@ class AppSettings {
         voiceKnowledge: [for (final k in (j['voiceKnowledge'] as List?) ?? const []) '$k'],
         qualityWeekly: j['qualityWeekly'] != false,
         magnitudeOffered: j['magnitudeOffered'] == true,
+        autoFixTypos: j['autoFixTypos'] != false,
+        spellIgnore: [for (final w in (j['spellIgnore'] as List?) ?? const []) '$w'],
         computeViaMagnitude: j['computeViaMagnitude'] == true,
         qualityLast: DateTime.tryParse('${j['qualityLast'] ?? ''}'),
         automationModel: j['automationModel'] as String? ?? '',

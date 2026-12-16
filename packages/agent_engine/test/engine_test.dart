@@ -2918,7 +2918,7 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
     check(transportProblem(Uri.parse('http://api.example.com/v1')) != null, 'http ins Internet blockiert');
     check(transportProblem(Uri.parse('http://8.8.8.8/v1')) != null, 'öffentliche IP per http blockiert');
     check(isPlainLan('http://192.168.1.10:11434/v1') && !isPlainLan('http://127.0.0.1:10100/v1') && !isPlainLan('https://x.local/v1'), 'Hinweis nur für http im Netz');
-    check(!isPrivateHost('8.8.8.8') && isPrivateHost('10.0.0.3') && isPrivateHost('172.20.1.1') && !isPrivateHost('172.32.0.1'), 'private Adressbereiche');
+    check(!isOwnNetworkHost('8.8.8.8') && isOwnNetworkHost('10.0.0.3') && isOwnNetworkHost('172.20.1.1') && !isOwnNetworkHost('172.32.0.1'), 'private Adressbereiche');
     check((await probeMagnitude(baseUrl: 'http://127.0.0.1:1/v1')).isEmpty, 'kein Magnitude → leer');
     final remote = RemoteBackend(ProviderConfig(id: 'm', kind: ProviderKind.magnitude, name: 'M', baseUrl: 'http://10.0.0.5:10100/v1', model: 'x'));
     var blocked = false;

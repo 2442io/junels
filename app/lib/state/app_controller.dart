@@ -6281,6 +6281,70 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     };
   }
 
+  // ---------------------------------------------------------------- Senden, während das Modell lädt
+
+  /// Nachrichten, die rausgehen, sobald das Modell geladen ist.
+  final pendingSends = <(String, Conversation?)>[];
+  bool _flushing = false;
+
+  /// Wird gleich ein Modell bereit sein? (lädt gerade, wird beim Start geladen, wird gewechselt)
+  bool get modelComing =>
+      status == EngineStatus.loading ||
+      warming ||
+      modelSwitching != null ||
+      (!_initDone.isCompleted && settings.lastModelId != null && status != EngineStatus.error);
+
+  /// Geschätzter Ladefortschritt 0…0,95 (llama.cpp meldet keinen Fortschritt – Schätzung über die Dateigröße).
+  double? get loadProgress {
+    final t0 = loadStarted;
+    if (status != EngineStatus.loading || t0 == null) return null;
+    final m = models.where((x) => x.id == settings.lastModelId).firstOrNull;
+    final bytes = m == null ? 3e9 : (File(m.path).existsSync() ? File(m.path).lengthSync() : 3e9).toDouble();
+    final perSec = Platform.isAndroid || Platform.isIOS ? 350e6 : 1.2e9;
+    final est = 1500 + bytes / perSec * 1000;
+    return (DateTime.now().difference(t0).inMilliseconds / est).clamp(0.0, 0.95);
+  }
+
+  /// Senden, auch wenn das Modell noch lädt: die Nachricht wartet und geht raus, sobald es bereit ist.
+  void queueSend(String text) {
+    pendingSends.add((text, current));
+    appLog('Chat', 'Nachricht wartet auf das Modell');
+    notifyListeners();
+    unawaited(_flushPending());
+  }
+
+  /// Wartende Nachricht zurückholen (zum Bearbeiten).
+  String takePending() {
+    final t = pendingSends.map((p) => p.$1).join('\n');
+    pendingSends.clear();
+    notifyListeners();
+    return t;
+  }
+
+  Future<void> _flushPending() async {
+    if (_flushing) return;
+    _flushing = true;
+    try {
+      final t0 = DateTime.now();
+      while (pendingSends.isNotEmpty && !canChat) {
+        if (!modelComing || DateTime.now().difference(t0).inMinutes >= 10) {
+          appLog('Chat', 'Modell nicht bereit – Nachricht bleibt im Eingabefeld', error: true);
+          notifyListeners();
+          return;
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+      }
+      while (pendingSends.isNotEmpty && canChat) {
+        final (text, conv) = pendingSends.removeAt(0);
+        notifyListeners();
+        if (conv != null && conversations.contains(conv) && current != conv) selectConversation(conv);
+        await send(text, target: conv != null && conversations.contains(conv) ? conv : null);
+      }
+    } finally {
+      _flushing = false;
+    }
+  }
+
   /// Kann gerade geantwortet werden (lokal oder über einen Anbieter)?
   bool get canChat {
     final c = current;

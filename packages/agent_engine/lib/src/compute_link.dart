@@ -9,7 +9,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'llama_engine.dart';
-import 'remote_backend.dart' show isPrivateHost;
+import 'remote_backend.dart' show isOwnNetworkHost;
 import 'sync/sync_core.dart' show LanSyncHost;
 import 'sync/sync_crypto.dart';
 
@@ -149,7 +149,7 @@ class ComputeHost {
 
     final ip = req.connectionInfo?.remoteAddress.address ?? '';
     try {
-      if (!allowPublic && !isPrivateHost(ip)) return await plain(403, 'Nur im eigenen Netz oder per VPN');
+      if (!allowPublic && !isOwnNetworkHost(ip)) return await plain(403, 'Nur im eigenen Netz oder per VPN');
       if (_isBlocked(ip)) return await plain(429, 'Zu viele falsche Anfragen – später erneut versuchen');
       if (req.uri.path != computePath || req.method != 'POST') return await plain(404, 'unbekannt');
       if ((req.contentLength) > 8 * 1024 * 1024) return await plain(413, 'Anfrage zu groß');

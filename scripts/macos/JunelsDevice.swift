@@ -601,6 +601,27 @@ enum JunelsDevice {
         result(false)
       case "scanCode":
         JunelsScanner.shared.start(result)
+      case "spellCheck":
+        // Tippfehler finden (Systemwörterbuch, Deutsch/Englisch je nach Text) – nur lokal, nichts verlässt den Mac
+        let text = a["text"] as? String ?? ""
+        let lang = a["lang"] as? String ?? "de"
+        let checker = NSSpellChecker.shared
+        let ns = text as NSString
+        var out: [[String: Any]] = []
+        var start = 0
+        let tag = NSSpellChecker.uniqueSpellDocumentTag()
+        while start < ns.length && out.count < 20 {
+          var count = 0
+          let r = checker.checkSpelling(of: text, startingAt: start, language: lang, wrap: false, inSpellDocumentWithTag: tag, wordCount: &count)
+          if r.location == NSNotFound || r.length == 0 { break }
+          let word = ns.substring(with: r)
+          let guesses = checker.guesses(forWordRange: r, in: text, language: lang, inSpellDocumentWithTag: tag) ?? []
+          let corr = checker.correction(forWordRange: r, in: text, language: lang, inSpellDocumentWithTag: tag)
+          out.append(["start": r.location, "end": r.location + r.length, "word": word, "fix": corr ?? (guesses.first ?? ""), "guesses": Array(guesses.prefix(4))])
+          start = r.location + r.length
+        }
+        NSSpellChecker.shared.closeSpellDocument(withTag: tag)
+        result(out)
       case "decodeImage":
         let path = a["path"] as? String ?? ""
         DispatchQueue.global(qos: .userInitiated).async {

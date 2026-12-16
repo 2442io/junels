@@ -39,6 +39,7 @@ import 'weather_card.dart';
 import 'prompt_editor.dart';
 import 'system_check.dart';
 import '../l10n.dart';
+import '../state/spell.dart';
 
 class ChatView extends StatefulWidget {
   const ChatView({super.key});
@@ -2002,7 +2003,7 @@ class _InputBarState extends State<_InputBar> {
                     height: 48,
                     alignment: Alignment.centerLeft,
                     padding: const EdgeInsets.symmetric(horizontal: 14),
-                    child: Text(app.canChat ? tr('Schreib oder sprich …') : tr('Wähle ein Modell, um zu starten.'),
+                    child: Text(app.canChat ? tr('Schreib oder sprich …') : (app.modelComing ? tr('Modell lädt … du kannst schon schreiben') : tr('Wähle ein Modell, um zu starten.')),
                         maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15.5, color: c.muted)),
                   ),
                 ),
@@ -2032,6 +2033,7 @@ class _InputBarState extends State<_InputBar> {
       if (_ctrl.text == _lastHint) return;
       _lastHint = _ctrl.text;
       if (mounted) AppScope.read(context).typingHint(_ctrl.text);
+      _spellLater();
     });
     _focus.addListener(_focusChanged);
   }
@@ -2077,8 +2079,61 @@ class _InputBarState extends State<_InputBar> {
     _expand();
   }
 
+  // ---- Tippfehler: beim Tippen prüfen (kurz nach der letzten Taste), beim Senden korrigieren
+  List<Typo> _typos = const [];
+  Timer? _spellTimer;
+
+  String get _spellLang => isEnglish ? 'en' : 'de';
+
+  void _spellLater() {
+    _spellTimer?.cancel();
+    final app = AppScope.read(context);
+    if (!app.settings.autoFixTypos) {
+      if (_typos.isNotEmpty) setState(() => _typos = const []);
+      return;
+    }
+    _spellTimer = Timer(const Duration(milliseconds: 650), () async {
+      final text = _ctrl.text;
+      final t = await findTypos(text, lang: _spellLang, ignore: app.settings.spellIgnore.toSet());
+      if (!mounted || _ctrl.text != text) return;
+      setState(() => _typos = t);
+    });
+  }
+
+  void _fixOne(Typo t) {
+    final fixed = applyTypos(_ctrl.text, [t]);
+    _ctrl.value = TextEditingValue(text: fixed, selection: TextSelection.collapsed(offset: fixed.length));
+    setState(() => _typos = [for (final x in _typos) if (x != t) x]);
+  }
+
+  Future<void> _ignoreWord(Typo t) async {
+    final app = AppScope.read(context);
+    app.settings.spellIgnore = {...app.settings.spellIgnore, t.word.toLowerCase()}.toList();
+    await app.saveSettingsNow();
+    setState(() => _typos = [for (final x in _typos) if (x.word != t.word) x]);
+  }
+
+  Widget _typoBar(AppColors c) => Padding(
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 2),
+        child: Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          Icon(Icons.spellcheck, size: 15, color: c.amber),
+          for (final t in _typos.take(5))
+            InputChip(
+              visualDensity: VisualDensity.compact,
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              label: Text('${t.word} → ${t.fix}', style: const TextStyle(fontSize: 12)),
+              onPressed: () => _fixOne(t),
+              deleteIcon: const Icon(Icons.close, size: 14),
+              deleteButtonTooltipMessage: tr('Wort behalten (nie korrigieren)'),
+              onDeleted: () => _ignoreWord(t),
+            ),
+          Text(tr('wird beim Senden korrigiert'), style: TextStyle(fontSize: 11, color: c.faint)),
+        ]),
+      );
+
   @override
   void dispose() {
+    _spellTimer?.cancel();
     _pending?.removeListener(_takePending);
     _ctrl.dispose();
     _focus.dispose();
@@ -2095,11 +2150,32 @@ class _InputBarState extends State<_InputBar> {
     return KeyEventResult.ignored;
   }
 
-  void _send() {
+  Future<void> _send() async {
     final app = AppScope.read(context);
-    if (!app.canChat) return;
-    final text = _ctrl.text.trim();
+    if (!app.canChat && !app.modelComing) return;
+    var text = _ctrl.text.trim();
     if (text.isEmpty) return;
+    // Tippfehler vor dem Senden korrigieren – nicht mit Fehlern rausschicken
+    if (app.settings.autoFixTypos) {
+      _spellTimer?.cancel();
+      final typos = await findTypos(text, lang: _spellLang, ignore: app.settings.spellIgnore.toSet());
+      if (!mounted) return;
+      if (typos.isNotEmpty) {
+        text = applyTypos(text, typos);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          duration: const Duration(seconds: 3),
+          content: Text('${tr('Korrigiert')}: ${typos.take(4).join(', ')}'),
+        ));
+      }
+      _typos = const [];
+    }
+    // Modell lädt noch: Nachricht wartet und geht raus, sobald es bereit ist
+    if (!app.canChat) {
+      _ctrl.clear();
+      app.queueSend(text);
+      _afterSend();
+      return;
+    }
     // Läuft gerade eine Antwort hier, geht der Text als Kommentar an den Agenten
     if (app.runningHere && app.attachments.isNotEmpty) return;
     _ctrl.clear();
@@ -2176,7 +2252,8 @@ class _InputBarState extends State<_InputBar> {
   @override
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
-    final ready = app.canChat;
+    // Lädt das Modell noch, darf man schon tippen und senden – die Nachricht wartet
+    final ready = app.canChat || app.modelComing;
     // Design „Begleiter“ am Handy: eingeklappt nur Kreis (sprechen), Text (tippen) und Plus
     if (app.settings.uiStyle == 'begleiter' &&
         MediaQuery.sizeOf(context).width < 900 &&
@@ -2451,13 +2528,18 @@ class _InputBarState extends State<_InputBar> {
                       maxLines: 8,
                       enabled: ready,
                       textInputAction: TextInputAction.newline,
+                      autocorrect: true,
+                      enableSuggestions: true,
+                      spellCheckConfiguration: (Platform.isAndroid || Platform.isIOS) && app.settings.autoFixTypos ? const SpellCheckConfiguration() : null,
                       style: Theme.of(context).textTheme.bodyLarge,
                       decoration: InputDecoration(
                         hintText: !ready
                             ? tr('Zuerst ein Modell laden oder einen Anbieter einrichten')
                             : app.runningHere
                                 ? (app.sideHere ? tr('Nächste Frage – wird nach dieser Antwort beantwortet …') : tr('Kommentar ergänzen – der Agent berücksichtigt ihn sofort …'))
-                                : (app.warming ? tr('Modell wird vorbereitet … (du kannst schon schreiben)') : tr('Frag Junels oder gib einen Auftrag …')),
+                                : (!app.canChat || app.warming
+                                    ? tr('Modell lädt … du kannst schon schreiben und senden')
+                                    : tr('Frag Junels oder gib einen Auftrag …')),
                         filled: false,
                         border: InputBorder.none,
                         enabledBorder: InputBorder.none,
@@ -2516,6 +2598,7 @@ class _InputBarState extends State<_InputBar> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           field,
+                          if (_typos.isNotEmpty) _typoBar(c),
                           Padding(
                             padding: const EdgeInsets.fromLTRB(4, 0, 6, 6),
                             child: Row(children: [
@@ -2532,8 +2615,20 @@ class _InputBarState extends State<_InputBar> {
                         ],
                       ),
                     );
-                    if (switching == null) return composer;
+                    final waiting = app.pendingSends.isNotEmpty || (!app.canChat && app.modelComing);
+                    if (switching == null && !waiting) return composer;
                     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      if (waiting)
+                        _LoadingBanner(
+                          app: app,
+                          onEdit: () {
+                            final t = app.takePending();
+                            _ctrl.text = t;
+                            _ctrl.selection = TextSelection.collapsed(offset: t.length);
+                            _focus.requestFocus();
+                          },
+                        ),
+                      if (switching != null)
                       Padding(
                         padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
                         child: Row(children: [
@@ -3225,6 +3320,75 @@ class _WayRow extends StatelessWidget {
             ]),
           ),
         ),
+      ]),
+    );
+  }
+}
+
+
+/// Modell lädt: Fortschritt und wartende Nachricht („geht gleich raus“).
+class _LoadingBanner extends StatefulWidget {
+  const _LoadingBanner({required this.app, required this.onEdit});
+  final AppController app;
+  final VoidCallback onEdit;
+
+  @override
+  State<_LoadingBanner> createState() => _LoadingBannerState();
+}
+
+class _LoadingBannerState extends State<_LoadingBanner> {
+  Timer? _tick;
+
+  @override
+  void initState() {
+    super.initState();
+    // nur dieser Balken wird neu gezeichnet, nicht der ganze Chat
+    _tick = Timer.periodic(const Duration(milliseconds: 400), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = widget.app;
+    final c = AppColors.of(context);
+    final n = app.pendingSends.length;
+    final failed = n > 0 && !app.canChat && !app.modelComing;
+    final p = app.loadProgress;
+    final t0 = app.loadStarted;
+    final secs = t0 == null || app.status != EngineStatus.loading ? null : DateTime.now().difference(t0).inSeconds;
+    final what = (app.statusMessage ?? '').isNotEmpty && app.status == EngineStatus.loading ? app.statusMessage! : tr('Modell wird geladen …');
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Icon(failed ? Icons.error_outline : Icons.hourglass_top, size: 14, color: failed ? c.red : c.mint),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              failed
+                  ? tr('Modell konnte nicht geladen werden – deine Nachricht ist nicht gesendet.')
+                  : n > 0
+                      ? '$what${secs == null ? '' : ' $secs s'} · ${n == 1 ? tr('deine Nachricht geht gleich raus') : '$n ${tr('Nachrichten gehen gleich raus')}'}'
+                      : '$what${secs == null ? '' : ' $secs s'}',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 12, color: c.muted),
+            ),
+          ),
+          if (n > 0) TextButton(onPressed: widget.onEdit, child: Text(tr('Bearbeiten'))),
+        ]),
+        if (!failed)
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(value: p, minHeight: 4, backgroundColor: c.border, color: c.mint),
+          ),
       ]),
     );
   }

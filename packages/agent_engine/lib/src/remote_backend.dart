@@ -632,7 +632,7 @@ bool isLoopbackHost(String host) {
 
 /// Eigenes Netz: private Adressen (10/8, 172.16/12, 192.168/16), VPN wie Tailscale (100.64/10), IPv6 ULA/Link-Local,
 /// Namen ohne Punkt („server“) und .local/.lan/.home/.internal.
-bool isPrivateHost(String host) {
+bool isOwnNetworkHost(String host) {
   final h = host.toLowerCase().replaceAll(RegExp(r'^\[|\]$'), '');
   if (isLoopbackHost(h)) return true;
   final ip = InternetAddress.tryParse(h);
@@ -657,7 +657,7 @@ String? transportProblem(Uri u, {ProviderKind? kind}) {
   }
   if (u.scheme == 'https') return null;
   if (u.scheme != 'http') return 'Adresse muss mit https:// beginnen.';
-  if (isPrivateHost(u.host)) return null;
+  if (isOwnNetworkHost(u.host)) return null;
   return 'Unverschlüsselte Verbindung (http) ins Internet blockiert – Schlüssel und Chats wären mitlesbar. Bitte https:// verwenden '
       'oder den Server über VPN bzw. den Junels-Rechner anbinden.';
 }
@@ -665,7 +665,7 @@ String? transportProblem(Uri u, {ProviderKind? kind}) {
 /// Unverschlüsselt im eigenen Netz? (für einen Hinweis in den Einstellungen)
 bool isPlainLan(String url) {
   final u = Uri.tryParse(url);
-  return u != null && u.scheme == 'http' && !isLoopbackHost(u.host) && isPrivateHost(u.host);
+  return u != null && u.scheme == 'http' && !isLoopbackHost(u.host) && isOwnNetworkHost(u.host);
 }
 
 /// Läuft Magnitude auf diesem Rechner? Liefert die Modelle (leer = nicht erreichbar).

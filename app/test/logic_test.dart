@@ -1,6 +1,7 @@
 // App-Logik-Tests: laufen bei jedem Build (CI). Ein Fehler hier stoppt die Veröffentlichung.
 // Geprüft wird das Verhalten, das im Alltag schon einmal kaputt war.
 
+import 'package:offline_agent/state/spell.dart';
 import 'package:offline_agent/state/activity_log.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
@@ -1097,5 +1098,24 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
     expect(t1, DateTime(2026, 12, 14));
     expect(AppController.learnedRange('und gestern?', now).$3, 'gestern');
     expect(AppController.learnedRange('was diese Woche', now).$1, DateTime(2026, 12, 7));
+  });
+
+  group('Tippfehler', () {
+    test('nur sichere Korrekturen', () {
+      expect(plausibleTypo('eun', 'ein'), isTrue);
+      expect(plausibleTypo('zm', 'zum'), isTrue);
+      expect(plausibleTypo('Grundstück', 'Grundstücke'), isTrue);
+      expect(plausibleTypo('BRZ', 'BH'), isFalse);
+      expect(plausibleTypo('iPhone', 'Phone'), isFalse);
+      expect(plausibleTypo('willhaben.at', 'willhaben'), isFalse);
+      expect(plausibleTypo('Whitelist', 'Weißliste'), isFalse);
+      expect(plausibleTypo('eun', 'ein', ignore: {'eun'}), isFalse);
+      expect(editDistance('ekne', 'eine'), 1);
+    });
+    test('Korrekturen anwenden', () {
+      const t = 'Such eun Grundstück zm Wien';
+      final fixed = applyTypos(t, [Typo(5, 8, 'eun', 'ein'), Typo(20, 22, 'zm', 'zum')]);
+      expect(fixed, 'Such ein Grundstück zum Wien');
+    });
   });
 }
