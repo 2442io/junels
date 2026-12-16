@@ -5318,6 +5318,32 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           caseSensitive: false)
       .hasMatch(input);
 
+  /// Unbeantwortete oder abgebrochene Fragen aus dem Verlauf nehmen – sonst beantwortet ein kleines Modell
+  /// die alte Frage statt der neuen (Gespräch: „Wie geht's dir?“ → Antwort auf die abgebrochene Chat-Frage).
+  static List<ChatMessage> dropUnanswered(List<ChatMessage> h) {
+    final out = <ChatMessage>[];
+    var i = 0;
+    while (i < h.length) {
+      final m = h[i];
+      if (m.role != 'user') {
+        if (!(m.role == 'assistant' && m.content.contains('(gestoppt)'))) out.add(m);
+        i++;
+        continue;
+      }
+      // Fragen hintereinander (z. B. Frage + Kommentar während der Arbeit) zählen zusammen
+      var j = i;
+      while (j < h.length && h[j].role == 'user') {
+        j++;
+      }
+      final answer = j < h.length ? h[j] : null;
+      if (answer != null && answer.role == 'assistant' && !answer.content.contains('(gestoppt)')) {
+        out.addAll(h.sublist(i, j + 1));
+      }
+      i = j + 1;
+    }
+    return out;
+  }
+
   static bool looksLikeFollowUp(String input) {
     final w = input.trim().split(RegExp(r'\s+')).where((x) => x.isNotEmpty).toList();
     if (w.isEmpty) return false;
@@ -8384,6 +8410,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           else if (e.role == 'assistant' && e.reaction != null)
             ChatMessage('assistant', e.reaction!),
     ];
+    history = dropUnanswered(history);
     // kurze Nachfrage („wien“, „und morgen?“): Werkzeuge auch nach der vorigen Frage wählen
     final prevUser = conv.entries.lastWhere((e) => e.role == 'user', orElse: () => ChatEntry(role: 'user')).text;
     // Design-Vorschläge/Links zur vorigen Präsentation („hier sind Design-Vorschläge …“) gehören dazu

@@ -1118,4 +1118,23 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
       expect(fixed, 'Such ein Grundstück zum Wien');
     });
   });
+
+  test('Unbeantwortete Fragen fallen aus dem Verlauf', () {
+    final h = AppController.dropUnanswered(const [
+      ChatMessage('system', 'S'),
+      ChatMessage('user', 'Was ist blastified?'),
+      ChatMessage('assistant', 'Ich habe die Wissensbasis … _(gestoppt)_'),
+      ChatMessage('user', 'Und Snaff?'),
+      ChatMessage('user', 'Was kostet das?'),
+      ChatMessage('assistant', '20 Euro.'),
+      ChatMessage('user', 'Noch offen'),
+    ]);
+    expect(h.map((m) => m.content).toList(), ['S', 'Und Snaff?', 'Was kostet das?', '20 Euro.']);
+    final notes = AppController.dropUnanswered(const [
+      ChatMessage('user', 'Such Flüge nach Rom'),
+      ChatMessage('user', 'nur direkt'),
+      ChatMessage('assistant', 'Drei Direktflüge …'),
+    ]);
+    expect(notes.length, 3);
+  });
 }

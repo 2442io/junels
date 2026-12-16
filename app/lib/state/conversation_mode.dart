@@ -830,9 +830,11 @@ class ConversationMode {
     // Läuft noch eine andere Antwort (z. B. aus dem Chat)? Erst beenden.
     if (app.running) {
       app.stop();
-      for (var i = 0; i < 30 && app.running; i++) {
+      // Kleine Modelle am Handy brauchen zum Anhalten etwas länger – sonst ginge die neue Frage verloren
+      for (var i = 0; i < 150 && app.running; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 100));
       }
+      voiceLog('Laufende Chat-Antwort für die Sprachfrage angehalten${app.running ? ' (noch nicht beendet)' : ''}');
     }
     app.applyPendingVoiceSwitch();
     final out = app.voice.output

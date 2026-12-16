@@ -14,6 +14,10 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.181.0', [
+    'Gespräch: Junels beantwortet jetzt deine neue Frage – nicht mehr eine abgebrochene oder unbeantwortete Frage aus dem Chat davor (die fällt aus dem Verlauf)',
+    'Läuft im Chat noch eine Antwort, wenn du im Gespräch etwas fragst, wartet Junels länger, bis sie angehalten ist, statt die neue Frage zu verlieren',
+  ]),
   ('1.180.0', [
     'Tippen und senden, während das Modell noch lädt: Fortschrittsbalken über der Eingabe, die Nachricht wartet und geht automatisch raus, sobald das Modell bereit ist (oder „Bearbeiten“ holt sie zurück)',
     'Tippfehler-Erkennung beim Eintippen: Vorschläge unter dem Eingabefeld („eun → ein“), beim Senden wird automatisch korrigiert; Wörter lassen sich auf „nie korrigieren“ setzen. Mac: Wörterbuch von macOS, Android/iOS: Rechtschreibdienst des Systems (rote Unterstreichung) – nichts verlässt das Gerät',
