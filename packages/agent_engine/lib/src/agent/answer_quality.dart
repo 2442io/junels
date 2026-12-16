@@ -88,6 +88,8 @@ const _filler = {
   'schwachsinn', 'quatsch', 'unsinn', 'blödsinn', 'immer', 'wieder', 'einfach', 'mehr', 'etwas', 'please', 'it', 'for', 'me', 'the',
 };
 
+List<String> contentWords(String t) => _content(t);
+
 List<String> _content(String t) => [
       for (final w in t.toLowerCase().split(RegExp(r'[^\p{L}\d-]+', unicode: true)))
         if (w.length >= 2 && !_filler.contains(w) && !_searchVerb.hasMatch(w)) w
@@ -136,6 +138,8 @@ class QualityTurn {
     this.tools = const [],
     this.nextUser = '',
     this.seconds,
+    this.toolErrors = const [],
+    this.tps,
   });
   final String chat;
   final DateTime time;
@@ -149,6 +153,12 @@ class QualityTurn {
   final List<String> tools;
   final String nextUser;
   final int? seconds;
+
+  /// Werkzeuge, die in dieser Runde mit Fehler endeten
+  final List<String> toolErrors;
+
+  /// Tokens pro Sekunde (Tempo des Modells)
+  final double? tps;
 }
 
 /// Ein Problem einer Runde.

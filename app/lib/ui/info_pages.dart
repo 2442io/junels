@@ -14,6 +14,15 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.179.0', [
+    'Magnitude (magnitude.dev) eingebaut: Junels erkennt die schnelle Engine auf dem Mac, bindet sie mit einem Klick ein (Einstellungen → KI → Anbieter) und der Junels-Rechner rechnet damit – Handy und iPad nutzen sie Ende-zu-Ende verschlüsselt (ChaCha20 + HMAC, Kopplungscode)',
+    'Sicherheit: Magnitude nur über 127.0.0.1 erreichbar; unverschlüsseltes http ins Internet wird blockiert (Schlüssel und Chats wären mitlesbar), http im eigenen Netz bekommt einen Hinweis',
+    'Junels-Rechner nimmt nur Anfragen aus dem eigenen Netz bzw. VPN (Tailscale) an und sperrt eine Adresse nach 5 falschen Anfragen für 15 Minuten; wiederholte (mitgeschnittene) Anfragen zählen als Angriff',
+    'Selbstdiagnose: Der Wochenbericht wertet jetzt auch Modelle (Problemquote, Absagen, Tempo), Werkzeuge (Fehlerquote) und das Protokoll aus',
+    'Junels lernt: Aus wiederholten Problemen werden Erfahrungen, die es künftig beachtet (z. B. „zu Grundstücken nicht absagen, sondern suchen“) – einsehbar und abschaltbar unter Auswertung',
+    'Vorschläge: wiederkehrende Fragen werden als Skill oder Automation vorgeschlagen, dazu Ideen für neue Funktionen aus deinem Nutzungsverhalten',
+    'Bericht per Mail an dich; Passwörter und Kontonummern werden vor dem Teilen geschwärzt',
+  ]),
   ('1.178.0', [
     '„Bau einen Skill, der …“ legt jetzt wirklich einen Skill an, statt den Satz im Web zu suchen und abzusagen',
     'Skills mit Whitelist: Soll ein Skill nur auf bestimmten Seiten suchen (z. B. vier Immobilienportale), sucht er gezielt mit „site:“ je Portal und verwirft andere Treffer; wechselnde Angaben (Ort, Preis, Größe) fragt er beim Aufruf ab',

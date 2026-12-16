@@ -24,6 +24,9 @@ enum ProviderKind {
   nous('Nous Portal (Hermes)', 'https://inference-api.nousresearch.com/v1', 'Hermes-4.3-36B', false),
   ollama('Ollama (On-Prem)', 'http://192.168.1.10:11434/v1', 'qwen3:8b', true),
   compatible('OpenAI-kompatibler Server (On-Prem)', 'http://192.168.1.10:8000/v1', '', true),
+  /// Magnitude (magnitude.dev): schnelle lokale Engine auf diesem Rechner. Nur über 127.0.0.1 – andere Geräte
+  /// kommen verschlüsselt über den Junels-Rechner dran, Magnitude selbst bleibt vom Netz getrennt.
+  magnitude('Magnitude (dieser Rechner)', 'http://127.0.0.1:10100/v1', '', true),
   /// Eigener Rechner mit Junels (z. B. Mac mini): verschlüsselt im eigenen Netz, „Schlüssel“ = Kopplungscode.
   junels('Junels-Rechner (eigener Mac)', '192.168.1.20', '', true);
 
@@ -154,7 +157,10 @@ class RemoteBackend implements AgentBackend {
 
   Uri _uri(String path) {
     final base = config.baseUrl.endsWith('/') ? config.baseUrl.substring(0, config.baseUrl.length - 1) : config.baseUrl;
-    return Uri.parse('$base$path');
+    final u = Uri.parse('$base$path');
+    final block = transportProblem(u, kind: config.kind);
+    if (block != null) throw RemoteException(block);
+    return u;
   }
 
   Map<String, String> _headers() => switch (config.kind) {
@@ -612,5 +618,75 @@ class _JsonFilter {
       }
     }
     return out.toString();
+  }
+}
+
+
+// ---------------------------------------------------------------- Transport-Sicherheit
+
+/// Läuft [host] nur auf diesem Gerät?
+bool isLoopbackHost(String host) {
+  final h = host.toLowerCase().replaceAll(RegExp(r'^\[|\]$'), '');
+  return h == 'localhost' || h == '::1' || h.startsWith('127.') || h.endsWith('.localhost');
+}
+
+/// Eigenes Netz: private Adressen (10/8, 172.16/12, 192.168/16), VPN wie Tailscale (100.64/10), IPv6 ULA/Link-Local,
+/// Namen ohne Punkt („server“) und .local/.lan/.home/.internal.
+bool isPrivateHost(String host) {
+  final h = host.toLowerCase().replaceAll(RegExp(r'^\[|\]$'), '');
+  if (isLoopbackHost(h)) return true;
+  final ip = InternetAddress.tryParse(h);
+  if (ip != null) {
+    if (ip.type == InternetAddressType.IPv6) return h.startsWith('fc') || h.startsWith('fd') || h.startsWith('fe80');
+    final b = ip.rawAddress;
+    return b[0] == 10 ||
+        (b[0] == 172 && b[1] >= 16 && b[1] <= 31) ||
+        (b[0] == 192 && b[1] == 168) ||
+        (b[0] == 100 && b[1] >= 64 && b[1] <= 127) ||
+        (b[0] == 169 && b[1] == 254);
+  }
+  return !h.contains('.') || RegExp(r'\.(local|lan|home|internal|intranet|ts\.net)$').hasMatch(h);
+}
+
+/// Warum diese Verbindung nicht erlaubt ist (null = in Ordnung):
+/// unverschlüsseltes http nur auf diesem Gerät oder im eigenen Netz, Magnitude nur auf diesem Rechner.
+String? transportProblem(Uri u, {ProviderKind? kind}) {
+  if (kind == ProviderKind.junels) return null; // eigener Schlüssel: Ende-zu-Ende verschlüsselt (compute_link)
+  if (kind == ProviderKind.magnitude && !isLoopbackHost(u.host)) {
+    return 'Magnitude nur auf diesem Rechner (127.0.0.1) – andere Geräte verbinden sich verschlüsselt über „Junels-Rechner“.';
+  }
+  if (u.scheme == 'https') return null;
+  if (u.scheme != 'http') return 'Adresse muss mit https:// beginnen.';
+  if (isPrivateHost(u.host)) return null;
+  return 'Unverschlüsselte Verbindung (http) ins Internet blockiert – Schlüssel und Chats wären mitlesbar. Bitte https:// verwenden '
+      'oder den Server über VPN bzw. den Junels-Rechner anbinden.';
+}
+
+/// Unverschlüsselt im eigenen Netz? (für einen Hinweis in den Einstellungen)
+bool isPlainLan(String url) {
+  final u = Uri.tryParse(url);
+  return u != null && u.scheme == 'http' && !isLoopbackHost(u.host) && isPrivateHost(u.host);
+}
+
+/// Läuft Magnitude auf diesem Rechner? Liefert die Modelle (leer = nicht erreichbar).
+Future<List<String>> probeMagnitude({String baseUrl = 'http://127.0.0.1:10100/v1', String? apiKey}) async {
+  final c = HttpClient()..connectionTimeout = const Duration(milliseconds: 1200);
+  try {
+    final req = await c.getUrl(Uri.parse('$baseUrl/models'));
+    if (apiKey != null && apiKey.isNotEmpty) req.headers.set('authorization', 'Bearer $apiKey');
+    final res = await req.close().timeout(const Duration(seconds: 3));
+    final body = await res.transform(utf8.decoder).join();
+    if (res.statusCode == 401 || res.statusCode == 403) return const ['?'];
+    if (res.statusCode != 200) return const [];
+    final j = jsonDecode(body);
+    return [
+      if (j is Map)
+        for (final m in (j['data'] ?? j['models'] ?? const []) as List)
+          if (m is Map && '${m['id'] ?? m['name'] ?? ''}'.isNotEmpty) '${m['id'] ?? m['name']}'
+    ];
+  } catch (_) {
+    return const [];
+  } finally {
+    c.close(force: true);
   }
 }

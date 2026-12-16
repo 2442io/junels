@@ -1,3 +1,5 @@
+import 'dart:io';
+
 // Einstellungen → KI-Anbieter: eigene Server (On-Prem) und Cloud-APIs anbinden
 // und festlegen, wer antwortet.
 
@@ -63,6 +65,7 @@ class ProvidersSettings extends StatelessWidget {
         ]);
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (Platform.isMacOS || Platform.isLinux || Platform.isWindows) const _MagnitudeCard(),
       const SectionLabel('Wer antwortet? (Standard – im Chat oben änderbar)', padding: EdgeInsets.fromLTRB(4, 0, 4, 8)),
       mode('local', Icons.phone_android, 'Nur lokal', 'Alles bleibt auf diesem Gerät. Standard.'),
       mode('onprem', Icons.dns_outlined, 'Nur On-Prem', 'Dein eigener Server antwortet (Ollama, LM Studio, vLLM …). Nichts geht in die Cloud.'),
@@ -376,7 +379,11 @@ class _ProviderEditorState extends State<_ProviderEditor> {
                   controller: _url,
                   decoration: InputDecoration(
                     labelText: 'API-Adresse',
-                    helperText: _kind.onPrem
+                    helperText: _kind == ProviderKind.magnitude
+                        ? 'Nur http://127.0.0.1:10100/v1 – Magnitude bleibt vom Netz getrennt'
+                        : isPlainLan(_url.text)
+                            ? '⚠ Unverschlüsselt im eigenen Netz – nur in vertrauenswürdigen Netzen, sonst https oder Junels-Rechner'
+                            : _kind.onPrem
                         ? 'z. B. http://192.168.1.10:11434/v1 (Ollama) oder http://server:1234/v1 (LM Studio)'
                         : (_kind == ProviderKind.api2442 ? 'Schlüssel erzeugen: api.2442.io/keys (beginnt mit ai2442_)' : null),
                   ),
@@ -469,6 +476,99 @@ class _ProviderEditorState extends State<_ProviderEditor> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+
+/// Magnitude auf diesem Rechner: erkennen, einbinden, als Quelle für den Junels-Rechner nutzen.
+class _MagnitudeCard extends StatefulWidget {
+  const _MagnitudeCard();
+
+  @override
+  State<_MagnitudeCard> createState() => _MagnitudeCardState();
+}
+
+class _MagnitudeCardState extends State<_MagnitudeCard> {
+  bool _busy = false;
+  final _key = TextEditingController();
+
+  @override
+  void dispose() {
+    _key.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context);
+    final t = Theme.of(context).textTheme;
+    final c = AppColors.of(context);
+    final p = app.magnitudeProvider;
+    final models = app.magnitudeModels;
+    final running = models.isNotEmpty;
+    final needsKey = models.contains('?');
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Panel(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Icon(Icons.bolt, color: running ? c.mint : c.faint),
+            const SizedBox(width: 10),
+            Expanded(child: Text('Magnitude', style: t.titleSmall)),
+            Text(
+                p != null && running && !needsKey
+                    ? 'eingebunden · ${p.model}'
+                    : running
+                        ? (needsKey ? 'läuft · Schlüssel nötig' : 'läuft hier')
+                        : 'nicht gefunden',
+                style: t.bodySmall),
+          ]),
+          const SizedBox(height: 6),
+          Text(
+              'Schnelle lokale Engine (magnitude.dev) auf diesem Rechner. Junels spricht nur über 127.0.0.1 mit ihr; '
+              'Handy und iPad nutzen sie über den Junels-Rechner – Ende-zu-Ende verschlüsselt mit dem Kopplungscode, nur im eigenen Netz oder per VPN.',
+              style: t.bodySmall),
+          if (needsKey || (p == null && running)) ...[
+            const SizedBox(height: 8),
+            TextField(
+              controller: _key,
+              obscureText: true,
+              autocorrect: false,
+              enableSuggestions: false,
+              decoration: const InputDecoration(isDense: true, labelText: 'API-Schlüssel von Magnitude (falls eingestellt)', prefixIcon: Icon(Icons.key_outlined, size: 18)),
+            ),
+          ],
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            FilledButton.tonalIcon(
+              onPressed: _busy
+                  ? null
+                  : () async {
+                      final messenger = ScaffoldMessenger.of(context);
+                      setState(() => _busy = true);
+                      if (p == null || needsKey) {
+                        final r = await app.addMagnitude(apiKey: _key.text.trim().isEmpty ? null : _key.text.trim());
+                        messenger.showSnackBar(SnackBar(
+                            content: Text(r == null ? 'Magnitude antwortet nicht – läuft die App bzw. „magnitude serve“?' : 'Magnitude eingebunden: ${r.model}')));
+                      } else {
+                        await app.detectMagnitude(offer: false);
+                      }
+                      if (mounted) setState(() => _busy = false);
+                    },
+              icon: const Icon(Icons.link, size: 18),
+              label: Text(p == null || needsKey ? 'Einbinden' : 'Neu prüfen'),
+            ),
+            if (p != null)
+              FilterChip(
+                label: const Text('Junels-Rechner rechnet mit Magnitude'),
+                selected: app.settings.computeViaMagnitude,
+                onSelected: (v) => app.setComputeViaMagnitude(v),
+              ),
+          ]),
+        ]),
       ),
     );
   }

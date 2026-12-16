@@ -823,6 +823,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       if (!headless) unawaited(sync.init());
       if (!headless && settings.mcpServe) unawaited(mcpServe.start());
       if (!headless && settings.computeHost) unawaited(startComputeHost());
+      if (!headless) unawaited(Future<void>.delayed(const Duration(seconds: 8), detectMagnitude));
       if (!headless) unawaited(updates.init());
       if (!headless) unawaited(_initDevice());
       McpOAuth.onTokens = (_) => unawaited(_saveMcp());
@@ -3824,6 +3825,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           tools: [for (final st in a.steps) if (st.tool != null) st.tool!],
           nextUser: next,
           seconds: a.durationMs == null ? null : a.durationMs! ~/ 1000,
+          toolErrors: [for (final st in a.steps) if (st.tool != null && st.isError) st.tool!],
+          tps: a.tokensPerSecond,
         ));
       }
     }
@@ -3846,27 +3849,85 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  /// Qualitätsbericht: Chats und Fehler der letzten Woche prüfen, unbeantwortete Themen zusammenfassen.
+  // ---------------------------------------------------------------- Erfahrungen (lernt aus Chats & Protokoll)
+
+  List<Lesson>? _lessons;
+  File get _lessonsFile => File('${storage.root.path}/lessons.json');
+
+  /// Was Junels aus der Selbstdiagnose gelernt hat (aktive gehen in den System-Prompt).
+  List<Lesson> get lessons {
+    if (_lessons != null) return _lessons!;
+    try {
+      final f = _lessonsFile;
+      _lessons = f.existsSync() ? [for (final j in jsonDecode(f.readAsStringSync()) as List) Lesson.fromJson((j as Map).cast())] : [];
+    } catch (_) {
+      _lessons = [];
+    }
+    return _lessons!;
+  }
+
+  Future<void> _saveLessons() async {
+    await _lessonsFile.writeAsString(jsonEncode([for (final l in lessons) l.toJson()]));
+    notifyListeners();
+  }
+
+  Future<void> setLessonActive(Lesson l, bool on) async {
+    l.active = on;
+    await _saveLessons();
+  }
+
+  Future<void> removeLesson(Lesson l) async {
+    lessons.remove(l);
+    await _saveLessons();
+  }
+
+  /// Neue Erfahrungen übernehmen (gleiche nicht doppelt, höchstens 12).
+  Future<List<Lesson>> _applyLessons(List<Lesson> fresh) async {
+    final added = <Lesson>[];
+    for (final l in fresh) {
+      if (lessons.any((x) => x.key == l.key || x.text == l.text)) continue;
+      lessons.insert(0, l);
+      added.add(l);
+    }
+    if (lessons.length > 12) lessons.removeRange(12, lessons.length);
+    if (added.isNotEmpty) await _saveLessons();
+    return added;
+  }
+
+  /// Block für den System-Prompt.
+  String lessonsPromptBlock() {
+    final on = lessons.where((l) => l.active).take(6).toList();
+    if (on.isEmpty) return '';
+    return 'Erfahrungen aus früheren Gesprächen (beachte sie):\n${on.map((l) => '- ${l.text}').join('\n')}';
+  }
+
+  /// Qualitätsbericht mit Selbstdiagnose: Chats und Fehler prüfen, unbeantwortete Themen zusammenfassen,
+  /// Erfahrungen ableiten (und übernehmen), neue Funktionen vorschlagen.
   /// Liegt als Markdown-Datei unter „berichte“ – zum Teilen bzw. zur Analyse.
   Future<File> buildQualityReport({int days = 7, bool summarize = true}) async {
     final now = DateTime.now();
     final from = now.subtract(Duration(days: days));
     final turns = qualityTurns(days: days, now: now);
     final issues = findIssues(turns);
-    var summary = '';
-    if (summarize && issues.isNotEmpty && canChat) {
+    final logErrors = _logErrorsSince(from);
+    final diag = diagnose(turns, logErrors);
+    final learned = await _applyLessons(learnLessons(issues, diag));
+    final rules = ruleSuggestions(diag, repeatedRequests(turns));
+    var summary = '', ideas = '';
+    if (summarize && canChat) {
       try {
-        summary = (await automationText(qualitySummaryPrompt(issues), maxTokens: 400)).trim();
+        if (issues.isNotEmpty) summary = (await automationText(qualitySummaryPrompt(issues), maxTokens: 400)).trim();
+        if (turns.length >= 5) ideas = (await automationText(featureSuggestionPrompt(diag, issues, turns), maxTokens: 500)).trim();
       } catch (e) {
         appLog('Qualität', 'Zusammenfassung fehlgeschlagen: $e', error: true);
       }
     }
-    final md = qualityReportMarkdown(
+    final base = qualityReportMarkdown(
       from: from,
       to: now,
       turnCount: turns.length,
       issues: issues,
-      logErrors: _logErrorsSince(from),
+      logErrors: logErrors,
       summary: summary,
       version: appVersion,
       device: Platform.operatingSystem,
@@ -3876,12 +3937,30 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         if (onPremProvider != null) 'Rechner: ${onPremProvider!.name} · ${onPremProvider!.model}',
       ],
     );
+    // Selbstdiagnose vor die Einzelfälle; Passwörter, IBAN & Co. schwärzen, bevor der Bericht das Gerät verlässt
+    final cut = base.indexOf('\n## Einzelne Fälle');
+    final review = selfReviewMarkdown(diag, learned, rules, ideas);
+    final raw = cut < 0 ? '$base$review' : '${base.substring(0, cut)}$review${base.substring(cut)}';
+    final md = RemoteBackend.outboundFilter?.call(raw) ?? raw;
     final dir = Directory('${storage.root.path}/berichte')..createSync(recursive: true);
     final stamp = '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
     final f = File('${dir.path}/Junels-Qualitaetsbericht $stamp.md');
     await f.writeAsString(md);
     appLog('Qualität', 'Bericht: ${turns.length} Runden, ${issues.length} mit Problem → ${f.path}');
     return f;
+  }
+
+  /// Bericht per Mail an die eigene Adresse (Mail-Konto aus dem Tresor). null = geschickt, sonst Fehlertext.
+  Future<String?> mailQualityReport(File f) async {
+    final acc = await smtpAccount();
+    if (acc == null) return tr('Kein Mail-Konto eingerichtet (Einstellungen → Verbindungen → Tresor & Mail-Konto).');
+    try {
+      await sendMail(acc, to: acc.from, subject: 'Junels – ${f.uri.pathSegments.last.replaceAll('.md', '')}', body: await f.readAsString());
+      appLog('Qualität', 'Bericht an ${acc.from} geschickt');
+      return null;
+    } catch (e) {
+      return '$e';
+    }
   }
 
   /// Bisherige Berichte, neueste zuerst.
@@ -4807,6 +4886,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     system.write('\n\n${agentIdentity(online: deviceOnline && this.activeTools.any((t) => t.name == 'web_search'))}');
     final mem = memory.promptBlock(canRecall: activeTools.any((t) => t.name == 'recall_memory'));
     if (mem.isNotEmpty) system.write('\n\n$mem');
+    final lb = lessonsPromptBlock();
+    if (lb.isNotEmpty) system.write('\n\n$lb');
     if (activeTools.any((t) => t.name == 'ziele')) {
       final gb = goalsPromptBlock();
       if (gb.isNotEmpty) system.write('\n\n$gb');
@@ -5800,6 +5881,66 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
+  // ------------------------------------------------------------ Magnitude (schnelle Engine auf diesem Rechner)
+
+  /// Magnitude-Anbieter, über den der Junels-Rechner seine Geräte bedient (null = eigenes geladenes Modell).
+  RemoteBackend? _magnitudeHost;
+
+  ProviderConfig? get magnitudeProvider => providers.where((p) => p.kind == ProviderKind.magnitude && p.enabled).firstOrNull;
+
+  /// Magnitude läuft hier (zuletzt geprüft) – Modelle, leer = nicht gefunden, ['?'] = braucht Schlüssel.
+  List<String> magnitudeModels = const [];
+
+  /// Am Rechner nachsehen, ob Magnitude läuft; einmal anbieten, es einzubinden.
+  Future<void> detectMagnitude({bool offer = true}) async {
+    if (!(Platform.isMacOS || Platform.isLinux || Platform.isWindows)) return;
+    final p = magnitudeProvider;
+    magnitudeModels = await probeMagnitude(apiKey: p == null ? null : await Vault.read('provider:${p.id}'));
+    await _refreshMagnitudeHost();
+    notifyListeners();
+    if (magnitudeModels.isEmpty || p != null || !offer || settings.magnitudeOffered) return;
+    settings.magnitudeOffered = true;
+    await saveSettingsNow();
+    await notifyUser(NotifyKind.info, tr('Magnitude gefunden'),
+        tr('Auf diesem Rechner läuft Magnitude. Einbinden? Junels nutzt es dann als schnellen Rechner – auch für deine anderen Geräte, verschlüsselt.'),
+        source: 'magnitude', actions: [(tr('Einbinden'), 'magnitude:add')]);
+  }
+
+  /// Magnitude als Anbieter anlegen (nur 127.0.0.1) und als Rechner-Quelle nutzen.
+  Future<ProviderConfig?> addMagnitude({String? apiKey}) async {
+    final models = await probeMagnitude(apiKey: apiKey);
+    if (models.isEmpty) return null;
+    final model = models.firstWhere((m) => m != '?' && RegExp('qwen4|hermes|qwen3', caseSensitive: false).hasMatch(m),
+        orElse: () => models.firstWhere((m) => m != '?', orElse: () => ''));
+    final p = magnitudeProvider ??
+        ProviderConfig(
+            id: 'magnitude', kind: ProviderKind.magnitude, name: 'Magnitude', baseUrl: ProviderKind.magnitude.defaultUrl, model: model, contextSize: 65536);
+    if (p.model.isEmpty) p.model = model;
+    await saveProvider(p, apiKey: apiKey);
+    settings.onPremId ??= p.id;
+    settings.computeViaMagnitude = true;
+    await saveSettingsNow();
+    magnitudeModels = models;
+    await _refreshMagnitudeHost();
+    appLog('Magnitude', 'Eingebunden: ${p.model}');
+    notifyListeners();
+    return p;
+  }
+
+  Future<void> setComputeViaMagnitude(bool on) async {
+    settings.computeViaMagnitude = on;
+    await saveSettingsNow();
+    await _refreshMagnitudeHost();
+    notifyListeners();
+  }
+
+  Future<void> _refreshMagnitudeHost() async {
+    final p = magnitudeProvider;
+    _magnitudeHost = p != null && settings.computeViaMagnitude && magnitudeModels.isNotEmpty && !magnitudeModels.contains('?')
+        ? RemoteBackend(p, apiKey: await Vault.read('provider:${p.id}'))
+        : null;
+  }
+
   // ------------------------------------------------------------ Junels-Rechner (z. B. Mac mini)
 
   ComputeHost? computeHost;
@@ -5822,8 +5963,10 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       final h = ComputeHost(
         code: code,
         name: Platform.localHostname.replaceAll('.local', ''),
-        engine: () => engine,
-        modelName: () => loadedModel?.displayName ?? '',
+        // Mit Magnitude auf diesem Rechner rechnet Magnitude (schneller) – Magnitude selbst bleibt auf 127.0.0.1,
+        // die Geräte kommen nur verschlüsselt über den Junels-Rechner dran
+        engine: () => _magnitudeHost ?? engine,
+        modelName: () => _magnitudeHost != null ? 'Magnitude · ${_magnitudeHost!.config.model}' : loadedModel?.displayName ?? '',
         onLog: (t, {error = false}) => appLog('Rechner', t, error: error),
       );
       await h.start();
@@ -7461,6 +7604,16 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       // Antwort auf „Soll ich … klicken?“ aus der Mitteilung
       final c = _pilotConfirm;
       if (c != null && !c.isCompleted) c.complete(what == 'pilotyes');
+      return true;
+    }
+    if (what == 'magnitude') {
+      unawaited(addMagnitude().then((p) => notifyUser(
+          NotifyKind.info,
+          'Magnitude',
+          p == null
+              ? tr('Magnitude antwortet nicht – läuft die App bzw. „magnitude serve“?')
+              : '${tr('Eingebunden')}: ${p.model}. ${tr('Deine anderen Geräte nutzen es verschlüsselt über den Junels-Rechner.')}',
+          source: 'magnitude')));
       return true;
     }
     if (what == 'quality') {

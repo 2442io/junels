@@ -9,6 +9,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'llama_engine.dart';
+import 'remote_backend.dart' show isPrivateHost;
 import 'sync/sync_core.dart' show LanSyncHost;
 import 'sync/sync_crypto.dart';
 
@@ -73,6 +74,34 @@ class ComputeHost {
   HttpServer? _http;
   RawDatagramSocket? _udp;
   final _seen = <String, DateTime>{};
+
+  /// Fehlversuche je Adresse: nach 5 falschen Anfragen in 10 Minuten ist die Adresse 15 Minuten gesperrt.
+  final _fails = <String, List<DateTime>>{};
+  final _blocked = <String, DateTime>{};
+
+  /// Auch Anfragen aus dem Internet annehmen (sonst nur eigenes Netz, VPN und dieses Gerät).
+  bool allowPublic = false;
+
+  bool _isBlocked(String ip) {
+    final until = _blocked[ip];
+    if (until == null) return false;
+    if (DateTime.now().isAfter(until)) {
+      _blocked.remove(ip);
+      return false;
+    }
+    return true;
+  }
+
+  void _fail(String ip) {
+    final now = DateTime.now();
+    final l = (_fails[ip] ??= [])..removeWhere((t) => now.difference(t).inMinutes >= 10);
+    l.add(now);
+    if (l.length >= 5) {
+      _blocked[ip] = now.add(const Duration(minutes: 15));
+      _fails.remove(ip);
+      onLog?.call('Rechner: $ip nach 5 falschen Anfragen für 15 Minuten gesperrt', error: true);
+    }
+  }
   Future<void> _queue = Future.value();
   int requests = 0;
   DateTime? lastRequest;
@@ -118,14 +147,22 @@ class ComputeHost {
       await res.close();
     }
 
+    final ip = req.connectionInfo?.remoteAddress.address ?? '';
     try {
+      if (!allowPublic && !isPrivateHost(ip)) return await plain(403, 'Nur im eigenen Netz oder per VPN');
+      if (_isBlocked(ip)) return await plain(429, 'Zu viele falsche Anfragen – später erneut versuchen');
       if (req.uri.path != computePath || req.method != 'POST') return await plain(404, 'unbekannt');
+      if ((req.contentLength) > 8 * 1024 * 1024) return await plain(413, 'Anfrage zu groß');
       final body = (jsonDecode(await utf8.decodeStream(req).timeout(const Duration(seconds: 30))) as Map).cast<String, dynamic>();
-      if (body['a'] != _k.account) return await plain(403, 'Anderer Kopplungscode');
+      if (body['a'] != _k.account) {
+        _fail(ip);
+        return await plain(403, 'Anderer Kopplungscode');
+      }
       final Map<String, dynamic> q;
       try {
         q = _k.open('${body['s']}');
       } catch (_) {
+        _fail(ip);
         return await plain(403, 'Kopplungscode passt nicht');
       }
       // frisch und nicht wiederholt
@@ -134,6 +171,7 @@ class ComputeHost {
       final now = DateTime.now();
       _seen.removeWhere((_, t) => now.difference(t).inMinutes > 5);
       if (now.difference(ts).abs() > const Duration(minutes: 2) || nonce.length < 8 || _seen.containsKey(nonce)) {
+        if (_seen.containsKey(nonce)) _fail(ip); // Wiederholung einer mitgeschnittenen Anfrage
         return await plain(403, 'Anfrage abgelaufen – Uhrzeit der Geräte prüfen');
       }
       _seen[nonce] = now;

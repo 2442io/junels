@@ -2908,6 +2908,66 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
     check(qualitySummaryPrompt(issues).contains('THEMEN'), 'Auftrag für die Zusammenfassung');
   });
 
+  await group('Transport-Sicherheit & Magnitude', () async {
+    check(transportProblem(Uri.parse('https://api.openai.com/v1/models')) == null, 'https ok');
+    check(transportProblem(Uri.parse('http://127.0.0.1:10100/v1/models'), kind: ProviderKind.magnitude) == null, 'Magnitude lokal ok');
+    check(transportProblem(Uri.parse('http://192.168.1.20:10100/v1/models'), kind: ProviderKind.magnitude) != null, 'Magnitude im Netz blockiert');
+    check(transportProblem(Uri.parse('http://192.168.1.10:11434/v1/models')) == null, 'http im eigenen Netz erlaubt');
+    check(transportProblem(Uri.parse('http://100.101.5.7:8000/v1')) == null, 'Tailscale (100.64/10) erlaubt');
+    check(transportProblem(Uri.parse('http://server:1234/v1')) == null, 'Name ohne Punkt = eigenes Netz');
+    check(transportProblem(Uri.parse('http://api.example.com/v1')) != null, 'http ins Internet blockiert');
+    check(transportProblem(Uri.parse('http://8.8.8.8/v1')) != null, 'öffentliche IP per http blockiert');
+    check(isPlainLan('http://192.168.1.10:11434/v1') && !isPlainLan('http://127.0.0.1:10100/v1') && !isPlainLan('https://x.local/v1'), 'Hinweis nur für http im Netz');
+    check(!isPrivateHost('8.8.8.8') && isPrivateHost('10.0.0.3') && isPrivateHost('172.20.1.1') && !isPrivateHost('172.32.0.1'), 'private Adressbereiche');
+    check((await probeMagnitude(baseUrl: 'http://127.0.0.1:1/v1')).isEmpty, 'kein Magnitude → leer');
+    final remote = RemoteBackend(ProviderConfig(id: 'm', kind: ProviderKind.magnitude, name: 'M', baseUrl: 'http://10.0.0.5:10100/v1', model: 'x'));
+    var blocked = false;
+    try {
+      await remote.listModels();
+    } catch (e) {
+      blocked = '$e'.contains('Junels-Rechner');
+    }
+    check(blocked, 'Magnitude über das Netz wird gar nicht erst angefragt');
+  });
+
+  await group('Selbstdiagnose & Lernen', () async {
+    final day = DateTime(2026, 12, 10, 9);
+    QualityTurn q(String question, String answer, {int d = 0, List<String> tools = const [], List<String> errs = const [], String model = 'Gemma 4 E2B', int s = 20}) =>
+        QualityTurn(chat: 'c', time: day.add(Duration(days: d)), question: question, answer: answer, model: model, tools: tools, toolErrors: errs, seconds: s);
+    final turns = [
+      q('Grundstücke Wien Umgebung suchen', 'Ich bin kein Webbrowser.'),
+      q('Grundstücke Liesing Preise', 'Ich kann nicht im Internet suchen, ich bin ein großes Sprachmodell.', d: 1),
+      q('Wetter Wien morgen', 'Morgen 4 Grad.', tools: ['weather']),
+      q('Wetter Wien morgen früh', 'Morgen früh 2 Grad.', d: 1, tools: ['weather']),
+      q('Wetter Wien morgen bitte', 'Morgen 3 Grad.', d: 2, tools: ['weather']),
+      q('Seite öffnen willhaben', '…', tools: ['web_fetch'], errs: ['web_fetch']),
+      q('Seite öffnen immowelt', '…', tools: ['web_fetch'], errs: ['web_fetch']),
+      q('Seite öffnen derstandard', 'ok', tools: ['web_fetch'], errs: ['web_fetch']),
+    ];
+    final logs = [
+      '2026-12-10 09:00:01  FEHLER  [Agent] Zeitlimit nach 120 s',
+      '2026-12-10 10:00:01  FEHLER  [Agent] Zeitlimit nach 95 s',
+      '2026-12-11 10:00:01  FEHLER  [Agent] Zeitlimit nach 300 s',
+      '2026-12-11 10:00:02  info    [Sprache] Stimme bereit',
+    ];
+    final d = diagnose(turns, logs);
+    check(d.tools.first.tool == 'web_fetch' && d.tools.first.errors == 3, 'Werkzeug mit Fehlern vorn');
+    check(d.logTop.first.$2 == 3 && d.logTop.first.$1.contains('Zeitlimit nach # s'), 'Protokoll-Fehler zusammengefasst: ${d.logTop.first}');
+    check(d.findings.any((f) => f.contains('web_fetch')) && d.findings.any((f) => f.contains('Protokoll: 3×')), 'Befunde: ${d.findings}');
+    final issues = findIssues(turns);
+    final lessons = learnLessons(issues, d);
+    check(lessons.any((l) => l.text.contains('grundstücke') && l.text.contains('nicht absagen')), 'Erfahrung zum Thema: ${lessons.map((l) => l.text)}');
+    check(lessons.any((l) => l.key == 'tool:web_fetch'), 'Erfahrung zum Werkzeug');
+    final rep = repeatedRequests(turns);
+    check(rep.isNotEmpty && rep.first.$2 == 3 && rep.first.$1.startsWith('Wetter'), 'wiederkehrende Frage erkannt: $rep');
+    check(ruleSuggestions(d, rep).first.contains('Automation'), 'Vorschlag Automation');
+    check(featureSuggestionPrompt(d, issues, turns).contains('Schlag 3 bis 5'), 'Auftrag für Funktions-Vorschläge');
+    final md = selfReviewMarkdown(d, lessons, ruleSuggestions(d, rep), '- **Portal-Suche** – …');
+    check(md.contains('## Selbstdiagnose') && md.contains('## Was Junels daraus gelernt hat') && md.contains('Portal-Suche'), 'Bericht-Abschnitte');
+    final back = Lesson.fromJson(lessons.first.toJson());
+    check(back.text == lessons.first.text && back.active, 'Erfahrung speichern/laden');
+  });
+
   await group('Dasselbe Dokument nicht mehrfach anlegen', () async {
     final word = evalToolSpecs.firstWhere((t) => t.name == 'create_word');
     final call = '{"thought": "", "action": "create_word", "args": {"title": "Zusammenfassung Mitschrift", "content": "Thema: Bach"}}';

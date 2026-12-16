@@ -512,7 +512,7 @@ class _QualityState extends State<_Quality> {
       SwitchListTile(
         contentPadding: EdgeInsets.zero,
         title: Text(tr('Wöchentlicher Qualitätsbericht')),
-        subtitle: Text(tr('Junels prüft einmal pro Woche alle Chats und Fehler, fasst zusammen, was nicht beantwortet werden konnte, und meldet sich mit einem Bericht zum Weitergeben. Private Chats bleiben außen vor.')),
+        subtitle: Text(tr('Junels prüft einmal pro Woche Chats und Protokoll: was nicht beantwortet werden konnte, welche Modelle und Werkzeuge haken. Daraus lernt Junels Erfahrungen (unten, abschaltbar) und schlägt neue Funktionen vor. Private Chats bleiben außen vor, Passwörter und Kontonummern werden geschwärzt.')),
         value: app.settings.qualityWeekly,
         onChanged: (v) async {
           app.settings.qualityWeekly = v;
@@ -524,8 +524,18 @@ class _QualityState extends State<_Quality> {
         FilledButton.tonalIcon(
           onPressed: _busy ? null : _make,
           icon: _busy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.summarize_outlined, size: 18),
-          label: Text(tr('Bericht jetzt erstellen und teilen')),
+          label: Text(tr('Selbstdiagnose jetzt – Bericht teilen')),
         ),
+        if (reports.isNotEmpty)
+          OutlinedButton.icon(
+            onPressed: () async {
+              final messenger = ScaffoldMessenger.of(context);
+              final err = await app.mailQualityReport(reports.first);
+              messenger.showSnackBar(SnackBar(content: Text(err ?? tr('Bericht an deine Mail-Adresse geschickt.'))));
+            },
+            icon: const Icon(Icons.mail_outline, size: 16),
+            label: Text(tr('Per Mail an mich')),
+          ),
         for (final f in reports.take(3))
           OutlinedButton.icon(
             onPressed: () => NativeFiles.share(f.path),
@@ -533,6 +543,22 @@ class _QualityState extends State<_Quality> {
             label: Text(f.uri.pathSegments.last.replaceAll('Junels-Qualitaetsbericht ', '').replaceAll('.md', '')),
           ),
       ]),
+      const SizedBox(height: 14),
+      Text(tr('Was Junels gelernt hat'), style: t.titleSmall),
+      const SizedBox(height: 4),
+      if (app.lessons.isEmpty)
+        Text(tr('Noch nichts – nach der ersten Selbstdiagnose stehen hier Erfahrungen, die Junels künftig beachtet.'), style: t.bodySmall)
+      else
+        for (final l in app.lessons)
+          Row(children: [
+            Expanded(child: Text(l.text, style: t.bodySmall?.copyWith(color: l.active ? null : c.faint))),
+            Switch(value: l.active, onChanged: (v) => app.setLessonActive(l, v)),
+            IconButton(
+              tooltip: tr('Vergessen'),
+              icon: const Icon(Icons.delete_outline, size: 18),
+              onPressed: () => app.removeLesson(l),
+            ),
+          ]),
     ]);
   }
 }

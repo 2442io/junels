@@ -597,6 +597,8 @@ class AppSettings {
     this.voiceRouting = '',
     this.voiceKnowledge = const [],
     this.qualityWeekly = true,
+    this.magnitudeOffered = false,
+    this.computeViaMagnitude = false,
     this.qualityLast,
     this.automationModel = '',
     this.onPremId,
@@ -717,7 +719,7 @@ class AppSettings {
     'contextSize', 'contextAuto', 'lastModelId', 'autoLoadLastModel', 'enabledTools', 'darkMode', 'uiStyle', 'designVersion', 'appLanguage', 'guard', 'sttModelId',
     'ttsVoiceId', 'systemVoice', 'sttLanguage', 'autoSpeak', 'sendAfterVoice', 'voiceManualEnd', 'voiceWakeWord',
     'voiceBargeIn', 'routing', 'autoModel', 'hybridFirst', 'hybridTarget', 'voicePauseMs', 'voiceSmartTurn', 'voiceBackchannel', 'voiceModel', 'voiceModelId', 'pocketOffered', 'pocketVoice', 'voiceEnglish', 'voiceNearField',
-    'voiceSmartVad', 'activeProfileId', 'allowedApps', 'modelSpeeds', 'heartbeat', 'fastModelId', 'strongModelId', 'subtaskModel', 'automationModel', 'voiceRouting', 'qualityLast',
+    'voiceSmartVad', 'activeProfileId', 'allowedApps', 'modelSpeeds', 'heartbeat', 'fastModelId', 'strongModelId', 'subtaskModel', 'automationModel', 'voiceRouting', 'qualityLast', 'magnitudeOffered', 'computeViaMagnitude',
   ];
 
   /// Momentaufnahme der gerätebezogenen Einstellungen.
@@ -781,6 +783,10 @@ class AppSettings {
 
   /// Einmal pro Woche: Chats und Fehler prüfen, Unbeantwortetes zusammenfassen (Qualitätsbericht)
   bool qualityWeekly;
+
+  /// Magnitude auf diesem Rechner: schon angeboten / Junels-Rechner rechnet damit
+  bool magnitudeOffered;
+  bool computeViaMagnitude;
   DateTime? qualityLast;
 
   /// Modell für Automatik (geplante Aufgaben, Abläufe ohne eigene Wahl): '' = wie eingestellt, 'strong', 'm:…', 'p:…'
@@ -917,6 +923,8 @@ class AppSettings {
         if (voiceRouting.isNotEmpty) 'voiceRouting': voiceRouting,
         if (voiceKnowledge.isNotEmpty) 'voiceKnowledge': voiceKnowledge,
         if (!qualityWeekly) 'qualityWeekly': false,
+        if (magnitudeOffered) 'magnitudeOffered': true,
+        if (computeViaMagnitude) 'computeViaMagnitude': true,
         if (qualityLast != null) 'qualityLast': qualityLast!.toIso8601String(),
         if (automationModel.isNotEmpty) 'automationModel': automationModel,
         if (onPremId != null) 'onPremId': onPremId,
@@ -1025,6 +1033,8 @@ class AppSettings {
         voiceRouting: j['voiceRouting'] as String? ?? '',
         voiceKnowledge: [for (final k in (j['voiceKnowledge'] as List?) ?? const []) '$k'],
         qualityWeekly: j['qualityWeekly'] != false,
+        magnitudeOffered: j['magnitudeOffered'] == true,
+        computeViaMagnitude: j['computeViaMagnitude'] == true,
         qualityLast: DateTime.tryParse('${j['qualityLast'] ?? ''}'),
         automationModel: j['automationModel'] as String? ?? '',
         onPremId: j['onPremId'] as String?,
