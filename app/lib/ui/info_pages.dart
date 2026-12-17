@@ -14,6 +14,9 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.188.0', [
+    'Handy mit kleinem Context: statt „Die Anfrage ist zu lang für das Context-Fenster“ strafft Junels jetzt den eigenen Hintergrund (Erfahrungen, Ziele, Zusatzregeln) und antwortet trotzdem – sehr lange Diktate werden notfalls gekürzt',
+  ]),
   ('1.187.0', [
     'Gespräch: Junels sagt nicht mehr „nicht verstanden, bitte wiederholen“, wenn dein Text erkannt wurde – kleine Erkennungsfehler werden wohlwollend gedeutet; kommt die Ausrede trotzdem, antwortet das Modell einmal neu',
     'Aufzählungen („Erstens … Zweitens … und wann fahren wir nach Salzburg?“) gelten nicht mehr als bloße Mitteilung: statt nur „Alles klar.“ geht Junels auf jeden Punkt ein',

@@ -2901,6 +2901,16 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
         'reines Nachsprechen fällt weg, wenn noch etwas bleibt');
   });
 
+  await group('Kleiner Context: System-Prompt wird gestrafft', () async {
+    final sys = 'Du bist Junels.\n\n${'Erfahrungen aus früheren Gesprächen: ' * 20}\n\n${'Ziele des Nutzers: Grundstück ' * 10}\n\n'
+        'Du arbeitest in Schritten und antwortest IMMER mit genau einem JSON-Objekt.\n\nVerfügbare Tools:\n- web_search: sucht';
+    final a = shrinkSystemPrompt(sys)!;
+    check(!a.contains('Erfahrungen aus früheren') && a.contains('Ziele des Nutzers') && a.contains('JSON') && a.startsWith('Du bist Junels'), 'längster Zusatz fällt zuerst');
+    final b = shrinkSystemPrompt(a)!;
+    check(!b.contains('Ziele des Nutzers') && b.contains('Verfügbare Tools'), 'dann der nächste');
+    check(shrinkSystemPrompt(b) == null, 'Format und Werkzeuge bleiben');
+  });
+
   await group('Gespräch weicht nicht aus', () async {
     const q = 'Ich brauche heute Folgendes. Erstens Termin beim Wein und Co. Zweitens Getränke. Drittens Einkaufen Hofer. Viertens Darwin schneiden lassen. '
         'Fünftens, wann fahren wir nach Salzburg Planung? Danke dir.';

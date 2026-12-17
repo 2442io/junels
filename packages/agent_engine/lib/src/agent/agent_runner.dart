@@ -755,6 +755,7 @@ class AgentRunner {
     required int reserve,
   }) async {
     final budget = engine.contextSize - reserve - 16;
+    var sys = system;
     final hist = List<ChatMessage>.of(history);
     final work = List<ChatMessage>.of(scratch);
     var inputText = input;
@@ -775,7 +776,7 @@ class AgentRunner {
 
     while (true) {
       final msgs = [
-        ChatMessage('system', system),
+        ChatMessage('system', sys),
         if (earlier.isNotEmpty) ChatMessage('user', '[Früher in diesem Chat (gekürzt):\n${digest(earlier, 600)}]'),
         ...hist,
         ChatMessage('user', inputText),
@@ -805,6 +806,17 @@ class AgentRunner {
           work[i] = ChatMessage(work[i].role, cut(work[i].content));
         }
         inputText = cut(inputText);
+        continue;
+      }
+      // Kleiner Context (Handy, 2048): lieber den System-Prompt straffen als gar nicht antworten.
+      // Erst die längsten Zusatz-Absätze in der Mitte (Erfahrungen, Ziele, Quellen-Regeln …), Anfang und Werkzeugliste bleiben.
+      final trimmed = shrinkSystemPrompt(sys);
+      if (trimmed != null) {
+        sys = trimmed;
+        continue;
+      }
+      if (inputText.length > 700) {
+        inputText = '${inputText.substring(0, 600)}\n[… gekürzt]';
         continue;
       }
       throw EngineException('Die Anfrage ist zu lang für das Context-Fenster ($n Tokens, Budget $budget). '
@@ -876,4 +888,21 @@ String stepDigest(String assistant, String? observation) {
   }
   final obs = observation == null ? '' : ' → ${compactLine(observation.replaceFirst(RegExp(r'^\s*(Beobachtung|Ergebnis)[^:]*:\s*'), ''), 160)}';
   return '- $head$obs';
+}
+
+
+/// Den längsten entbehrlichen Absatz aus dem System-Prompt entfernen, damit er in einen kleinen Context passt.
+/// Bleiben immer: der erste Absatz (wer Junels ist), Antwortformat (JSON), Werkzeugliste und Regeln.
+/// null = nichts mehr zu kürzen.
+String? shrinkSystemPrompt(String system) {
+  final paras = system.split(RegExp(r'\n\s*\n'));
+  final keep = RegExp(r'JSON|Verfügbare Tools|^\s*Regeln:|final_answer', multiLine: true);
+  var longest = -1;
+  for (var i = 1; i < paras.length; i++) {
+    if (keep.hasMatch(paras[i]) || paras[i].trim().length < 120) continue;
+    if (longest < 0 || paras[i].length > paras[longest].length) longest = i;
+  }
+  if (longest < 0) return null;
+  paras.removeAt(longest);
+  return paras.join('\n\n');
 }
