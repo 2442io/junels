@@ -333,3 +333,34 @@ String stripMetaSentences(String text) {
   final kept = _sentences(text).where((x) => !_metaSentence.hasMatch(x)).join().trim();
   return kept.length < 15 ? text : kept;
 }
+
+// ---------------------------------------------------------------- Ausweichende Antworten
+
+final _notUnderstood = RegExp(
+    r'(nicht (ganz |richtig |genau )?verstanden|nicht verstehen|unverständlich|kannst du (das |es |deine frage )?(bitte )?(noch ?mal |nochmals )?(wiederholen|anders formulieren|genauer sagen)|'
+    r'bitte wiederhol|sag (das|es) (bitte )?(noch ?mal|nochmals)|did ?n.t (quite )?(catch|understand)|could you (please )?repeat)',
+    caseSensitive: false);
+
+/// Hat der Nutzer etwas gefragt oder aufgezählt (statt nur etwas mitzuteilen)?
+bool asksSomething(String input) =>
+    input.contains('?') ||
+    RegExp(r'\b(erstens|zweitens|drittens|viertens|first(ly)?|second(ly)?)\b|^\s*(\d+[.)]|[-*•])\s', caseSensitive: false, multiLine: true)
+        .hasMatch(input);
+
+/// Weicht die Antwort aus, obwohl eine klare Nachricht da ist? – „Hab dich nicht verstanden, wiederhol bitte“
+/// bei einem langen, lesbaren Text, oder nur „Alles klar.“/👍 auf eine Frage bzw. Aufzählung.
+/// Liefert den Hinweis für einen zweiten Versuch (null = Antwort ist in Ordnung).
+String? evasiveAnswerHint(String answer, String userInput) {
+  final a = answer.trim();
+  final words = userInput.trim().split(RegExp(r'\s+')).where((w) => w.length > 1).length;
+  if (a.length < 220 && words >= 5 && _notUnderstood.hasMatch(a)) {
+    return 'Du hast geantwortet, du hättest nichts verstanden – die Nachricht ist aber lesbar. Die Spracherkennung macht kleine Fehler: '
+        'rate wohlwollend, was gemeint ist, und antworte jetzt darauf.';
+  }
+  final bare = a.replaceAll(RegExp(r'[\s.!👍🙏👌😊]+'), ' ').trim().toLowerCase();
+  if (asksSomething(userInput) && words >= 4 && (bare.isEmpty || RegExp(r'^(alles klar|ok(ay)?|verstanden|gut|notiert|got it|sure)$').hasMatch(bare))) {
+    return 'Die Nachricht enthält eine Frage oder eine Aufzählung von Aufgaben – „Alles klar“ reicht nicht. Beantworte die Fragen '
+        'und erledige oder bestätige die Punkte konkret (z. B. als Liste oder Erinnerungen anlegen).';
+  }
+  return null;
+}

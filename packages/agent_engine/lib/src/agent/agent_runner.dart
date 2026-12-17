@@ -6,7 +6,7 @@ import 'dart:convert';
 
 import '../llama_engine.dart';
 import 'answer_cleanup.dart';
-import 'answer_quality.dart' show isMetaAnswer, stripMetaSentences;
+import 'answer_quality.dart' show isMetaAnswer, stripMetaSentences, evasiveAnswerHint;
 import '../documents/design.dart' show designReferencesIn;
 import '../documents/slide_plan.dart';
 import 'grammar.dart';
@@ -534,6 +534,13 @@ class AgentRunner {
           metaRetries++;
           hint = 'Deine Antwort hat über die Frage geredet statt sie zu beantworten. Antworte jetzt DIREKT dem Nutzer, '
               'in Du-Form, wie ein Mensch – beantworte, was du kannst, und frag höchstens in einem Satz nach, was unklar ist.';
+          continue;
+        }
+        // „Hab dich nicht verstanden“ bei lesbarem Text / nur „Alles klar.“ auf eine Frage oder Aufzählung: einmal neu
+        final evasive = evasiveAnswerHint(answer, ctx.userRequest.isEmpty ? input : ctx.userRequest);
+        if (evasive != null && metaRetries < 1 && step < maxSteps) {
+          metaRetries++;
+          hint = evasive;
           continue;
         }
         answer = stripMetaSentences(answer);

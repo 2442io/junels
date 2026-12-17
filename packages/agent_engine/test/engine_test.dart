@@ -2901,6 +2901,17 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
         'reines Nachsprechen fällt weg, wenn noch etwas bleibt');
   });
 
+  await group('Gespräch weicht nicht aus', () async {
+    const q = 'Ich brauche heute Folgendes. Erstens Termin beim Wein und Co. Zweitens Getränke. Drittens Einkaufen Hofer. Viertens Darwin schneiden lassen. '
+        'Fünftens, wann fahren wir nach Salzburg Planung? Danke dir.';
+    check(asksSomething(q), 'Aufzählung mit Frage erkannt');
+    check(evasiveAnswerHint('Alles klar.', q) != null, '„Alles klar.“ auf Aufzählung reicht nicht');
+    check(evasiveAnswerHint('Ich habe dich leider nicht verstanden. Kannst du das bitte wiederholen?', q) != null, '„nicht verstanden“ bei lesbarem Text');
+    check(evasiveAnswerHint('Alles klar.', 'Ich bin morgen im Büro.') == null, 'echte Mitteilung: „Alles klar.“ passt');
+    check(evasiveAnswerHint('Hier deine Liste: Wein und Co, Hofer, Darwin. Salzburg planen wir am Wochenende.', q) == null, 'richtige Antwort bleibt');
+    check(evasiveAnswerHint('Was meinst du?', 'äh') == null, 'Nachfrage bei Kauderwelsch erlaubt');
+  });
+
   await group('Antwortet wie ein Mensch', () async {
     const bad = 'Die Frage "wie funktioniert die selbstsnalyze?" ist sehr vage. Ich muss wissen, auf welche "Selbstanalyse" sich der Benutzer bezieht, '
         'um eine präzise Antwort geben zu können. Da ich keine spezifische Kontextinformation habe, werde ich eine allgemeine Antwort geben '

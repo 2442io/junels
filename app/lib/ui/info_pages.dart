@@ -14,6 +14,10 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.187.0', [
+    'Gespräch: Junels sagt nicht mehr „nicht verstanden, bitte wiederholen“, wenn dein Text erkannt wurde – kleine Erkennungsfehler werden wohlwollend gedeutet; kommt die Ausrede trotzdem, antwortet das Modell einmal neu',
+    'Aufzählungen („Erstens … Zweitens … und wann fahren wir nach Salzburg?“) gelten nicht mehr als bloße Mitteilung: statt nur „Alles klar.“ geht Junels auf jeden Punkt ein',
+  ]),
   ('1.186.0', [
     'Benachrichtigungen und Verlauf zusammengelegt: unter der Glocke eine Seite mit zwei Reitern (wischen wechselt); im Schnellmenü entfällt der eigene Punkt „Verlauf“, „Im Verlauf suchen“ öffnet direkt den zweiten Reiter',
   ]),
