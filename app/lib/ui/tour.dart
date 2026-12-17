@@ -124,12 +124,12 @@ class _TourPageState extends State<_TourPage> {
   @override
   void initState() {
     super.initState();
-    ShellControls.immersive.value++;
+    ShellControls.popup.value++;
   }
 
   @override
   void dispose() {
-    ShellControls.immersive.value--;
+    ShellControls.popup.value--;
     super.dispose();
   }
 

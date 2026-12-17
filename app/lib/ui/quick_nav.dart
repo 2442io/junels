@@ -259,7 +259,10 @@ class QuickFabLayer extends StatelessWidget {
       ListenableBuilder(
         listenable: Listenable.merge([ShellControls.pages, ShellControls.popup, ShellControls.immersive, ShellControls.pageActions, MacSidebar.collapsed, JunelsSeat.away]),
         builder: (context, _) {
-          if (ShellControls.popup.value > 0 || ShellControls.immersive.value > 0) return const SizedBox.shrink();
+          // Die Figur mit dem Schnellmenü ist auf JEDER Seite da – auch im Gespräch, beim Anrufen und Mitschreiben
+          // (dort rechts am Rand, damit sie keine Knöpfe verdeckt). Nur Dialoge und die Tour blenden sie aus.
+          if (ShellControls.popup.value > 0) return const SizedBox.shrink();
+          final immersive = ShellControls.immersive.value > 0;
           final scheme = Theme.of(context).colorScheme;
           void open() {
             final ctx = ShellControls.navigatorKey.currentState?.overlay?.context;
@@ -278,6 +281,7 @@ class QuickFabLayer extends StatelessWidget {
               child: FloatingJunels(
                 app: app,
                 onTap: open,
+                immersive: immersive,
                 // Diese Seite hat eigene Menüpunkte (z. B. „Neu“): Die Figur macht darauf aufmerksam
                 badge: extra.isEmpty
                     ? null
@@ -296,7 +300,8 @@ class QuickFabLayer extends StatelessWidget {
           if (!phone || mq.viewInsets.bottom > 0 || ShellControls.pages.value <= 1) return const SizedBox.shrink();
           return Positioned(
             right: 16,
-            bottom: 16 + mq.padding.bottom,
+            top: immersive ? mq.padding.top + kToolbarHeight + 12 : null,
+            bottom: immersive ? null : 16 + mq.padding.bottom,
             child: Material(
               color: scheme.primaryContainer,
               shape: const CircleBorder(),

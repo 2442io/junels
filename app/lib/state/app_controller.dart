@@ -9149,7 +9149,13 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     if (!usedCloud && via?.startsWith('On-Prem') != true && esc != null && !headless) {
       // „gescheitert“ = Fehler, leer – oder das Modell sagt selbst, dass es die Antwort nicht weiß
       final head = answer.text.trim().length > 300 ? answer.text.trim().substring(0, 300) : answer.text.trim();
-      final failed = answer.error != null || head.isEmpty || (answer.reaction == null && (_unsure.hasMatch(head) || deniesCapability(head)));
+      // Nur wirklich gescheitert: Fehler, leer, oder die Antwort BESTEHT aus „weiß ich nicht“/Absage
+      // (früher reichte „keine Daten“ irgendwo in den ersten 300 Zeichen – dann ging fast jede Antwort in die Cloud)
+      final first = RegExp(r'^[^.!?\n]*[.!?]?').stringMatch(head) ?? head;
+      final searched = answer.steps.any((st) => const {'web_search', 'web_fetch', 'browser', 'site_search'}.contains(st.tool) && !st.isError);
+      final failed = answer.error != null ||
+          head.isEmpty ||
+          (answer.reaction == null && !searched && answer.text.trim().length < 400 && (_unsure.hasMatch(first) || deniesCapability(head)));
       answer.cloudOffer = true;
       final toCloud = escalatesToCloud(conv);
       final ask = cloudConsentHandler;
@@ -9162,7 +9168,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         if (choice != NetworkChoice.deny) {
           final i = conv.entries.indexOf(answer);
           if (i > 0) {
-            appLog('KI-Modus', 'Gerät ohne Antwort – weiter mit ${esc.name}');
+            appLog('KI-Modus', 'Gerät ohne Antwort (${answer.error != null ? 'Fehler: ${answer.error}' : head.isEmpty ? 'leer' : 'unsicher/Absage: ${first.length > 80 ? first.substring(0, 80) : first}'}) – weiter mit ${esc.name}');
             await resendFrom(i - 1, cloud: true);
             return;
           }

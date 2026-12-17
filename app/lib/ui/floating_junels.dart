@@ -16,12 +16,15 @@ import 'theme.dart';
 final junelsFloating = ValueNotifier<bool>(false);
 
 class FloatingJunels extends StatefulWidget {
-  const FloatingJunels({super.key, required this.app, required this.onTap, this.badge, this.size = 52});
+  const FloatingJunels({super.key, required this.app, required this.onTap, this.badge, this.size = 52, this.immersive = false});
   final AppController app;
   final VoidCallback onTap;
 
   /// Kleines Zeichen oben rechts (z. B. „diese Seite hat eigene Menüpunkte“)
   final Widget? badge;
+
+  /// Vollbild-Seite (Gespräch, Anruf, Mitschrift): ohne Eingabefeld rechts statt links unten
+  final bool immersive;
   final double size;
 
   @override
@@ -90,7 +93,8 @@ class _FloatingJunelsState extends State<FloatingJunels> with SingleTickerProvid
         if (_docked && seat != null) {
           rest = seat.topLeft;
         } else {
-          final (dx, dy) = _docked ? (0.0, 1.0) : _dock;
+          // Vollbild-Seite: rechts, gut ein Drittel hoch (dort sind keine Knöpfe), sonst wie eingestellt
+          final (dx, dy) = widget.immersive ? (1.0, 0.38) : (_docked ? (0.0, 1.0) : _dock);
           rest = Offset(left0 + (right0 - left0).clamp(0, double.infinity) * dx, top0 + (bottom0 - top0).clamp(0, double.infinity) * dy);
         }
         final pos = _drag ?? rest;
@@ -116,7 +120,7 @@ class _FloatingJunelsState extends State<FloatingJunels> with SingleTickerProvid
         }
 
         // Unterwegs (läuft zur Karte, hört groß zu): die Bühne zeigt die Figur – hier nichts
-        if (away && _drag == null) return const SizedBox.shrink();
+        if (away && _drag == null && !widget.immersive) return const SizedBox.shrink();
         final onSeat = _docked && seat != null && _drag == null;
         final size = onSeat ? seat.shortestSide : widget.size;
         return Stack(children: [

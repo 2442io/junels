@@ -14,6 +14,10 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.185.0', [
+    'Hybrid bleibt am Gerät: In die Cloud (bzw. auf den Rechner) geht eine Frage nur noch, wenn die Antwort am Gerät wirklich gescheitert ist – Fehler, leer oder eine reine „weiß ich nicht“-Antwort. Früher reichte „keine Daten“ irgendwo im Text; nach einer Websuche wird nie mehr ausgewichen. Im Protokoll steht, warum ausgewichen wurde',
+    'Die Junels-Figur mit dem Schnellmenü ist jetzt auf jeder Seite da – auch im Gespräch, beim Anrufen und Mitschreiben (dort rechts am Rand, damit sie keine Knöpfe verdeckt)',
+  ]),
   ('1.184.0', [
     'Gespräch: Bestätigungen wie „Ich erinnere dich morgen, bei Fressnapf anzurufen“ wurden als bloßes Nachsprechen deiner Worte herausgefiltert – dann blieb nichts übrig („Keine Antwort erhalten“). Jetzt wird nie die ganze Antwort weggefiltert',
     'Kommt die Antwort nur im Chat an (Schnellweg, Erinnerung, Fehler), liest Junels sie im Gespräch trotzdem vor; läuft noch eine andere Antwort, sagt Junels das statt „keine Antwort“',
