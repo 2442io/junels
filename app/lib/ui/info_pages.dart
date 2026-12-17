@@ -14,6 +14,12 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.191.0', [
+    'Listen: „Mach eine Liste mit …“, „Termingliste“, „Ich hätte eine Liste gebraucht“ ergeben jetzt eine Checkliste mit allen genannten Punkten – statt Öffnungszeiten im Web zu suchen oder nur „Alles klar.“',
+    '„Okay, danke dir.“ ist ein Dank, keine Zusage: keine Werkzeuge, keine Internet-Frage, nur eine kurze Reaktion',
+    'Internet abgelehnt: Junels weiß im nächsten Satz noch davon (kein „nicht verstanden“ mehr auf „Ich sagte nein“) und fragt 15 Minuten lang nicht erneut',
+    'Wünsche ohne Fragezeichen („Ich hätte … gebraucht“, „Kannst du …“) gelten nicht mehr als bloße Mitteilung',
+  ]),
   ('1.190.0', [
     'Gespräch schneller: Die Gesprächsregeln stehen jetzt im vorgerechneten Teil (einmal beim Start berechnet) statt bei jeder Frage neu – pro Frage hat das Modell deutlich weniger zu lesen',
     'Gespräch am Handy: weniger Wissens-Auszug pro Frage (kürzerer Prompt, schnellere erste Worte)',

@@ -2857,9 +2857,22 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
 
   // --------------------------------------------------------------- Internet
 
+  /// Zuletzt abgelehnte Internet-Frage je Chat – 15 Minuten lang nicht erneut fragen
+  final Map<String, DateTime> _internetDeniedAt = {};
+
+  bool _recentlyDenied(Conversation conv) {
+    final d = _internetDeniedAt[conv.id];
+    return d != null && DateTime.now().difference(d) < const Duration(minutes: 15);
+  }
+
   Future<bool> _requestNetwork(Conversation conv, String purpose) async {
     if (conv.internetOff) return false;
     if (conv.internetAllowed || _turnInternetAllowed) return true;
+    final denied = _internetDeniedAt[conv.id];
+    if (denied != null && DateTime.now().difference(denied) < const Duration(minutes: 15)) {
+      appLog('Internet', 'Vor kurzem abgelehnt – nicht erneut gefragt: $purpose');
+      return false;
+    }
     // Im Gespräch: per Stimme fragen (Ja/Nein), mit Knöpfen am Gesprächsbildschirm – kein Dialog
     final voiceAsk = voiceConsentHandler;
     final ask = consentHandler;
@@ -2869,16 +2882,19 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     switch (choice) {
       case NetworkChoice.once:
         _turnInternetAllowed = true;
+        _internetDeniedAt.remove(conv.id);
         return true;
       case NetworkChoice.chat:
         unawaited(logActivity(Activity(kind: 'internet', title: 'Internet für einen Chat freigegeben', detail: purpose,
             approval: voiceAsk != null ? 'Du hast im Gespräch „Ja“ gesagt' : 'Du hast „Für diesen Chat“ gewählt',
             conversationId: conv.id, undo: const {'op': 'internet'})));
         conv.internetAllowed = true;
+        _internetDeniedAt.remove(conv.id);
         await storage.saveConversation(conv);
         notifyListeners();
         return true;
       case NetworkChoice.deny:
+        _internetDeniedAt[conv.id] = DateTime.now();
         return false;
     }
   }
@@ -8440,7 +8456,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         (requiredToolFor(prevUser)?.contains(RegExp('create_|edit_file')) ?? false);
     // „Ja, bitte.“ auf ein Angebot („Soll ich dir das als Textdatei speichern?“): das Angebot bestimmt die Werkzeuge mit
     final lastAnswer = conv.entries.lastWhere((e) => e.role == 'assistant' && e.text.trim().isNotEmpty, orElse: () => ChatEntry(role: 'assistant')).text;
-    final offer = isAffirmation(input) && lastAnswer.isNotEmpty
+    final offer = isAffirmation(input) && !isThanksOnly(input) && lastAnswer.isNotEmpty
         ? lastAnswer.substring(math.max(0, lastAnswer.length - 400))
         : '';
     final gateText = offer.isNotEmpty
@@ -8515,6 +8531,18 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     } else if (quickCalc(input) == null && _skillFits(input) && !runTools.any((t) => t.name == 'skill')) {
       // Katalog der eigenen Skills (nur Name + Zweck); die Anleitung lädt das Modell erst, wenn eine passt
       runTools = [...runTools, skillLoadTool];
+    }
+    // Nur ein Dank: kurz reagieren – keine Werkzeuge, keine Internet-Frage
+    final thanksOnly = skill == null && isThanksOnly(input);
+    if (thanksOnly) {
+      runTools = const [];
+      requiredTool = null;
+    }
+    // Liste gewünscht: die Liste schreiben, nicht jeden Punkt im Web nachschlagen
+    final listWanted = skill == null && !thanksOnly && wantsList(input) && (requiredTool == null || !requiredTool.contains('create_'));
+    if (listWanted) {
+      runTools = [for (final t in runTools) if (!const {'web_search', 'site_search', 'web_fetch', 'browser', 'news', 'product_info', 'weather'}.contains(t.name)) t];
+      if (requiredTool != null && !runTools.any((t) => requiredTool!.split('|').contains(t.name))) requiredTool = null;
     }
     // Format verlangt eine Datei/ein Diagramm: das Werkzeug muss dabei sein (auch bei Skills)
     if (viewTool != null && !runTools.any((t) => t.name == viewTool)) {
@@ -8624,11 +8652,22 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     final correction = RegExp(r'^\W*(ich (mein(t)?e|wollte)|gemeint|nein\b|doch\b|eigentlich|aber\b|nicht\b|no\b|i meant)', caseSensitive: false).hasMatch(input);
     // vorige Runde (vor deiner Frage und der neuen Antwort) liegt keine 3 Minuten zurück
     final recentTurn = conv.entries.length >= 3 && DateTime.now().difference(conv.entries[conv.entries.length - 3].time).inMinutes < 3;
-    final infoGiven = skill == null && !guideNow && calc == null && docs.isEmpty && view.isEmpty && !correction && !(voice && recentTurn) && !asksSomething(input) && isInfoOnly(input);
+    final infoGiven = skill == null && !guideNow && calc == null && docs.isEmpty && view.isEmpty && !correction && !(voice && recentTurn) && !asksSomething(input) && !listWanted && !thanksOnly && isInfoOnly(input);
     if (infoGiven) {
       turnInput = '$turnInput\n\n[Das ist eine Mitteilung, keine Frage. Ist sie für später wichtig, speichere sie mit remember. '
           '${voice ? 'Antworte dann nur mit „Alles klar.“' : 'Antworte dann NUR mit einem passenden Emoji (meist 👍), ohne weiteren Text.'} '
           'Frag nur nach, wenn etwas Wesentliches fehlt, das du später brauchst.]';
+    }
+    if (listWanted) {
+      turnInput = '$turnInput\n\n[Der Nutzer will eine Liste. Schreib sie direkt als Antwort: als Checkliste (eine Zeile je Punkt mit „- [ ] “), '
+          'jeden genannten Punkt übernehmen (Erkennungsfehler sinnvoll korrigieren), bei Bedarf kurz ergänzen. Nichts im Internet nachschlagen.'
+          '${voice ? ' Sag dazu nur kurz, dass die Liste im Chat steht, und nenne die Punkte knapp.' : ''}]';
+    }
+    // Eben nach Internet gefragt und abgelehnt: das soll das Modell wissen (steht sonst nirgends im Verlauf)
+    final denied = _internetDeniedAt[conv.id];
+    if (denied != null && DateTime.now().difference(denied) < const Duration(minutes: 15)) {
+      turnInput = '$turnInput\n\n[Du hattest vorhin gefragt, ob du ins Internet darfst – der Nutzer hat Nein gesagt. '
+          'Frag nicht noch einmal, antworte mit deinem eigenen Wissen.]';
     }
     if (voice) turnInput = '$turnInput\n\n${voiceTurnHint()}';
     // Guardrails: Themen (nur allgemein oder gar nicht)
@@ -8774,7 +8813,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     // Ausdrücklicher Such-Wunsch („such mir …“, „recherchier das“, „du suchst sonst auch“): sofort suchen –
     // kleine Modelle entscheiden sich sonst gegen das Werkzeug und sagen ab
     if (!pilotDone && direct == null && calc == null && docs.isEmpty && skill == null && !guideNow && !runner.isStopped &&
-        deviceOnline && !conv.internetOff && wantsWebSearch(input)) {
+        deviceOnline && !conv.internetOff && !listWanted && !thanksOnly && !_recentlyDenied(conv) && wantsWebSearch(input)) {
       final search = activeTools.where((t) => t.name == 'web_search').firstOrNull;
       if (search != null) {
         final q = searchQueryFrom(input, [for (final m in history) if (m.role == 'user') m.content]);
@@ -8983,7 +9022,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         _complexConv[conv.id] = true; // nächste Runde: stärkeres Modell, wenn eines da ist
         final searched = answer.steps.any((st) => const {'web_search', 'web_fetch', 'browser', 'site_search'}.contains(st.tool));
         final search = activeTools.where((t) => t.name == 'web_search').firstOrNull;
-        if (!searched && search != null && deviceOnline && !conv.internetOff && !ToolRouter.wantsSkill(input)) {
+        if (!searched && search != null && deviceOnline && !conv.internetOff && !ToolRouter.wantsSkill(input) &&
+            !listWanted && !thanksOnly && !_recentlyDenied(conv)) {
           await _answerFromSearch(eng, history, input, answer, onAnswer, search, ctx);
         }
       }

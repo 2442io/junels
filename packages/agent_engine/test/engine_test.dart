@@ -2901,6 +2901,15 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
         'reines Nachsprechen fällt weg, wenn noch etwas bleibt');
   });
 
+  await group('Dank, Liste, Wunsch', () async {
+    check(isThanksOnly('Okay, danke dir.') && isThanksOnly('Super, vielen Dank!') && isThanksOnly('danke'), 'Dank erkannt');
+    check(!isThanksOnly('Ja, bitte.') && !isThanksOnly('Danke, und wie wird das Wetter morgen?'), 'Zusage/Frage ist kein reiner Dank');
+    check(wantsList('Liste mit folgenden Themen. Einkaufen, Auhof Center. Einkaufen, Wein und Co.'), 'Liste mit Punkten');
+    check(wantsList('Kannst mir eine Termingliste stellen.') && wantsList('Ich hätte eine Liste von dir gebraucht.'), 'Terminliste, Wunsch');
+    check(!wantsList('Such mir eine Liste der Öffnungszeiten im Internet'), 'ausdrückliche Suche bleibt Suche');
+    check(asksSomething('Ich hätte eine Liste von dir gebraucht.'), 'Wunsch ohne Fragezeichen ist keine Mitteilung');
+  });
+
   await group('Zeitbudget: nicht mit leeren Händen', () async {
     check(budgetFallbackAnswer(const []) == null, 'ohne Ergebnis keine Ersatzantwort');
     final a = budgetFallbackAnswer([('weather', 'Wien: 4 °C, Regen.')])!;

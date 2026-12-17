@@ -345,7 +345,29 @@ final _notUnderstood = RegExp(
 bool asksSomething(String input) =>
     input.contains('?') ||
     RegExp(r'\b(erstens|zweitens|drittens|viertens|first(ly)?|second(ly)?)\b|^\s*(\d+[.)]|[-*•])\s', caseSensitive: false, multiLine: true)
+        .hasMatch(input) ||
+    // Wunsch oder Auftrag ohne Fragezeichen („Ich hätte eine Liste gebraucht“, „Mach mir …“)
+    RegExp(r'\b(brauch\w*|gebraucht|hätte gern\w*|möchte|will|wollte|kannst|könntest|würdest|mach\w*|erstell\w*|schreib\w*|liste|checkliste)\b',
+            caseSensitive: false)
         .hasMatch(input);
+
+/// Nur ein Dank oder eine Bestätigung („Okay, danke dir.“, „Passt, super.“) – keine Zusage zu einem Angebot.
+/// Darauf kurz reagieren, ohne Werkzeuge und ohne Internet.
+bool isThanksOnly(String input) {
+  final t = input.trim().toLowerCase();
+  if (t.length > 60 || !RegExp(r'dank|thank|thx').hasMatch(t)) return false;
+  return RegExp(r'^(?:(?:ok(?:ay)?|okey|gut|sehr gut|super|perfekt|passt|prima|toll|top|cool|alles klar|klar|ja|vielen|lieben|herzlichen|'
+          r'danke(?:schön| schön| sehr)?|dank|thanks?|thank you|thx|dir|euch|ihnen|für alles|für die (?:info|hilfe|antwort))[\s,.!]*)+$')
+      .hasMatch(t);
+}
+
+/// Will der Nutzer eine Liste (Einkaufs-, Termin-, To-do-Liste, „Liste mit folgenden Punkten“)?
+/// Dann schreibt das Modell die Liste – statt im Web nach den einzelnen Punkten zu suchen.
+bool wantsList(String input) {
+  final t = input.toLowerCase();
+  return RegExp(r'\b(to-?do|checkliste|einkaufsliste|packliste|terminliste|termingliste|aufgabenliste|merkliste|liste)\b').hasMatch(t) &&
+      !RegExp(r'\b(such\w*|recherch\w*|öffnungszeit\w*|im (internet|netz|web)|google|preise? (von|für|vergleich))\b').hasMatch(t);
+}
 
 /// Weicht die Antwort aus, obwohl eine klare Nachricht da ist? – „Hab dich nicht verstanden, wiederhol bitte“
 /// bei einem langen, lesbaren Text, oder nur „Alles klar.“/👍 auf eine Frage bzw. Aufzählung.
