@@ -121,7 +121,7 @@ class _ChatViewState extends State<ChatView> {
     final entries = [for (final i in idx) all[i]];
     if (app.runningHere) _scrollToBottom();
     // Design „Begleiter“: Auftrag, Weg, Ergebnis – nur die aktuelle Runde ist offen
-    final companion = app.settings.uiStyle == 'begleiter' && !isFeed;
+    final companion = !isFeed && app.roundLayout(app.current);
     if (_roundsFor != app.current?.id) {
       _roundsFor = app.current?.id;
       _openRounds.clear();
@@ -1026,7 +1026,7 @@ class _UserBubble extends StatelessWidget {
       ),
     ]);
     // Design „Begleiter“: dein Auftrag steht ruhig über dem Weg – keine Sprechblase
-    if (app.settings.uiStyle == 'begleiter') {
+    if (app.roundLayout(app.current)) {
       final c = AppColors.of(context);
       return Padding(
         padding: const EdgeInsets.only(top: 14, bottom: 2),
@@ -1162,7 +1162,7 @@ class _AssistantMessage extends StatelessWidget {
     final waiting = live && entry.text.isEmpty && entry.steps.isEmpty;
     final cleaned = entry.text.contains("channel|>") || RegExp(r"<(think|thinking|reasoning|thought|analysis)>").hasMatch(entry.text) ? cleanModelText(entry.text) : entry.text;
     final shaped = !live && entry.view != null && entry.view != OutputView.text;
-    final companion = AppScope.of(context).settings.uiStyle == 'begleiter' && AppScope.of(context).current?.id != AppController.feedId;
+    final companion = AppScope.of(context).current?.id != AppController.feedId && AppScope.of(context).roundLayout(AppScope.of(context).current);
     final inner = Padding(
       padding: EdgeInsets.only(top: companion ? 0 : 8, bottom: companion ? 0 : 8, right: companion ? 0 : 24),
       child: Column(

@@ -2857,6 +2857,19 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
 
   // --------------------------------------------------------------- Internet
 
+  /// Design „Begleiter“: Runden als „Auftrag – Weg – Ergebnis“ mit nummerierten älteren Runden.
+  /// Das passt zu Aufträgen (Werkzeuge, Dateien), nicht zu einem Gespräch – das bleibt ein normaler Chat.
+  bool roundLayout(Conversation? c) {
+    if (settings.uiStyle != 'begleiter' || c == null) return false;
+    var answers = 0, tasks = 0;
+    for (final e in c.entries) {
+      if (e.role != 'assistant') continue;
+      answers++;
+      if (e.steps.any((s) => s.tool != null) || e.files.isNotEmpty || e.actions.isNotEmpty) tasks++;
+    }
+    return answers > 0 && tasks * 2 >= answers;
+  }
+
   /// Zuletzt abgelehnte Internet-Frage je Chat – 15 Minuten lang nicht erneut fragen
   final Map<String, DateTime> _internetDeniedAt = {};
 
