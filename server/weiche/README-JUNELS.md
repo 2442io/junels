@@ -1,4 +1,4 @@
-# Junels Agent-API hinter der Weiche 1.5.0
+# Junels Agent-API hinter der Weiche 1.5.1
 
 Speicher und SSO-Anmeldung für die Junels-App (Abgleich, Datenschutz-Stufen) – mit Kanälen Prod/Q/T,
 Verwaltung unter /control, Abnahme-Tests und Rollback. Nur Klar-URLs, keine Parameter in Adressen.

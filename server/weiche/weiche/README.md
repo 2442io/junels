@@ -31,6 +31,15 @@ Die Vorlagen nach `env/prod.env`, `env/q.env`, `env/t.env` kopieren und ausfüll
 | Datenbank je Kanal | eigene Datenbank | eine Datenbank, `DB_PREFIX` geo_ / q_geo_ / t_geo_ |
 | Notzugang im Passwort-Manager | `notzugang@blastified.ai` | `notzugang@snaff.ai` |
 
+## Neu in 1.5.1 – SSO-Client 1.3.1
+
+- `sso-client.php` auf **1.3.1**: Server-zu-Server-Aufrufe (Token, Schlüssel, Kopplung) gehen zuerst über **IPv4**
+  und erst bei einem Verbindungsfehler noch einmal über IPv6 – viele Hoster (u. a. easyname) erreichen die
+  eigene IPv6-Adresse nicht, dann scheiterte die Anmeldung mit „Anmeldung gerade nicht möglich“.
+- Fehlermeldungen im Server-Log nennen jetzt den genauen cURL-Fehler.
+- Update: in /control → „Weiche aktualisieren“ (oder per FTP nur `weiche/sso-client.php` ersetzen).
+  Kopplung, Anmeldungen und `data/` bleiben unverändert.
+
 ## Neu in 1.5.0 – Updates direkt aus /control holen
 
 - Neuer Bereich **„Updates von GitHub“** über „Neue Version hochladen“. Er zeigt die neueste App-Version und Weiche aus der Update-Liste und holt sie mit einem Klick („Holen“, optional direkt auf T; „Weiche aktualisieren“).

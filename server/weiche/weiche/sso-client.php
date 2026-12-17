@@ -32,7 +32,7 @@ final class Sso
 {
     const SSO_ISSUER = 'https://sso.2442.io';               // wird beim Download aus dem SSO eingetragen
     const SSO_NAME = 'SSO';                 // Name des SSO (APP_NAME), wird beim Download eingetragen
-    const VERSION = '1.3.0';
+    const VERSION = '1.3.1';
     const LIFETIME = 43200;              // Anmeldung auf dieser Webseite: 12 h, danach unsichtbar erneuert
     const LEEWAY = 60;
 
@@ -608,9 +608,16 @@ final class Sso
             curl_setopt_array($ch, [CURLOPT_CUSTOMREQUEST => $method, CURLOPT_HTTPHEADER => $headers, CURLOPT_RETURNTRANSFER => true,
                 CURLOPT_FOLLOWLOCATION => false, CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_TIMEOUT => 10, CURLOPT_USERAGENT => 'sso-client/' . self::VERSION]);
             if ($body !== null) curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
+            // Zuerst IPv4: Viele Hoster lassen einen Server nicht die eigene IPv6-Adresse erreichen
+            // (AAAA-Eintrag auf denselben Server). Bei Verbindungsfehler noch einmal automatisch (IPv6).
+            if (defined('CURLOPT_IPRESOLVE')) curl_setopt($ch, CURLOPT_IPRESOLVE, CURL_IPRESOLVE_V4);
             $res = curl_exec($ch);
+            if ($res === false && in_array(curl_errno($ch), [6, 7, 28], true) && (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE) === 0) {
+                if (defined('CURLOPT_IPRESOLVE')) curl_setopt($ch, CURLOPT_IPRESOLVE, CURL_IPRESOLVE_WHATEVER);
+                $res = curl_exec($ch);
+            }
             $status = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
-            if ($res === false) throw new RuntimeException('http request failed');
+            if ($res === false) throw new RuntimeException('http request failed: ' . curl_error($ch));
         } else {
             $ctx = stream_context_create(['http' => ['method' => $method, 'header' => implode("\r\n", $headers), 'content' => (string) $body,
                 'timeout' => 10, 'ignore_errors' => true, 'follow_location' => 0]]);

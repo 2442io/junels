@@ -15,7 +15,7 @@ date_default_timezone_set('Europe/Vienna');   // Zeiten in Verlauf, Wartungsseit
 
 final class Weiche
 {
-    const VERSION = '1.5.0';
+    const VERSION = '1.5.1';
 
     /**
      * App-Profil (weiche/app.php, ab 1.3.0): Name, Präfix, Health-Pfad, Asset-Ordner, Kanal-Pfade,
