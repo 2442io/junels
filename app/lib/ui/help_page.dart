@@ -897,7 +897,101 @@ Bitte prüfe wichtige Angaben – Zahlen, Termine, Namen, rechtliche oder medizi
 
 Der **Fokus-Modus** (Symbol oben rechts im Chat) blendet alle Leisten aus – nur der Chat bleibt.''',
   ),
+  HelpArticle(
+    id: 'selfcheck',
+    category: 'App & Sicherheit',
+    icon: Icons.health_and_safety_outlined,
+    title: 'Selbstdiagnose & was Junels lernt',
+    summary: 'Einmal pro Woche prüft Junels Chats und Protokoll, lernt daraus und schlägt Verbesserungen vor.',
+    open: 'analytics',
+    keywords: 'selbstdiagnose selbstanalyse analyse qualität qualitätsbericht bericht lernen gelernt erfahrungen verbessern fehler protokoll vorschläge feature',
+    body: '''Die **Selbstdiagnose** läuft einmal pro Woche von selbst (oder sofort unter **Auswertung → Qualität der Antworten → Selbstdiagnose jetzt**).
+
+**Was geprüft wird**
+- Antworten der letzten 7 Tage: Absagen („kann ich nicht“), Fehler, abgebrochene oder abgeschnittene Antworten, Daumen runter, Unmut („Schwachsinn“, „nochmal“), wiederholte Fragen, sehr langsame Antworten.
+- Modelle: wie oft sie scheitern, wie schnell sie sind. Werkzeuge: wie oft sie fehlschlagen. Das Protokoll: häufigste Fehler.
+
+**Was daraus wird**
+- Ein **Bericht** (Markdown) zum Teilen oder per Mail an dich – Passwörter und Kontonummern werden geschwärzt, private Chats bleiben außen vor.
+- **Erfahrungen**: Junels merkt sich, was schiefging (z. B. „zu Grundstücken nicht absagen, sondern suchen“) und beachtet das künftig. Du siehst sie unter „Was Junels gelernt hat“ und kannst jede abschalten oder löschen.
+- **Vorschläge**: wiederkehrende Fragen als Skill oder Automation, dazu Ideen für neue Funktionen.''',
+  ),
+  HelpArticle(
+    id: 'magnitude',
+    category: 'Modelle & Anbieter',
+    icon: Icons.bolt,
+    title: 'Magnitude & Junels-Rechner',
+    summary: 'Schnelle Engine am Mac, verschlüsselt fürs Handy nutzbar.',
+    open: 'settings:providers',
+    keywords: 'magnitude rechner mac schneller server verschlüsselt kopplung handy',
+    body: '''Läuft **Magnitude** (magnitude.dev) auf deinem Mac, erkennt Junels es und bindet es auf Wunsch ein (Einstellungen → KI → Anbieter → Magnitude).
+
+Mit „Junels-Rechner rechnet mit Magnitude“ nutzen Handy und iPad die schnelle Engine über deinen Mac – Ende-zu-Ende verschlüsselt mit dem Kopplungscode, nur im eigenen Netz oder per VPN. Magnitude selbst bleibt auf 127.0.0.1 und ist vom Netz aus nicht erreichbar.''',
+  ),
+  HelpArticle(
+    id: 'typing',
+    category: 'Chat',
+    icon: Icons.spellcheck,
+    title: 'Tippfehler & Senden während des Ladens',
+    summary: 'Tippfehler werden beim Senden korrigiert; schreiben geht schon, während das Modell lädt.',
+    open: 'settings:app',
+    keywords: 'tippfehler rechtschreibung autokorrektur korrektur laden ladebalken warten senden',
+    body: '''**Tippfehler**: Beim Tippen erscheinen Vorschläge unter dem Eingabefeld („eun → ein“), beim Senden wird korrigiert. ✕ setzt ein Wort auf „nie korrigieren“. Geprüft wird mit dem Wörterbuch des Geräts (Mac, Android, iPhone/iPad) – nichts verlässt das Gerät. Abschalten: Einstellungen → Darstellung → Eingabe.
+
+**Während das Modell lädt** kannst du schon schreiben und senden: Ein Balken zeigt den Fortschritt, die Nachricht geht automatisch raus, sobald das Modell bereit ist.''',
+  ),
 ];
+
+// ------------------------------------------------------------ Hilfe für den Agenten
+
+final _appQuestion = RegExp(
+    r'\b(junels|die app|der app|in der app|deine? (funktion|einstellung)\w*|wie (funktioniert|geht|mache|kann|stelle|richte|finde|aktiviere|schalte|nutze|benutze) (ich|man|die|der|das|den)\b|'
+    r'wo (finde|ist|sind|stelle)|was (kannst du|kann junels|ist (die|der|das))|was macht (die|der|das)|wofür ist|was bedeutet|einstellung\w*|funktion\w*)',
+    caseSensitive: false);
+
+String _norm(String t) => t.toLowerCase().replaceAll(RegExp(r'[^a-zäöüß0-9 ]'), ' ');
+
+/// Fragt der Nutzer nach Junels selbst (Funktionen, Einstellungen, „wie funktioniert …“)?
+bool isAppQuestion(String q) => q.length < 300 && _appQuestion.hasMatch(q);
+
+/// Passende Hilfe-Artikel als Zusammenhang für die Antwort (leer = nichts Passendes).
+/// Tippfehler-tolerant: Wortanfänge zählen („selbstsnalyze“ trifft „selbstanalyse“).
+String helpContextFor(String q, {int max = 2, int maxChars = 2200}) {
+  const generic = {
+    'junels', 'funktioniert', 'funktion', 'funktionen', 'funktionieren', 'einstellung', 'einstellungen', 'machen', 'mache', 'kann', 'kannst',
+    'geht', 'finde', 'finden', 'stelle', 'stellen', 'richte', 'nutze', 'nutzen', 'benutze', 'aktiviere', 'schalte', 'bitte', 'diese', 'dieser',
+    'dieses', 'eine', 'einen', 'einem', 'wofür', 'bedeutet', 'macht', 'gibt', 'haben', 'habe', 'meine', 'mein', 'deine', 'dein', 'warum', 'wieso',
+  };
+  final words = {for (final w in _norm(q).split(' ')) if (w.length >= 4 && !generic.contains(w)) w};
+  if (words.isEmpty) return '';
+  // Wortanfang oder gleiche ersten 6 Buchstaben bei ähnlicher Länge (Tippfehler wie „selbstsnalyze“)
+  bool near(String w, String k) =>
+      (w.length >= 5 && k.startsWith(w)) ||
+      (k.length >= 5 && w.startsWith(k)) ||
+      (w.length >= 7 && k.length >= 7 && w.substring(0, 6) == k.substring(0, 6) && (w.length - k.length).abs() <= 3);
+  final scored = <(int, HelpArticle)>[];
+  for (final a in helpArticles) {
+    final keys = {for (final k in _norm('${a.title} ${a.keywords}').split(' ')) if (k.length >= 4) k};
+    final body = _norm('${a.summary} ${a.body}');
+    var score = 0;
+    for (final w in words) {
+      if (keys.any((k) => near(w, k))) {
+        score += 3;
+      } else if (body.contains(w)) {
+        score += 1;
+      }
+    }
+    if (score >= 3) scored.add((score, a));
+  }
+  scored.sort((x, y) => y.$1.compareTo(x.$1));
+  final b = StringBuffer();
+  for (final (_, a) in scored.take(max)) {
+    final part = '## ${a.title}\n${a.summary}\n${a.body}\n\n';
+    if (b.length + part.length > maxChars) break;
+    b.write(part);
+  }
+  return b.toString().trim();
+}
 
 Future<void> openHelp(BuildContext context, {String? article}) =>
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => HelpPage(initial: article)));

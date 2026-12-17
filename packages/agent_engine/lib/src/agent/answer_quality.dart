@@ -292,3 +292,44 @@ String trimToSentence(String text) {
   if ('**'.allMatches(t).length.isOdd) t = t.replaceFirst(RegExp(r'\*\*(?!.*\*\*)', dotAll: true), '');
   return t;
 }
+
+// ---------------------------------------------------------------- Gerede über die Frage
+
+/// Sätze, in denen das Modell über die Frage, „den Benutzer“ oder sein Vorgehen redet statt zu antworten.
+final _metaSentence = RegExp(
+    r'(\b(der|den|dem|des) (benutzer|nutzer|user|anwender)s?\b|'
+    r'\bdie (frage|anfrage)\b[^.!?\n]{0,60}\b(ist|wirkt|scheint|bleibt)\b[^.!?\n]{0,25}\b(vage|unklar|unspezifisch|mehrdeutig|allgemein|ungenau)|'
+    r'\bich muss (zuerst |erst )?(wissen|verstehen|klären|herausfinden)\b|'
+    r'\bich werde (eine |ihm |dem nutzer )?(allgemeine |kurze |präzise )?antwort geben\b|'
+    r'\b(werde|will|sollte) ich [^.!?\n]{0,40}\b(nach klärung fragen|nachfragen|eine antwort formulieren)\b|'
+    r'\bantworte ich (daher |deshalb |also )?(basierend auf|auf grundlage|aus) (meinem|meinen) (allgemeinen )?wissen\b|'
+    r'\bda ich (aber |jedoch )?keine (spezifischen? )?(kontextinformationen?|informationen|werkzeuge|tools)\b|'
+    r'\bmeine antwort (sollte|muss|wird)\b|\bum eine (präzise|gute|hilfreiche) antwort (geben|zu geben)\b|'
+    r'\bthe user (is|wants|asks|asked)\b|\bi (need|have) to (know|clarify)\b)',
+    caseSensitive: false);
+
+List<String> _sentences(String t) => [
+      for (final m in RegExp(r'[^.!?\n]+[.!?]*\s*|\n+').allMatches(t)) m.group(0)!,
+    ];
+
+/// Besteht die Antwort überwiegend aus Gerede über die Frage?
+bool isMetaAnswer(String text) {
+  final s = _sentences(text).where((x) => x.trim().length > 3).toList();
+  if (s.isEmpty) return false;
+  final meta = s.where((x) => _metaSentence.hasMatch(x)).length;
+  return meta >= 2 && meta * 2 >= s.length || (s.length == 1 && meta == 1);
+}
+
+/// Einzelne Meta-Sätze aus einer sonst guten Antwort streichen (bleibt nichts übrig: unverändert).
+String stripMetaSentences(String text) {
+  if (!_metaSentence.hasMatch(text)) return text;
+  // Listen, Tabellen, Code: nicht anfassen – dort stehen „Nutzer“ & Co. als Inhalt
+  if (RegExp(r'^\s*([-*•|]|\d+\.|```)', multiLine: true).hasMatch(text)) {
+    final paras = text.split(RegExp(r'\n\s*\n'));
+    final kept = [for (final p in paras) if (!(isMetaAnswer(p) && !RegExp(r'^\s*([-*•|]|\d+\.)', multiLine: true).hasMatch(p))) p];
+    final r = kept.join('\n\n').trim();
+    return r.isEmpty ? text : r;
+  }
+  final kept = _sentences(text).where((x) => !_metaSentence.hasMatch(x)).join().trim();
+  return kept.length < 15 ? text : kept;
+}

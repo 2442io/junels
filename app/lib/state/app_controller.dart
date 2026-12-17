@@ -11,6 +11,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:agent_engine/agent_engine.dart';
+import '../ui/help_page.dart' show isAppQuestion, helpContextFor;
 import '../ui/junels_figure.dart' show junelsCostume, junelsCostumes, junelsTaskCostume, costumeForRequest;
 import 'package:archive/archive_io.dart';
 import 'package:flutter/services.dart';
@@ -4865,11 +4866,14 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   String agentIdentity({bool online = true}) => isEnglish
       ? 'You are Junels, an AI agent inside an app – not a bare language model. The app runs tools for you'
           '${online ? ' (web search, reading web pages, files, calendar, documents …)' : ''}. Never say you are just a language model, '
-          'cannot search or have no internet access, and never name the underlying model or its maker. If a tool would help, use it.'
+          'cannot search or have no internet access, and never name the underlying model or its maker. If a tool would help, use it. '
+          'Answer directly and personally, like a helpful person – never talk about the question, "the user" or your approach.'
       : 'Du bist Junels, ein KI-Agent in einer App – kein reines Sprachmodell. Die App führt Werkzeuge für dich aus'
           '${online ? ' (Websuche, Webseiten lesen, Dateien, Kalender, Dokumente …)' : ''}. Sag nie, du seist nur ein Sprachmodell, '
           'könntest nicht suchen oder hättest keinen Internetzugang, und nenne nie das zugrunde liegende Modell oder seinen Hersteller. '
-          'Hilft ein Werkzeug, nutze es.';
+          'Hilft ein Werkzeug, nutze es. Antworte direkt und persönlich in Du-Form, wie ein hilfsbereiter Mensch – '
+          'nie über die Frage, „den Benutzer“ oder dein Vorgehen reden („Die Frage ist vage“, „Ich muss wissen“). '
+          'Ist etwas unklar, gib deine beste Antwort und frag in einem Satz nach.';
 
   String _systemText({bool voice = false, List<AgentTool>? tools}) {
     final activeTools = tools ?? this.activeTools;
@@ -5561,7 +5565,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     }
     final t = cleanModelText(buf.toString()).trim();
     // „Ich kann nicht im Internet suchen“ ist keine Antwort – dann sucht Junels selbst
-    if (t.length < 3 || _unsure.hasMatch(t) || deniesCapability(t)) {
+    if (t.length < 3 || _unsure.hasMatch(t) || deniesCapability(t) || isMetaAnswer(t)) {
       answer.text = '';
       onAnswer?.call('', false);
       notifyListeners();
@@ -8572,6 +8576,13 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         ? const <KnowledgeHit>[]
         : knowledge.search(turnInput, only: kOnly).where((h) => rag.contains(h.chunk.url)).toList();
     if (rag.isNotEmpty) turnInput = '$rag\n\nFrage des Nutzers: $turnInput';
+    // Fragen zu Junels selbst („wie funktioniert die Selbstanalyse?“): mit der eingebauten Hilfe beantworten
+    final helpCtx = calc == null && skill == null && isAppQuestion(input) ? helpContextFor(input) : '';
+    if (helpCtx.isNotEmpty) {
+      turnInput = 'Aus der Junels-Hilfe (so funktioniert die App, in der du läufst – erkläre es dem Nutzer kurz in eigenen Worten, '
+          'Du-Form, mit dem Weg in der App):\n$helpCtx\n\nFrage des Nutzers: $turnInput';
+      appLog('Agent', 'Frage zur App – Hilfe-Artikel als Zusammenhang');
+    }
     if (!kNone && kAssign.contains('graph') && graph.nodes.isNotEmpty) {
       final gc = graphContext(graph, input, max: ctxSize >= 8192 ? 2500 : 1200);
       if (gc.isNotEmpty) {
@@ -8751,7 +8762,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         appLog('Agent', 'Such-Wunsch erkannt – suche direkt: $q');
       }
     }
-    if (!pilotDone && direct == null && calc == null && docs.isEmpty && skill == null && !runner.isStopped && isKnowledgeQuestion(input) &&
+    if (!pilotDone && direct == null && calc == null && docs.isEmpty && skill == null && !runner.isStopped && helpCtx.isEmpty && isKnowledgeQuestion(input) &&
         !runTools.any((t) => t.name == 'computer' || t.name == 'browser' || t.name == 'control_app')) {
       final kSw = Stopwatch()..start();
       if (await _askKnowledge(eng, history, input, answer, onAnswer)) {
@@ -8946,7 +8957,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       answer.error = e.toString();
     } finally {
       // Denk-Vorspann („Der Benutzer drängt erneut … Strategie: …“) und „Ich bin Gemma …“ gehören nicht in die Antwort
-      if (answer.text.isNotEmpty) answer.text = fixSelfIdentity(stripMetaPreamble(answer.text), english: isEnglish);
+      if (answer.text.isNotEmpty) answer.text = fixSelfIdentity(stripMetaSentences(stripMetaPreamble(answer.text)), english: isEnglish);
       // Absage statt Agent („ich kann nicht im Internet suchen“): selbst suchen und mit den Treffern antworten
       if (answer.error == null && !runner.isStopped && deniesCapability(answer.text)) {
         _complexConv[conv.id] = true; // nächste Runde: stärkeres Modell, wenn eines da ist

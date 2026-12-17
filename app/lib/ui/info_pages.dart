@@ -14,6 +14,12 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.182.0', [
+    'Antworten wie ein Mensch: Junels redet nicht mehr über die Frage („Die Frage ist vage … der Benutzer … ich werde eine allgemeine Antwort geben“) – solche Antworten werden einmal neu erzeugt, einzelne Meta-Sätze gestrichen; im Chat und im Gespräch',
+    'Schneller: Der interne „Gedanke“ vor jeder Antwort ist auf wenige Wörter begrenzt – am Handy spart das oft Sekunden, gerade im Gespräch',
+    'Fragen zu Junels selbst („wie funktioniert die Selbstanalyse?“) beantwortet Junels mit der eingebauten Hilfe – auch mit Tippfehlern in der Frage',
+    'Neue Hilfe-Artikel: Selbstdiagnose & Lernen, Magnitude & Junels-Rechner, Tippfehler & Senden während des Ladens',
+  ]),
   ('1.181.0', [
     'Gespräch: Junels beantwortet jetzt deine neue Frage – nicht mehr eine abgebrochene oder unbeantwortete Frage aus dem Chat davor (die fällt aus dem Verlauf)',
     'Läuft im Chat noch eine Antwort, wenn du im Gespräch etwas fragst, wartet Junels länger, bis sie angehalten ist, statt die neue Frage zu verlieren',

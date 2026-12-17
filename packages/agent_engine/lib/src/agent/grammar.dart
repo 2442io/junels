@@ -18,7 +18,10 @@ class AgentGrammar {
   static String build(List<AgentTool> tools, {bool allowTools = true, bool blockCjk = true}) {
     final b = StringBuffer();
     final useTools = allowTools && tools.isNotEmpty;
-    b.writeln(r'root ::= "{" ws "\"thought\":" ws str "," ws step ws "}"');
+    // Der Gedanke ist kurz (höchstens ~160 Zeichen): langes Nachdenken kostet am Handy viele Sekunden
+    // und rutscht sonst gern in die Antwort
+    b.writeln(r'root ::= "{" ws "\"thought\":" ws thought "," ws step ws "}"');
+    b.writeln(r'thought ::= "\"" chr{0,160} "\""');
     b.writeln(useTools ? 'step ::= final | call' : 'step ::= final');
     b.writeln(r'final ::= "\"final_answer\":" ws str');
     if (useTools) {

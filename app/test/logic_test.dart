@@ -2,6 +2,7 @@
 // Geprüft wird das Verhalten, das im Alltag schon einmal kaputt war.
 
 import 'package:offline_agent/state/spell.dart';
+import 'package:offline_agent/ui/help_page.dart' show isAppQuestion, helpContextFor;
 import 'package:offline_agent/state/activity_log.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
@@ -1136,5 +1137,13 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
       ChatMessage('assistant', 'Drei Direktflüge …'),
     ]);
     expect(notes.length, 3);
+  });
+
+  test('Fragen zu Junels mit der Hilfe beantworten', () {
+    expect(isAppQuestion('wie funktioniert die selbstsnalyze?'), isTrue);
+    expect(isAppQuestion('Wie hoch ist der Großglockner?'), isFalse);
+    expect(helpContextFor('wie funktioniert die selbstsnalyze?'), contains('Selbstdiagnose'));
+    expect(helpContextFor('wo stelle ich die Tippfehler Korrektur ab?'), contains('Tippfehler'));
+    expect(helpContextFor('xyz'), isEmpty);
   });
 }

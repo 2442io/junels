@@ -6,6 +6,7 @@ import 'dart:convert';
 
 import '../llama_engine.dart';
 import 'answer_cleanup.dart';
+import 'answer_quality.dart' show isMetaAnswer, stripMetaSentences;
 import '../documents/design.dart' show designReferencesIn;
 import '../documents/slide_plan.dart';
 import 'grammar.dart';
@@ -231,8 +232,11 @@ class AgentRunner {
     if (agentMode) {
       b.writeln('\n');
       b.writeln('Du arbeitest in Schritten und antwortest IMMER mit genau einem JSON-Objekt.');
-      b.writeln('Tool aufrufen: {"thought": "kurzer Gedanke", "action": "<tool>", "args": {...}}');
-      b.writeln('Fertig: {"thought": "kurzer Gedanke", "final_answer": "Antwort an den Nutzer"}');
+      b.writeln('Tool aufrufen: {"thought": "2–5 Wörter", "action": "<tool>", "args": {...}}');
+      b.writeln('Fertig: {"thought": "", "final_answer": "Antwort direkt an den Nutzer"}');
+      b.writeln('final_answer ist das, was der Nutzer liest: direkt die Antwort, in Du-Form, wie ein hilfsbereiter Mensch. '
+          'Nie über die Frage, den „Benutzer“ oder dein Vorgehen reden („Die Frage ist vage“, „Ich muss wissen“, '
+          '„Ich werde eine allgemeine Antwort geben“). Ist etwas unklar, frag in einem Satz nach.');
       b.writeln('\nVerfügbare Tools:');
       for (final t in activeTools) {
         b.writeln(t.describeForPrompt());
@@ -395,6 +399,7 @@ class AgentRunner {
     // (kleine Modelle legen sonst „Zusammenfassung Mitschrift“ immer wieder neu an, bis die Zeit abläuft)
     final made = <String, String>{};
     var nudges = 0;
+    var metaRetries = 0;
 
     for (var step = 1; step <= maxSteps + 1; step++) {
       if (_stopped) {
@@ -523,7 +528,15 @@ class AgentRunner {
         continue;
       }
       if (obj.containsKey('final_answer')) {
-        final answer = obj['final_answer'].toString();
+        var answer = obj['final_answer'].toString();
+        // Redet die Antwort nur über die Frage („Die Frage ist vage … der Benutzer …“)? Einmal neu antworten lassen
+        if (isMetaAnswer(answer) && metaRetries < 1 && step < maxSteps) {
+          metaRetries++;
+          hint = 'Deine Antwort hat über die Frage geredet statt sie zu beantworten. Antworte jetzt DIREKT dem Nutzer, '
+              'in Du-Form, wie ein Mensch – beantworte, was du kannst, und frag höchstens in einem Satz nach, was unklar ist.';
+          continue;
+        }
+        answer = stripMetaSentences(answer);
         if (need != null && !delivered) {
           if (nudges < 2 && step < maxSteps) {
             // nur beschrieben statt erstellt → nachhaken

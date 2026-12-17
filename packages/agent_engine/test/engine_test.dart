@@ -2893,6 +2893,27 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
     check(kb.contextFor('SSO Registrierung Schritte').isNotEmpty, 'passende Frage findet Wissen');
   });
 
+  await group('Antwortet wie ein Mensch', () async {
+    const bad = 'Die Frage "wie funktioniert die selbstsnalyze?" ist sehr vage. Ich muss wissen, auf welche "Selbstanalyse" sich der Benutzer bezieht, '
+        'um eine präzise Antwort geben zu können. Da ich keine spezifische Kontextinformation habe, werde ich eine allgemeine Antwort geben '
+        'oder nach Klärung fragen, falls die Antwort zu vage ist. Da ich aber keine Werkzeuge zur allgemeinen Suche habe, antworte ich basierend auf meinem allgemeinen Wissen.';
+    check(isMetaAnswer(bad), 'Gerede über die Frage erkannt');
+    check(!isMetaAnswer('Die Selbstdiagnose prüft einmal pro Woche deine Chats und das Protokoll. Du findest sie unter Auswertung.'), 'echte Antwort ist kein Gerede');
+    check(!isMetaAnswer('- Nutzer anlegen\n- Rechte vergeben'), 'Liste mit „Nutzer“ bleibt');
+    final mixed = stripMetaSentences('Der Benutzer möchte wissen, wie das Wetter wird. Morgen wird es sonnig bei 12 Grad.');
+    check(mixed == 'Morgen wird es sonnig bei 12 Grad.', 'Meta-Satz gestrichen: $mixed');
+    check(AgentGrammar.build(const []).contains('chr{0,160}'), 'Gedanke ist begrenzt');
+    final be = ScriptedBackend([
+      '{"thought": "", "final_answer": "Die Frage ist sehr vage. Ich muss wissen, was der Benutzer meint."}',
+      '{"thought": "", "final_answer": "Meinst du die Selbstdiagnose in Junels? Sie prüft wöchentlich deine Chats."}',
+    ]);
+    final evs = await AgentRunner(engine: be, systemPrompt: 'T', tools: [evalToolSpecs.firstWhere((t) => t.name == 'create_word')], maxSteps: 4)
+        .run(history: const [], userInput: 'wie funktioniert die selbstanalyse?', context: ToolContext())
+        .toList();
+    final fa = evs.whereType<FinalAnswer>().first.text;
+    check(fa.startsWith('Meinst du die Selbstdiagnose'), 'zweiter Versuch antwortet direkt: $fa');
+  });
+
   await group('Qualitätsbericht', () async {
     final t0 = DateTime(2026, 12, 10, 19);
     final turns = [
