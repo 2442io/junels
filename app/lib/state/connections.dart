@@ -165,7 +165,7 @@ class ConnectionStore {
   }
 
   Future<void> save() async {
-    final tmp = File('${_file.path}.tmp');
+    final tmp = File('${_file.path}.${DateTime.now().microsecondsSinceEpoch}.tmp');
     await tmp.writeAsString(jsonEncode([for (final c in items) c.toJson()]));
     await tmp.rename(_file.path);
   }

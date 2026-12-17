@@ -2019,4 +2019,7 @@ const enStrings = <String, String>{
   'Wort behalten (nie korrigieren)': 'Keep word (never correct)',
   'deine Nachricht geht gleich raus': 'your message will be sent shortly',
   'wird beim Senden korrigiert': 'corrected when sending',
+  'Suchen – Hilfe, Wissen, Chats, Einstellungen …': 'Search – help, knowledge, chats, settings …',
+  'Im Verlauf suchen': 'Search history',
+  'Wiedergabe nicht möglich': 'Playback not possible',
 };

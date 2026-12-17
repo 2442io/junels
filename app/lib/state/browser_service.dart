@@ -384,6 +384,13 @@ return JSON.stringify({state:'ok',type:d.type,disp:d.disp,len:d.data.length});})
 
   @override
   Future<void> open(Uri u) async {
+    // „willhaben.at“ ohne https://, Leerzeichen, Anführungszeichen: reparieren statt ERR_INVALID_URL
+    if (!u.hasScheme || u.host.isEmpty) {
+      final t = u.toString().trim().replaceAll(RegExp(r'^["„“\x27<]+|["„“\x27>.,;]+$'), '').replaceAll(' ', '%20');
+      final fixed = Uri.tryParse(t.contains('://') ? t : 'https://$t');
+      if (fixed == null || fixed.host.isEmpty || !fixed.host.contains('.')) throw ToolException('Ungültige Adresse: $u – bitte eine Webadresse wie https://beispiel.at angeben.');
+      u = fixed;
+    }
     appLog('Browser', 'öffne $u');
     activity = 'öffnet ${u.host}';
     _loaded = Completer<void>();

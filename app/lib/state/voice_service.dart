@@ -208,7 +208,15 @@ class SpeechOutput {
   String? _piperDir;
   Future<_TtsWorker>? _starting;
   FlutterTts? _system;
-  AudioPlayer _player = AudioPlayer();
+  AudioPlayer _player = _newPlayer();
+
+  /// Player mit abgefangenen Fehlern: Android meldet z. B. „MediaPlayer prepareAsync IllegalStateException“
+  /// asynchron über den Ereignis-Strom – ohne Abfangen landete das als App-Fehler im Protokoll.
+  static AudioPlayer _newPlayer() {
+    final p = AudioPlayer();
+    p.eventStream.listen((_) {}, onError: (Object e) => voiceLog('Wiedergabe (Player): $e'));
+    return p;
+  }
   bool _contextSet = false;
 
   /// So viele Sätze werden im Voraus erzeugt, während der aktuelle noch spielt.
@@ -691,7 +699,7 @@ class SpeechOutput {
 
   Future<void> _resetPlayer() async {
     final old = _player;
-    _player = AudioPlayer();
+    _player = _newPlayer();
     _contextSet = false;
     try {
       await old.dispose();

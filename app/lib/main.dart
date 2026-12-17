@@ -76,10 +76,14 @@ class OfflineAgentApp extends StatelessWidget {
               navigatorObservers: [_shellObserver],
               // Schnellmenü als schwebender Knopf rechts unten – mit einer Hand erreichbar (Handy, Unterseiten)
               // Meldungen („Danke für die Bewertung.“) kommen oben im Kopf und verschwinden von selbst
-              builder: (context, child) => Stack(fit: StackFit.expand, children: [
-                TopMessenger(child: QuickFabLayer(child: child ?? const SizedBox())),
-                const TopNoticeLayer(),
-              ]),
+              // Eigenes Overlay: Seitenleiste und Schnellmenü liegen über dem Navigator – ohne Overlay
+              // stürzten Textfelder dort beim Markieren/Kontextmenü ab („No Overlay widget found“)
+              builder: (context, child) => _RootOverlay(
+                child: Stack(fit: StackFit.expand, children: [
+                  TopMessenger(child: QuickFabLayer(child: child ?? const SizedBox())),
+                  const TopNoticeLayer(),
+                ]),
+              ),
               home: const JunelsStage(child: HomeShell()),
             ),
           ),
@@ -90,3 +94,26 @@ class OfflineAgentApp extends StatelessWidget {
 }
 
 final _shellObserver = ShellObserver();
+
+
+/// Overlay um alles, was über dem Navigator liegt; der Inhalt wird bei jeder Änderung neu gebaut.
+class _RootOverlay extends StatefulWidget {
+  const _RootOverlay({required this.child});
+  final Widget child;
+
+  @override
+  State<_RootOverlay> createState() => _RootOverlayState();
+}
+
+class _RootOverlayState extends State<_RootOverlay> {
+  late final OverlayEntry _entry = OverlayEntry(builder: (_) => widget.child);
+
+  @override
+  void didUpdateWidget(covariant _RootOverlay old) {
+    super.didUpdateWidget(old);
+    _entry.markNeedsBuild(); // Nachfahre: darf im selben Durchgang neu gebaut werden
+  }
+
+  @override
+  Widget build(BuildContext context) => Overlay(initialEntries: [_entry]);
+}

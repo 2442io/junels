@@ -277,7 +277,10 @@ class SyncService implements SyncSource {
     } catch (e) {
       lastError.value = '$label fehlgeschlagen: $e';
       status.value = '';
-      appLog('Sync', lastError.value!, error: true);
+      // Kein Netz / Server kurz nicht erreichbar: kein Fehler, der nächste Abgleich holt es nach
+      final offline = RegExp(r'Failed host lookup|Connection failed|timed out|Network is unreachable|Software caused connection abort|Keine Verbindung')
+          .hasMatch('$e');
+      appLog('Sync', offline ? '${lastError.value!} – wird beim nächsten Mal nachgeholt' : lastError.value!, error: !offline);
     } finally {
       busy.value = false;
     }

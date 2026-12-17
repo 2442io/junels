@@ -138,7 +138,7 @@ class MemoryStore {
   }
 
   Future<void> _save() async {
-    final tmp = File('${file.path}.tmp');
+    final tmp = File('${file.path}.${DateTime.now().microsecondsSinceEpoch}.tmp');
     await tmp.writeAsString(jsonEncode(notes.map((n) => n.toJson()).toList()));
     await tmp.rename(file.path);
   }

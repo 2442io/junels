@@ -120,6 +120,30 @@ class UpdateService {
     if (!quiet) status.value = 'Suche nach Updates …';
     final c = HttpClient()..connectionTimeout = const Duration(seconds: 10);
     try {
+      // Öffentliches Repository ohne Token: direkt über github.com laden – die GitHub-API erlaubt ohne Anmeldung
+      // nur 60 Anfragen pro Stunde und Adresse (im Mobilfunk teilen sich viele eine Adresse → „abgelehnt“ / 403)
+      if (!hasToken) {
+        final appName = Platform.isAndroid ? 'Junels.apk' : 'Junels.dmg';
+        final base = 'https://github.com/$_repo/releases/download/aktuell';
+        final vr = await _get(c, Uri.parse('$base/version-$_platform.json'), binary: true);
+        if (vr.statusCode == 200) {
+          final v = jsonDecode(await utf8.decodeStream(vr)) as Map<String, dynamic>;
+          final build = (v['build'] as num).toInt();
+          lastCheck = DateTime.now();
+          if (build > (int.tryParse(appBuild) ?? 0)) {
+            available.value = UpdateInfo(v['version'] as String, build, v['notes'] as String? ?? '', v['date'] as String? ?? '',
+                '$base/$appName', appName, 0,
+                browserUrl: '$base/$appName');
+            status.value = 'Update verfügbar: ${v['version']} (Build $build)';
+            appLog('Update', status.value);
+          } else {
+            available.value = null;
+            status.value = 'Junels ist aktuell ($appVersion)';
+          }
+          return;
+        }
+        await vr.drain<void>();
+      }
       final res = await _get(c, Uri.parse('https://api.github.com/repos/$_repo/releases/tags/aktuell'));
       final body = await utf8.decodeStream(res);
       if (res.statusCode == 401 || res.statusCode == 403) {
@@ -202,6 +226,33 @@ class UpdateService {
         try {
           final res = await _get(c, Uri.parse(info.assetUrl), binary: true, from: got).timeout(const Duration(seconds: 30));
           if (res.statusCode == 416) break; // schon vollständig
+          if (res.statusCode == 404 || res.statusCode == 403) {
+            // Datei wurde gerade neu hochgeladen (neuer Build) oder API-Limit: über die direkte Adresse weiter
+            await res.drain<void>();
+            final direct = 'https://github.com/$_repo/releases/download/aktuell/${info.assetName}';
+            if (info.assetUrl != direct && !hasToken) {
+              final again = await _get(c, Uri.parse(direct), binary: true, from: got).timeout(const Duration(seconds: 30));
+              if (again.statusCode == 200 || again.statusCode == 206) {
+                if (again.statusCode == 200) got = 0;
+                if (again.contentLength > 0) total = got + again.contentLength;
+                final sink = part.openWrite(mode: got > 0 ? FileMode.append : FileMode.write);
+                try {
+                  await for (final chunk in again.timeout(const Duration(seconds: 45))) {
+                    sink.add(chunk);
+                    got += chunk.length;
+                    if (total > 0) progress.value = got / total;
+                  }
+                } finally {
+                  await sink.flush();
+                  await sink.close();
+                }
+                if (total <= 0 || got >= total) break;
+                continue;
+              }
+              await again.drain<void>();
+            }
+            throw Exception('Download fehlgeschlagen (${res.statusCode})');
+          }
           if (res.statusCode != 200 && res.statusCode != 206) throw Exception('Download fehlgeschlagen (${res.statusCode})');
           if (res.statusCode == 200 && got > 0) got = 0; // Server kann nicht fortsetzen → von vorn
           if (res.statusCode == 200 && res.contentLength > 0) total = res.contentLength;

@@ -189,7 +189,13 @@ Future<ProductInfo?> lookupProduct(String code, {Future<String> Function(Uri) fe
         'nutriscore_grade,ingredients_analysis_tags',
     'lc': 'de',
   });
-  final raw = await fetcher(uri);
+  final String raw;
+  try {
+    raw = await fetcher(uri);
+  } catch (e) {
+    if ('$e'.contains('404')) return null; // Produkt nicht in der Datenbank – kein Fehler
+    rethrow;
+  }
   final j = jsonDecode(raw);
   if (j is! Map || (j['status'] != 1 && j['status'] != 'success') || j['product'] is! Map) return null;
   final p = (j['product'] as Map).cast<String, dynamic>();

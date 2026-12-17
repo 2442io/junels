@@ -939,7 +939,7 @@ class SkillLibrary extends ChangeNotifier {
     _t?.cancel();
     _t = Timer(const Duration(milliseconds: 300), () async {
       try {
-        final tmp = File('${_file.path}.tmp');
+        final tmp = File('${_file.path}.${DateTime.now().microsecondsSinceEpoch}.tmp');
         await tmp.writeAsString(jsonEncode({
           'own': [for (final s in _own) s.toJson()],
           'overrides': [for (final s in _overrides.values) s.toJson()],

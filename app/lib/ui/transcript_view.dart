@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 
 import '../state/app_scope.dart';
 import '../state/transcriber.dart';
+import '../state/voice_service.dart' show appLog;
 import 'theme.dart';
 import '../l10n.dart';
 
@@ -326,15 +327,23 @@ class _TranscriptViewerPageState extends State<TranscriptViewerPage> {
 
   Future<void> _play(TranscriptLine l) async {
     if (!_hasAudio) return;
-    var p = _player;
-    if (p == null) {
-      p = _player = AudioPlayer();
-      _subs.add(p.onPositionChanged.listen((d) => setState(() => _pos = d)));
-      _subs.add(p.onPlayerStateChanged.listen((s) => setState(() => _playing = s == PlayerState.playing)));
-      await p.setSource(DeviceFileSource(_t!.audio!));
+    try {
+      var p = _player;
+      if (p == null) {
+        p = _player = AudioPlayer();
+        _subs.add(p.eventStream.listen((_) {}, onError: (Object e) => appLog('Mitschrift', 'Wiedergabe: $e')));
+        _subs.add(p.onPositionChanged.listen((d) => setState(() => _pos = d)));
+        _subs.add(p.onPlayerStateChanged.listen((s) => setState(() => _playing = s == PlayerState.playing)));
+        await p.setSource(DeviceFileSource(_t!.audio!));
+      }
+      await p.seek(l.at);
+      await p.resume();
+    } catch (e) {
+      appLog('Mitschrift', 'Wiedergabe nicht möglich: $e');
+      await _player?.dispose();
+      _player = null;
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${tr('Wiedergabe nicht möglich')}: $e')));
     }
-    await p.seek(l.at);
-    await p.resume();
   }
 
   void _changed() {

@@ -14,6 +14,17 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.183.0', [
+    'Schnellmenü neu: oben nur Symbole für Startseite und Benachrichtigungen plus Version; darunter eine Suche über alles (Menü & Einstellungen, Hilfe, Chats, Wissen); „Modell“ mit dem geladenen Modell klein darunter; Benachrichtigungen unten entfallen',
+    'Fehler aus dem Protokoll behoben: Absturz in den Abläufen (RangeError beim Abarbeiten der Warteschlange), Selbsttest ohne Ergebnis, Textfelder in Seitenleiste/Schnellmenü („No Overlay widget found“), Einstellungen gingen beim gleichzeitigen Speichern verloren (settings.json.tmp)',
+    'Updates: kein „GitHub hat die Anfrage abgelehnt“ mehr – Prüfen und Laden gehen direkt über github.com statt über die begrenzte GitHub-API; wurde die Datei während des Ladens neu hochgeladen, lädt Junels über die direkte Adresse weiter',
+    'Wiedergabe-Fehler von Android (MediaPlayer) werden abgefangen statt als App-Fehler gemeldet',
+    'Code-Scanner: startet der Live-Scanner auf dem Gerät nicht, nimmt Junels automatisch ein Foto mit der Kamera-App und erkennt den Code daraus',
+    'Startbild-Wetter: ohne Standort das Wetter für den Heimatort; im Hintergrund keine Fehler mehr alle 30 Minuten',
+    'Abgleich: ohne Netz kein Fehler mehr, der nächste Abgleich holt es nach',
+    'Erinnerungen verstehen „in einer Stunde“, „in einer halben Stunde“ und „leer“ (= sofort); Browser repariert Adressen ohne https://; unbekannte Produkte beim Scannen sind kein Fehler mehr',
+    'Laufen zwei Antworten gleichzeitig an (z. B. Automatik und Chat), wartet die zweite statt mit „Es läuft bereits eine Generierung“ abzubrechen',
+  ]),
   ('1.182.0', [
     'Antworten wie ein Mensch: Junels redet nicht mehr über die Frage („Die Frage ist vage … der Benutzer … ich werde eine allgemeine Antwort geben“) – solche Antworten werden einmal neu erzeugt, einzelne Meta-Sätze gestrichen; im Chat und im Gespräch',
     'Schneller: Der interne „Gedanke“ vor jeder Antwort ist auf wenige Wörter begrenzt – am Handy spart das oft Sekunden, gerade im Gespräch',

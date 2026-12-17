@@ -7633,8 +7633,27 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     _skyBusy = true;
     _skyTried = now;
     try {
-      final pos = await deviceBridge.location(ask: ask).timeout(const Duration(seconds: 30));
+      (double, double)? pos;
+      try {
+        pos = await deviceBridge.location(ask: ask).timeout(const Duration(seconds: 30));
+      } catch (e) {
+        if (ask || settings.homeCity.trim().isEmpty) rethrow;
+      }
+      // Kein Standort (drinnen, Standort aus): Wetter für den Heimatort statt alle 30 Minuten ein Fehler
+      var home = false;
+      if (pos == null && settings.homeCity.trim().isNotEmpty) {
+        final g = await geocodePlace((u) => httpGetText(u).timeout(const Duration(seconds: 10)), settings.homeCity, lang: appLang == 'en' ? 'en' : 'de');
+        if (g != null) {
+          pos = ((g['latitude'] as num).toDouble(), (g['longitude'] as num).toDouble());
+          home = true;
+          if (!settings.skyPlace.startsWith('${roundPlace(pos.$1, pos.$2).$1},')) {
+            final (la, lo) = roundPlace(pos.$1, pos.$2);
+            settings.skyPlace = '$la,$lo|${g['name'] ?? settings.homeCity}';
+          }
+        }
+      }
       if (pos == null) return 'Der Standort ist gerade nicht verfügbar.';
+      if (home) appLog('Wetter', 'Kein Standort – Wetter für den Heimatort ${settings.homeCity}');
       final (lat, lon) = roundPlace(pos.$1, pos.$2);
       final en = appLang == 'en';
       final key = '$lat,$lon';
@@ -7665,10 +7684,11 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       notifyListeners();
       return null;
     } on PlatformException catch (e) {
-      appLog('Wetter', 'Standort: ${e.message}', error: true);
+      // im Hintergrund kein Fehler (Standort aus/drinnen ist normal) – nur wenn du selbst fragst
+      appLog('Wetter', 'Standort: ${e.message}', error: ask);
       return e.message ?? 'Der Standort ist nicht verfügbar.';
     } catch (e) {
-      appLog('Wetter', 'Standort-Wetter: $e', error: true);
+      appLog('Wetter', 'Standort-Wetter: $e', error: ask);
       return 'Der Wetterdienst ist gerade nicht erreichbar.';
     } finally {
       _skyBusy = false;
@@ -7784,7 +7804,9 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       }
     }
     if (_promptQueue.isNotEmpty) {
-      final p = prompts.where((x) => x.id == _promptQueue.removeAt(0)).firstOrNull;
+      // erst herausnehmen, dann suchen (früher lief removeAt je Eintrag der Liste → RangeError)
+      final id = _promptQueue.removeAt(0);
+      final p = prompts.where((x) => x.id == id).firstOrNull;
       if (p != null) unawaited(runPrompt(p, automated: true));
     }
   }

@@ -13,6 +13,8 @@ import 'call_page.dart';
 import 'conversation_page.dart';
 import 'nav.dart';
 import 'goals_page.dart';
+import 'help_page.dart' show helpArticles, openHelp;
+import 'mac_sidebar.dart' show sidebarSearch;
 import 'history_page.dart';
 import 'recipes_page.dart';
 import 'tour.dart';
@@ -178,8 +180,10 @@ List<MoodReason> moodReasons(AppController app, AppColors c) {
 /// Schnellmenü als Blatt von unten (Handy und Unterseiten).
 Future<void> showQuickMenu(BuildContext context) async {
   final app = AppScope.read(context);
-  final groups = menuGroups(app);
-  final away = ShellControls.pages.value > 1 || (app.current?.entries.isNotEmpty ?? false);
+  // Benachrichtigungen stehen oben als Glocke – unten nicht noch einmal
+  final groups = [for (final g in menuGroups(app)) if (g.icon != Icons.notifications_none) g];
+  final search = TextEditingController();
+  var query = '';
   var open = -1;
   final reasons = moodReasons(app, AppColors.of(context));
   final here = ShellControls.activeActions;
@@ -198,15 +202,85 @@ Future<void> showQuickMenu(BuildContext context) async {
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                if (away)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 6),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: TextButton.icon(icon: const Icon(Icons.home_outlined, size: 18), label: Text(tr('Zur Startseite')), onPressed: () => Navigator.pop(ctx, 'home')),
+                // Kopfzeile: Startseite · Benachrichtigungen · Version (nur Symbole)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Row(children: [
+                    IconButton.filledTonal(
+                      tooltip: tr('Zur Startseite'),
+                      onPressed: () => Navigator.pop(ctx, 'home'),
+                      icon: const Icon(Icons.home_outlined),
+                    ),
+                    const SizedBox(width: 6),
+                    Badge(
+                      isLabelVisible: app.todoCount + app.feedUnread > 0,
+                      label: Text('${app.todoCount + app.feedUnread}'),
+                      child: IconButton.filledTonal(
+                        tooltip: tr('Benachrichtigungen'),
+                        onPressed: () => Navigator.pop(ctx, 'inbox'),
+                        icon: const Icon(Icons.notifications_none),
+                      ),
+                    ),
+                    const Spacer(),
+                    Tooltip(
+                      message: tr('Versionen & Update'),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: () => Navigator.pop(ctx, 'version'),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                          decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: c.amber.withValues(alpha: 0.6))),
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            Text('v$appVersion', style: TextStyle(fontFamily: Ui.mono, fontSize: 11.5, color: c.amber, fontWeight: FontWeight.w600)),
+                            if (app.updates.available.value != null) ...[const SizedBox(width: 6), _badge(ctx, '1')],
+                          ]),
+                        ),
+                      ),
+                    ),
+                  ]),
+                ),
+                // Suche über alles: Menü & Einstellungen, Hilfe, Chats, Wissen
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: TextField(
+                    controller: search,
+                    onChanged: (v) => setState(() => query = v),
+                    textInputAction: TextInputAction.search,
+                    onSubmitted: (_) {
+                      final h = quickSearch(app, groups, query);
+                      if (h.isNotEmpty) Navigator.pop(ctx, h.first);
+                    },
+                    decoration: InputDecoration(
+                      isDense: true,
+                      prefixIcon: const Icon(Icons.search, size: 20),
+                      hintText: tr('Suchen – Hilfe, Wissen, Chats, Einstellungen …'),
+                      suffixIcon: query.isEmpty ? null : IconButton(icon: const Icon(Icons.close, size: 18), onPressed: () => setState(() {
+                            search.clear();
+                            query = '';
+                          })),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
                     ),
                   ),
-                // Ganz oben: die zwei Wege zu Junels – schreiben oder sprechen
+                ),
+                if (query.trim().isNotEmpty) ...[
+                  for (final h in quickSearch(app, groups, query))
+                    ListTile(
+                      dense: true,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 6),
+                      leading: Icon(h.icon, size: 20, color: c.mint),
+                      title: Text(h.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15)),
+                      subtitle: Text(h.where, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: c.muted)),
+                      onTap: () => Navigator.pop(ctx, h),
+                    ),
+                  ListTile(
+                    dense: true,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 6),
+                    leading: Icon(Icons.manage_search, size: 20, color: c.muted),
+                    title: Text('${tr('Im Verlauf suchen')}: „${query.trim()}“', style: const TextStyle(fontSize: 15)),
+                    onTap: () => Navigator.pop(ctx, 'history'),
+                  ),
+                ] else ...[
+                // Die zwei Wege zu Junels – schreiben oder sprechen
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
                   child: Row(children: [
@@ -242,39 +316,36 @@ Future<void> showQuickMenu(BuildContext context) async {
                     ],
                   ]),
                 ),
-                // Modell und Version: früher oben in „Alle Sachen“, jetzt hier – antippen: Modelle & Systemcheck bzw. Update
+                // Modell: Überschrift „Modell“, darunter klein, welches
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
-                  child: Row(children: [
-                    Expanded(
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.translucent,
-                        onTap: () => Navigator.pop(ctx, 'model'),
-                        child: IgnorePointer(child: ModelPill(app: app)),
-                      ),
+                  child: Material(
+                    color: Theme.of(ctx).colorScheme.onSurface.withValues(alpha: 0.05),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: c.border)),
+                    clipBehavior: Clip.antiAlias,
+                    child: ListTile(
+                      dense: true,
+                      leading: Icon(Icons.memory, color: switch (app.status) {
+                        EngineStatus.ready => c.mint,
+                        EngineStatus.loading => c.amber,
+                        EngineStatus.error => c.red,
+                        _ => c.faint,
+                      }),
+                      title: Text(tr('Modell'), style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600)),
+                      subtitle: Text(
+                          '${app.loadedModel?.displayName ?? tr('Kein Modell geladen')}${switch (app.status) {
+                            EngineStatus.ready => ' · ${tr('bereit')}',
+                            EngineStatus.loading => ' · ${tr('lädt …')}',
+                            EngineStatus.error => ' · ${tr('Fehler')}',
+                            _ => '',
+                          }}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 12, color: c.muted)),
+                      trailing: Icon(Icons.chevron_right, size: 20, color: c.muted),
+                      onTap: () => Navigator.pop(ctx, 'model'),
                     ),
-                    const SizedBox(width: 8),
-                    Tooltip(
-                      message: tr('Versionen & Update'),
-                      child: Material(
-                        color: Colors.transparent,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: c.amber.withValues(alpha: 0.6))),
-                        clipBehavior: Clip.antiAlias,
-                        child: InkWell(
-                          onTap: () => Navigator.pop(ctx, 'version'),
-                          child: Container(
-                            height: 52,
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
-                            alignment: Alignment.center,
-                            child: Row(mainAxisSize: MainAxisSize.min, children: [
-                              Text('v$appVersion', style: TextStyle(fontFamily: Ui.mono, fontSize: 11.5, color: c.amber, fontWeight: FontWeight.w600)),
-                              if (app.updates.available.value != null) ...[const SizedBox(width: 6), _badge(ctx, '1')],
-                            ]),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ]),
+                  ),
                 ),
                 // Was es nur auf dieser Seite gibt („Neu“ …)
                 if (here.isNotEmpty) ...[
@@ -365,6 +436,7 @@ Future<void> showQuickMenu(BuildContext context) async {
                       ]),
                     ),
                 ],
+                ],
               ]),
             ),
           ),
@@ -373,6 +445,9 @@ Future<void> showQuickMenu(BuildContext context) async {
     }),
   );
   if (!context.mounted || picked == null) return;
+  if (picked == 'inbox') return openSection(context, AppSection.inbox);
+  if (picked == 'history') return openHistory(context);
+  if (picked is QuickHit) return picked.open(context);
   if (picked == 'home') {
     Navigator.of(context).popUntil((r) => r.isFirst);
     app.goHome();
@@ -479,4 +554,46 @@ class QuickRail extends StatelessWidget {
       ]),
     );
   }
+}
+
+
+/// Ein Treffer der Suche im Schnellmenü.
+class QuickHit {
+  QuickHit(this.icon, this.title, this.where, this.open);
+  final IconData icon;
+  final String title, where;
+  final void Function(BuildContext context) open;
+}
+
+/// Suche über alles: Menü & Einstellungen, Hilfe-Artikel, Chats, Wissen.
+List<QuickHit> quickSearch(AppController app, List<MenuGroup> groups, String query) {
+  final q = query.trim().toLowerCase();
+  if (q.length < 2) return const [];
+  final out = <QuickHit>[];
+  for (final (t, where) in sidebarSearch(app, groups, q).take(5)) {
+    out.add(QuickHit(t.icon, t.title, where ?? tr('Menü'), t.open));
+  }
+  for (final a in helpArticles
+      .where((a) => '${a.title} ${a.summary} ${a.keywords}'.toLowerCase().contains(q))
+      .take(3)) {
+    out.add(QuickHit(Icons.help_outline, a.title, '${tr('Hilfe')} · ${a.summary}', (c) => openHelp(c, article: a.id)));
+  }
+  final chats = app.conversations
+      .where((c) => c.id != AppController.feedId && !c.private && (c.title.toLowerCase().contains(q) || c.entries.any((e) => e.text.toLowerCase().contains(q))))
+      .take(4);
+  for (final conv in chats) {
+    out.add(QuickHit(Icons.chat_bubble_outline, conv.title, tr('Chat'), (c) {
+      app.selectConversation(conv);
+      openSection(c, AppSection.chat);
+    }));
+  }
+  if (!app.knowledge.isEmpty) {
+    final seen = <String>{};
+    for (final h in app.knowledge.search(q, k: 5)) {
+      if (!seen.add(h.chunk.title) || seen.length > 3) continue;
+      out.add(QuickHit(AppSection.knowledge.icon, h.chunk.title.isEmpty ? h.chunk.url : h.chunk.title, tr('Wissen'),
+          (c) => openSection(c, AppSection.knowledge)));
+    }
+  }
+  return out;
 }

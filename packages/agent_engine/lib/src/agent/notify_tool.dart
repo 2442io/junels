@@ -6,8 +6,16 @@ import 'tool.dart';
 /// "morgen 8:30", "2026-12-24 18:00". Liefert null für "sofort".
 /// Wirft [FormatException], wenn nichts erkannt wird.
 DateTime? parseWhen(String raw, DateTime now) {
-  final s = raw.trim().toLowerCase().replaceAll('uhr', '').trim();
-  if (s.isEmpty || s == 'jetzt' || s == 'sofort' || s == 'now') return null;
+  var s = raw.trim().toLowerCase().replaceAll('uhr', '').replaceAll(RegExp(r'^["„“]+|["„“]+$'), '').trim();
+  // Kleine Modelle schreiben die Erklärung („leer = sofort“) gern wörtlich hin
+  if (s.isEmpty || const {'jetzt', 'sofort', 'now', 'leer', 'empty', 'none', 'null', '-', 'gleich', 'asap'}.contains(s)) return null;
+  // Zahlwörter: „in einer Stunde“, „in zwei Minuten“, „in einer halben Stunde“
+  s = s
+      .replaceAll(RegExp(r'\bin einer halben stunde\b'), 'in 30 min')
+      .replaceAll(RegExp(r'\bin einer viertelstunde\b'), 'in 15 min')
+      .replaceAllMapped(RegExp(r'\b(eine[rnm]?|ein|zwei|drei|vier|fünf|zehn|zwanzig|dreißig)\b'),
+          (m) => const {'ein': '1', 'eine': '1', 'einer': '1', 'einen': '1', 'einem': '1', 'zwei': '2', 'drei': '3', 'vier': '4',
+                'fünf': '5', 'zehn': '10', 'zwanzig': '20', 'dreißig': '30'}[m.group(1)!] ?? m.group(0)!);
   final rel = RegExp(r'^in\s+(\d+(?:[.,]\d+)?)\s*(s|sek\w*|sec\w*|m|min\w*|h|std\w*|stunde\w*|hour\w*|t|tag\w*|d|day\w*)$').firstMatch(s);
   if (rel != null) {
     final v = double.parse(rel.group(1)!.replaceAll(',', '.'));
@@ -66,7 +74,7 @@ class NotifyTool extends AgentTool {
   List<ToolParam> get params => const [
         ToolParam('title', ParamType.string, 'Kurzer Titel'),
         ToolParam('text', ParamType.string, 'Nachrichtentext'),
-        ToolParam('when', ParamType.string, 'Zeitpunkt (leer = sofort)'),
+        ToolParam('when', ParamType.string, 'Zeitpunkt, z. B. "in 30 Minuten", "15:00", "morgen 8:30" – für sofort: ""'),
         ToolParam('art', ParamType.enumeration, 'Art der Meldung',
             values: ['erinnerung', 'aktion', 'warnung', 'ergebnis', 'info']),
         ToolParam('kalender', ParamType.enumeration, 'Auch als Kalendertermin eintragen', values: ['nein', 'ja']),

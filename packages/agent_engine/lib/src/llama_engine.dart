@@ -257,9 +257,19 @@ class LlamaEngine implements AgentBackend {
     });
   }
 
+  Stream<GenerationEvent> _whenFree(Map<String, Object?> msg) async* {
+    final sw = Stopwatch()..start();
+    while (_generating && !_disposed) {
+      if (sw.elapsed > const Duration(minutes: 3)) throw EngineException('Es läuft bereits eine Generierung');
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    yield* _stream(msg);
+  }
+
   Stream<GenerationEvent> _stream(Map<String, Object?> msg) {
     if (_disposed) throw EngineException('Engine wurde bereits freigegeben');
-    if (_generating) throw EngineException('Es läuft bereits eine Generierung');
+    // Läuft schon eine Antwort (z. B. Automatik und Chat gleichzeitig): warten statt Fehler
+    if (_generating) return _whenFree(msg);
     _generating = true;
     _stopRequested = false;
     final id = _nextId++;

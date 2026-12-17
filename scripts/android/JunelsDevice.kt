@@ -583,18 +583,21 @@ object JunelsDevice {
                     }
                     val photo = prefs.getBoolean("photo", false) || call.argument<Boolean>("photo") == true
                     withPermission(ctx, activity, Manifest.permission.CAMERA, result) {
+                        fun viaPhoto() {
+                            val dir = File(ctx.cacheDir, "shared").apply { mkdirs() }
+                            val f = File(dir, "Code_${System.currentTimeMillis()}.jpg")
+                            val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)
+                            val intent = Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE)
+                                .putExtra(android.provider.MediaStore.EXTRA_OUTPUT, uri)
+                                .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            pending = result
+                            photoPath = f.absolutePath
+                            @Suppress("DEPRECATION")
+                            activity.startActivityForResult(intent, REQ_SCAN_PHOTO)
+                        }
                         try {
                             if (photo) {
-                                val dir = File(ctx.cacheDir, "shared").apply { mkdirs() }
-                                val f = File(dir, "Code_${System.currentTimeMillis()}.jpg")
-                                val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)
-                                val intent = Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE)
-                                    .putExtra(android.provider.MediaStore.EXTRA_OUTPUT, uri)
-                                    .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                pending = result
-                                photoPath = f.absolutePath
-                                @Suppress("DEPRECATION")
-                                activity.startActivityForResult(intent, REQ_SCAN_PHOTO)
+                                viaPhoto()
                             } else {
                                 flag.writeText("1")
                                 pending = result
@@ -604,7 +607,14 @@ object JunelsDevice {
                         } catch (e: Throwable) {
                             flag.delete()
                             pending = null
-                            result.error("scan", e.message ?: e.toString(), null)
+                            // Live-Scanner startet auf diesem Gerät nicht: ab jetzt über die Kamera-App (Foto + Erkennung)
+                            try {
+                                prefs.edit().putBoolean("photo", true).apply()
+                                if (!photo) viaPhoto() else result.error("scan", e.message ?: e.toString(), null)
+                            } catch (e2: Throwable) {
+                                pending = null
+                                result.error("scan", "Scanner nicht verfügbar: ${e2.message ?: e2}", null)
+                            }
                         }
                     }
                 }

@@ -90,7 +90,9 @@ class _SelfTestPageState extends State<SelfTestPage> {
               child: Text(
                 _running
                     ? 'Prüfe … (${results.length} erledigt)'
-                    : t!.failed > 0
+                    : t == null
+                        ? 'Noch nicht geprüft'
+                        : t.failed > 0
                         ? '${t.failed} Problem${t.failed == 1 ? '' : 'e'}, ${t.warned} Hinweis${t.warned == 1 ? '' : 'e'}'
                         : (t.warned > 0 ? 'Läuft – ${t.warned} Hinweis${t.warned == 1 ? '' : 'e'}' : 'Alles in Ordnung'),
                 style: tt.titleMedium,

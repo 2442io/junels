@@ -66,7 +66,7 @@ class Storage {
 
   /// Schreibt atomar (erst temporäre Datei, dann umbenennen).
   Future<void> _writeJson(File f, Object data) async {
-    final tmp = File('${f.path}.tmp');
+    final tmp = File('${f.path}.${DateTime.now().microsecondsSinceEpoch}.tmp');
     await tmp.writeAsString(const JsonEncoder.withIndent(' ').convert(data), flush: true);
     await tmp.rename(f.path);
   }

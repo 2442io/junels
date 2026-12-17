@@ -74,7 +74,7 @@ class ActivityLog {
 
   Future<void> save() async {
     try {
-      final tmp = File('${file.path}.tmp');
+      final tmp = File('${file.path}.${DateTime.now().microsecondsSinceEpoch}.tmp');
       await tmp.writeAsString(jsonEncode(items.map((e) => e.toJson()).toList()));
       await tmp.rename(file.path);
     } catch (_) {}

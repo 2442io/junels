@@ -197,7 +197,7 @@ class Notifier extends ChangeNotifier {
     _saveTimer?.cancel();
     _saveTimer = Timer(const Duration(milliseconds: 400), () async {
       try {
-        final tmp = File('${_file.path}.tmp');
+        final tmp = File('${_file.path}.${DateTime.now().microsecondsSinceEpoch}.tmp');
         await tmp.writeAsString(jsonEncode([for (final i in items.take(300)) i.toJson()]), flush: true);
         await tmp.rename(_file.path);
       } catch (_) {}

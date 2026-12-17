@@ -50,7 +50,7 @@ class WatchlistService {
   }
 
   Future<void> save() async {
-    final tmp = File('${_file.path}.tmp');
+    final tmp = File('${_file.path}.${DateTime.now().microsecondsSinceEpoch}.tmp');
     await tmp.writeAsString(jsonEncode([for (final i in items) i.toJson()]));
     await tmp.rename(_file.path);
   }
@@ -433,7 +433,7 @@ class FlowService {
   Future<void> _checkpoint(Workflow wf, String input, String event) async {
     try {
       await _cpDir.create(recursive: true);
-      final tmp = File('${_cpFile(wf.id).path}.tmp');
+      final tmp = File('${_cpFile(wf.id).path}.${DateTime.now().microsecondsSinceEpoch}.tmp');
       await tmp.writeAsString(jsonEncode({
         'at': DateTime.now().toIso8601String(),
         'input': input,
@@ -508,7 +508,7 @@ class FlowService {
   }
 
   Future<void> save() async {
-    final tmp = File('${_file.path}.tmp');
+    final tmp = File('${_file.path}.${DateTime.now().microsecondsSinceEpoch}.tmp');
     await tmp.writeAsString(jsonEncode([for (final f in flows) f.toJson()]));
     await tmp.rename(_file.path);
     unawaited(app.syncAutomationAlarms());
