@@ -2,6 +2,7 @@
 // was Junels selbst erledigt hat, was ihm aufgefallen ist, Vorschläge und was er sich gemerkt hat.
 
 import 'package:flutter/material.dart';
+import 'inbox_page.dart' show InboxHub, HubTabs;
 
 import '../data/models.dart';
 import '../l10n.dart';
@@ -12,8 +13,9 @@ import 'quick_nav.dart';
 import 'sidebar.dart' show showChatMenu;
 import 'theme.dart';
 
+/// Verlauf: zweiter Reiter unter der Glocke (Benachrichtigungen & Verlauf).
 Future<void> openHistory(BuildContext context, {String? kind}) =>
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => HistoryPage(kind: kind)));
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => InboxHub(tab: 1, historyKind: kind)));
 
 /// Arten im Verlauf (Reihenfolge = Reiter).
 const historyKinds = <String, (String, IconData)>{
@@ -105,8 +107,9 @@ List<HistoryItem> collectHistory(AppController app) {
 }
 
 class HistoryPage extends StatefulWidget {
-  const HistoryPage({super.key, this.kind});
+  const HistoryPage({super.key, this.kind, this.inHub = false});
   final String? kind;
+  final bool inHub;
   @override
   State<HistoryPage> createState() => _HistoryPageState();
 }
@@ -188,7 +191,10 @@ class _HistoryPageState extends State<HistoryPage> {
     }
 
     return Scaffold(
-      appBar: JAppBar(title: Text(tr('Verlauf'))),
+      appBar: JAppBar(
+        title: Text(widget.inHub ? tr('Benachrichtigungen & Verlauf') : tr('Verlauf')),
+        bottom: widget.inHub ? const HubTabs() : null,
+      ),
       body: Column(children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),

@@ -2022,4 +2022,6 @@ const enStrings = <String, String>{
   'Suchen – Hilfe, Wissen, Chats, Einstellungen …': 'Search – help, knowledge, chats, settings …',
   'Im Verlauf suchen': 'Search history',
   'Wiedergabe nicht möglich': 'Playback not possible',
+  'Benachrichtigungen & Verlauf': 'Notifications & history',
+  'Was auf dich wartet, was Junels erledigt hat – und alles davor': 'What is waiting for you, what Junels did – and everything before',
 };

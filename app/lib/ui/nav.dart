@@ -37,7 +37,7 @@ enum AppSection {
 }
 
 Widget pageFor(AppSection s) => switch (s) {
-      AppSection.inbox => const InboxPage(),
+      AppSection.inbox => const InboxHub(),
       AppSection.skills => const SkillsPage(),
       AppSection.tasks => const SkillsPage(filter: 'schedule'),
       AppSection.flows => const SkillsPage(filter: 'flow'),

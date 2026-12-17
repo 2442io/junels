@@ -14,6 +14,9 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.186.0', [
+    'Benachrichtigungen und Verlauf zusammengelegt: unter der Glocke eine Seite mit zwei Reitern (wischen wechselt); im Schnellmenü entfällt der eigene Punkt „Verlauf“, „Im Verlauf suchen“ öffnet direkt den zweiten Reiter',
+  ]),
   ('1.185.0', [
     'Hybrid bleibt am Gerät: In die Cloud (bzw. auf den Rechner) geht eine Frage nur noch, wenn die Antwort am Gerät wirklich gescheitert ist – Fehler, leer oder eine reine „weiß ich nicht“-Antwort. Früher reichte „keine Daten“ irgendwo im Text; nach einer Websuche wird nie mehr ausgewichen. Im Protokoll steht, warum ausgewichen wurde',
     'Die Junels-Figur mit dem Schnellmenü ist jetzt auf jeder Seite da – auch im Gespräch, beim Anrufen und Mitschreiben (dort rechts am Rand, damit sie keine Knöpfe verdeckt)',

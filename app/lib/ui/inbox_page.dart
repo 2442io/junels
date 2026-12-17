@@ -2,6 +2,7 @@
 // dazu alle Meldungen nach Art (Aktion, Warnung, Erinnerung, Ergebnis, Info) – nichts geht verloren.
 
 import 'package:flutter/material.dart';
+import 'history_page.dart' show HistoryPage;
 
 import '../state/app_controller.dart';
 import '../state/app_scope.dart';
@@ -14,8 +15,52 @@ import 'theme.dart';
 import 'quick_nav.dart';
 import '../l10n.dart';
 
+/// Benachrichtigungen und Verlauf unter der Glocke – zwei Reiter, wischen wechselt.
+class InboxHub extends StatelessWidget {
+  const InboxHub({super.key, this.tab = 0, this.historyKind});
+  final int tab;
+  final String? historyKind;
+
+  @override
+  Widget build(BuildContext context) => DefaultTabController(
+        length: 2,
+        initialIndex: tab,
+        child: TabBarView(children: [const InboxPage(inHub: true), HistoryPage(kind: historyKind, inHub: true)]),
+      );
+}
+
+/// Die Reiter oben in beiden Seiten.
+class HubTabs extends StatelessWidget implements PreferredSizeWidget {
+  const HubTabs({super.key});
+  @override
+  Size get preferredSize => const Size.fromHeight(46);
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context);
+    final n = app.notifier.unread + app.todoCount;
+    return TabBar(tabs: [
+      Tab(
+          height: 46,
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.notifications_none, size: 18),
+            const SizedBox(width: 6),
+            Text(tr('Benachrichtigungen')),
+            if (n > 0) ...[const SizedBox(width: 6), Badge(label: Text('$n'))],
+          ])),
+      Tab(
+          height: 46,
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.manage_search, size: 18),
+            const SizedBox(width: 6),
+            Text(tr('Verlauf')),
+          ])),
+    ]);
+  }
+}
+
 class InboxPage extends StatefulWidget {
-  const InboxPage({super.key});
+  const InboxPage({super.key, this.inHub = false});
+  final bool inHub;
 
   @override
   State<InboxPage> createState() => _InboxPageState();
@@ -72,7 +117,8 @@ class _InboxPageState extends State<InboxPage> {
 
         return Scaffold(
           appBar: JAppBar(
-            title: Text(_archive ? tr('Archiv') : tr('Benachrichtigungen')),
+            bottom: widget.inHub && !_archive ? const HubTabs() : null,
+            title: Text(_archive ? tr('Archiv') : (widget.inHub ? tr('Benachrichtigungen & Verlauf') : tr('Benachrichtigungen'))),
             leading: _archive ? IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => setState(() => _archive = false)) : null,
             actions: [
               if (!_archive)
