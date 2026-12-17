@@ -385,6 +385,7 @@ class ConversationMode {
     consentPrompt.value = '';
     _consentSpokenUntil = DateTime.now().add(Duration(milliseconds: 600 + spoken.length * 75));
     final o = app.voice.output;
+    _consentMsg = spoken;
     o.begin();
     o.add(spoken);
     o.finish();
@@ -426,6 +427,8 @@ class ConversationMode {
     final y = _yesNo;
     if (y != null && !y.isCompleted) {
       y.complete(choice != NetworkChoice.deny);
+      final m = _consentMsg;
+      if (m != null) app.voice.output.drop(m);
       return;
     }
     final c = _consent;
@@ -435,6 +438,8 @@ class ConversationMode {
       consentPrompt.value = null;
       final m = _consentMsg;
       if (m != null) app.voice.output.drop(m);
+      // auch die Nachfrage „Ja oder nein?“ nicht mehr sprechen
+      app.voice.output.drop(isEnglish ? 'Yes or no?' : 'Ja oder nein?');
       if (active && choice != NetworkChoice.deny) state.value = ConvState.thinking;
     }
   }

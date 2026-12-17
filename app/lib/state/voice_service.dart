@@ -432,6 +432,8 @@ class SpeechOutput {
   void drop(String text) {
     _queue.removeWhere((q) => stripEnglishMarks(q.text) == stripEnglishMarks(text));
     if (_current != null && stripEnglishMarks(_current!) == stripEnglishMarks(text)) {
+      // Satz wird evtl. noch erzeugt (am Handy dauert das): dann gar nicht erst abspielen
+      _skipCurrent = true;
       if (Platform.isMacOS && _nativeClips) unawaited(_device.invokeMethod<void>('stopClip').catchError((_) {}));
       final p = _playDone;
       if (p != null && !p.isCompleted) p.complete();
@@ -445,6 +447,7 @@ class SpeechOutput {
   }
 
   String? _current;
+  bool _skipCurrent = false;
 
   static const _device = MethodChannel('junels/device');
   bool _nativeClips = true;
@@ -494,6 +497,7 @@ class SpeechOutput {
       }
       final item = _queue.removeAt(0);
       _current = item.text;
+      _skipCurrent = false;
       final clipF = item.clip ??= _synth(item.text, part: item.part);
       // nächste Sätze schon erzeugen, während dieser spielt
       _prefetch();
@@ -502,6 +506,11 @@ class SpeechOutput {
         // erster Teil ist meist nach einem Bruchteil der Zeit da → sofort abspielen
         final first = await Future.any([part.future, clipF.then((_) => null)]);
         if (gen != _generation) break;
+        if (first != null && _skipCurrent) {
+          unawaited(File(first.path!).delete().then((_) {}, onError: (_) {}));
+          unawaited(clipF.then((c) => c?.path == null ? null : File(c!.path!).delete().then((_) {}, onError: (_) {})));
+          continue;
+        }
         if (first != null) {
           speaking.value = true;
           _markSound();
@@ -516,6 +525,11 @@ class SpeechOutput {
       }
       final clip = await clipF;
       if (gen != _generation) break;
+      if (_skipCurrent) {
+        final p = clip?.path;
+        if (p != null) unawaited(File(p).delete().then((_) {}, onError: (_) {}));
+        continue;
+      }
       speaking.value = true;
       if (clip != null) _markSound();
       if (clip == null) {

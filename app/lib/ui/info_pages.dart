@@ -14,6 +14,11 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.190.0', [
+    'Gespräch schneller: Die Gesprächsregeln stehen jetzt im vorgerechneten Teil (einmal beim Start berechnet) statt bei jeder Frage neu – pro Frage hat das Modell deutlich weniger zu lesen',
+    'Gespräch am Handy: weniger Wissens-Auszug pro Frage (kürzerer Prompt, schnellere erste Worte)',
+    'Internet-Frage im Gespräch: Hast du schon am Bildschirm geantwortet, wird die Frage nicht mehr verspätet vorgelesen – auch nicht, wenn sie gerade noch erzeugt wurde',
+  ]),
   ('1.189.0', [
     'Zeitlimit am Handy bricht nicht mehr mitten drin ab: Wird die Zeit knapp, bittet Junels das Modell um die Antwort mit dem, was es schon hat – der laufende Schritt darf fertig werden; erst deutlich später wird hart gestoppt',
     'Läuft die Zeit trotzdem ab, zeigt Junels das bisherige Ergebnis (z. B. die Suche) statt nur „ich höre hier auf“',

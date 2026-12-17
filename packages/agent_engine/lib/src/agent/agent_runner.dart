@@ -904,7 +904,7 @@ String stepDigest(String assistant, String? observation) {
 /// null = nichts mehr zu kürzen.
 String? shrinkSystemPrompt(String system) {
   final paras = system.split(RegExp(r'\n\s*\n'));
-  final keep = RegExp(r'JSON|Verfügbare Tools|^\s*Regeln:|final_answer', multiLine: true);
+  final keep = RegExp(r'JSON|Verfügbare Tools|^\s*Regeln:|final_answer|GESPRÄCHSMODUS', multiLine: true);
   var longest = -1;
   for (var i = 1; i < paras.length; i++) {
     if (keep.hasMatch(paras[i]) || paras[i].trim().length < 120) continue;

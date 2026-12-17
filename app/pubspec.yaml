@@ -1,6 +1,6 @@
 name: offline_agent
 description: Native Offline Agent App – lokale KI-Agenten ohne Cloud und ohne App Store.
-version: 1.189.0+273
+version: 1.190.0+274
 publish_to: none
 
 environment:
