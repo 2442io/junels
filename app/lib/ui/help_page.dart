@@ -3,6 +3,7 @@
 // und liegen unter assets/help/<shot>.png – fehlt eines, wird es einfach weggelassen.
 
 import 'package:flutter/material.dart';
+import '../state/spell.dart' show editDistance;
 import 'package:flutter/services.dart';
 
 import 'markdown_lite.dart';
@@ -964,11 +965,11 @@ String helpContextFor(String q, {int max = 2, int maxChars = 2200}) {
   };
   final words = {for (final w in _norm(q).split(' ')) if (w.length >= 4 && !generic.contains(w)) w};
   if (words.isEmpty) return '';
-  // Wortanfang oder gleiche ersten 6 Buchstaben bei ähnlicher Länge (Tippfehler wie „selbstsnalyze“)
+  // Wortanfang oder fast gleich geschrieben (Tippfehler wie „selbstsnalyze“)
   bool near(String w, String k) =>
       (w.length >= 5 && k.startsWith(w)) ||
       (k.length >= 5 && w.startsWith(k)) ||
-      (w.length >= 7 && k.length >= 7 && w.substring(0, 6) == k.substring(0, 6) && (w.length - k.length).abs() <= 3);
+      (w.length >= 7 && k.length >= 7 && w.substring(0, 3) == k.substring(0, 3) && editDistance(w, k) <= (w.length >= 10 ? 3 : 2));
   final scored = <(int, HelpArticle)>[];
   for (final a in helpArticles) {
     final keys = {for (final k in _norm('${a.title} ${a.keywords}').split(' ')) if (k.length >= 4) k};
