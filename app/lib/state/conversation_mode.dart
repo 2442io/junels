@@ -845,6 +845,7 @@ class ConversationMode {
     _streamer.reset();
     _speakingStarted = false;
     final sw = Stopwatch()..start();
+    final turnStart = DateTime.now().subtract(const Duration(seconds: 1));
     var firstMs = -1;
     var saidWait = false;
     final endAt = _speechEndAt;
@@ -913,7 +914,26 @@ class ConversationMode {
     if (tips.isNotEmpty) timing.value = '${timing.value}\nTipp: ${tips.join(' · ')}';
     if (myTurn != _turn) return;
     if (agentText.value.trim().isEmpty) {
-      error.value = app.statusMessage ?? 'Keine Antwort erhalten – ist das Sprachmodell geladen?';
+      // Manche Wege (Schnellweg, Erinnerung, Fehler) schreiben ihre Antwort nur in den Chat –
+      // dann die Antwort von dort vorlesen statt „keine Antwort“
+      final c = _inFeed ? app.feed : app.current;
+      final e = c?.entries.lastWhere((x) => x.role == 'assistant' && !x.time.isBefore(turnStart), orElse: () => ChatEntry(role: 'assistant'));
+      final said = (e?.text ?? '').trim().isNotEmpty
+          ? cleanSpokenAnswer(e!.text, userInput: text)
+          : ((e?.error ?? '').isNotEmpty ? (isEnglish ? 'That did not work: ${e!.error}' : 'Das hat nicht geklappt: ${e!.error}') : '');
+      if (said.trim().isNotEmpty) {
+        voiceLog('Antwort kam nicht über den Sprachweg – lese sie aus dem Chat vor');
+        agentText.value = said;
+        out.begin();
+        _streamer.reset();
+        for (final s in _streamer.feed(said, done: true)) {
+          out.add(s);
+        }
+      } else {
+        final why = app.running ? 'Eine andere Antwort läuft noch – frag gleich nochmal.' : null;
+        voiceLog('Keine Antwort: running=${app.running}, status=${app.status}, msg=${app.statusMessage}');
+        error.value = why ?? app.statusMessage ?? 'Keine Antwort erhalten – ist das Sprachmodell geladen?';
+      }
     }
     out.finish();
     // Hängt die Sprachausgabe, trotzdem wieder zuhören

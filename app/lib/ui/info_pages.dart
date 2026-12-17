@@ -14,6 +14,10 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.184.0', [
+    'Gespräch: Bestätigungen wie „Ich erinnere dich morgen, bei Fressnapf anzurufen“ wurden als bloßes Nachsprechen deiner Worte herausgefiltert – dann blieb nichts übrig („Keine Antwort erhalten“). Jetzt wird nie die ganze Antwort weggefiltert',
+    'Kommt die Antwort nur im Chat an (Schnellweg, Erinnerung, Fehler), liest Junels sie im Gespräch trotzdem vor; läuft noch eine andere Antwort, sagt Junels das statt „keine Antwort“',
+  ]),
   ('1.183.0', [
     'Schnellmenü neu: oben nur Symbole für Startseite und Benachrichtigungen plus Version; darunter eine Suche über alles (Menü & Einstellungen, Hilfe, Chats, Wissen); „Modell“ mit dem geladenen Modell klein darunter; Benachrichtigungen unten entfallen',
     'Fehler aus dem Protokoll behoben: Absturz in den Abläufen (RangeError beim Abarbeiten der Warteschlange), Selbsttest ohne Ergebnis, Textfelder in Seitenleiste/Schnellmenü („No Overlay widget found“), Einstellungen gingen beim gleichzeitigen Speichern verloren (settings.json.tmp)',

@@ -2893,6 +2893,14 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
     check(kb.contextFor('SSO Registrierung Schritte').isNotEmpty, 'passende Frage findet Wissen');
   });
 
+  await group('Bestätigung wird nicht weggefiltert', () async {
+    const q = 'Erinnere mich morgen, sobald Fressnapf geöffnet hat, dass ich bei Fressnapf anrufe wegen dem Termin am Freitag.';
+    const a = 'Ich erinnere dich morgen, sobald Fressnapf geöffnet hat, dass du bei Fressnapf anrufst wegen dem Termin am Freitag.';
+    check(cleanSpokenAnswer(a, userInput: q).isNotEmpty, 'Bestätigung bleibt hörbar');
+    check(cleanSpokenAnswer('$q Erledigt, um 9 Uhr kommt die Erinnerung.', userInput: q) == 'Erledigt, um 9 Uhr kommt die Erinnerung.',
+        'reines Nachsprechen fällt weg, wenn noch etwas bleibt');
+  });
+
   await group('Antwortet wie ein Mensch', () async {
     const bad = 'Die Frage "wie funktioniert die selbstsnalyze?" ist sehr vage. Ich muss wissen, auf welche "Selbstanalyse" sich der Benutzer bezieht, '
         'um eine präzise Antwort geben zu können. Da ich keine spezifische Kontextinformation habe, werde ich eine allgemeine Antwort geben '

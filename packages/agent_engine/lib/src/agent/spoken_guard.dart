@@ -50,5 +50,12 @@ String cleanSpokenAnswer(String answer, {String userInput = '', List<String> hid
     }
     out.write(p);
   }
-  return out.toString().trim();
+  final r = out.toString().trim();
+  // Nie alles wegfiltern: Bestätigungen („Ich erinnere dich morgen, bei Fressnapf anzurufen“) wiederholen
+  // naturgemäß die Worte des Nutzers – dann lieber die Antwort ohne Meta-Sätze sprechen als gar nichts
+  if (r.isEmpty) {
+    final keep = [for (final p in parts) if (!p.trim().startsWith('[') && !_meta.hasMatch(p)) p].join().trim();
+    return keep;
+  }
+  return r;
 }
