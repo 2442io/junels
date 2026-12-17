@@ -386,3 +386,15 @@ String? evasiveAnswerHint(String answer, String userInput) {
   }
   return null;
 }
+
+
+/// Antwort ist nur eine Bestätigung ohne Inhalt („Alles klar 👍“, „Alles“, „👍“, „Ok.“)?
+bool isAckOnly(String answer) {
+  final t = answer
+      .toLowerCase()
+      .replaceAll(RegExp(r'[^\p{L}\s]', unicode: true), ' ')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
+  if (answer.trim().isEmpty) return false;
+  return RegExp(r'^(alles( klar)?|ok(ay)?|okey|gut|verstanden|in ordnung|passt|klar|super|prima|alright|got it)?$').hasMatch(t);
+}

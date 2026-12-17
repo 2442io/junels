@@ -14,6 +14,10 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.192.0', [
+    'Kein „Alles klar 👍“ mehr auf Fragen und Aufträge: Die allgemeine Emoji-Regel ist raus (reine Mitteilungen erkennt die App selbst). Kommt trotzdem nur „Alles klar“ oder „Alles“, antwortet Junels sofort ein zweites Mal inhaltlich – mit dem, was ein Werkzeug gerade geliefert hat',
+    'Kurze Nachsätze wie „van !!“, „??“ oder „Beantworte meine Frage!“ beziehen sich auf die letzte Antwort',
+  ]),
   ('1.191.0', [
     'Listen: „Mach eine Liste mit …“, „Termingliste“, „Ich hätte eine Liste gebraucht“ ergeben jetzt eine Checkliste mit allen genannten Punkten – statt Öffnungszeiten im Web zu suchen oder nur „Alles klar.“',
     '„Okay, danke dir.“ ist ein Dank, keine Zusage: keine Werkzeuge, keine Internet-Frage, nur eine kurze Reaktion',

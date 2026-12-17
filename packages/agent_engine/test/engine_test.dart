@@ -2901,6 +2901,12 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
         'reines Nachsprechen fällt weg, wenn noch etwas bleibt');
   });
 
+  await group('Nur „Alles klar“ ist keine Antwort', () async {
+    check(isAckOnly('Alles klar 👍') && isAckOnly('Alles') && isAckOnly('👍') && isAckOnly('Ok.'), 'Bestätigungen erkannt');
+    check(!isAckOnly('Alles klar, ich verzichte auf Internetzugriffe.') && !isAckOnly('VAN – kurz für Virtual Agent Navigator.') && !isAckOnly(''),
+        'Antworten mit Inhalt bleiben');
+  });
+
   await group('Dank, Liste, Wunsch', () async {
     check(isThanksOnly('Okay, danke dir.') && isThanksOnly('Super, vielen Dank!') && isThanksOnly('danke'), 'Dank erkannt');
     check(!isThanksOnly('Ja, bitte.') && !isThanksOnly('Danke, und wie wird das Wetter morgen?'), 'Zusage/Frage ist kein reiner Dank');

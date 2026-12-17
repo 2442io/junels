@@ -4828,9 +4828,9 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   /// die ergänzt die App automatisch).
   String defaultSystemPrompt({bool files = true, bool browser = true}) {
     final b = StringBuffer(activeProfile.systemPrompt.trim());
-    b.write('\n\nREAKTIONEN: Teilt der Nutzer nur etwas mit (keine Frage, kein Auftrag, keine Aufzählung von Aufgaben), antworte nur mit einem passenden '
-        'Emoji wie 👍 (im Gesprächsmodus: „Alles klar.“) – ist es für später wichtig, merke es dir vorher. '
-        'Frag nur nach, wenn wirklich etwas Wesentliches fehlt; sonst handle mit sinnvollen Annahmen.');
+    // Reine Mitteilungen erkennt die App selbst und gibt dann einen Hinweis zur Frage mit – eine allgemeine
+    // „Antworte mit 👍“-Regel hier ließ Modelle auch auf Fragen und Aufträge nur 👍 bzw. „Alles klar“ sagen.
+    b.write('\n\nFrag nur nach, wenn wirklich etwas Wesentliches fehlt; sonst handle mit sinnvollen Annahmen.');
     b.write('\n\nQUELLEN: Stütze dich auf Auszüge aus der Wissensbasis, angehängte Dokumente oder '
         'Webseiten, wenn vorhanden, und nenne sie im Text (Titel oder Adresse). Nutzt du nur dein eigenes '
         'Wissen, sag das nicht extra – die App ergänzt die Quellenangabe automatisch. Nenne NIE eine Adresse, Website oder '
@@ -9017,6 +9017,20 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     } finally {
       // Denk-Vorspann („Der Benutzer drängt erneut … Strategie: …“) und „Ich bin Gemma …“ gehören nicht in die Antwort
       if (answer.text.isNotEmpty) answer.text = fixSelfIdentity(stripMetaSentences(stripMetaPreamble(answer.text)), english: isEnglish);
+      // Nur „Alles klar 👍“ / „Alles“ auf eine Frage oder einen Auftrag: einmal ohne Werkzeuge inhaltlich antworten lassen
+      if (answer.error == null && !runner.isStopped && !infoGiven && !thanksOnly && isAckOnly(answer.text) &&
+          !answer.steps.any((st) => st.tool == 'remember' || st.tool == 'send_notification' || st.tool == 'calendar_add')) {
+        final before = answer.text;
+        appLog('Agent', 'Nur „${before.trim()}“ auf „${input.length > 60 ? '${input.substring(0, 60)}…' : input}“ – antworte inhaltlich');
+        answer.text = '';
+        final obs = answer.steps.where((st) => st.tool != null && (st.observation ?? '').trim().isNotEmpty).map((st) => st.observation!).lastOrNull;
+        final seen = obs == null ? '' : '\n\n[Was dein Werkzeug gerade geliefert hat:\n${obs.length > 1500 ? obs.substring(0, 1500) : obs}]';
+        final ok = await _askKnowledge(eng, history,
+            '$input$seen\n\n[Antworte jetzt inhaltlich auf diese Nachricht – im Zusammenhang des bisherigen Gesprächs '
+                '(kurze Nachrichten wie „van !!“ oder „??“ beziehen sich auf deine letzte Antwort). Nicht nur „Alles klar“ oder ein Emoji.]',
+            answer, onAnswer);
+        if (!ok || answer.text.trim().isEmpty) answer.text = before;
+      }
       // Absage statt Agent („ich kann nicht im Internet suchen“): selbst suchen und mit den Treffern antworten
       if (answer.error == null && !runner.isStopped && deniesCapability(answer.text)) {
         _complexConv[conv.id] = true; // nächste Runde: stärkeres Modell, wenn eines da ist
