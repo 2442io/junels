@@ -426,6 +426,56 @@ object JunelsDevice {
                         }
                     }
                 }
+                "calendarChange" -> withPermission(ctx, activity, Manifest.permission.READ_CALENDAR, result) {
+                    withPermission(ctx, activity, Manifest.permission.WRITE_CALENDAR, result) {
+                        Thread {
+                            try {
+                                val title = (call.argument<String>("title") ?: "").lowercase()
+                                val begin = (call.argument<Number>("begin") ?: 0).toLong()
+                                val del = call.argument<Boolean>("delete") == true
+                                val nb = call.argument<Number>("newBegin")?.toLong()
+                                val ne = call.argument<Number>("newEnd")?.toLong()
+                                val b = CalendarContract.Instances.CONTENT_URI.buildUpon()
+                                ContentUris.appendId(b, begin - 120_000)
+                                ContentUris.appendId(b, begin + 120_000)
+                                var id = -1L
+                                var recurring = false
+                                ctx.contentResolver.query(
+                                    b.build(),
+                                    arrayOf(CalendarContract.Instances.EVENT_ID, CalendarContract.Instances.TITLE,
+                                        CalendarContract.Instances.BEGIN, CalendarContract.Instances.RRULE),
+                                    null, null, null
+                                )?.use { c ->
+                                    while (c.moveToNext()) {
+                                        if ((c.getString(1) ?: "").lowercase() == title && kotlin.math.abs(c.getLong(2) - begin) < 90_000) {
+                                            id = c.getLong(0)
+                                            recurring = !c.getString(3).isNullOrBlank()
+                                            break
+                                        }
+                                    }
+                                }
+                                val main = Handler(Looper.getMainLooper())
+                                if (id < 0) { main.post { result.success(false) }; return@Thread }
+                                if (recurring) {
+                                    main.post { result.error("calendar", "Serientermin – bitte im Kalender selbst ändern", null) }
+                                    return@Thread
+                                }
+                                val uri = ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, id)
+                                val n = if (del) {
+                                    ctx.contentResolver.delete(uri, null, null)
+                                } else {
+                                    val v = android.content.ContentValues()
+                                    if (nb != null) v.put(CalendarContract.Events.DTSTART, nb)
+                                    if (ne != null) v.put(CalendarContract.Events.DTEND, ne)
+                                    ctx.contentResolver.update(uri, v, null, null)
+                                }
+                                main.post { result.success(n > 0) }
+                            } catch (e: Exception) {
+                                Handler(Looper.getMainLooper()).post { result.error("calendar", e.message ?: "Kalender nicht änderbar", null) }
+                            }
+                        }.start()
+                    }
+                }
                 "calendarList" -> withPermission(ctx, activity, Manifest.permission.READ_CALENDAR, result) {
                     Thread {
                         try {

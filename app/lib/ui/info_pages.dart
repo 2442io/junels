@@ -14,6 +14,12 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.194.0', [
+    'Abläufe: neuer Baustein „Freigabe“ – der Ablauf hält an, du bekommst eine Mitteilung mit dem bisherigen Ergebnis und kannst freigeben, den Text ändern oder ablehnen',
+    'Termine verschieben und absagen: „Verschieb den Zahnarzt auf Freitag 10 Uhr und sag das Abendessen ab“ ändert beide Termine nach einer gemeinsamen Bestätigung (Mac und Android; abonnierte Kalender und Serientermine bleiben unverändert)',
+    'Neue Seite „Was Junels darf“ (Einstellungen → Regeln): je Fähigkeit Darf / Fragt / Nie – gilt immer, auch ohne Leitplanken. Geld ausgeben (kaufen, bestellen, bezahlen) fragt immer vorher',
+    'Modellwechsel sichtbar: Wechselt Junels auf ein anderes Modell (stärkeres Modell, eigener Server, Cloud), steht darüber kurz, womit und warum',
+  ]),
   ('1.193.0', [
     'Design „Begleiter“: Ein Gespräch bleibt ein normaler Chat – die nummerierte Ansicht „Auftrag – Weg – Ergebnis“ gibt es nur noch für Chats, die überwiegend Aufträge mit Werkzeugen oder Dateien sind',
   ]),

@@ -1183,6 +1183,19 @@ class _AssistantMessage extends StatelessWidget {
               child: Panel(padding: const EdgeInsets.fromLTRB(12, 10, 8, 4), child: JobPanel(jobId: entry.originId!.substring(4))),
             ),
           if (entry.weather != null) WeatherCard(data: entry.weather!),
+          // Modellwechsel sichtbar: „Weiter mit … – Grund“
+          if (entry.switchNote != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4, bottom: 2),
+              child: Row(children: [
+                Icon(Icons.swap_horiz, size: 14, color: AppColors.of(context).faint),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(entry.switchNote!,
+                      style: TextStyle(fontSize: 12, color: AppColors.of(context).faint, fontStyle: FontStyle.italic)),
+                ),
+              ]),
+            ),
           if (entry.text.isNotEmpty && shaped)
             AnswerBody(
               entry: entry,

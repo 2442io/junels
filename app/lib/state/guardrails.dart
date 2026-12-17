@@ -92,6 +92,7 @@ class GuardAction {
   final String detail;
 
   static const all = [
+    GuardAction('pay', 'Geld ausgeben', 'Kaufen, bestellen, bezahlen – fragt immer vorher'),
     GuardAction('send', 'Nachrichten an andere', 'E-Mail, WhatsApp, Anrufe'),
     GuardAction('web', 'Im Web handeln', 'Klicken, Formulare ausfüllen und absenden'),
     GuardAction('files', 'Eigene Dateien ändern', 'Bearbeiten, verschieben, umbenennen'),
@@ -113,12 +114,14 @@ class GuardAction {
         return 'web';
       case 'browser':
         final a = '${args['action'] ?? args['aktion'] ?? ''}'.toLowerCase();
-        return const {'click', 'fill', 'type', 'submit', 'select', 'press', 'klick', 'ausfüllen', 'absenden'}.contains(a) ? 'web' : 'internet';
+        if (!const {'click', 'fill', 'type', 'submit', 'select', 'press', 'klick', 'ausfüllen', 'absenden'}.contains(a)) return 'internet';
+        // Klick auf „Jetzt kaufen“, „Zahlungspflichtig bestellen“, „Zur Kasse“ … ist Geld ausgeben
+        return paysMoney(jsonEncode(args)) ? 'pay' : 'web';
       case 'edit_file' || 'file_move' || 'file_rename':
         return 'files';
       case 'control_app':
         return 'apps';
-      case 'calendar_add':
+      case 'calendar_add' || 'calendar_change':
         return 'calendar';
       case 'remember':
         return 'memory';
@@ -128,8 +131,15 @@ class GuardAction {
     return null;
   }
 
-  /// Vorgabe je Stufe
-  static String byLevel(String level, String id) => switch (level) {
+  /// Klingt ein Klick/Formular nach Bezahlen?
+  static bool paysMoney(String text) => RegExp(
+          r'kauf|bestell|bezahl|zahlungspflichtig|zur kasse|checkout|warenkorb abschließen|kostenpflichtig|abonnier|'
+          r'\bbuy\b|purchase|place order|\bpay\b|pay now|subscribe',
+          caseSensitive: false)
+      .hasMatch(text);
+
+  /// Vorgabe je Stufe. „perms“ = Leitplanken aus, nur „Was Junels darf“ gilt. Geld ausgeben fragt immer.
+  static String byLevel(String level, String id) => id == 'pay' ? 'ask' : switch (level) {
         'strict' => switch (id) {
             'files' => 'block',
             'internet' => 'allow',
@@ -321,9 +331,10 @@ class GuardSession {
   int webActions = 0;
   final Set<String> approved = {}; // Arten, die in diesem Auftrag schon bestätigt wurden
 
-  int get maxToolCalls => config.maxToolCalls > 0 ? config.maxToolCalls : (level == 'strict' ? 10 : 25);
-  int get maxSends => config.maxSends > 0 ? config.maxSends : (level == 'strict' ? 1 : 5);
-  int get maxWebActions => config.maxWebActions > 0 ? config.maxWebActions : (level == 'strict' ? 8 : 30);
+  // „perms“ (Leitplanken aus): keine Budgets, nur die Regeln aus „Was Junels darf“
+  int get maxToolCalls => level == 'perms' ? 999 : (config.maxToolCalls > 0 ? config.maxToolCalls : (level == 'strict' ? 10 : 25));
+  int get maxSends => level == 'perms' ? 999 : (config.maxSends > 0 ? config.maxSends : (level == 'strict' ? 1 : 5));
+  int get maxWebActions => level == 'perms' ? 999 : (config.maxWebActions > 0 ? config.maxWebActions : (level == 'strict' ? 8 : 30));
 }
 
 /// Prüfungen ohne App-Abhängigkeiten (testbar)
@@ -344,6 +355,7 @@ class Guard {
       'files' => r'datei|ordner|lösch|file|folder|delete',
       'apps' => r'\bapp|steuer|spotify',
       'calendar' => r'termin|kalender|calendar',
+      'pay' => r'k[aä]uf|bestell|bezahl|zahl|geld|buy|order|pay',
       'memory' => r'merk|gedächtnis|speicher|remember',
       _ => r'$^',
     };

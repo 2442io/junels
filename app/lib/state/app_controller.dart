@@ -698,6 +698,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         WhatsAppTool(deviceBridge),
         CallTool(deviceBridge),
         CalendarAddTool(deviceBridge),
+        CalendarChangeTool(deviceBridge),
         CalendarListTool(deviceBridge),
         FileSearchTool(deviceBridge),
         FileRenameTool(deviceBridge),
@@ -1210,7 +1211,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
-  static const _phoneTools = {'contacts_search', 'compose_email', 'compose_whatsapp', 'call_phone', 'calendar_add', 'calendar_list'};
+  static const _phoneTools = {'contacts_search', 'compose_email', 'compose_whatsapp', 'call_phone', 'calendar_add', 'calendar_change', 'calendar_list'};
   static const _macFileTools = {'file_search', 'file_rename', 'file_move'};
 
   bool _toolAvailableHere(AgentTool t) {
@@ -2870,6 +2871,9 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     return answers > 0 && tasks * 2 >= answers;
   }
 
+  /// Hinweis zum Modellwechsel für die nächste Antwort (siehe [ChatEntry.switchNote])
+  String? _nextSwitchNote;
+
   /// Zuletzt abgelehnte Internet-Frage je Chat – 15 Minuten lang nicht erneut fragen
   final Map<String, DateTime> _internetDeniedAt = {};
 
@@ -3037,7 +3041,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         _guardLog('action', 'Budget erreicht: ${s.maxSends} Nachrichten');
         return 'Budget erreicht (höchstens ${s.maxSends} Nachricht(en) je Auftrag).';
       }
-      if (cfg.piiOutbound) {
+      if (cfg.piiOutbound && level != 'perms') {
         final kinds = Pii.kinds(jsonEncode(args), strict: level == 'strict');
         if (kinds.isNotEmpty && !await _guardAsk(s, 'Nachricht mit sensiblen Daten?',
             'Die Nachricht enthält: ${kinds.join(', ')}. Trotzdem so vorbereiten?', null)) {
@@ -4961,8 +4965,9 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       {List<AgentTool>? tools, String? requiredTool, Conversation? conv, bool interactive = false}) {
     final profile = activeProfile;
     final gLevel = guardLevelFor(conv ?? current);
-    final gs = gLevel == 'off' ? null : GuardSession(level: gLevel, config: guard, interactive: interactive && !headless);
-    if (gs != null) system = '$system${Guard.systemText(guard, gLevel)}';
+    // Leitplanken aus: trotzdem gelten die Regeln aus „Was Junels darf“ (Geld ausgeben fragt immer)
+    final gs = GuardSession(level: gLevel == 'off' ? 'perms' : gLevel, config: guard, interactive: interactive && !headless);
+    if (gLevel != 'off') system = '$system${Guard.systemText(guard, gLevel)}';
     final browsing = (tools ?? activeTools).any((t) => t.name == 'browser' || t.name == 'computer');
     // Skill nennt genau eine Seite („auf amazon.de suchen“): Websuche auf diese Seite beschränken
     var sites = skillSites(system);
@@ -4981,7 +4986,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         final hint = mcpEndpointHint('${args['target'] ?? ''}');
         if (hint != null) return hint;
       }
-      return gs == null ? null : _guardTool(gs, tool, args);
+      return _guardTool(gs, tool, args);
     }
     return AgentRunner(
       engine: eng,
@@ -4996,7 +5001,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       chatSampling: SamplingParams(temperature: profile.temperature),
       requiredTool: requiredTool,
       guard: guardFn,
-      inspect: gs == null ? null : (tool, obs) => _guardInspect(gs, tool, obs),
+      inspect: gLevel == 'off' ? null : (tool, obs) => _guardInspect(gs, tool, obs),
     );
   }
 
@@ -6602,6 +6607,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         if (strongEngine == null) await _loadStrongResident(strong);
         if (strongEngine != null) {
           _touchStrong();
+          _nextSwitchNote ??= 'Mit ${strong.displayName} – ${forceStrong ? 'stärkeres Modell gewählt' : 'aufwendigere Aufgabe'}';
           return (strongEngine as AgentBackend?, _modelLabel(strong));
         }
       } else if (!voice || loadedModel?.id == strong.id) {
@@ -7744,6 +7750,10 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       if (c != null && !c.isCompleted) c.complete(what == 'pilotyes');
       return true;
     }
+    if (what == 'flowok' || what == 'flowno') {
+      flows.answerApproval(a.substring(i + 1), ok: what == 'flowok');
+      return true;
+    }
     if (what == 'magnitude') {
       unawaited(addMagnitude().then((p) => notifyUser(
           NotifyKind.info,
@@ -8171,7 +8181,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           for (final m in RegExp(r'Link: (\S+)').allMatches(obs).take(4)) {
             add(SourceRef('web', m.group(1)!, m.group(1)!));
           }
-        case 'calendar_list' || 'calendar_add':
+        case 'calendar_list' || 'calendar_add' || 'calendar_change':
           add(SourceRef('tool', 'Kalender'));
         case 'contacts_search' || 'compose_email' || 'compose_whatsapp' || 'call_phone':
           add(SourceRef('tool', 'Adressbuch'));
@@ -8569,6 +8579,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         viaVoice: voice,
         files: [for (final d in docs) if (d.path != null && isImageFile(d.name)) d.path!]);
     final answer = ChatEntry(role: 'assistant', via: via, skill: skill?.name, view: view.isEmpty || OutputView.isFile(view) ? null : view);
+    answer.switchNote = _nextSwitchNote;
+    _nextSwitchNote = null;
     if (inFeed && !noHistory && feedTag != null) {
       for (final e in [user, answer]) {
         e
@@ -8971,6 +8983,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
             // Aktionen mit Wirkung im Verlauf festhalten
             const acts = {
               'calendar_add': ('calendar', 'Termin eingetragen'),
+              'calendar_change': ('calendar', 'Termine geändert'),
               'call_phone': ('call', 'Anruf gestartet'),
               'file_rename': ('file', 'Datei umbenannt'),
               'file_move': ('file', 'Datei verschoben'),
@@ -9032,7 +9045,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       if (answer.text.isNotEmpty) answer.text = fixSelfIdentity(stripMetaSentences(stripMetaPreamble(answer.text)), english: isEnglish);
       // Nur „Alles klar 👍“ / „Alles“ auf eine Frage oder einen Auftrag: einmal ohne Werkzeuge inhaltlich antworten lassen
       if (answer.error == null && !runner.isStopped && !infoGiven && !thanksOnly && isAckOnly(answer.text) &&
-          !answer.steps.any((st) => st.tool == 'remember' || st.tool == 'send_notification' || st.tool == 'calendar_add')) {
+          !answer.steps.any((st) => st.tool == 'remember' || st.tool == 'send_notification' || st.tool == 'calendar_add' || st.tool == 'calendar_change')) {
         final before = answer.text;
         appLog('Agent', 'Nur „${before.trim()}“ auf „${input.length > 60 ? '${input.substring(0, 60)}…' : input}“ – antworte inhaltlich');
         answer.text = '';
@@ -9205,6 +9218,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       final i = conv.entries.indexOf(answer);
       if (i > 0) {
         appLog('Modellwahl', 'Schnelles Modell ohne Antwort – wiederhole mit ${pairNow.$2.displayName}');
+        _nextSwitchNote = 'Weiter mit ${pairNow.$2.displayName} – ${pairNow.$1.displayName} hatte keine brauchbare Antwort';
         await resendFrom(i - 1, strong: true);
         return;
       }
@@ -9234,6 +9248,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           final i = conv.entries.indexOf(answer);
           if (i > 0) {
             appLog('KI-Modus', 'Gerät ohne Antwort (${answer.error != null ? 'Fehler: ${answer.error}' : head.isEmpty ? 'leer' : 'unsicher/Absage: ${first.length > 80 ? first.substring(0, 80) : first}'}) – weiter mit ${esc.name}');
+            _nextSwitchNote = 'Weiter mit ${esc.name}${esc.onPrem ? '' : ' (Cloud)'} – das Gerät ${answer.error != null ? 'hatte einen Fehler' : head.isEmpty ? 'gab keine Antwort' : 'war sich nicht sicher'}';
             await resendFrom(i - 1, cloud: true);
             return;
           }

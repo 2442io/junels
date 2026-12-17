@@ -18,6 +18,7 @@ enum FlowNodeType {
   mcp('MCP-Server'),
   condition('Bedingung'),
   notify('Benachrichtigung'),
+  approval('Freigabe'),
   save('Speichern');
 
   const FlowNodeType(this.label);
@@ -37,6 +38,7 @@ enum FlowNodeType {
       'if' || 'filter' || 'wenn' || 'check' => condition,
       'push' || 'notification' || 'nachricht' || 'message' || 'benachrichtigen' => notify,
       'memory' || 'note' || 'notiz' || 'document' || 'dokument' => save,
+      'approve' || 'freigeben' || 'warten' || 'bestätigung' || 'bestaetigung' || 'human' || 'mensch' => approval,
       'action' || 'werkzeuge' || 'tools' => tool,
       'api' || 'rest' || 'request' || 'webhook' || 'web-api' || 'webapi' => http,
       'mcp-server' || 'mcp_tool' => mcp,
@@ -95,6 +97,7 @@ class FlowNode {
         FlowNodeType.mcp => str('tool').isEmpty ? 'Server und Tool wählen' : '${str('serverName', str('server'))} · ${str('tool')}',
         FlowNodeType.condition => '${config['negate'] == true ? 'enthält nicht' : 'enthält'} „${str('contains')}“',
         FlowNodeType.notify => str('title', 'Junels'),
+        FlowNodeType.approval => str('question', 'Weitermachen?'),
         FlowNodeType.save => str('mode', 'memory') == 'document' ? 'als Dokument' : 'ins Gedächtnis',
       };
 

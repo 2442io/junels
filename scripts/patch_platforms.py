@@ -171,6 +171,7 @@ def patch_android():
             ("android.permission.RECEIVE_BOOT_COMPLETED", "Geplante Prompts nach Neustart wieder einplanen"),
             ("android.permission.REQUEST_INSTALL_PACKAGES", "Updates direkt in der App installieren"),
             ("android.permission.READ_CALENDAR", "Termine vorlesen (nur auf Nachfrage)"),
+            ("android.permission.WRITE_CALENDAR", "Termine verschieben oder absagen (nur nach deiner Bestätigung)"),
             ("android.permission.ACCESS_COARSE_LOCATION", "Wetter für den ungefähren Standort (nur wenn eingeschaltet)"),
             ("android.permission.READ_CONTACTS", "Empfänger für E-Mail, WhatsApp und Anrufe finden"),
             ("android.permission.CAMERA", "Barcodes und QR-Codes scannen, Fotos aufnehmen (nur auf Tippen)"),

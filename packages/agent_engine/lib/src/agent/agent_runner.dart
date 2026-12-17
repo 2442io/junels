@@ -703,7 +703,7 @@ class AgentRunner {
       'calendar_list' || 'mail_inbox' || 'contacts_search' => 'Der Nutzer fragt nach seinen eigenen Daten – nicht raten oder erfinden. '
           'Rufe JETZT $tool auf und antworte dann mit dem Ergebnis.',
       'remember' => 'Der Nutzer will, dass du dir das merkst. Rufe JETZT remember auf.',
-      'calendar_add' || 'send_notification' => 'Der Nutzer hat das ausdrücklich beauftragt. Rufe JETZT $tool auf – '
+      'calendar_add' || 'calendar_change' || 'send_notification' => 'Der Nutzer hat das ausdrücklich beauftragt. Rufe JETZT $tool auf – '
           'er bestätigt den Vorschlag danach selbst, du musst nicht vorher nachfragen.',
       'web_search' => 'Das ändert sich laufend – dein Wissen kann veraltet sein. Rufe JETZT web_search auf und antworte mit dem Ergebnis.',
       _ => 'Der Nutzer will ein Ergebnis als Datei. Rufe JETZT $tool auf.',

@@ -2,6 +2,7 @@
 // links die Bereiche, rechts der Inhalt (auf dem Handy als Liste mit Unterseiten).
 
 import 'guardrails_page.dart' show openGuardrails;
+import 'permissions_page.dart' show openPermissions;
 import 'system_prompt_page.dart' show openSystemPrompt;
 import 'browser_settings_page.dart' show openBrowserSettings;
 import 'dart:io';
@@ -1493,9 +1494,15 @@ class _AiSettingsState extends State<_AiSettings> {
               onTap: () => openSystemPrompt(context),
             ),
             _NavTile(
+              icon: Icons.verified_user_outlined,
+              title: tr('Was Junels darf'),
+              subtitle: tr('Je Fähigkeit Darf / Fragt / Nie – Geld ausgeben fragt immer'),
+              onTap: () => openPermissions(context),
+            ),
+            _NavTile(
               icon: Icons.shield_outlined,
               title: 'Guardrails',
-              subtitle: tr('Was der Agent darf – gilt in Chat, Voice und Automatik'),
+              subtitle: tr('Erweitert: Budgets, Themen, sensible Daten, eigene Regeln'),
               onTap: () => openGuardrails(context),
             ),
           ]),

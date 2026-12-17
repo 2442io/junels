@@ -2901,6 +2901,25 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
         'reines Nachsprechen fällt weg, wenn noch etwas bleibt');
   });
 
+  await group('Termine verschieben und absagen', () async {
+    final now = DateTime(2026, 12, 17, 10); // Donnerstag
+    final evs = [
+      CalendarEvent('Zahnarzt Dr. Huber', DateTime(2026, 12, 18, 9), DateTime(2026, 12, 18, 9, 45)),
+      CalendarEvent('Abendessen mit Brigitte', DateTime(2026, 12, 18, 19), DateTime(2026, 12, 18, 21)),
+      CalendarEvent('Team-Meeting', DateTime(2026, 12, 21, 10), DateTime(2026, 12, 21, 11)),
+    ];
+    final r = CalendarChangeRequest.parse('Zahnarzt morgen -> Montag 16:00\nAbendessen => absagen');
+    check(r.length == 2 && r[1].cancel && !r[0].cancel, 'zwei Zeilen erkannt');
+    check(matchEvent('Zahnarzt morgen', evs, now)?.title == 'Zahnarzt Dr. Huber', 'Termin über Titel und Tag');
+    check(matchEvent('Kino', evs, now) == null, 'unbekannter Termin → nichts');
+    final nb = newBeginFor('Montag 16:00', evs[0], now);
+    check(nb == DateTime(2026, 12, 21, 16), 'neuer Tag und Uhrzeit');
+    check(newBeginFor('16:30', evs[0], now) == DateTime(2026, 12, 18, 16, 30), 'nur Uhrzeit: gleicher Tag');
+    check(ToolRouter.requiredToolFor('Verschieb den Zahnarzt auf Freitag und sag das Abendessen ab') == 'calendar_change', 'Auftrag erkannt');
+    check(ToolRouter.requiredToolFor('Erinnere mich morgen früh an den Müll') != 'calendar_change', 'Erinnerung bleibt Erinnerung');
+    check(ToolRouter.requiredToolFor('Verschieb die Datei in den Ordner Rechnungen') != 'calendar_change', 'Datei verschieben ist kein Termin');
+  });
+
   await group('Nur „Alles klar“ ist keine Antwort', () async {
     check(isAckOnly('Alles klar 👍') && isAckOnly('Alles') && isAckOnly('👍') && isAckOnly('Ok.'), 'Bestätigungen erkannt');
     check(!isAckOnly('Alles klar, ich verzichte auf Internetzugriffe.') && !isAckOnly('VAN – kurz für Virtual Agent Navigator.') && !isAckOnly(''),
@@ -3521,6 +3540,9 @@ class _FakeBrowser implements BrowserDriver {
 class _FakeDevice implements DeviceActions {
   @override
   Future<String> calendarInfo() async => 'Gelesene Kalender: Privat (a@b.at: 0 Termine)';
+  @override
+  Future<void> calendarChange(CalendarEvent e, {DateTime? newBegin, DateTime? newEnd, bool delete = false}) async =>
+      log.add('calchange:${e.title}|${delete ? 'del' : newBegin}');
   final log = <String>[];
   bool allow = true;
   String _d(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')} '

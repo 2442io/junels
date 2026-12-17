@@ -690,6 +690,42 @@ class FlowService {
     app.refreshUi();
   }
 
+  /// Abläufe, die gerade auf deine Freigabe warten: Ablauf-ID → (Frage, bisheriges Ergebnis, Antwort)
+  final Map<String, ({String question, String text, Completer<String?> answer})> approvals = {};
+
+  /// Freigabe-Baustein: anhalten, Mitteilung mit „Freigeben“/„Ablehnen“, dann mit dem (ggf. geänderten) Text weiter.
+  Future<String?> _awaitApproval(Workflow wf, FlowNode n, Map<String, String> vars, String prevText, Conversation conv) async {
+    final question = Workflow.fill(n.str('question', 'Passt das so? Dann mache ich weiter.'), vars);
+    final hours = double.tryParse(n.str('hours', '24').replaceAll(',', '.')) ?? 24;
+    final c = Completer<String?>();
+    approvals[wf.id] = (question: question, text: prevText, answer: c);
+    live[wf.id] = '⏸ wartet auf deine Freigabe: $question';
+    app.refreshUi();
+    final preview = prevText.replaceAll(RegExp(r'[*_#>`]'), '').replaceAll(RegExp(r'\s+'), ' ').trim();
+    await app.notifyUser(NotifyKind.aktion, '${wf.name}: $question',
+        preview.isEmpty ? question : (preview.length > 200 ? '${preview.substring(0, 200)}…' : preview),
+        target: 'flow:${wf.id}', source: 'flow:${wf.id}', actions: [('Freigeben', 'flowok:${wf.id}'), ('Ablehnen', 'flowno:${wf.id}')]);
+    appLog('Prozesse', '${wf.name}: wartet auf Freigabe ($question)');
+    try {
+      final r = await c.future.timeout(Duration(minutes: (hours * 60).round().clamp(1, 7 * 24 * 60)),
+          onTimeout: () => throw Exception('Keine Freigabe innerhalb von ${hours.toStringAsFixed(hours % 1 == 0 ? 0 : 1)} h – Ablauf beendet.'));
+      if (r == null) throw Exception('Von dir abgelehnt – Ablauf beendet.');
+      appLog('Prozesse', '${wf.name}: freigegeben');
+      return r;
+    } finally {
+      approvals.remove(wf.id);
+      app.refreshUi();
+    }
+  }
+
+  /// Antwort auf eine Freigabe: [text] = freigegebener (evtl. geänderter) Text, null = abgelehnt.
+  bool answerApproval(String flowId, {required bool ok, String? text}) {
+    final a = approvals[flowId];
+    if (a == null || a.answer.isCompleted) return false;
+    a.answer.complete(ok ? (text ?? a.text) : null);
+    return true;
+  }
+
   /// Laufenden Prozess anhalten (bricht den aktuellen Baustein ab).
   void stop(Workflow wf) {
     final c = _cancel[wf.id];
@@ -794,6 +830,7 @@ class FlowService {
         case FlowNodeType.condition:
         case FlowNodeType.notify:
         case FlowNodeType.save:
+        case FlowNodeType.approval:
           break;
       }
     }
@@ -1379,6 +1416,8 @@ class FlowService {
         await app.notifyUser(kind, title.isEmpty ? wf.name : title, text.length > 240 ? '${text.substring(0, 240)}…' : text,
             target: watchItem != null ? 'watch:${watchItem.id}' : conv.id, source: 'flow:${wf.id}');
         return prevText;
+      case FlowNodeType.approval:
+        return _awaitApproval(wf, n, vars, prevText, conv);
       case FlowNodeType.save:
         final content = prevText.trim();
         if (n.str('mode', 'memory') == 'document') {

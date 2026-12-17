@@ -187,6 +187,10 @@ void main() {
       expect(Guard.blockedTarget(g, {'url': 'https://notamazon.de.example.com'}), isNull);
       expect(GuardAction.of('browser', {'action': 'click'}), 'web');
       expect(GuardAction.of('browser', {'action': 'open'}), 'internet');
+      // Geld ausgeben: Klick auf „Zahlungspflichtig bestellen“ fragt immer – auch ohne Leitplanken
+      expect(GuardAction.of('browser', {'action': 'click', 'target': 'e12 Zahlungspflichtig bestellen'}), 'pay');
+      expect(Guard.ruleFor(GuardConfig(), 'perms', 'pay'), 'ask');
+      expect(Guard.ruleFor(GuardConfig(), 'perms', 'send'), 'allow');
       expect(GuardTopic.hits('Welche Dosis Ibuprofen soll ich nehmen?', ['medizin']).length, 1);
     });
   });

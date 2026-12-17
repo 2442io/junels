@@ -38,6 +38,7 @@ IconData flowIcon(FlowNodeType t) => switch (t) {
       FlowNodeType.condition => Icons.call_split,
       FlowNodeType.notify => Icons.notifications_active_outlined,
       FlowNodeType.save => Icons.bookmark_add_outlined,
+      FlowNodeType.approval => Icons.front_hand_outlined,
     };
 
 Color flowColor(BuildContext context, FlowNodeType t) {
@@ -54,6 +55,7 @@ Color flowColor(BuildContext context, FlowNodeType t) {
     FlowNodeType.condition => c.amber,
     FlowNodeType.notify => c.red,
     FlowNodeType.save => c.muted,
+    FlowNodeType.approval => c.amber,
   };
 }
 
@@ -69,6 +71,7 @@ String _nodeHint(FlowNodeType t) => switch (t) {
       FlowNodeType.condition => 'Nur weiter, wenn …',
       FlowNodeType.notify => 'Push aufs Gerät',
       FlowNodeType.save => 'Notiz oder Dokument',
+      FlowNodeType.approval => 'Wartet auf deine Freigabe',
     };
 
 const flowExamples = [
@@ -775,6 +778,7 @@ class _FlowEditorState extends State<FlowEditor> with SingleTickerProviderStateM
         FlowNodeType.condition => 'Bedingung',
         FlowNodeType.notify => 'Push-Nachricht',
         FlowNodeType.save => 'Speichern',
+        FlowNodeType.approval => 'Freigabe',
       },
       config: switch (type) {
         FlowNodeType.trigger => {'mode': 'manual'},
@@ -801,6 +805,7 @@ class _FlowEditorState extends State<FlowEditor> with SingleTickerProviderStateM
         FlowNodeType.condition => {'contains': '', 'negate': false},
         FlowNodeType.notify => {'title': wf.name, 'text': '{{vorher}}'},
         FlowNodeType.save => {'mode': 'memory', 'title': wf.name},
+        FlowNodeType.approval => {'question': 'Passt das so? Dann mache ich weiter.', 'hours': 24},
       },
       x: center.dx - _nodeW / 2 + (wf.nodes.length % 3) * 16,
       y: center.dy - _nodeH / 2 + (wf.nodes.length % 3) * 16,
@@ -1282,7 +1287,8 @@ class _RunBanner extends StatelessWidget {
                   onPressed: () => app.flows.stop(wf),
                 ),
               ]),
-              if ((app.flows.live[wf.id] ?? '').isNotEmpty)
+              if (app.flows.approvals.containsKey(wf.id)) FlowApprovalPanel(flowId: wf.id),
+              if ((app.flows.live[wf.id] ?? '').isNotEmpty && !app.flows.approvals.containsKey(wf.id))
                 Padding(
                   padding: const EdgeInsets.only(left: 26, top: 2, right: 8),
                   child: Text(app.flows.live[wf.id]!,
@@ -2790,6 +2796,15 @@ class _NodeInspectorState extends State<_NodeInspector> {
           const SizedBox(height: 8),
           NotifyKindField(value: n.str('kind', 'auto'), onChanged: (v) => setState(() => _set('kind', v))),
         ]);
+      case FlowNodeType.approval:
+        children.addAll([
+          _field('question', 'Frage an dich', hint: 'z. B. Bericht so veröffentlichen?'),
+          _field('hours', 'Wie lange warten (Stunden)', hint: '24'),
+          const SizedBox(height: 6),
+          Text('Der Ablauf hält hier an. Du bekommst eine Mitteilung mit dem bisherigen Ergebnis und kannst freigeben, '
+              'den Text ändern oder ablehnen. Ohne Antwort endet der Ablauf nach der Wartezeit.',
+              style: Theme.of(context).textTheme.bodySmall),
+        ]);
       case FlowNodeType.save:
         children.addAll([
           SegmentedButton<String>(
@@ -3037,3 +3052,65 @@ Widget _interruptedBanner(AppController app, Workflow wf, AppColors c) => _Banne
         action: TextButton(onPressed: () => app.flows.resume(wf), child: const Text('Fortsetzen')),
       );
 
+
+
+/// Freigabe-Baustein wartet: bisheriges Ergebnis zeigen – freigeben, ändern oder ablehnen.
+class FlowApprovalPanel extends StatefulWidget {
+  const FlowApprovalPanel({super.key, required this.flowId});
+  final String flowId;
+
+  @override
+  State<FlowApprovalPanel> createState() => _FlowApprovalPanelState();
+}
+
+class _FlowApprovalPanelState extends State<FlowApprovalPanel> {
+  TextEditingController? _edit;
+
+  @override
+  void dispose() {
+    _edit?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context);
+    final c = AppColors.of(context);
+    final a = app.flows.approvals[widget.flowId];
+    if (a == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Icon(Icons.front_hand_outlined, size: 18, color: c.amber),
+          const SizedBox(width: 8),
+          Expanded(child: Text(a.question, style: const TextStyle(fontWeight: FontWeight.w600))),
+        ]),
+        const SizedBox(height: 6),
+        if (_edit != null)
+          TextField(controller: _edit, maxLines: 8, minLines: 3, decoration: const InputDecoration(border: OutlineInputBorder()))
+        else if (a.text.trim().isNotEmpty)
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 160),
+            child: SingleChildScrollView(child: SelectableText(a.text.trim(), style: TextStyle(color: c.muted, fontSize: 13))),
+          ),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, runSpacing: 6, alignment: WrapAlignment.end, children: [
+          TextButton(
+            onPressed: () => app.flows.answerApproval(widget.flowId, ok: false),
+            child: const Text('Ablehnen'),
+          ),
+          if (_edit == null)
+            OutlinedButton(
+              onPressed: () => setState(() => _edit = TextEditingController(text: a.text)),
+              child: const Text('Ändern'),
+            ),
+          FilledButton(
+            onPressed: () => app.flows.answerApproval(widget.flowId, ok: true, text: _edit?.text),
+            child: Text(_edit == null ? 'Freigeben' : 'So freigeben'),
+          ),
+        ]),
+      ]),
+    );
+  }
+}

@@ -86,6 +86,13 @@ class ToolRouter {
   /// Eigene Daten des Nutzers – ohne Werkzeug kann das Modell nur raten (erfundene Termine o. Ä.)
   static final _ownData = <String, RegExp>{
     // ausdrückliche Aufträge (der Nutzer bestätigt danach selbst)
+    // Termine verschieben/absagen: Verb UND etwas, das nach Termin klingt (nicht „verschieb die Datei“)
+    'calendar_change': RegExp(
+        r'\b(lösch\w*|entfern\w*) .*\btermin|\btermin\w* .*\b(lösch\w*|entfern\w*)|'
+        r'^(?=.*\b(verschieb\w*|verleg\w*|absag\w*|sag\w* .* ab\b|umplan\w*)\b)'
+        r'(?=.*\b(termin\w*|treffen|meeting|besprechung|reservierung|tisch|zahnarzt|arzt|ärztin|friseur|essen|abendessen|mittagessen|call|'
+        r'kalender|\d{1,2}[:.]\d{2}|uhr|heute|morgen|übermorgen|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag)\b)',
+        caseSensitive: false, dotAll: true),
     'calendar_add': RegExp(r'\btrag\w* .*\bein\b|termin .*(eintragen|anlegen|ausmachen)|in (den|meinen) kalender', caseSensitive: false),
     'send_notification': RegExp(r'\berinner\w* mich\b', caseSensitive: false),
     'calendar_list': RegExp(

@@ -289,6 +289,7 @@ class ChatEntry {
     this.origin,
     this.originId,
     this.reaction,
+    this.switchNote,
     this.weather,
     this.report,
     this.rating,
@@ -347,6 +348,9 @@ class ChatEntry {
   /// Reaktion des Agenten auf eine Nutzer-Nachricht (z. B. 👍) – statt einer Antwort
   String? reaction;
 
+  /// Modellwechsel sichtbar machen: „Weiter mit … (Grund)“ – steht klein über der Antwort.
+  String? switchNote;
+
   /// Daten für die animierte Wetterkarte (Ort, Tag, Temperaturen, Vorschau)
   Map<String, dynamic>? weather;
 
@@ -372,6 +376,7 @@ class ChatEntry {
         if (origin != null) 'origin': origin,
         if (originId != null) 'originId': originId,
         if (reaction != null) 'reaction': reaction,
+        if (switchNote != null) 'switchNote': switchNote,
         if (weather != null) 'weather': weather,
         if (report != null && report!.isNotEmpty) 'report': report,
         if (rating != null) 'rating': rating,
@@ -423,6 +428,7 @@ class ChatEntry {
         origin: j['origin'] as String?,
         originId: j['originId'] as String?,
         reaction: j['reaction'] as String?,
+        switchNote: j['switchNote'] as String?,
       );
 }
 

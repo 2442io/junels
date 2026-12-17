@@ -162,6 +162,24 @@ class DeviceBridge implements DeviceActions, CodeScanner {
       });
 
   @override
+  Future<void> calendarChange(CalendarEvent e, {DateTime? newBegin, DateTime? newEnd, bool delete = false}) async {
+    try {
+      final ok = await _call<bool>('calendarChange', {
+        'title': e.title,
+        'begin': e.begin.millisecondsSinceEpoch,
+        if (newBegin != null) 'newBegin': newBegin.millisecondsSinceEpoch,
+        if (newEnd != null) 'newEnd': newEnd.millisecondsSinceEpoch,
+        'delete': delete,
+      });
+      if (ok != true) throw ToolException('Termin nicht im Kalender des Geräts gefunden (abonnierte Kalender lassen sich nicht ändern).');
+    } on MissingPluginException {
+      throw ToolException('Termine ändern geht auf diesem Gerät nicht – bitte im Kalender selbst.');
+    } on PlatformException catch (x) {
+      throw ToolException(x.message ?? 'Kalender: ${x.code}');
+    }
+  }
+
+  @override
   Future<List<CalendarEvent>> calendarList(DateTime from, DateTime to, {bool withAbos = true}) async {
     var device = <CalendarEvent>[];
     Object? deviceError;

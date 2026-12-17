@@ -43,6 +43,10 @@ abstract class DeviceActions {
 
   /// Welche Kalender sind lesbar (Name, Konto, Termine) – für die Fehlersuche, wenn nichts kommt.
   Future<String> calendarInfo() async => '';
+
+  /// Termin verschieben ([newBegin]/[newEnd]) oder absagen ([delete]). Gefunden wird er über Titel und Beginn.
+  Future<void> calendarChange(CalendarEvent e, {DateTime? newBegin, DateTime? newEnd, bool delete = false}) async =>
+      throw ToolException('Termine ändern geht auf diesem Gerät nicht – bitte im Kalender selbst.');
   Future<List<FileHit>> fileSearch(String query, String ext);
   Future<String> fileRename(String path, String newName);
   Future<String> fileMove(String path, String folder);
@@ -296,6 +300,160 @@ class CalendarAddTool extends _DeviceTool {
         allDay: allDay, location: (args['location'] ?? '').toString(), notes: (args['notes'] ?? '').toString());
     await device.calendarInsert(e);
     return 'Kalender geöffnet mit dem Termin: ${formatEvent(e)}. Der Nutzer bestätigt dort mit Speichern.';
+  }
+}
+
+/// Eine Änderung aus einer Zeile „<Termin> -> <neuer Zeitpunkt | absagen>“.
+class CalendarChangeRequest {
+  CalendarChangeRequest(this.what, this.to);
+  final String what;
+  final String to;
+  bool get cancel => RegExp(r'^(absag\w*|abgesagt|lösch\w*|streich\w*|entfern\w*|storn\w*|cancel\w*|delete|weg)$', caseSensitive: false)
+      .hasMatch(to.trim());
+
+  /// „Zahnarzt morgen -> Freitag 10:00“, „Abendessen => absagen“, „Zahnarzt: auf 16:00“
+  static List<CalendarChangeRequest> parse(String raw) => [
+        for (final line in raw.split(RegExp(r'\n|;')))
+          if (RegExp(r'\s*(->|=>|→|:\s*(auf|nach|um)\b)\s*').hasMatch(line))
+            () {
+              final m = RegExp(r'\s*(->|=>|→|:\s*(?:auf|nach|um)\b)\s*').firstMatch(line)!;
+              return CalendarChangeRequest(line.substring(0, m.start).trim(), line.substring(m.end).trim());
+            }()
+      ].where((c) => c.what.isNotEmpty && c.to.isNotEmpty).toList();
+}
+
+final _dayWord = RegExp(r'\b(heute|morgen|übermorgen|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag|\d{4}-\d{2}-\d{2}|\d{1,2}\.\d{1,2}\.(?:\d{2,4})?)\b',
+    caseSensitive: false);
+
+/// Passenden Termin finden: Wörter aus dem Titel, optional ein Tag („Zahnarzt morgen“).
+CalendarEvent? matchEvent(String what, List<CalendarEvent> events, DateTime now) {
+  var pool = events;
+  final day = _dayWord.firstMatch(what);
+  if (day != null) {
+    try {
+      final (from, to) = parseDayRange(day.group(0)!, 1, now);
+      pool = [for (final e in events) if (e.begin.isBefore(to) && e.end.isAfter(from)) e];
+    } on ToolException {
+      // Tag nicht lesbar → alle
+    }
+  }
+  final words = what.toLowerCase().replaceAll(_dayWord, ' ').split(RegExp(r'[^\p{L}\d]+', unicode: true)).where((w) => w.length >= 3).toSet()
+    ..removeAll(const {'termin', 'den', 'die', 'das', 'mit', 'beim', 'bei', 'vom', 'von', 'und', 'uhr', 'mein', 'meinen'});
+  CalendarEvent? best;
+  var bestScore = 0;
+  for (final e in pool) {
+    final t = e.title.toLowerCase();
+    var score = 0;
+    for (final w in words) {
+      if (t.contains(w) || (w.length >= 5 && t.contains(w.substring(0, w.length - 1)))) score += 10;
+    }
+    if (score > bestScore || (score == bestScore && score > 0 && best != null && e.begin.isBefore(best.begin) && e.begin.isAfter(now))) {
+      best = e;
+      bestScore = score;
+    }
+  }
+  return bestScore > 0 ? best : (pool.length == 1 && words.isEmpty ? pool.first : null);
+}
+
+/// Neuer Beginn: „16:00“ (gleicher Tag), „Freitag 10:00“, „morgen 9“, „21.12. 18:00“, „in 2 Stunden“.
+DateTime? newBeginFor(String to, CalendarEvent e, DateTime now) {
+  final s = to.trim().toLowerCase().replaceAll(RegExp(r'^(auf|nach|um)\s+'), '');
+  final timeOnly = RegExp(r'^(\d{1,2})(?:[:.](\d{2}))?\s*(uhr)?$').firstMatch(s);
+  if (timeOnly != null) {
+    return DateTime(e.begin.year, e.begin.month, e.begin.day, int.parse(timeOnly.group(1)!), int.parse(timeOnly.group(2) ?? '0'));
+  }
+  final day = _dayWord.firstMatch(s);
+  if (day != null) {
+    final rest = s.replaceFirst(day.group(0)!, '').replaceAll(RegExp(r'\b(um|uhr)\b'), '').trim();
+    try {
+      final d = parseDayRange(day.group(0)!, 1, now).$1;
+      final tm = RegExp(r'^(\d{1,2})(?:[:.](\d{2}))?$').firstMatch(rest);
+      if (tm != null) return DateTime(d.year, d.month, d.day, int.parse(tm.group(1)!), int.parse(tm.group(2) ?? '0'));
+      if (rest.isEmpty) return DateTime(d.year, d.month, d.day, e.begin.hour, e.begin.minute);
+    } on ToolException {
+      // weiter unten versuchen
+    }
+  }
+  try {
+    return parseWhen(s, now);
+  } on FormatException {
+    return null;
+  }
+}
+
+class CalendarChangeTool extends _DeviceTool {
+  CalendarChangeTool(super.device, {DateTime Function()? clock}) : _clock = clock ?? DateTime.now;
+  final DateTime Function() _clock;
+  @override
+  String get name => 'calendar_change';
+  @override
+  String get title => 'Termine verschieben oder absagen';
+  @override
+  String get keywords => 'verschieben verlegen absagen streichen löschen später früher umplanen';
+  @override
+  String get description => 'Verschiebt oder sagt einen oder mehrere bestehende Termine ab – in einem Aufruf. '
+      'changes: eine Zeile je Termin, Form "<Titel und evtl. Tag> -> <neuer Zeitpunkt>" oder "<Titel> -> absagen", '
+      'z. B. "Zahnarzt morgen -> Freitag 10:00" und "Abendessen Freitag -> absagen". '
+      'Nur Uhrzeit ("-> 16:00") = gleicher Tag. Der Nutzer bestätigt alle Änderungen auf einmal.';
+  @override
+  List<ToolParam> get params => const [
+        ToolParam('changes', ParamType.string, 'Änderungen, eine je Zeile: "Termin -> neuer Zeitpunkt" oder "Termin -> absagen"'),
+      ];
+  @override
+  Future<String> run(Map<String, dynamic> args, ToolContext ctx) async {
+    final reqs = CalendarChangeRequest.parse((args['changes'] ?? '').toString());
+    if (reqs.isEmpty) {
+      throw ToolException('changes leer oder ohne "->". Beispiel: "Zahnarzt morgen -> Freitag 10:00" bzw. "Abendessen -> absagen".');
+    }
+    final now = _clock();
+    final events = await device.calendarList(DateTime(now.year, now.month, now.day - 1), now.add(const Duration(days: 60)));
+    final plan = <(CalendarEvent, DateTime?, bool)>[];
+    final problems = <String>[];
+    for (final r in reqs) {
+      final e = matchEvent(r.what, events, now);
+      if (e == null) {
+        problems.add('„${r.what}“: kein passender Termin in den nächsten 60 Tagen');
+        continue;
+      }
+      if (r.cancel) {
+        plan.add((e, null, true));
+        continue;
+      }
+      final nb = newBeginFor(r.to, e, now);
+      if (nb == null) {
+        problems.add('„${r.what}“: neuer Zeitpunkt „${r.to}“ nicht verstanden');
+        continue;
+      }
+      plan.add((e, nb, false));
+    }
+    if (plan.isEmpty) throw ToolException(problems.join('\n'));
+    String line((CalendarEvent, DateTime?, bool) p) {
+      final (e, nb, del) = p;
+      if (del) return '✕ ${formatEvent(e)} – absagen';
+      final ne = CalendarEvent(e.title, nb!, nb.add(e.end.difference(e.begin)), allDay: e.allDay, location: e.location);
+      return '→ ${formatEvent(e)}  ⇒  ${formatEvent(ne)}';
+    }
+
+    final ok = await device.confirm(
+        plan.length == 1 ? 'Termin ändern?' : '${plan.length} Termine ändern?',
+        [for (final p in plan) line(p), if (problems.isNotEmpty) '\nNicht gefunden: ${problems.join('; ')}'].join('\n'));
+    if (!ok) return 'Der Nutzer hat die Änderungen nicht bestätigt – nichts geändert.';
+    final done = <String>[];
+    final failed = <String>[];
+    for (final p in plan) {
+      final (e, nb, del) = p;
+      try {
+        await device.calendarChange(e, newBegin: nb, newEnd: nb?.add(e.end.difference(e.begin)), delete: del);
+        done.add(line(p));
+      } catch (err) {
+        failed.add('${formatEvent(e)}: ${err is ToolException ? err.message : err}');
+      }
+    }
+    return [
+      if (done.isNotEmpty) 'Geändert:\n${done.join('\n')}',
+      if (failed.isNotEmpty) 'Nicht geändert:\n${failed.join('\n')}',
+      if (problems.isNotEmpty) 'Nicht gefunden:\n${problems.join('\n')}',
+    ].join('\n\n');
   }
 }
 

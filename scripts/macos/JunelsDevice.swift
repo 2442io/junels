@@ -401,6 +401,43 @@ enum JunelsDevice {
         } else {
           events.requestAccess(to: .event, completion: done)
         }
+      case "calendarChange":
+        // Termin über Titel + Beginn finden, dann verschieben oder löschen (nur dieses Vorkommen)
+        let title = (a["title"] as? String ?? "").lowercased()
+        let begin = Date(timeIntervalSince1970: ((a["begin"] as? NSNumber)?.doubleValue ?? 0) / 1000)
+        let del = a["delete"] as? Bool ?? false
+        let nb = (a["newBegin"] as? NSNumber).map { Date(timeIntervalSince1970: $0.doubleValue / 1000) }
+        let ne = (a["newEnd"] as? NSNumber).map { Date(timeIntervalSince1970: $0.doubleValue / 1000) }
+        let change: (Bool, Error?) -> Void = { ok, err in
+          DispatchQueue.main.async {
+            guard ok else {
+              result(FlutterError(code: "permission", message: err?.localizedDescription ?? "Kein Zugriff auf den Kalender – in den Systemeinstellungen erlauben", details: nil))
+              return
+            }
+            let pred = events.predicateForEvents(withStart: begin.addingTimeInterval(-120), end: begin.addingTimeInterval(120), calendars: nil)
+            let hit = events.events(matching: pred).first {
+              ($0.title ?? "").lowercased() == title && abs($0.startDate.timeIntervalSince(begin)) < 90 && $0.calendar.allowsContentModifications
+            }
+            guard let e = hit else { return result(false) }
+            do {
+              if del {
+                try events.remove(e, span: .thisEvent, commit: true)
+              } else {
+                if let nb = nb { e.startDate = nb }
+                if let ne = ne { e.endDate = ne }
+                try events.save(e, span: .thisEvent, commit: true)
+              }
+              result(true)
+            } catch {
+              result(FlutterError(code: "calendar", message: error.localizedDescription, details: nil))
+            }
+          }
+        }
+        if #available(macOS 14.0, *) {
+          events.requestFullAccessToEvents(completion: change)
+        } else {
+          events.requestAccess(to: .event, completion: change)
+        }
       case "contacts":
         let q = a["query"] as? String ?? ""
         let store = CNContactStore()

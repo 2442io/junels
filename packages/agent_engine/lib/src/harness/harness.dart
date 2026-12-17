@@ -88,7 +88,7 @@ class AgentHarness {
       tool.startsWith('compose_') ||
       tool.contains('__') ||
       const {
-        'calendar_add', 'call_phone', 'send_notification', 'control_app', 'remember', 'skill_erstellen', 'edit_file',
+        'calendar_add', 'calendar_change', 'call_phone', 'send_notification', 'control_app', 'remember', 'skill_erstellen', 'edit_file',
         'generate_image', 'save_prompt', 'file_rename', 'file_move', 'write_artifact', 'browser', 'begleiten',
       }.contains(tool);
 
