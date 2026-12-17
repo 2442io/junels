@@ -234,6 +234,44 @@ class _FlowsPageState extends State<FlowsPage> {
     await _generate();
   }
 
+  /// Vorlagen-Galerie: fertige Abläufe für den Alltag
+  Future<void> _templates() async {
+    final app = AppScope.read(context);
+    final nav = Navigator.of(context);
+    const icons = {
+      'groups': Icons.groups_outlined,
+      'calendar': Icons.calendar_month_outlined,
+      'summary': Icons.summarize_outlined,
+      'cart': Icons.shopping_cart_outlined,
+      'package': Icons.local_shipping_outlined,
+      'compare': Icons.compare_arrows,
+    };
+    final id = await showSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(12, 0, 12, 16), children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+            child: Text('Vorlagen', style: Theme.of(ctx).textTheme.titleMedium),
+          ),
+          for (final t in FlowService.templates)
+            ListTile(
+              leading: Icon(icons[t.icon] ?? Icons.account_tree_outlined),
+              title: Text(t.title),
+              subtitle: Text(t.sub),
+              onTap: () => Navigator.pop(ctx, t.id),
+            ),
+        ]),
+      ),
+    );
+    if (id == null || !mounted) return;
+    final wf = FlowService.fromTemplate(id);
+    await app.flows.upsert(wf);
+    nav.push(MaterialPageRoute(builder: (_) => FlowEditor(id: wf.id)));
+  }
+
   Future<void> _guard() async {
     final app = AppScope.read(context);
     final nav = Navigator.of(context);
@@ -272,8 +310,12 @@ class _FlowsPageState extends State<FlowsPage> {
             if (v == 'watch') showWatchDialog(context);
             if (v == 'guard') _guard();
             if (v == 'empty') _empty();
+            if (v == 'templates') _templates();
           },
           itemBuilder: (_) => const [
+            PopupMenuItem(
+                value: 'templates',
+                child: ListTile(leading: Icon(Icons.dashboard_customize_outlined), title: Text('Aus Vorlage'), subtitle: Text('Fertige Abläufe für den Alltag'))),
             PopupMenuItem(
                 value: 'describe',
                 child: ListTile(leading: Icon(Icons.auto_awesome), title: Text('Ablauf beschreiben'), subtitle: Text('Junels baut den Prozess'))),
@@ -349,6 +391,15 @@ class _FlowsPageState extends State<FlowsPage> {
                     ),
                   ]),
                 ),
+                if (flows.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: OutlinedButton.icon(
+                      onPressed: _templates,
+                      icon: const Icon(Icons.dashboard_customize_outlined, size: 18),
+                      label: const Text('Fertige Vorlagen ansehen'),
+                    ),
+                  ),
                 const WatchSection(),
                 SectionLabel('Meine Prozesse', padding: const EdgeInsets.fromLTRB(4, 24, 4, 8), trailing: MonoText('${flows.length}', color: c.faint)),
                 if (flows.isEmpty)

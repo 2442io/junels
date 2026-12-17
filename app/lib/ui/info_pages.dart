@@ -14,6 +14,11 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.195.0', [
+    'Wächter an Terminen: Junels meldet sich nur, wenn etwas zu tun ist – Überschneidung zweier Termine (mit „Ja, verschieben“), Zeit loszufahren (mit „Route öffnen“), Regen zur Termin-Zeit. Läuft am Gerät ohne KI-Modell; ein- und ausschalten sowie die übliche Fahrzeit unter Einstellungen → Benachrichtigungen',
+    'Abläufe aus Vorlagen: Recherche-Team (Rechercheur, Schreiber, Prüfer, dann deine Freigabe), Wochenplan, Wochen-Update, Einkaufsliste aus Rezepten, Pakete im Blick, Preise vergleichen',
+    'Beschriebene Abläufe dürfen jetzt auch einen Freigabe-Schritt enthalten („… und vor dem Senden fragen“)',
+  ]),
   ('1.194.0', [
     'Abläufe: neuer Baustein „Freigabe“ – der Ablauf hält an, du bekommst eine Mitteilung mit dem bisherigen Ergebnis und kannst freigeben, den Text ändern oder ablehnen',
     'Termine verschieben und absagen: „Verschieb den Zahnarzt auf Freitag 10 Uhr und sag das Abendessen ab“ ändert beide Termine nach einer gemeinsamen Bestätigung (Mac und Android; abonnierte Kalender und Serientermine bleiben unverändert)',

@@ -50,6 +50,7 @@ import 'update_service.dart';
 import '../tools/chart_render.dart';
 import '../tools/save_prompt_tool.dart';
 import 'activity_log.dart';
+import 'event_watch.dart';
 import 'automation.dart';
 import 'connections.dart';
 import 'memory_store.dart';
@@ -7632,6 +7633,112 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
+  // ------------------------------------------------------------ Wächter an Terminen
+
+  DateTime? _eventWatchAt;
+  bool _eventWatchBusy = false;
+  final Set<String> _eventWatchSent = {};
+  final Map<String, EventHint> _eventHints = {};
+  Map<DateTime, int>? _rainHours;
+  DateTime? _rainAt;
+
+  /// Alle 5 Minuten: Überschneidungen, Zeit loszufahren, Regen zur Termin-Zeit – nur melden, wenn es etwas zu tun gibt.
+  Future<void> _checkEventWatch() async {
+    if (headless || !initialized || _eventWatchBusy || !settings.eventWatch) return;
+    if (!settings.calendarOk || !settings.enabledTools.contains('calendar_list')) return;
+    final now = DateTime.now();
+    if (_eventWatchAt != null && now.difference(_eventWatchAt!) < const Duration(minutes: 5)) return;
+    _eventWatchAt = now;
+    _eventWatchBusy = true;
+    try {
+      if (_eventWatchSent.isEmpty) {
+        try {
+          final f = File('${storage.root.path}/event_watch.json');
+          if (f.existsSync()) _eventWatchSent.addAll((jsonDecode(f.readAsStringSync()) as List).cast<String>());
+        } catch (_) {}
+      }
+      final list = await deviceBridge.calendarList(now, now.add(const Duration(hours: 24))).timeout(const Duration(seconds: 15));
+      await _refreshRainHours(list, now);
+      final hints = eventHints(list, now,
+          travel: Duration(minutes: settings.travelMinutes.clamp(5, 240)),
+          rainAt: _rainHours == null ? null : (h) => _rainHours![h]);
+      var changed = false;
+      for (final h in hints) {
+        if (!_eventWatchSent.add(h.key)) continue;
+        changed = true;
+        final id = '${h.key.hashCode & 0x7fffffff}';
+        _eventHints[id] = h;
+        appLog('Wächter', '${h.title} – ${h.body}');
+        await notifyUser(h.kind == 'conflict' ? NotifyKind.aktion : NotifyKind.erinnerung, h.title, h.body,
+            source: 'watch:event',
+            actions: switch (h.kind) {
+              'conflict' => [('Ja, verschieben', 'calmove:$id'), ('So lassen', 'calkeep:$id')],
+              'leave' => [('Route öffnen', 'route:$id')],
+              _ => const <(String, String)>[],
+            });
+      }
+      if (changed) {
+        final keep = _eventWatchSent.toList();
+        try {
+          File('${storage.root.path}/event_watch.json')
+              .writeAsStringSync(jsonEncode(keep.length > 80 ? keep.sublist(keep.length - 80) : keep));
+        } catch (_) {}
+      }
+    } catch (e) {
+      appLog('Wächter', '$e');
+    } finally {
+      _eventWatchBusy = false;
+    }
+  }
+
+  /// Regenwahrscheinlichkeit je Stunde (Open-Meteo) – nur wenn bald ein Termin mit Ort ansteht, höchstens alle 30 Minuten.
+  Future<void> _refreshRainHours(List<CalendarEvent> list, DateTime now) async {
+    final soon = list.any((e) => !e.allDay && isPhysicalPlace(e.location) && e.begin.isAfter(now) && e.begin.isBefore(now.add(const Duration(hours: 4))));
+    if (!soon || !deviceOnline) return;
+    if (_rainAt != null && now.difference(_rainAt!) < const Duration(minutes: 30)) return;
+    _rainAt = now;
+    final m = RegExp(r'^(-?[\d.]+),(-?[\d.]+)\|').firstMatch(settings.skyPlace);
+    if (m == null) return; // Standort bzw. Heimatort noch nie ermittelt (Wetter auf dem Startbild aus)
+    try {
+      final w = jsonDecode(await httpGetText(Uri.https('api.open-meteo.com', '/v1/forecast', {
+        'latitude': m.group(1)!,
+        'longitude': m.group(2)!,
+        'hourly': 'precipitation_probability',
+        'timezone': 'auto',
+        'forecast_days': '2',
+      })).timeout(const Duration(seconds: 15))) as Map<String, dynamic>;
+      final times = ((w['hourly'] as Map?)?['time'] as List?) ?? const [];
+      final probs = ((w['hourly'] as Map?)?['precipitation_probability'] as List?) ?? const [];
+      _rainHours = {
+        for (var i = 0; i < times.length && i < probs.length; i++)
+          if (DateTime.tryParse('${times[i]}') != null && probs[i] is num) DateTime.parse('${times[i]}'): (probs[i] as num).round()
+      };
+    } catch (e) {
+      appLog('Wächter', 'Regen: $e');
+    }
+  }
+
+  /// Antwort auf einen Wächter-Hinweis aus der Mitteilung
+  Future<void> _eventHintAction(String what, String id) async {
+    final h = _eventHints[id];
+    if (h == null) return;
+    if (what == 'route' && h.place != null) {
+      await NativeFiles.openUrl('https://www.google.com/maps/dir/?api=1&destination=${Uri.encodeComponent(h.place!)}');
+      return;
+    }
+    if (what == 'calmove' && h.event != null && h.moveTo != null) {
+      final e = h.event!;
+      try {
+        await deviceBridge.calendarChange(e, newBegin: h.moveTo, newEnd: h.moveTo!.add(e.end.difference(e.begin)));
+        unawaited(logActivity(Activity(kind: 'calendar', title: 'Termin verschoben', detail: '${e.title} → ${h.moveTo}',
+            approval: 'Du hast in der Mitteilung „Ja, verschieben“ getippt')));
+        await notifyUser(NotifyKind.ergebnis, 'Verschoben: ${e.title}', h.body.split('Vorschlag:').last.trim(), source: 'watch:event');
+      } catch (x) {
+        await notifyUser(NotifyKind.warnung, 'Nicht verschoben: ${e.title}', '$x', source: 'watch:event');
+      }
+    }
+  }
+
   /// Der nächste Termin mit Uhrzeit, der noch nicht vorbei ist (ganztägige zählen nicht).
   static CalendarEvent? nextEventOf(Iterable<CalendarEvent> list, DateTime now) {
     CalendarEvent? best;
@@ -7750,6 +7857,10 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       if (c != null && !c.isCompleted) c.complete(what == 'pilotyes');
       return true;
     }
+    if (what == 'calmove' || what == 'calkeep' || what == 'route') {
+      if (what != 'calkeep') unawaited(_eventHintAction(what, a.substring(i + 1)));
+      return true;
+    }
     if (what == 'flowok' || what == 'flowno') {
       flows.answerApproval(a.substring(i + 1), ok: what == 'flowok');
       return true;
@@ -7824,6 +7935,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   void _checkSchedule() {
     if (!initialized) return;
     unawaited(refreshNextEvent());
+    unawaited(_checkEventWatch());
     unawaited(refreshSkyWeather());
     unawaited(_syncFeedFromDisk());
     // Watchlist braucht kein Modell (Zusammenfassen wartet selbst auf eine freie Engine); offline pausiert

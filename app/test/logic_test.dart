@@ -7,6 +7,7 @@ import 'package:offline_agent/state/activity_log.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:offline_agent/state/event_watch.dart';
 import 'package:offline_agent/ui/top_notice.dart';
 import 'package:offline_agent/data/models.dart';
 import 'package:offline_agent/state/app_controller.dart';
@@ -192,6 +193,37 @@ void main() {
       expect(Guard.ruleFor(GuardConfig(), 'perms', 'pay'), 'ask');
       expect(Guard.ruleFor(GuardConfig(), 'perms', 'send'), 'allow');
       expect(GuardTopic.hits('Welche Dosis Ibuprofen soll ich nehmen?', ['medizin']).length, 1);
+    });
+  });
+
+  group('Wächter an Terminen', () {
+    test('Überschneidung, Losfahren, Regen', () {
+      final now = DateTime(2026, 12, 17, 13, 12);
+      final evs = [
+        CalendarEvent('Zahnarzt', DateTime(2026, 12, 17, 14, 0), DateTime(2026, 12, 17, 14, 45), location: 'Mariahilfer Str. 1, Wien'),
+        CalendarEvent('Call mit Team', DateTime(2026, 12, 17, 14, 30), DateTime(2026, 12, 17, 15, 0), location: 'Teams'),
+        CalendarEvent('Urlaub', DateTime(2026, 12, 17), DateTime(2026, 12, 18), allDay: true),
+      ];
+      final h = eventHints(evs, now, travel: const Duration(minutes: 30), rainAt: (d) => d.hour == 14 ? 80 : 10);
+      final conflict = h.where((x) => x.kind == 'conflict').single;
+      expect(conflict.event!.title, 'Call mit Team');
+      expect(conflict.moveTo, DateTime(2026, 12, 17, 14, 45));
+      expect(h.where((x) => x.kind == 'leave').single.place, 'Mariahilfer Str. 1, Wien');
+      expect(h.where((x) => x.kind == 'rain').single.event!.title, 'Zahnarzt');
+      // zu früh fürs Losfahren
+      expect(eventHints(evs, DateTime(2026, 12, 17, 11, 0)).where((x) => x.kind == 'leave'), isEmpty);
+      expect(isPhysicalPlace('https://zoom.us/j/1'), isFalse);
+    });
+  });
+
+  group('Vorlagen für Abläufe', () {
+    test('jede Vorlage hat Auslöser und durchgehende Kette', () {
+      for (final t in FlowService.templates) {
+        final wf = FlowService.fromTemplate(t.id);
+        expect(wf.trigger, isNotNull, reason: t.id);
+        expect(wf.edges.length, wf.nodes.length - 1, reason: t.id);
+      }
+      expect(FlowService.fromTemplate('team').nodes.any((n) => n.type == FlowNodeType.approval), isTrue);
     });
   });
 

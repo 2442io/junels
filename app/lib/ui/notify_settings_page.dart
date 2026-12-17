@@ -107,6 +107,48 @@ class _NotifySettingsPageState extends State<NotifySettingsPage> {
             _save();
           },
         ),
+        const SectionLabel('Wächter an Terminen', padding: EdgeInsets.fromLTRB(4, 16, 4, 6)),
+        Builder(builder: (context) {
+          final app = AppScope.of(context);
+          return Column(children: [
+            SwitchListTile(
+              title: const Text('Mitdenken bei Terminen'),
+              subtitle: const Text('Meldet sich nur, wenn etwas zu tun ist: Überschneidungen (mit „Ja, verschieben“), '
+                  'Zeit loszufahren (mit „Route öffnen“), Regen zur Termin-Zeit. Läuft am Gerät, ohne KI-Modell.'),
+              value: app.settings.eventWatch,
+              onChanged: (v) async {
+                app.settings.eventWatch = v;
+                await app.saveSettingsNow();
+                if (mounted) setState(() {});
+              },
+            ),
+            if (app.settings.eventWatch)
+              ListTile(
+                title: const Text('Übliche Fahrzeit'),
+                subtitle: Text('${app.settings.travelMinutes} min – dazu 15 min Puffer'),
+                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                  IconButton(
+                    icon: const Icon(Icons.remove),
+                    onPressed: app.settings.travelMinutes <= 5
+                        ? null
+                        : () async {
+                            app.settings.travelMinutes -= 5;
+                            await app.saveSettingsNow();
+                            if (mounted) setState(() {});
+                          },
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.add),
+                    onPressed: () async {
+                      app.settings.travelMinutes += 5;
+                      await app.saveSettingsNow();
+                      if (mounted) setState(() {});
+                    },
+                  ),
+                ]),
+              ),
+          ]);
+        }),
         const SizedBox(height: 8),
         Text('Ton, Vibration und Sperrbildschirm stellst du je Art in den System-Einstellungen ein (Android: Kanäle „Aktionen“, '
             '„Warnungen“ …). „Nicht stören“ des Systems gilt immer.',

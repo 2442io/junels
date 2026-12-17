@@ -417,6 +417,7 @@ Bausteintypen:
 - platform: Workflow auf n8n, Dify, Flowise oder Langflow aufrufen. config: {"platform": "n8n" | "dify" | "flowise" | "langflow" | "webhook", "url": "https://…", "input": "{{vorher}}"}
 - condition: weiter nur, wenn das vorige Ergebnis einen Text enthält. config: {"contains": "…", "negate": false}
 - notify: Push-Nachricht. config: {"title": "…", "text": "{{vorher}}"}
+- approval: hält an, bis der Nutzer freigibt (vor Senden, Veröffentlichen, Bestellen). config: {"question": "…", "hours": 24}
 - save: Ergebnis speichern. config: {"mode": "memory" | "document", "title": "…"}
 
 Verfügbare Werkzeuge: ${tools.map((t) => '${t.$1} (${t.$2})').join(', ')}

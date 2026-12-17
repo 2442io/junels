@@ -588,6 +588,113 @@ class FlowService {
   /// Läufe, bei denen „Aufpassen“ nichts zu melden hatte
   final Set<String> _quietRun = {};
 
+  /// Fertige Vorlagen für den Alltag (ohne KI gebaut – sofort startklar, im Editor anpassbar).
+  static const templates = <({String id, String title, String sub, String icon})>[
+    (id: 'team', title: 'Recherche-Team', sub: 'Rechercheur sammelt Fakten mit Links, Schreiber verfasst, Prüfer kontrolliert – du gibst frei, dann als Dokument', icon: 'groups'),
+    (id: 'wochenplan', title: 'Wochenplan', sub: 'Sonntag 18 Uhr: Termine und Ziele der nächsten Woche als Plan mit Prioritäten', icon: 'calendar'),
+    (id: 'wochenupdate', title: 'Wochen-Update', sub: 'Freitag 16 Uhr: was diese Woche passiert ist – nach deiner Freigabe als Dokument', icon: 'summary'),
+    (id: 'einkauf', title: 'Einkaufsliste aus Rezepten', sub: 'Rezepte oder Gerichte eingeben – Checkliste nach Abteilungen, Mengen zusammengezählt', icon: 'cart'),
+    (id: 'paket', title: 'Pakete im Blick', sub: 'Alle 2 Stunden Mails nach Versand- und Zustellmeldungen durchsehen, nur bei Neuem melden', icon: 'package'),
+    (id: 'vergleich', title: 'Preise und Angebote vergleichen', sub: 'Wöchentlich aktuelle Preise zu deinem Thema suchen und als Tabelle schicken', icon: 'compare'),
+  ];
+
+  static Workflow fromTemplate(String id) {
+    FlowNode node(String nid, FlowNodeType t, String title, Map<String, dynamic> cfg) => FlowNode(id: nid, type: t, title: title, config: cfg);
+    final manual = {'mode': 'manual'};
+    Map<String, dynamic> weekly(int weekday, int hour) => {'mode': 'schedule', 'days': 'weekly', 'weekday': weekday, 'hour': hour, 'minute': 0};
+    final (String name, String desc, List<FlowNode> nodes) = switch (id) {
+      'team' => (
+          'Recherche-Team',
+          'Rechercheur, Schreiber und Prüfer arbeiten nacheinander; vor dem Speichern gibst du frei.',
+          [
+            node('n1', FlowNodeType.trigger, 'Thema eingeben', manual),
+            node('n2', FlowNodeType.team, 'Team', {
+              'prompt': '{{vorher}}',
+              'review': true,
+              'members': [
+                {'name': 'Rechercheur', 'role': 'Sucht verlässliche Quellen, hält Fakten mit Link fest und markiert, was er nicht bestätigen konnte.'},
+                {'name': 'Schreiber', 'role': 'Schreibt aus der Recherche einen klaren, gut gegliederten Text in Du-Form – nur belegte Fakten.'},
+                {'name': 'Prüfer', 'role': 'Prüft den Text gegen Auftrag und Quellen, korrigiert Fehler und nennt offene Fragen.'},
+              ],
+            }),
+            node('n3', FlowNodeType.approval, 'Freigabe', {'question': 'Text so als Dokument speichern?', 'hours': 24}),
+            node('n4', FlowNodeType.save, 'Als Dokument', {'mode': 'document', 'format': 'word', 'title': 'Recherche {{datum}}'}),
+          ]
+        ),
+      'wochenplan' => (
+          'Wochenplan',
+          'Jeden Sonntag um 18 Uhr ein Plan für die kommende Woche.',
+          [
+            node('n1', FlowNodeType.trigger, 'Sonntag 18 Uhr', weekly(7, 18)),
+            node('n2', FlowNodeType.agent, 'Plan erstellen', {
+              'prompt': 'Lies meine Termine der nächsten Woche (calendar_list mit "nächste Woche") und meine offenen Ziele. '
+                  'Schreib einen kurzen Wochenplan: je Tag die Termine, dazu 1–3 Prioritäten für die Woche und was ich vorbereiten sollte. '
+                  'Als Liste, ohne Einleitung.',
+            }),
+            node('n3', FlowNodeType.notify, 'Push', {'title': 'Dein Wochenplan', 'text': '{{vorher}}', 'kind': 'ergebnis'}),
+          ]
+        ),
+      'wochenupdate' => (
+          'Wochen-Update',
+          'Freitags eine Zusammenfassung der Woche – nach deiner Freigabe als Dokument.',
+          [
+            node('n1', FlowNodeType.trigger, 'Freitag 16 Uhr', weekly(5, 16)),
+            node('n2', FlowNodeType.agent, 'Woche zusammenfassen', {
+              'prompt': 'Fasse meine Woche zusammen: erledigte Termine (calendar_list "diese Woche"), was ich mir gemerkt habe und '
+                  'Fortschritte bei meinen Zielen. Gliederung: Erledigt, Offen, Nächste Woche. Kurz und konkret.',
+            }),
+            node('n3', FlowNodeType.approval, 'Freigabe', {'question': 'Wochen-Update so speichern?', 'hours': 48}),
+            node('n4', FlowNodeType.save, 'Als Dokument', {'mode': 'document', 'format': 'word', 'title': 'Wochen-Update {{datum}}'}),
+          ]
+        ),
+      'einkauf' => (
+          'Einkaufsliste aus Rezepten',
+          'Gerichte oder Rezepte eingeben – daraus wird eine Einkaufsliste.',
+          [
+            node('n1', FlowNodeType.trigger, 'Rezepte eingeben', manual),
+            node('n2', FlowNodeType.agent, 'Liste machen', {
+              'prompt': 'Mach aus diesen Gerichten bzw. Rezepten eine Einkaufsliste für 2 Personen: {{vorher}}\n'
+                  'Als Checkliste (- [ ] …), sortiert nach Abteilung (Obst & Gemüse, Kühlregal, Trocken, Sonstiges), gleiche Zutaten zusammengezählt. '
+                  'Nur die Liste, nichts im Internet nachschlagen, wenn das Rezept bekannt ist.',
+            }),
+            node('n3', FlowNodeType.notify, 'Push', {'title': 'Einkaufsliste', 'text': '{{vorher}}', 'kind': 'ergebnis'}),
+          ]
+        ),
+      'paket' => (
+          'Pakete im Blick',
+          'Schaut alle 2 Stunden in die Mails und meldet sich nur bei neuen Versand- oder Zustellmeldungen.',
+          [
+            node('n1', FlowNodeType.trigger, 'Alle 2 Stunden', {'mode': 'schedule', 'days': 'interval', 'every': 120, 'fromHour': 8, 'toHour': 21}),
+            node('n2', FlowNodeType.agent, 'Mails durchsehen', {
+              'prompt': 'Sieh in meinen neuen Mails nach Versandbestätigungen, Sendungsverfolgung und Zustellbenachrichtigungen '
+                  '(DHL, Post, DPD, GLS, Hermes, Amazon …). Nenne je Paket: Händler, Stand, voraussichtliche Zustellung.',
+              'quiet': true,
+            }),
+            node('n3', FlowNodeType.notify, 'Push', {'title': 'Pakete', 'text': '{{vorher}}', 'kind': 'info'}),
+          ]
+        ),
+      _ => (
+          'Preise vergleichen',
+          'Jeden Montag aktuelle Preise und Angebote zu einem Thema.',
+          [
+            node('n1', FlowNodeType.trigger, 'Montag 9 Uhr', weekly(1, 9)),
+            node('n2', FlowNodeType.agent, 'Preise suchen', {
+              'prompt': 'Suche aktuelle Preise und Angebote für: <hier dein Produkt oder Thema eintragen>. '
+                  'Vergleiche 3–6 Anbieter als Tabelle (Anbieter, Preis, Besonderheit, Link). Nur belegte Preise mit Quelle.',
+            }),
+            node('n3', FlowNodeType.notify, 'Push', {'title': 'Preisvergleich', 'text': '{{vorher}}', 'kind': 'ergebnis'}),
+          ]
+        ),
+    };
+    final wf = Workflow(id: newId(), name: name, description: desc);
+    wf.nodes.addAll(nodes);
+    for (var i = 1; i < nodes.length; i++) {
+      wf.connect(nodes[i - 1].id, nodes[i].id);
+    }
+    wf.layout();
+    return wf;
+  }
+
   /// Prozess „Aufpassen“ (Herzschlag): regelmäßig eine Prüfliste, nur bei Wichtigem melden.
   Workflow guardFlow({required String name, String list = '', int every = 60, int fromHour = 7, int toHour = 22, bool on = false}) {
     final wf = Workflow(id: newId(), name: name, description: 'Schaut regelmäßig nach und meldet sich nur, wenn es etwas gibt.');

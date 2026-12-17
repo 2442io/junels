@@ -651,6 +651,8 @@ class AppSettings {
     this.tipsDismissed = '',
     this.calendarOk = false,
     this.autoWeather = false,
+    this.eventWatch = true,
+    this.travelMinutes = 30,
     this.skyPlace = '',
     List<String>? researchSites,
     List<Map<String, dynamic>>? callTemplates,
@@ -873,6 +875,12 @@ class AppSettings {
   /// Das Startbild holt das Wetter für den Standort des Geräts von selbst (vom Nutzer eingeschaltet).
   bool autoWeather;
 
+  /// Wächter an Terminen: Überschneidungen, Zeit loszufahren, Regen zur Termin-Zeit
+  bool eventWatch;
+
+  /// Übliche Fahrzeit zu Terminen mit Ort (Minuten) – für „Zeit loszufahren“
+  int travelMinutes;
+
   /// Zuletzt ermittelter Ortsname zum gerundeten Standort: „lat,lon|Name“ – spart die Ortsabfrage, solange du am selben Ort bist.
   String skyPlace;
 
@@ -983,6 +991,8 @@ class AppSettings {
         'tipsDismissed': tipsDismissed,
         'calendarOk': calendarOk,
         'autoWeather': autoWeather,
+        'eventWatch': eventWatch,
+        'travelMinutes': travelMinutes,
         'skyPlace': skyPlace,
         'researchSites': researchSites,
         if (callTemplates.isNotEmpty) 'callTemplates': callTemplates,
@@ -1095,6 +1105,8 @@ class AppSettings {
         tipsDismissed: j['tipsDismissed'] as String? ?? '',
         calendarOk: j['calendarOk'] as bool? ?? false,
         autoWeather: j['autoWeather'] as bool? ?? false,
+        eventWatch: j['eventWatch'] as bool? ?? true,
+        travelMinutes: (j['travelMinutes'] as num?)?.toInt() ?? 30,
         skyPlace: j['skyPlace'] as String? ?? '',
         researchSites: (j['researchSites'] as List?)?.cast<String>(),
         callTemplates: [
