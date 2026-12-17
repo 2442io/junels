@@ -14,6 +14,10 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.189.0', [
+    'Zeitlimit am Handy bricht nicht mehr mitten drin ab: Wird die Zeit knapp, bittet Junels das Modell um die Antwort mit dem, was es schon hat – der laufende Schritt darf fertig werden; erst deutlich später wird hart gestoppt',
+    'Läuft die Zeit trotzdem ab, zeigt Junels das bisherige Ergebnis (z. B. die Suche) statt nur „ich höre hier auf“',
+  ]),
   ('1.188.0', [
     'Handy mit kleinem Context: statt „Die Anfrage ist zu lang für das Context-Fenster“ strafft Junels jetzt den eigenen Hintergrund (Erfahrungen, Ziele, Zusatzregeln) und antwortet trotzdem – sehr lange Diktate werden notfalls gekürzt',
   ]),

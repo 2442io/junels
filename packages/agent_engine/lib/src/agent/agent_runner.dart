@@ -149,6 +149,12 @@ class AgentRunner {
     engine.stop();
   }
 
+  bool _wrapUp = false;
+
+  /// Zeit wird knapp: keine weiteren Werkzeuge, der nächste Schritt ist die Antwort.
+  /// Ein Schritt, der gerade läuft, darf noch fertig werden.
+  void wrapUp() => _wrapUp = true;
+
   // ---- Kommentare während der Arbeit
   final List<String> _notes = [];
   bool _finished = false;
@@ -406,9 +412,11 @@ class AgentRunner {
         emit(AgentFinished(AgentStopReason.stopped));
         return;
       }
-      final forceFinal = step > maxSteps || answerNext;
+      final forceFinal = step > maxSteps || answerNext || (_wrapUp && step > 1);
       if (step > maxSteps) {
         hint = 'Schrittlimit erreicht. Gib jetzt mit den vorhandenen Informationen die final_answer.';
+      } else if (_wrapUp && step > 1) {
+        hint = 'Die Zeit ist um. Gib jetzt mit dem, was du hast, die final_answer – kurz, und sag, falls etwas offen bleibt.';
       } else if (answerNext) {
         hint = 'Das Ergebnis reicht. Gib jetzt direkt die final_answer.';
       }

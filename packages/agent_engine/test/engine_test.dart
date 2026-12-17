@@ -2901,6 +2901,14 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
         'reines Nachsprechen fällt weg, wenn noch etwas bleibt');
   });
 
+  await group('Zeitbudget: nicht mit leeren Händen', () async {
+    check(budgetFallbackAnswer(const []) == null, 'ohne Ergebnis keine Ersatzantwort');
+    final a = budgetFallbackAnswer([('weather', 'Wien: 4 °C, Regen.')])!;
+    check(a.contains('Wien: 4 °C') && a.contains('nicht ganz fertig'), 'letztes Ergebnis wird gezeigt');
+    final b = budgetFallbackAnswer([('web_search', 'Satz. ' * 400)])!;
+    check(b.length < 1100, 'lange Ergebnisse gekürzt');
+  });
+
   await group('Kleiner Context: System-Prompt wird gestrafft', () async {
     final sys = 'Du bist Junels.\n\n${'Erfahrungen aus früheren Gesprächen: ' * 20}\n\n${'Ziele des Nutzers: Grundstück ' * 10}\n\n'
         'Du arbeitest in Schritten und antwortest IMMER mit genau einem JSON-Objekt.\n\nVerfügbare Tools:\n- web_search: sucht';

@@ -117,6 +117,8 @@ class AgentHarness {
       var tokens = 0;
       String? budgetHit;
       final called = <String>[];
+      final results = <(String, String)>[];
+      var softHit = false;
       var answer = '';
       AgentFinished? finished;
       _stopped = false;
@@ -129,7 +131,16 @@ class AgentHarness {
           budgetHit ??= 'Zeit';
           return;
         }
-        final timer = Timer(deadline, () {
+        // Weiche Grenze: erst ums Antworten bitten (der laufende Schritt darf fertig werden),
+        // hart abbrechen erst, wenn auch danach nichts kommt.
+        final grace = options.budget.maxTime ~/ 3 < const Duration(seconds: 75)
+            ? const Duration(seconds: 75)
+            : options.budget.maxTime ~/ 3;
+        final soft = Timer(deadline, () {
+          softHit = true;
+          r.wrapUp();
+        });
+        final timer = Timer(deadline + grace, () {
           budgetHit ??= 'Zeit (${options.budget.maxTime.inMinutes} min)';
           r.stop();
         });
@@ -144,6 +155,8 @@ class AgentHarness {
                 }
               case ToolCalled(:final tool):
                 called.add(tool);
+              case ToolResult(:final tool, :final output, :final isError):
+                if (!isError && output.trim().isNotEmpty) results.add((tool, output));
               case FinalAnswer(:final text):
                 answer = text;
               case AgentFinished():
@@ -156,6 +169,7 @@ class AgentHarness {
           }
         } finally {
           timer.cancel();
+          soft.cancel();
         }
       }
 
@@ -177,6 +191,7 @@ class AgentHarness {
         // ---- Prüfen und einmal nachbessern
         final verifyOn = !_stopped &&
             budgetHit == null &&
+            !softHit &&
             finished?.reason == AgentStopReason.answered &&
             answer.trim().isNotEmpty &&
             !called.any(isAction) &&
@@ -197,7 +212,16 @@ class AgentHarness {
                 'Gib dann die vollständige, verbesserte Antwort.');
           }
         }
+        // Abgebrochen ohne Antwort: nicht mit leeren Händen gehen – zeigen, was schon da ist.
+        if (budgetHit != null && answer.trim().isEmpty && !_stopped) {
+          final fb = budgetFallbackAnswer(results);
+          if (fb != null) {
+            answer = fb;
+            out.add(FinalAnswer(fb));
+          }
+        }
         if (budgetHit != null) out.add(BudgetHit(budgetHit!));
+        // Bei weicher Grenze mit Antwort: kein Fehler, nur kein Nachbessern mehr
         out.add(budgetHit != null && answer.trim().isEmpty
             ? AgentFinished(AgentStopReason.stopped, message: 'Budget aufgebraucht: $budgetHit')
             : finished ?? AgentFinished(_stopped ? AgentStopReason.stopped : AgentStopReason.answered));
@@ -256,4 +280,17 @@ class AgentHarness {
       return (true, '');
     }
   }
+}
+
+
+/// Antwort aus den bisherigen Werkzeug-Ergebnissen, wenn die Zeit vor der final_answer ablief.
+String? budgetFallbackAnswer(List<(String, String)> results) {
+  if (results.isEmpty) return null;
+  final (tool, out) = results.last;
+  var t = out.trim().replaceAll(RegExp(r'\n{3,}'), '\n\n');
+  if (t.length > 900) {
+    final cut = t.lastIndexOf(RegExp(r'[.!?\n]'), 900);
+    t = '${t.substring(0, cut > 300 ? cut + 1 : 900)} …';
+  }
+  return 'Ich bin in der Zeit nicht ganz fertig geworden. Das habe ich bisher ($tool):\n\n$t';
 }
