@@ -55,6 +55,7 @@ export 'src/gguf_header.dart';
 export 'src/pocket_tts.dart';
 export 'src/image_gen.dart';
 export 'src/knowledge.dart';
+export 'src/knowledge_clusters.dart';
 export 'src/llama_engine.dart';
 export 'src/remote_backend.dart';
 export 'src/compute_link.dart';

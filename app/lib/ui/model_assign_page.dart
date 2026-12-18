@@ -88,6 +88,16 @@ class _ModelAssignPageState extends State<ModelAssignPage> {
               value: sel.contains('graph'),
               onChanged: (v) => toggle('graph', v ?? false),
             ),
+            for (final cl in app.knowledge.clusters)
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                secondary: const Icon(Icons.workspaces_outline),
+                title: Text('${tr('Cluster')} „${cl.name}“', maxLines: 1, overflow: TextOverflow.ellipsis),
+                subtitle: Text('${cl.members(app.knowledge).length} ${tr('Quellen')}${cl.describe().isEmpty ? '' : ' · ${cl.describe()}'}',
+                    maxLines: 1, overflow: TextOverflow.ellipsis),
+                value: sel.contains('c:${cl.id}'),
+                onChanged: (v) => toggle('c:${cl.id}', v ?? false),
+              ),
             for (final src in sources)
               CheckboxListTile(
                 contentPadding: EdgeInsets.zero,

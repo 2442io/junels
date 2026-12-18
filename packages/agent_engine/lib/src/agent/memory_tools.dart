@@ -2,6 +2,7 @@
 // bekommen nur Funktionen zum Lesen/Schreiben.
 
 import '../knowledge.dart';
+import '../knowledge_clusters.dart';
 import 'tool.dart';
 
 /// Langfristige Notiz über den Nutzer speichern.
@@ -96,16 +97,28 @@ class KnowledgeSearchTool extends AgentTool {
   @override
   String get title => 'Wissensbasis';
   @override
-  String get description => 'Durchsucht die vom Nutzer hinterlegten Webseiten und Dokumente.';
+  String get description => 'Durchsucht die vom Nutzer hinterlegten Webseiten und Dokumente.'
+      '${kb.clusters.isEmpty ? '' : ' Mit cluster nur in einer Gruppe suchen: ${kb.clusters.map((c) => '"${c.name}"').join(', ')}.'}';
   @override
-  List<ToolParam> get params => const [ToolParam('query', ParamType.string, 'Suchbegriffe')];
+  List<ToolParam> get params => [
+        const ToolParam('query', ParamType.string, 'Suchbegriffe'),
+        if (kb.clusters.isNotEmpty) const ToolParam('cluster', ParamType.string, 'Name eines Wissens-Clusters oder leer für alles'),
+      ];
 
   @override
   Future<String> run(Map<String, dynamic> args, ToolContext ctx) async {
     final q = (args['query'] ?? '').toString().trim();
     if (kb.isEmpty) return 'Die Wissensbasis ist leer.';
-    final only = scope?.call();
+    var only = scope?.call();
     if (only != null && only.isEmpty) return 'Für diesen Auftrag ist kein Wissen zugeteilt.';
+    final cName = (args['cluster'] ?? '').toString().trim();
+    if (cName.isNotEmpty) {
+      final c = clusterByName(kb, cName);
+      if (c == null) return 'Cluster "$cName" gibt es nicht. Vorhanden: ${kb.clusters.map((c) => c.name).join(', ')}.';
+      final m = c.members(kb);
+      only = only == null ? m : only.intersection(m);
+      if (only.isEmpty) return 'Im Cluster "${c.name}" ist (für diesen Auftrag) kein Wissen.';
+    }
     final hits = kb.search(q, k: 5, minScore: 0.2, only: only);
     if (hits.isEmpty) return 'Keine passenden Abschnitte zu "$q".';
     return [

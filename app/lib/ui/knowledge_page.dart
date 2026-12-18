@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../state/app_scope.dart';
 import '../state/memory_store.dart';
 import 'graph_page.dart' show openGraph;
+import 'knowledge_clusters_view.dart';
 import 'quick_nav.dart';
 import '../l10n.dart';
 
@@ -197,6 +198,8 @@ class _KnowledgePageState extends State<KnowledgePage> {
                     ]),
                   ),
                 ),
+              const SizedBox(height: 24),
+              const KnowledgeClustersView(),
               const SizedBox(height: 28),
               Text(tr('Gedächtnis'), style: t.titleLarge),
               const SizedBox(height: 4),

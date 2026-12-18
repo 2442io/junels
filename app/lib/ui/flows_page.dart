@@ -2095,6 +2095,29 @@ class _NodeInspectorState extends State<_NodeInspector> {
     );
   }
 
+  /// Wissen für einen Agenten/ein Team-Mitglied: alles, keins oder ein Wissens-Cluster
+  Widget _knowledgePicker(Map<String, dynamic> cfg, Key? k) {
+    final clusters = widget.app.knowledge.clusters;
+    final list = [for (final x in (cfg['knowledge'] as List?) ?? const []) '$x'];
+    final cur = list.isEmpty ? '' : list.first;
+    return DropdownButtonFormField<String>(
+      key: k,
+      initialValue: cur == '' || cur == '-' || clusters.any((c) => 'c:${c.id}' == cur) ? cur : '',
+      isExpanded: true,
+      decoration: const InputDecoration(labelText: 'Wissen', isDense: true),
+      items: [
+        const DropdownMenuItem(value: '', child: Text('Alles Wissen (bzw. wie im Skill)')),
+        const DropdownMenuItem(value: '-', child: Text('Kein Wissen')),
+        for (final c in clusters)
+          DropdownMenuItem(value: 'c:${c.id}', child: Text('Cluster „${c.name}“', overflow: TextOverflow.ellipsis)),
+      ],
+      onChanged: (v) {
+        cfg['knowledge'] = v == null || v.isEmpty ? <String>[] : [v];
+        widget.onChanged();
+      },
+    );
+  }
+
   Widget _field(String key, String label, {String? hint, int lines = 1, String? helper, TextInputType? keyboard}) => Padding(
         padding: const EdgeInsets.only(bottom: 12),
         child: TextField(
@@ -2477,6 +2500,11 @@ class _NodeInspectorState extends State<_NodeInspector> {
                     Expanded(child: _modelPicker(m, 'provider', ValueKey('tm-m-$uid'))),
                   ]),
                 ),
+                if (widget.app.knowledge.clusters.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8, top: 8),
+                    child: _knowledgePicker(m, ValueKey('tm-k-$uid')),
+                  ),
               ]),
             ),
           ));
@@ -2613,6 +2641,8 @@ class _NodeInspectorState extends State<_NodeInspector> {
             hint: 'z. B. Fasse {{vorher}} in 5 Punkten zusammen.',
             helper: 'Der Agent darf alle aktiven Werkzeuge benutzen. {{vorher}} = Ergebnis des vorigen Bausteins, {{datum}}, {{uhrzeit}}.'));
         children.add(_modelPicker(n.config, 'provider', null));
+        children.add(const SizedBox(height: 12));
+        children.add(_knowledgePicker(n.config, null));
         children.add(const SizedBox(height: 12));
         children.add(OutputViewField(value: n.str('output'), label: 'Ausgabe', onChanged: (v) => setState(() => _set('output', v))));
         children.add(SwitchListTile(

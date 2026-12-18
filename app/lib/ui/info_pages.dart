@@ -14,6 +14,11 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.196.0', [
+    'Wissens-Cluster (Wissen & Wissensnetz → Cluster): Quellen zu Gruppen zusammenfassen – über Filter (Webseiten/Dokumente, Adresse oder Dateiname, Name, Stichwörter im Inhalt, Zeitraum, fest dabei/nie dabei) mit Vorschau. Filter-Cluster wachsen mit, neue passende Quellen sind automatisch dabei',
+    'Themen automatisch finden: Junels gruppiert ähnliche Quellen (am Gerät, ohne KI-Modell); ein Thema lässt sich als Cluster speichern',
+    'Cluster in Agenten nutzen: Skills und das Gespräch (Modelle & Wissen zuteilen), Ablauf-Agenten und jedes Team-Mitglied bekommen ein Feld „Wissen“ – sie durchsuchen dann nur diesen Cluster. Im Chat geht auch „Such im Cluster Steuern nach …“',
+  ]),
   ('1.195.0', [
     'Wächter an Terminen: Junels meldet sich nur, wenn etwas zu tun ist – Überschneidung zweier Termine (mit „Ja, verschieben“), Zeit loszufahren (mit „Route öffnen“), Regen zur Termin-Zeit. Läuft am Gerät ohne KI-Modell; ein- und ausschalten sowie die übliche Fahrzeit unter Einstellungen → Benachrichtigungen',
     'Abläufe aus Vorlagen: Recherche-Team (Rechercheur, Schreiber, Prüfer, dann deine Freigabe), Wochenplan, Wochen-Update, Einkaufsliste aus Rezepten, Pakete im Blick, Preise vergleichen',

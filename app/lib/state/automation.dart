@@ -1279,6 +1279,7 @@ class FlowService {
               skill: skill,
               provider: '${m['provider'] ?? ''}',
               meter: _meters[wf.id],
+              knowledge: [for (final k in (m['knowledge'] as List?) ?? const []) '$k'],
               source: 'team')
           .timeout(const Duration(minutes: 10), onTimeout: () => throw Exception('Zeitüberschreitung bei „$name“ (über 10 Minuten).'));
       transcript.add('👤 $name\n${out.length > 1200 ? '${out.substring(0, 1200)} …' : out}');
@@ -1358,6 +1359,7 @@ class FlowService {
                 cancel: _cancel[wf.id]?.future,
                 provider: n.str('provider'),
                 output: n.str('output'),
+                knowledge: [for (final k in (n.config['knowledge'] as List?) ?? const []) '$k'],
                 meter: _meters[wf.id])
             .timeout(const Duration(minutes: 10),
                 onTimeout: () => throw Exception('Zeitüberschreitung: Der Agent-Schritt lief über 10 Minuten.'));

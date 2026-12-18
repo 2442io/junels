@@ -164,7 +164,7 @@ class ToolRouter {
     'create_chart': RegExp(r'diagramm|chart|grafik|balken|kurve|visualisier'),
     'skill_erstellen': RegExp(r'\bskills?\b|fähigkeit'),
     'generate_image': RegExp(r'(erstell|generier|mal|mach|zeichne|erzeug)\w* .*(bild|foto|illustration|logo|grafik)\b|bild von|zeichne|\bmal\w* mir\b|illustration'),
-    'knowledge_search': RegExp(r'wissensbasis|meine(n)? (dokument|unterlagen|quellen|notizen)|laut (dem|der|meinen)|im dokument'),
+    'knowledge_search': RegExp(r'wissensbasis|meine(n)? (dokument|unterlagen|quellen|notizen)|laut (dem|der|meinen)|im dokument|\bcluster\b'),
     'search_history': RegExp(r'früher|letztes mal|haben wir (schon|mal)|hatte ich|verlauf|vorhin|gestern (gesagt|gefragt)'),
     'read_file': RegExp(r'datei|file|\.txt|\.csv|\.md\b'),
     'text_search': RegExp(r'such(e|en)? (in|im) (der|dem|den) (datei|text)'),

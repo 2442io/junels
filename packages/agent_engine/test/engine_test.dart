@@ -2901,6 +2901,33 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
         'reines Nachsprechen fällt weg, wenn noch etwas bleibt');
   });
 
+  await group('Wissens-Cluster', () async {
+    final kb = KnowledgeBase(Directory.systemTemp.createTempSync('kbc'));
+    void src(String id, String name, String origin, String kind, String text) => kb.putSource(
+        KnowledgeSource(id: id, name: name, origin: origin, kind: kind), [(title: name, url: origin, text: text)]);
+    const steuer = 'Die Einkommensteuer wird mit dem Lohnzettel berechnet. Steuerausgleich beim Finanzamt, Werbungskosten und Pendlerpauschale senken die Steuer.';
+    const garten = 'Tomaten im Garten brauchen Sonne und Wasser. Gießen am Morgen, Dünger alle zwei Wochen, Tomaten ausgeizen und Garten mulchen.';
+    src('s1', 'BMF Steuerbuch', 'https://www.bmf.gv.at/steuerbuch', 'web', '$steuer Finanzamt Lohnzettel Steuer.');
+    src('s2', 'Arbeitnehmerveranlagung', 'https://www.oesterreich.gv.at/anv', 'web', '$steuer Arbeitnehmerveranlagung Finanzamt.');
+    src('s3', 'Gartentipps.pdf', 'Gartentipps.pdf', 'file', '$garten Garten Tomaten.');
+    src('s4', 'Tomaten richtig gießen', 'https://garten.at/tomaten', 'web', '$garten Tomaten Gießen Sonne.');
+    final c = KnowledgeCluster(id: 'k1', name: 'Steuern', origin: 'gv.at');
+    check(c.members(kb).length == 2 && c.members(kb).containsAll({'s1', 's2'}), 'Filter Adresse');
+    check(KnowledgeCluster(id: 'k2', name: 'Docs', kinds: {'file'}).members(kb).single == 's3', 'Filter Art');
+    check(KnowledgeCluster(id: 'k3', name: 'Tom', keywords: ['Tomaten']).members(kb).containsAll({'s3', 's4'}), 'Filter Stichwort');
+    check(KnowledgeCluster(id: 'k4', name: 'x', origin: 'gv.at', exclude: {'s2'}).members(kb).single == 's1', 'ausgeschlossen');
+    kb.clusters.add(c);
+    check(resolveKnowledgeScope(kb, ['c:k1', 's3', 'graph']).length == 3, 'Zuteilung auflösen');
+    check(clusterByName(kb, 'steuern')?.id == 'k1', 'Cluster nach Name');
+    final topics = topicClusters(kb, k: 2);
+    check(topics.length == 2, 'zwei Themen gefunden');
+    final sets = topics.map((t) => t.sourceIds.toSet()).toList();
+    check(sets.any((s) => s.containsAll({'s1', 's2'})) && sets.any((s) => s.containsAll({'s3', 's4'})), 'Steuern und Garten getrennt');
+    final tool = KnowledgeSearchTool(kb);
+    final r = await tool.run({'query': 'Finanzamt', 'cluster': 'Steuern'}, ToolContext());
+    check(r.contains('Steuer'), 'Suche im Cluster');
+  });
+
   await group('Termine verschieben und absagen', () async {
     final now = DateTime(2026, 12, 17, 10); // Donnerstag
     final evs = [

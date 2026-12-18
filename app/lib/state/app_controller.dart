@@ -2259,6 +2259,47 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
+  // --------------------------------------------------------------- Wissens-Cluster
+
+  /// Cluster anlegen oder ändern
+  Future<void> saveCluster(KnowledgeCluster c) async {
+    final i = knowledge.clusters.indexWhere((x) => x.id == c.id);
+    if (i < 0) {
+      knowledge.clusters.add(c);
+    } else {
+      knowledge.clusters[i] = c;
+    }
+    await knowledge.save();
+    appLog('Wissen', 'Cluster „${c.name}“: ${c.members(knowledge).length} Quelle(n)');
+    notifyListeners();
+  }
+
+  /// Cluster löschen – Zuteilungen an Skills und das Gespräch werden mit entfernt
+  Future<void> deleteCluster(String id) async {
+    knowledge.clusters.removeWhere((c) => c.id == id);
+    await knowledge.save();
+    final key = 'c:$id';
+    for (final sk in [...skills.all.where((s) => s.knowledgeScope.contains(key))]) {
+      setSkillKnowledge(sk, [...sk.knowledgeScope]..remove(key));
+    }
+    if (settings.voiceKnowledge.contains(key)) await setVoiceKnowledge([...settings.voiceKnowledge]..remove(key));
+    notifyListeners();
+  }
+
+  /// Wo ein Cluster benutzt wird (Skills, Gespräch, Abläufe, Team-Mitglieder)
+  List<String> clusterUsage(String id) {
+    final key = 'c:$id';
+    return [
+      for (final sk in skills.all) if (sk.knowledgeScope.contains(key)) '${tr('Skill')} ${sk.name}',
+      if (settings.voiceKnowledge.contains(key)) tr('Gespräch (Voice)'),
+      for (final wf in flows.flows)
+        for (final n in wf.nodes)
+          if (((n.config['knowledge'] as List?) ?? const []).contains(key) ||
+              (((n.config['members'] as List?) ?? const []).any((m) => m is Map && ((m['knowledge'] as List?) ?? const []).contains(key))))
+            '${tr('Ablauf')} ${wf.name}',
+    ];
+  }
+
   // --------------------------------------------------------------- Kurs-Schnellantwort
 
   Future<bool> _quickQuote(Conversation conv, String input, void Function(String, bool)? onAnswer) async {
@@ -6965,6 +7006,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   String knowledgeLabel(String k) => switch (k) {
         'graph' => tr('Wissensnetz'),
         '-' => tr('Kein Wissen'),
+        _ when k.startsWith('c:') =>
+          knowledge.clusters.where((c) => c.id == k.substring(2)).map((c) => '${tr('Cluster')} „${c.name}“').firstOrNull ?? tr('Nicht mehr vorhanden'),
         _ => knowledge.sources.where((s) => s.id == k).map((s) => s.name.isEmpty ? s.origin : s.name).firstOrNull ?? tr('Nicht mehr vorhanden'),
       };
 
@@ -7452,7 +7495,10 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       String output = '',
       HarnessBudget? budget,
       bool noTools = false,
-      bool withBrowser = false}) async {
+      bool withBrowser = false,
+      List<String> knowledge = const []}) async {
+    // Zugeteiltes Wissen (Quellen/Cluster) eines Bausteins bzw. Team-Mitglieds – sonst das des Skills
+    final kAssign = knowledge.isNotEmpty ? knowledge : (skill?.knowledgeScope ?? const <String>[]);
     // Web-Job-Skill (oder vorgemacht) in einem Ablauf: als Job ausführen und auf das Ergebnis warten
     if (!withBrowser && !noTools && skill != null && (skill.job || skill.macro.isNotEmpty) && !headless) {
       onProgress?.call('🧭 Web-Job „${skill.name}“ läuft – Fortschritt unter Ergebnisse');
@@ -7516,6 +7562,9 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
               ...prep.tools,
               if (withBrowser && !prep.tools.any((t) => t.name == 'browser')) browserTool,
               if (skill != null && skill.files.isNotEmpty) skillLoadTool,
+              // Zugeteiltes Wissen: gezielt nachschlagen können
+              if (kAssign.isNotEmpty && !kAssign.contains('-') && !prep.tools.any((t) => t.name == 'knowledge_search'))
+                ...activeTools.where((t) => t.name == 'knowledge_search'),
             ];
       if (skill != null) prompt = '${skill.brief()}\nAufgabe: ${prompt.trim().isEmpty ? '(siehe Anleitung)' : prompt}';
       if (!withBrowser && wantsGuide(prompt)) {
@@ -7527,6 +7576,16 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       if (view.isNotEmpty) {
         prompt = '$prompt\n\n${OutputView.instruction(view)}';
         if (!OutputView.isFile(view) && view != OutputView.chart) entry.view = view;
+      }
+      // Wissen: nur das Zugeteilte durchsuchen (automatisch als Auszug und über knowledge_search)
+      if (kAssign.isNotEmpty && !kAssign.contains('-')) {
+        final only = resolveKnowledgeScope(this.knowledge, kAssign);
+        final ctx = only.isEmpty ? '' : this.knowledge.contextFor(prompt, maxChars: 3000, only: only);
+        if (ctx.isNotEmpty) prompt = '$ctx\n\n$prompt';
+        _knowledgeScope = only;
+        onProgress?.call('Wissen: ${kAssign.map(knowledgeLabel).join(', ')}');
+      } else {
+        _knowledgeScope = kAssign.contains('-') ? <String>{} : null;
       }
       final system = _systemText(voice: false, tools: tools);
       AgentRunner mk() => _makeRunner(be, system, tools: tools, requiredTool: req);
@@ -8751,7 +8810,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     // Zugeteiltes Wissen: Skill vor Gespräch; leer = alles wie bisher
     final kAssign = (skill?.knowledgeScope.isNotEmpty ?? false) ? skill!.knowledgeScope : (voice ? settings.voiceKnowledge : const <String>[]);
     final kNone = kAssign.contains('-');
-    final kOnly = kAssign.isEmpty ? null : <String>{for (final k in kAssign) if (k != 'graph' && k != '-') k};
+    // Cluster („c:<id>“) werden hier zu ihren Quellen aufgelöst
+    final kOnly = kAssign.isEmpty ? null : resolveKnowledgeScope(knowledge, kAssign);
     _knowledgeScope = kNone ? <String>{} : kOnly;
     final ragOff = knowledge.isEmpty || kNone || (kOnly != null && kOnly.isEmpty);
     final rag = ragOff

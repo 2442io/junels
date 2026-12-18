@@ -7,6 +7,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'agent/network_tools.dart' show htmlToText, htmlDecode, httpGetText;
+import 'knowledge_clusters.dart';
 
 class KnowledgeChunk {
   KnowledgeChunk({required this.sourceId, required this.title, required this.url, required this.text});
@@ -131,6 +132,9 @@ class KnowledgeBase {
   final List<KnowledgeSource> sources = [];
   final List<KnowledgeChunk> chunks = [];
 
+  /// Selbst definierte Cluster (Filter über Quellen) – siehe knowledge_clusters.dart
+  final List<KnowledgeCluster> clusters = [];
+
   // BM25-Index
   final List<Map<String, int>> _tf = [];
   final List<int> _len = [];
@@ -144,11 +148,13 @@ class KnowledgeBase {
   Future<void> load() async {
     sources.clear();
     chunks.clear();
+    clusters.clear();
     try {
       if (await _file.exists()) {
         final j = jsonDecode(await _file.readAsString()) as Map<String, dynamic>;
         sources.addAll([for (final s in j['sources'] as List) KnowledgeSource.fromJson((s as Map).cast())]);
         chunks.addAll([for (final c in j['chunks'] as List) KnowledgeChunk.fromJson((c as Map).cast())]);
+        clusters.addAll([for (final c in (j['clusters'] as List?) ?? const []) KnowledgeCluster.fromJson((c as Map).cast())]);
       }
     } catch (_) {}
     _reindex();
@@ -160,6 +166,7 @@ class KnowledgeBase {
     await tmp.writeAsString(jsonEncode({
       'sources': sources.map((s) => s.toJson()).toList(),
       'chunks': chunks.map((c) => c.toJson()).toList(),
+      if (clusters.isNotEmpty) 'clusters': clusters.map((c) => c.toJson()).toList(),
     }));
     await tmp.rename(_file.path);
   }
