@@ -277,7 +277,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Die ersten Schritte am Startbild: (Kennung, erledigt). Leer, sobald alles erledigt oder weggeklickt ist.
   List<(String, bool)> get firstSteps {
-    if (settings.tipsDismissed.split(',').contains('start')) return const [];
+    // Ohne Modell kann Junels nicht arbeiten: dieser Schritt bleibt, auch wenn die Karte weggeklickt wurde
+    if (settings.tipsDismissed.split(',').contains('start')) return canChat ? const [] : const [('model', false)];
     final steps = [
       ('model', canChat),
       ('data', dataProfiles.any((p) => !p.isEmpty)),
@@ -753,8 +754,10 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       }
       models = await storage.loadModels();
       // Modell sofort laden – parallel zum restlichen Start, nicht erst danach (spart beim Öffnen die Wartezeit)
-      if (!headless && settings.autoLoadLastModel && settings.lastModelId != null) {
-        final m = models.where((x) => x.id == settings.lastModelId).firstOrNull;
+      // Fehlt das zuletzt genutzte (gelöscht, Absturz beim Wechsel), lädt Junels ein anderes vorhandenes –
+      // ohne Modell kann Junels nicht arbeiten, also nicht still „Modell wählen“ stehen lassen.
+      if (!headless && settings.autoLoadLastModel) {
+        final m = suggestedModel;
         if (m != null) {
           _startupWatch = Stopwatch()..start();
           unawaited(loadModel(m));
@@ -1508,8 +1511,28 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
+  /// Modell, das Junels ohne Nachfrage laden würde: das zuletzt genutzte, sonst das schnelle oder starke aus der
+  /// Modellwahl, sonst das zuletzt hinzugefügte Sprachmodell (nicht das Gesprächsmodell Omni).
+  StoredModel? get suggestedModel {
+    bool ok(StoredModel m) => File(m.path).existsSync();
+    StoredModel? byId(String? id) => id == null ? null : models.where((x) => x.id == id && ok(x)).firstOrNull;
+    final rest = [...models.where((m) => ok(m) && m.catalogId != omniId)]..sort((a, b) => b.imported.compareTo(a.imported));
+    return byId(settings.lastModelId) ?? byId(settings.fastModelId) ?? byId(settings.strongModelId) ?? rest.firstOrNull;
+  }
+
   Future<void> loadModel(StoredModel m, {bool remember = true}) async {
     if (status == EngineStatus.loading || running) return;
+    // Laden und Vorwärmen rechnen am Handy eine Weile: als Vordergrunddienst, sonst beendet Android die App,
+    // wenn man inzwischen wegwechselt („zu viel Rechenzeit im Hintergrund“).
+    unawaited(BackgroundWork.begin('model-load', isEnglish ? 'Preparing ${m.displayName} …' : 'Bereite ${m.displayName} vor …'));
+    try {
+      await _loadModel(m, remember: remember);
+    } finally {
+      unawaited(BackgroundWork.end('model-load'));
+    }
+  }
+
+  Future<void> _loadModel(StoredModel m, {bool remember = true}) async {
     if (remember) _swapBack?.cancel();
     if (strongResident?.id == m.id) await _disposeStrong();
     if (voiceResident?.id == m.id) await _disposeVoiceModel();
@@ -5859,6 +5882,17 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     final eng = on ?? engine;
     final m = on != null ? model : loadedModel;
     if (eng == null || m == null || running || (warming && on == null)) return;
+    // Im Hintergrund nicht auf Vorrat rechnen (Android beendet die App sonst wegen Rechenzeit)
+    if (_backgroundSince != null && on == null) return;
+    unawaited(BackgroundWork.begin('warm', isEnglish ? 'Junels is getting ready …' : 'Junels macht sich bereit …'));
+    try {
+      await _warmUp(voice: voice, on: on, model: model, eng: eng, m: m);
+    } finally {
+      unawaited(BackgroundWork.end('warm'));
+    }
+  }
+
+  Future<void> _warmUp({required bool voice, LlamaEngine? on, StoredModel? model, required LlamaEngine eng, required StoredModel m}) async {
     final main = on == null;
     if (main) {
       warming = true;

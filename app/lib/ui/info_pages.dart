@@ -14,6 +14,13 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.198.0', [
+    'Modell beim Start: Statt „Später“ zeigt die Karte jetzt, was passiert – Zeitstrahl Auswählen → Herunterladen → Laden → Bereit mit Fortschritt. Liegt schon ein Modell auf dem Gerät, reicht „Jetzt laden“; klappt es nicht, steht der Grund da und „Nochmal versuchen“. Ohne Modell lässt sich die Karte nicht mehr wegklicken',
+    'Fehlt das zuletzt genutzte Modell, lädt Junels beim Start ein anderes vorhandenes, statt still „Modell wählen“ zu zeigen',
+    'Android: Laden und Vorbereiten des Modells laufen als Vordergrunddienst – wechselst du währenddessen weg, beendet das System die App nicht mehr wegen „zu viel Rechenzeit“; im Hintergrund rechnet Junels nicht mehr auf Vorrat',
+    'Nächste Schritte unter Antworten: Listet eine Antwort Aufgaben für dich auf („Was du noch tun musst“), bietet Junels „Übernimm: …“ an und erledigt sie selbst. In Ziel-Chats: „Schritt erledigt“, „Nächsten vorarbeiten“ und „Was hält mich auf?“ (Coaching mit Mini-Schritt für heute)',
+    'Ziele: Beim Vorarbeiten erledigt Junels alles, was es mit Werkzeugen kann, selbst und nennt am Ende nur, was wirklich nur du tun kannst – mit dem, was dafür schon vorbereitet ist',
+  ]),
   ('1.197.0', [
     'Gespräch übersichtlicher: oben Figur und Zustand (kompakt, sobald gesprochen wurde), darunter der ganze Dialog wie im Chat – deine Sätze rechts, Junels links, zum Nachlesen, Scrollen und Markieren; liest du weiter oben, bleibt die Stelle stehen („Zum Ende“ springt zurück)',
     'Klare Trennung: Technik-Details (Zeiten, Tipps) zugeklappt als Information; Rückfragen, Fehler und Vorschläge als eigene Karten über den Knöpfen. Vorschläge wie „Schnellere Stimme“ lassen sich zur Seite wischen oder mit ✕ dauerhaft ausblenden',

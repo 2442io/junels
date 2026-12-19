@@ -2,6 +2,9 @@
 // Oben der Himmel von heute, dann die Karten (wartet, arbeitet, neu) und darunter alle Sachen:
 // Suche, Themen als Reiter (Alle, Angeheftet, Ordner) und die Liste – früher zwei Seiten, jetzt eine.
 
+import 'dart:async';
+
+import 'package:agent_engine/agent_engine.dart' show ModelKind;
 import 'package:flutter/material.dart';
 
 import '../data/models.dart';
@@ -268,7 +271,7 @@ class TodayPanel extends StatelessWidget {
     if (first.isNotEmpty) cards.insert(0, FirstStepsCard(app: app, steps: first));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _header(context, need.length + waiting, running, fresh),
-      if (!app.canChat) ...[
+      if (!app.canChat && !first.any((s) => s.$1 == 'model')) ...[
         const SizedBox(height: 14),
         Align(
           alignment: Alignment.centerLeft,
@@ -824,7 +827,9 @@ class FirstStepsCard extends StatelessWidget {
         const SizedBox(height: 8),
         // ist nur noch einer offen, bleibt die Karte klein: Erledigtes wird dann nicht mehr aufgezählt
         for (final (i, s) in steps.indexed)
-          if (open > 1 || !s.$2)
+          if (s.$1 == 'model' && !s.$2)
+            _ModelStep(app: app, number: i + 1)
+          else if (open > 1 || !s.$2)
           InkWell(
             borderRadius: BorderRadius.circular(12),
             onTap: s.$2 ? null : () => go(s.$1),
@@ -856,10 +861,163 @@ class FirstStepsCard extends StatelessWidget {
               ]),
             ),
           ),
-        Align(
-          alignment: Alignment.centerRight,
-          child: TextButton(onPressed: () => app.dismissTip('start'), child: Text(tr('Später'))),
+        // „Später“ erst, wenn ein Modell läuft – ohne Modell kann Junels nichts tun
+        if (steps.every((s) => s.$1 != 'model' || s.$2))
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(onPressed: () => app.dismissTip('start'), child: Text(tr('Später'))),
+          )
+        else
+          const SizedBox(height: 6),
+      ]),
+    );
+  }
+}
+
+/// Schritt „Modell“: zeigt, was gerade passiert – auswählen, herunterladen, laden, bereit – als kleiner Zeitstrahl.
+/// Ist schon ein Modell auf dem Gerät, reicht ein Tipp (oder Junels lädt es beim Start ohnehin von selbst).
+class _ModelStep extends StatefulWidget {
+  const _ModelStep({required this.app, required this.number});
+  final AppController app;
+  final int number;
+
+  @override
+  State<_ModelStep> createState() => _ModelStepState();
+}
+
+class _ModelStepState extends State<_ModelStep> {
+  Timer? _tick;
+
+  @override
+  void initState() {
+    super.initState();
+    // Ladefortschritt ist eine Schätzung über die Zeit – regelmäßig neu zeichnen
+    _tick = Timer.periodic(const Duration(milliseconds: 400), (_) {
+      if (mounted && (widget.app.status == EngineStatus.loading || _download != null)) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  DownloadState? get _download =>
+      widget.app.downloads.values.where((d) => d.active && d.entry.kind == ModelKind.llm).firstOrNull;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = widget.app;
+    final c = AppColors.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final dl = _download;
+    final suggested = app.suggestedModel;
+    final loading = app.status == EngineStatus.loading || (app.modelComing && app.status != EngineStatus.error);
+    final failed = app.status == EngineStatus.error;
+    final name = dl?.entry.name ?? (loading ? (app.loadedModel ?? suggested)?.displayName : suggested?.displayName);
+
+    // Zeitstrahl: 0 auswählen · 1 herunterladen · 2 laden · 3 bereit
+    final int stage;
+    final String title;
+    final String sub;
+    double? progress;
+    if (dl != null) {
+      stage = 1;
+      title = '${tr('Lädt herunter')}: ${dl.entry.name}';
+      final f = dl.progress?.fraction;
+      progress = f;
+      final eta = dl.progress?.eta;
+      sub = dl.extracting
+          ? tr('Wird entpackt …')
+          : '${f == null ? '' : '${(f * 100).round()} %'}${eta == null ? '' : ' · ${tr('noch etwa')} ${eta.inMinutes > 0 ? '${eta.inMinutes} min' : '${eta.inSeconds} s'}'}';
+    } else if (loading) {
+      stage = 2;
+      title = '${tr('Lädt')}: ${name ?? tr('Sprachmodell')}';
+      progress = app.loadProgress;
+      sub = progress == null ? tr('Gleich bereit – du kannst schon schreiben.') : '${(progress * 100).round()} % · ${tr('du kannst schon schreiben')}';
+    } else if (failed) {
+      stage = 2;
+      title = tr('Laden hat nicht geklappt');
+      sub = app.statusMessage ?? '';
+    } else if (suggested != null) {
+      stage = 0;
+      title = '${tr('Bereit zum Laden')}: ${suggested.displayName}';
+      sub = tr('Liegt schon auf dem Gerät – ein Tipp, und es geht los.');
+    } else {
+      stage = 0;
+      title = tr('Modell auswählen');
+      sub = tr('Der Systemcheck schlägt eines vor, das zu diesem Gerät passt, und lädt es herunter.');
+    }
+
+    final labels = [tr('Auswählen'), tr('Herunterladen'), tr('Laden'), tr('Bereit')];
+    Widget dot(int i) {
+      final done = i < stage || (i == 1 && stage >= 2 && dl == null);
+      final now = i == stage;
+      final col = failed && now ? c.red : (done || now ? c.mint : c.borderStrong);
+      return Column(mainAxisSize: MainAxisSize.min, children: [
+        Container(
+          width: 18,
+          height: 18,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: done ? col : Colors.transparent,
+            border: Border.all(color: col, width: 2),
+          ),
+          child: done
+              ? Icon(Icons.check, size: 12, color: scheme.surface)
+              : now
+                  ? Center(child: Container(width: 6, height: 6, decoration: BoxDecoration(shape: BoxShape.circle, color: col)))
+                  : null,
         ),
+        const SizedBox(height: 4),
+        Text(labels[i], style: TextStyle(fontSize: 11, color: now ? scheme.onSurface : c.muted, fontWeight: now ? FontWeight.w600 : FontWeight.w400)),
+      ]);
+    }
+
+    Widget line(int i) => Expanded(
+          child: Container(
+            height: 2,
+            margin: const EdgeInsets.only(bottom: 18),
+            color: i < stage ? c.mint : c.border,
+          ),
+        );
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(2, 8, 8, 4),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [dot(0), line(0), dot(1), line(1), dot(2), line(2), dot(3)]),
+        const SizedBox(height: 12),
+        Text(title, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: failed ? c.red : scheme.onSurface)),
+        if (sub.isNotEmpty) ...[
+          const SizedBox(height: 2),
+          Text(sub, maxLines: failed ? 4 : 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, height: 1.35, color: c.muted)),
+        ],
+        if (dl != null || loading) ...[
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(value: progress, minHeight: 6, color: c.mint, backgroundColor: c.border),
+          ),
+        ],
+        if (dl == null && !loading) ...[
+          const SizedBox(height: 10),
+          Wrap(spacing: 8, runSpacing: 6, children: [
+            if (suggested != null)
+              FilledButton.icon(
+                onPressed: () => app.loadModel(suggested),
+                icon: Icon(failed ? Icons.refresh : Icons.play_arrow_rounded, size: 18),
+                label: Text(failed ? tr('Nochmal versuchen') : tr('Jetzt laden')),
+              ),
+            suggested == null
+                ? FilledButton.icon(
+                    onPressed: () => openSystemCheck(context),
+                    icon: const Icon(Icons.speed_outlined, size: 18),
+                    label: Text(tr('Systemcheck starten')),
+                  )
+                : TextButton(onPressed: () => openSystemCheck(context), child: Text(tr('Anderes Modell'))),
+          ]),
+        ],
       ]),
     );
   }

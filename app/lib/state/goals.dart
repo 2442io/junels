@@ -364,13 +364,23 @@ String goalCoachPrompt(Goal g, DateTime now) => '${goalSummary(g, now)}\n\n'
 String goalStepPrompt(Goal g, GoalStep s, DateTime now) => 'Ich arbeite an meinem Ziel „${g.title}“'
     '${g.due == null ? '' : ' (bis ${g.due!.day}.${g.due!.month}.${g.due!.year})'}${g.why.isEmpty ? '' : ' – warum: ${g.why}'}.\n'
     'Nimm mir diesen Schritt so weit wie möglich ab: „${s.text}“.\n'
-    'Recherchiere, vergleiche, rechne oder entwirf, was dafür nötig ist, und liefere ein brauchbares Ergebnis '
-    '(z. B. Vergleich mit Empfehlung, Entwurf, Checkliste). Zum Schluss: was ich selbst noch tun muss – in höchstens drei Punkten.';
+    'Erledige alles, was du mit deinen Werkzeugen selbst tun kannst, gleich hier: recherchieren, eingrenzen, vergleichen, '
+    'rechnen, Listen und Entwürfe schreiben – mit konkreten Zahlen, Namen und Quellen statt allgemeiner Ratschläge. '
+    'Gib mir nichts als Aufgabe zurück, was du selbst erledigen könntest. '
+    'Zum Schluss „Nur du kannst“: höchstens drei Punkte, die wirklich nur ich tun kann (entscheiden, unterschreiben, '
+    'besichtigen, anrufen, bezahlen) – jeweils mit dem, was du dafür schon vorbereitet hast.';
 
 /// Coaching-Gespräch zum Ziel.
 String goalTalkPrompt(Goal g, DateTime now) => 'Lass uns über mein Ziel sprechen.\n\n${goalSummary(g, now)}\n\n'
     'Fass in zwei Sätzen zusammen, wo ich stehe, und frag mich dann, was mich gerade aufhält. '
-    'Hilf mir danach, den nächsten Schritt konkret und machbar zu machen.';
+    'Hilf mir danach, den nächsten Schritt konkret und machbar zu machen, und biete an, was du davon sofort selbst '
+    'übernimmst (recherchieren, vergleichen, Entwürfe schreiben, Termine vorschlagen).';
+
+/// Coaching mitten im Ziel-Chat: Hindernis finden, Mini-Schritt für heute, Junels übernimmt den Rest.
+String goalCoachChatPrompt(Goal g, DateTime now) => '${goalSummary(g, now)}\n\n'
+    'Sei mein Coach: Frag mich in einem Satz, was mich beim nächsten Schritt gerade aufhält. '
+    'Schlag dann einen Mini-Schritt vor, den ich heute in 15 Minuten schaffe, und sag, welchen Teil du sofort selbst übernimmst – '
+    'und fang mit diesem Teil gleich an.';
 
 /// Plan anpassen: offene Schritte neu, mit dem, was bisher passiert ist.
 String goalReplanPrompt(Goal g, DateTime now) => '${goalSummary(g, now)}\n\n'

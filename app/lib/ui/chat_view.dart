@@ -14,6 +14,8 @@ import 'package:flutter/services.dart';
 import '../data/models.dart';
 import '../state/app_controller.dart';
 import '../state/app_scope.dart';
+import '../state/follow_ups.dart';
+import '../state/goals.dart' show goalCoachChatPrompt;
 import '../state/skills.dart';
 import '../state/native_files.dart';
 import '../state/smtp.dart';
@@ -3008,30 +3010,34 @@ class _DecisionSlot extends StatelessWidget {
   }
 }
 
-/// Zwei bis drei passende nächste Schritte unter der letzten Antwort – ein Tipp setzt sie ins Eingabefeld.
+/// Nächste Schritte unter der letzten Antwort. Zuerst, was Junels selbst übernehmen kann („Übernimm: …“ – startet
+/// sofort), bei Zielen das Coaching (Schritt abhaken, nächsten vorarbeiten), danach Vorschläge fürs Eingabefeld.
 class _FollowUps extends StatelessWidget {
   const _FollowUps({required this.entry});
   final ChatEntry entry;
 
-  List<String> _pick() {
+  /// Vorschläge, die nur ins Eingabefeld kommen (du kannst sie noch ändern).
+  List<String> _suggest({required bool hasActions}) {
     final text = entry.text;
     final out = <String>[];
     final web = entry.sources.any((r) => r.kind == 'web');
     if (RegExp(r'\d+[.,]?\d*\s?€|EUR\b|Preis', caseSensitive: false).hasMatch(text) && web) {
       out.add(tr('Sag mir Bescheid, wenn der Preis fällt.'));
     }
-    if (web) out.add(tr('Such noch genauer dazu.'));
-    if (text.length > 700) out.add(tr('Fasse das in drei Sätzen zusammen.'));
     if (text.contains('|') && text.contains('---')) out.add(tr('Mach daraus ein Dokument zum Herunterladen.'));
-    if (text.length > 1200 && out.length < 3) out.add(tr('Mach daraus eine Präsentation.'));
-    if (out.length < 2) out.add(tr('Erklär das genauer.'));
-    if (out.length < 3 && text.length < 700) out.add(tr('Gib mir ein Beispiel.'));
-    return out.take(3).toList();
+    if (web) out.add(tr('Such noch genauer dazu.'));
+    if (hasActions) return out;
+    // Fragen am Ende der Antwort beantwortet man lieber selbst – keine Floskeln dazu
+    if (text.trimRight().endsWith('?')) return out;
+    if (out.length < 2) out.add(tr('Was wäre der nächste Schritt?'));
+    if (out.length < 2 && text.length < 700) out.add(tr('Gib mir ein Beispiel.'));
+    return out;
   }
 
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
+    final app = AppScope.of(context);
     // nach einem Scan: gleich den nächsten Code – landet im selben Scan-Chat
     if (entry.fast == 'produkt' && canScanCodes) {
       return Padding(
@@ -3050,10 +3056,58 @@ class _FollowUps extends StatelessWidget {
         ]),
       );
     }
-    final items = _pick();
+    final conv = app.current;
+    void run(String prompt) {
+      if (app.running) {
+        app.pendingInput.value = prompt;
+      } else {
+        app.send(prompt);
+      }
+    }
+
+    // Aktionen: Junels tut etwas (gelb umrandet, mit Funken)
+    final actions = <(String, IconData, VoidCallback)>[];
+    for (final it in offloadItems(entry.text)) {
+      actions.add(('${tr('Übernimm')}: ${it.title}', Icons.auto_awesome, () => run(offloadPrompt(it, english: isEnglish))));
+    }
+    // Ziel-Chat: Coaching – abhaken, nächsten Schritt vorarbeiten, Mini-Schritt für heute
+    final goal = conv == null
+        ? null
+        : app.goals.goals.where((g) => g.open && (g.chatId == conv.id || g.steps.any((s) => s.chatId == conv.id))).firstOrNull;
+    if (goal != null && conv != null) {
+      final here = goal.steps.where((s) => s.chatId == conv.id && !s.done).firstOrNull;
+      if (here != null) {
+        actions.add((tr('Schritt erledigt'), Icons.check_circle_outline, () async {
+          await app.goals.toggle(goal, here);
+          app.refreshUi();
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                content: Text('✓ ${here.text} · ${goal.done}/${goal.steps.length} ${tr('erledigt')}')));
+          }
+        }));
+      }
+      final next = goal.steps.where((s) => !s.done && s != here && s.chatId == null).firstOrNull;
+      if (next != null && actions.length < 4) {
+        final t = next.text.replaceFirst(RegExp(r'^\[Junels\]\s*'), '');
+        actions.add(('${tr('Nächsten vorarbeiten')}: ${t.length > 40 ? '${t.substring(0, 38)}…' : t}', Icons.fast_forward_rounded,
+            () => app.workOnStep(goal, next)));
+      }
+      if (actions.length < 4) {
+        actions.add((tr('Was hält mich auf?'), Icons.psychology_alt_outlined, () => run(goalCoachChatPrompt(goal, DateTime.now()))));
+      }
+    }
+    final items = _suggest(hasActions: actions.isNotEmpty).take(actions.isEmpty ? 3 : (4 - actions.length).clamp(0, 2)).toList();
     return Padding(
       padding: const EdgeInsets.only(top: 10),
       child: Wrap(spacing: 8, runSpacing: 8, children: [
+        for (final (label, icon, onTap) in actions.take(4))
+          ActionChip(
+            avatar: Icon(icon, size: 16, color: c.amber),
+            side: BorderSide(color: c.amber.withValues(alpha: 0.6)),
+            label: Text(label),
+            tooltip: tr('Junels erledigt das jetzt'),
+            onPressed: onTap,
+          ),
         for (final f in items)
           ActionChip(
             avatar: Icon(Icons.subdirectory_arrow_right, size: 16, color: c.mint),

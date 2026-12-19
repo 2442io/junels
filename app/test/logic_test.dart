@@ -15,6 +15,7 @@ import 'package:offline_agent/state/memory_store.dart';
 import 'package:offline_agent/state/automation.dart';
 import 'package:offline_agent/state/guide.dart';
 import 'package:offline_agent/state/goals.dart';
+import 'package:offline_agent/state/follow_ups.dart';
 import 'package:offline_agent/state/recipes.dart';
 import 'package:offline_agent/state/notifications.dart';
 import 'package:offline_agent/state/skills.dart';
@@ -1181,5 +1182,22 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
     expect(helpContextFor('wie funktioniert die selbstsnalyze?'), contains('Selbstdiagnose'));
     expect(helpContextFor('wo stelle ich die Tippfehler Korrektur ab?'), contains('Tippfehler'));
     expect(helpContextFor('xyz'), isEmpty);
+  });
+
+  test('Nächste Schritte: Junels bietet an, Aufgaben aus der Antwort selbst zu übernehmen', () {
+    const answer = '''- **Preis- und Verfügbarkeitsprüfung:** Beginne mit der Recherche der Immobilienportale.
+
+**Was du selbst noch tun musst (Nächste Schritte)**
+1. **Geografische Eingrenzung:** Definiere anhand von ÖPNV-Daten einen konkreten Suchbereich um Wien.
+2. **Marktanalyse:** Recherchiere die aktuellen Grundstückspreise.
+3. **Erste Kontaktaufnahme:** Identifiziere potenzielle Gemeinden.''';
+    final items = offloadItems(answer);
+    expect(items.map((e) => e.title), ['Geografische Eingrenzung', 'Marktanalyse']);
+    expect(items.first.detail, contains('ÖPNV'));
+    expect(offloadPrompt(items.first), contains('keine Aufgabe für mich'));
+    // ohne Überschrift: nur Punkte, die Junels selbst kann
+    final loose = offloadItems('Ideen:\n- Vergleiche drei Anbieter\n- Geh spazieren');
+    expect(loose.map((e) => e.title), ['Vergleiche drei Anbieter']);
+    expect(offloadItems('Kurze Antwort ohne Liste.'), isEmpty);
   });
 }
