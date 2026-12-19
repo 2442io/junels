@@ -2108,4 +2108,10 @@ const enStrings = <String, String>{
   'Plugin übernehmen': 'Import plugin',
   'Mit Verbindungen': 'With connections',
   'Nur Skills': 'Skills only',
+  'Gesamte Tour': 'Full tour',
+  'Nur letzte Version': 'Latest version only',
+  'Seit meiner letzten Tour': 'Since my last tour',
+  'Was zuletzt neu dazugekommen ist': 'What was added most recently',
+  'Versionen': 'versions',
+  'Alles von Anfang an, mit dem Neuen in': 'Everything from the start, with what is new in',
 };

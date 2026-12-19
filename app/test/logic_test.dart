@@ -16,6 +16,7 @@ import 'package:offline_agent/state/automation.dart';
 import 'package:offline_agent/state/guide.dart';
 import 'package:offline_agent/state/goals.dart';
 import 'package:offline_agent/state/follow_ups.dart';
+import 'package:offline_agent/ui/tour.dart';
 import 'package:offline_agent/state/recipes.dart';
 import 'package:offline_agent/state/notifications.dart';
 import 'package:offline_agent/state/skills.dart';
@@ -1213,6 +1214,24 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
     expect(AppController.calendarDayOf('Was habe ich morgen geplant?'), ('morgen', 1));
     expect(AppController.calendarDayOf('Hab ich Freitag Zeit?'), ('Freitag', 1));
     expect(AppController.calendarDayOf('Meine Termine nächste Woche'), ('nächste Woche', 7));
+  });
+
+  test('Tour: Neuigkeiten aus „Was ist neu“ als Stationen', () {
+    final few = tourVersionSteps([
+      ('9.1.0', ['Kostenlimit für Cloud-Modelle: Verbrauch je Anbieter', 'Ein Punkt ohne Doppelpunkt aber mit vielen Wörtern drin']),
+    ]);
+    expect(few.length, 2);
+    expect(few.first.title, contains('9.1.0'));
+    expect(few.first.title, contains('Kostenlimit für Cloud-Modelle'));
+    expect(few.first.text, startsWith('Verbrauch'));
+    final many = tourVersionSteps([
+      for (var v = 0; v < 4; v++) ('9.$v.0', [for (var i = 0; i < 4; i++) 'Punkt $i: Text'])
+    ]);
+    expect(many.length, 4); // eine Station je Version
+    expect(many.first.text, contains('und 1 weitere'));
+    final full = fullTour();
+    expect(full.last.title, 'Los geht’s');
+    expect(full.length, greaterThan(tourSteps.length - 1));
   });
 }
 

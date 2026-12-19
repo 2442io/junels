@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../l10n.dart';
 import '../state/app_controller.dart';
 import '../version.dart';
+import 'info_pages.dart' show changelog;
 import 'junels_figure.dart';
 import 'nav.dart';
 import 'theme.dart';
@@ -59,18 +60,111 @@ int _vnum(String v) {
 /// Stationen, die seit [seen] dazugekommen sind.
 List<TourStep> tourNewSince(String seen) => [for (final s in tourSteps) if (s.since != '0' && _vnum(s.since) > _vnum(seen)) s];
 
+/// Neuigkeiten aus „Was ist neu“ als Stationen – so ist jede Version automatisch in der Tour, ohne Pflege.
+/// Wenige Punkte: eine Station je Punkt. Viele (mehrere Versionen): eine Station je Version mit den ersten Punkten.
+List<TourStep> tourVersionSteps(List<(String, List<String>)> versions) {
+  const wears = [JunelsWear.professor, JunelsWear.wizard, JunelsWear.explorer, JunelsWear.detective, JunelsWear.astronaut, JunelsWear.rockstar];
+  final total = versions.fold<int>(0, (n, v) => n + v.$2.length);
+  final out = <TourStep>[];
+  var k = 0;
+  String clip(String t, int max) {
+    if (t.length <= max) return t;
+    final cut = t.lastIndexOf(RegExp(r'[.;–]'), max);
+    return '${t.substring(0, cut > max ~/ 2 ? cut : max).trimRight()} …';
+  }
+
+  (String, String) split(String b) {
+    final i = b.indexOf(':');
+    if (i > 3 && i <= 70) return (b.substring(0, i).trim(), b.substring(i + 1).trim());
+    final words = b.split(' ');
+    return (words.take(5).join(' ') + (words.length > 5 ? ' …' : ''), b);
+  }
+
+  for (final (ver, bullets) in versions) {
+    if (bullets.isEmpty) continue;
+    if (total <= 10) {
+      for (var j = 0; j < bullets.length; j++) {
+        final (title, text) = split(tr(bullets[j]));
+        out.add(TourStep('${tr('Neu in')} $ver · $title', clip(text, 300),
+            anchor: TourAnchor.center, wear: wears[k++ % wears.length], mood: JunelsMood.info, since: ver));
+      }
+    } else {
+      final heads = [for (final b in bullets.take(3)) '• ${clip(split(tr(b)).$1, 70)}'];
+      out.add(TourStep('${tr('Neu in')} $ver', '${heads.join('\n')}${bullets.length > 3 ? '\n… ${tr('und')} ${bullets.length - 3} ${tr('weitere')}' : ''}',
+          anchor: TourAnchor.center, wear: wears[k++ % wears.length], mood: JunelsMood.info, since: ver));
+    }
+  }
+  return out;
+}
+
+/// Versionen aus „Was ist neu“, die neuer als [seen] sind (neueste zuerst, höchstens [max]).
+List<(String, List<String>)> versionsSince(String seen, {int max = 12}) =>
+    [for (final v in changelog) if (_vnum(v.$1) > _vnum(seen)) v].take(max).toList();
+
+/// Ganze Tour: alle Stationen, vor dem Abschluss die Neuigkeiten der aktuellen Version.
+List<TourStep> fullTour() {
+  final news = changelog.isEmpty ? const <TourStep>[] : tourVersionSteps([changelog.first]);
+  return [...tourSteps.take(tourSteps.length - 1), ...news, tourSteps.last];
+}
+
+/// Aus dem Menü: ganze Tour oder nur die Neuigkeiten (letzte Version / seit der letzten Tour).
+Future<void> chooseTour(BuildContext context, AppController app) async {
+  final latest = changelog.isEmpty ? appVersion : changelog.first.$1;
+  final seen = app.settings.tourVersion;
+  final since = seen.isEmpty ? const <(String, List<String>)>[] : versionsSince(seen);
+  final pick = await showDialog<String>(
+    context: context,
+    builder: (c) => SimpleDialog(
+      title: Text(tr('Geführte Tour')),
+      children: [
+        SimpleDialogOption(
+          onPressed: () => Navigator.pop(c, 'all'),
+          child: ListTile(
+              leading: const Icon(Icons.tour_outlined),
+              title: Text(tr('Gesamte Tour')),
+              subtitle: Text('${tr('Alles von Anfang an, mit dem Neuen in')} $latest')),
+        ),
+        SimpleDialogOption(
+          onPressed: () => Navigator.pop(c, 'latest'),
+          child: ListTile(
+              leading: const Icon(Icons.new_releases_outlined), title: Text('${tr('Nur letzte Version')} ($latest)'), subtitle: Text(tr('Was zuletzt neu dazugekommen ist'))),
+        ),
+        if (since.length > 1)
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(c, 'since'),
+            child: ListTile(
+                leading: const Icon(Icons.history),
+                title: Text(tr('Seit meiner letzten Tour')),
+                subtitle: Text('${since.length} ${tr('Versionen')} (${since.last.$1} – ${since.first.$1})')),
+          ),
+      ],
+    ),
+  );
+  if (!context.mounted || pick == null) return;
+  final steps = switch (pick) {
+    'latest' => tourVersionSteps([changelog.first]),
+    'since' => tourVersionSteps(since),
+    _ => fullTour(),
+  };
+  await showTour(context, app, [
+    ...steps,
+    if (pick != 'all') const TourStep('Das war’s', 'Alle Neuigkeiten findest du auch unter Hilfe → Was ist neu. Die Tour startest du jederzeit wieder im Schnellmenü.', mood: JunelsMood.done),
+  ]);
+}
+
 /// Beim Start: zum ersten Mal → ganze Tour; nach einem Update mit Neuem → fragen (nur Neues, alles, überspringen).
 Future<void> maybeStartTour(BuildContext context, AppController app, {bool firstRun = false}) async {
   if (app.settings.uiStyle != 'begleiter') return;
   if (WidgetsBinding.instance.runtimeType.toString().contains('Test')) return; // nicht in Bildschirm-Tests
   var seen = app.settings.tourVersion;
   if (seen.isEmpty && firstRun) {
-    await showTour(context, app, tourSteps);
+    await showTour(context, app, fullTour());
     return;
   }
   // schon länger dabei, aber die Tour gab es noch nicht: „Neues“ = das Neue der letzten Versionen
   if (seen.isEmpty) seen = '1.144.0';
-  final fresh = tourNewSince(seen);
+  // Neues = eigene Tour-Stationen seit damals + was in „Was ist neu“ seit der letzten Tour steht
+  final fresh = [...tourNewSince(seen), ...tourVersionSteps(versionsSince(seen))];
   if (fresh.isEmpty) {
     if (seen != appVersion) app.setTourVersion(appVersion);
     return;
@@ -81,7 +175,8 @@ Future<void> maybeStartTour(BuildContext context, AppController app, {bool first
       // Center: der Dialog streckt das Symbol sonst auf volle Breite (Figur riesig hinter dem Text)
       icon: const Center(child: SizedBox(width: 72, height: 72, child: JunelsFigure(mood: JunelsMood.info, size: 72, look: JunelsLook(wear: JunelsWear.professor)))),
       title: Text('${tr('Neu in')} $appVersion'),
-      content: Text('${tr('Seit deiner letzten Tour ist einiges dazugekommen')}: ${fresh.map((s) => tr(s.title)).join(', ')}.'),
+      content: Text('${tr('Seit deiner letzten Tour ist einiges dazugekommen')}: '
+          '${fresh.take(6).map((s) => tr(s.title).replaceFirst(RegExp('^${tr('Neu in')} [0-9.]+ · '), '')).join(', ')}${fresh.length > 6 ? ' …' : ''}.'),
       actions: [
         TextButton(onPressed: () => Navigator.pop(c, 'skip'), child: Text(tr('Überspringen'))),
         TextButton(onPressed: () => Navigator.pop(c, 'all'), child: Text(tr('Ganze Tour'))),
@@ -93,7 +188,7 @@ Future<void> maybeStartTour(BuildContext context, AppController app, {bool first
   if (pick == 'new') {
     await showTour(context, app, fresh);
   } else if (pick == 'all') {
-    await showTour(context, app, tourSteps);
+    await showTour(context, app, fullTour());
   } else {
     app.setTourVersion(appVersion);
   }

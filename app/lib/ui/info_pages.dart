@@ -14,6 +14,9 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.205.0', [
+    'Geführte Tour mit Neuigkeiten: Jede Version kommt automatisch aus „Was ist neu“ in die Tour. Im Schnellmenü wählst du „Gesamte Tour“ (mit dem Neuen der aktuellen Version), „Nur letzte Version“ oder „Seit meiner letzten Tour“. Nach einem Update bietet Junels das Neue seit deiner letzten Tour an',
+  ]),
   ('1.204.0', [
     'Kostenlimit für Cloud-Modelle (Einstellungen → KI-Anbieter): Verbrauch je Anbieter diesen Monat mit geschätzten Kosten, eigene Preise je 1 Mio. Tokens, Monatslimit – Warnung bei 80 %, beim Limit nutzt Junels bis Monatsende keine Cloud-Modelle mehr. Eigene Rechner und die 2442-API zählen als kostenlos',
     '„Was ich geändert habe“: Ändert Junels eine Datei (Folie, Abschnitt, Zellen, Text), steht unter der Antwort, was genau – mit Öffnen und Rückgängig je Änderung',

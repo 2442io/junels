@@ -109,7 +109,7 @@ List<MenuGroup> menuGroups(AppController app) {
       sec(AppSection.analytics),
       MenuTarget(Icons.dashboard_outlined, tr('Artefakte & Metriken'), (c) => ShellControls.openRight?.call()),
       sec(AppSection.help),
-      MenuTarget(Icons.tour_outlined, tr('Geführte Tour'), (c) => showTour(c, app, tourSteps)),
+      MenuTarget(Icons.tour_outlined, tr('Geführte Tour'), (c) => chooseTour(c, app)),
     ]),
   ];
 }
