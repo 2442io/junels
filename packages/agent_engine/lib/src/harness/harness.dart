@@ -283,14 +283,40 @@ class AgentHarness {
 }
 
 
-/// Antwort aus den bisherigen Werkzeug-Ergebnissen, wenn die Zeit vor der final_answer ablief.
+/// Antwort aus den bisherigen Werkzeug-Ergebnissen, wenn die Zeit vor der final_answer ablief:
+/// alles, was schon da ist (z. B. Wetter, Termine, Nachrichten der Morgen-Übersicht), je Werkzeug ein Abschnitt mit
+/// lesbarer Überschrift statt des Werkzeugnamens – das jüngste Ergebnis je Werkzeug, höchstens drei, gekürzt.
 String? budgetFallbackAnswer(List<(String, String)> results) {
   if (results.isEmpty) return null;
-  final (tool, out) = results.last;
-  var t = out.trim().replaceAll(RegExp(r'\n{3,}'), '\n\n');
-  if (t.length > 900) {
-    final cut = t.lastIndexOf(RegExp(r'[.!?\n]'), 900);
-    t = '${t.substring(0, cut > 300 ? cut + 1 : 900)} …';
+  const labels = {
+    'weather': 'Wetter',
+    'calendar_list': 'Termine',
+    'news': 'Nachrichten',
+    'web_search': 'Aus dem Web',
+    'fetch_url': 'Von der Seite',
+    'site_search': 'Im Shop',
+    'memory_search': 'Aus deinem Gedächtnis',
+    'doc_search': 'Aus deinen Dokumenten',
+  };
+  final latest = <String, String>{};
+  for (final (tool, out) in results) {
+    if (out.trim().isEmpty) continue;
+    latest.remove(tool);
+    latest[tool] = out; // Reihenfolge: zuletzt genutzt zuletzt
   }
-  return 'Ich bin in der Zeit nicht ganz fertig geworden. Das habe ich bisher ($tool):\n\n$t';
+  if (latest.isEmpty) return null;
+  final picked = latest.entries.toList();
+  final shown = picked.length > 3 ? picked.sublist(picked.length - 3) : picked;
+  final per = shown.length == 1 ? 900 : 450;
+  String cut(String out) {
+    var t = out.trim().replaceAll(RegExp(r'\n{3,}'), '\n\n');
+    if (t.length > per) {
+      final c = t.lastIndexOf(RegExp(r'[.!?\n]'), per);
+      t = '${t.substring(0, c > per ~/ 3 ? c + 1 : per)} …';
+    }
+    return t;
+  }
+
+  final parts = [for (final e in shown) '**${labels[e.key] ?? e.key}**\n${cut(e.value)}'];
+  return 'Ich bin in der Zeit nicht ganz fertig geworden – hier, was ich schon habe:\n\n${parts.join('\n\n')}';
 }

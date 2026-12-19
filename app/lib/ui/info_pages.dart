@@ -14,6 +14,10 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.202.0', [
+    'Morgen-Übersicht und andere geplante Aufgaben landen nie mehr in deinem offenen Chat: Fragst du gerade etwas, wartet die Aufgabe und läuft danach in ihrem eigenen Chat',
+    'Wird eine Antwort nicht rechtzeitig fertig, zeigt Junels alles, was es schon hat – z. B. Wetter, Termine und Nachrichten je mit Überschrift – statt nur das letzte Werkzeug-Ergebnis mit technischem Namen',
+  ]),
   ('1.201.0', [
     'Wetter „heute“ zeigt zuerst das Wetter jetzt (mit Uhrzeit, nachts Mond statt Sonne) und darunter den Ausblick für den Tag: Tageswert, Spanne und „Im Lauf des Tages“ alle drei Stunden mit Symbol, Temperatur und Regenrisiko. Die Antwort sagt ebenso „Gerade … Über den Tag …“',
     'Wetterkarten im Chat frischen sich von selbst auf: beim Öffnen, wenn sie älter als 30 Minuten sind, und danach alle 30 Minuten. „Stand 04:46 ↻“ zeigt, wie aktuell sie ist – Antippen holt sofort neue Daten',

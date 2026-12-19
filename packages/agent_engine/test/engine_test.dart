@@ -2990,6 +2990,9 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
     check(a.contains('Wien: 4 °C') && a.contains('nicht ganz fertig'), 'letztes Ergebnis wird gezeigt');
     final b = budgetFallbackAnswer([('web_search', 'Satz. ' * 400)])!;
     check(b.length < 1100, 'lange Ergebnisse gekürzt');
+    final m = budgetFallbackAnswer([('weather', 'Wien: 4 °C'), ('calendar_list', '9:00 Zahnarzt'), ('weather', 'Wien: 5 °C'), ('news', 'Neu: X')])!;
+    check(m.contains('**Wetter**\nWien: 5 °C') && m.contains('**Termine**') && m.contains('**Nachrichten**') && !m.contains('Wien: 4 °C') && !m.contains('(weather)'),
+        'alle Ergebnisse mit Überschrift, je Werkzeug das jüngste ($m)');
   });
 
   await group('Kleiner Context: System-Prompt wird gestrafft', () async {

@@ -8197,6 +8197,12 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       notifyListeners();
       return null;
     }
+    // Während auf das Modell gewartet wurde, hast du etwas gefragt: dann später – nie in deinen offenen Chat
+    if (running) {
+      if (!_promptQueue.contains(p.id)) _promptQueue.add(p.id);
+      appLog('Prompts', '„${p.title}“ wartet, bis die laufende Antwort fertig ist');
+      return null;
+    }
     final previousProfile = settings.activeProfileId;
     if (p.profileId != null && profiles.any((x) => x.id == p.profileId)) settings.activeProfileId = p.profileId!;
     final now = DateTime.now();
@@ -8575,8 +8581,9 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       }
       // … außer dieser Chat läuft über Cloud/On-Prem: dann gleich parallel antworten
       if (target == null && withDocs == null && !noHistory && await _trySideSend(input.trim())) return;
-      final c = _ensureConversation();
-      final docs = List<Attachment>.of(attachments);
+      // Auftrag für einen bestimmten Chat (Routine, Ziel, Automatik): dort vormerken, nicht im gerade offenen Chat
+      final c = target ?? _ensureConversation();
+      final docs = List<Attachment>.of(target != null ? const <Attachment>[] : attachments);
       _attachments.remove(c.id);
       final ph = ChatEntry(role: 'user', text: input.trim(), attachments: docs.map((d) => d.name).toList());
       c.entries.add(ph);
