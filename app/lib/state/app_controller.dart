@@ -5558,6 +5558,12 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       if (browser != null) return (browser, {'action': 'open', 'target': page.$1, 'text': focus});
       if (fetch != null) return (fetch, {'url': page.$1});
     }
+    // „Was habe ich morgen geplant?“, „Hab ich Freitag Zeit?“ → Kalender lesen, nicht im Web suchen
+    final cal = find('calendar_list');
+    if (cal != null && isCalendarQuestion(input)) {
+      final (day, days) = calendarDayOf(input);
+      return (cal, {'day': day, 'days': days});
+    }
     if (_otherIntent.hasMatch(input)) return null;
     final weather = find('weather'), news = find('news');
     bool isWeather(String t) => weather != null && _weatherIntent.hasMatch(t);
@@ -5579,6 +5585,48 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       return (search, {'query': input.trim().replaceAll(RegExp(r'[?!.]+$'), '')});
     }
     return null;
+  }
+
+  /// Frage nach den eigenen Terminen (lesen, nicht ändern): „Was habe ich morgen geplant?“, „Was steht heute an?“,
+  /// „Hab ich Freitag Zeit?“, „Meine Termine diese Woche“.
+  static bool isCalendarQuestion(String input) {
+    final t = input.trim();
+    if (t.isEmpty || t.length > 160) return false;
+    // Ändern, eintragen, verschieben macht der Agent mit den passenden Werkzeugen
+    if (RegExp(r'\b(trag\w*|eintrag\w*|erstell\w*|anleg\w*|leg\b|verschieb\w*|absag\w*|sag\b.*\bab\b|lösch\w*|add|create|move|cancel|delete|schedule a)\b',
+            caseSensitive: false)
+        .hasMatch(t)) {
+      return false;
+    }
+    if (_weatherIntent.hasMatch(t) || _newsIntent.hasMatch(t)) return false;
+    if (RegExp(r'\b(mein\w* (termin\w*|kalender)|my (calendar|appointments|schedule))\b', caseSensitive: false).hasMatch(t)) return true;
+    if (RegExp(r'\b(termin\w*|kalender)\b', caseSensitive: false).hasMatch(t) && _askForm.hasMatch(t) && _personal.hasMatch(t)) return true;
+    final personal = RegExp(r'\b(ich|mir|mich|mein\w*|wir|uns|i|me|my|we)\b', caseSensitive: false).hasMatch(t);
+    final when = RegExp(
+            r'\b(heute|morgen|übermorgen|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag|wochenende|woche|vormittag|nachmittag|abend|'
+            r'today|tomorrow|tonight|monday|tuesday|wednesday|thursday|friday|saturday|sunday|weekend|week)\b',
+            caseSensitive: false)
+        .hasMatch(t);
+    final plan = RegExp(r'\b(geplant|vor|ansteh\w*|steht|stehen|frei|zeit|verabredet|eingetragen|los|planned|scheduled|free|busy|plans)\b',
+            caseSensitive: false)
+        .hasMatch(t);
+    return personal && when && plan && _askForm.hasMatch(t);
+  }
+
+  /// Tag und Anzahl Tage für calendar_list aus der Frage.
+  static (String, int) calendarDayOf(String input) {
+    final t = input.toLowerCase();
+    if (RegExp(r'nächste[nr]? woche|next week').hasMatch(t)) return ('nächste Woche', 7);
+    if (RegExp(r'diese[nr]? woche|this week|\bwoche\b|\bweek\b').hasMatch(t)) return ('diese Woche', 7);
+    if (RegExp(r'wochenende|weekend').hasMatch(t)) return ('Samstag', 2);
+    if (RegExp(r'übermorgen|day after tomorrow').hasMatch(t)) return ('übermorgen', 1);
+    if (RegExp(r'morgen|tomorrow').hasMatch(t)) return ('morgen', 1);
+    const de = ['montag', 'dienstag', 'mittwoch', 'donnerstag', 'freitag', 'samstag', 'sonntag'];
+    const en = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+    for (var i = 0; i < 7; i++) {
+      if (t.contains(de[i]) || t.contains(en[i])) return (de[i][0].toUpperCase() + de[i].substring(1), 1);
+    }
+    return ('heute', 1);
   }
 
   static final _personal = RegExp(r'\b(mein\w*|ich|mir|mich|wir|uns|unser\w*|my|me|our)\b', caseSensitive: false);
@@ -9092,6 +9140,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         'news' => 'nachrichten',
         'web_search' => 'websuche',
         'site_search' => 'shopsuche',
+        'calendar_list' => 'kalender',
         _ => 'seite',
       };
       final log = StepLog(step: 1)

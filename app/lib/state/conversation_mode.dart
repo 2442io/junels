@@ -970,6 +970,7 @@ class ConversationMode {
         'weather' => isEnglish ? 'One moment, checking the weather.' : 'Moment, ich schaue mir das Wetter an.',
         'news' => isEnglish ? 'One moment, getting the news.' : 'Moment, ich hole die Nachrichten.',
         'calculator' => isEnglish ? 'One moment.' : 'Einen Moment.',
+        'calendar_list' => isEnglish ? 'One moment, checking your calendar.' : 'Moment, ich schaue in deinen Kalender.',
         'create_document' || 'create_word' || 'create_text' || 'create_excel' || 'create_presentation' || 'edit_file' =>
           isEnglish ? 'One moment, I am creating the file.' : 'Moment, ich erstelle die Datei.',
         _ => isEnglish ? 'One moment, let me check.' : 'Moment, ich schaue nach.',

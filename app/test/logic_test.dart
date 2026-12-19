@@ -1200,4 +1200,19 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
     expect(loose.map((e) => e.title), ['Vergleiche drei Anbieter']);
     expect(offloadItems('Kurze Antwort ohne Liste.'), isEmpty);
   });
+
+  test('Kalenderfragen gehen in den Kalender, nicht ins Web', () {
+    for (final q in ['Was habe ich morgen geplant?', 'Hab ich Freitag Zeit?', 'Was steht heute bei mir an?', 'Welche Termine habe ich diese Woche?',
+        'Was ist morgen bei mir los?', 'What do I have planned tomorrow?']) {
+      expect(AppController.isCalendarQuestion(q), isTrue, reason: q);
+    }
+    for (final q in ['Wie wird das Wetter morgen?', 'Trag mir morgen um 9 einen Termin ein', 'Verschieb den Zahnarzt auf Freitag',
+        'Wann kommt der Zug an?', 'Was soll ich morgen anziehen?', 'Was ist ein Kalender?']) {
+      expect(AppController.isCalendarQuestion(q), isFalse, reason: q);
+    }
+    expect(AppController.calendarDayOf('Was habe ich morgen geplant?'), ('morgen', 1));
+    expect(AppController.calendarDayOf('Hab ich Freitag Zeit?'), ('Freitag', 1));
+    expect(AppController.calendarDayOf('Meine Termine nächste Woche'), ('nächste Woche', 7));
+  });
 }
+

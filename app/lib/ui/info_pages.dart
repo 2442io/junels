@@ -14,6 +14,9 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.200.0', [
+    'Fragen nach deinen Terminen („Was habe ich morgen geplant?“, „Hab ich Freitag Zeit?“, „Was steht heute an?“) liest Junels jetzt direkt aus dem Kalender – statt im Web zu suchen. Im Gespräch sagt Junels dazu „Moment, ich schaue in deinen Kalender“',
+  ]),
   ('1.199.0', [
     'Gestoppte Antworten nennen den Grund: z. B. „gestoppt: von dir (Stopp-Knopf)“, „während der Antwort Stimme gehört (Reinreden)“, „du hast auf Unterbrechen getippt“, „Halt-Befehl …“, „neue Frage im Gespräch“, „Gespräch beendet“. Im Gesprächsverlauf steht der Abbruch auch, wenn noch keine Antwort da war',
     'Gespräch, Anruf und Mitschrift: Die Junels-Figur lässt sich jetzt auch dort verschieben und bleibt an ihrem Platz; zurück nach links oben gezogen sitzt sie wieder in der Kopfleiste',
