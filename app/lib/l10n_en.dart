@@ -2094,4 +2094,6 @@ const enStrings = <String, String>{
   'Alles, was in Chats entstanden ist – mit Sprung in den Chat': 'Everything created in chats – with a jump to the chat',
   'Was Junels weiß – Dokumente, Gedächtnis, Quellen, Wissensnetz': 'What Junels knows – documents, memory, sources, knowledge graph',
   'Alle Dokumente aus allen Chats': 'All documents from all chats',
+  'Im Lauf des Tages': 'Later today',
+  'Uhr': 'h',
 };

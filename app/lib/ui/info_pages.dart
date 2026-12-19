@@ -14,6 +14,11 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.201.0', [
+    'Wetter „heute“ zeigt zuerst das Wetter jetzt (mit Uhrzeit, nachts Mond statt Sonne) und darunter den Ausblick für den Tag: Tageswert, Spanne und „Im Lauf des Tages“ alle drei Stunden mit Symbol, Temperatur und Regenrisiko. Die Antwort sagt ebenso „Gerade … Über den Tag …“',
+    'Wetterkarten im Chat frischen sich von selbst auf: beim Öffnen, wenn sie älter als 30 Minuten sind, und danach alle 30 Minuten. „Stand 04:46 ↻“ zeigt, wie aktuell sie ist – Antippen holt sofort neue Daten',
+    'Entwicklung: Ist die automatische Prüfung grün, kommen neue Versionen von selbst auf main und werden gebaut – ohne Freigabe von Hand',
+  ]),
   ('1.200.0', [
     'Fragen nach deinen Terminen („Was habe ich morgen geplant?“, „Hab ich Freitag Zeit?“, „Was steht heute an?“) liest Junels jetzt direkt aus dem Kalender – statt im Web zu suchen. Im Gespräch sagt Junels dazu „Moment, ich schaue in deinen Kalender“',
   ]),

@@ -1184,7 +1184,16 @@ class _AssistantMessage extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: 8),
               child: Panel(padding: const EdgeInsets.fromLTRB(12, 10, 8, 4), child: JobPanel(jobId: entry.originId!.substring(4))),
             ),
-          if (entry.weather != null) WeatherCard(data: entry.weather!),
+          if (entry.weather != null)
+            WeatherCard(
+              key: ValueKey('w-${entry.weather!['fetched'] ?? entry.time.toIso8601String()}'),
+              data: entry.weather!,
+              fetchedAt: entry.time,
+              // nur die jüngste Antwort im Chat frischt sich von selbst auf (ältere bleiben als Verlauf stehen)
+              onRefresh: !live && index == (AppScope.of(context).current?.entries.length ?? 0) - 1 && ((entry.weather!['day'] as num?) ?? 0) == 0
+                  ? () => AppScope.read(context).refreshWeatherEntry(entry)
+                  : null,
+            ),
           // Modellwechsel sichtbar: „Weiter mit … – Grund“
           if (entry.switchNote != null)
             Padding(

@@ -1,6 +1,7 @@
 // Animierte Wetterkarte: zeigt die Wetter-Schnellantwort grafisch – bewegtes Symbol (Sonne, Wolken, Regen, Schnee,
 // Gewitter, Nebel), Temperatur, Spanne, Regenrisiko und die nächsten Tage. Die Daten kommen fertig aus der Antwort.
 
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -8,8 +9,15 @@ import 'package:flutter/material.dart';
 import '../l10n.dart';
 
 class WeatherCard extends StatefulWidget {
-  const WeatherCard({super.key, required this.data});
+  const WeatherCard({super.key, required this.data, this.onRefresh, this.fetchedAt});
   final Map<String, dynamic> data;
+
+  /// Frische Daten holen. Gesetzt = die Karte frischt sich von selbst auf, wenn sie älter als 30 Minuten ist
+  /// (beim Anzeigen und dann alle 30 Minuten), und zeigt „Stand … ↻“ zum Antippen.
+  final Future<void> Function()? onRefresh;
+
+  /// Wann die Daten geholt wurden (ältere Karten ohne Zeitstempel: Zeit der Antwort).
+  final DateTime? fetchedAt;
 
   @override
   State<WeatherCard> createState() => _WeatherCardState();
@@ -21,6 +29,41 @@ class _WeatherCardState extends State<WeatherCard> with TickerProviderStateMixin
   // einmalig: Einblenden, Hochzählen
   late final _intro = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400));
   bool _started = false;
+  bool _refreshing = false;
+  Timer? _auto;
+
+  DateTime? get _fetched => DateTime.tryParse('${widget.data['fetched'] ?? ''}') ?? widget.fetchedAt;
+
+  bool get _stale {
+    final f = _fetched;
+    return f == null || DateTime.now().difference(f) > const Duration(minutes: 30);
+  }
+
+  Future<void> _refresh() async {
+    final r = widget.onRefresh;
+    if (r == null || _refreshing) return;
+    setState(() => _refreshing = true);
+    try {
+      await r();
+    } catch (_) {
+    } finally {
+      if (mounted) setState(() => _refreshing = false);
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.onRefresh != null) {
+      // veraltet → gleich auffrischen; solange die Karte zu sehen ist, alle 30 Minuten
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _stale) unawaited(_refresh());
+      });
+      _auto = Timer.periodic(const Duration(minutes: 30), (_) {
+        if (mounted && _stale) unawaited(_refresh());
+      });
+    }
+  }
 
   @override
   void didChangeDependencies() {
@@ -38,10 +81,16 @@ class _WeatherCardState extends State<WeatherCard> with TickerProviderStateMixin
 
   @override
   void dispose() {
+    _auto?.cancel();
     _loop.dispose();
     _intro.dispose();
     super.dispose();
   }
+
+  static String _hm(DateTime t) => '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+
+  /// Nachts wird aus Sonne der Mond (Wolken, Regen, Nebel bleiben).
+  static String _iconFor(String kind, bool night) => night && (kind == 'sun' || kind == 'partly') ? 'moon' : kind;
 
   static const _wd = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 
@@ -70,6 +119,13 @@ class _WeatherCardState extends State<WeatherCard> with TickerProviderStateMixin
     final day = days[sel];
     final now = sel == 0 ? (widget.data['now'] as num?)?.toInt() : null;
     final kind = sel == 0 && widget.data['nowKind'] != null ? '${widget.data['nowKind']}' : '${day['kind'] ?? 'cloud'}';
+    // Jetzt-Ansicht: Tag oder Nacht aus den Daten (sonst aus der Uhrzeit des Abrufs)
+    final at = DateTime.tryParse('${widget.data['at'] ?? ''}') ?? _fetched;
+    final night = sel == 0 &&
+        (widget.data['isDay'] is bool ? widget.data['isDay'] == false : (at != null && (at.hour < 6 || at.hour >= 18)));
+    final icon = sel == 0 ? _iconFor(kind, night) : kind;
+    final nowText = sel == 0 ? '${widget.data['nowText'] ?? ''}' : '';
+    final hours = sel != 0 ? const <Map<String, dynamic>>[] : [for (final h in (widget.data['hours'] as List? ?? const [])) (h as Map).cast<String, dynamic>()];
     final min = (day['min'] as num?)?.toInt(), max = (day['max'] as num?)?.toInt();
     final rain = ((day['rain'] as num?)?.toInt() ?? 0).clamp(0, 100);
     final big = now ?? max ?? 0;
@@ -88,7 +144,10 @@ class _WeatherCardState extends State<WeatherCard> with TickerProviderStateMixin
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(18),
-          gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: _sky(kind, dark)),
+          gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: night ? const [Color(0xFF232B45), Color(0xFF3B4668)] : _sky(kind, dark)),
         ),
         child: Stack(children: [
           // Niederschlag / Nebel über die ganze Karte
@@ -112,7 +171,7 @@ class _WeatherCardState extends State<WeatherCard> with TickerProviderStateMixin
                       animation: Listenable.merge([_loop, _intro]),
                       builder: (_, __) => Transform.scale(
                         scale: 0.6 + 0.4 * ease.value,
-                        child: Opacity(opacity: ease.value.clamp(0, 1), child: CustomPaint(painter: _IconPainter(kind, _loop.value))),
+                        child: Opacity(opacity: ease.value.clamp(0, 1), child: CustomPaint(painter: _IconPainter(icon, _loop.value))),
                       ),
                     ),
                   ),
@@ -120,15 +179,19 @@ class _WeatherCardState extends State<WeatherCard> with TickerProviderStateMixin
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                    Text('${widget.data['place']} · ${_dayLabel(sel, '${day['date']}')}',
+                    Text('${widget.data['place']} · ${sel == 0 && at != null ? '${tr('Jetzt')} ${_hm(at)}' : _dayLabel(sel, '${day['date']}')}',
                         maxLines: 1, overflow: TextOverflow.ellipsis, style: t.labelLarge?.copyWith(color: soft, fontWeight: FontWeight.w600)),
                     AnimatedBuilder(
                       animation: ease,
                       builder: (_, __) => Text('${(big * ease.value).round()}°',
                           style: t.displayMedium?.copyWith(color: ink, fontWeight: FontWeight.w700, height: 1.05)),
                     ),
-                    Text('${day['text'] ?? ''}'.replaceFirstMapped(RegExp(r'^.'), (m) => m.group(0)!.toUpperCase()),
+                    Text((nowText.isNotEmpty ? nowText : '${day['text'] ?? ''}').replaceFirstMapped(RegExp(r'^.'), (m) => m.group(0)!.toUpperCase()),
                         maxLines: 1, overflow: TextOverflow.ellipsis, style: t.titleSmall?.copyWith(color: ink)),
+                    // heute: der Ausblick für den Tag unter dem Jetzt
+                    if (nowText.isNotEmpty)
+                      Text('${tr('Heute')}: ${day['text'] ?? ''}${min != null && max != null ? ' · $min–$max°' : ''}',
+                          maxLines: 1, overflow: TextOverflow.ellipsis, style: t.labelMedium?.copyWith(color: soft)),
                   ]),
                 ),
                 // Regenrisiko als Ring
@@ -177,6 +240,35 @@ class _WeatherCardState extends State<WeatherCard> with TickerProviderStateMixin
                   Text('$max°', style: t.labelLarge?.copyWith(color: ink, fontWeight: FontWeight.w700)),
                 ]),
               ],
+              if (hours.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Text(tr('Im Lauf des Tages'), style: t.labelSmall?.copyWith(color: soft)),
+                const SizedBox(height: 4),
+                Row(children: [
+                  for (var k = 0; k < hours.length; k++)
+                    Expanded(
+                      child: Builder(builder: (context) {
+                        final hh = hours[k];
+                        final ht = DateTime.tryParse('${hh['time']}');
+                        final hNight = hh['isDay'] is bool ? hh['isDay'] == false : (ht != null && (ht.hour < 6 || ht.hour >= 18));
+                        final r = (hh['rain'] as num?)?.toInt() ?? 0;
+                        return Column(mainAxisSize: MainAxisSize.min, children: [
+                          Text(ht == null ? '' : '${ht.hour.toString().padLeft(2, '0')} ${tr('Uhr')}', style: t.labelSmall?.copyWith(color: soft)),
+                          SizedBox(
+                            width: 30,
+                            height: 30,
+                            child: AnimatedBuilder(
+                              animation: _loop,
+                              builder: (_, __) => CustomPaint(painter: _IconPainter(_iconFor('${hh['kind']}', hNight), (_loop.value + k * 0.13) % 1)),
+                            ),
+                          ),
+                          Text('${hh['temp'] ?? '–'}°', style: t.labelMedium?.copyWith(color: ink, fontWeight: FontWeight.w700)),
+                          Text(r >= 20 ? '💧$r %' : ' ', style: t.labelSmall?.copyWith(color: soft, fontSize: 10)),
+                        ]);
+                      }),
+                    ),
+                ]),
+              ],
               if (rest.isNotEmpty) ...[
                 const SizedBox(height: 12),
                 Row(children: [
@@ -206,6 +298,24 @@ class _WeatherCardState extends State<WeatherCard> with TickerProviderStateMixin
                     ),
                 ]),
               ],
+              if (widget.onRefresh != null && _fetched != null)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: _refresh,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(8, 8, 2, 0),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        Text('${tr('Stand')} ${_hm(_fetched!)}', style: t.labelSmall?.copyWith(color: soft)),
+                        const SizedBox(width: 4),
+                        _refreshing
+                            ? SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 1.5, color: soft))
+                            : Icon(Icons.refresh, size: 14, color: soft),
+                      ]),
+                    ),
+                  ),
+                ),
             ]),
           ),
         ]),

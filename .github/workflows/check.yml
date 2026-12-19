@@ -34,3 +34,47 @@ jobs:
       - name: App-Logik-Tests
         working-directory: app
         run: flutter test test/logic_test.dart
+
+  # Automatik (Wunsch Dez 2026): Ist die Prüfung grün, kommt der Entwicklungszweig von selbst auf main – nur vorwärts
+  # (fehlt in ihm etwas, das schon auf main ist, passiert nichts). Pushes mit dem GitHub-Token starten keine anderen
+  # Abläufe, deshalb werden Build (App) und Server-Zip hier ausdrücklich angestoßen.
+  # Grenze: Ändert ein Zweig Dateien unter .github/workflows, darf das Token ihn nicht auf main schieben – dann von Hand.
+  promote:
+    needs: analyse
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/dev/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Auf main übernehmen (nur vorwärts)
+        id: ff
+        run: |
+          git fetch origin main
+          if ! git merge-base --is-ancestor origin/main HEAD; then
+            echo "::error::main enthält Änderungen, die in ${GITHUB_REF_NAME} fehlen – nichts übernommen. Zuerst main in den Zweig holen."
+            exit 1
+          fi
+          if [ "$(git rev-parse origin/main)" = "$(git rev-parse HEAD)" ]; then
+            echo "main ist schon auf diesem Stand."
+            echo "changed=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          changed=$(git diff --name-only origin/main HEAD | tr '\n' ' ')
+          echo "changed=$changed" >> "$GITHUB_OUTPUT"
+          git push origin HEAD:main
+          echo "### ${GITHUB_REF_NAME} → main übernommen" >> "$GITHUB_STEP_SUMMARY"
+      - name: App bauen
+        if: steps.ff.outputs.changed != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run build.yml --ref main
+      - name: Server-Zip packen (nur wenn der Server geändert wurde)
+        if: contains(steps.ff.outputs.changed, 'server/agent-api/') || contains(steps.ff.outputs.changed, 'server/weiche/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run server-zip.yml --ref main

@@ -190,15 +190,17 @@ String speakWeather(Map<String, dynamic> place, Map<String, dynamic> w, int? day
         : 'Am ${_deWeekdays[dt.weekday - 1][0].toUpperCase()}${_deWeekdays[dt.weekday - 1].substring(1)}';
   }
 
-  if (day != null && day >= 0) {
-    final part = dayPart(day);
-    if (part.isNotEmpty) return '${label(day)} in $name: $part.';
-  }
   final now0 = c == null
       ? ''
       : english
           ? 'Right now in $name: ${_n(c['temperature_2m'])} degrees, ${text((c['weather_code'] as num?)?.toInt())}.'
           : 'Gerade in $name: ${_n(c['temperature_2m'])} Grad, ${text((c['weather_code'] as num?)?.toInt())}.';
+  if (day != null && day >= 0) {
+    final part = dayPart(day);
+    // Heute: erst wie es jetzt ist, dann der Ausblick für den Tag
+    if (part.isNotEmpty && day == 0 && now0.isNotEmpty) return '$now0 ${english ? 'Today' : 'Über den Tag'}: $part.';
+    if (part.isNotEmpty) return '${label(day)} in $name: $part.';
+  }
   final today = dayPart(0);
   final tomorrow = dayPart(1);
   return [
@@ -276,12 +278,61 @@ Map<String, Object?> weatherCardData(Map<String, dynamic> place, Map<String, dyn
     }
   }
   final nowCode = (c?['weather_code'] as num?)?.toInt();
+  // Jetzt: Tag oder Nacht (bei Nacht zeigt die Karte den Mond statt der Sonne)
+  final isDay = c?['is_day'] == null ? null : (c!['is_day'] as num).toInt() == 1;
+  final at = '${c?['time'] ?? ''}';
+  // Tagesverlauf: ab der nächsten Stunde alle drei Stunden bis zum Abend (nachts bis in den Vormittag), höchstens fünf
+  final hours = <Map<String, Object?>>[];
+  final h = w['hourly'] as Map<String, dynamic>?;
+  if (h != null && h['time'] is List) {
+    final times = (h['time'] as List).cast<String>();
+    final from = DateTime.tryParse(at) ?? DateTime.tryParse(times.first);
+    if (from != null) {
+      final end = DateTime(from.year, from.month, from.day, 23).isAfter(from.add(const Duration(hours: 6)))
+          ? DateTime(from.year, from.month, from.day, 23)
+          : from.add(const Duration(hours: 12));
+      for (var i = 0; i < times.length && hours.length < 5; i++) {
+        final t = DateTime.tryParse(times[i]);
+        if (t == null || !t.isAfter(from) || t.isAfter(end)) continue;
+        final first = hours.isEmpty;
+        if (!first && (t.difference(DateTime.parse('${hours.last['time']}')).inHours < 3)) continue;
+        if (first && t.difference(from).inMinutes < 30) continue;
+        final code = ((h['weather_code'] as List?)?[i] as num?)?.toInt();
+        hours.add({
+          'time': times[i],
+          'temp': ((h['temperature_2m'] as List?)?[i] as num?)?.round(),
+          'kind': weatherKind(code),
+          'rain': ((h['precipitation_probability'] as List?)?[i] as num?)?.round(),
+          if ((h['is_day'] as List?)?[i] != null) 'isDay': ((h['is_day'] as List)[i] as num).toInt() == 1,
+        });
+      }
+    }
+  }
   return {
     'place': '${place['name'] ?? ''}',
+    if (place['latitude'] != null) 'lat': place['latitude'],
+    if (place['longitude'] != null) 'lon': place['longitude'],
     'day': (day ?? 0).clamp(0, days.isEmpty ? 0 : days.length - 1),
     if (c != null && c['temperature_2m'] != null) 'now': (c['temperature_2m'] as num).round(),
     if (nowCode != null) 'nowKind': weatherKind(nowCode),
+    if (nowCode != null) 'nowText': english ? _toEnglish(weatherText(nowCode)) : weatherText(nowCode),
+    if (isDay != null) 'isDay': isDay,
+    if (at.isNotEmpty) 'at': at,
+    // wann abgerufen (Uhr des Geräts) – danach wird die Karte von selbst aufgefrischt
+    'fetched': DateTime.now().toIso8601String(),
     if (c != null && c['wind_speed_10m'] != null) 'wind': (c['wind_speed_10m'] as num).round(),
     'days': days,
+    if (hours.isNotEmpty) 'hours': hours,
   };
 }
+
+/// Abfrage-Parameter für Open-Meteo, passend zu [weatherCardData] (jetzt, Tagesverlauf, sieben Tage).
+Map<String, String> weatherQuery(Object lat, Object lon) => {
+      'latitude': '$lat',
+      'longitude': '$lon',
+      'current': 'temperature_2m,weather_code,wind_speed_10m,is_day',
+      'hourly': 'temperature_2m,weather_code,precipitation_probability,is_day',
+      'daily': 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max',
+      'timezone': 'auto',
+      'forecast_days': '7',
+    };

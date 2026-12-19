@@ -2107,6 +2107,28 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
       check(card['place'] == 'Wien' && card['day'] == 1 && card['now'] == 0 && days.length == 2 && (days[1] as Map)['kind'] == 'snow' && (days[1] as Map)['min'] == -3,
           'Wetterkarte: Daten für die Grafik ($card)');
       check(weatherKind(0) == 'sun' && weatherKind(61) == 'rain' && weatherKind(95) == 'storm' && weatherKind(45) == 'fog', 'Wetterkarte: Symbolwahl');
+      // Nacht, jetzt klar, Tagesverlauf alle drei Stunden
+      final night = weatherCardData({'name': 'Wien', 'latitude': 48.2, 'longitude': 16.4}, {
+        'current': {'temperature_2m': 9, 'weather_code': 0, 'is_day': 0, 'time': '2026-12-19T04:45'},
+        'hourly': {
+          'time': [for (var i = 0; i < 24; i++) '2026-12-19T${i.toString().padLeft(2, '0')}:00'],
+          'temperature_2m': [for (var i = 0; i < 24; i++) 6 + i % 7],
+          'weather_code': [for (var i = 0; i < 24; i++) i < 10 ? 45 : 3],
+          'precipitation_probability': [for (var i = 0; i < 24; i++) 10],
+          'is_day': [for (var i = 0; i < 24; i++) i >= 7 && i < 16 ? 1 : 0],
+        },
+        'daily': {
+          'time': ['2026-12-19'],
+          'weather_code': [45],
+          'temperature_2m_min': [6],
+          'temperature_2m_max': [12],
+          'precipitation_probability_max': [38],
+        },
+      }, 0);
+      final hrs = night['hours'] as List;
+      check(night['isDay'] == false && night['nowText'] != null && night['lat'] == 48.2 && hrs.length == 5 &&
+              (hrs.first as Map)['time'] == '2026-12-19T06:00' && (hrs[1] as Map)['time'] == '2026-12-19T09:00' && (hrs.first as Map)['isDay'] == false,
+          'Wetterkarte: Nacht und Tagesverlauf ($night)');
     }
     check(parsePilotDecision('```json\n{"gedanke":"x","aktion":"klick","ziel":"[3]"}\n```')?.target == '3', 'Pilot: JSON im Codeblock, Nummer aus [3]');
     check(parsePilotDecision('Ich klicke. {"aktion":"Tippen","ziel":1,"text":"Hund"}')?.action == 'type', 'Pilot: Text drumherum, Zahl als Ziel');

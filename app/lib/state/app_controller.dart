@@ -2431,14 +2431,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         await reply(en ? 'I couldn\'t find “$loc”. Which place do you mean?' : 'Den Ort „$loc“ finde ich nicht. Welchen Ort meinst du?');
         return true;
       }
-      final w = jsonDecode(await httpGetText(Uri.https('api.open-meteo.com', '/v1/forecast', {
-        'latitude': '${place['latitude']}',
-        'longitude': '${place['longitude']}',
-        'current': 'temperature_2m,weather_code,wind_speed_10m',
-        'daily': 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max',
-        'timezone': 'auto',
-        'forecast_days': '7',
-      }))) as Map<String, dynamic>;
+      final w = jsonDecode(await httpGetText(Uri.https('api.open-meteo.com', '/v1/forecast', weatherQuery(place['latitude'], place['longitude']))))
+          as Map<String, dynamic>;
       var text = speakWeather(place, w, ask.day, english: en);
       if (newHome) {
         await setHomeCity('${place['name']}');
@@ -2581,6 +2575,34 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     appLog('Ziele', 'Neu: ${g.title} (${g.steps.length} Schritte)');
     notifyListeners();
     return g;
+  }
+
+  /// Wetterkarte im Chat auffrischen (heute): gleicher Ort, neue Daten – Karte und Satz werden ersetzt.
+  Future<void> refreshWeatherEntry(ChatEntry e) async {
+    final card = e.weather;
+    if (card == null || !deviceOnline) return;
+    final en = appLang == 'en';
+    Map<String, dynamic>? place;
+    if (card['lat'] != null && card['lon'] != null) {
+      place = {'name': card['place'], 'latitude': card['lat'], 'longitude': card['lon']};
+    } else {
+      final name = '${card['place'] ?? ''}'.trim();
+      if (name.isEmpty) return;
+      place = await geocodePlace(httpGetText, name, lang: en ? 'en' : 'de');
+      if (place == null) return;
+    }
+    try {
+      final w = jsonDecode(await httpGetText(Uri.https('api.open-meteo.com', '/v1/forecast', weatherQuery(place['latitude'], place['longitude'])))
+          .timeout(const Duration(seconds: 15))) as Map<String, dynamic>;
+      e.weather = weatherCardData(place, w, 0, english: en).cast<String, dynamic>();
+      e.text = speakWeather(place, w, 0, english: en);
+      final conv = conversations.where((c) => c.entries.contains(e)).firstOrNull;
+      if (conv != null) await storage.saveConversation(conv);
+      appLog('Wetter', 'Wetterkarte im Chat aufgefrischt (${place['name']})');
+      notifyListeners();
+    } catch (err) {
+      appLog('Wetter', 'Auffrischen fehlgeschlagen: $err');
+    }
   }
 
   /// Regelmäßig nachfassen: Fortschritt, nächster Schritt, Überfälliges – als Erinnerung.
@@ -7965,14 +7987,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           unawaited(storage.saveSettings(settings));
         }
       }
-      final w = jsonDecode(await httpGetText(Uri.https('api.open-meteo.com', '/v1/forecast', {
-        'latitude': '$lat',
-        'longitude': '$lon',
-        'current': 'temperature_2m,weather_code,wind_speed_10m',
-        'daily': 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max',
-        'timezone': 'auto',
-        'forecast_days': '7',
-      })).timeout(const Duration(seconds: 15))) as Map<String, dynamic>;
+      final w = jsonDecode(await httpGetText(Uri.https('api.open-meteo.com', '/v1/forecast', weatherQuery(lat, lon)))
+          .timeout(const Duration(seconds: 15))) as Map<String, dynamic>;
       skyWeather = weatherCardData({'name': name.isEmpty ? (en ? 'Your location' : 'Dein Standort') : name}, w, 0, english: en).cast<String, dynamic>();
       skyWeatherAt = DateTime.now();
       appLog('Wetter', 'Wetter für den Standort aktualisiert (Startbild)');
