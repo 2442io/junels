@@ -8230,16 +8230,21 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       settings.activeProfileId = previousProfile;
     }
     if (routine) _keepOnlyOutput(conv, before, 'Ergebnis $stamp', origin: '⏱ $title', originId: 'prompt:${p.id}');
-    if (automated && p.notify) {
+    // Ergebnis immer in die Benachrichtigungen (von dort als Chat zu öffnen); „Benachrichtigen“ aus = ohne Push
+    if (automated) {
       final answer = conv.entries.lastOrNull;
       final text = answer?.error ?? answer?.text ?? '';
       final short = text.replaceAll(RegExp(r'[#*_`>|]'), '').replaceAll(RegExp(r'\s+'), ' ').trim();
-      await notifyUser(
-          answer?.error != null
-              ? NotifyKind.warnung
-              : (p.notifyKind == 'auto' ? NotifyKind.ergebnis : NotifyKindX.parse(p.notifyKind, fallback: NotifyKind.ergebnis)),
-          answer?.error != null ? '$title fehlgeschlagen' : title, short.length > 240 ? '${short.substring(0, 240)}…' : short,
-          target: conv.id, source: 'prompt:${p.id}');
+      final kind = answer?.error != null
+          ? NotifyKind.warnung
+          : (p.notifyKind == 'auto' ? NotifyKind.ergebnis : NotifyKindX.parse(p.notifyKind, fallback: NotifyKind.ergebnis));
+      final head = answer?.error != null ? '$title fehlgeschlagen' : title;
+      final body = short.length > 240 ? '${short.substring(0, 240)}…' : short;
+      if (p.notify) {
+        await notifyUser(kind, head, body, target: conv.id, source: 'prompt:${p.id}');
+      } else {
+        await notifier.send(kind, head, body, target: conv.id, source: 'prompt:${p.id}', inboxOnly: true);
+      }
     }
     notifyListeners();
     return conv;
@@ -8256,8 +8261,16 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   static const feedTitle = '📥 Ergebnisse';
   static const feedMax = 300;
 
+  /// Chats, die von selbst laufen (Sammlung, geplante Aufgaben wie die Morgen-Übersicht, Abläufe, Automatik):
+  /// erscheinen nie zwischen deinen Chats (Reiter, Startbild, Liste) – nur über Benachrichtigungen, Verlauf „Automatisch“
+  /// und die Aufgaben-Seite.
   static bool isRoutineChat(Conversation c) =>
-      c.id == feedId || c.id.startsWith('routine-') || c.id.startsWith('flowrun-') || c.id == 'automatik' || c.id == 'mcp-extern' ;
+      c.id == feedId ||
+      c.id.startsWith('routine-') ||
+      c.id.startsWith('plan-') ||
+      c.id.startsWith('flowrun-') ||
+      c.id == 'automatik' ||
+      c.id == 'mcp-extern';
 
   Conversation get feed {
     var c = conversations.where((x) => x.id == feedId).firstOrNull;

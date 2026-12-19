@@ -14,6 +14,9 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.203.0', [
+    'Geplante Aufgaben wie die Morgen-Übersicht erscheinen nicht mehr zwischen deinen Chats (Reiter, Startbild, Chat-Liste). Ihr Ergebnis kommt immer in die Benachrichtigungen – antippen öffnet den Chat dazu. Ist „Benachrichtigen“ bei der Aufgabe aus, landet es still in der Glocke, ohne Push. Im Verlauf stehen sie weiter unter „Automatisch“',
+  ]),
   ('1.202.0', [
     'Morgen-Übersicht und andere geplante Aufgaben landen nie mehr in deinem offenen Chat: Fragst du gerade etwas, wartet die Aufgabe und läuft danach in ihrem eigenen Chat',
     'Wird eine Antwort nicht rechtzeitig fertig, zeigt Junels alles, was es schon hat – z. B. Wetter, Termine und Nachrichten je mit Überschrift – statt nur das letzte Werkzeug-Ergebnis mit technischem Namen',
