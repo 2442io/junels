@@ -839,7 +839,7 @@ class FlowService {
     if (c == null || c.isCompleted) return;
     c.complete();
     // läuft gerade ein Agent-Auftrag dieses Prozesses: Modell anhalten
-    if (app.running && app.runningConvId == 'automatik') app.stop();
+    if (app.running && app.runningConvId == 'automatik') app.stop('Automatik beendet');
     appLog('Prozesse', '${wf.name}: gestoppt');
     app.refreshUi();
   }

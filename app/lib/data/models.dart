@@ -625,6 +625,7 @@ class AppSettings {
     this.voiceSmartVad = true,
     this.homeCity = '',
     this.junelsDock = '',
+    this.junelsDockFull = '',
     this.junelsCostume = '',
     this.tourVersion = '',
     this.graphGithub = '',
@@ -830,6 +831,7 @@ class AppSettings {
   bool costumeByTask; // Junels zieht sich passend zur Anfrage an
   String tourVersion; // bis zu welcher Version die geführte Tour gezeigt/übersprungen wurde (leer = noch nie)
   String junelsCostume; // gewähltes Kostüm der Figur (leer = nach Jahreszeit und Wetter)
+  String junelsDockFull; // Platz der Figur auf Vollbild-Seiten (Gespräch, Anruf, Mitschrift): '' = links oben in der Kopfleiste, sonst "x,y"
   String junelsDock; // Platz der schwebenden Figur (Ergebnisse, Unterseiten): "x,y" mit x 0/1, y 0…1
   List<String> avoidIngredients; // Meide-Liste: beim Scannen von Produkten davor warnen (z. B. Magermilchpulver)
   Map<String, dynamic>? notifyPrefs; // Benachrichtigungen: Arten aus, Ruhezeit, Infos gesammelt
@@ -968,6 +970,7 @@ class AppSettings {
         'homeCity': homeCity,
         'avoidIngredients': avoidIngredients,
         'junelsDock': junelsDock,
+        'junelsDockFull': junelsDockFull,
         'junelsCostume': junelsCostume,
         'tourVersion': tourVersion,
         'graphGithub': graphGithub,
@@ -1082,6 +1085,7 @@ class AppSettings {
         voiceSmartVad: j['voiceSmartVad'] as bool? ?? true,
         homeCity: j['homeCity'] as String? ?? '',
         junelsDock: j['junelsDock'] as String? ?? '',
+        junelsDockFull: j['junelsDockFull'] as String? ?? '',
         junelsCostume: j['junelsCostume'] as String? ?? '',
         tourVersion: j['tourVersion'] as String? ?? '',
         graphGithub: j['graphGithub'] as String? ?? '',

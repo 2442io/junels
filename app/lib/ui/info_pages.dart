@@ -14,6 +14,10 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.199.0', [
+    'Gestoppte Antworten nennen den Grund: z. B. „gestoppt: von dir (Stopp-Knopf)“, „während der Antwort Stimme gehört (Reinreden)“, „du hast auf Unterbrechen getippt“, „Halt-Befehl …“, „neue Frage im Gespräch“, „Gespräch beendet“. Im Gesprächsverlauf steht der Abbruch auch, wenn noch keine Antwort da war',
+    'Gespräch, Anruf und Mitschrift: Die Junels-Figur lässt sich jetzt auch dort verschieben und bleibt an ihrem Platz; zurück nach links oben gezogen sitzt sie wieder in der Kopfleiste',
+  ]),
   ('1.198.0', [
     'Modell beim Start: Statt „Später“ zeigt die Karte jetzt, was passiert – Zeitstrahl Auswählen → Herunterladen → Laden → Bereit mit Fortschritt. Liegt schon ein Modell auf dem Gerät, reicht „Jetzt laden“; klappt es nicht, steht der Grund da und „Nochmal versuchen“. Ohne Modell lässt sich die Karte nicht mehr wegklicken',
     'Fehlt das zuletzt genutzte Modell, lädt Junels beim Start ein anderes vorhandenes, statt still „Modell wählen“ zu zeigen',

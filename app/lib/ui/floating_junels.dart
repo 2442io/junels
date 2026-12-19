@@ -70,6 +70,18 @@ class _FloatingJunelsState extends State<FloatingJunels> with SingleTickerProvid
     return r;
   }
 
+  /// Vollbild-Seiten: Grundplatz links oben in der Kopfleiste.
+  Offset _fullHome(MediaQueryData mq, double s) => Offset(8 + mq.padding.left, mq.padding.top + (kToolbarHeight - s) / 2);
+  double _fullTop(MediaQueryData mq) => mq.padding.top + 8;
+
+  /// Auf Vollbild-Seiten verschoben? (x 0/1, y 0…1) – null = Grundplatz in der Kopfleiste.
+  (double, double)? get _fullDock {
+    final p = widget.app.settings.junelsDockFull.split(',');
+    if (p.length != 2) return null;
+    final x = double.tryParse(p[0]), y = double.tryParse(p[1]);
+    return x == null || y == null ? null : (x, y);
+  }
+
   /// gespeicherter Platz: x 0 = links, 1 = rechts; y 0 = oben, 1 = unten (bezogen auf den freien Bereich)
   (double, double) get _dock {
     final p = widget.app.settings.junelsDock.split(',');
@@ -94,9 +106,13 @@ class _FloatingJunelsState extends State<FloatingJunels> with SingleTickerProvid
         if (_docked && seat != null) {
           rest = seat.topLeft;
         } else if (widget.immersive) {
-          // Vollbild-Seite (Gespräch, Anruf, Mitschrift): immer links oben in der Kopfleiste – derselbe Platz wie
-          // überall links, und nichts vom Inhalt wird verdeckt. Die Seiten lassen dort Platz (ImmersiveLeading).
-          rest = Offset(8 + mq.padding.left, mq.padding.top + (kToolbarHeight - s) / 2);
+          // Vollbild-Seite (Gespräch, Anruf, Mitschrift): links oben in der Kopfleiste – dort lassen die Seiten Platz
+          // (immersiveLeading). Verschiebst du sie, bleibt sie auf diesen Seiten an deinem Platz.
+          final full = _fullDock;
+          rest = full == null
+              ? _fullHome(mq, s)
+              : Offset(left0 + (right0 - left0).clamp(0, double.infinity) * full.$1,
+                  _fullTop(mq) + (bottom0 - _fullTop(mq)).clamp(0, double.infinity) * full.$2);
         } else {
           final (dx, dy) = _docked ? (0.0, 1.0) : _dock;
           rest = Offset(left0 + (right0 - left0).clamp(0, double.infinity) * dx, top0 + (bottom0 - top0).clamp(0, double.infinity) * dy);
@@ -105,6 +121,25 @@ class _FloatingJunelsState extends State<FloatingJunels> with SingleTickerProvid
         void end() {
           final d = _drag;
           if (d == null) return;
+          if (widget.immersive) {
+            // zurück nach links oben gezogen → wieder in die Kopfleiste
+            if ((d - _fullHome(mq, s)).distance < 56) {
+              widget.app.setJunelsDockFull('');
+            } else {
+              final fx = d.dx + s / 2 < box.maxWidth / 2 ? 0.0 : 1.0;
+              final t0 = _fullTop(mq);
+              final fy = bottom0 > t0 ? ((d.dy - t0) / (bottom0 - t0)).clamp(0.0, 1.0) : 0.0;
+              widget.app.setJunelsDockFull('${fx.toStringAsFixed(0)},${fy.toStringAsFixed(3)}');
+            }
+            setState(() {
+              _drag = null;
+              _settling = true;
+            });
+            Future.delayed(const Duration(milliseconds: 260), () {
+              if (mounted) setState(() => _settling = false);
+            });
+            return;
+          }
           final st = _seat;
           if (st != null && (d - st.topLeft).distance < 56) {
             widget.app.setJunelsDock(''); // zurück ins Eingabefeld
@@ -170,13 +205,15 @@ const double kImmersiveFigureSlot = 62;
 /// Linker Bereich der Kopfleiste einer Vollbild-Seite: Platz für die Junels-Figur (Design „Begleiter“),
 /// danach optional ein eigener Knopf (z. B. Schließen). Mit `leadingWidth: immersiveLeadingWidth(...)` verwenden.
 Widget? immersiveLeading(BuildContext context, {Widget? button}) {
-  final companion = AppScope.of(context).settings.uiStyle == 'begleiter';
+  final st = AppScope.of(context).settings;
+  final companion = st.uiStyle == 'begleiter' && st.junelsDockFull.isEmpty;
   if (!companion) return button;
   return Row(mainAxisSize: MainAxisSize.min, children: [const SizedBox(width: kImmersiveFigureSlot), if (button != null) button]);
 }
 
 double? immersiveLeadingWidth(BuildContext context, {bool button = false}) {
-  final companion = AppScope.of(context).settings.uiStyle == 'begleiter';
+  final st = AppScope.of(context).settings;
+  final companion = st.uiStyle == 'begleiter' && st.junelsDockFull.isEmpty;
   if (!companion) return null;
   return kImmersiveFigureSlot + (button ? 48 : 0);
 }

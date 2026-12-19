@@ -384,7 +384,7 @@ class CallSession {
   /// Gegenüber spricht wieder: laufende Antwort abbrechen, das Gehörte für später aufheben.
   void _yield() {
     _gen++;
-    if (app.running) app.stop();
+    if (app.running) app.stop('Anruf: Gegenüber spricht wieder');
     app.voice.output.stop();
     if (_msgs.isNotEmpty && _msgs.last.role == 'user') _carry = _msgs.removeLast().content;
     voiceLog('Anruf: Gegenüber spricht weiter – warte');
@@ -551,7 +551,7 @@ class CallSession {
     app.voice.output
       ..stop()
       ..wholeSentences = false;
-    if (app.running) app.stop();
+    if (app.running) app.stop('Anruf beendet');
     await app.voice.mic.stop();
     unawaited(app.voice.releaseStt());
     voiceLog('Anruf beendet: $endReason · ${outcome ?? 'ohne Ergebnis'}');

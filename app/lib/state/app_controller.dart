@@ -1201,6 +1201,13 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
+  /// Platz der Figur auf Vollbild-Seiten merken ('' = links oben in der Kopfleiste).
+  void setJunelsDockFull(String v) {
+    settings.junelsDockFull = v;
+    unawaited(storage.saveSettings(settings));
+    notifyListeners();
+  }
+
   /// Platz der schwebenden Figur merken.
   void setJunelsDock(String v) {
     settings.junelsDock = v;
@@ -5434,7 +5441,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     while (i < h.length) {
       final m = h[i];
       if (m.role != 'user') {
-        if (!(m.role == 'assistant' && m.content.contains('(gestoppt)'))) out.add(m);
+        if (!(m.role == 'assistant' && (m.content.contains('(gestoppt') || m.content.contains('(stopped')))) out.add(m);
         i++;
         continue;
       }
@@ -5444,7 +5451,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         j++;
       }
       final answer = j < h.length ? h[j] : null;
-      if (answer != null && answer.role == 'assistant' && !answer.content.contains('(gestoppt)')) {
+      if (answer != null && answer.role == 'assistant' && !(answer.content.contains('(gestoppt') || answer.content.contains('(stopped'))) {
         out.addAll(h.sublist(i, j + 1));
       }
       i = j + 1;
@@ -9247,7 +9254,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
               case AgentStopReason.stepLimit:
                 if (answer.text.isEmpty) answer.error = message ?? 'Schrittlimit erreicht';
               case AgentStopReason.stopped:
-                if (answer.text.isEmpty) answer.text = '_(gestoppt)_';
+                if (answer.text.isEmpty) answer.text = _stoppedText(message);
               case AgentStopReason.answered:
                 break;
             }
@@ -9344,7 +9351,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       if (answer.cards.isNotEmpty) answer.text = _stripCardLinks(answer.text);
       if (calc != null) answer.sources.insert(0, SourceRef('tool', 'Rechner'));
       // Nur eine Reaktion (👍): als Reaktion an deiner Nachricht zeigen statt als eigene Antwort
-      if (!voice && answer.error == null && answer.cards.isEmpty && answer.text != '_(gestoppt)_' &&
+      if (!voice && answer.error == null && answer.cards.isEmpty && !isStoppedText(answer.text) &&
           !answer.steps.any((st) => const {'create_document', 'create_word', 'create_text', 'create_excel', 'create_presentation', 'create_chart', 'generate_image'}.contains(st.tool))) {
         final r = reactionOf(answer.text, infoGiven: infoGiven);
         if (r != null) {
@@ -9430,7 +9437,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     // Schnelles Modell ist gescheitert → automatisch mit dem starken Modell wiederholen
     final pairNow = modelPair;
     if (!usedCloud && !forceStrong && !voice && !headless && pairNow != null && via == _modelLabel(pairNow.$1) &&
-        current?.id == conv.id && answer.text != '_(gestoppt)_' && answer.reaction == null && (answer.error != null || answer.text.trim().isEmpty || deniesCapability(answer.text))) {
+        current?.id == conv.id && !isStoppedText(answer.text) && answer.reaction == null && (answer.error != null || answer.text.trim().isEmpty || deniesCapability(answer.text))) {
       final i = conv.entries.indexOf(answer);
       if (i > 0) {
         appLog('Modellwahl', 'Schnelles Modell ohne Antwort – wiederhole mit ${pairNow.$2.displayName}');
@@ -9454,7 +9461,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       answer.cloudOffer = true;
       final toCloud = escalatesToCloud(conv);
       final ask = cloudConsentHandler;
-      if (failed && answer.text != '_(gestoppt)_' && !voice && current?.id == conv.id && (!toCloud || ask != null)) {
+      if (failed && !isStoppedText(answer.text) && !voice && current?.id == conv.id && (!toCloud || ask != null)) {
         var choice = NetworkChoice.once;
         if (toCloud && !conv.cloudAllowed) {
           choice = await ask!('Das Modell am Gerät konnte die Frage nicht beantworten. Mit ${esc.name} (${esc.model}) beantworten?');
@@ -9649,7 +9656,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
                 case AgentStopReason.stepLimit:
                   if (answer.text.isEmpty) answer.error = message ?? 'Schrittlimit erreicht';
                 case AgentStopReason.stopped:
-                  if (answer.text.isEmpty) answer.text = '_(gestoppt)_';
+                  if (answer.text.isEmpty) answer.text = _stoppedText(message);
                 case AgentStopReason.answered:
                   break;
               }
@@ -9876,7 +9883,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           answer.text = 'Ich habe ${out.steps} Schritte gemacht und bin noch nicht am Ziel. Schreib „weiter“, dann mache ich weiter – '
               'oder sag mir, was ich anders machen soll.';
         case 'stopp':
-          answer.text = '_(gestoppt)_';
+          answer.text = _stoppedText();
         default:
           answer.text = out.text.isEmpty ? 'Das Modell hat keinen nächsten Schritt geliefert. Schreib „weiter“, um es noch einmal zu versuchen.' : out.text;
       }
@@ -9889,7 +9896,22 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  void stop() {
+  /// Grund des letzten Stopps – steht dann unter der Antwort („gestoppt: …“), damit klar ist, wer oder was abgebrochen hat.
+  String? _stopReason;
+
+  /// „(gestoppt …)“ als Antworttext, mit Grund.
+  String _stoppedText([String? message]) {
+    final r = _stopReason ?? message;
+    _stopReason = null;
+    return r == null || r.trim().isEmpty ? (isEnglish ? '_(stopped)_' : '_(gestoppt)_') : (isEnglish ? '_(stopped: $r)_' : '_(gestoppt: $r)_');
+  }
+
+  /// Ist das eine abgebrochene Antwort ohne Inhalt?
+  static bool isStoppedText(String t) => t.startsWith('_(gestoppt') || t.startsWith('_(stopped');
+
+  /// [reason]: wer oder was stoppt – Standard: du (Stopp-Knopf).
+  void stop([String? reason]) {
+    if (running) _stopReason = reason ?? (isEnglish ? 'by you (stop button)' : 'von dir (Stopp-Knopf)');
     // Paralleler Chat im Blick: nur diesen stoppen, der Hauptlauf arbeitet weiter
     final side = _side[current?.id];
     if (side != null) {

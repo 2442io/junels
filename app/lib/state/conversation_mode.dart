@@ -417,7 +417,7 @@ class ConversationMode {
     state.value = ConvState.off;
     await app.voice.mic.stop();
     app.voice.output.stop();
-    if (app.running) app.stop();
+    if (app.running) app.stop(isEnglish ? 'conversation ended' : 'Gespräch beendet');
     // Whisper freigeben – mehr Speicher fürs Sprachmodell
     unawaited(app.voice.releaseStt());
     app.releaseVoiceModelLater();
@@ -694,14 +694,37 @@ class ConversationMode {
     _turn++;
     final spoken = _streamer.spokenSoFar;
     app.voice.output.stop();
+    final why = _whyText(reason);
     if (app.running) {
-      app.stop();
+      app.stop(why);
     }
     if (_speakingStarted) {
       unawaited(app.markLastAnswerInterrupted(spoken));
       _markInterrupted();
+    } else if (turns.value.isNotEmpty && turns.value.last.user && (state.value == ConvState.thinking || state.value == ConvState.speaking)) {
+      // Noch keine Antwort da: im Verlauf zeigen, dass und warum abgebrochen wurde
+      turns.value = [...turns.value, VoiceTurn(user: false, text: '${isEnglish ? 'Stopped' : 'Abgebrochen'} – $why', interrupted: true)];
+      _agentIdx = null;
     }
     _speakingStarted = false;
+  }
+
+  /// Grund fürs Unterbrechen in Worten (steht im Chat unter „gestoppt“ und im Gesprächsverlauf).
+  String _whyText(String reason) {
+    if (isEnglish) {
+      return switch (reason) {
+        'Tipp' => 'you tapped interrupt',
+        'Stimme erkannt' => 'voice heard while answering (talking over)',
+        'Verworfen' => 'recording discarded',
+        _ => 'interrupted: $reason',
+      };
+    }
+    return switch (reason) {
+      'Tipp' => 'du hast auf Unterbrechen getippt',
+      'Stimme erkannt' => 'während der Antwort Stimme gehört (Reinreden)',
+      'Verworfen' => 'Aufnahme verworfen',
+      _ => 'unterbrochen: $reason',
+    };
   }
 
   String _sec(int ms) => '${(ms / 1000).toStringAsFixed(1).replaceAll('.', ',')} s';
@@ -792,7 +815,7 @@ class ConversationMode {
     if (isStopCommand(text, agentName)) {
       voiceLog('Halt-Befehl: "$text"');
       app.voice.output.stop();
-      if (app.running) app.stop();
+      if (app.running) app.stop(isEnglish ? 'stop command "$text"' : 'Halt-Befehl „$text“');
       _startListening();
       return;
     }
@@ -902,7 +925,7 @@ class ConversationMode {
   Future<void> _respond(String text, int myTurn, int sttMs, int audioMs) async {
     // Läuft noch eine andere Antwort (z. B. aus dem Chat)? Erst beenden.
     if (app.running) {
-      app.stop();
+      app.stop(isEnglish ? 'new spoken question' : 'neue Frage im Gespräch');
       // Kleine Modelle am Handy brauchen zum Anhalten etwas länger – sonst ginge die neue Frage verloren
       for (var i = 0; i < 150 && app.running; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 100));
