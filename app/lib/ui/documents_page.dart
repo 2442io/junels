@@ -11,6 +11,7 @@ import '../data/models.dart';
 import '../l10n.dart';
 import '../state/app_controller.dart';
 import '../state/app_scope.dart';
+import '../state/live_docs.dart';
 import '../state/native_files.dart';
 import 'theme.dart';
 
@@ -19,7 +20,10 @@ Future<void> openDocuments(BuildContext context) =>
 
 /// Ein Dokument aus einem Chat.
 class DocItem {
-  DocItem({required this.title, required this.group, required this.time, required this.conv, this.path, this.text, this.textKind});
+  DocItem({required this.title, required this.group, required this.time, required this.conv, this.path, this.text, this.textKind, this.prompt});
+
+  /// Auftrag, aus dem das Dokument entstand (für „Aktuell halten“)
+  final String? prompt;
   final String title;
 
   /// doc | slides | sheet | image | text
@@ -57,18 +61,21 @@ String docGroupOfPath(String path) {
 List<DocItem> collectDocuments(AppController app) {
   final out = <DocItem>[];
   final seen = <String>{};
-  void addFile(String path, DateTime time, Conversation? conv) {
+  void addFile(String path, DateTime time, Conversation? conv, {String? prompt}) {
     if (path.trim().isEmpty || !seen.add(path)) return;
-    out.add(DocItem(title: path.split(Platform.pathSeparator).last, group: docGroupOfPath(path), time: time, conv: conv, path: path));
+    out.add(DocItem(
+        title: path.split(Platform.pathSeparator).last, group: docGroupOfPath(path), time: time, conv: conv, path: path, prompt: prompt));
   }
 
   for (final c in [...app.conversations, app.feed]) {
     final feed = c.id == AppController.feedId;
     if (!feed && app.isLocked(c)) continue;
+    String? ask;
     for (final e in c.entries) {
+      if (e.role == 'user') ask = e.text.trim();
       if (e.role != 'assistant') continue;
       for (final f in e.files) {
-        addFile(f, e.time, feed ? null : c);
+        addFile(f, e.time, feed ? null : c, prompt: ask);
       }
     }
     for (final j in c.artifacts) {
@@ -168,7 +175,74 @@ class _DocumentsPageState extends State<DocumentsPage> {
   String _origin(DocItem d) {
     final t = d.time;
     final date = '${t.day}.${t.month}.${t.year}';
-    return '${d.conv == null ? tr('Ergebnisse') : tr(d.conv!.title)} · $date';
+    final live = d.path == null ? null : AppScope.read(context).liveDocs.forPath(d.path!);
+    final base = '${d.conv == null ? tr('Ergebnisse') : tr(d.conv!.title)} · $date';
+    if (live == null) return base;
+    final r = live.lastRun;
+    final stand = r == null ? '' : ' · ${tr('Stand')} ${r.day}.${r.month}. ${r.hour.toString().padLeft(2, '0')}:${r.minute.toString().padLeft(2, '0')}';
+    return '● Live · ${_every(live.hours)}$stand${live.lastError != null ? ' · ⚠' : ''}';
+  }
+
+  static String _every(int h) => switch (h) { 1 => tr('stündlich'), 24 => tr('täglich'), 168 => tr('wöchentlich'), _ => '${tr('alle')} $h h' };
+
+  /// „Aktuell halten“: Abstand wählen, jetzt aktualisieren oder beenden.
+  Future<void> _liveMenu(DocItem d) async {
+    final app = AppScope.read(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final live = app.liveDocs.forPath(d.path!);
+    final choice = await showSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+            child: Text(tr('Aktuell halten'), style: Theme.of(ctx).textTheme.titleMedium),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+            child: Text(
+                tr('Junels führt den ursprünglichen Auftrag regelmäßig neu aus und ersetzt die Datei (Name und Ort bleiben). Das Ergebnis kommt in die Benachrichtigungen; die alte Fassung lässt sich unter Aktivität zurückholen.'),
+                style: Theme.of(ctx).textTheme.bodySmall),
+          ),
+          for (final (h, label) in [(1, tr('stündlich')), (24, tr('täglich')), (168, tr('wöchentlich'))])
+            ListTile(
+              leading: Icon(live?.hours == h ? Icons.radio_button_checked : Icons.radio_button_off),
+              title: Text(label),
+              onTap: () => Navigator.pop(ctx, 'h$h'),
+            ),
+          if (live != null) ...[
+            ListTile(leading: const Icon(Icons.refresh), title: Text(tr('Jetzt aktualisieren')), onTap: () => Navigator.pop(ctx, 'now')),
+            ListTile(leading: const Icon(Icons.pause_circle_outline), title: Text(tr('Nicht mehr aktuell halten')), onTap: () => Navigator.pop(ctx, 'off')),
+          ],
+        ]),
+      ),
+    );
+    if (choice == null) return;
+    if (choice == 'off') {
+      await app.liveDocs.remove(d.path!);
+    } else if (choice == 'now' && live != null) {
+      messenger.showSnackBar(SnackBar(content: Text(tr('Wird aktualisiert …'))));
+      final msg = await app.refreshLiveDoc(live);
+      messenger.showSnackBar(SnackBar(content: Text(msg)));
+    } else if (choice.startsWith('h')) {
+      final h = int.parse(choice.substring(1));
+      if (live != null) {
+        live.hours = h;
+        await app.liveDocs.save();
+      } else {
+        await app.liveDocs.set(LiveDoc(
+          id: '${DateTime.now().millisecondsSinceEpoch}',
+          path: d.path!,
+          prompt: d.prompt ?? d.title,
+          hours: h,
+          convId: d.conv?.id,
+          lastRun: DateTime.now(), // gerade erstellt – erste Aktualisierung nach dem Abstand
+        ));
+        messenger.showSnackBar(SnackBar(content: Text('${d.title}: ${tr('wird')} ${_every(h)} ${tr('aktualisiert')}')));
+      }
+    }
+    if (mounted) setState(() {});
   }
 
   @override
@@ -280,6 +354,13 @@ class _DocumentsPageState extends State<DocumentsPage> {
                                 ]),
                               ]),
                             ),
+                            if (d.path != null && !missing && d.prompt != null)
+                              IconButton(
+                                tooltip: tr('Aktuell halten'),
+                                onPressed: () => _liveMenu(d),
+                                icon: Icon(app.liveDocs.forPath(d.path!) != null ? Icons.sync : Icons.sync_disabled_outlined,
+                                    size: 20, color: app.liveDocs.forPath(d.path!) != null ? c.mint : c.muted),
+                              ),
                             TextButton.icon(
                               onPressed: () => _toChat(d),
                               icon: const Icon(Icons.forum_outlined, size: 18),

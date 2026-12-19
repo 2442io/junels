@@ -1184,6 +1184,7 @@ class _AssistantMessage extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: 8),
               child: Panel(padding: const EdgeInsets.fromLTRB(12, 10, 8, 4), child: JobPanel(jobId: entry.originId!.substring(4))),
             ),
+          if (entry.changes != null && entry.changes!.isNotEmpty && !live) _ChangesCard(entry: entry),
           if (entry.weather != null)
             WeatherCard(
               key: ValueKey('w-${entry.weather!['fetched'] ?? entry.time.toIso8601String()}'),
@@ -3123,6 +3124,73 @@ class _FollowUps extends StatelessWidget {
             label: Text(f),
             onPressed: () => AppScope.read(context).pendingInput.value = f,
           ),
+      ]),
+    );
+  }
+}
+
+/// „Was ich geändert habe“: jede Datei-Änderung dieser Antwort in Worten – mit Öffnen und Rückgängig.
+class _ChangesCard extends StatelessWidget {
+  const _ChangesCard({required this.entry});
+  final ChatEntry entry;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context);
+    final c = AppColors.of(context);
+    final t = Theme.of(context).textTheme;
+    final list = entry.changes!;
+    final files = <String>[for (final ch in list) ch['file']!].toSet().toList();
+    return Container(
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.fromLTRB(12, 10, 6, 6),
+      decoration: BoxDecoration(
+        color: c.panel,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: c.border),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Icon(Icons.difference_outlined, size: 18, color: c.mint),
+          const SizedBox(width: 8),
+          Expanded(child: Text(tr('Was ich geändert habe'), style: t.titleSmall)),
+        ]),
+        for (final f in files) ...[
+          const SizedBox(height: 6),
+          Row(children: [
+            Expanded(
+              child: Text(f.split(Platform.pathSeparator).last,
+                  overflow: TextOverflow.ellipsis, style: t.labelLarge?.copyWith(color: c.muted)),
+            ),
+            TextButton(onPressed: () => NativeFiles.open(f), child: Text(tr('Öffnen'))),
+          ]),
+          for (var i = 0; i < list.length; i++)
+            if (list[i]['file'] == f)
+              Row(children: [
+                Icon(list[i]['undone'] == 'true' ? Icons.undo : Icons.edit_outlined, size: 15, color: c.faint),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(list[i]['what'] ?? '',
+                      style: t.bodyMedium?.copyWith(
+                          decoration: list[i]['undone'] == 'true' ? TextDecoration.lineThrough : null,
+                          color: list[i]['undone'] == 'true' ? c.faint : null)),
+                ),
+                if (list[i]['undone'] != 'true')
+                  TextButton(
+                    onPressed: () async {
+                      final messenger = ScaffoldMessenger.of(context);
+                      final msg = await app.undoChange(entry, i);
+                      messenger.showSnackBar(SnackBar(content: Text(msg)));
+                    },
+                    child: Text(tr('Rückgängig')),
+                  )
+                else
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                    child: Text(tr('zurückgenommen'), style: t.labelSmall?.copyWith(color: c.faint)),
+                  ),
+              ]),
+        ],
       ]),
     );
   }

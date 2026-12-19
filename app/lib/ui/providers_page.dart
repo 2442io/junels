@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import '../data/models.dart';
 import '../state/app_controller.dart';
 import '../state/app_scope.dart';
+import '../state/cloud_budget.dart';
 import 'theme.dart';
 import 'quick_nav.dart';
 
@@ -152,6 +153,10 @@ class ProvidersSettings extends StatelessWidget {
           padding: const EdgeInsets.only(bottom: 8),
           child: _ProviderTile(app: app, p: p),
         ),
+      if (cloud.isNotEmpty) ...[
+        const SectionLabel('Kostenlimit (Cloud)', padding: EdgeInsets.fromLTRB(4, 18, 4, 8)),
+        _BudgetPanel(app: app, cloud: cloud),
+      ],
       const SizedBox(height: 8),
       Text(
           'API-Schlüssel liegen im Tresor des Betriebssystems und werden nicht abgeglichen. '
@@ -570,6 +575,141 @@ class _MagnitudeCardState extends State<_MagnitudeCard> {
           ]),
         ]),
       ),
+    );
+  }
+}
+
+
+/// Verbrauch diesen Monat je Cloud-Anbieter, geschätzte Kosten und Monatslimit.
+class _BudgetPanel extends StatelessWidget {
+  const _BudgetPanel({required this.app, required this.cloud});
+  final AppController app;
+  final List<ProviderConfig> cloud;
+
+  String _tok(int n) => n >= 1000000 ? '${(n / 1e6).toStringAsFixed(1)} Mio.' : n >= 1000 ? '${(n / 1000).round()} Tsd.' : '$n';
+
+  Future<void> _editLimit(BuildContext context) async {
+    final b = app.budget;
+    final ctl = TextEditingController(text: b.limitEur > 0 ? b.limitEur.toStringAsFixed(0) : '');
+    final v = await showDialog<double>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Monatslimit für Cloud-Modelle'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Bei 80 % kommt eine Warnung, beim Limit nutzt Junels bis Monatsende keine Cloud-Modelle mehr. Leer = kein Limit.'),
+          const SizedBox(height: 12),
+          TextField(
+            controller: ctl,
+            autofocus: true,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: const InputDecoration(suffixText: '€ / Monat', hintText: 'z. B. 5'),
+          ),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Abbrechen')),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, double.tryParse(ctl.text.trim().replaceAll(',', '.')) ?? 0),
+            child: const Text('Speichern'),
+          ),
+        ],
+      ),
+    );
+    if (v != null) await b.setLimit(v);
+  }
+
+  Future<void> _editPrice(BuildContext context, ProviderConfig p) async {
+    final b = app.budget;
+    final (pi, po) = b.priceOf(p);
+    final inCtl = TextEditingController(text: '$pi');
+    final outCtl = TextEditingController(text: '$po');
+    final r = await showDialog<(double, double)?>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Preis: ${p.label}'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Text('Euro je 1 Mio. Tokens laut Preisliste des Anbieters. Vorgabe ist eine Schätzung.'),
+          const SizedBox(height: 12),
+          TextField(controller: inCtl, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Eingabe', suffixText: '€')),
+          TextField(controller: outCtl, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Ausgabe', suffixText: '€')),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, (-1.0, -1.0)), child: const Text('Schätzung verwenden')),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, (
+              double.tryParse(inCtl.text.trim().replaceAll(',', '.')) ?? pi,
+              double.tryParse(outCtl.text.trim().replaceAll(',', '.')) ?? po,
+            )),
+            child: const Text('Speichern'),
+          ),
+        ],
+      ),
+    );
+    if (r == null) return;
+    await b.setPrice(p.id, r.$1 < 0 ? null : r);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final t = Theme.of(context).textTheme;
+    return ListenableBuilder(
+      listenable: app.budget,
+      builder: (context, _) {
+        final b = app.budget;
+        final month = b.thisMonth;
+        final share = b.share;
+        final color = share == null ? c.mint : (share >= 1 ? c.red : (share >= 0.8 ? c.amber : c.mint));
+        return Panel(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('Diesen Monat: ${CloudBudget.eur(b.spentEur)}', style: t.titleSmall),
+                  Text(b.limitEur > 0 ? 'Limit ${CloudBudget.eur(b.limitEur)} · geschätzt' : 'Kein Limit · geschätzt', style: t.bodySmall),
+                ]),
+              ),
+              TextButton.icon(
+                onPressed: () => _editLimit(context),
+                icon: const Icon(Icons.savings_outlined, size: 18),
+                label: Text(b.limitEur > 0 ? 'Ändern' : 'Limit setzen'),
+              ),
+            ]),
+            if (share != null) ...[
+              const SizedBox(height: 8),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: LinearProgressIndicator(value: share.clamp(0, 1), minHeight: 6, color: color, backgroundColor: c.border),
+              ),
+            ],
+            const SizedBox(height: 6),
+            for (final p in cloud)
+              InkWell(
+                onTap: isFree(p) ? null : () => _editPrice(context, p),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Row(children: [
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(p.label, style: t.bodyMedium, overflow: TextOverflow.ellipsis),
+                        Text(
+                          isFree(p)
+                              ? 'kostenlos · ${_tok((month[p.id]?.inTok ?? 0) + (month[p.id]?.outTok ?? 0))} Tokens'
+                              : '${_tok(month[p.id]?.inTok ?? 0)} ein · ${_tok(month[p.id]?.outTok ?? 0)} aus · '
+                                  '${b.priceOf(p).$1.toString().replaceAll('.', ',')}/${b.priceOf(p).$2.toString().replaceAll('.', ',')} € je 1 Mio.'
+                                  '${b.prices.containsKey(p.id) ? '' : ' (Schätzung)'}',
+                          style: t.bodySmall,
+                        ),
+                      ]),
+                    ),
+                    Text(CloudBudget.eur(month[p.id]?.eur ?? 0), style: t.bodyMedium),
+                    if (!isFree(p)) Icon(Icons.chevron_right, size: 18, color: c.faint),
+                  ]),
+                ),
+              ),
+          ]),
+        );
+      },
     );
   }
 }

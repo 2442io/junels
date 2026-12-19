@@ -100,6 +100,7 @@ class SkillImport {
   /// assets/ …) bleiben als Dateien erhalten und werden erst bei Bedarf gelesen.
   static List<Skill> fromZip(Uint8List bytes, {required List<AgentTool> available}) {
     final arc = ZipDecoder().decodeBytes(bytes);
+    _readPlugin(arc, available);
     final files = <String, String>{};
     for (final f in arc.files) {
       if (!f.isFile) continue;
@@ -125,13 +126,92 @@ class SkillImport {
       final s = fromText(files[k]!, available: available, files: own);
       if (s != null) out.add(s);
     }
+    // Plugin (Claude/Cowork): commands/*.md werden ebenfalls Skills
+    out.insertAll(0, lastPlugin?.commands.reversed ?? const <Skill>[]);
     // ZIP ohne SKILL.md, aber mit genau einer Markdown-Datei
-    if (out.isEmpty) {
+    if (out.isEmpty && lastPlugin == null) {
       final md = files.keys.where((k) => k.toLowerCase().endsWith('.md')).toList();
       final s = md.length == 1 ? fromText(files[md.first]!, available: available) : null;
       if (s != null) out.add(s);
     }
     return out.reversed.toList();
+  }
+
+  /// Zuletzt gelesenes Plugin-Paket (Claude Code / Claude Cowork: .claude-plugin/plugin.json, skills/, commands/,
+  /// .mcp.json) – null, wenn das ZIP kein Plugin war. Die Oberfläche bietet danach die Verbindungen (MCP) an.
+  static PluginInfo? lastPlugin;
+
+  static void _readPlugin(Archive arc, List<AgentTool> available) {
+    lastPlugin = null;
+    String? text(ArchiveFile f) => f.isFile && f.size < 512 * 1024 ? utf8.decode(f.content as List<int>, allowMalformed: true) : null;
+    final all = [for (final f in arc.files) if (f.isFile && !f.name.contains('__MACOSX/')) f];
+    ArchiveFile? find(bool Function(String n) test) => all.where((f) => test(f.name.replaceAll('\\', '/'))).firstOrNull;
+    final manifest = find((n) => n.endsWith('.claude-plugin/plugin.json'));
+    final mcp = find((n) => n.split('/').last == '.mcp.json');
+    final cmds = [for (final f in all) if (RegExp(r'(^|/)commands/[^/]+\.md$', caseSensitive: false).hasMatch(f.name.replaceAll('\\', '/'))) f];
+    if (manifest == null && mcp == null && cmds.isEmpty) return;
+    var name = '', description = '';
+    try {
+      final j = jsonDecode(text(manifest!) ?? '{}') as Map;
+      name = '${j['name'] ?? ''}';
+      description = '${j['description'] ?? ''}';
+    } catch (_) {}
+    final servers = <McpServerConfig>[];
+    final skipped = <String>[];
+    try {
+      final j = jsonDecode(text(mcp!) ?? '{}') as Map;
+      final map = (j['mcpServers'] ?? j) as Map;
+      for (final e in map.entries) {
+        final v = e.value;
+        if (v is! Map) continue;
+        final url = '${v['url'] ?? ''}'.trim();
+        if (url.startsWith('https://') || url.startsWith('http://')) {
+          servers.add(McpServerConfig(
+            id: 'plugin-${DateTime.now().microsecondsSinceEpoch}-${servers.length}',
+            name: '${e.key}',
+            url: url,
+            // Platzhalter wie ${API_KEY} nicht übernehmen – Schlüssel trägst du selbst ein
+            headers: {
+              for (final h in ((v['headers'] as Map?) ?? const {}).entries)
+                if (!'${h.value}'.contains(r'${')) '${h.key}': '${h.value}'
+            },
+          ));
+        } else {
+          skipped.add('${e.key}');
+        }
+      }
+    } catch (_) {}
+    final commands = <Skill>[];
+    for (final f in cmds) {
+      final raw = text(f);
+      if (raw == null) continue;
+      final cmd = f.name.split('/').last.replaceAll(RegExp(r'\.md$', caseSensitive: false), '');
+      final s = commandToSkill(cmd, raw, available: available);
+      if (s != null) commands.add(s);
+    }
+    lastPlugin = PluginInfo(name, description, servers, skipped, commands);
+  }
+
+  /// Claude-Befehl (commands/<name>.md mit description/argument-hint/allowed-tools) → Skill
+  static Skill? commandToSkill(String cmd, String raw, {required List<AgentTool> available}) {
+    var body = raw.trim();
+    var desc = '', tools = '';
+    final fm = RegExp(r'^---\s*\n([\s\S]*?)\n---\s*\n?').firstMatch(body);
+    if (fm != null) {
+      for (final line in fm.group(1)!.split('\n')) {
+        final m = RegExp(r'^([\w-]+)\s*:\s*(.*)$').firstMatch(line.trim());
+        if (m == null) continue;
+        final v = m.group(2)!.trim().replaceAll(RegExp(r'''^["']|["']$'''), '');
+        if (m.group(1) == 'description') desc = v;
+        if (m.group(1) == 'allowed-tools') tools = v;
+      }
+      body = body.substring(fm.end).trim();
+    }
+    if (body.isEmpty) return null;
+    if (desc.isEmpty) desc = body.split('\n').firstWhere((l) => l.trim().isNotEmpty, orElse: () => cmd).replaceAll(RegExp(r'^#+\s*'), '');
+    body = body.replaceAll(r'$ARGUMENTS', 'der Eingabe des Nutzers').replaceAll(RegExp(r'\$\d'), 'der Eingabe des Nutzers');
+    final md = '---\nname: $cmd\ndescription: ${desc.replaceAll('\n', ' ')}\n${tools.isEmpty ? '' : 'allowed-tools: $tools\n'}---\n$body';
+    return fromText(md, available: available);
   }
 
   /// Export als Standard-Paket: <name>/SKILL.md + Dateien – importierbar in Claude, Codex, Cursor & Co.
@@ -283,10 +363,26 @@ class SkillImport {
   /// Datei(en): .md, .zip oder .skill
   static List<Skill> fromFile(String name, Uint8List bytes, {required List<AgentTool> available}) {
     final low = name.toLowerCase();
-    if (low.endsWith('.zip') || low.endsWith('.skill') || (bytes.length > 4 && bytes[0] == 0x50 && bytes[1] == 0x4B)) {
+    if (low.endsWith('.zip') || low.endsWith('.skill') || low.endsWith('.plugin') || (bytes.length > 4 && bytes[0] == 0x50 && bytes[1] == 0x4B)) {
       return fromZip(bytes, available: available);
     }
     final s = fromText(utf8.decode(bytes, allowMalformed: true), available: available);
     return s == null ? const [] : [s];
   }
+}
+
+/// Was ein Plugin außer Skills mitbringt.
+class PluginInfo {
+  PluginInfo(this.name, this.description, this.servers, this.skipped, this.commands);
+  final String name;
+  final String description;
+
+  /// MCP-Verbindungen über das Netz (https) – werden nach Bestätigung angelegt
+  final List<McpServerConfig> servers;
+
+  /// lokale MCP-Programme (command/stdio) – laufen in Junels nicht
+  final List<String> skipped;
+
+  /// commands/*.md als Skills
+  final List<Skill> commands;
 }

@@ -3,6 +3,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -167,6 +168,8 @@ class _SkillsPageState extends State<SkillsPage> {
                           return;
                         }
                         await shareSkillZip(list, 'junels-skills', flows: app.flows.flows);
+                      case 'team':
+                        await showSkillImport(context, team: true);
                       case 'monitor':
                         await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MonitorPage(source: 'flow')));
                       case 'results':
@@ -179,6 +182,7 @@ class _SkillsPageState extends State<SkillsPage> {
                     PopupMenuItem(value: 'monitor', child: ListTile(leading: Icon(Icons.insights_outlined), title: Text(tr('Überwachung')))),
                     PopupMenuItem(value: 'import', child: ListTile(leading: Icon(Icons.download_outlined), title: Text(tr('Importieren')))),
                     PopupMenuItem(value: 'export', child: ListTile(leading: Icon(Icons.ios_share), title: Text(tr('Exportieren (ZIP)')))),
+                    PopupMenuItem(value: 'team', child: ListTile(leading: Icon(Icons.groups_outlined), title: Text(tr('Team-Bibliothek')))),
                   ],
                 ),
               ],
@@ -763,7 +767,7 @@ void openSkillEditor(BuildContext context, Skill? skill, {Skill? draft}) =>
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => SkillEditor(skill: skill, draft: draft)));
 
 /// Skills importieren: Datei(en), Link oder Text. Ein Skill → Editor zum Prüfen; mehrere → Auswahl.
-Future<void> showSkillImport(BuildContext context) async {
+Future<void> showSkillImport(BuildContext context, {bool team = false}) async {
   final app = AppScope.read(context);
   final m = ScaffoldMessenger.of(context);
   final nav = Navigator.of(context);
@@ -785,8 +789,11 @@ Future<void> showSkillImport(BuildContext context) async {
             err = null;
           });
           try {
+            SkillImport.lastPlugin = null;
             final list = await f();
-            if (list.isEmpty) throw Exception(tr('Keine gültige SKILL.md gefunden'));
+            final plug = SkillImport.lastPlugin;
+            final onlyConnections = plug != null && (plug.servers.isNotEmpty || plug.skipped.isNotEmpty);
+            if (list.isEmpty && !onlyConnections) throw Exception(tr('Keine gültige SKILL.md gefunden'));
             if (ctx.mounted) Navigator.pop(ctx, list);
           } catch (e) {
             set(() {
@@ -800,12 +807,13 @@ Future<void> showSkillImport(BuildContext context) async {
           padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.viewInsetsOf(ctx).bottom),
           child: SingleChildScrollView(
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-              Text((tr('SKILL.md nach dem Agent-Skills-Standard (Claude, Codex, Cursor, Gemini CLI …), auch als ZIP/.skill mit ') + tr('mehreren Skills. Werkzeugnamen werden übersetzt; references/ & Co. bleiben als Dateien erhalten. ') + tr('Skripte werden nur als Text übernommen und nie ausgeführt.')),
+              Text((tr('Auch Plugins aus Claude Code / Claude Cowork (.plugin, .zip oder GitHub-Link): Skills, Befehle und Verbindungen werden übernommen. ') +
+                  tr('SKILL.md nach dem Agent-Skills-Standard (Claude, Codex, Cursor, Gemini CLI …), auch als ZIP/.skill mit ') + tr('mehreren Skills. Werkzeugnamen werden übersetzt; references/ & Co. bleiben als Dateien erhalten. ') + tr('Skripte werden nur als Text übernommen und nie ausgeführt.')),
                   style: t.bodySmall),
               const SizedBox(height: 14),
               FilledButton.icon(
                 icon: const Icon(Icons.folder_open),
-                label: Text(tr('Datei(en) wählen – .md, .zip, .skill')),
+                label: Text(tr('Datei(en) wählen – .md, .zip, .skill, .plugin')),
                 onPressed: busy
                     ? null
                     : () => run(() async {
@@ -817,6 +825,19 @@ Future<void> showSkillImport(BuildContext context) async {
                             out.addAll(SkillImport.fromFile(f.name, bytes, available: tools));
                           }
                           return out;
+                        }),
+              ),
+              const SizedBox(height: 10),
+              // Team-Bibliothek: von Kolleg:innen geteilt (eigener Server, SSO)
+              OutlinedButton.icon(
+                icon: const Icon(Icons.groups_outlined),
+                label: Text(tr('Aus der Team-Bibliothek')),
+                onPressed: busy
+                    ? null
+                    : () => run(() async {
+                          final bytes = await pickFromTeam(ctx);
+                          if (bytes == null) return const <Skill>[];
+                          return SkillImport.fromZip(bytes, available: tools);
                         }),
               ),
               const SizedBox(height: 18),
@@ -877,6 +898,46 @@ Future<void> showSkillImport(BuildContext context) async {
   );
   linkCtrl.dispose();
   textCtrl.dispose();
+  // Plugin (Claude/Cowork): mitgebrachte Verbindungen (MCP) nur nach Bestätigung anlegen
+  final plug = SkillImport.lastPlugin;
+  SkillImport.lastPlugin = null;
+  if (result != null && plug != null && (plug.servers.isNotEmpty || plug.skipped.isNotEmpty) && context.mounted) {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(plug.name.isEmpty ? tr('Plugin übernehmen') : '${tr('Plugin')}: ${plug.name}'),
+        content: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (plug.description.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 10), child: Text(plug.description)),
+            Text('${result.length} ${tr('Skills')}${plug.commands.isEmpty ? '' : ' (${tr('davon')} ${plug.commands.length} ${tr('Befehle')})'}'),
+            if (plug.servers.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Text(tr('Verbindungen (MCP), die das Plugin mitbringt:'), style: const TextStyle(fontWeight: FontWeight.w600)),
+              for (final s in plug.servers) Text('• ${s.name} – ${Uri.tryParse(s.url)?.host ?? s.url}'),
+              const SizedBox(height: 6),
+              Text(tr('Sie werden angelegt, fragen vor jeder Nutzung nach Internet-Freigabe; Schlüssel trägst du unter Verbindungen ein.'),
+                  style: Theme.of(ctx).textTheme.bodySmall),
+            ],
+            if (plug.skipped.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Text('${tr('Nicht übernommen (lokale Programme laufen in Junels nicht)')}: ${plug.skipped.join(', ')}',
+                  style: Theme.of(ctx).textTheme.bodySmall),
+            ],
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(plug.servers.isEmpty ? tr('OK') : tr('Nur Skills'))),
+          if (plug.servers.isNotEmpty) FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Mit Verbindungen'))),
+        ],
+      ),
+    );
+    if (ok == true) {
+      for (final srv in plug.servers) {
+        if (app.mcpServers.any((x) => x.url == srv.url)) continue;
+        await app.saveMcpServer(srv);
+      }
+    }
+  }
   if (result == null || result.isEmpty) return;
   // Befehle eindeutig machen
   for (final s in result) {
@@ -1230,6 +1291,9 @@ class _SkillEditorState extends State<SkillEditor> {
                       content: Text(probs.isEmpty
                           ? 'Entspricht dem Agent-Skills-Standard (Name: ${s.specName})'
                           : 'Nicht standardkonform: ${probs.join('; ')}')));
+                case 'team':
+                  _apply();
+                  await publishToTeam(context, [s], s.name, s.when);
                 case 'dup':
                   _apply();
                   final d = s.copy(id: 'u-${DateTime.now().microsecondsSinceEpoch}', builtin: false)
@@ -1266,6 +1330,7 @@ class _SkillEditorState extends State<SkillEditor> {
             itemBuilder: (_) => [
               PopupMenuItem(value: 'copy', child: ListTile(leading: Icon(Icons.copy), title: Text(tr('Als SKILL.md kopieren')))),
               PopupMenuItem(value: 'share', child: ListTile(leading: Icon(Icons.ios_share), title: Text(tr('Teilen (Skill-Paket .zip)')))),
+              PopupMenuItem(value: 'team', child: ListTile(leading: Icon(Icons.groups_outlined), title: Text(tr('Im Team teilen')))),
               PopupMenuItem(value: 'check', child: ListTile(leading: Icon(Icons.verified_outlined), title: Text(tr('Standard prüfen')))),
               PopupMenuItem(value: 'dup', child: ListTile(leading: Icon(Icons.copy_all_outlined), title: Text(tr('Duplizieren')))),
               if (s.builtin && s.edited)
@@ -1809,4 +1874,147 @@ Future<void> _editTemplate(BuildContext context, Skill s, String? path) async {
       ),
     ),
   );
+}
+
+
+/// Skill(s) als Paket in die Team-Bibliothek stellen (eigener Server mit SSO). Gleicher Name ersetzt die eigene ältere Fassung.
+Future<void> publishToTeam(BuildContext context, List<Skill> skills, String name, String description, {String kind = 'skill'}) async {
+  final app = AppScope.read(context);
+  final m = ScaffoldMessenger.of(context);
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(tr('Im Team teilen')),
+      content: Text('„$name“ ${tr('wird für alle sichtbar, die mit eurem SSO bei diesem Server angemeldet sind. Mitgelieferte Dateien (references/, scripts/) gehen mit – keine Passwörter oder privaten Daten in den Skill schreiben.')}'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Abbrechen'))),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Teilen'))),
+      ],
+    ),
+  );
+  if (ok != true) return;
+  try {
+    final zip = SkillImport.toZip(skills, flows: app.flows.flows);
+    await app.sync.libraryApi({'op': 'publish', 'name': name, 'description': description, 'kind': kind, 'zip': base64Encode(zip)});
+    m.showSnackBar(SnackBar(content: Text('„$name“ ${tr('ist jetzt in der Team-Bibliothek')}')));
+  } catch (e) {
+    m.showSnackBar(SnackBar(content: Text('$e')));
+  }
+}
+
+/// Liste der Team-Bibliothek; gibt das gewählte Paket (ZIP) zurück.
+Future<Uint8List?> pickFromTeam(BuildContext context) async {
+  final app = AppScope.read(context);
+  if (!app.sync.canShare) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Team-Bibliothek: zuerst mit SSO anmelden (Einstellungen → Konto, Daten & Abgleich).'))));
+    return null;
+  }
+  return showSheet<Uint8List>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    builder: (ctx) => _TeamLibrary(app: app),
+  );
+}
+
+class _TeamLibrary extends StatefulWidget {
+  const _TeamLibrary({required this.app});
+  final AppController app;
+  @override
+  State<_TeamLibrary> createState() => _TeamLibraryState();
+}
+
+class _TeamLibraryState extends State<_TeamLibrary> {
+  List<Map<String, dynamic>>? _items;
+  String? _err;
+  String? _busy;
+
+  @override
+  void initState() {
+    super.initState();
+    _load({'op': 'list'});
+  }
+
+  Future<void> _load(Map<String, dynamic> body) async {
+    try {
+      final r = await widget.app.sync.libraryApi(body);
+      if (!mounted) return;
+      setState(() {
+        _items = [for (final x in (r['items'] as List? ?? const [])) (x as Map).cast<String, dynamic>()];
+        _err = null;
+      });
+    } catch (e) {
+      if (mounted) setState(() => _err = '$e');
+    }
+  }
+
+  Future<void> _take(Map<String, dynamic> it) async {
+    setState(() => _busy = '${it['id']}');
+    try {
+      final r = await widget.app.sync.libraryApi({'op': 'get', 'id': it['id']});
+      if (mounted) Navigator.pop(context, base64Decode('${r['zip']}'));
+    } catch (e) {
+      if (mounted) setState(() {
+        _busy = null;
+        _err = '$e';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final items = _items;
+    return SafeArea(
+      child: SizedBox(
+        height: MediaQuery.sizeOf(context).height * 0.7,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
+            child: Text(tr('Team-Bibliothek'), style: t.titleMedium),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+            child: Text(tr('Skills und Plugins, die dein Team über euren Server (SSO) teilt. Übernehmen legt eine eigene Kopie an – du prüfst sie vor dem Speichern.'),
+                style: t.bodySmall),
+          ),
+          if (_err != null) Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 8), child: Text(_err!, style: t.bodySmall?.copyWith(color: Theme.of(context).colorScheme.error))),
+          Expanded(
+            child: items == null
+                ? (_err == null ? const Center(child: CircularProgressIndicator()) : const SizedBox.shrink())
+                : items.isEmpty
+                    ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(tr('Noch nichts geteilt. Im Skill-Editor: ⋮ → „Im Team teilen“.'), textAlign: TextAlign.center)))
+                    : ListView(children: [
+                        for (final it in items)
+                          ListTile(
+                            leading: Icon(it['kind'] == 'plugin' ? Icons.extension_outlined : Icons.auto_awesome),
+                            title: Text('${it['name']}'),
+                            subtitle: Text([
+                              if ('${it['description']}'.isNotEmpty) '${it['description']}',
+                              '${it['mine'] == true ? tr('von dir') : '${tr('von')} ${it['by']}'} · ${_date(it['t'])}${(it['uses'] ?? 0) > 0 ? ' · ${it['uses']}× ${tr('übernommen')}' : ''}',
+                            ].join('\n'), maxLines: 3, overflow: TextOverflow.ellipsis),
+                            isThreeLine: '${it['description']}'.isNotEmpty,
+                            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                              if (it['mine'] == true)
+                                IconButton(
+                                  tooltip: tr('Aus der Bibliothek entfernen'),
+                                  icon: const Icon(Icons.delete_outline),
+                                  onPressed: () => _load({'op': 'remove', 'id': it['id']}),
+                                ),
+                              _busy == '${it['id']}'
+                                  ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))
+                                  : FilledButton.tonal(onPressed: _busy != null ? null : () => _take(it), child: Text(tr('Übernehmen'))),
+                            ]),
+                          ),
+                      ]),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  static String _date(Object? t) {
+    final d = DateTime.fromMillisecondsSinceEpoch(((t as num?)?.toInt() ?? 0) * 1000);
+    return '${d.day}.${d.month}.${d.year}';
+  }
 }

@@ -14,6 +14,13 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.204.0', [
+    'Kostenlimit für Cloud-Modelle (Einstellungen → KI-Anbieter): Verbrauch je Anbieter diesen Monat mit geschätzten Kosten, eigene Preise je 1 Mio. Tokens, Monatslimit – Warnung bei 80 %, beim Limit nutzt Junels bis Monatsende keine Cloud-Modelle mehr. Eigene Rechner und die 2442-API zählen als kostenlos',
+    '„Was ich geändert habe“: Ändert Junels eine Datei (Folie, Abschnitt, Zellen, Text), steht unter der Antwort, was genau – mit Öffnen und Rückgängig je Änderung',
+    'Plugins aus Claude Code / Claude Cowork übernehmen (.plugin, .zip oder GitHub-Link): Skills, Befehle (commands/) und Verbindungen (MCP über das Netz) – Verbindungen erst nach Bestätigung',
+    'Live-Dokumente: In „Dokumente“ lässt sich ein Dokument stündlich, täglich oder wöchentlich aktuell halten – Junels führt den ursprünglichen Auftrag neu aus und ersetzt die Datei; das Ergebnis kommt in die Benachrichtigungen, die alte Fassung ist unter Aktivität zurückholbar',
+    'Team-Bibliothek (mit SSO-Konto, Agent-API v24): Skills im Team teilen (Skill-Editor → ⋮ → „Im Team teilen“) und von Kolleg:innen übernehmen (Importieren → „Aus der Team-Bibliothek“)',
+  ]),
   ('1.203.0', [
     'Geplante Aufgaben wie die Morgen-Übersicht erscheinen nicht mehr zwischen deinen Chats (Reiter, Startbild, Chat-Liste). Ihr Ergebnis kommt immer in die Benachrichtigungen – antippen öffnet den Chat dazu. Ist „Benachrichtigen“ bei der Aufgabe aus, landet es still in der Glocke, ohne Push. Im Verlauf stehen sie weiter unter „Automatisch“',
   ]),

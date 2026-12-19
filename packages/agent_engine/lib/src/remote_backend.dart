@@ -120,6 +120,12 @@ class RemoteBackend implements AgentBackend {
   /// Guardrails: filtert alles, was das Gerät verlässt (z. B. IBAN, Passwörter schwärzen). null = unverändert.
   static String Function(String text)? outboundFilter;
   static String _out(String t) => outboundFilter == null ? t : outboundFilter!(t);
+
+  /// Kostenlimit: vor jeder Anfrage gefragt – null = erlaubt, sonst der Grund (wird als Fehler gemeldet).
+  static String? Function(ProviderConfig cfg)? budgetGuard;
+
+  /// Nach jeder Anfrage: verbrauchte Tokens (vom Anbieter gemeldet, sonst geschätzt).
+  static void Function(ProviderConfig cfg, int inTok, int outTok)? onUsage;
   StreamSubscription<String>? _sub;
   HttpClientRequest? _req;
   bool _stop = false;
@@ -333,7 +339,14 @@ class RemoteBackend implements AgentBackend {
     }
 
     Future<void> run() async {
+      var asked = false;
       try {
+        final blocked = budgetGuard?.call(config);
+        if (blocked != null) {
+          out.add(DoneEvent(FinishReason.error, stats(), blocked));
+          return;
+        }
+        asked = true;
         if (config.kind == ProviderKind.api2442) {
           final r = await _ask2442(msgs, json: json);
           if (_stop) {
@@ -408,6 +421,12 @@ class RemoteBackend implements AgentBackend {
       } finally {
         _sub = null;
         _req = null;
+        if (asked && (text.isNotEmpty || inTok >= 0)) {
+          try {
+            final st = stats();
+            onUsage?.call(config, st.promptTokens, st.generatedTokens);
+          } catch (_) {}
+        }
         await out.close();
       }
     }

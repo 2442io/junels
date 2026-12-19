@@ -346,6 +346,19 @@ class SyncService implements SyncSource {
     return syncHttpPost(_api('share'), {'token': token, ...body}, timeout: const Duration(seconds: 45));
   }
 
+  /// Team-Bibliothek (Agent-API ab v24): Skills/Plugins im Team teilen – op: list | publish | get | remove.
+  Future<Map<String, dynamic>> libraryApi(Map<String, dynamic> body) async {
+    if (!canShare) throw SyncException('Zum Teilen im Team brauchst du die Anmeldung mit SSO (Einstellungen → Konto, Daten & Abgleich).');
+    final token = await Vault.read('sso:token');
+    if (token == null) throw SyncException('Bitte neu mit SSO anmelden.');
+    try {
+      return await syncHttpPost(_api('library'), {'token': token, ...body}, timeout: const Duration(seconds: 45));
+    } on SyncException catch (e) {
+      if ('$e'.contains('404')) throw SyncException('Der Server kann noch keine Team-Bibliothek – Agent-API v24 in /control einspielen.');
+      rethrow;
+    }
+  }
+
   /// Unterstützt der Server SSO? (GET liefert {"sso": true})
   /// Prüft eine Adresse: Läuft dort die Junels Agent-API (mit SSO)? null = nicht erreichbar / keine Agent-API.
   static Future<bool?> probeAgentApi(String base) async {

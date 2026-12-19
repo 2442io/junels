@@ -25,6 +25,8 @@ import '../version.dart';
 import '../data/storage.dart';
 import 'background_work.dart';
 import 'goals.dart';
+import 'cloud_budget.dart';
+import 'live_docs.dart';
 import 'logins.dart';
 import '../tools/agent_extras.dart';
 import 'recipes.dart';
@@ -237,6 +239,26 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
+  /// Datei-Änderung einer Antwort zurücknehmen. Bei mehreren Änderungen an derselben Datei wird auf den Stand
+  /// vor dieser Änderung zurückgesetzt – spätere Änderungen an der Datei fallen damit ebenfalls weg.
+  Future<String> undoChange(ChatEntry e, int index) async {
+    final list = e.changes;
+    if (list == null || index < 0 || index >= list.length) return isEnglish ? 'Nothing to undo.' : 'Nichts zurückzunehmen.';
+    final ch = list[index];
+    if (ch['undone'] == 'true') return isEnglish ? 'Already undone.' : 'Schon zurückgenommen.';
+    if (!await EditFileTool.restore(ch['file']!, ch['snap']!)) {
+      return isEnglish ? 'The snapshot is gone.' : 'Der Schnappschuss ist nicht mehr da.';
+    }
+    for (var i = index; i < list.length; i++) {
+      if (list[i]['file'] == ch['file']) list[i] = {...list[i], 'undone': 'true'};
+    }
+    final conv = conversations.where((c) => c.entries.contains(e)).firstOrNull;
+    if (conv != null) await storage.saveConversation(conv);
+    appLog('Aktivität', 'Änderung zurückgenommen: ${ch['what']} (${ch['file']!.split(Platform.pathSeparator).last})');
+    notifyListeners();
+    return isEnglish ? 'Undone.' : 'Zurückgenommen.';
+  }
+
   /// Nimmt eine protokollierte Aktion zurück. Rückgabe: was geschah (für die Meldung).
   Future<String> undoActivity(Activity a) async {
     final u = a.undo;
@@ -296,6 +318,12 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Ziele mit Plan (Schritte, Fristen, Nachfassen)
   final GoalStore goals = GoalStore();
+
+  /// Kostenlimit und Verbrauch der Cloud-Modelle (je Monat).
+  final CloudBudget budget = CloudBudget();
+
+  /// Dokumente, die Junels von selbst aktuell hält.
+  final LiveDocStore liveDocs = LiveDocStore();
 
   /// Gelernte Wege auf Websites (selbst geschriebene Skills) und ihr Kurator
   final RecipeStore recipes = RecipeStore();
@@ -594,6 +622,22 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       await knowledge.load();
       goals.file = File('${storage.root.path}/goals.json');
       await goals.load();
+      budget.file = File('${storage.root.path}/cloud_budget.json');
+      await budget.load();
+      liveDocs.file = File('${storage.root.path}/live_docs.json');
+      await liveDocs.load();
+      RemoteBackend.budgetGuard = (cfg) => budget.guard(cfg, english: isEnglish);
+      RemoteBackend.onUsage = (cfg, i, o) {
+        if (budget.record(cfg, i, o)) {
+          unawaited(notifyUser(
+              NotifyKind.warnung,
+              isEnglish ? 'Cloud cost: 80 % of your monthly limit' : 'Cloud-Kosten: 80 % des Monatslimits',
+              isEnglish
+                  ? '${CloudBudget.eur(budget.spentEur)} of ${CloudBudget.eur(budget.limitEur)} used this month. At the limit Junels stops using cloud models.'
+                  : 'Diesen Monat ${CloudBudget.eur(budget.spentEur)} von ${CloudBudget.eur(budget.limitEur)} verbraucht. Beim Limit nutzt Junels keine Cloud-Modelle mehr.',
+              source: 'cloud-budget'));
+        }
+      };
       recipes.file = File('${storage.root.path}/recipes.json');
       await recipes.load();
       graph = KnowledgeGraph(File('${storage.root.path}/graph.json'));
@@ -652,7 +696,13 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         CreateTextTool(out),
         CreateExcelTool(out),
         CreatePresentationTool(out),
-        EditFileTool(out, onSnapshot: (file, snap) {
+        EditFileTool(out, onSnapshot: (file, snap, what) {
+          // „Was ich geändert habe“ unter der Antwort – mit Rückgängig
+          final ans = _runningAnswer;
+          if (ans != null) {
+            (ans.changes ??= []).add({'file': file, 'what': what, 'snap': snap});
+            notifyListeners();
+          }
           // vor jeder Änderung ein Schnappschuss – unter Aktivität „Rückgängig“
           unawaited(logActivity(Activity(
               kind: 'file',
@@ -8123,6 +8173,13 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         return; // einer nach dem anderen
       }
     }
+    if (deviceOnline && canChat) {
+      final d = liveDocs.docs.where((x) => x.isDue(now) && File(x.path).existsSync()).firstOrNull;
+      if (d != null) {
+        unawaited(refreshLiveDoc(d));
+        return;
+      }
+    }
     if (_promptQueue.isNotEmpty) {
       // erst herausnehmen, dann suchen (früher lief removeAt je Eintrag der Liste → RangeError)
       final id = _promptQueue.removeAt(0);
@@ -8268,6 +8325,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       c.id == feedId ||
       c.id.startsWith('routine-') ||
       c.id.startsWith('plan-') ||
+      c.id.startsWith('live-') ||
       c.id.startsWith('flowrun-') ||
       c.id == 'automatik' ||
       c.id == 'mcp-extern';
@@ -8279,6 +8337,60 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       conversations.insert(0, c);
     }
     return c;
+  }
+
+  /// Live-Dokument neu erstellen: Auftrag im eigenen Hintergrund-Chat, neue Datei über die alte kopieren
+  /// (Name und Ort bleiben), Ergebnis in die Benachrichtigungen.
+  Future<String> refreshLiveDoc(LiveDoc d) async {
+    if (running) return isEnglish ? 'Busy – try again in a moment.' : 'Gerade beschäftigt – gleich nochmal.';
+    final id = 'live-${d.id}';
+    var conv = conversations.where((x) => x.id == id).firstOrNull;
+    if (conv == null) {
+      conv = Conversation(id: id, title: 'Live: ${d.name}', internetAllowed: true);
+      conversations.insert(0, conv);
+    }
+    d.lastRun = DateTime.now(); // auch bei Fehler nicht sofort wiederholen
+    await liveDocs.save();
+    final before = conv.entries.length;
+    await send(liveDocPrompt(d, english: isEnglish), target: conv, noHistory: true);
+    final answer = conv.entries.length > before ? conv.entries.last : null;
+    final ext = d.name.split('.').last.toLowerCase();
+    final fresh = answer?.files.where((f) => f.toLowerCase().endsWith('.$ext') && f != d.path).lastOrNull;
+    if (fresh == null || !File(fresh).existsSync()) {
+      d.lastError = answer?.error ?? (isEnglish ? 'No new file was created.' : 'Es wurde keine neue Datei erstellt.');
+      await liveDocs.save();
+      await notifier.send(NotifyKind.warnung, isEnglish ? 'Live document not updated' : 'Live-Dokument nicht aktualisiert',
+          '${d.name}: ${d.lastError}', target: conv.id, source: 'live:${d.id}', inboxOnly: true);
+      return d.lastError!;
+    }
+    try {
+      // alte Fassung als Schnappschuss (Rückgängig), dann ersetzen
+      final snap = await EditFileTool.snapshot(File(d.path), File(d.path).parent);
+      await File(fresh).copy(d.path);
+      final meta = File('${File(fresh).parent.path}/.${fresh.split(Platform.pathSeparator).last}.junels.json');
+      if (await meta.exists()) await meta.copy('${File(d.path).parent.path}/.${d.name}.junels.json');
+      if (snap != null) {
+        unawaited(logActivity(Activity(
+            kind: 'file',
+            title: isEnglish ? 'Live document updated' : 'Live-Dokument aktualisiert',
+            detail: d.name,
+            approval: isEnglish ? 'Keep up to date' : 'Aktuell halten',
+            conversationId: conv.id,
+            undo: {'op': 'snapshot', 'file': d.path, 'snap': snap})));
+      }
+    } catch (e) {
+      d.lastError = '$e';
+      await liveDocs.save();
+      return d.lastError!;
+    }
+    d.lastError = null;
+    await liveDocs.save();
+    final what = (answer?.text ?? '').replaceAll(RegExp(r'[#*_`>|]'), '').replaceAll(RegExp(r'\s+'), ' ').trim();
+    await notifyUser(NotifyKind.ergebnis, isEnglish ? 'Updated: ${d.name}' : 'Aktualisiert: ${d.name}',
+        what.length > 200 ? '${what.substring(0, 200)}…' : what,
+        target: conv.id, source: 'live:${d.id}');
+    notifyListeners();
+    return isEnglish ? 'Updated.' : 'Aktualisiert.';
   }
 
   /// Früher: ein Chat je Routine. Jetzt landet alles in der Sammlung „Ergebnisse“ (Name bleibt für alte Aufrufer).

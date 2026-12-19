@@ -707,8 +707,31 @@ class EditFileTool extends AgentTool {
   final OutputSpace out;
 
   /// Vor jeder Änderung: Schnappschuss der Datei (und ihrer Quelle) – zum Rückgängigmachen.
-  /// Aufruf mit (Datei, Ordner des Schnappschusses).
-  final void Function(String file, String snapshot)? onSnapshot;
+  /// Aufruf mit (Datei, Ordner des Schnappschusses, was geändert wird – in Worten).
+  final void Function(String file, String snapshot, String what)? onSnapshot;
+
+  /// Was eine Änderung tut, in Worten – für „Was ich geändert habe“.
+  static String describe(Map<String, dynamic> args) {
+    final a = (args['aktion'] ?? '').toString();
+    final folie = int.tryParse('${args['folie'] ?? ''}') ?? 0;
+    final abschnitt = (args['abschnitt'] ?? '').toString().trim();
+    final suchen = (args['suchen'] ?? '').toString().trim();
+    final inhalt = (args['inhalt'] ?? '').toString().trim();
+    final zellen = (args['zellen'] ?? '').toString().trim();
+    String short(String t) => t.length > 40 ? '${t.substring(0, 38)}…' : t;
+    final verb = switch (a) { 'ersetzen' => 'ersetzt', 'einfuegen' => 'eingefügt', 'loeschen' => 'gelöscht', _ => 'geändert' };
+    if (zellen.isNotEmpty) {
+      final cells = parseCells(zellen).keys.toList();
+      return 'Zellen ${cells.take(6).join(', ')}${cells.length > 6 ? ' …' : ''} gesetzt${abschnitt.isEmpty ? '' : ' (Blatt $abschnitt)'}';
+    }
+    if (suchen.isNotEmpty) return '„${short(suchen)}“ → „${short(inhalt)}“';
+    if (folie > 0) return 'Folie $folie $verb';
+    if (abschnitt.isNotEmpty) {
+      final isNum = int.tryParse(abschnitt) != null;
+      return '${isNum ? 'Abschnitt $abschnitt' : '„${short(abschnitt)}“'} $verb${a == 'einfuegen' ? ' (danach)' : ''}';
+    }
+    return a == 'einfuegen' ? 'Inhalt angehängt' : 'Inhalt $verb';
+  }
 
   /// Kopie von Datei + Junels-Quelle in einen eigenen Ordner; gibt ihn zurück.
   static Future<String?> snapshot(File f, Directory base) async {
@@ -809,7 +832,7 @@ class EditFileTool extends AgentTool {
     final action = (args['aktion'] ?? 'anzeigen').toString();
     if (action != 'anzeigen' && onSnapshot != null) {
       final snap = await snapshot(f, out.dir);
-      if (snap != null) onSnapshot!(f.path, snap);
+      if (snap != null) onSnapshot!(f.path, snap, describe(args));
     }
     final inhalt = (args['inhalt'] ?? '').toString().trim();
     final suchen = (args['suchen'] ?? '').toString();
