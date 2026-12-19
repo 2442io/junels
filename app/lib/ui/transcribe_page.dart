@@ -4,6 +4,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'floating_junels.dart' show immersiveLeading, immersiveLeadingWidth;
+
 import '../state/app_scope.dart';
 import '../state/meeting_audio.dart' show MeetingModels;
 import '../state/transcriber.dart';
@@ -104,12 +106,16 @@ class _TranscribePageState extends State<TranscribePage> {
           child: Scaffold(
             appBar: AppBar(
               title: Text(tr('Mitschrift')),
-              leading: IconButton(
-                icon: const Icon(Icons.close),
-                tooltip: tr('Verwerfen'),
-                onPressed: () async {
-                  if (await _confirmDiscard() && context.mounted) Navigator.of(context).pop();
-                },
+              leadingWidth: immersiveLeadingWidth(context, button: true),
+              leading: immersiveLeading(
+                context,
+                button: IconButton(
+                  icon: const Icon(Icons.close),
+                  tooltip: tr('Verwerfen'),
+                  onPressed: () async {
+                    if (await _confirmDiscard() && context.mounted) Navigator.of(context).pop();
+                  },
+                ),
               ),
             ),
             body: Column(children: [

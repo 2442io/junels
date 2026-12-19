@@ -2022,6 +2022,16 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   /// Pocket TTS laden und als Stimme setzen (am Desktop automatisch beim ersten Gespräch).
+  /// Im Gespräch weggewischter Vorschlag – bleibt weg, bis sich das Angebot ändert (der Schlüssel enthält es).
+  bool voiceHintHidden(String key) => settings.voiceHintsHidden.contains(key);
+
+  Future<void> hideVoiceHint(String key) async {
+    if (voiceHintHidden(key)) return;
+    settings.voiceHintsHidden = [...settings.voiceHintsHidden, key];
+    await storage.saveSettings(settings);
+    notifyListeners();
+  }
+
   Future<void> adoptNewDefaultVoice({bool dismiss = false}) async {
     final e = newDefaultVoice;
     settings.pocketOffered = true;

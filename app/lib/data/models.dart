@@ -618,6 +618,7 @@ class AppSettings {
     this.voiceModel = true,
     this.voiceModelId,
     this.pocketOffered = false,
+    this.voiceHintsHidden = const [],
     this.pocketVoice = '',
     this.voiceEnglish = true,
     this.voiceNearField = true,
@@ -728,7 +729,7 @@ class AppSettings {
   static const deviceKeys = [
     'contextSize', 'contextAuto', 'lastModelId', 'autoLoadLastModel', 'enabledTools', 'darkMode', 'uiStyle', 'designVersion', 'appLanguage', 'guard', 'sttModelId',
     'ttsVoiceId', 'systemVoice', 'sttLanguage', 'autoSpeak', 'sendAfterVoice', 'voiceManualEnd', 'voiceWakeWord',
-    'voiceBargeIn', 'routing', 'autoModel', 'hybridFirst', 'hybridTarget', 'voicePauseMs', 'voiceSmartTurn', 'voiceBackchannel', 'voiceModel', 'voiceModelId', 'pocketOffered', 'pocketVoice', 'voiceEnglish', 'voiceNearField',
+    'voiceBargeIn', 'routing', 'autoModel', 'hybridFirst', 'hybridTarget', 'voicePauseMs', 'voiceSmartTurn', 'voiceBackchannel', 'voiceModel', 'voiceModelId', 'pocketOffered', 'voiceHintsHidden', 'pocketVoice', 'voiceEnglish', 'voiceNearField',
     'voiceSmartVad', 'activeProfileId', 'allowedApps', 'modelSpeeds', 'heartbeat', 'fastModelId', 'strongModelId', 'subtaskModel', 'automationModel', 'voiceRouting', 'qualityLast', 'magnitudeOffered', 'computeViaMagnitude',
   ];
 
@@ -817,6 +818,7 @@ class AppSettings {
   String pocketVoice; // eingebaute Pocket-TTS-Stimme ('' = Vorgabe des Pakets)
   bool voiceEnglish; // englische Passagen in deutschem Text mit dem englischen Pocket-Paket sprechen
   bool pocketOffered; // neue Standardstimme (Pocket TTS) wurde schon eingerichtet/angeboten
+  List<String> voiceHintsHidden; // im Gespräch weggewischte Vorschläge (z. B. „faster-voice:piper-de-thorsten“)
   int voicePauseMs; // Gesprächsmodus: so lange Pause beendet die Äußerung
   bool voiceNearField; // Gesprächsmodus: leisere Stimmen im Hintergrund ignorieren
   bool voiceSmartVad; // Gesprächsmodus: Silero-Spracherkennung statt nur Lautstärke
@@ -958,6 +960,7 @@ class AppSettings {
         'voiceModel': voiceModel,
         'voiceModelId': voiceModelId,
         'pocketOffered': pocketOffered,
+        'voiceHintsHidden': voiceHintsHidden,
         'pocketVoice': pocketVoice,
         'voiceEnglish': voiceEnglish,
         'voiceNearField': voiceNearField,
@@ -1072,6 +1075,7 @@ class AppSettings {
         voiceModel: j['voiceModel'] as bool? ?? true,
         voiceModelId: j['voiceModelId'] as String?,
         pocketOffered: j['pocketOffered'] as bool? ?? false,
+        voiceHintsHidden: (j['voiceHintsHidden'] as List?)?.cast<String>() ?? const [],
         pocketVoice: j['pocketVoice'] as String? ?? '',
         voiceEnglish: j['voiceEnglish'] as bool? ?? true,
         voiceNearField: j['voiceNearField'] as bool? ?? true,

@@ -8,12 +8,14 @@ import 'dart:math' as math;
 import '../state/native_files.dart';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show HapticFeedback;
 
 import 'nav.dart' show ShellControls;
 import 'junels_figure.dart';
+import 'floating_junels.dart' show immersiveLeading, immersiveLeadingWidth;
 import 'theme.dart';
 
-import '../state/app_controller.dart' show NetworkChoice;
+import '../state/app_controller.dart' show AppController, NetworkChoice;
 import '../state/app_scope.dart';
 import '../state/conversation_mode.dart';
 import 'internet_menu.dart';
@@ -55,6 +57,7 @@ class _ConversationPageState extends State<ConversationPage> {
   void initState() {
     super.initState();
     ShellControls.immersive.value++;
+    conv.turns.addListener(_onTurns);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       try {
         await conv.start(inChat: widget.inChat);
@@ -67,6 +70,8 @@ class _ConversationPageState extends State<ConversationPage> {
   @override
   void dispose() {
     WidgetsBinding.instance.addPostFrameCallback((_) => ShellControls.immersive.value = (ShellControls.immersive.value - 1).clamp(0, 9));
+    conv.turns.removeListener(_onTurns);
+    _scroll.dispose();
     conv.stop();
     super.dispose();
   }
@@ -81,53 +86,102 @@ class _ConversationPageState extends State<ConversationPage> {
     app.showChatRequest.value++;
   }
 
+  // ---- Verlauf: mitscrollen, solange du unten bist; liest du weiter oben, bleibt die Stelle stehen
+  final _scroll = ScrollController();
+  bool _atEnd = true;
+  bool _detailsOpen = false;
+
+  void _onTurns() {
+    if (!_atEnd) {
+      setState(() {}); // Knopf „Zum Ende“ zeigen
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scroll.hasClients) _scroll.jumpTo(_scroll.position.maxScrollExtent);
+    });
+  }
+
+  bool _onScroll(ScrollNotification n) {
+    final end = n.metrics.pixels >= n.metrics.maxScrollExtent - 48;
+    if (end != _atEnd) setState(() => _atEnd = end);
+    return false;
+  }
+
+  void _toEnd() {
+    if (!_scroll.hasClients) return;
+    _scroll.animateTo(_scroll.position.maxScrollExtent, duration: const Duration(milliseconds: 280), curve: Curves.easeOut);
+  }
+
+  /// Tipp auf die Figur oder „Unterbrechen“ – mit fühlbarer Rückmeldung, auch wenn es nichts zu unterbrechen gab.
+  void _interrupt() {
+    if (conv.interrupt()) {
+      HapticFeedback.mediumImpact();
+    } else {
+      HapticFeedback.selectionClick();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
     final scheme = Theme.of(context).colorScheme;
-    final t = Theme.of(context).textTheme;
+    final narrow = MediaQuery.sizeOf(context).width < 600;
+    final voiceName = app.ttsVoicePath == null
+        ? (app.voiceTooSlow ? tr('Gerät (schneller)') : tr('System'))
+        : (app.settings.ttsVoiceId ?? '').startsWith('pocket')
+            ? 'Pocket'
+            : (app.settings.ttsVoiceId ?? '').startsWith('kokoro')
+                ? 'Kokoro'
+                : 'Piper';
     return Scaffold(
       backgroundColor: scheme.surface,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
+        leadingWidth: immersiveLeadingWidth(context),
+        leading: immersiveLeading(context),
         title: Text(tr('Gespräch')),
         actions: [
           // Wechsel Gespräch → Text: im selben Chat schriftlich weiter
-          TextButton.icon(
-            onPressed: _toText,
-            icon: const Icon(Icons.keyboard_outlined, size: 18),
-            label: Text(tr('Als Text weiter')),
-          ),
-          // KI-Modus (Gerät, Cloud, Hybrid …) auch im Gespräch umschaltbar
-          AiModeMenu(compact: MediaQuery.sizeOf(context).width < 600, target: app.conversation.target),
-          const SizedBox(width: 6),
-          const InternetMenu(),
-          IconButton(
-            tooltip: tr('Anruf-Assistent: Junels telefoniert für dich'),
-            icon: const Icon(Icons.phone_forwarded_outlined),
-            onPressed: () async {
-              await conv.stop();
-              if (context.mounted) await openCallAssistant(context);
+          narrow
+              ? IconButton(tooltip: tr('Als Text weiter'), onPressed: _toText, icon: const Icon(Icons.keyboard_outlined))
+              : TextButton.icon(onPressed: _toText, icon: const Icon(Icons.keyboard_outlined, size: 18), label: Text(tr('Als Text weiter'))),
+          // KI-Modus (Gerät, Cloud, Hybrid …) und Internet auch im Gespräch umschaltbar
+          AiModeMenu(compact: narrow, target: app.conversation.target),
+          const InternetMenu(compact: true),
+          // Seltenes in ein Menü statt in die Leiste
+          PopupMenuButton<String>(
+            tooltip: tr('Mehr'),
+            icon: const Icon(Icons.more_vert),
+            onSelected: (v) async {
+              if (v == 'settings') {
+                _showVoiceSettings(context);
+              } else if (v == 'call') {
+                await conv.stop();
+                if (context.mounted) await openCallAssistant(context);
+              }
             },
-          ),
-          IconButton(
-            tooltip: tr('Einstellungen'),
-            icon: const Icon(Icons.tune),
-            onPressed: () => _showVoiceSettings(context),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: Center(
-              child: Text(
-                app.ttsVoicePath == null ? (app.voiceTooSlow ? tr('Stimme: Gerät (schneller)') : tr('Stimme: System')) : (app.settings.ttsVoiceId ?? '').startsWith('pocket')
-                        ? tr('Stimme: Pocket')
-                        : (app.settings.ttsVoiceId ?? '').startsWith('kokoro')
-                            ? tr('Stimme: Kokoro')
-                            : tr('Stimme: Piper'),
-                style: t.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
+            itemBuilder: (ctx) => [
+              PopupMenuItem(
+                value: 'settings',
+                child: ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.tune),
+                  title: Text(tr('Gesprächs-Einstellungen')),
+                  subtitle: Text('${tr('Stimme')}: $voiceName'),
+                ),
               ),
-            ),
+              PopupMenuItem(
+                value: 'call',
+                child: ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.phone_forwarded_outlined),
+                  title: Text(tr('Anruf-Assistent')),
+                  subtitle: Text(tr('Junels telefoniert für dich')),
+                ),
+              ),
+            ],
           ),
+          const SizedBox(width: 4),
         ],
       ),
       body: SafeArea(
@@ -135,322 +189,637 @@ class _ConversationPageState extends State<ConversationPage> {
             ? Center(
                 child: Padding(
                   padding: const EdgeInsets.all(24),
-                  child: Text(_startError!, textAlign: TextAlign.center, style: TextStyle(color: scheme.error)),
+                  child: _Notice(kind: _NoticeKind.warn, icon: Icons.error_outline, title: tr('Gespräch konnte nicht starten'), text: _startError!),
                 ),
               )
             : ValueListenableBuilder<ConvState>(
                 valueListenable: conv.state,
-                builder: (context, st, _) => Column(
-                  children: [
-                    const SizedBox(height: 12),
-                    // was der Nutzer zuletzt gesagt hat
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 24),
-                      child: ValueListenableBuilder<String>(
-                        valueListenable: conv.userText,
-                        // nur das Ende zeigen: ein langer Satz darf Figur und Antwort nicht aus dem Bild schieben
-                        builder: (context, u, _) => Text(
-                          u.isEmpty ? tr('Sag einfach etwas …') : (u.length > 150 ? '„… ${u.substring(u.length - 150).trimLeft()}“' : '„$u“'),
-                          maxLines: 4,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.center,
-                          style: t.titleMedium?.copyWith(color: scheme.onSurfaceVariant),
-                        ),
-                      ),
-                    ),
-                    Expanded(
-                      child: Center(
-                        child: GestureDetector(
-                          // Kreis = „Fertig – antworten“ beim Zuhören, „Unterbrechen“ beim Sprechen
-                          onTap: () => st == ConvState.hearing || st == ConvState.listening
-                              ? conv.finishSpeaking()
-                              : conv.interrupt(),
-                          child: ValueListenableBuilder<double>(
-                            valueListenable: conv.level,
-                            builder: (context, lvl, _) => FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: app.settings.uiStyle == 'begleiter' ? _FigureOrb(state: st, level: lvl) : _Orb(state: st, level: lvl),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    Text(st.label, style: t.titleMedium),
-                    ValueListenableBuilder<bool>(
-                      valueListenable: conv.needsName,
-                      builder: (context, need, _) => need && st == ConvState.listening
-                          ? Padding(
-                              padding: const EdgeInsets.only(top: 4),
-                              child: Text('Sag „${conv.agentName}, …“ oder tipp auf den Kreis',
-                                  style: t.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
-                            )
-                          : st == ConvState.speaking
-                              ? Padding(
-                                  padding: const EdgeInsets.only(top: 4),
-                                  child: Text(
-                                      app.settings.voiceWakeWord
-                                          ? 'Unterbrechen: „${conv.agentName}“ sagen oder Kreis tippen'
-                                          : app.settings.voiceBargeIn
-                                              ? tr('Unterbrechen: einfach reinreden oder Kreis tippen')
-                                              : tr('Unterbrechen: Kreis tippen'),
-                                      style: t.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
-                                )
-                              : const SizedBox.shrink(),
-                    ),
-                    if (st == ConvState.hearing)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Text(tr('Tipp auf den Kreis, wenn du fertig bist'),
-                            style: t.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
-                      ),
-                    ValueListenableBuilder<bool>(
-                      valueListenable: conv.manualEnd,
-                      builder: (context, manual, _) {
-                        if (!manual) return const SizedBox(height: 8);
-                        if (st == ConvState.hearing || st == ConvState.listening || st == ConvState.transcribing) {
-                          return Padding(
-                            padding: const EdgeInsets.fromLTRB(24, 12, 24, 4),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                TextButton.icon(
-                                  onPressed: conv.discardSpeaking,
-                                  icon: const Icon(Icons.delete_outline),
-                                  label: Text(tr('Verwerfen')),
-                                ),
-                                const SizedBox(width: 12),
-                                FilledButton.icon(
-                                  style: FilledButton.styleFrom(
-                                      padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 18)),
-                                  onPressed: conv.finishSpeaking,
-                                  icon: const Icon(Icons.send),
-                                  label: Text(tr('Fertig – antworten')),
-                                ),
-                              ],
-                            ),
-                          );
+                builder: (context, st, _) => ValueListenableBuilder<List<VoiceTurn>>(
+                  valueListenable: conv.turns,
+                  builder: (context, turns, _) {
+                    final empty = turns.isEmpty;
+                    return Column(children: [
+                      // 1 – Status: wer gerade dran ist. Ohne Verlauf groß, danach kompakt oben.
+                      _StatusHeader(state: st, conv: conv, large: empty, onTapFigure: () {
+                        if (st == ConvState.hearing || st == ConvState.listening) {
+                          conv.finishSpeaking();
+                        } else {
+                          _interrupt();
                         }
-                        return Padding(
-                          padding: const EdgeInsets.only(top: 6, bottom: 8),
-                          child: Text(
-                            st == ConvState.listening ? tr('Absender-Modus: sprich, dann auf „Fertig“ tippen') : '',
-                            style: t.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-                          ),
-                        );
-                      },
-                    ),
-                    // Antwort des Agenten (live)
-                    SizedBox(
-                      height: 140,
-                      child: SingleChildScrollView(
-                        reverse: true,
-                        padding: const EdgeInsets.symmetric(horizontal: 28),
-                        child: ValueListenableBuilder<String>(
-                          valueListenable: conv.agentText,
-                          builder: (context, a, _) => Column(mainAxisSize: MainAxisSize.min, children: [
-                            Text(
-                              a,
-                              textAlign: TextAlign.center,
-                              style: t.bodyLarge,
+                      }),
+                      // 2 – Dialog zum Nachlesen und Scrollen
+                      Expanded(
+                        child: empty
+                            ? _EmptyDialog(conv: conv)
+                            : Stack(children: [
+                                NotificationListener<ScrollNotification>(
+                                  onNotification: _onScroll,
+                                  child: _Dialog(conv: conv, turns: turns, state: st, controller: _scroll),
+                                ),
+                                if (!_atEnd)
+                                  Positioned(
+                                    right: 16,
+                                    bottom: 8,
+                                    child: FloatingActionButton.small(
+                                      heroTag: 'conv-end',
+                                      tooltip: tr('Zum Ende'),
+                                      onPressed: _toEnd,
+                                      child: const Icon(Icons.arrow_downward),
+                                    ),
+                                  ),
+                              ]),
+                      ),
+                      // 3 – Information: Technik-Details, zugeklappt
+                      _InfoStrip(conv: conv, open: _detailsOpen, onToggle: () => setState(() => _detailsOpen = !_detailsOpen)),
+                      // 4 – Was dich zum Handeln einlädt: Rückfragen, Fehler, Vorschläge
+                      _ActionArea(conv: conv, state: st),
+                      // 5 – Steuerung
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                          children: [
+                            _RoundButton(icon: Icons.auto_awesome, label: tr('Skill'), onTap: () => _pickSkill(context, conv)),
+                            ValueListenableBuilder<bool>(
+                              valueListenable: conv.muted,
+                              builder: (context, m, _) => _RoundButton(
+                                icon: m ? Icons.mic_off : Icons.mic,
+                                label: m ? tr('Stumm') : tr('Mikrofon'),
+                                onTap: conv.toggleMute,
+                                active: !m,
+                              ),
                             ),
-                            if (a.trim().isNotEmpty) const Center(child: AiNotice(compact: true)),
-                          ]),
+                            // Nur aktiv, wenn es etwas zu unterbrechen gibt (spricht, denkt, erkennt, Ton läuft nach)
+                            ValueListenableBuilder<bool>(
+                              valueListenable: app.voice.output.speaking,
+                              builder: (context, speaking, _) => _RoundButton(
+                                icon: Icons.pan_tool_outlined,
+                                label: tr('Unterbrechen'),
+                                onTap: conv.canInterrupt ? _interrupt : null,
+                              ),
+                            ),
+                            _RoundButton(
+                              icon: Icons.call_end,
+                              label: tr('Beenden'),
+                              color: scheme.error,
+                              onTap: () => Navigator.of(context).pop(),
+                            ),
+                          ],
                         ),
                       ),
+                    ]);
+                  },
+                ),
+              ),
+      ),
+    );
+  }
+}
+
+/// Oben: Figur (antippen = fertig / unterbrechen), Zustand in einem Wort und der eine passende Hinweis.
+class _StatusHeader extends StatelessWidget {
+  const _StatusHeader({required this.state, required this.conv, required this.large, required this.onTapFigure});
+  final ConvState state;
+  final ConversationMode conv;
+  final bool large;
+  final VoidCallback onTapFigure;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final t = Theme.of(context).textTheme;
+    final st = state;
+    final figure = GestureDetector(
+      onTap: onTapFigure,
+      child: ValueListenableBuilder<double>(
+        valueListenable: conv.level,
+        builder: (context, lvl, _) => app.settings.uiStyle == 'begleiter' ? _FigureOrb(state: st, level: lvl) : _Orb(state: st, level: lvl),
+      ),
+    );
+    final hint = ValueListenableBuilder<bool>(
+      valueListenable: conv.needsName,
+      builder: (context, need, _) {
+        final String? h = switch (st) {
+          ConvState.listening when need => 'Sag „${conv.agentName}, …“ oder tipp auf die Figur',
+          ConvState.listening => conv.manualEnd.value ? tr('Sprich, dann auf „Fertig – antworten“ tippen') : null,
+          ConvState.hearing => tr('Tipp auf die Figur, wenn du fertig bist'),
+          ConvState.speaking => app.settings.voiceWakeWord
+              ? 'Unterbrechen: „${conv.agentName}“ sagen oder Figur tippen'
+              : app.settings.voiceBargeIn
+                  ? tr('Unterbrechen: einfach reinreden oder Figur tippen')
+                  : tr('Unterbrechen: Figur tippen'),
+          ConvState.thinking || ConvState.transcribing => tr('Unterbrechen: Figur tippen'),
+          ConvState.off => null,
+        };
+        return h == null
+            ? const SizedBox.shrink()
+            : Text(h, textAlign: large ? TextAlign.center : TextAlign.start, style: t.bodySmall?.copyWith(color: scheme.onSurfaceVariant));
+      },
+    );
+    // Stimme erkannt? – gehört zum Zustand, nicht zu den Technik-Details
+    final voiced = ValueListenableBuilder<bool>(
+      valueListenable: conv.voiced,
+      builder: (context, v, _) => Tooltip(
+        message: v ? tr('Stimme erkannt') : tr('keine Stimme'),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 120),
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(shape: BoxShape.circle, color: v ? Colors.green : scheme.outlineVariant),
+        ),
+      ),
+    );
+    final label = Row(mainAxisSize: MainAxisSize.min, children: [
+      voiced,
+      const SizedBox(width: 8),
+      Flexible(child: Text(st.label, style: t.titleMedium)),
+    ]);
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 260),
+      curve: Curves.easeOut,
+      alignment: Alignment.topCenter,
+      child: large
+          ? Padding(
+              padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                SizedBox(height: 240, child: FittedBox(fit: BoxFit.scaleDown, child: figure)),
+                const SizedBox(height: 8),
+                label,
+                const SizedBox(height: 4),
+                hint,
+              ]),
+            )
+          : Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: Row(children: [
+                SizedBox(width: 76, height: 76, child: FittedBox(fit: BoxFit.contain, child: figure)),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                    label,
+                    const SizedBox(height: 2),
+                    hint,
+                  ]),
+                ),
+              ]),
+            ),
+    );
+  }
+}
+
+/// Noch nichts gesagt: kurz erklären, was geht.
+class _EmptyDialog extends StatelessWidget {
+  const _EmptyDialog({required this.conv});
+  final ConversationMode conv;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final t = Theme.of(context).textTheme;
+    return ValueListenableBuilder<String>(
+      valueListenable: conv.userText,
+      builder: (context, u, _) => Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 12),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(
+              u.isEmpty ? tr('Sag einfach etwas …') : '„$u“',
+              textAlign: TextAlign.center,
+              style: t.titleMedium?.copyWith(color: u.isEmpty ? scheme.onSurfaceVariant : scheme.onSurface),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              tr('Skills per Stimme: „Skill Preis-Scout, RTX 4070“ – oder unten wählen.'),
+              textAlign: TextAlign.center,
+              style: t.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// Der Dialog wie im Chat: deine Sätze rechts, Junels links – nachlesen, scrollen, markieren.
+class _Dialog extends StatelessWidget {
+  const _Dialog({required this.conv, required this.turns, required this.state, required this.controller});
+  final ConversationMode conv;
+  final List<VoiceTurn> turns;
+  final ConvState state;
+  final ScrollController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final t = Theme.of(context).textTheme;
+    final lastAgent = turns.lastIndexWhere((x) => !x.user && !x.earlier);
+    final firstNew = turns.indexWhere((x) => !x.earlier);
+    final files = conv.lastFiles;
+    return ValueListenableBuilder<String>(
+      valueListenable: conv.userText,
+      builder: (context, live, _) {
+        // Was du gerade sagst (Live-Mitschrift), bevor es als Frage im Verlauf steht
+        final lastUser = turns.lastWhere((x) => x.user, orElse: () => const VoiceTurn(user: true, text: ''));
+        final showLive = (state == ConvState.hearing || state == ConvState.transcribing || state == ConvState.listening) &&
+            live.trim().isNotEmpty &&
+            live != lastUser.text;
+        return ListView(
+          controller: controller,
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+          children: [
+            for (var i = 0; i < turns.length; i++) ...[
+              if (i == firstNew && firstNew > 0)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  child: Row(children: [
+                    const Expanded(child: Divider()),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      child: Text(tr('Gespräch'), style: t.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
                     ),
-                    // Im Gespräch erstellte Dateien: antippen öffnet sie
-                    if (conv.lastFiles.isNotEmpty)
+                    const Expanded(child: Divider()),
+                  ]),
+                ),
+              _Bubble(turn: turns[i]),
+              if (i == lastAgent) ...[
+                if (files.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4, bottom: 4),
+                    child: Wrap(spacing: 8, runSpacing: 4, children: [
+                      for (final f in files)
+                        ActionChip(
+                          avatar: const Icon(Icons.insert_drive_file_outlined, size: 18),
+                          label: Text(f.split(Platform.pathSeparator).last, overflow: TextOverflow.ellipsis),
+                          onPressed: () => NativeFiles.open(f),
+                        ),
+                    ]),
+                  ),
+                const Align(alignment: Alignment.centerLeft, child: AiNotice(compact: true)),
+              ],
+            ],
+            if (showLive) _Bubble(turn: VoiceTurn(user: true, text: live), live: true),
+            if (state == ConvState.thinking && (turns.isEmpty || turns.last.user))
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 6, left: 4),
+                  child: SizedBox(width: 28, height: 12, child: LinearProgressIndicator(borderRadius: BorderRadius.circular(6))),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _Bubble extends StatelessWidget {
+  const _Bubble({required this.turn, this.live = false});
+  final VoiceTurn turn;
+  final bool live;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final c = AppColors.of(context);
+    final t = Theme.of(context).textTheme;
+    final user = turn.user;
+    final dim = turn.earlier || live;
+    return Align(
+      alignment: user ? Alignment.centerRight : Alignment.centerLeft,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * (user ? 0.8 : 0.9)),
+        child: Opacity(
+          opacity: dim ? 0.65 : 1,
+          child: Container(
+            margin: const EdgeInsets.symmetric(vertical: 4),
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+            decoration: BoxDecoration(
+              color: user ? c.mintSoft : scheme.surfaceContainerHigh,
+              borderRadius: BorderRadius.only(
+                topLeft: const Radius.circular(18),
+                topRight: const Radius.circular(18),
+                bottomLeft: Radius.circular(user ? 18 : 4),
+                bottomRight: Radius.circular(user ? 4 : 18),
+              ),
+            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              SelectableText(
+                live ? '${turn.text.replaceAll(RegExp(r'\s*…$'), '')} …' : turn.text,
+                style: t.bodyLarge?.copyWith(fontStyle: live ? FontStyle.italic : null),
+              ),
+              if (turn.interrupted)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(Icons.pan_tool_outlined, size: 13, color: scheme.onSurfaceVariant),
+                    const SizedBox(width: 4),
+                    Text(tr('unterbrochen'), style: t.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
+                  ]),
+                ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Information (violett): Zeiten der letzten Runde, Tipps und Hinweise zum Modell – zugeklappt, auf Wunsch offen.
+class _InfoStrip extends StatelessWidget {
+  const _InfoStrip({required this.conv, required this.open, required this.onToggle});
+  final ConversationMode conv;
+  final bool open;
+  final VoidCallback onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context);
+    final c = AppColors.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final t = Theme.of(context).textTheme;
+    return ValueListenableBuilder<String>(
+      valueListenable: conv.timing,
+      builder: (context, tm, _) => ValueListenableBuilder<String?>(
+        valueListenable: app.voiceModelNote,
+        builder: (context, note, _) {
+          final lines = [
+            if (tm.trim().isNotEmpty) ...tm.trim().split('\n'),
+            if (note != null && note.trim().isNotEmpty) note.trim(),
+          ];
+          if (lines.isEmpty) return const SizedBox.shrink();
+          final tip = lines.any((l) => l.startsWith('Tipp'));
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: onToggle,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                    Row(children: [
+                      Icon(Icons.info_outline, size: 16, color: c.violet),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          tip ? tr('Details & Tipp zur Geschwindigkeit') : tr('Details zur letzten Antwort'),
+                          style: t.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
+                        ),
+                      ),
+                      Icon(open ? Icons.expand_less : Icons.expand_more, size: 18, color: scheme.onSurfaceVariant),
+                    ]),
+                    if (open)
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-                        child: Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 4, children: [
-                          for (final f in conv.lastFiles)
-                            ActionChip(
-                              avatar: const Icon(Icons.insert_drive_file_outlined, size: 18),
-                              label: Text(f.split(Platform.pathSeparator).last, overflow: TextOverflow.ellipsis),
-                              onPressed: () => NativeFiles.open(f),
+                        padding: const EdgeInsets.only(left: 22, top: 4),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          for (final l in lines)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 2),
+                              child: Text(l, style: t.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
                             ),
                         ]),
                       ),
-                    ValueListenableBuilder<bool>(
-                      valueListenable: conv.voiced,
-                      builder: (context, v, _) => Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                        Icon(Icons.circle, size: 10, color: v ? Colors.green : scheme.outlineVariant),
-                        const SizedBox(width: 6),
-                        Text(v ? tr('Stimme erkannt') : tr('keine Stimme'), style: t.labelSmall),
-                      ]),
-                    ),
-                    ValueListenableBuilder<String>(
-                      valueListenable: conv.timing,
-                      builder: (context, tm, _) => tm.isEmpty
-                          ? const SizedBox.shrink()
-                          : Padding(
-                              padding: const EdgeInsets.only(top: 4),
-                              child: Text(tm, style: t.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
-                            ),
-                    ),
-                    if (app.newDefaultVoice != null && app.device.isMobile)
-                      Card(
-                        margin: const EdgeInsets.fromLTRB(24, 8, 24, 0),
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(12, 10, 8, 6),
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text(
-                              tr('Neue Standardstimme: Pocket TTS – natürlicher und schneller als bisher.'),
-                              style: t.bodySmall,
-                            ),
-                            Align(
-                              alignment: Alignment.centerRight,
-                              child: Wrap(spacing: 4, children: [
-                                TextButton(
-                                  onPressed: () => app.adoptNewDefaultVoice(dismiss: true),
-                                  child: Text(tr('Später')),
-                                ),
-                                TextButton(
-                                  onPressed: app.downloads.containsKey(app.newDefaultVoice!.id) ? null : () => app.adoptNewDefaultVoice(),
-                                  child: Text(app.downloads.containsKey(app.newDefaultVoice!.id)
-                                      ? tr('Lädt …')
-                                      : '${tr('Laden & verwenden')} (${app.newDefaultVoice!.sizeBytes ~/ (1024 * 1024)} MB)'),
-                                ),
-                              ]),
-                            ),
-                          ]),
-                        ),
-                      ),
-                    if (app.voiceModelOffer != null)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(24, 6, 24, 0),
-                        child: OutlinedButton.icon(
-                          icon: const Icon(Icons.bolt, size: 18),
-                          onPressed: app.downloads.containsKey(app.voiceModelOffer!.id) ? null : () => app.downloadVoiceModel(),
-                          label: Text(app.downloads.containsKey(app.voiceModelOffer!.id)
-                              ? tr('Gesprächsmodell lädt …')
-                              : '${tr('Schnelleres Gesprächsmodell laden')} (${app.voiceModelOffer!.sizeLabel})'),
-                        ),
-                      ),
-                    ValueListenableBuilder<String?>(
-                      valueListenable: app.voiceModelNote,
-                      builder: (context, note, _) => note == null
-                          ? const SizedBox.shrink()
-                          : Padding(
-                              padding: const EdgeInsets.fromLTRB(24, 6, 24, 0),
-                              child: Text(note, textAlign: TextAlign.center, style: t.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
-                            ),
-                    ),
-                    if (app.fasterVoice != null)
-                      Card(
-                        margin: const EdgeInsets.fromLTRB(24, 8, 24, 0),
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(12, 10, 8, 6),
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text(
-                              (tr('Die Stimme rechnet auf diesem Gerät langsamer, als sie spricht – deshalb die kurze Pause vor der Antwort. ') + '„${app.fasterVoice!.name}“ klingt ähnlich und ist 3–5× schneller.'),
-                              style: t.bodySmall,
-                            ),
-                            Align(
-                              alignment: Alignment.centerRight,
-                              child: TextButton(
-                                onPressed: app.downloads.containsKey(app.fasterVoice!.id) ? null : () => app.switchToFasterVoice(),
-                                child: Text(app.downloads.containsKey(app.fasterVoice!.id)
-                                    ? tr('Lädt …')
-                                    : (app.settings.installed[app.fasterVoice!.id] != null ? tr('Verwenden') : '${tr('Laden & verwenden')} (${app.fasterVoice!.sizeBytes ~/ (1024 * 1024)} MB)')),
-                              ),
-                            ),
-                          ]),
-                        ),
-                      ),
-                    ValueListenableBuilder<String?>(
-                      valueListenable: conv.consentPrompt,
-                      builder: (context, purpose, _) => purpose == null
-                          ? const SizedBox.shrink()
-                          : Card(
-                              margin: const EdgeInsets.fromLTRB(24, 8, 24, 0),
-                              color: scheme.tertiaryContainer,
-                              child: Padding(
-                                padding: const EdgeInsets.all(12),
-                                child: Column(children: [
-                                  ValueListenableBuilder<String>(
-                                    valueListenable: conv.askTitle,
-                                    builder: (context, title, _) =>
-                                        Text(title, style: t.titleSmall?.copyWith(color: scheme.onTertiaryContainer)),
-                                  ),
-                                  if (purpose.isNotEmpty) const SizedBox(height: 2),
-                                  if (purpose.isNotEmpty) Text(purpose,
-                                      style: t.bodySmall?.copyWith(color: scheme.onTertiaryContainer),
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      textAlign: TextAlign.center),
-                                  const SizedBox(height: 8),
-                                  Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                                    TextButton(onPressed: () => conv.answerConsent(NetworkChoice.deny), child: Text(tr('Nein'))),
-                                    const SizedBox(width: 8),
-                                    OutlinedButton(onPressed: () => conv.answerConsent(NetworkChoice.once), child: Text(tr('Nur jetzt'))),
-                                    const SizedBox(width: 8),
-                                    FilledButton(onPressed: () => conv.answerConsent(NetworkChoice.chat), child: const Text('Ja')),
-                                  ]),
-                                ]),
-                              ),
-                            ),
-                    ),
-                    ValueListenableBuilder<String?>(
-                      valueListenable: conv.error,
-                      builder: (context, e, _) => e == null
-                          ? const SizedBox(height: 8)
-                          : Padding(
-                              padding: const EdgeInsets.all(8),
-                              child: Text(e, style: t.bodySmall?.copyWith(color: scheme.error), textAlign: TextAlign.center),
-                            ),
-                    ),
-                    ValueListenableBuilder<Skill?>(
-                      valueListenable: conv.pendingSkill,
-                      builder: (context, sk, _) => sk == null
-                          ? Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 24),
-                              child: Text(tr('Skills per Stimme: „Skill Preis-Scout, RTX 4070“ – oder unten wählen.'),
-                                  textAlign: TextAlign.center, style: t.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
-                            )
-                          : InputChip(
-                              avatar: const Icon(Icons.auto_awesome, size: 18),
-                              label: Text('${tr('Nächste Frage mit')} ${sk.name}'),
-                              onDeleted: () => conv.pendingSkill.value = null,
-                            ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                        children: [
-                          _RoundButton(
-                            icon: Icons.auto_awesome,
-                            label: tr('Skill'),
-                            onTap: () => _pickSkill(context, conv),
-                          ),
-                          ValueListenableBuilder<bool>(
-                            valueListenable: conv.muted,
-                            builder: (context, m, _) => _RoundButton(
-                              icon: m ? Icons.mic_off : Icons.mic,
-                              label: m ? tr('Stumm') : tr('Mikrofon'),
-                              onTap: conv.toggleMute,
-                              active: !m,
-                            ),
-                          ),
-                          _RoundButton(
-                            icon: Icons.pan_tool_outlined,
-                            label: tr('Unterbrechen'),
-                            onTap: conv.interrupt, // wirkt immer, wenn es etwas zu unterbrechen gibt (auch Ton, der noch nachläuft)
-                          ),
-                          _RoundButton(
-                            icon: Icons.call_end,
-                            label: tr('Beenden'),
-                            color: scheme.error,
-                            onTap: () => Navigator.of(context).pop(),
-                          ),
-                        ],
-                      ),
-                    ),
+                  ]),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Alles, was dich zum Handeln einlädt – klar getrennt vom Gespräch:
+/// Rückfragen (gelb), Fehler (rot), Vorschläge (gelb, wegwischbar). Höchstens ein Vorschlag auf einmal.
+class _ActionArea extends StatelessWidget {
+  const _ActionArea({required this.conv, required this.state});
+  final ConversationMode conv;
+  final ConvState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context);
+    final st = state;
+    final children = <Widget>[
+      // Internet / Senden: wartet auf deine Antwort – nicht wegwischbar
+      ValueListenableBuilder<String?>(
+        valueListenable: conv.consentPrompt,
+        builder: (context, purpose, _) => purpose == null
+            ? const SizedBox.shrink()
+            : ValueListenableBuilder<String>(
+                valueListenable: conv.askTitle,
+                builder: (context, title, _) => _Notice(
+                  kind: _NoticeKind.ask,
+                  icon: Icons.help_outline,
+                  title: title,
+                  text: purpose.isEmpty ? null : purpose,
+                  actions: [
+                    TextButton(onPressed: () => conv.answerConsent(NetworkChoice.deny), child: Text(tr('Nein'))),
+                    OutlinedButton(onPressed: () => conv.answerConsent(NetworkChoice.once), child: Text(tr('Nur jetzt'))),
+                    FilledButton(onPressed: () => conv.answerConsent(NetworkChoice.chat), child: Text(tr('Ja'))),
                   ],
                 ),
               ),
       ),
+      // Absender-Modus: Aufnahme abschicken oder verwerfen
+      ValueListenableBuilder<bool>(
+        valueListenable: conv.manualEnd,
+        builder: (context, manual, _) => manual && (st == ConvState.hearing || st == ConvState.listening || st == ConvState.transcribing)
+            ? Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  TextButton.icon(onPressed: conv.discardSpeaking, icon: const Icon(Icons.delete_outline), label: Text(tr('Verwerfen'))),
+                  const SizedBox(width: 12),
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16)),
+                    onPressed: conv.finishSpeaking,
+                    icon: const Icon(Icons.send),
+                    label: Text(tr('Fertig – antworten')),
+                  ),
+                ]),
+              )
+            : const SizedBox.shrink(),
+      ),
+      ValueListenableBuilder<String?>(
+        valueListenable: conv.error,
+        builder: (context, e, _) => e == null
+            ? const SizedBox.shrink()
+            : _Notice(kind: _NoticeKind.warn, icon: Icons.error_outline, text: e, onClose: () => conv.error.value = null),
+      ),
+      ValueListenableBuilder<Skill?>(
+        valueListenable: conv.pendingSkill,
+        builder: (context, sk, _) => sk == null
+            ? const SizedBox.shrink()
+            : Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: InputChip(
+                  avatar: const Icon(Icons.auto_awesome, size: 18),
+                  label: Text('${tr('Nächste Frage mit')} ${sk.name}'),
+                  onDeleted: () => conv.pendingSkill.value = null,
+                ),
+              ),
+      ),
+      if (_offer(context, app) case final offer?) offer,
+    ];
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 200),
+      alignment: Alignment.bottomCenter,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Column(mainAxisSize: MainAxisSize.min, children: children),
+      ),
+    );
+  }
+
+  /// Der eine Vorschlag, der gerade passt – zur Seite wischen oder ✕ blendet ihn dauerhaft aus.
+  Widget? _offer(BuildContext context, AppController app) {
+    String mb(int bytes) => '${bytes ~/ (1024 * 1024)} MB';
+    final fv = app.fasterVoice;
+    if (fv != null && !app.voiceHintHidden('faster-voice:${fv.id}')) {
+      final busy = app.downloads.containsKey(fv.id);
+      final installed = app.settings.installed[fv.id] != null;
+      return _SwipeOffer(
+        id: 'faster-voice:${fv.id}',
+        onDismiss: () => app.hideVoiceHint('faster-voice:${fv.id}'),
+        child: _Notice(
+          kind: _NoticeKind.ask,
+          icon: Icons.record_voice_over_outlined,
+          title: '${tr('Schnellere Stimme')}: ${fv.name}',
+          text: tr('Die Stimme rechnet auf diesem Gerät langsamer, als sie spricht – deshalb die kurze Pause vor der Antwort. Diese klingt ähnlich und ist 3–5× schneller.'),
+          onClose: () => app.hideVoiceHint('faster-voice:${fv.id}'),
+          actions: [
+            FilledButton(
+              onPressed: busy ? null : () => app.switchToFasterVoice(),
+              child: Text(busy ? tr('Lädt …') : (installed ? tr('Verwenden') : '${tr('Laden & verwenden')} (${mb(fv.sizeBytes)})')),
+            ),
+          ],
+        ),
+      );
+    }
+    final nv = app.newDefaultVoice;
+    if (nv != null && app.device.isMobile) {
+      final busy = app.downloads.containsKey(nv.id);
+      return _SwipeOffer(
+        id: 'new-voice:${nv.id}',
+        onDismiss: () => app.adoptNewDefaultVoice(dismiss: true),
+        child: _Notice(
+          kind: _NoticeKind.ask,
+          icon: Icons.record_voice_over_outlined,
+          title: tr('Neue Standardstimme: Pocket TTS'),
+          text: tr('Natürlicher und schneller als bisher.'),
+          onClose: () => app.adoptNewDefaultVoice(dismiss: true),
+          actions: [
+            FilledButton(
+              onPressed: busy ? null : () => app.adoptNewDefaultVoice(),
+              child: Text(busy ? tr('Lädt …') : '${tr('Laden & verwenden')} (${mb(nv.sizeBytes)})'),
+            ),
+          ],
+        ),
+      );
+    }
+    final vm = app.voiceModelOffer;
+    if (vm != null && !app.voiceHintHidden('voice-model:${vm.id}')) {
+      final busy = app.downloads.containsKey(vm.id);
+      return _SwipeOffer(
+        id: 'voice-model:${vm.id}',
+        onDismiss: () => app.hideVoiceHint('voice-model:${vm.id}'),
+        child: _Notice(
+          kind: _NoticeKind.ask,
+          icon: Icons.bolt,
+          title: tr('Schnelleres Gesprächsmodell'),
+          text: tr('Ein kleines Modell antwortet im Gespräch sofort, Schwieriges übernimmt das Hauptmodell.'),
+          onClose: () => app.hideVoiceHint('voice-model:${vm.id}'),
+          actions: [
+            FilledButton(
+              onPressed: busy ? null : () => app.downloadVoiceModel(),
+              child: Text(busy ? tr('Gesprächsmodell lädt …') : '${tr('Laden')} (${vm.sizeLabel})'),
+            ),
+          ],
+        ),
+      );
+    }
+    return null;
+  }
+}
+
+class _SwipeOffer extends StatelessWidget {
+  const _SwipeOffer({required this.id, required this.onDismiss, required this.child});
+  final String id;
+  final VoidCallback onDismiss;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Dismissible(
+        key: ValueKey('offer-$id'),
+        onDismissed: (_) => onDismiss(),
+        child: child,
+      );
+}
+
+enum _NoticeKind { ask, warn }
+
+/// Einheitliche Karte: Rückfrage/Vorschlag (gelb) oder Warnung (rot); farbiger Rand links, Knöpfe rechts unten.
+class _Notice extends StatelessWidget {
+  const _Notice({required this.kind, required this.icon, this.title, this.text, this.actions = const [], this.onClose});
+  final _NoticeKind kind;
+  final IconData icon;
+  final String? title;
+  final String? text;
+  final List<Widget> actions;
+  final VoidCallback? onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final t = Theme.of(context).textTheme;
+    final (accent, bg) = switch (kind) {
+      _NoticeKind.ask => (c.amber, c.amberSoft),
+      _NoticeKind.warn => (c.red, c.redSoft),
+    };
+    return Container(
+      margin: const EdgeInsets.only(top: 6),
+      decoration: BoxDecoration(
+        color: bg.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(14),
+        border: Border(left: BorderSide(color: accent, width: 4)),
+      ),
+      padding: const EdgeInsets.fromLTRB(12, 10, 4, 6),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Padding(padding: const EdgeInsets.only(top: 1), child: Icon(icon, size: 18, color: accent)),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if (title != null) Text(title!, style: t.titleSmall?.copyWith(color: scheme.onSurface)),
+              if (text != null)
+                Padding(
+                  padding: EdgeInsets.only(top: title == null ? 0 : 2),
+                  child: Text(text!, style: t.bodySmall?.copyWith(color: scheme.onSurface)),
+                ),
+            ]),
+          ),
+          if (onClose != null)
+            IconButton(
+              tooltip: tr('Ausblenden'),
+              visualDensity: VisualDensity.compact,
+              iconSize: 18,
+              onPressed: onClose,
+              icon: Icon(Icons.close, color: scheme.onSurfaceVariant),
+            )
+          else
+            const SizedBox(width: 8),
+        ]),
+        if (actions.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 4, right: 8),
+            child: Align(alignment: Alignment.centerRight, child: Wrap(spacing: 8, runSpacing: 4, children: actions)),
+          ),
+      ]),
     );
   }
 }

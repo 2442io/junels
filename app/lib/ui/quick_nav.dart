@@ -282,6 +282,7 @@ class QuickFabLayer extends StatelessWidget {
                 app: app,
                 onTap: open,
                 immersive: immersive,
+                size: immersive ? kImmersiveFigureSize : 52,
                 // Diese Seite hat eigene Menüpunkte (z. B. „Neu“): Die Figur macht darauf aufmerksam
                 badge: extra.isEmpty
                     ? null

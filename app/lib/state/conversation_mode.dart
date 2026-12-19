@@ -32,9 +32,58 @@ extension ConvStateLabel on ConvState {
       };
 }
 
+/// Ein Beitrag im Gesprächsverlauf (für die Dialog-Ansicht).
+class VoiceTurn {
+  const VoiceTurn({required this.user, required this.text, this.interrupted = false, this.earlier = false});
+  final bool user;
+  final String text;
+
+  /// Antwort wurde unterbrochen (Tipp, Reinreden, „Stopp“)
+  final bool interrupted;
+
+  /// Stammt aus dem Chat vor Beginn des Gesprächs
+  final bool earlier;
+
+  VoiceTurn copyWith({String? text, bool? interrupted}) =>
+      VoiceTurn(user: user, text: text ?? this.text, interrupted: interrupted ?? this.interrupted, earlier: earlier);
+}
+
 class ConversationMode {
-  ConversationMode(this.app);
+  ConversationMode(this.app) {
+    agentText.addListener(_syncAgent);
+  }
   final AppController app;
+
+  /// Verlauf dieses Gesprächs: was du gesagt hast und was Junels geantwortet hat – zum Nachlesen und Scrollen.
+  final turns = ValueNotifier<List<VoiceTurn>>(const []);
+  int? _agentIdx; // Antwort der laufenden Runde im Verlauf
+
+  void _addUserTurn(String text) {
+    turns.value = [...turns.value, VoiceTurn(user: true, text: text)];
+    _agentIdx = null;
+  }
+
+  void _syncAgent() {
+    final a = agentText.value;
+    if (a.trim().isEmpty) return;
+    final l = [...turns.value];
+    final i = _agentIdx;
+    if (i == null || i >= l.length || l[i].user) {
+      l.add(VoiceTurn(user: false, text: a));
+      _agentIdx = l.length - 1;
+    } else {
+      l[i] = l[i].copyWith(text: a);
+    }
+    turns.value = l;
+  }
+
+  void _markInterrupted() {
+    final i = _agentIdx;
+    if (i == null || i >= turns.value.length) return;
+    final l = [...turns.value];
+    l[i] = l[i].copyWith(interrupted: true);
+    turns.value = l;
+  }
 
   /// Im Gespräch gewählter Skill – gilt für die nächste Frage
   final pendingSkill = ValueNotifier<Skill?>(null);
@@ -274,6 +323,13 @@ class ConversationMode {
     app.voiceConsentHandler = _askConsentByVoice;
     // Gesprächs-Prompt vorrechnen und Stimme laden → erste Antwort ohne Wartezeit
     _since = DateTime.now();
+    // Verlauf: im offenen Chat die letzten Beiträge davor zeigen (zum Anknüpfen), sonst leer beginnen
+    _agentIdx = null;
+    turns.value = [
+      if (!_inFeed && cur != null)
+        for (final e in cur.entries.where((e) => (e.role == 'user' || e.role == 'assistant') && e.text.trim().isNotEmpty).toList().reversed.take(6).toList().reversed)
+          VoiceTurn(user: e.role == 'user', text: e.text.trim(), earlier: true),
+    ];
     unawaited(app.warmUp(voice: true));
     // englisches Paket für englische Namen/Passagen (einmalig, im Hintergrund)
     unawaited(app.ensureEnglishVoice());
@@ -486,16 +542,24 @@ class ConversationMode {
     }
   }
 
-  /// Tippen auf den Kreis: Agent sofort unterbrechen.
-  /// Unterbrechen: wirkt immer, solange Junels spricht, nachdenkt, erkennt oder noch Ton abspielt.
-  void interrupt() {
+  /// Tippen auf den Kreis oder „Unterbrechen“: Agent sofort anhalten und zuhören.
+  /// Wirkt, solange Junels spricht, nachdenkt, erkennt oder noch Ton abspielt. Liefert false, wenn es nichts gab.
+  bool interrupt() {
     final s = state.value;
-    if (s == ConvState.speaking || s == ConvState.thinking || s == ConvState.transcribing || canInterrupt) {
-      if (s == ConvState.transcribing) voiceLog('Erkennung verworfen: Tipp');
-      _bargeIn();
-      app.voice.output.stop(); // auch Ton, der nach dem Antwortende noch läuft
-      _startListening();
-    }
+    if (!(s == ConvState.speaking || s == ConvState.thinking || s == ConvState.transcribing || canInterrupt)) return false;
+    if (s == ConvState.transcribing) voiceLog('Erkennung verworfen: Tipp');
+    _bargeIn();
+    app.voice.output.stop(); // auch Ton, der nach dem Antwortende noch läuft
+    // Was das Mikrofon während der Antwort aufgenommen hat (Nachhall der eigenen Stimme), nicht als neue Frage nehmen
+    _vad.reset();
+    _silero?.reset();
+    _pending.clear();
+    _pendingGen++;
+    _live.clear();
+    // Getippt = eindeutig an Junels gerichtet: die nächste Frage geht ohne Namen
+    _followUntil = DateTime.now().add(const Duration(seconds: 20));
+    _startListening();
+    return true;
   }
 
   /// Gibt es gerade etwas zu unterbrechen? (für den Knopf)
@@ -633,7 +697,10 @@ class ConversationMode {
     if (app.running) {
       app.stop();
     }
-    if (_speakingStarted) unawaited(app.markLastAnswerInterrupted(spoken));
+    if (_speakingStarted) {
+      unawaited(app.markLastAnswerInterrupted(spoken));
+      _markInterrupted();
+    }
     _speakingStarted = false;
   }
 
@@ -733,6 +800,7 @@ class ConversationMode {
     needsName.value = false;
     userText.value = text;
     agentText.value = '';
+    _addUserTurn(text);
     state.value = ConvState.thinking;
     _turnFuture = _respond(text, myTurn, sttMs, audioMs);
     await _turnFuture;
@@ -951,6 +1019,7 @@ class ConversationMode {
       // App öffnen/abspielen hast du gerade selbst gesagt → gleich ausführen, nicht nochmal fragen
       final o = app.voice.output..begin();
       final msg = await app.runAction(pa.$1, pa.$2, approval: 'Im Gespräch gewünscht');
+      _agentIdx = null; // Ergebnis der Aktion als eigener Beitrag
       agentText.value = msg;
       o.add(msg.endsWith('.') ? msg : '$msg.');
       o.finish();
@@ -969,6 +1038,7 @@ class ConversationMode {
         final o = app.voice.output..begin();
         if (yes == true) {
           final msg = await app.runAction(pa.$1, pa.$2, approval: 'Du hast im Gespräch „Ja“ gesagt');
+          _agentIdx = null;
           agentText.value = msg;
           o.add(msg.endsWith('.') ? msg : '$msg.');
         } else if (yes == false) {

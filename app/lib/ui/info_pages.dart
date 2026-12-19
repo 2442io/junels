@@ -14,6 +14,12 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.197.0', [
+    'Gespräch übersichtlicher: oben Figur und Zustand (kompakt, sobald gesprochen wurde), darunter der ganze Dialog wie im Chat – deine Sätze rechts, Junels links, zum Nachlesen, Scrollen und Markieren; liest du weiter oben, bleibt die Stelle stehen („Zum Ende“ springt zurück)',
+    'Klare Trennung: Technik-Details (Zeiten, Tipps) zugeklappt als Information; Rückfragen, Fehler und Vorschläge als eigene Karten über den Knöpfen. Vorschläge wie „Schnellere Stimme“ lassen sich zur Seite wischen oder mit ✕ dauerhaft ausblenden',
+    'Unterbrechen: Knopf ist nur aktiv, wenn es etwas zu unterbrechen gibt; nach dem Unterbrechen wird der Nachhall der eigenen Stimme verworfen und die nächste Frage geht ohne Namen. Unterbrochene Antworten sind im Verlauf markiert',
+    'Kopfleiste aufgeräumt (Anruf-Assistent und Einstellungen im ⋮-Menü); die Junels-Figur sitzt auf Vollbild-Seiten links oben statt über dem Text',
+  ]),
   ('1.196.0', [
     'Wissens-Cluster (Wissen & Wissensnetz → Cluster): Quellen zu Gruppen zusammenfassen – über Filter (Webseiten/Dokumente, Adresse oder Dateiname, Name, Stichwörter im Inhalt, Zeitraum, fest dabei/nie dabei) mit Vorschau. Filter-Cluster wachsen mit, neue passende Quellen sind automatisch dabei',
     'Themen automatisch finden: Junels gruppiert ähnliche Quellen (am Gerät, ohne KI-Modell); ein Thema lässt sich als Cluster speichern',

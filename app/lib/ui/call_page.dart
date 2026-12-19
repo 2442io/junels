@@ -5,6 +5,8 @@ import 'dart:io';
 import 'package:agent_engine/agent_engine.dart' show CallBrief;
 import 'package:flutter/material.dart';
 
+import 'floating_junels.dart' show immersiveLeading, immersiveLeadingWidth;
+
 import '../l10n.dart';
 import '../state/app_scope.dart';
 import '../state/call_session.dart';
@@ -126,6 +128,8 @@ class _CallPageState extends State<CallPage> {
       builder: (context, phase, _) => Scaffold(
         appBar: AppBar(
           title: Text(tr('Anruf-Assistent')),
+          leadingWidth: immersiveLeadingWidth(context, button: true),
+          leading: immersiveLeading(context, button: const CloseButton()),
         ),
         body: SafeArea(
           child: switch (phase) {

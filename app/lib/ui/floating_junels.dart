@@ -8,6 +8,7 @@ import 'package:flutter/scheduler.dart';
 
 import '../l10n.dart';
 import '../state/app_controller.dart';
+import '../state/app_scope.dart';
 import 'junels_figure.dart';
 import 'nav.dart';
 import 'theme.dart';
@@ -92,9 +93,12 @@ class _FloatingJunelsState extends State<FloatingJunels> with SingleTickerProvid
         final seat = _seat;
         if (_docked && seat != null) {
           rest = seat.topLeft;
+        } else if (widget.immersive) {
+          // Vollbild-Seite (Gespräch, Anruf, Mitschrift): immer links oben in der Kopfleiste – derselbe Platz wie
+          // überall links, und nichts vom Inhalt wird verdeckt. Die Seiten lassen dort Platz (ImmersiveLeading).
+          rest = Offset(8 + mq.padding.left, mq.padding.top + (kToolbarHeight - s) / 2);
         } else {
-          // Vollbild-Seite: rechts, gut ein Drittel hoch (dort sind keine Knöpfe), sonst wie eingestellt
-          final (dx, dy) = widget.immersive ? (1.0, 0.38) : (_docked ? (0.0, 1.0) : _dock);
+          final (dx, dy) = _docked ? (0.0, 1.0) : _dock;
           rest = Offset(left0 + (right0 - left0).clamp(0, double.infinity) * dx, top0 + (bottom0 - top0).clamp(0, double.infinity) * dy);
         }
         final pos = _drag ?? rest;
@@ -157,4 +161,22 @@ class _FloatingJunelsState extends State<FloatingJunels> with SingleTickerProvid
       }),
     );
   }
+}
+
+/// Größe der Figur auf Vollbild-Seiten (Kopfleiste) und der Platz, den diese Seiten links dafür frei lassen.
+const double kImmersiveFigureSize = 42;
+const double kImmersiveFigureSlot = 62;
+
+/// Linker Bereich der Kopfleiste einer Vollbild-Seite: Platz für die Junels-Figur (Design „Begleiter“),
+/// danach optional ein eigener Knopf (z. B. Schließen). Mit `leadingWidth: immersiveLeadingWidth(...)` verwenden.
+Widget? immersiveLeading(BuildContext context, {Widget? button}) {
+  final companion = AppScope.of(context).settings.uiStyle == 'begleiter';
+  if (!companion) return button;
+  return Row(mainAxisSize: MainAxisSize.min, children: [const SizedBox(width: kImmersiveFigureSlot), if (button != null) button]);
+}
+
+double? immersiveLeadingWidth(BuildContext context, {bool button = false}) {
+  final companion = AppScope.of(context).settings.uiStyle == 'begleiter';
+  if (!companion) return null;
+  return kImmersiveFigureSlot + (button ? 48 : 0);
 }
