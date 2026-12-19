@@ -19,6 +19,7 @@ const changelog = <(String, List<String>)>[
     'Fehlt das zuletzt genutzte Modell, lädt Junels beim Start ein anderes vorhandenes, statt still „Modell wählen“ zu zeigen',
     'Android: Laden und Vorbereiten des Modells laufen als Vordergrunddienst – wechselst du währenddessen weg, beendet das System die App nicht mehr wegen „zu viel Rechenzeit“; im Hintergrund rechnet Junels nicht mehr auf Vorrat',
     'Nächste Schritte unter Antworten: Listet eine Antwort Aufgaben für dich auf („Was du noch tun musst“), bietet Junels „Übernimm: …“ an und erledigt sie selbst. In Ziel-Chats: „Schritt erledigt“, „Nächsten vorarbeiten“ und „Was hält mich auf?“ (Coaching mit Mini-Schritt für heute)',
+    'Neue Sammelstelle „Dokumente“ (Schnellmenü → Wissen, oder unten bei den Artefakten eines Chats): alle Word-, PDF-, PowerPoint- und Excel-Dateien, Bilder, Tabellen, Texte und Code aus allen Chats – mit dem Chat, in dem sie entstanden sind, Suche, Filter nach Art und „Zum Chat“. Private Chats bleiben außen vor',
     'Ziele: Beim Vorarbeiten erledigt Junels alles, was es mit Werkzeugen kann, selbst und nennt am Ende nur, was wirklich nur du tun kannst – mit dem, was dafür schon vorbereitet ist',
   ]),
   ('1.197.0', [

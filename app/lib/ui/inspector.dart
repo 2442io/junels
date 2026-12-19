@@ -12,6 +12,7 @@ import 'package:flutter/services.dart';
 
 import '../state/app_controller.dart';
 import '../state/app_scope.dart';
+import 'documents_page.dart' show openDocuments;
 import 'file_views.dart';
 import 'markdown_lite.dart';
 
@@ -55,23 +56,34 @@ class _ArtifactList extends StatelessWidget {
   Widget build(BuildContext context) {
     final items = app.artifacts.reversed.toList();
     final scheme = Theme.of(context).colorScheme;
+    // Sammelstelle über alle Chats
+    final all = TextButton.icon(
+      onPressed: () => openDocuments(context),
+      icon: const Icon(Icons.folder_copy_outlined, size: 18),
+      label: Text(tr('Alle Dokumente aus allen Chats')),
+    );
     if (items.isEmpty) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: Text(
-            tr('Hier erscheinen Dokumente, Tabellen, Code und Diagramme, die Junels in diesem Chat für dich erstellt.'),
-            textAlign: TextAlign.center,
-            style: TextStyle(color: scheme.onSurfaceVariant),
-          ),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(
+              tr('Hier erscheinen Dokumente, Tabellen, Code und Diagramme, die Junels in diesem Chat für dich erstellt.'),
+              textAlign: TextAlign.center,
+              style: TextStyle(color: scheme.onSurfaceVariant),
+            ),
+            const SizedBox(height: 12),
+            all,
+          ]),
         ),
       );
     }
     return ListView.separated(
       padding: const EdgeInsets.all(12),
-      itemCount: items.length,
+      itemCount: items.length + 1,
       separatorBuilder: (_, __) => const SizedBox(height: 10),
       itemBuilder: (context, i) {
+        if (i == items.length) return Center(child: all);
         final a = items[i];
         if (a.kind == 'image') {
           return Padding(padding: const EdgeInsets.only(bottom: 8), child: ImagePreview(a.content, size: 260));
