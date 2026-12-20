@@ -14,6 +14,11 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.211.0', [
+    'Mac: „Behalte das im Blick“ – „Sag mir Bescheid, wenn der Build in Xcode fertig ist“: Junels beobachtet das Fenster einer freigegebenen App und meldet sich von selbst (Benachrichtigung, im Gespräch auch per Stimme)',
+    'Sparsam: liest den Fenstertext ohne das Fenster nach vorne zu holen und fragt das Modell nur bei einer Änderung; ohne lesbaren Text vergleicht Junels ein kleines Vorschaubild und fragt erst dann das Bildmodell',
+    'Liste unter Prozesse & Beobachtungen → Im Blick, mit Stopp per Tipp und „Fenster beobachten“. Aufnahmen werden nicht gespeichert – nur das Foto eines Treffers',
+  ]),
   ('1.210.0', [
     'Bilder im selben Chat weiterbearbeiten: „mach den Himmel dunkler“ erzeugt eine neue Fassung ausgehend vom letzten Bild (Bild-zu-Bild, Stärke leicht/mittel/stark). Die EU-KI-Kennzeichnung bleibt',
     'Fassungen stehen als Reihe unter der Antwort – Tipp wählt die Fassung, von der die nächste Änderung ausgeht; lang drücken öffnet sie',

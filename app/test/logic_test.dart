@@ -3,6 +3,7 @@
 
 import 'package:offline_agent/state/spell.dart';
 import 'package:offline_agent/state/mini_apps.dart';
+import 'package:offline_agent/state/screen_watch.dart';
 import 'package:offline_agent/state/image_versions.dart';
 import 'package:offline_agent/ui/help_page.dart' show isAppQuestion, helpContextFor;
 import 'package:offline_agent/state/activity_log.dart';
@@ -1304,6 +1305,44 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
       expect(v.baseFor(c.path), a.path);
       expect(v.isPicked(a.path), isTrue);
       dir.deleteSync(recursive: true);
+    });
+  });
+  group('Im Blick', () {
+    test('Änderung erkennen, Bedingung prüfen, melden', () async {
+      expect(changedLines('[1] Knopf: Build\nStatus: läuft', '[3] Knopf: Build\nStatus: fertig'), ['Status: fertig']);
+      final reads = ['Status: läuft', 'Status: läuft', 'Status: Build Succeeded'];
+      final reported = <String>[];
+      var judged = 0;
+      final s = ScreenWatchService(
+        readWindow: (_) async => reads.removeAt(0),
+        screenshot: (_) async => '',
+        judgeText: (c, changed, whole) async {
+          judged++;
+          return (changed.contains('Succeeded'), 'Build Succeeded');
+        },
+        judgeImage: (c, p) async => (false, ''),
+        report: (w, t) async => reported.add(t),
+        keepImage: (p) async => p,
+      );
+      final w = s.start(appId: 'com.apple.dt.Xcode', appName: 'Xcode', condition: 'der Build fertig ist', intervalSec: 600);
+      await Future<void>.delayed(Duration.zero);
+      await s.tick(w);
+      expect(judged, 0);
+      await s.tick(w);
+      expect(judged, 1);
+      expect(w.hit, 'Build Succeeded');
+      expect(reported.single, contains('Build Succeeded'));
+      expect(w.active, isFalse);
+      expect(ScreenWatch(id: 'x', appId: 'a', appName: 'a', condition: '', interval: Duration.zero, until: DateTime.now()).anyChange, isTrue);
+      expect(ScreenWatch(id: 'x', appId: 'a', appName: 'a', condition: 'wenn sich die Zahl ändert', interval: Duration.zero, until: DateTime.now()).anyChange,
+          isTrue);
+      s.stopAll();
+    });
+    test('Vorschaubild-Vergleich', () {
+      final a = thumb32(RasterImage(64, 64, Uint8List(64 * 64 * 3)));
+      final b = thumb32(RasterImage(64, 64, Uint8List.fromList(List.filled(64 * 64 * 3, 255))));
+      expect(thumbDiff(a, a), 0);
+      expect(thumbDiff(a, b), greaterThan(200));
     });
   });
 }

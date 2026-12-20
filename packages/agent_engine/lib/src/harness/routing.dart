@@ -170,6 +170,8 @@ class ToolRouter {
     'read_file': RegExp(r'datei|file|\.txt|\.csv|\.md\b'),
     'text_search': RegExp(r'such(e|en)? (in|im) (der|dem|den) (datei|text)'),
     'json_query': RegExp(r'\bjson\b'),
+    'im_blick': RegExp(r'im blick|im auge|beobacht\w* (das|den|die|mal)? ?(fenster|app|bildschirm|build|download|export|upload)|'
+        r'(sag|gib|meld)\w* (mir )?(bescheid|dich)\W*,? (wenn|sobald)|wenn .* (fertig|durch|abgeschlossen) ist|hör auf zu beobachten'),
     'mini_app': RegExp(r'mini-?apps?|tracker|\bapp\b.*\b(bau|erstell|mach)|(bau|erstell|mach)\w* mir .*\b(app|werkzeug|tool|tracker|protokoll|tagebuch|log)\b|'
         r'trag .*\b(ein|nach)\b|eintrag|protokollier|wie viel .* (diese woche|bisher|insgesamt)'),
     'write_artifact': RegExp(r'\bhtml\b|webseite (bauen|erstellen)|artefakt|code (für|schreiben)|skript'),

@@ -22,6 +22,7 @@ import 'theme.dart';
 import 'watchlist_page.dart';
 import 'monitor_page.dart';
 import 'quick_nav.dart';
+import 'screen_watch_section.dart';
 import 'answer_views.dart' show OutputViewField;
 
 String _two(int v) => v.toString().padLeft(2, '0');
@@ -401,6 +402,7 @@ class _FlowsPageState extends State<FlowsPage> {
                     ),
                   ),
                 const WatchSection(),
+                const ScreenWatchSection(),
                 SectionLabel('Meine Prozesse', padding: const EdgeInsets.fromLTRB(4, 24, 4, 8), trailing: MonoText('${flows.length}', color: c.faint)),
                 if (flows.isEmpty)
                   Panel(

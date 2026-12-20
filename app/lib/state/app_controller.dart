@@ -29,6 +29,7 @@ import 'cloud_budget.dart';
 import 'live_docs.dart';
 import 'mini_apps.dart';
 import 'image_versions.dart';
+import 'screen_watch.dart';
 import 'logins.dart';
 import '../tools/agent_extras.dart';
 import 'recipes.dart';
@@ -737,6 +738,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         MailInboxTool(imapAccount),
         appControlTool,
         computerTool,
+        if (Platform.isMacOS) screenWatchTool,
         guideTool,
         SkillCreateTool(
           available: () => [for (final t in activeTools) if (t.name != 'skill_erstellen' && t.name != 'skill') (t.name, t.title)],
@@ -3698,6 +3700,52 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   final computerHelper = ComputerHelper();
+
+  /// Freigegebene Mac-Apps, deren Fenster Junels lesen darf (Name, Bundle-ID)
+  List<(String, String)> get screenApps => [for (final a in allowedApps) if (a.computer && !a.sensitive) (a.name, a.id)];
+
+  /// „Behalte das im Blick“ (Mac): Fenster beobachten und von selbst melden
+  late final ScreenWatchService screenWatch = ScreenWatchService(
+    readWindow: (id) async => '${(await computerHelper.call('read', {'app': id, 'activate': false}))['text'] ?? ''}',
+    screenshot: (id) async {
+      final dir = await getTemporaryDirectory();
+      final path = '${dir.path}/im_blick_${DateTime.now().millisecondsSinceEpoch}.png';
+      await computerHelper.call('screenshot', {'app': id, 'path': path});
+      return path;
+    },
+    judgeText: (cond, changed, whole) async {
+      final out = await automationText(
+          'Du beobachtest ein App-Fenster für den Nutzer. Bedingung: „$cond“.\n\nGERADE NEU IM FENSTER:\n$changed\n\n'
+          'GANZES FENSTER:\n$whole\n\nIst die Bedingung JETZT erfüllt? Antworte mit genau einer Zeile: '
+          '„JA: <kurzer Grund mit dem entscheidenden Text>“ oder „NEIN“.',
+          maxTokens: 80);
+      final t = out.trim();
+      final yes = RegExp(r'^\W*(ja|yes)\b', caseSensitive: false).hasMatch(t);
+      return (yes, t.replaceFirst(RegExp(r'^\W*(ja|yes)\W*', caseSensitive: false), '').trim());
+    },
+    judgeImage: (cond, path) async {
+      final out = await _visionQuery([path],
+          'Das ist ein App-Fenster. Bedingung: „$cond“. Ist sie auf dem Bild erfüllt? Antworte mit einer Zeile: „JA: <kurzer Grund>“ oder „NEIN“.');
+      final t = out.trim();
+      final yes = RegExp(r'^\W*(ja|yes)\b', caseSensitive: false).hasMatch(t);
+      return (yes, t.replaceFirst(RegExp(r'^\W*(ja|yes)\W*', caseSensitive: false), '').trim());
+    },
+    report: (w, text) async {
+      await notifyUser(NotifyKind.aktion, 'Im Blick: ${w.appName}', text, source: 'screenwatch:${w.id}');
+      if (conversation.active) {
+        try {
+          await voice.speak('${w.appName}: $text');
+        } catch (_) {}
+      }
+    },
+    keepImage: (path) async {
+      final f = File('${attachmentsDir.path}/im-blick-${DateTime.now().millisecondsSinceEpoch}.png');
+      await File(path).copy(f.path);
+      unawaited(File(path).delete().then((_) {}, onError: (_) {}));
+      return f.path;
+    },
+  )..addListener(notifyListeners);
+  late final ScreenWatchTool screenWatchTool = ScreenWatchTool(screenWatch, apps: () => screenApps);
   late final ComputerTool computerTool = ComputerTool(
     helper: computerHelper,
     allowed: () => allowedApps,
