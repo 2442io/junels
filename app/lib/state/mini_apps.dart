@@ -426,7 +426,8 @@ Map<String, dynamic> parseMiniValues(MiniApp a, Object? raw) {
       } catch (_) {}
     }
     if (pairs.isEmpty) {
-      for (final part in s.split(RegExp(r'[;,\n]'))) {
+      // Komma trennt nur, wenn danach „Feld=“ kommt – „5,5“ bleibt eine Zahl
+      for (final part in s.split(RegExp(r';|\n|,(?=\s*[^\d\s=,;][^=,;]*[=:])'))) {
         final m = RegExp(r'^\s*([^=:]+?)\s*[=:]\s*(.+?)\s*$').firstMatch(part);
         if (m != null) pairs[m.group(1)!] = m.group(2);
       }
