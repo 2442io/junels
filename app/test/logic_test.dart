@@ -3,6 +3,7 @@
 
 import 'package:offline_agent/state/spell.dart';
 import 'package:offline_agent/state/mini_apps.dart';
+import 'package:offline_agent/state/online_services.dart';
 import 'package:offline_agent/state/help_tool.dart';
 import 'package:offline_agent/ui/today_view.dart' show TodayPanel;
 import 'package:offline_agent/state/screen_watch.dart';
@@ -1376,5 +1377,31 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
     expect(out, isNot(contains('Beantworte')));
     expect(out, contains('Morgen: Regen'));
     expect(out, isNot(contains('Di: Sonne')));
+  });
+  group('Internet-Freigaben', () {
+    test('feste Dienste erkennen', () {
+      expect(onlineServiceOf('Wetter für „Wien“ abrufen (Open-Meteo)')?.id, 'open-meteo');
+      expect(onlineServiceOf('Nachrichten von ORF abrufen\n(Chat „Morgen“)')?.id, 'news');
+      expect(onlineServiceOf('Websuche nach „E-Bike“'), isNull);
+      expect(onlineServiceOf('Webseite lesen: example.com'), isNull);
+    });
+    test('Mini-App: nur freigegebene Adressen', () async {
+      expect(normalizeHosts(['https://API.coingecko.com/v3', '127.0.0.1', 'localhost', '*.example.org', 'x']), ['api.coingecko.com', 'example.org']);
+      final store = MiniAppStore();
+      final a = await store.create(title: 'Kurse', fields: const [], html: '<p>Junels.load()</p>');
+      await store.requestHosts(a, ['api.coingecko.com']);
+      expect(a.wantedHosts, ['api.coingecko.com']);
+      expect(miniAppHostAllowed(a, Uri.parse('https://api.coingecko.com/x')), isFalse);
+      await store.allowHosts(a);
+      expect(miniAppHostAllowed(a, Uri.parse('https://api.coingecko.com/x')), isTrue);
+      expect(miniAppHostAllowed(a, Uri.parse('http://api.coingecko.com/x')), isFalse);
+      expect(miniAppHostAllowed(a, Uri.parse('https://evil.com/?api.coingecko.com')), isFalse);
+      expect((await miniAppFetch(a, {'url': 'https://evil.com/'}))['error'], contains('Nicht freigegeben'));
+      final p = MiniAppPackage.fromZip(MiniAppPackage.of(a).toZip())!;
+      expect(p.hosts, ['api.coingecko.com']);
+      final b = await store.install(p, source: 'team:x');
+      expect(b.hosts, isEmpty);
+      expect(b.wantedHosts, ['api.coingecko.com']);
+    });
   });
 }

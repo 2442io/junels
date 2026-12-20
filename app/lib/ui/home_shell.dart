@@ -4,6 +4,7 @@ import 'dart:async';
 //   900–1200   Tablet quer: Sidebar als Drawer, Inspector fest rechts
 //   ≥ 1200     Mac / großes Tablet: alle drei Bereiche sichtbar
 
+import '../state/online_services.dart';
 import 'goals_page.dart' show openGoals;
 import 'analytics_page.dart' show AnalyticsPage;
 import 'package:flutter/material.dart';
@@ -98,6 +99,7 @@ Future<String?> askAppPin(BuildContext context, {required bool create}) {
 }
 
 Future<NetworkChoice> askNetworkConsent(BuildContext context, String purpose) async {
+  final service = onlineServiceOf(purpose);
   final r = await showDialog<NetworkChoice>(
     context: context,
     barrierDismissible: false,
@@ -124,6 +126,19 @@ Future<NetworkChoice> askNetworkConsent(BuildContext context, String purpose) as
                 child: Text(tr('Ganzer Chat'), textAlign: TextAlign.center)),
           ),
         ]),
+        // Fester Dienst (Wetter, Börse …): auf Wunsch immer – ohne weitere Rückfrage, auch in geplanten Aufgaben
+        if (service != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: SizedBox(
+              width: double.infinity,
+              child: TextButton.icon(
+                onPressed: () => Navigator.pop(ctx, NetworkChoice.always),
+                icon: const Icon(Icons.verified_outlined, size: 18),
+                label: Text('${tr('Immer für')} ${tr(service.label)}', textAlign: TextAlign.center),
+              ),
+            ),
+          ),
       ],
     ),
   );

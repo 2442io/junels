@@ -10,6 +10,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 import '../l10n.dart';
 import '../state/app_scope.dart';
 import '../state/mini_apps.dart';
+import '../state/voice_service.dart' show appLog;
 import 'theme.dart';
 
 Future<void> openMiniApp(BuildContext context, String id) =>
@@ -76,6 +77,10 @@ class _MiniAppPageState extends State<MiniAppPage> {
         if (j['op'] == 'load') {
           final id = (j['id'] as num?)?.toInt() ?? 0;
           await c.runJavaScript('Junels._reply($id, ${jsonEncode(a.data)})');
+        } else if (j['op'] == 'fetch') {
+          final id = (j['id'] as num?)?.toInt() ?? 0;
+          final r = await miniAppFetch(a, j, log: (l) => appLog('Mini-App', l));
+          await c.runJavaScript('Junels._reply($id, ${jsonEncode(r)})');
         } else if (j['op'] == 'save') {
           final ok = await _store!.setData(a, j['data']);
           if (!ok && mounted) {
@@ -94,6 +99,32 @@ class _MiniAppPageState extends State<MiniAppPage> {
       },
     )).catchError((Object _) {}));
     return c;
+  }
+
+  /// Freigegebene Adressen ansehen und entziehen
+  Future<void> _net(MiniApp a) async {
+    await showSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: ListenableBuilder(
+          listenable: _store!,
+          builder: (ctx, _) => ListView(shrinkWrap: true, children: [
+            ListTile(
+              title: Text(tr('Internet-Zugriff')),
+              subtitle: Text(tr('Nur über Junels, nur https, nur diese Adressen. Jeder Abruf steht im Protokoll.')),
+            ),
+            for (final h in a.hosts)
+              ListTile(
+                leading: const Icon(Icons.public),
+                title: Text(h),
+                trailing: TextButton(onPressed: () => _store!.revokeHost(a, h), child: Text(tr('Entziehen'))),
+              ),
+            if (a.hosts.isEmpty) Padding(padding: const EdgeInsets.all(16), child: Text(tr('Keine Adresse freigegeben – die App ist offline.'))),
+          ]),
+        ),
+      ),
+    );
   }
 
   Future<void> _versions(MiniApp a) async {
@@ -186,12 +217,14 @@ class _MiniAppPageState extends State<MiniAppPage> {
           PopupMenuButton<String>(
             onSelected: (v) {
               if (v == 'versions') _versions(a);
+              if (v == 'net') _net(a);
               if (v == 'reload') _reload();
               if (v == 'delete') _delete(a);
             },
             itemBuilder: (_) => [
               PopupMenuItem(value: 'versions', child: Text('${tr('Fassungen')} (${a.version})')),
               PopupMenuItem(value: 'reload', child: Text(tr('Neu laden'))),
+              if (a.custom) PopupMenuItem(value: 'net', child: Text('${tr('Internet-Zugriff')} (${a.hosts.length})')),
               PopupMenuItem(value: 'delete', child: Text(tr('Löschen'))),
             ],
           ),
@@ -204,6 +237,18 @@ class _MiniAppPageState extends State<MiniAppPage> {
             leading: Icon(Icons.shield_outlined, color: c.amber),
             content: Text(tr('Die Mini-App wollte eine Seite im Netz öffnen – Mini-Apps bleiben offline.')),
             actions: [TextButton(onPressed: () => setState(() => _blocked = false), child: Text(tr('OK')))],
+          ),
+        // Die App möchte ins Internet – nur diese Adressen, erst nach Freigabe
+        if (a.wantedHosts.isNotEmpty)
+          MaterialBanner(
+            backgroundColor: c.panel,
+            leading: Icon(Icons.public, color: c.amber),
+            content: Text('„${a.title}“ ${tr('möchte Daten abfragen bei')}: ${a.wantedHosts.join(', ')}. '
+                '${tr('Gesendet wird nur, was die App dort abfragt – nicht deine Einträge aus anderen Apps oder Junels-Daten. Andere Adressen bleiben gesperrt.')}'),
+            actions: [
+              TextButton(onPressed: () => _store!.denyHosts(a), child: Text(tr('Nein'))),
+              FilledButton(onPressed: () => _store!.allowHosts(a), child: Text(tr('Erlauben'))),
+            ],
           ),
         Expanded(child: WebViewWidget(controller: _c!)),
       ]),

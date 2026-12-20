@@ -1,6 +1,7 @@
 // Einstellungen: alles, was man selten braucht, an einem Ort –
 // links die Bereiche, rechts der Inhalt (auf dem Handy als Liste mit Unterseiten).
 
+import '../state/online_services.dart';
 import 'guardrails_page.dart' show openGuardrails;
 import 'permissions_page.dart' show openPermissions;
 import 'system_prompt_page.dart' show openSystemPrompt;
@@ -521,6 +522,23 @@ class SettingsBody extends StatelessWidget {
                 : '${app.connections.items.length} Zugänge',
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ConnectionsPage())),
           ),
+          // Feste Dienste: immer ins Internet, ohne Rückfrage (auch in geplanten Aufgaben)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 2),
+            child: Text(tr('Immer erlaubt (ohne Rückfrage)'), style: Theme.of(context).textTheme.titleSmall),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+            child: Text(tr('Nur feste Dienste mit bekannter Adresse. Websuche und beliebige Seiten fragen weiter je Chat.'),
+                style: Theme.of(context).textTheme.bodySmall),
+          ),
+          for (final sv in onlineServices)
+            SwitchListTile(
+              value: app.settings.alwaysOnline.contains(sv.id),
+              onChanged: (v) => app.setAlwaysOnline(sv.id, v),
+              title: Text(tr(sv.label)),
+              subtitle: Text('${tr('Übertragen wird nur')}: ${tr(sv.sends)} · ${sv.hosts.first}'),
+            ),
           if (Platform.isMacOS)
             _NavTile(
               icon: Icons.mouse_outlined,

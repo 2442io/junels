@@ -29,6 +29,7 @@ import 'goals.dart';
 import 'cloud_budget.dart';
 import 'live_docs.dart';
 import 'mini_apps.dart';
+import 'online_services.dart';
 import 'image_versions.dart';
 import 'screen_watch.dart';
 import 'logins.dart';
@@ -82,7 +83,8 @@ const _imageExts = {'png', 'jpg', 'jpeg', 'gif', 'bmp', 'webp', 'heic'};
 bool isImageFile(String name) => _imageExts.contains(name.split('.').last.toLowerCase());
 
 /// Antwort auf die Frage nach Internetzugriff.
-enum NetworkChoice { once, chat, deny }
+/// always = dieser feste Dienst darf immer (siehe online_services.dart)
+enum NetworkChoice { once, chat, deny, always }
 
 class DownloadState {
   DownloadState(this.entry);
@@ -3091,9 +3093,32 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     return d != null && DateTime.now().difference(d) < const Duration(minutes: 15);
   }
 
+  /// Darf dieser Zweck ohne Rückfrage ins Internet? (fester Dienst mit „Immer erlauben“)
+  bool alwaysAllowed(String purpose) {
+    final s = onlineServiceOf(purpose);
+    return s != null && settings.alwaysOnline.contains(s.id);
+  }
+
+  Future<void> setAlwaysOnline(String id, bool on) async {
+    final l = [...settings.alwaysOnline]..remove(id);
+    if (on) l.add(id);
+    settings.alwaysOnline = l;
+    await storage.saveSettings(settings);
+    final s = onlineServices.where((x) => x.id == id).firstOrNull;
+    unawaited(logActivity(Activity(
+        kind: 'internet',
+        title: on ? 'Immer erlaubt: ${s?.label ?? id}' : 'Nicht mehr immer erlaubt: ${s?.label ?? id}',
+        detail: s == null ? '' : 'Übertragen wird nur: ${s.sends} (${s.hosts.join(', ')})')));
+    notifyListeners();
+  }
+
   Future<bool> _requestNetwork(Conversation conv, String purpose) async {
     if (conv.internetOff) return false;
     if (conv.internetAllowed || _turnInternetAllowed) return true;
+    if (alwaysAllowed(purpose)) {
+      appLog('Internet', 'Immer erlaubt: $purpose');
+      return true;
+    }
     final denied = _internetDeniedAt[conv.id];
     if (denied != null && DateTime.now().difference(denied) < const Duration(minutes: 15)) {
       appLog('Internet', 'Vor kurzem abgelehnt – nicht erneut gefragt: $purpose');
@@ -3118,6 +3143,11 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         _internetDeniedAt.remove(conv.id);
         await storage.saveConversation(conv);
         notifyListeners();
+        return true;
+      case NetworkChoice.always:
+        final s = onlineServiceOf(purpose);
+        if (s != null) await setAlwaysOnline(s.id, true);
+        _internetDeniedAt.remove(conv.id);
         return true;
       case NetworkChoice.deny:
         _internetDeniedAt[conv.id] = DateTime.now();
@@ -7920,7 +7950,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       var answer = '';
       String? error;
       final ctx = ToolContext(
-        requestNetwork: (_) async => allowInternet,
+        requestNetwork: (purpose) async => allowInternet || alwaysAllowed(purpose),
         propose: (a) {
           entry.actions.add(a);
           notifyListeners();
@@ -9954,6 +9984,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     Future<bool> net(String purpose) async {
       if (conv.internetOff) return false;
       if (conv.internetAllowed || netOnce) return true;
+      if (alwaysAllowed(purpose)) return true;
       final ask = consentHandler;
       if (ask == null) return false;
       switch (await ask('$purpose\n(Chat „${conv.title}“)')) {
@@ -9963,6 +9994,10 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         case NetworkChoice.chat:
           conv.internetAllowed = true;
           await storage.saveConversation(conv);
+          return true;
+        case NetworkChoice.always:
+          final s = onlineServiceOf(purpose);
+          if (s != null) await setAlwaysOnline(s.id, true);
           return true;
         case NetworkChoice.deny:
           return false;

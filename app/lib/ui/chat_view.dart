@@ -1,5 +1,6 @@
 // Mitte: Streaming-Chat mit aufklappbarem Thought Log und Eingabefeld.
 
+import '../state/online_services.dart';
 import 'mini_app_page.dart';
 import 'welcome_view.dart';
 import 'dart:async';
@@ -3014,6 +3015,12 @@ class _DecisionSlot extends StatelessWidget {
             Wrap(spacing: 8, runSpacing: 8, children: [
               FilledButton(onPressed: () => d.answer(NetworkChoice.once), child: Text(tr('Einmal erlauben'))),
               OutlinedButton(onPressed: () => d.answer(NetworkChoice.chat), child: Text(tr('Für diesen Chat'))),
+              if (!cloud && onlineServiceOf(d.text) != null)
+                OutlinedButton.icon(
+                  onPressed: () => d.answer(NetworkChoice.always),
+                  icon: const Icon(Icons.verified_outlined, size: 18),
+                  label: Text('${tr('Immer für')} ${tr(onlineServiceOf(d.text)!.label)}'),
+                ),
               TextButton(onPressed: () => d.answer(NetworkChoice.deny), child: Text(cloud ? tr('Nein, lokal bleiben') : tr('Nein, nur lokal'))),
             ]),
           ]),

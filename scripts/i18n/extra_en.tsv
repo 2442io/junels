@@ -985,3 +985,23 @@ Einstellungen → Darstellung & Mitteilungen	Settings → Appearance & notificat
 Einstellungen → Konto & Daten	Settings → Account & data
 Einstellungen → Updates & Wartung	Settings → Updates & maintenance
 Termin	Appointment
+Immer für	Always for
+Wetter (Open-Meteo)	Weather (Open-Meteo)
+Börsenkurse (Yahoo Finance)	Stock prices (Yahoo Finance)
+Produkt-Scan (Open Food Facts)	Product scan (Open Food Facts)
+Nachrichten-Feeds (ORF, Standard, tagesschau …)	News feeds (ORF, Standard, tagesschau …)
+Immer erlaubt (ohne Rückfrage)	Always allowed (no prompt)
+Nur feste Dienste mit bekannter Adresse. Websuche und beliebige Seiten fragen weiter je Chat.	Only fixed services with a known address. Web search and arbitrary pages still ask per chat.
+Übertragen wird nur	Only sent
+Ortsname bzw. Koordinaten	place name or coordinates
+Name bzw. Kürzel der Aktie	stock name or symbol
+Strichcode des Produkts	product barcode
+nichts außer dem Abruf des Feeds	nothing but the feed request
+Internet-Zugriff	Internet access
+möchte Daten abfragen bei	wants to fetch data from
+Gesendet wird nur, was die App dort abfragt – nicht deine Einträge aus anderen Apps oder Junels-Daten. Andere Adressen bleiben gesperrt.	Only what the app requests there is sent – not entries from other apps or Junels data. Other addresses stay blocked.
+Erlauben	Allow
+Nur über Junels, nur https, nur diese Adressen. Jeder Abruf steht im Protokoll.	Only via Junels, only https, only these addresses. Every request is logged.
+Entziehen	Revoke
+Keine Adresse freigegeben – die App ist offline.	No address allowed – the app is offline.
+Möchte ins Internet	Wants internet access

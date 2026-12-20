@@ -64,6 +64,10 @@ class _GalleryPageState extends State<GalleryPage> {
             if (p.description.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(p.description)),
             if (by != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text('${tr('von')} $by')),
             if (p.fields.isNotEmpty) Text('${tr('Felder')}: ${p.fields.map((f) => f.name).join(', ')}'),
+            if (p.hosts.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text('${tr('Möchte ins Internet')}: ${p.hosts.join(', ')}', style: const TextStyle(fontWeight: FontWeight.w600)),
+            ],
             const SizedBox(height: 10),
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Icon(Icons.shield_outlined, size: 18),

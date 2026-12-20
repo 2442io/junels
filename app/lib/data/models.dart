@@ -618,6 +618,7 @@ class AppSettings {
     this.magnitudeOffered = false,
     this.autoFixTypos = true,
     this.spellIgnore = const [],
+    this.alwaysOnline = const [],
     this.computeViaMagnitude = false,
     this.qualityLast,
     this.automationModel = '',
@@ -816,6 +817,9 @@ class AppSettings {
   /// Tippfehler beim Senden automatisch korrigieren; Wörter, die nie korrigiert werden
   bool autoFixTypos;
   List<String> spellIgnore;
+
+  /// Feste Dienste, die immer ins Internet dürfen (ohne Rückfrage), z. B. 'open-meteo' – siehe online_services.dart
+  List<String> alwaysOnline;
   bool computeViaMagnitude;
   DateTime? qualityLast;
 
@@ -966,6 +970,7 @@ class AppSettings {
         if (magnitudeOffered) 'magnitudeOffered': true,
         if (!autoFixTypos) 'autoFixTypos': false,
         if (spellIgnore.isNotEmpty) 'spellIgnore': spellIgnore,
+        if (alwaysOnline.isNotEmpty) 'alwaysOnline': alwaysOnline,
         if (computeViaMagnitude) 'computeViaMagnitude': true,
         if (qualityLast != null) 'qualityLast': qualityLast!.toIso8601String(),
         if (automationModel.isNotEmpty) 'automationModel': automationModel,
@@ -1084,6 +1089,7 @@ class AppSettings {
         magnitudeOffered: j['magnitudeOffered'] == true,
         autoFixTypos: j['autoFixTypos'] != false,
         spellIgnore: [for (final w in (j['spellIgnore'] as List?) ?? const []) '$w'],
+        alwaysOnline: [for (final w in (j['alwaysOnline'] as List?) ?? const []) '$w'],
         computeViaMagnitude: j['computeViaMagnitude'] == true,
         qualityLast: DateTime.tryParse('${j['qualityLast'] ?? ''}'),
         automationModel: j['automationModel'] as String? ?? '',

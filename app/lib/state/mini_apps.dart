@@ -91,7 +91,11 @@ class MiniApp {
     this.convId,
     this.source,
     this.sourceVersion,
-  })  : data = data ?? {'entries': <dynamic>[]},
+    List<String>? hosts,
+    List<String>? wantedHosts,
+  })  : hosts = hosts ?? [],
+        wantedHosts = wantedHosts ?? [],
+        data = data ?? {'entries': <dynamic>[]},
         versions = versions ?? [],
         created = created ?? DateTime.now(),
         updated = updated ?? DateTime.now();
@@ -124,6 +128,12 @@ class MiniApp {
   /// Fassung des Pakets beim Übernehmen (für den Update-Hinweis)
   int? sourceVersion;
 
+  /// Freigegebene Internet-Adressen (nur über Junels.fetch, nur https, nur diese Hosts samt Unterdomains)
+  List<String> hosts;
+
+  /// Angefragte, noch nicht freigegebene Adressen – die App fragt beim Öffnen
+  List<String> wantedHosts;
+
   /// Zähler für Änderungen von außen (Junels trägt ein, neue Fassung) – die offene Ansicht lädt dann neu
   int rev = 0;
 
@@ -153,6 +163,8 @@ class MiniApp {
         'created': created.toIso8601String(),
         'updated': updated.toIso8601String(),
         if (convId != null) 'convId': convId,
+        if (hosts.isNotEmpty) 'hosts': hosts,
+        if (wantedHosts.isNotEmpty) 'wantedHosts': wantedHosts,
         if (source != null) 'source': source,
         if (sourceVersion != null) 'sourceVersion': sourceVersion,
       };
@@ -169,6 +181,8 @@ class MiniApp {
         created: DateTime.tryParse('${j['created']}'),
         updated: DateTime.tryParse('${j['updated']}'),
         convId: j['convId'] as String?,
+        hosts: [for (final h in (j['hosts'] as List? ?? const [])) '$h'],
+        wantedHosts: [for (final h in (j['wantedHosts'] as List? ?? const [])) '$h'],
         source: j['source'] as String?,
         sourceVersion: (j['sourceVersion'] as num?)?.toInt(),
       );
@@ -282,12 +296,42 @@ class MiniAppStore extends ChangeNotifier {
 
   MiniApp? bySource(String src) => apps.where((a) => a.source == src).firstOrNull;
 
+  /// Adressen anfragen – freigegeben werden sie erst vom Nutzer in der App
+  Future<void> requestHosts(MiniApp a, List<String> hosts) async {
+    final want = [for (final h in normalizeHosts(hosts)) if (!a.hosts.contains(h)) h];
+    a.wantedHosts = {...a.wantedHosts, ...want}.toList();
+    await save();
+    notifyListeners();
+  }
+
+  Future<void> allowHosts(MiniApp a) async {
+    a.hosts = {...a.hosts, ...a.wantedHosts}.toList();
+    a.wantedHosts = [];
+    await save();
+    notifyListeners();
+  }
+
+  Future<void> denyHosts(MiniApp a) async {
+    a.wantedHosts = [];
+    await save();
+    notifyListeners();
+  }
+
+  Future<void> revokeHost(MiniApp a, String host) async {
+    a.hosts = [...a.hosts]..remove(host);
+    await save();
+    notifyListeners();
+  }
+
   /// Paket aus der Galerie übernehmen (neu) oder eine vorhandene Kopie auf die neue Fassung bringen – Einträge bleiben.
   Future<MiniApp> install(MiniAppPackage p, {required String source, int? version}) async {
     final have = bySource(source);
     if (have == null) {
-      return create(title: p.title, fields: p.fields, chart: p.chart, html: p.html, source: source, sourceVersion: version);
+      final a = await create(title: p.title, fields: p.fields, chart: p.chart, html: p.html, source: source, sourceVersion: version);
+      if (p.hosts.isNotEmpty) await requestHosts(a, p.hosts);
+      return a;
     }
+    if (p.hosts.any((h) => !have.hosts.contains(h))) await requestHosts(have, p.hosts);
     await revise(have, 'Fassung ${version ?? ''} aus der Galerie'.trim(), (a) {
       a.title = p.title;
       a.fields = p.fields;
@@ -302,7 +346,10 @@ class MiniAppStore extends ChangeNotifier {
 
 /// Bauplan einer Mini-App ohne Daten – zum Teilen und für die mitgelieferten Start-Apps.
 class MiniAppPackage {
-  const MiniAppPackage({required this.title, this.description = '', this.fields = const [], this.chart, this.html});
+  const MiniAppPackage({required this.title, this.description = '', this.fields = const [], this.chart, this.html, this.hosts = const []});
+
+  /// Internet-Adressen, die die App braucht (werden beim Übernehmen angefragt, nicht freigegeben)
+  final List<String> hosts;
   final String title;
   final String description;
   final List<MiniField> fields;
@@ -312,7 +359,8 @@ class MiniAppPackage {
   final String? html;
 
   factory MiniAppPackage.of(MiniApp a, {String description = ''}) =>
-      MiniAppPackage(title: a.title, description: description, fields: a.fields, chart: a.chart, html: a.custom ? a.html : null);
+      MiniAppPackage(
+          title: a.title, description: description, fields: a.fields, chart: a.chart, html: a.custom ? a.html : null, hosts: a.custom ? a.hosts : const []);
 
   /// Als ZIP (miniapp.json) – so nimmt die Team-Bibliothek des Servers Pakete an. Daten gehen nie mit.
   Uint8List toZip() {
@@ -326,6 +374,7 @@ class MiniAppPackage {
             'fields': [for (final f in fields) f.toJson()],
             if (chart != null) 'chart': chart,
             if (html != null) 'html': html,
+            if (hosts.isNotEmpty) 'hosts': hosts,
           })));
     return Uint8List.fromList(ZipEncoder().encodeBytes(arc));
   }
@@ -340,7 +389,12 @@ class MiniAppPackage {
       final html = j['html'] as String?;
       if (fields.isEmpty && html == null) return null;
       return MiniAppPackage(
-          title: '${j['title'] ?? 'Mini-App'}', description: '${j['description'] ?? ''}', fields: fields, chart: j['chart'] as String?, html: html);
+          title: '${j['title'] ?? 'Mini-App'}',
+          description: '${j['description'] ?? ''}',
+          fields: fields,
+          chart: j['chart'] as String?,
+          html: html,
+          hosts: html == null ? const [] : normalizeHosts([for (final h in (j['hosts'] as List? ?? const [])) '$h']));
     } catch (_) {
       return null;
     }
@@ -349,7 +403,10 @@ class MiniAppPackage {
   /// Was die App darf – vor dem ersten Öffnen gezeigt
   String get permissions => html == null
       ? 'Aus der Junels-Vorlage: Eingabe, Liste und Auswertung. Kein Netz, keine Daten außerhalb der App.'
-      : 'Eigene Seite (HTML/JavaScript) – läuft abgeschottet: kein Netz, keine Seiten von außen, nur ihre eigenen Daten.';
+      : hosts.isEmpty
+          ? 'Eigene Seite (HTML/JavaScript) – läuft abgeschottet: kein Netz, keine Seiten von außen, nur ihre eigenen Daten.'
+          : 'Eigene Seite (HTML/JavaScript) – abgeschottet, möchte aber Daten abfragen bei: ${hosts.join(', ')}. '
+              'Das gibst du beim ersten Öffnen frei (oder nicht). Andere Adressen und deine übrigen Junels-Daten bleiben gesperrt.';
 }
 
 /// Mitgelieferte Start-Apps („Von Junels“)
@@ -392,7 +449,16 @@ window.Junels = {
   _cb: {}, _n: 0,
   load() { return new Promise(r => { const i = ++this._n; this._cb[i] = r; JunelsApp.postMessage(JSON.stringify({op: 'load', id: i})); }); },
   save(d) { JunelsApp.postMessage(JSON.stringify({op: 'save', data: d})); return Promise.resolve(true); },
-  _reply(i, d) { const f = this._cb[i]; delete this._cb[i]; if (f) f(d); }
+  _reply(i, d) { const f = this._cb[i]; delete this._cb[i]; if (f) f(d); },
+  // Internet nur über Junels und nur zu freigegebenen Adressen: fetch(url, {method, body, headers}) → {status, text, type}
+  fetch(url, o) {
+    return new Promise((r, j) => {
+      const i = ++this._n;
+      this._cb[i] = d => (d && d.error) ? j(new Error(d.error)) : r(d);
+      JunelsApp.postMessage(JSON.stringify({op: 'fetch', id: i, url: String(url), method: (o && o.method) || 'GET',
+        body: (o && o.body != null) ? String(o.body) : null, headers: (o && o.headers) || {}}));
+    });
+  }
 };
 try { Object.defineProperty(window, 'localStorage', {get() { throw new Error('Speicher: bitte Junels.save verwenden'); }}); } catch (e) {}
 ''';
@@ -597,7 +663,8 @@ class MiniAppTool extends AgentTool {
       '(z. B. Training, Gewicht, Ausgaben, Lesen). aktion=erstellen mit titel und felder („Distanz:zahl:km, Dauer:zahl:min, '
       'Gefühl:auswahl:gut|mittel|schlecht, Notiz:text“; Typen zahl, text, datum, auswahl, ja_nein). aktion=ändern ändert '
       'titel/felder (felder = vollständige neue Liste) einer App. aktion=eintragen ergänzt einen Eintrag (werte="Distanz=5; Dauer=30"). '
-      'aktion=lesen zeigt Überblick und letzte Einträge, aktion=liste alle Apps. Kein Netz in Mini-Apps.';
+      'aktion=lesen zeigt Überblick und letzte Einträge, aktion=liste alle Apps. Mini-Apps sind offline; nur eigene Seiten (html) dürfen '
+      'über await Junels.fetch(url) Adressen abfragen, die bei internet stehen und der Nutzer freigibt (z. B. Kurse, Fahrplan).';
   @override
   List<ToolParam> get params => const [
         ToolParam('aktion', ParamType.enumeration, 'was tun', values: ['erstellen', 'ändern', 'eintragen', 'lesen', 'liste']),
@@ -607,6 +674,8 @@ class MiniAppTool extends AgentTool {
         ToolParam('diagramm', ParamType.string, 'Zahlenfeld für den Verlauf (optional)'),
         ToolParam('werte', ParamType.string, 'bei eintragen: „Feld=Wert; Feld=Wert“'),
         ToolParam('html', ParamType.string, 'nur für Sonderfälle: vollständige eigene Seite (Speichern nur über Junels.load()/Junels.save(daten))'),
+        ToolParam('internet', ParamType.string,
+            'nur mit html: Adressen (Hosts), die die Seite über await Junels.fetch(url) abfragen darf, kommagetrennt, z. B. "api.coingecko.com". Der Nutzer gibt sie beim Öffnen frei.'),
       ];
 
   String _overview(MiniApp a) {
@@ -656,8 +725,11 @@ class MiniAppTool extends AgentTool {
         }
         final chart = arg('diagramm').isEmpty ? null : fields.where((f) => f.name.toLowerCase() == arg('diagramm').toLowerCase()).firstOrNull?.name;
         final a = await store.create(title: title, fields: fields, chart: chart, html: html.isEmpty ? null : html, convId: convId?.call());
+        final net = html.isEmpty ? const <String>[] : normalizeHosts(arg('internet').split(RegExp(r'[,\s]+')));
+        if (net.isNotEmpty) await store.requestHosts(a, net);
         onApp?.call(a);
-        return 'Mini-App „${a.title}“ erstellt mit ${fields.map((f) => f.describe()).join(', ')}. '
+        return 'Mini-App „${a.title}“ erstellt${fields.isEmpty ? '' : ' mit ${fields.map((f) => f.describe()).join(', ')}'}. '
+            '${net.isEmpty ? '' : 'Internet angefragt für ${net.join(', ')} – der Nutzer gibt das beim ersten Öffnen frei. '}'
             'Sie öffnet sich über die Karte unter der Antwort und liegt unter Dokumente → Apps. Einträge kann der Nutzer selbst machen '
             'oder dir sagen (dann aktion=eintragen).';
       case 'ändern':
@@ -670,7 +742,12 @@ class MiniAppTool extends AgentTool {
           if (arg('diagramm').isNotEmpty) 'Verlauf: ${arg('diagramm')}',
           if (html.isNotEmpty) 'eigene Seite',
         ];
-        if (what.isEmpty) throw ToolException('Nichts zu ändern – titel, felder, diagramm oder html angeben.');
+        final net = normalizeHosts(arg('internet').split(RegExp(r'[,\s]+')));
+        if (what.isEmpty && net.isNotEmpty && a.custom) {
+          await store.requestHosts(a, net);
+          return 'Internet für „${a.title}“ angefragt: ${net.join(', ')} – der Nutzer gibt das beim Öffnen der App frei.';
+        }
+        if (what.isEmpty) throw ToolException('Nichts zu ändern – titel, felder, diagramm, html oder internet angeben.');
         await store.revise(a, what.join(', '), (a) {
           if (arg('titel').isNotEmpty) a.title = arg('titel');
           if (fields != null && fields.isNotEmpty) a.fields = fields;
@@ -680,6 +757,7 @@ class MiniAppTool extends AgentTool {
             a.custom = true;
           }
         });
+        if (net.isNotEmpty && a.custom) await store.requestHosts(a, net);
         onApp?.call(a);
         return 'Mini-App „${a.title}“ geändert (Fassung ${a.version}: ${what.join(', ')}). Vorherige Fassung lässt sich in der App zurückholen; '
             'bisherige Einträge bleiben.';
@@ -698,5 +776,65 @@ class MiniAppTool extends AgentTool {
         if (store.apps.isEmpty) return 'Noch keine Mini-Apps.';
         return store.apps.map((a) => '- ${a.title}: ${a.entries.length} Einträge, Felder ${a.fields.map((f) => f.name).join(', ')}').join('\n');
     }
+  }
+}
+
+// ---------------------------------------------------------------- Internet für Mini-Apps (nur freigegebene Adressen)
+
+/// „https://api.example.com/x“, „API.example.com“ → „api.example.com“. Keine IP-Adressen, kein localhost, höchstens 5.
+List<String> normalizeHosts(Iterable<String> raw) {
+  final out = <String>[];
+  for (var h in raw) {
+    h = h.trim().toLowerCase();
+    if (h.isEmpty) continue;
+    if (h.contains('://')) h = Uri.tryParse(h)?.host ?? '';
+    h = h.split('/').first.split(':').first.replaceFirst(RegExp(r'^\*\.'), '');
+    if (!RegExp(r'^([a-z0-9-]+\.)+[a-z]{2,}$').hasMatch(h)) continue; // nur echte Namen, keine IPs
+    if (h == 'localhost' || h.endsWith('.local') || h.endsWith('.internal')) continue;
+    if (!out.contains(h)) out.add(h);
+    if (out.length >= 5) break;
+  }
+  return out;
+}
+
+/// Darf die App diese Adresse abfragen? Nur https, nur freigegebene Hosts (samt Unterdomains).
+bool miniAppHostAllowed(MiniApp a, Uri u) =>
+    u.scheme == 'https' && a.hosts.any((h) => u.host.toLowerCase() == h || u.host.toLowerCase().endsWith('.$h'));
+
+/// Abfrage für eine Mini-App über Junels: ohne Cookies und Anmeldedaten, höchstens 512 KB, 15 s.
+Future<Map<String, Object?>> miniAppFetch(MiniApp a, Map<String, dynamic> req, {void Function(String line)? log}) async {
+  final u = Uri.tryParse('${req['url'] ?? ''}');
+  if (u == null || !u.hasAuthority) return {'error': 'Ungültige Adresse'};
+  if (!miniAppHostAllowed(a, u)) {
+    log?.call('${a.title}: gesperrt ${u.scheme}://${u.host}');
+    return {'error': 'Nicht freigegeben: ${u.host}. Freigegeben: ${a.hosts.isEmpty ? 'nichts' : a.hosts.join(', ')}'};
+  }
+  final method = '${req['method'] ?? 'GET'}'.toUpperCase();
+  if (method != 'GET' && method != 'POST') return {'error': 'Nur GET und POST'};
+  final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
+  try {
+    final r = await client.openUrl(method, u).timeout(const Duration(seconds: 10));
+    r.followRedirects = false;
+    final hdr = req['headers'];
+    if (hdr is Map) {
+      for (final e in hdr.entries) {
+        final k = '${e.key}'.toLowerCase();
+        if (k == 'accept' || k == 'content-type') r.headers.set(k, '${e.value}');
+      }
+    }
+    final body = req['body'];
+    if (method == 'POST' && body != null) r.add(utf8.encode('$body'.length > 65536 ? '$body'.substring(0, 65536) : '$body'));
+    final res = await r.close().timeout(const Duration(seconds: 15));
+    final bytes = <int>[];
+    await for (final chunk in res.timeout(const Duration(seconds: 15))) {
+      bytes.addAll(chunk);
+      if (bytes.length > 512 * 1024) return {'error': 'Antwort zu groß (über 512 KB)'};
+    }
+    log?.call('${a.title}: $method ${u.host}${u.path} → ${res.statusCode}');
+    return {'status': res.statusCode, 'text': utf8.decode(bytes, allowMalformed: true), 'type': res.headers.contentType?.mimeType ?? ''};
+  } catch (e) {
+    return {'error': 'Abruf fehlgeschlagen: $e'};
+  } finally {
+    client.close(force: true);
   }
 }

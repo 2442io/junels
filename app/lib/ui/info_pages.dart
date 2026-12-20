@@ -14,6 +14,11 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.214.0', [
+    'Internet „Immer erlauben“ für feste Dienste: Wetter (Open-Meteo), Börsenkurse, Produkt-Scan und Nachrichten-Feeds – im Freigabe-Dialog „Immer für …“ oder unter Einstellungen → Verbindungen & Web. Gilt auch für geplante Aufgaben wie die Morgen-Übersicht. Websuche und beliebige Seiten fragen weiter je Chat',
+    'Mini-Apps mit eigener Seite dürfen ausgewählte Adressen abfragen (z. B. eine Kurs-API): Junels fragt beim ersten Öffnen, die Abfragen laufen über Junels (nur https, ohne Cookies, im Protokoll), alles andere bleibt gesperrt. Freigaben in der App unter ⋮ → Internet-Zugriff entziehen',
+    'Galerie: vor dem Übernehmen steht, ob und wohin eine App ins Internet möchte',
+  ]),
   ('1.213.0', [
     'Wetter als Karte auch in Aufträgen und geplanten Aufgaben (z. B. Morgen-Übersicht) – bisher nur bei direkten Wetterfragen, sonst als Textblock',
     'Wird die Zeit knapp, zeigt Junels keine internen Hinweise mehr („Gelesene Kalender …“, „Beantworte die Frage …“), beim Wetter nur jetzt, heute und morgen',
