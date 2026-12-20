@@ -13,6 +13,7 @@ import '../state/app_controller.dart';
 import '../state/app_scope.dart';
 import '../state/live_docs.dart';
 import '../state/native_files.dart';
+import 'mini_app_page.dart';
 import 'theme.dart';
 
 Future<void> openDocuments(BuildContext context) =>
@@ -20,7 +21,11 @@ Future<void> openDocuments(BuildContext context) =>
 
 /// Ein Dokument aus einem Chat.
 class DocItem {
-  DocItem({required this.title, required this.group, required this.time, required this.conv, this.path, this.text, this.textKind, this.prompt});
+  DocItem({required this.title, required this.group, required this.time, required this.conv, this.path, this.text, this.textKind, this.prompt, this.appId, this.appInfo});
+
+  /// Mini-App (öffnet sich in Junels)
+  final String? appId;
+  final String? appInfo;
 
   /// Auftrag, aus dem das Dokument entstand (für „Aktuell halten“)
   final String? prompt;
@@ -39,6 +44,7 @@ class DocItem {
 
 /// Gruppen (Reihenfolge = Filter-Chips): Schlüssel → (Name, Symbol).
 const docGroups = <String, (String, IconData)>{
+  'apps': ('Apps', Icons.widgets_outlined),
   'doc': ('Dokumente', Icons.description_outlined),
   'slides': ('Präsentationen', Icons.slideshow_outlined),
   'sheet': ('Tabellen', Icons.table_chart_outlined),
@@ -95,6 +101,18 @@ List<DocItem> collectDocuments(AppController app) {
       }
     }
   }
+  for (final a in app.miniApps.apps) {
+    final conv = app.conversations.where((c) => c.id == a.convId).firstOrNull;
+    if (conv != null && app.isLocked(conv)) continue;
+    out.add(DocItem(
+      title: a.title,
+      group: 'apps',
+      time: a.updated,
+      conv: conv,
+      appId: a.id,
+      appInfo: '${tr('Mini-App')} · ${a.entries.length} ${tr('Einträge')}',
+    ));
+  }
   out.sort((a, b) => b.time.compareTo(a.time));
   return out;
 }
@@ -124,6 +142,7 @@ class _DocumentsPageState extends State<DocumentsPage> {
   }
 
   Future<void> _open(DocItem d) async {
+    if (d.appId != null) return openMiniApp(context, d.appId!);
     final messenger = ScaffoldMessenger.of(context);
     final p = d.path;
     if (p != null) {
@@ -175,6 +194,7 @@ class _DocumentsPageState extends State<DocumentsPage> {
   String _origin(DocItem d) {
     final t = d.time;
     final date = '${t.day}.${t.month}.${t.year}';
+    if (d.appInfo != null) return '${d.appInfo} · $date';
     final live = d.path == null ? null : AppScope.read(context).liveDocs.forPath(d.path!);
     final base = '${d.conv == null ? tr('Ergebnisse') : tr(d.conv!.title)} · $date';
     if (live == null) return base;
@@ -361,6 +381,7 @@ class _DocumentsPageState extends State<DocumentsPage> {
                                 icon: Icon(app.liveDocs.forPath(d.path!) != null ? Icons.sync : Icons.sync_disabled_outlined,
                                     size: 20, color: app.liveDocs.forPath(d.path!) != null ? c.mint : c.muted),
                               ),
+                            if (d.appId == null || d.conv != null)
                             TextButton.icon(
                               onPressed: () => _toChat(d),
                               icon: const Icon(Icons.forum_outlined, size: 18),

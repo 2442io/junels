@@ -27,6 +27,7 @@ import 'background_work.dart';
 import 'goals.dart';
 import 'cloud_budget.dart';
 import 'live_docs.dart';
+import 'mini_apps.dart';
 import 'logins.dart';
 import '../tools/agent_extras.dart';
 import 'recipes.dart';
@@ -324,6 +325,9 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Dokumente, die Junels von selbst aktuell hält.
   final LiveDocStore liveDocs = LiveDocStore();
+
+  /// Mini-Apps: kleine Werkzeuge, die Junels baut (Tracker, Protokolle …)
+  final MiniAppStore miniApps = MiniAppStore();
 
   /// Gelernte Wege auf Websites (selbst geschriebene Skills) und ihr Kurator
   final RecipeStore recipes = RecipeStore();
@@ -626,6 +630,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       await budget.load();
       liveDocs.file = File('${storage.root.path}/live_docs.json');
       await liveDocs.load();
+      miniApps.file = File('${storage.root.path}/mini_apps.json');
+      await miniApps.load();
       RemoteBackend.budgetGuard = (cfg) => budget.guard(cfg, english: isEnglish);
       RemoteBackend.onUsage = (cfg, i, o) {
         if (budget.record(cfg, i, o)) {
@@ -713,6 +719,13 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
               undo: {'op': 'snapshot', 'file': file, 'snap': snap})));
         }),
         LooseEndsTool(this),
+        MiniAppTool(miniApps, convId: () => current?.id, onApp: (a) {
+          final ans = _runningAnswer;
+          if (ans != null && !(ans.apps ??= []).contains(a.id)) {
+            ans.apps!.add(a.id);
+            notifyListeners();
+          }
+        }),
         MailInboxTool(imapAccount),
         appControlTool,
         computerTool,

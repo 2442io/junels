@@ -2,6 +2,7 @@
 // Geprüft wird das Verhalten, das im Alltag schon einmal kaputt war.
 
 import 'package:offline_agent/state/spell.dart';
+import 'package:offline_agent/state/mini_apps.dart';
 import 'package:offline_agent/ui/help_page.dart' show isAppQuestion, helpContextFor;
 import 'package:offline_agent/state/activity_log.dart';
 import 'dart:convert';
@@ -1233,5 +1234,34 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
     expect(full.last.title, 'Los geht’s');
     expect(full.length, greaterThan(tourSteps.length - 1));
   });
-}
 
+  group('Mini-Apps', () {
+    test('Felder lesen, Werte eintragen, Abschottung', () async {
+      final f = MiniField.parseList('Distanz:zahl:km, Dauer (min), Gefühl:auswahl:gut|mittel|schlecht, Notiz, Datum');
+      expect(f.map((x) => x.type).toList(), ['zahl', 'zahl', 'auswahl', 'text', 'datum']);
+      expect(f[1].unit, 'min');
+      expect(f[2].options, ['gut', 'mittel', 'schlecht']);
+      final store = MiniAppStore();
+      final a = await store.create(title: 'Lauf-Tracker', fields: f);
+      expect(store.find('lauf')?.id, a.id);
+      final e = parseMiniValues(a, 'Distanz=5,5; dauer=30; Gefühl=gut');
+      expect(e['Distanz'], 5.5);
+      expect(e['Dauer'], 30);
+      expect(() => parseMiniValues(a, 'Puls=150'), throwsA(isA<ToolException>()));
+      final tool = MiniAppTool(store);
+      final out = await tool.run({'aktion': 'eintragen', 'app': 'Lauf', 'werte': 'Distanz=5'}, ToolContext());
+      expect(out, contains('eingetragen'));
+      expect(a.entries.length, 1);
+      await tool.run({'aktion': 'ändern', 'app': 'Lauf', 'felder': 'Distanz:zahl:km, Gewicht:zahl:kg'}, ToolContext());
+      expect(a.version, 2);
+      expect(a.html, contains('Gewicht'));
+      expect(a.entries.length, 1);
+      await store.restore(a, 0);
+      expect(a.fields.length, 5);
+      final doc = miniAppDocument(a);
+      expect(doc, contains("connect-src 'none'"));
+      expect(doc.indexOf('Content-Security-Policy'), lessThan(doc.indexOf('<style>')));
+      expect(miniAppDocument(MiniApp(id: 'x', title: 'x', html: '<p>hi</p>')), contains('Junels'));
+    });
+  });
+}

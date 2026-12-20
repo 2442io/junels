@@ -1,0 +1,585 @@
+// Mini-Apps: kleine Werkzeuge, die Junels auf Zuruf baut („Bau mir einen Tracker für mein Training“).
+// Eine Mini-App ist eine einzelne HTML-Datei, die in einer abgeschotteten Ansicht in Junels läuft:
+// kein Netz, keine Navigation nach außen; ihre Daten liegen in Junels und kommen über eine schmale Brücke
+// (Junels.load / Junels.save). Junels selbst kann Einträge lesen und ergänzen („trag 5 km ein“).
+//
+// Abgrenzung zu Skills: Ein Skill ist eine Anleitung für Junels (das Modell arbeitet jedes Mal);
+// eine Mini-App ist ein fertiges Werkzeug, das man selbst bedient – sofort, ohne Modell.
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:agent_engine/agent_engine.dart';
+import 'package:flutter/foundation.dart';
+
+/// Ein Feld der Vorlage (Eingabe, Liste, Auswertung).
+class MiniField {
+  const MiniField(this.name, this.type, {this.unit = '', this.options = const []});
+
+  /// zahl | text | datum | auswahl | ja_nein
+  final String name;
+  final String type;
+  final String unit;
+  final List<String> options;
+
+  Map<String, dynamic> toJson() => {'name': name, 'type': type, if (unit.isNotEmpty) 'unit': unit, if (options.isNotEmpty) 'options': options};
+
+  factory MiniField.fromJson(Map<String, dynamic> j) => MiniField('${j['name']}', '${j['type'] ?? 'text'}',
+      unit: '${j['unit'] ?? ''}', options: [for (final o in (j['options'] as List? ?? const [])) '$o']);
+
+  static const _types = {
+    'zahl': 'zahl', 'number': 'zahl', 'num': 'zahl', 'int': 'zahl', 'betrag': 'zahl',
+    'text': 'text', 'string': 'text', 'notiz': 'text',
+    'datum': 'datum', 'date': 'datum', 'tag': 'datum',
+    'auswahl': 'auswahl', 'select': 'auswahl', 'liste': 'auswahl', 'choice': 'auswahl',
+    'ja_nein': 'ja_nein', 'janein': 'ja_nein', 'ja/nein': 'ja_nein', 'bool': 'ja_nein', 'check': 'ja_nein', 'checkbox': 'ja_nein',
+  };
+
+  static final _numberish = RegExp(r'\b(km|kg|min|minuten|stunden|std|anzahl|zahl|gewicht|preis|betrag|euro|€|kcal|kalorien|puls|schritte|liter|meter|wdh|wiederholungen|sätze|runden|dauer|distanz|strecke|menge|kosten|punkte|note)\b',
+      caseSensitive: false);
+
+  /// „Distanz:zahl:km, Dauer:zahl:min, Gefühl:auswahl:gut|mittel|schlecht, Notiz“
+  static List<MiniField> parseList(String s) {
+    final out = <MiniField>[];
+    final seen = <String>{};
+    for (final raw in s.split(RegExp(r'[,;\n]'))) {
+      final parts = raw.split(':').map((x) => x.trim()).toList();
+      var name = parts.first;
+      if (name.isEmpty) continue;
+      var unit = '';
+      // „Distanz (km)“ → Einheit km
+      final paren = RegExp(r'^(.*?)\s*\(([^)]{1,12})\)$').firstMatch(name);
+      if (paren != null) {
+        name = paren.group(1)!.trim();
+        unit = paren.group(2)!.trim();
+      }
+      if (name.isEmpty || !seen.add(name.toLowerCase())) continue;
+      var type = parts.length > 1 ? (_types[parts[1].toLowerCase()] ?? '') : '';
+      final opts = <String>[];
+      if (parts.length > 2) {
+        if (type == 'auswahl') {
+          opts.addAll(parts.sublist(2).join(':').split('|').map((x) => x.trim()).where((x) => x.isNotEmpty));
+        } else {
+          unit = parts[2];
+        }
+      }
+      if (type.isEmpty) type = _numberish.hasMatch('$name $unit') ? 'zahl' : (RegExp(r'datum|date').hasMatch(name.toLowerCase()) ? 'datum' : 'text');
+      if (type == 'auswahl' && opts.isEmpty) type = 'text';
+      out.add(MiniField(name, type, unit: unit, options: opts));
+      if (out.length >= 12) break;
+    }
+    return out;
+  }
+
+  String describe() => '$name (${type == 'auswahl' ? 'Auswahl: ${options.join('/')}' : type}${unit.isEmpty ? '' : ', $unit'})';
+}
+
+class MiniApp {
+  MiniApp({
+    required this.id,
+    required this.title,
+    required this.html,
+    this.fields = const [],
+    this.chart,
+    this.custom = false,
+    Map<String, dynamic>? data,
+    List<Map<String, dynamic>>? versions,
+    DateTime? created,
+    DateTime? updated,
+    this.convId,
+  })  : data = data ?? {'entries': <dynamic>[]},
+        versions = versions ?? [],
+        created = created ?? DateTime.now(),
+        updated = updated ?? DateTime.now();
+
+  final String id;
+  String title;
+
+  /// fertige Seite (aus der Vorlage erzeugt oder – custom – vom Modell geschrieben)
+  String html;
+  List<MiniField> fields;
+
+  /// Zahlenfeld für den Verlauf
+  String? chart;
+  bool custom;
+
+  /// Daten der App – bei Vorlagen-Apps {"entries": [{"t": ISO, Feld: Wert …}]}
+  Map<String, dynamic> data;
+
+  /// frühere Fassungen (neueste zuletzt) – zum Zurückholen
+  List<Map<String, dynamic>> versions;
+  final DateTime created;
+  DateTime updated;
+
+  /// Chat, in dem sie entstanden ist
+  String? convId;
+
+  /// Zähler für Änderungen von außen (Junels trägt ein, neue Fassung) – die offene Ansicht lädt dann neu
+  int rev = 0;
+
+  List<Map<String, dynamic>> get entries => [for (final e in (data['entries'] as List? ?? const [])) if (e is Map) e.cast<String, dynamic>()];
+
+  int get version => versions.length + 1;
+
+  Map<String, dynamic> snapshot(String what) => {
+        'title': title,
+        'html': html,
+        'fields': [for (final f in fields) f.toJson()],
+        if (chart != null) 'chart': chart,
+        'custom': custom,
+        'what': what,
+        'at': DateTime.now().toIso8601String(),
+      };
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        'html': html,
+        'fields': [for (final f in fields) f.toJson()],
+        if (chart != null) 'chart': chart,
+        if (custom) 'custom': true,
+        'data': data,
+        'versions': versions,
+        'created': created.toIso8601String(),
+        'updated': updated.toIso8601String(),
+        if (convId != null) 'convId': convId,
+      };
+
+  factory MiniApp.fromJson(Map<String, dynamic> j) => MiniApp(
+        id: '${j['id']}',
+        title: '${j['title'] ?? 'Mini-App'}',
+        html: '${j['html'] ?? ''}',
+        fields: [for (final f in (j['fields'] as List? ?? const [])) if (f is Map) MiniField.fromJson(f.cast())],
+        chart: j['chart'] as String?,
+        custom: j['custom'] == true,
+        data: (j['data'] as Map?)?.cast<String, dynamic>(),
+        versions: [for (final v in (j['versions'] as List? ?? const [])) if (v is Map) v.cast<String, dynamic>()],
+        created: DateTime.tryParse('${j['created']}'),
+        updated: DateTime.tryParse('${j['updated']}'),
+        convId: j['convId'] as String?,
+      );
+}
+
+/// Alle Mini-Apps (Datei mini_apps.json im App-Verzeichnis).
+class MiniAppStore extends ChangeNotifier {
+  File? file;
+  final List<MiniApp> apps = [];
+
+  static const maxDataBytes = 1024 * 1024;
+
+  Future<void> load() async {
+    final f = file;
+    if (f == null || !f.existsSync()) return;
+    try {
+      final j = jsonDecode(await f.readAsString());
+      apps
+        ..clear()
+        ..addAll([for (final x in (j as List)) if (x is Map) MiniApp.fromJson(x.cast())]);
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  Future<void> save() async {
+    final f = file;
+    if (f == null) return;
+    final tmp = File('${f.path}.tmp');
+    await tmp.writeAsString(jsonEncode([for (final a in apps) a.toJson()]));
+    await tmp.rename(f.path);
+  }
+
+  MiniApp? byId(String id) => apps.where((a) => a.id == id).firstOrNull;
+
+  /// per id oder Name (ungefähr); bei nur einer App auch ohne Angabe
+  MiniApp? find(String q) {
+    final s = q.trim().toLowerCase();
+    if (s.isEmpty) return apps.length == 1 ? apps.first : null;
+    return byId(q.trim()) ??
+        apps.where((a) => a.title.toLowerCase() == s).firstOrNull ??
+        apps.where((a) => a.title.toLowerCase().contains(s) || s.contains(a.title.toLowerCase())).firstOrNull ??
+        apps.where((a) => s.split(RegExp(r'\s+')).any((w) => w.length >= 4 && a.title.toLowerCase().contains(w))).firstOrNull;
+  }
+
+  Future<MiniApp> create({required String title, required List<MiniField> fields, String? chart, String? html, String? convId}) async {
+    final a = MiniApp(
+      id: 'app-${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}',
+      title: title,
+      html: '',
+      fields: fields,
+      chart: chart,
+      custom: html != null,
+      convId: convId,
+    );
+    a.html = html ?? miniAppTemplate(a);
+    apps.insert(0, a);
+    await save();
+    notifyListeners();
+    return a;
+  }
+
+  /// neue Fassung – die alte bleibt zum Zurückholen (höchstens 10)
+  Future<void> revise(MiniApp a, String what, void Function(MiniApp a) change) async {
+    a.versions.add(a.snapshot(what));
+    if (a.versions.length > 10) a.versions.removeAt(0);
+    change(a);
+    if (!a.custom) a.html = miniAppTemplate(a);
+    a.updated = DateTime.now();
+    a.rev++;
+    await save();
+    notifyListeners();
+  }
+
+  /// Fassung [i] zurückholen (die aktuelle wird selbst zur Fassung)
+  Future<void> restore(MiniApp a, int i) async {
+    if (i < 0 || i >= a.versions.length) return;
+    final v = a.versions.removeAt(i);
+    a.versions.add(a.snapshot('vor dem Zurückholen'));
+    a.title = '${v['title'] ?? a.title}';
+    a.html = '${v['html'] ?? a.html}';
+    a.fields = [for (final f in (v['fields'] as List? ?? const [])) if (f is Map) MiniField.fromJson(f.cast())];
+    a.chart = v['chart'] as String?;
+    a.custom = v['custom'] == true;
+    a.updated = DateTime.now();
+    a.rev++;
+    await save();
+    notifyListeners();
+  }
+
+  /// Daten aus der App selbst (keine Neuladung der Ansicht)
+  Future<bool> setData(MiniApp a, Object? d, {bool external = false}) async {
+    if (d is! Map) return false;
+    final s = jsonEncode(d);
+    if (s.length > maxDataBytes) return false;
+    a.data = (jsonDecode(s) as Map).cast<String, dynamic>();
+    a.updated = DateTime.now();
+    if (external) a.rev++;
+    await save();
+    notifyListeners();
+    return true;
+  }
+
+  Future<void> remove(MiniApp a) async {
+    apps.remove(a);
+    await save();
+    notifyListeners();
+  }
+}
+
+// ---------------------------------------------------------------- Abschottung & Brücke
+
+/// Strenge Regeln für die Seite: kein Netz, keine fremden Skripte, keine Formulare nach außen, keine Rahmen.
+const miniAppCsp = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; "
+    "font-src data:; media-src data: blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'";
+
+/// Kleines Skript vor der Seite: Junels.load() / Junels.save(daten) über den Kanal „JunelsApp“.
+const miniAppBridgeJs = r'''
+window.Junels = {
+  _cb: {}, _n: 0,
+  load() { return new Promise(r => { const i = ++this._n; this._cb[i] = r; JunelsApp.postMessage(JSON.stringify({op: 'load', id: i})); }); },
+  save(d) { JunelsApp.postMessage(JSON.stringify({op: 'save', data: d})); return Promise.resolve(true); },
+  _reply(i, d) { const f = this._cb[i]; delete this._cb[i]; if (f) f(d); }
+};
+try { Object.defineProperty(window, 'localStorage', {get() { throw new Error('Speicher: bitte Junels.save verwenden'); }}); } catch (e) {}
+''';
+
+/// Seite für die Ansicht: Abschottung + Brücke vorne einfügen (auch bei vom Modell geschriebenem HTML).
+String miniAppDocument(MiniApp a) {
+  final head = '<meta http-equiv="Content-Security-Policy" content="$miniAppCsp">'
+      '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">'
+      '<script>$miniAppBridgeJs</script>';
+  var html = a.html;
+  final m = RegExp(r'<head[^>]*>', caseSensitive: false).firstMatch(html);
+  if (m != null) return html.replaceRange(m.end, m.end, head);
+  final b = RegExp(r'<html[^>]*>', caseSensitive: false).firstMatch(html);
+  if (b != null) return html.replaceRange(b.end, b.end, '<head>$head</head>');
+  return '<!doctype html><html><head><meta charset="utf-8">$head</head><body>$html</body></html>';
+}
+
+// ---------------------------------------------------------------- Vorlage
+
+String _esc(String s) => const HtmlEscape().convert(s);
+
+/// Fertige Seite aus der Vorlage: Eingabe, Liste, Auswertung und Verlauf – offline, ohne fremde Bibliotheken.
+String miniAppTemplate(MiniApp a) {
+  final cfg = jsonEncode({'title': a.title, 'fields': [for (final f in a.fields) f.toJson()], 'chart': a.chart});
+  return '''<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>${_esc(a.title)}</title>
+<style>
+:root{--bg:#f6f5f1;--panel:#fff;--ink:#1d1d1b;--muted:#6b6a64;--line:#e3e1da;--acc:#2f8f6b;--acc2:#e7f3ee;--warn:#c0442b}
+@media (prefers-color-scheme:dark){:root{--bg:#141413;--panel:#1f1f1d;--ink:#eceae4;--muted:#a3a19a;--line:#33322f;--acc:#5cc29a;--acc2:#1d3029;--warn:#ff7a5c}}
+*{box-sizing:border-box}body{margin:0;font:16px/1.4 -apple-system,system-ui,Roboto,sans-serif;background:var(--bg);color:var(--ink);padding:16px 16px 40px}
+h1{font-size:22px;margin:4px 0 14px}h2{font-size:14px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:22px 0 8px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px}
+label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+input,select,textarea{width:100%;font:inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.row{display:flex;gap:10px}.row>div{flex:1}
+button{font:inherit;border:0;border-radius:12px;padding:12px 16px;background:var(--acc);color:#fff;font-weight:600;width:100%;margin-top:14px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.stat b{display:block;font-size:22px}.stat span{font-size:12px;color:var(--muted)}
+.item{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line)}.item:last-child{border:0}
+.item .when{font-size:12px;color:var(--muted);min-width:76px}.item .what{flex:1}.item .del{background:none;color:var(--muted);width:auto;margin:0;padding:4px 8px;font-weight:400}
+.item .del.sure{color:var(--warn)}.empty{color:var(--muted);text-align:center;padding:18px}
+svg{width:100%;height:160px;display:block}.chk{display:flex;align-items:center;gap:8px}.chk input{width:auto}
+</style></head><body>
+<h1 id="t"></h1>
+<div class="card"><form id="f"></form></div>
+<div id="statsWrap"><h2>Überblick</h2><div class="stats" id="stats"></div></div>
+<div id="chartWrap"><h2 id="ct"></h2><div class="card"><svg id="chart" viewBox="0 0 320 160" preserveAspectRatio="none"></svg></div></div>
+<h2>Einträge</h2><div class="card" id="list"></div>
+<script>
+const CFG = $cfg;
+let DATA = {entries: []};
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num = v => { const n = parseFloat(String(v).replace(',', '.')); return isNaN(n) ? null : n; };
+const fmt = n => (Math.round(n * 100) / 100).toLocaleString('de-AT');
+const today = () => new Date().toISOString().slice(0, 10);
+const DF = (CFG.fields.find(x => x.type === 'datum') || {}).name;
+const dateOf = e => (DF && e[DF]) || e.t;
+const when = e => { const d = new Date(dateOf(e)); return isNaN(d) ? '' : d.toLocaleDateString('de-AT', {day: '2-digit', month: '2-digit'}) + (DF && e[DF] ? '' : ' ' + d.toLocaleTimeString('de-AT', {hour: '2-digit', minute: '2-digit'})); };
+document.getElementById('t').textContent = CFG.title;
+function form() {
+  const f = document.getElementById('f');
+  f.innerHTML = CFG.fields.map((x, i) => {
+    const id = 'f' + i, u = x.unit ? ' (' + esc(x.unit) + ')' : '';
+    if (x.type === 'ja_nein') return '<label class="chk"><input type="checkbox" id="' + id + '"> ' + esc(x.name) + '</label>';
+    let inp;
+    if (x.type === 'auswahl') inp = '<select id="' + id + '"><option value=""></option>' + (x.options || []).map(o => '<option>' + esc(o) + '</option>').join('') + '</select>';
+    else if (x.type === 'datum') inp = '<input type="date" id="' + id + '" value="' + today() + '">';
+    else if (x.type === 'zahl') inp = '<input inputmode="decimal" id="' + id + '" placeholder="0">';
+    else inp = '<input id="' + id + '">';
+    return '<label for="' + id + '">' + esc(x.name) + u + '</label>' + inp;
+  }).join('') + '<button type="submit">Eintragen</button>';
+  f.onsubmit = ev => {
+    ev.preventDefault();
+    const e = {t: new Date().toISOString()};
+    let any = false;
+    CFG.fields.forEach((x, i) => {
+      const el = document.getElementById('f' + i);
+      let v = x.type === 'ja_nein' ? el.checked : el.value.trim();
+      if (x.type === 'zahl') v = v === '' ? null : num(v);
+      if (v !== null && v !== '') { e[x.name] = v; if (x.type !== 'datum') any = any || v !== false; }
+    });
+    if (!any) return;
+    DATA.entries.push(e);
+    Junels.save(DATA);
+    form();
+    render();
+  };
+}
+function render() {
+  const es = DATA.entries.slice().sort((a, b) => String(dateOf(b)).localeCompare(String(dateOf(a))));
+  const list = document.getElementById('list');
+  list.innerHTML = es.length ? es.slice(0, 200).map(e => {
+    const parts = CFG.fields.filter(x => x.type !== 'datum' && e[x.name] !== undefined && e[x.name] !== '' && e[x.name] !== null)
+      .map(x => x.type === 'ja_nein' ? (e[x.name] ? esc(x.name) : '') : (x.type === 'zahl' ? '<b>' + fmt(e[x.name]) + '</b>' + (x.unit ? ' ' + esc(x.unit) : '') + ' ' + esc(x.name) : esc(e[x.name])))
+      .filter(Boolean);
+    return '<div class="item"><div class="when">' + when(e) + '</div><div class="what">' + (parts.join(' · ') || '–') + '</div><button class="del" data-t="' + esc(e.t) + '">✕</button></div>';
+  }).join('') : '<div class="empty">Noch keine Einträge – oben eintragen oder Junels sagen, z. B. „trag 5 ein“.</div>';
+  list.querySelectorAll('.del').forEach(b => b.onclick = () => {
+    if (!b.classList.contains('sure')) { b.classList.add('sure'); b.textContent = 'löschen?'; return; }
+    DATA.entries = DATA.entries.filter(e => e.t !== b.dataset.t);
+    Junels.save(DATA); render();
+  });
+  const nums = CFG.fields.filter(x => x.type === 'zahl');
+  const week = Date.now() - 7 * 864e5;
+  const stats = [{l: 'Einträge', v: es.length}];
+  nums.forEach(x => {
+    const vs = es.map(e => num(e[x.name])).filter(v => v !== null);
+    if (!vs.length) return;
+    const sum = vs.reduce((a, b) => a + b, 0);
+    const wk = es.filter(e => new Date(dateOf(e)) >= week).map(e => num(e[x.name])).filter(v => v !== null).reduce((a, b) => a + b, 0);
+    stats.push({l: x.name + ' gesamt', v: fmt(sum) + (x.unit ? ' ' + x.unit : '')});
+    stats.push({l: x.name + ' Schnitt', v: fmt(sum / vs.length) + (x.unit ? ' ' + x.unit : '')});
+    stats.push({l: x.name + ' 7 Tage', v: fmt(wk) + (x.unit ? ' ' + x.unit : '')});
+  });
+  document.getElementById('stats').innerHTML = stats.slice(0, 10).map(s => '<div class="card stat"><b>' + esc(s.v) + '</b><span>' + esc(s.l) + '</span></div>').join('');
+  const cf = CFG.chart || (nums[0] && nums[0].name);
+  const pts = cf ? es.slice().reverse().map(e => num(e[cf])).filter(v => v !== null).slice(-30) : [];
+  const cw = document.getElementById('chartWrap');
+  cw.style.display = pts.length >= 2 ? '' : 'none';
+  if (pts.length >= 2) {
+    document.getElementById('ct').textContent = 'Verlauf ' + cf;
+    const mn = Math.min(...pts), mx = Math.max(...pts), r = mx - mn || 1;
+    const xy = pts.map((v, i) => [10 + i * 300 / (pts.length - 1), 150 - (v - mn) / r * 130]);
+    document.getElementById('chart').innerHTML =
+      '<polyline fill="none" stroke="var(--acc)" stroke-width="3" stroke-linejoin="round" points="' + xy.map(p => p.join(',')).join(' ') + '"/>' +
+      xy.map(p => '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="3.5" fill="var(--acc)"/>').join('') +
+      '<text x="4" y="14" font-size="11" fill="var(--muted)">' + fmt(mx) + '</text><text x="4" y="158" font-size="11" fill="var(--muted)">' + fmt(mn) + '</text>';
+  }
+}
+form();
+Junels.load().then(d => { if (d && Array.isArray(d.entries)) DATA = d; render(); }).catch(() => render());
+</script></body></html>''';
+}
+
+// ---------------------------------------------------------------- Werkzeug
+
+/// Werte „Distanz=5; Dauer=30“ oder JSON {"Distanz":5} → Eintrag nach den Feldern der App.
+Map<String, dynamic> parseMiniValues(MiniApp a, Object? raw) {
+  final pairs = <String, Object?>{};
+  if (raw is Map) {
+    raw.forEach((k, v) => pairs['$k'] = v);
+  } else {
+    final s = '${raw ?? ''}'.trim();
+    if (s.startsWith('{')) {
+      try {
+        (jsonDecode(s) as Map).forEach((k, v) => pairs['$k'] = v);
+      } catch (_) {}
+    }
+    if (pairs.isEmpty) {
+      for (final part in s.split(RegExp(r'[;,\n]'))) {
+        final m = RegExp(r'^\s*([^=:]+?)\s*[=:]\s*(.+?)\s*$').firstMatch(part);
+        if (m != null) pairs[m.group(1)!] = m.group(2);
+      }
+    }
+  }
+  final e = <String, dynamic>{};
+  final unknown = <String>[];
+  pairs.forEach((k, v) {
+    final f = a.fields.where((x) => x.name.toLowerCase() == k.toLowerCase().trim()).firstOrNull ??
+        a.fields.where((x) => x.name.toLowerCase().startsWith(k.toLowerCase().trim()) || k.toLowerCase().contains(x.name.toLowerCase())).firstOrNull;
+    if (f == null) {
+      if (a.fields.isEmpty) e[k] = v;
+      unknown.add(k);
+      return;
+    }
+    if (f.type == 'zahl') {
+      final n = double.tryParse('$v'.replaceAll(',', '.').replaceAll(RegExp(r'[^\d.\-]'), ''));
+      if (n == null) throw ToolException('„$v“ ist keine Zahl für ${f.name}');
+      e[f.name] = n == n.roundToDouble() ? n.toInt() : n;
+    } else if (f.type == 'ja_nein') {
+      e[f.name] = RegExp(r'^(ja|true|1|yes|x|erledigt)$', caseSensitive: false).hasMatch('$v'.trim());
+    } else {
+      e[f.name] = '$v';
+    }
+  });
+  if (e.isEmpty) {
+    throw ToolException('Keine passenden Werte. Felder der App: ${a.fields.map((f) => f.name).join(', ')}'
+        '${unknown.isEmpty ? '' : ' (unbekannt: ${unknown.join(', ')})'}. Format: werte="Feld=Wert; Feld=Wert".');
+  }
+  return e;
+}
+
+/// Mini-Apps erstellen, ändern, Einträge ergänzen und lesen.
+class MiniAppTool extends AgentTool {
+  MiniAppTool(this.store, {this.onApp, this.convId});
+  final MiniAppStore store;
+
+  /// meldet die App an die laufende Antwort (Karte „Öffnen“ im Chat)
+  final void Function(MiniApp a)? onApp;
+  final String? Function()? convId;
+
+  @override
+  String get name => 'mini_app';
+  @override
+  String get title => 'Mini-App';
+  @override
+  String get keywords => 'mini-app app tracker werkzeug tagebuch protokoll log eintragen eintrag liste zähler bauen';
+  @override
+  String get description =>
+      'Baut kleine Werkzeuge (Mini-Apps), die der Nutzer selbst bedient: Tracker, Protokolle, Listen mit Auswertung und Verlauf '
+      '(z. B. Training, Gewicht, Ausgaben, Lesen). aktion=erstellen mit titel und felder („Distanz:zahl:km, Dauer:zahl:min, '
+      'Gefühl:auswahl:gut|mittel|schlecht, Notiz:text“; Typen zahl, text, datum, auswahl, ja_nein). aktion=ändern ändert '
+      'titel/felder (felder = vollständige neue Liste) einer App. aktion=eintragen ergänzt einen Eintrag (werte="Distanz=5; Dauer=30"). '
+      'aktion=lesen zeigt Überblick und letzte Einträge, aktion=liste alle Apps. Kein Netz in Mini-Apps.';
+  @override
+  List<ToolParam> get params => const [
+        ToolParam('aktion', ParamType.enumeration, 'was tun', values: ['erstellen', 'ändern', 'eintragen', 'lesen', 'liste']),
+        ToolParam('app', ParamType.string, 'Name der Mini-App (bei ändern/eintragen/lesen)'),
+        ToolParam('titel', ParamType.string, 'Titel (bei erstellen, optional bei ändern)'),
+        ToolParam('felder', ParamType.string, 'Felder, kommagetrennt „Name:typ:einheit“'),
+        ToolParam('diagramm', ParamType.string, 'Zahlenfeld für den Verlauf (optional)'),
+        ToolParam('werte', ParamType.string, 'bei eintragen: „Feld=Wert; Feld=Wert“'),
+        ToolParam('html', ParamType.string, 'nur für Sonderfälle: vollständige eigene Seite (Speichern nur über Junels.load()/Junels.save(daten))'),
+      ];
+
+  String _overview(MiniApp a) {
+    final es = a.entries;
+    final b = StringBuffer('„${a.title}“ – ${es.length} Einträge. Felder: ${a.fields.map((f) => f.describe()).join(', ')}.');
+    for (final f in a.fields.where((f) => f.type == 'zahl')) {
+      final vs = [for (final e in es) if (e[f.name] is num) (e[f.name] as num).toDouble()];
+      if (vs.isEmpty) continue;
+      final sum = vs.reduce((x, y) => x + y);
+      b.write('\n${f.name}: gesamt ${_n(sum)}${f.unit.isEmpty ? '' : ' ${f.unit}'}, Schnitt ${_n(sum / vs.length)}, letzter ${_n(vs.last)}');
+    }
+    if (es.isNotEmpty) {
+      b.write('\nLetzte Einträge:');
+      for (final e in es.reversed.take(10)) {
+        final t = DateTime.tryParse('${e['t']}');
+        final vals = [for (final f in a.fields) if (e[f.name] != null) '${f.name}=${e[f.name]}'];
+        b.write('\n- ${t == null ? '' : '${t.day}.${t.month}. '}${vals.join(', ')}');
+      }
+    }
+    return b.toString();
+  }
+
+  static String _n(double v) => v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(1).replaceAll('.', ',');
+
+  @override
+  Future<String> run(Map<String, dynamic> args, ToolContext ctx) async {
+    final action = '${args['aktion'] ?? 'liste'}'.toLowerCase().replaceAll('ae', 'ä');
+    String arg(String k) => '${args[k] ?? ''}'.trim();
+    MiniApp need() {
+      final a = store.find(arg('app'));
+      if (a == null) {
+        throw ToolException(store.apps.isEmpty
+            ? 'Es gibt noch keine Mini-App – zuerst mit aktion=erstellen anlegen.'
+            : 'Welche App? Vorhanden: ${store.apps.map((a) => a.title).join(', ')}');
+      }
+      return a;
+    }
+
+    switch (action) {
+      case 'erstellen':
+        final title = arg('titel').isEmpty ? (arg('app').isEmpty ? 'Mini-App' : arg('app')) : arg('titel');
+        final html = arg('html');
+        final fields = MiniField.parseList(arg('felder'));
+        if (fields.isEmpty && html.isEmpty) throw ToolException('felder fehlt, z. B. felder="Distanz:zahl:km, Dauer:zahl:min, Notiz"');
+        if (html.isNotEmpty && !html.contains('Junels.')) {
+          throw ToolException('Eigene Seite muss ihre Daten mit Junels.load() und Junels.save(daten) speichern (kein localStorage, kein Netz).');
+        }
+        final chart = arg('diagramm').isEmpty ? null : fields.where((f) => f.name.toLowerCase() == arg('diagramm').toLowerCase()).firstOrNull?.name;
+        final a = await store.create(title: title, fields: fields, chart: chart, html: html.isEmpty ? null : html, convId: convId?.call());
+        onApp?.call(a);
+        return 'Mini-App „${a.title}“ erstellt mit ${fields.map((f) => f.describe()).join(', ')}. '
+            'Sie öffnet sich über die Karte unter der Antwort und liegt unter Dokumente → Apps. Einträge kann der Nutzer selbst machen '
+            'oder dir sagen (dann aktion=eintragen).';
+      case 'ändern':
+        final a = need();
+        final fields = arg('felder').isEmpty ? null : MiniField.parseList(arg('felder'));
+        final html = arg('html');
+        final what = [
+          if (arg('titel').isNotEmpty && arg('titel') != a.title) 'Titel „${arg('titel')}“',
+          if (fields != null) 'Felder: ${fields.map((f) => f.name).join(', ')}',
+          if (arg('diagramm').isNotEmpty) 'Verlauf: ${arg('diagramm')}',
+          if (html.isNotEmpty) 'eigene Seite',
+        ];
+        if (what.isEmpty) throw ToolException('Nichts zu ändern – titel, felder, diagramm oder html angeben.');
+        await store.revise(a, what.join(', '), (a) {
+          if (arg('titel').isNotEmpty) a.title = arg('titel');
+          if (fields != null && fields.isNotEmpty) a.fields = fields;
+          if (arg('diagramm').isNotEmpty) a.chart = a.fields.where((f) => f.name.toLowerCase() == arg('diagramm').toLowerCase()).firstOrNull?.name;
+          if (html.isNotEmpty) {
+            a.html = html;
+            a.custom = true;
+          }
+        });
+        onApp?.call(a);
+        return 'Mini-App „${a.title}“ geändert (Fassung ${a.version}: ${what.join(', ')}). Vorherige Fassung lässt sich in der App zurückholen; '
+            'bisherige Einträge bleiben.';
+      case 'eintragen':
+        final a = need();
+        final e = parseMiniValues(a, args['werte'] ?? '');
+        final d = Map<String, dynamic>.from(a.data);
+        d['entries'] = [...a.entries, {'t': DateTime.now().toIso8601String(), ...e}];
+        if (!await store.setData(a, d, external: true)) throw ToolException('Daten zu groß');
+        onApp?.call(a);
+        return 'In „${a.title}“ eingetragen: ${e.entries.map((x) => '${x.key} ${x.value}').join(', ')}.\n${_overview(a)}';
+      case 'lesen':
+        final a = need();
+        return _overview(a);
+      default:
+        if (store.apps.isEmpty) return 'Noch keine Mini-Apps.';
+        return store.apps.map((a) => '- ${a.title}: ${a.entries.length} Einträge, Felder ${a.fields.map((f) => f.name).join(', ')}').join('\n');
+    }
+  }
+}

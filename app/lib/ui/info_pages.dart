@@ -14,6 +14,12 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.208.0', [
+    'Mini-Apps: „Bau mir einen Tracker für mein Training“ – Junels baut ein kleines Werkzeug mit Eingabe, Liste, Überblick und Verlauf. Es öffnet sich über die Karte im Chat und liegt unter Dokumente → Apps; bedienen geht sofort, ohne Modell',
+    'Junels trägt auf Zuruf ein („trag 5 km ein“) und liest aus („wie viel bin ich diese Woche gelaufen?“)',
+    'Ändern per Satz („füg Gewicht hinzu“) legt eine neue Fassung an; frühere Fassungen lassen sich zurückholen, die Einträge bleiben',
+    'Abgeschottet: Mini-Apps laufen offline in einer eigenen Ansicht – kein Netz, keine Seiten von außen, kein Zugriff auf andere Junels-Daten',
+  ]),
   ('1.207.0', [
     'Geplante Aufgaben über alle Geräte: Ist der Mac an, führt er Aufgaben wie die Morgen-Übersicht mit dem großen Modell aus; das Handy wartet kurz und übernimmt nur, wenn kein anderes Gerät sie hat. Das Ergebnis kommt über den Abgleich auf alle Geräte und in die Benachrichtigungen. Unter Aufgaben steht, auf welchem Gerät sie zuletzt lief. Braucht SSO-Anmeldung und Agent-API v25',
   ]),

@@ -360,6 +360,9 @@ class ChatEntry {
   /// „Was ich geändert habe“: Datei-Änderungen dieser Antwort ({file, what, snap, undone}) – mit Rückgängig.
   List<Map<String, String>>? changes;
 
+  /// Mini-Apps, die diese Antwort erstellt, geändert oder befüllt hat (ids) – Karte „Öffnen“
+  List<String>? apps;
+
   /// Bewertung dieser Antwort durch den Nutzer: 1 = Daumen hoch, -1 = Daumen runter, null = keine
   int? rating;
 
@@ -383,6 +386,7 @@ class ChatEntry {
         if (weather != null) 'weather': weather,
         if (report != null && report!.isNotEmpty) 'report': report,
         if (changes != null && changes!.isNotEmpty) 'changes': changes,
+        if (apps != null && apps!.isNotEmpty) 'apps': apps,
         if (rating != null) 'rating': rating,
         if ((feedback ?? '').isNotEmpty) 'feedback': feedback,
         if (feedbackTags.isNotEmpty) 'feedbackTags': feedbackTags,
@@ -433,7 +437,9 @@ class ChatEntry {
         originId: j['originId'] as String?,
         reaction: j['reaction'] as String?,
         switchNote: j['switchNote'] as String?,
-      )..changes = j['changes'] == null ? null : [for (final x in (j['changes'] as List)) if (x is Map) x.map((k, v) => MapEntry('$k', '$v'))];
+      )
+        ..changes = j['changes'] == null ? null : [for (final x in (j['changes'] as List)) if (x is Map) x.map((k, v) => MapEntry('$k', '$v'))]
+        ..apps = j['apps'] == null ? null : [for (final x in (j['apps'] as List)) '$x'];
 }
 
 class Conversation {

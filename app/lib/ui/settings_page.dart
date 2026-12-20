@@ -881,6 +881,7 @@ class _ToolSection extends StatelessWidget {
     'json_query': Icons.data_object,
     'calculator': Icons.calculate_outlined,
     'write_artifact': Icons.note_add_outlined,
+    'mini_app': Icons.widgets_outlined,
     'datetime': Icons.schedule,
     'web_search': Icons.travel_explore,
     'web_fetch': Icons.public,
@@ -920,7 +921,7 @@ class _ToolSection extends StatelessWidget {
 
   static final _groups = [
     (tr('Internet'), ['web_search', 'web_fetch', 'news', 'weather', 'site_search', 'browser', 'begleiten', 'mail_inbox']),
-    (tr('Erstellen'), ['create_document', 'create_word', 'create_text', 'create_excel', 'create_presentation', 'create_chart', 'write_artifact', 'edit_file', 'generate_image', 'skill_erstellen', 'save_prompt']),
+    (tr('Erstellen'), ['create_document', 'create_word', 'create_text', 'create_excel', 'create_presentation', 'create_chart', 'write_artifact', 'mini_app', 'edit_file', 'generate_image', 'skill_erstellen', 'save_prompt']),
     (tr('Wissen & Dateien'), ['text_search', 'read_file', 'knowledge_search', 'search_history', 'remember', 'look_at_image', 'json_query', 'file_search', 'file_rename', 'file_move']),
     (tr('Gerät & Apps'), ['calendar_list', 'calendar_add', 'contacts_search', 'compose_email', 'compose_whatsapp', 'call_phone', 'control_app', 'send_notification']),
     (tr('Rechnen & Ordnen'), ['calculator', 'datetime', 'find_loose_ends']),

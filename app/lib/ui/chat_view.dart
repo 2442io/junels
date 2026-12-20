@@ -1,5 +1,6 @@
 // Mitte: Streaming-Chat mit aufklappbarem Thought Log und Eingabefeld.
 
+import 'mini_app_page.dart';
 import 'welcome_view.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -1185,6 +1186,7 @@ class _AssistantMessage extends StatelessWidget {
               child: Panel(padding: const EdgeInsets.fromLTRB(12, 10, 8, 4), child: JobPanel(jobId: entry.originId!.substring(4))),
             ),
           if (entry.changes != null && entry.changes!.isNotEmpty && !live) _ChangesCard(entry: entry),
+          if (entry.apps != null && entry.apps!.isNotEmpty) _MiniAppsCard(entry: entry),
           if (entry.weather != null)
             WeatherCard(
               key: ValueKey('w-${entry.weather!['fetched'] ?? entry.time.toIso8601String()}'),
@@ -3126,6 +3128,35 @@ class _FollowUps extends StatelessWidget {
           ),
       ]),
     );
+  }
+}
+
+/// Mini-Apps dieser Antwort – ein Tipp öffnet sie (abgeschottet, offline).
+class _MiniAppsCard extends StatelessWidget {
+  const _MiniAppsCard({required this.entry});
+  final ChatEntry entry;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context);
+    final c = AppColors.of(context);
+    final t = Theme.of(context).textTheme;
+    final apps = entry.apps!.map(app.miniApps.byId).nonNulls.toList();
+    if (apps.isEmpty) return const SizedBox.shrink();
+    return Column(children: [
+      for (final a in apps)
+        Container(
+          margin: const EdgeInsets.only(top: 10),
+          decoration: BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(14), border: Border.all(color: c.border)),
+          child: ListTile(
+            leading: Icon(Icons.widgets_outlined, color: c.mint),
+            title: Text(a.title, style: t.titleSmall),
+            subtitle: Text('${tr('Mini-App')} · ${a.entries.length} ${tr('Einträge')} · ${tr('Fassung')} ${a.version}'),
+            trailing: FilledButton.tonal(onPressed: () => openMiniApp(context, a.id), child: Text(tr('Öffnen'))),
+            onTap: () => openMiniApp(context, a.id),
+          ),
+        ),
+    ]);
   }
 }
 
