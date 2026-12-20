@@ -13,6 +13,7 @@ import '../state/app_controller.dart';
 import '../state/app_scope.dart';
 import '../state/live_docs.dart';
 import '../state/native_files.dart';
+import 'gallery_page.dart';
 import 'mini_app_page.dart';
 import 'theme.dart';
 
@@ -281,7 +282,9 @@ class _DocumentsPageState extends State<DocumentsPage> {
       counts[d.group] = counts[d.group]! + 1;
     }
     return Scaffold(
-      appBar: AppBar(title: Text(tr('Dokumente'))),
+      appBar: AppBar(title: Text(tr('Dokumente')), actions: [
+        TextButton.icon(onPressed: () => openGallery(context), icon: const Icon(Icons.storefront_outlined), label: Text(tr('Galerie'))),
+      ]),
       body: Column(children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),

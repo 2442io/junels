@@ -632,6 +632,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       await liveDocs.load();
       miniApps.file = File('${storage.root.path}/mini_apps.json');
       await miniApps.load();
+      miniApps.addListener(notifyListeners);
       RemoteBackend.budgetGuard = (cfg) => budget.guard(cfg, english: isEnglish);
       RemoteBackend.onUsage = (cfg, i, o) {
         if (budget.record(cfg, i, o)) {

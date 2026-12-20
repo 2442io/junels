@@ -14,6 +14,11 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.209.0', [
+    'Galerie (Schnellmenü oder Dokumente → Galerie): „Von Junels“ mit fertigen Mini-Apps (Trainings-Tracker, Haushaltsbuch, Gewicht, Leseliste, Einkaufsliste), „Vom Team“ und „Meine“',
+    'Mini-Apps im Team teilen – nur der Bauplan, deine Einträge bleiben bei dir. Vor dem Übernehmen zeigt Junels, was die App darf; neue Fassungen aus dem Team lassen sich übernehmen, Einträge bleiben',
+    'Skills und Plugins aus dem Team direkt aus der Galerie übernehmen (mit Prüfung wie beim Import)',
+  ]),
   ('1.208.0', [
     'Mini-Apps: „Bau mir einen Tracker für mein Training“ – Junels baut ein kleines Werkzeug mit Eingabe, Liste, Überblick und Verlauf. Es öffnet sich über die Karte im Chat und liegt unter Dokumente → Apps; bedienen geht sofort, ohne Modell',
     'Junels trägt auf Zuruf ein („trag 5 km ein“) und liest aus („wie viel bin ich diese Woche gelaufen?“)',

@@ -14,6 +14,7 @@ import 'conversation_page.dart';
 import 'nav.dart';
 import 'goals_page.dart';
 import 'documents_page.dart' show openDocuments;
+import 'gallery_page.dart' show openGallery;
 import 'help_page.dart' show helpArticles, openHelp;
 import 'mac_sidebar.dart' show sidebarSearch;
 import 'history_page.dart';
@@ -82,6 +83,7 @@ List<MenuGroup> menuGroups(AppController app) {
       MenuTarget(AppSection.knowledge.icon, tr('Wissen & Wissensnetz'), (c) => openSection(c, AppSection.knowledge),
           badge: pending > 0 ? '$pending' : null, hint: pending > 0 ? tr('Erinnerungen warten auf deine Bestätigung') : null),
       MenuTarget(Icons.folder_copy_outlined, tr('Dokumente'), openDocuments, hint: tr('Alles, was in Chats entstanden ist – mit Sprung in den Chat')),
+      MenuTarget(Icons.storefront_outlined, tr('Galerie'), openGallery, hint: tr('Mini-Apps und Skills – von Junels, vom Team, deine eigenen')),
       MenuTarget(Icons.school_outlined, tr('Heute gelernt'), (c) {
         openSection(c, AppSection.chat);
         app.newConversation();

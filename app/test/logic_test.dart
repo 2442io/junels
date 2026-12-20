@@ -1264,4 +1264,22 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
       expect(miniAppDocument(MiniApp(id: 'x', title: 'x', html: '<p>hi</p>')), contains('Junels'));
     });
   });
+  group('Galerie', () {
+    test('Mini-App-Paket hin und zurück, Update behält Einträge', () async {
+      final store = MiniAppStore();
+      final b = builtinMiniApps['training']!;
+      expect(b.fields.any((f) => f.name == 'Distanz' && f.type == 'zahl'), isTrue);
+      final a = await store.install(b, source: 'junels:training');
+      await store.setData(a, {'entries': [{'t': '2026-12-20T08:00:00', 'Distanz': 5}]});
+      final p = MiniAppPackage.fromZip(MiniAppPackage.of(a, description: 'x').toZip());
+      expect(p?.title, 'Trainings-Tracker');
+      expect(p?.fields.length, b.fields.length);
+      final again = await store.install(MiniAppPackage(title: 'Training', fields: MiniField.parseList('Distanz:zahl:km')), source: 'junels:training', version: 2);
+      expect(identical(again, a), isTrue);
+      expect(a.entries.length, 1);
+      expect(a.sourceVersion, 2);
+      expect(store.apps.length, 1);
+      expect(MiniAppPackage.fromZip([1, 2, 3]), isNull);
+    });
+  });
 }

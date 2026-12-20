@@ -767,14 +767,15 @@ void openSkillEditor(BuildContext context, Skill? skill, {Skill? draft}) =>
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => SkillEditor(skill: skill, draft: draft)));
 
 /// Skills importieren: Datei(en), Link oder Text. Ein Skill → Editor zum Prüfen; mehrere → Auswahl.
-Future<void> showSkillImport(BuildContext context, {bool team = false}) async {
+Future<void> showSkillImport(BuildContext context, {bool team = false, Uint8List? preset}) async {
   final app = AppScope.read(context);
   final m = ScaffoldMessenger.of(context);
   final nav = Navigator.of(context);
   final linkCtrl = TextEditingController();
   final textCtrl = TextEditingController();
   final tools = app.activeTools;
-  final result = await showSheet<List<Skill>>(
+  if (preset != null) SkillImport.lastPlugin = null;
+  final result = preset != null ? SkillImport.fromZip(preset, available: tools) : await showSheet<List<Skill>>(
     context: context,
     isScrollControlled: true,
     title: tr('Skills importieren'),

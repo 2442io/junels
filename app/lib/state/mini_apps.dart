@@ -8,8 +8,10 @@
 
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:agent_engine/agent_engine.dart';
+import 'package:archive/archive.dart';
 import 'package:flutter/foundation.dart';
 
 /// Ein Feld der Vorlage (Eingabe, Liste, Auswertung).
@@ -87,6 +89,8 @@ class MiniApp {
     DateTime? created,
     DateTime? updated,
     this.convId,
+    this.source,
+    this.sourceVersion,
   })  : data = data ?? {'entries': <dynamic>[]},
         versions = versions ?? [],
         created = created ?? DateTime.now(),
@@ -113,6 +117,12 @@ class MiniApp {
 
   /// Chat, in dem sie entstanden ist
   String? convId;
+
+  /// Herkunft aus der Galerie: „junels:<schlüssel>“ (mitgeliefert) oder „team:<id>“ – null = selbst gebaut
+  String? source;
+
+  /// Fassung des Pakets beim Übernehmen (für den Update-Hinweis)
+  int? sourceVersion;
 
   /// Zähler für Änderungen von außen (Junels trägt ein, neue Fassung) – die offene Ansicht lädt dann neu
   int rev = 0;
@@ -143,6 +153,8 @@ class MiniApp {
         'created': created.toIso8601String(),
         'updated': updated.toIso8601String(),
         if (convId != null) 'convId': convId,
+        if (source != null) 'source': source,
+        if (sourceVersion != null) 'sourceVersion': sourceVersion,
       };
 
   factory MiniApp.fromJson(Map<String, dynamic> j) => MiniApp(
@@ -157,6 +169,8 @@ class MiniApp {
         created: DateTime.tryParse('${j['created']}'),
         updated: DateTime.tryParse('${j['updated']}'),
         convId: j['convId'] as String?,
+        source: j['source'] as String?,
+        sourceVersion: (j['sourceVersion'] as num?)?.toInt(),
       );
 }
 
@@ -199,8 +213,11 @@ class MiniAppStore extends ChangeNotifier {
         apps.where((a) => s.split(RegExp(r'\s+')).any((w) => w.length >= 4 && a.title.toLowerCase().contains(w))).firstOrNull;
   }
 
-  Future<MiniApp> create({required String title, required List<MiniField> fields, String? chart, String? html, String? convId}) async {
+  Future<MiniApp> create(
+      {required String title, required List<MiniField> fields, String? chart, String? html, String? convId, String? source, int? sourceVersion}) async {
     final a = MiniApp(
+      source: source,
+      sourceVersion: sourceVersion,
       id: 'app-${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}',
       title: title,
       html: '',
@@ -262,7 +279,106 @@ class MiniAppStore extends ChangeNotifier {
     await save();
     notifyListeners();
   }
+
+  MiniApp? bySource(String src) => apps.where((a) => a.source == src).firstOrNull;
+
+  /// Paket aus der Galerie übernehmen (neu) oder eine vorhandene Kopie auf die neue Fassung bringen – Einträge bleiben.
+  Future<MiniApp> install(MiniAppPackage p, {required String source, int? version}) async {
+    final have = bySource(source);
+    if (have == null) {
+      return create(title: p.title, fields: p.fields, chart: p.chart, html: p.html, source: source, sourceVersion: version);
+    }
+    await revise(have, 'Fassung ${version ?? ''} aus der Galerie'.trim(), (a) {
+      a.title = p.title;
+      a.fields = p.fields;
+      a.chart = p.chart;
+      a.custom = p.html != null;
+      if (p.html != null) a.html = p.html!;
+      a.sourceVersion = version;
+    });
+    return have;
+  }
 }
+
+/// Bauplan einer Mini-App ohne Daten – zum Teilen und für die mitgelieferten Start-Apps.
+class MiniAppPackage {
+  const MiniAppPackage({required this.title, this.description = '', this.fields = const [], this.chart, this.html});
+  final String title;
+  final String description;
+  final List<MiniField> fields;
+  final String? chart;
+
+  /// nur bei eigener Seite (sonst aus der Vorlage)
+  final String? html;
+
+  factory MiniAppPackage.of(MiniApp a, {String description = ''}) =>
+      MiniAppPackage(title: a.title, description: description, fields: a.fields, chart: a.chart, html: a.custom ? a.html : null);
+
+  /// Als ZIP (miniapp.json) – so nimmt die Team-Bibliothek des Servers Pakete an. Daten gehen nie mit.
+  Uint8List toZip() {
+    final arc = Archive()
+      ..addFile(ArchiveFile.string(
+          'miniapp.json',
+          jsonEncode({
+            'format': 'junels-miniapp/1',
+            'title': title,
+            'description': description,
+            'fields': [for (final f in fields) f.toJson()],
+            if (chart != null) 'chart': chart,
+            if (html != null) 'html': html,
+          })));
+    return Uint8List.fromList(ZipEncoder().encodeBytes(arc));
+  }
+
+  static MiniAppPackage? fromZip(List<int> bytes) {
+    try {
+      final arc = ZipDecoder().decodeBytes(bytes);
+      final f = arc.files.where((x) => x.isFile && x.name.split('/').last == 'miniapp.json').firstOrNull;
+      if (f == null) return null;
+      final j = (jsonDecode(utf8.decode(f.content as List<int>)) as Map).cast<String, dynamic>();
+      final fields = [for (final x in (j['fields'] as List? ?? const [])) if (x is Map) MiniField.fromJson(x.cast())];
+      final html = j['html'] as String?;
+      if (fields.isEmpty && html == null) return null;
+      return MiniAppPackage(
+          title: '${j['title'] ?? 'Mini-App'}', description: '${j['description'] ?? ''}', fields: fields, chart: j['chart'] as String?, html: html);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Was die App darf – vor dem ersten Öffnen gezeigt
+  String get permissions => html == null
+      ? 'Aus der Junels-Vorlage: Eingabe, Liste und Auswertung. Kein Netz, keine Daten außerhalb der App.'
+      : 'Eigene Seite (HTML/JavaScript) – läuft abgeschottet: kein Netz, keine Seiten von außen, nur ihre eigenen Daten.';
+}
+
+/// Mitgelieferte Start-Apps („Von Junels“)
+final builtinMiniApps = <String, MiniAppPackage>{
+  'training': MiniAppPackage(
+      title: 'Trainings-Tracker',
+      description: 'Läufe, Radtouren, Krafttraining – mit Wochen-Summe und Verlauf.',
+      fields: MiniField.parseList('Datum:datum, Sport:auswahl:Laufen|Rad|Kraft|Schwimmen|Sonstiges, Distanz:zahl:km, Dauer:zahl:min, Gefühl:auswahl:gut|mittel|schwer, Notiz:text'),
+      chart: 'Distanz'),
+  'haushalt': MiniAppPackage(
+      title: 'Haushaltsbuch',
+      description: 'Ausgaben nach Kategorie, Summe der letzten 7 Tage.',
+      fields: MiniField.parseList('Datum:datum, Betrag:zahl:€, Kategorie:auswahl:Lebensmittel|Wohnen|Mobilität|Freizeit|Gesundheit|Sonstiges, Wofür:text'),
+      chart: 'Betrag'),
+  'gewicht': MiniAppPackage(
+      title: 'Gewicht',
+      description: 'Gewicht eintragen und den Verlauf sehen.',
+      fields: MiniField.parseList('Datum:datum, Gewicht:zahl:kg, Notiz:text'),
+      chart: 'Gewicht'),
+  'lesen': MiniAppPackage(
+      title: 'Leseliste',
+      description: 'Bücher mit Seiten und Bewertung.',
+      fields: MiniField.parseList('Titel:text, Autor:text, Seiten:zahl, Bewertung:auswahl:★|★★|★★★|★★★★|★★★★★, Fertig:ja_nein'),
+      chart: 'Seiten'),
+  'einkauf': MiniAppPackage(
+      title: 'Einkaufsliste',
+      description: 'Was fehlt – mit Menge und Geschäft.',
+      fields: MiniField.parseList('Was:text, Menge:text, Geschäft:auswahl:Supermarkt|Drogerie|Markt|Online, Erledigt:ja_nein')),
+};
 
 // ---------------------------------------------------------------- Abschottung & Brücke
 
