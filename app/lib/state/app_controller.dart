@@ -8186,7 +8186,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     final now = DateTime.now();
     for (final p in prompts) {
       if (p.isDue(now)) {
-        unawaited(runPrompt(p, automated: true));
+        unawaited(_runDueOnBestDevice(p, now));
         return; // einer nach dem anderen
       }
     }
@@ -8241,6 +8241,36 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   /// Führt einen gespeicherten Prompt in einem neuen Chat aus.
+  bool _claiming = false;
+
+  /// Geplante Aufgabe auf dem passenden Gerät: Mac (großes Modell, Strom) zuerst; das Handy wartet ein paar Minuten
+  /// und übernimmt nur, wenn kein anderes Gerät sie schon hat. Ohne Server-Absprache läuft sie wie bisher hier.
+  Future<void> _runDueOnBestDevice(SavedPrompt p, DateTime now) async {
+    if (_claiming) return;
+    final due = p.lastDueBefore(now) ?? now;
+    if (device.isMobile && sync.canShare && now.difference(due) < const Duration(minutes: 3)) return; // Mac hat Vorrang
+    _claiming = true;
+    try {
+      final r = await sync.claimRun('prompt:${p.id}:${due.toIso8601String()}');
+      if (r != null && !r.mine) {
+        p.lastRun = now;
+        p.lastDevice = r.owner;
+        await storage.savePrompts(prompts);
+        appLog('Prompts', '„${p.title}“ läuft auf „${r.owner}“ – Ergebnis kommt über den Abgleich');
+        notifyListeners();
+        return;
+      }
+      p.lastDevice = r == null ? null : (sync.config.deviceName.isEmpty ? null : sync.config.deviceName);
+    } finally {
+      _claiming = false;
+    }
+    final conv = await runPrompt(p, automated: true);
+    if (conv != null) {
+      unawaited(sync.claimRun('prompt:${p.id}:${due.toIso8601String()}', done: true));
+      if (sync.canShare) unawaited(sync.syncServer(quiet: true)); // Ergebnis gleich zu den anderen Geräten
+    }
+  }
+
   Future<Conversation?> runPrompt(SavedPrompt p, {bool automated = false}) async {
     if (running) {
       if (automated && !_promptQueue.contains(p.id)) _promptQueue.add(p.id);

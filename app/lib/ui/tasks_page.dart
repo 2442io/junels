@@ -119,7 +119,7 @@ class TasksPage extends StatelessWidget {
                             MonoText([
                               p.scheduleLabel,
                               if (p.enabled && p.nextAfter(now) != null) 'nächster ${_when(p.nextAfter(now)!)}',
-                              if (p.lastRun != null) 'zuletzt ${_when(p.lastRun!)}',
+                              if (p.lastRun != null) 'zuletzt ${_when(p.lastRun!)}${p.lastDevice == null ? '' : ' (auf ${p.lastDevice})'}',
                             ].join(' · ')),
                           ]),
                         ),

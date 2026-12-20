@@ -14,6 +14,7 @@ import '../data/models.dart';
 import '../version.dart';
 import 'app_controller.dart';
 import 'memory_store.dart';
+import 'notifications.dart' show NotifyKind;
 import 'native_files.dart';
 import 'skills.dart';
 import 'vault.dart';
@@ -356,6 +357,26 @@ class SyncService implements SyncSource {
     } on SyncException catch (e) {
       if ('$e'.contains('404')) throw SyncException('Der Server kann noch keine Team-Bibliothek – Agent-API v24 in /control einspielen.');
       rethrow;
+    }
+  }
+
+  /// Wer führt eine geplante Aufgabe aus? (Agent-API ab v25) – null = keine Absprache möglich (kein Server/SSO,
+  /// alter Server, offline): dann läuft sie wie bisher hier.
+  Future<({bool mine, String owner, bool done})?> claimRun(String key, {int ttl = 1800, bool done = false}) async {
+    if (!canShare) return null;
+    final token = await Vault.read('sso:token');
+    if (token == null) return null;
+    try {
+      final r = await syncHttpPost(_api('claim'), {
+        'token': token,
+        'key': key,
+        'device': config.deviceName.isEmpty ? defaultName : config.deviceName,
+        'ttl': ttl,
+        if (done) 'op': 'done',
+      }, timeout: const Duration(seconds: 12));
+      return (mine: r['mine'] == true, owner: '${r['owner'] ?? ''}', done: r['done'] == true);
+    } catch (_) {
+      return null;
     }
   }
 
@@ -725,6 +746,13 @@ class SyncService implements SyncSource {
           if (app.current?.id == id) app.current = app.conversations.firstOrNull;
         } else {
           final c = Conversation.fromJson(j);
+          // Ergebnis einer geplanten Aufgabe, die ein anderes Gerät ausgeführt hat → hier in die Benachrichtigungen
+          final before = idx >= 0 ? app.conversations[idx].entries.length : 0;
+          if ((id.startsWith('plan-') || id.startsWith('live-')) && c.entries.length > before && c.entries.lastOrNull?.role == 'assistant') {
+            final t = (c.entries.last.text).replaceAll(RegExp(r'[#*_`>|]'), '').replaceAll(RegExp(r'\s+'), ' ').trim();
+            unawaited(app.notifier.send(NotifyKind.ergebnis, c.title, t.length > 200 ? '${t.substring(0, 200)}…' : t,
+                target: c.id, source: 'sync:$id', inboxOnly: true));
+          }
           if (idx >= 0) {
             final wasCurrent = app.current?.id == id;
             app.conversations[idx] = c;

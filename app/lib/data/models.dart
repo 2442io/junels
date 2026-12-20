@@ -1214,6 +1214,9 @@ class SavedPrompt {
   bool notify;
   String notifyKind; // auto | aktion | warnung | erinnerung | ergebnis | info
   DateTime? lastRun;
+
+  /// Auf welchem Gerät die Aufgabe zuletzt lief (Absprache zwischen Mac und Handy)
+  String? lastDevice;
   bool enabled; // geplante Aufgabe an/aus (Zeitplan bleibt erhalten)
 
   static const weekdayNames = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
@@ -1277,6 +1280,7 @@ class SavedPrompt {
         if (notifyKind != 'auto') 'notifyKind': notifyKind,
         if (!enabled) 'enabled': false,
         'lastRun': lastRun?.toIso8601String(),
+        if (lastDevice != null) 'lastDevice': lastDevice,
       };
 
   factory SavedPrompt.fromJson(Map<String, dynamic> j) => SavedPrompt(
@@ -1293,7 +1297,7 @@ class SavedPrompt {
         notifyKind: j['notifyKind'] as String? ?? 'auto',
         enabled: j['enabled'] as bool? ?? true,
         lastRun: DateTime.tryParse(j['lastRun'] as String? ?? ''),
-      );
+      )..lastDevice = j['lastDevice'] as String?;
 }
 
 /// Dauer lesbar: "8 s", "1 min 5 s", "1 h 2 min".

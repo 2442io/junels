@@ -14,6 +14,9 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.207.0', [
+    'Geplante Aufgaben über alle Geräte: Ist der Mac an, führt er Aufgaben wie die Morgen-Übersicht mit dem großen Modell aus; das Handy wartet kurz und übernimmt nur, wenn kein anderes Gerät sie hat. Das Ergebnis kommt über den Abgleich auf alle Geräte und in die Benachrichtigungen. Unter Aufgaben steht, auf welchem Gerät sie zuletzt lief. Braucht SSO-Anmeldung und Agent-API v25',
+  ]),
   ('1.206.0', [
     'Gespräch: „Wie leicht unterbreche ich Junels?“ – Leicht, Normal oder Nur deutlich. „Nur deutlich“ verhindert Abbrüche durch Geräusche, Musik und das Echo der eigenen Stimme. Der Stopp-Grund nennt die eingestellte Stufe',
     'Sprechtempo der Stimme einstellbar (80–140 %), für alle Stimmen gleich – in den Gesprächs-Einstellungen (im Gespräch über ⋮)',

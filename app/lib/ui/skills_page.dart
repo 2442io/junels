@@ -632,7 +632,7 @@ class SkillCard extends StatelessWidget {
     ];
     final line = [
       if (next != null) 'nächster Lauf ${whenLabel(next)}',
-      if (plan?.lastRun != null) 'zuletzt ${whenLabel(plan!.lastRun!)}',
+      if (plan?.lastRun != null) 'zuletzt ${whenLabel(plan!.lastRun!)}${plan.lastDevice == null ? '' : ' (auf ${plan.lastDevice})'}',
       if (plan == null) s.when.isNotEmpty ? s.when : (s.instructions.split('\n').first),
     ].where((x) => x.trim().isNotEmpty).join(' · ');
     return Padding(
@@ -734,7 +734,7 @@ class _PlanPromptCard extends StatelessWidget {
               Text([
                 p.scheduleLabel,
                 if (next != null) 'nächster Lauf ${whenLabel(next)}',
-                if (p.lastRun != null) 'zuletzt ${whenLabel(p.lastRun!)}',
+                if (p.lastRun != null) 'zuletzt ${whenLabel(p.lastRun!)}${p.lastDevice == null ? '' : ' (auf ${p.lastDevice})'}',
               ].join(' · '), style: t.bodySmall?.copyWith(color: c.muted)),
             ]),
           ),
