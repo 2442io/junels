@@ -1,7 +1,7 @@
 # Voxtral-Probe (Karte K-1Z751): Läuft Voxtral Mini 4B Realtime über audio.cpp stabil auf Apple Silicon, und wie
 # schlägt es sich gegen Whisper large-v3-turbo bei deutscher Sprache? Baut audio.cpp (Metal) auf einem Mac-Runner,
 # erzeugt deutsche Sprachproben mit der macOS-Stimme „Anna“ und vergleicht Dauer, Speicher und Wortfehlerrate.
-# Berührt die App nicht. Der Runner (M1, 7 GB) ist langsamer als ein aktueller Mac – die Zahlen zeigen die Richtung.
+# Berührt die App nicht. Der Mac-Runner (macos-latest) ist langsamer als ein aktueller Mac – die Zahlen zeigen die Richtung.
 
 name: Voxtral-Probe
 
@@ -13,7 +13,7 @@ on:
 
 jobs:
   probe:
-    runs-on: macos-14
+    runs-on: macos-latest
     timeout-minutes: 75
     steps:
       - name: Werkzeuge
