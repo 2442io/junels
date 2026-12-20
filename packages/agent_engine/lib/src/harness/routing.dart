@@ -163,7 +163,8 @@ class ToolRouter {
     'edit_file': RegExp(r'folie\s*\d|abschnitt|kapitel|zelle|spalte|\bblatt\b|zeilen? (an|hinzu|ein)|\d+ statt \d+|überarbeit|änder|ersetz|lösch|einfüg|füg .* (ein|hinzu)|korrigier|tausch|umschreib|kürz|ergänz'),
     'create_chart': RegExp(r'diagramm|chart|grafik|balken|kurve|visualisier'),
     'skill_erstellen': RegExp(r'\bskills?\b|fähigkeit'),
-    'generate_image': RegExp(r'(erstell|generier|mal|mach|zeichne|erzeug)\w* .*(bild|foto|illustration|logo|grafik)\b|bild von|zeichne|\bmal\w* mir\b|illustration'),
+    'generate_image': RegExp(r'(erstell|generier|mal|mach|zeichne|erzeug)\w* .*(bild|foto|illustration|logo|grafik)\b|bild von|zeichne|\bmal\w* mir\b|illustration|'
+        r'(das|dem|im|am) bild\b|\b(heller|dunkler|bunter|realistischer|schärfer)\b|(himmel|hintergrund) .*(mach|änder|tausch)|(mach|änder|tausch)\w* .*(himmel|hintergrund)'),
     'knowledge_search': RegExp(r'wissensbasis|meine(n)? (dokument|unterlagen|quellen|notizen)|laut (dem|der|meinen)|im dokument|\bcluster\b'),
     'search_history': RegExp(r'früher|letztes mal|haben wir (schon|mal)|hatte ich|verlauf|vorhin|gestern (gesagt|gefragt)'),
     'read_file': RegExp(r'datei|file|\.txt|\.csv|\.md\b'),

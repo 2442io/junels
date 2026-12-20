@@ -28,6 +28,7 @@ import 'goals.dart';
 import 'cloud_budget.dart';
 import 'live_docs.dart';
 import 'mini_apps.dart';
+import 'image_versions.dart';
 import 'logins.dart';
 import '../tools/agent_extras.dart';
 import 'recipes.dart';
@@ -328,6 +329,9 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Mini-Apps: kleine Werkzeuge, die Junels baut (Tracker, Protokolle …)
   final MiniAppStore miniApps = MiniAppStore();
+
+  /// Fassungen erzeugter Bilder (Weiterbearbeiten im selben Chat)
+  final ImageVersions imageVersions = ImageVersions();
 
   /// Gelernte Wege auf Websites (selbst geschriebene Skills) und ihr Kurator
   final RecipeStore recipes = RecipeStore();
@@ -633,6 +637,9 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       miniApps.file = File('${storage.root.path}/mini_apps.json');
       await miniApps.load();
       miniApps.addListener(notifyListeners);
+      imageVersions.file = File('${storage.root.path}/image_versions.json');
+      await imageVersions.load();
+      imageVersions.addListener(notifyListeners);
       RemoteBackend.budgetGuard = (cfg) => budget.guard(cfg, english: isEnglish);
       RemoteBackend.onUsage = (cfg, i, o) {
         if (budget.record(cfg, i, o)) {
@@ -736,7 +743,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           save: skills.upsert,
         ),
         CreateChartTool(out, renderChart),
-        GenerateImageTool(_generateImage),
+        GenerateImageTool(_generateImage, edit: _editImage),
         LookAtImageTool(_askAboutImage),
         NotifyTool((title, text, at, kind, calendar) async {
           if (calendar && at != null) {
@@ -4945,7 +4952,57 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
 
   CatalogEntry? get imageModel => modelCatalog.where((e) => e.kind == ModelKind.image && installedPath(e) != null).firstOrNull;
 
-  Future<String> _generateImage(String prompt, String format, String negative) async {
+  Future<String> _generateImage(String prompt, String format, String negative) => _makeImage(prompt, format, negative);
+
+  /// Letztes Bild in diesem Chat (erzeugt oder angehängt) – bei einer Reihe die gewählte Fassung.
+  String? lastImageInChat([Conversation? conv]) {
+    final c = conv ?? current;
+    if (c == null) return null;
+    for (final e in c.entries.reversed) {
+      for (final p in [...e.files, ...e.attachments].reversed) {
+        final path = p.replaceFirst('file://', '');
+        if (isImageFile(path) && File(path).existsSync()) return imageVersions.baseFor(path);
+      }
+    }
+    return null;
+  }
+
+  /// Bild-zu-Bild: neue Fassung eines Bildes aus diesem Chat
+  Future<String> _editImage(String prompt, String base, String strength, String negative) async {
+    if (!ImageEngine.canEdit) {
+      throw ToolException('Bilder weiterbearbeiten kann diese App-Version noch nicht. Erzeuge stattdessen ein neues Bild mit '
+          'vollständiger Beschreibung (ohne bearbeiten) und sag dem Nutzer, dass es ein neues Bild ist.');
+    }
+    String? path;
+    final b = base.trim();
+    if (b.isEmpty || RegExp(r'^(letzte[sn]?|last|latest|aktuell|das bild)$', caseSensitive: false).hasMatch(b)) {
+      path = lastImageInChat();
+    } else {
+      final name = b.split(RegExp(r'[/\\]')).last;
+      for (final e in [...?current?.entries].reversed) {
+        for (final p in [...e.files, ...e.attachments]) {
+          final q = p.replaceFirst('file://', '');
+          if (q == b || q.split(Platform.pathSeparator).last == name) path ??= imageVersions.baseFor(q);
+        }
+      }
+      path ??= File(b).existsSync() ? b : lastImageInChat();
+    }
+    if (path == null) throw ToolException('In diesem Chat gibt es noch kein Bild zum Ändern – erst eines erzeugen (ohne bearbeiten).');
+    final bytes = await File(path).readAsBytes();
+    RasterImage src;
+    try {
+      src = decodePng(bytes);
+    } catch (_) {
+      throw ToolException('Das Ausgangsbild lässt sich nicht lesen (nur PNG). Erzeuge ein neues Bild ohne bearbeiten.');
+    }
+    final (w, h) = editSize(src.width, src.height);
+    final init = resizeRgb(src, w, h);
+    final out = await _makeImage(prompt, 'square', negative, init: init, strength: editStrength(strength));
+    await imageVersions.add(path, out);
+    return out;
+  }
+
+  Future<String> _makeImage(String prompt, String format, String negative, {RasterImage? init, double strength = 0.55}) async {
     final m = imageModel;
     if (m == null) {
       throw ToolException('Kein Bildmodell installiert. Der Nutzer kann im Systemcheck unter „Bilder erzeugen“ '
@@ -4961,12 +5018,15 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         await _imageEngine?.dispose();
         _imageEngine = await ImageEngine.load(path, threads: device.threads);
       }
-      final (w, h) = switch (format) {
-        'landscape' => (640, 448),
-        'portrait' => (448, 640),
-        _ => (512, 512),
-      };
-      final steps = device.isMobile ? 2 : 4;
+      final (w, h) = init != null
+          ? (init.width, init.height)
+          : switch (format) {
+              'landscape' => (640, 448),
+              'portrait' => (448, 640),
+              _ => (512, 512),
+            };
+      // Bild-zu-Bild rechnet nur den Anteil „Stärke“ der Schritte – darum mehr Schritte, damit mind. 2 wirken
+      final steps = init != null ? (2 / strength).ceil().clamp(device.isMobile ? 3 : 4, 8) : (device.isMobile ? 2 : 4);
       final started = DateTime.now();
       imageProgress = 'Bild wird erzeugt …';
       notifyListeners();
@@ -4976,7 +5036,9 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
             width: w,
             height: h,
             steps: steps,
-            cfg: 1.0),
+            cfg: 1.0,
+            init: init,
+            strength: strength),
         onProgress: (step, total) {
           final secs = DateTime.now().difference(started).inSeconds;
           imageProgress = total > 0 && step > 0 ? 'Bild wird erzeugt … Schritt $step/$total ($secs s)' : 'Bild wird erzeugt … ($secs s)';
@@ -4993,7 +5055,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       // EU-Kennzeichnung: Symbol „AI GENERATED“ im Bild + maschinenlesbare Metadaten
       stampAiLabel(rgba, img.width, img.height);
       final words = prompt.replaceAll(RegExp(r'[^\w\s-]'), ' ').trim().split(RegExp(r'\s+')).take(5).join(' ');
-      final f = OutputSpace(outputsDir).fileFor('KI-Bild $words', 'png');
+      final f = OutputSpace(outputsDir).fileFor(init != null ? 'KI-Bild $words (geändert)' : 'KI-Bild $words', 'png');
       await f.writeAsBytes(encodePngRgba(img.width, img.height, rgba, text: aiImageMetadata(prompt: prompt)));
       return f.path;
     } on ImageGenException catch (e) {

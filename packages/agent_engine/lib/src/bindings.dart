@@ -48,6 +48,10 @@ typedef _ImgGenN = Int32 Function(Pointer<Void>, Pointer<Uint8>, Pointer<Uint8>,
     Pointer<Uint8>, Int32, Pointer<Pointer<Uint8>>, Pointer<Int32>, Pointer<Int32>);
 typedef _ImgGenD = int Function(Pointer<Void>, Pointer<Uint8>, Pointer<Uint8>, int, int, int, double, int,
     Pointer<Uint8>, int, Pointer<Pointer<Uint8>>, Pointer<Int32>, Pointer<Int32>);
+typedef _ImgEditN = Int32 Function(Pointer<Void>, Pointer<Uint8>, Pointer<Uint8>, Int32, Int32, Int32, Float, Int64,
+    Pointer<Uint8>, Int32, Pointer<Uint8>, Int32, Int32, Float, Pointer<Pointer<Uint8>>, Pointer<Int32>, Pointer<Int32>);
+typedef _ImgEditD = int Function(Pointer<Void>, Pointer<Uint8>, Pointer<Uint8>, int, int, int, double, int,
+    Pointer<Uint8>, int, Pointer<Uint8>, int, int, double, Pointer<Pointer<Uint8>>, Pointer<Int32>, Pointer<Int32>);
 typedef _ImgProgN = Void Function(Pointer<Int32>, Pointer<Int32>);
 typedef _ImgProgD = void Function(Pointer<Int32>, Pointer<Int32>);
 typedef _StateN = Int32 Function(Pointer<Void>, Pointer<Uint8>);
@@ -125,6 +129,10 @@ class NativeEngine {
   late final imgDestroy = _lib.lookupFunction<_VoidPtrN, _VoidPtrD>('ae_img_destroy');
   late final imgGenerate = _lib.lookupFunction<_ImgGenN, _ImgGenD>('ae_img_generate');
   late final imgCancel = _lib.lookupFunction<_VoidPtrN, _VoidPtrD>('ae_img_cancel');
+
+  /// Bild-zu-Bild (ab 1.210 in der Bibliothek)
+  bool get hasImageEdit => _lib.providesSymbol('ae_img_edit');
+  late final imgEdit = _lib.lookupFunction<_ImgEditN, _ImgEditD>('ae_img_edit');
   late final imgProgress = _lib.lookupFunction<_ImgProgN, _ImgProgD>('ae_img_progress');
   late final imgLastError = _lib.lookupFunction<_ErrN, _ErrN>('ae_img_last_error');
   late final freeBuffer = _lib.lookupFunction<_VoidPtrN, _VoidPtrD>('ae_free');

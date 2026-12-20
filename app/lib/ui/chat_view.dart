@@ -1246,6 +1246,7 @@ class _AssistantMessage extends StatelessWidget {
               ]),
             ),
           if (entry.files.isNotEmpty) FileGallery(entry.files),
+          if (!live && entry.files.any(isImageFile)) _ImageVersionStrip(entry: entry),
           if (!live && entry.sources.isNotEmpty) _Sources(entry.sources),
           if (!live && entry.text.isNotEmpty && entry.error == null && index == (AppScope.of(context).current?.entries.length ?? 0) - 1)
             _FollowUps(entry: entry),
@@ -3126,6 +3127,70 @@ class _FollowUps extends StatelessWidget {
             label: Text(f),
             onPressed: () => AppScope.read(context).pendingInput.value = f,
           ),
+      ]),
+    );
+  }
+}
+
+/// Fassungen eines weiterbearbeiteten Bildes: Tipp = Ausgangspunkt für die nächste Änderung, lang drücken = öffnen.
+class _ImageVersionStrip extends StatelessWidget {
+  const _ImageVersionStrip({required this.entry});
+  final ChatEntry entry;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context);
+    final c = AppColors.of(context);
+    final img = entry.files.where(isImageFile).lastOrNull;
+    final all = img == null ? const <String>[] : app.imageVersions.versionsOf(img);
+    if (all.length < 2) return const SizedBox.shrink();
+    final t = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('${tr('Fassungen')} · ${tr('Tipp = damit weiterarbeiten')}', style: t.labelSmall?.copyWith(color: c.muted)),
+        const SizedBox(height: 6),
+        SizedBox(
+          height: 72,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: all.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 6),
+            itemBuilder: (context, i) {
+              final p = all[i];
+              final on = app.imageVersions.isPicked(p);
+              return GestureDetector(
+                onTap: () async {
+                  final m = ScaffoldMessenger.of(context);
+                  await app.imageVersions.pick(p);
+                  m.showSnackBar(SnackBar(content: Text('${tr('Fassung')} ${i + 1}: ${tr('die nächste Änderung geht von diesem Bild aus')}')));
+                },
+                onLongPress: () => NativeFiles.open(p),
+                child: Stack(children: [
+                  Container(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: on ? c.mint : c.border, width: on ? 3 : 1),
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: Image.file(File(p), width: 66, height: 66, fit: BoxFit.cover, cacheWidth: 160),
+                    ),
+                  ),
+                  Positioned(
+                    left: 4,
+                    bottom: 4,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                      decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(6)),
+                      child: Text('${i + 1}', style: const TextStyle(color: Colors.white, fontSize: 11)),
+                    ),
+                  ),
+                ]),
+              );
+            },
+          ),
+        ),
       ]),
     );
   }

@@ -18,7 +18,15 @@ class ImageGenException implements Exception {
 /// Einstellungen für ein Bild.
 class ImageRequest {
   const ImageRequest(this.prompt,
-      {this.negative = '', this.width = 512, this.height = 512, this.steps = 4, this.cfg = 1.0, this.seed = -1, this.method = 'euler_a'});
+      {this.negative = '',
+      this.width = 512,
+      this.height = 512,
+      this.steps = 4,
+      this.cfg = 1.0,
+      this.seed = -1,
+      this.method = 'euler_a',
+      this.init,
+      this.strength = 0.5});
   final String prompt;
   final String negative;
   final int width;
@@ -27,6 +35,12 @@ class ImageRequest {
   final double cfg;
   final int seed;
   final String method;
+
+  /// Bild-zu-Bild: Ausgangsbild (RGB) – null = Text-zu-Bild
+  final RasterImage? init;
+
+  /// 0..1 – klein bleibt nah am Ausgangsbild, groß ändert mehr
+  final double strength;
 }
 
 class ImageEngine {
@@ -44,6 +58,15 @@ class ImageEngine {
   bool get busy => _busy;
 
   /// Ist die Bildgenerierung in dieser App-Version eingebaut?
+  /// Kann die Bibliothek Bild-zu-Bild? (ältere Fassungen nicht)
+  static bool get canEdit {
+    try {
+      return NativeEngine.instance.hasImageEdit;
+    } catch (_) {
+      return false;
+    }
+  }
+
   static bool get available {
     try {
       return NativeEngine.instance.hasImageGen;
@@ -101,6 +124,12 @@ class ImageEngine {
         'cfg': req.cfg,
         'seed': req.seed < 0 ? DateTime.now().microsecondsSinceEpoch & 0x7FFFFFFF : req.seed,
         'method': req.method,
+        if (req.init != null) ...{
+          'init': TransferableTypedData.fromList([req.init!.rgb]),
+          'iw': req.init!.width,
+          'ih': req.init!.height,
+          'strength': req.strength,
+        },
       });
       final r = await c.future;
       if (r['ok'] == 'cancelled') throw ImageGenException('Bildgenerierung abgebrochen');
@@ -177,9 +206,19 @@ void _imageMain(SendPort out) {
         final method = toNativeUtf8(m['method'] as String);
         final outPtr = nativeAlloc<Pointer<Uint8>>(sizeOf<Pointer>());
         final dims = nativeAlloc<Int32>(8);
+        Pointer<Uint8> init = nullptr;
         try {
-          final rc = n.imgGenerate(ctx, prompt, neg, m['w'] as int, m['h'] as int, m['steps'] as int,
-              (m['cfg'] as num).toDouble(), m['seed'] as int, method, 0, outPtr, dims, dims + 1);
+          final int rc;
+          if (m['init'] != null) {
+            final px = (m['init'] as TransferableTypedData).materialize().asUint8List();
+            init = nativeAlloc<Uint8>(px.length);
+            init.asTypedList(px.length).setAll(0, px);
+            rc = n.imgEdit(ctx, prompt, neg, m['w'] as int, m['h'] as int, m['steps'] as int, (m['cfg'] as num).toDouble(), m['seed'] as int,
+                method, 0, init, m['iw'] as int, m['ih'] as int, (m['strength'] as num).toDouble(), outPtr, dims, dims + 1);
+          } else {
+            rc = n.imgGenerate(ctx, prompt, neg, m['w'] as int, m['h'] as int, m['steps'] as int,
+                (m['cfg'] as num).toDouble(), m['seed'] as int, method, 0, outPtr, dims, dims + 1);
+          }
           if (rc == 0) {
             final w = dims[0], h = dims[1];
             final data = Uint8List.fromList(outPtr.value.asTypedList(w * h * 3));
@@ -196,6 +235,7 @@ void _imageMain(SendPort out) {
           nativeFree(method);
           nativeFree(outPtr);
           nativeFree(dims);
+          if (init.address != 0) nativeFree(init);
         }
       case 'dispose':
         if (ctx.address != 0) n.imgDestroy(ctx);

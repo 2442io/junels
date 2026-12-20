@@ -94,6 +94,13 @@ AE_API int32_t ae_img_generate(ae_image * im, const char * prompt, const char * 
                                int32_t width, int32_t height, int32_t steps, float cfg, int64_t seed,
                                const char * method, int32_t vae_tiling,
                                uint8_t ** out_rgb, int32_t * out_w, int32_t * out_h);
+// Bild-zu-Bild: wie ae_img_generate, aber ausgehend von init_rgb (RGB, init_w × init_h); strength 0..1
+// (klein = nah am Ausgangsbild). Ab 1.210.
+AE_API int32_t ae_img_edit(ae_image * im, const char * prompt, const char * negative,
+                           int32_t width, int32_t height, int32_t steps, float cfg, int64_t seed,
+                           const char * method, int32_t vae_tiling,
+                           const uint8_t * init_rgb, int32_t init_w, int32_t init_h, float strength,
+                           uint8_t ** out_rgb, int32_t * out_w, int32_t * out_h);
 AE_API void ae_img_cancel(ae_image * im);
 AE_API void ae_img_progress(int32_t * step, int32_t * steps);
 AE_API const char * ae_img_last_error(ae_image * im);

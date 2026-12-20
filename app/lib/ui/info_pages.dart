@@ -14,6 +14,12 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.210.0', [
+    'Bilder im selben Chat weiterbearbeiten: „mach den Himmel dunkler“ erzeugt eine neue Fassung ausgehend vom letzten Bild (Bild-zu-Bild, Stärke leicht/mittel/stark). Die EU-KI-Kennzeichnung bleibt',
+    'Fassungen stehen als Reihe unter der Antwort – Tipp wählt die Fassung, von der die nächste Änderung ausgeht; lang drücken öffnet sie',
+    'In Dokumente erscheint eine Bild-Reihe als ein Eintrag (neueste Fassung, mit Anzahl)',
+    'Hinweis: Das schnelle Bildmodell (SD-Turbo) ändert oft das ganze Bild etwas mit – für feine Änderungen „leicht“ sagen',
+  ]),
   ('1.209.0', [
     'Galerie (Schnellmenü oder Dokumente → Galerie): „Von Junels“ mit fertigen Mini-Apps (Trainings-Tracker, Haushaltsbuch, Gewicht, Leseliste, Einkaufsliste), „Vom Team“ und „Meine“',
     'Mini-Apps im Team teilen – nur der Bauplan, deine Einträge bleiben bei dir. Vor dem Übernehmen zeigt Junels, was die App darf; neue Fassungen aus dem Team lassen sich übernehmen, Einträge bleiben',

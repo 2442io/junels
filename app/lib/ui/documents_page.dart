@@ -114,6 +114,30 @@ List<DocItem> collectDocuments(AppController app) {
       appInfo: '${tr('Mini-App')} · ${a.entries.length} ${tr('Einträge')}',
     ));
   }
+  // Bild-Fassungen: eine Reihe = ein Eintrag (neueste Fassung, mit Anzahl)
+  final grouped = <DocItem>[];
+  final shown = <String>{};
+  for (final d in out) {
+    final p = d.path;
+    final versions = p == null || d.group != 'image' ? const <String>[] : app.imageVersions.versionsOf(p);
+    if (versions.length < 2) {
+      grouped.add(d);
+      continue;
+    }
+    final root = app.imageVersions.rootOf(p!)!;
+    if (!shown.add(root)) continue;
+    final newest = out.where((x) => x.path == versions.last).firstOrNull ?? d;
+    grouped.add(DocItem(
+        title: '${newest.title} · ${versions.length} ${tr('Fassungen')}',
+        group: 'image',
+        time: newest.time,
+        conv: newest.conv,
+        path: versions.last,
+        prompt: newest.prompt));
+  }
+  out
+    ..clear()
+    ..addAll(grouped);
   out.sort((a, b) => b.time.compareTo(a.time));
   return out;
 }

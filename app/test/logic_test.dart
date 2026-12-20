@@ -3,6 +3,7 @@
 
 import 'package:offline_agent/state/spell.dart';
 import 'package:offline_agent/state/mini_apps.dart';
+import 'package:offline_agent/state/image_versions.dart';
 import 'package:offline_agent/ui/help_page.dart' show isAppQuestion, helpContextFor;
 import 'package:offline_agent/state/activity_log.dart';
 import 'dart:convert';
@@ -1280,6 +1281,29 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
       expect(a.sourceVersion, 2);
       expect(store.apps.length, 1);
       expect(MiniAppPackage.fromZip([1, 2, 3]), isNull);
+    });
+  });
+  group('Bild-Fassungen', () {
+    test('Größe, Skalieren, Reihe und Wahl', () async {
+      expect(editSize(512, 512), (512, 512));
+      expect(editSize(1920, 1080), (640, 384));
+      final img = resizeRgb(RasterImage(2, 2, Uint8List.fromList(List.filled(12, 200))), 4, 4);
+      expect(img.rgb.length, 48);
+      expect(img.rgb.every((v) => v == 200), isTrue);
+      expect(editStrength('leicht'), lessThan(editStrength('stark')));
+      final dir = Directory.systemTemp.createTempSync('iv');
+      final a = File('${dir.path}/a.png')..writeAsBytesSync([1]);
+      final b = File('${dir.path}/b.png')..writeAsBytesSync([1]);
+      final c = File('${dir.path}/c.png')..writeAsBytesSync([1]);
+      final v = ImageVersions();
+      await v.add(a.path, b.path);
+      await v.add(b.path, c.path);
+      expect(v.versionsOf(c.path), [a.path, b.path, c.path]);
+      expect(v.baseFor(c.path), c.path);
+      await v.pick(a.path);
+      expect(v.baseFor(c.path), a.path);
+      expect(v.isPicked(a.path), isTrue);
+      dir.deleteSync(recursive: true);
     });
   });
 }

@@ -537,9 +537,13 @@ class CreateChartTool extends AgentTool {
 /// Erzeugt ein Bild zum Prompt und liefert den Dateipfad (App kümmert sich um Modell/Fortschritt).
 typedef ImageGenerator = Future<String> Function(String prompt, String format, String negative);
 
+/// Bearbeitet ein vorhandenes Bild (Bild-zu-Bild). [base] = Dateiname, Pfad oder „letztes“ (letztes Bild im Chat).
+typedef ImageEditor = Future<String> Function(String prompt, String base, String strength, String negative);
+
 class GenerateImageTool extends AgentTool {
-  GenerateImageTool(this.generate);
+  GenerateImageTool(this.generate, {this.edit});
   final ImageGenerator generate;
+  final ImageEditor? edit;
 
   @override
   Duration? get timeout => const Duration(minutes: 8);
@@ -553,19 +557,28 @@ class GenerateImageTool extends AgentTool {
   @override
   String get description =>
       'Erzeugt ein Bild (Foto, Illustration) lokal mit Stable Diffusion. prompt auf ENGLISCH, '
-      'konkret beschreiben (Motiv, Stil, Licht). Dauert am Handy 1–3 Minuten.';
+      'konkret beschreiben (Motiv, Stil, Licht). Dauert am Handy 1–3 Minuten.'
+      '${edit == null ? '' : ' Ein Bild aus diesem Chat ÄNDERN („mach den Himmel dunkler“): bearbeiten="letztes" (oder Dateiname) und prompt = '
+          'vollständige englische Beschreibung des GEWÜNSCHTEN Ergebnisses (altes Motiv + Änderung); staerke leicht/mittel/stark.'}';
   @override
-  List<ToolParam> get params => const [
-        ToolParam('prompt', ParamType.string, 'Bildbeschreibung auf Englisch'),
-        ToolParam('format', ParamType.enumeration, 'Seitenverhältnis', values: ['square', 'landscape', 'portrait']),
-        ToolParam('avoid', ParamType.string, 'Was nicht im Bild sein soll (Englisch, optional)'),
+  List<ToolParam> get params => [
+        const ToolParam('prompt', ParamType.string, 'Bildbeschreibung auf Englisch'),
+        const ToolParam('format', ParamType.enumeration, 'Seitenverhältnis', values: ['square', 'landscape', 'portrait']),
+        const ToolParam('avoid', ParamType.string, 'Was nicht im Bild sein soll (Englisch, optional)'),
+        if (edit != null) ...const [
+          ToolParam('bearbeiten', ParamType.string, 'nur zum Ändern: "letztes" oder Dateiname des Ausgangsbilds'),
+          ToolParam('staerke', ParamType.enumeration, 'wie stark ändern (nur beim Bearbeiten)', values: ['leicht', 'mittel', 'stark']),
+        ],
       ];
 
   @override
   Future<String> run(Map<String, dynamic> args, ToolContext ctx) async {
     final prompt = (args['prompt'] ?? '').toString().trim();
     if (prompt.isEmpty) throw ToolException('prompt ist leer');
-    final path = await generate(prompt, (args['format'] ?? 'square').toString(), (args['avoid'] ?? '').toString());
+    final base = (args['bearbeiten'] ?? '').toString().trim();
+    final path = base.isNotEmpty && edit != null
+        ? await edit!(prompt, base, (args['staerke'] ?? 'mittel').toString(), (args['avoid'] ?? '').toString())
+        : await generate(prompt, (args['format'] ?? 'square').toString(), (args['avoid'] ?? '').toString());
     final f = File(path);
     ctx.generatedImages.add(f.path);
     _artifact(ctx, f, 'image');
