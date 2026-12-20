@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'analytics_page.dart';
 import 'help_page.dart';
 import 'inbox_page.dart';
+import 'extensions_page.dart';
 import 'skills_page.dart';
 import 'knowledge_page.dart';
 import 'settings_page.dart';
@@ -17,7 +18,8 @@ import '../l10n.dart';
 enum AppSection {
   chat('Chat', Icons.forum_outlined),
   inbox('Benachrichtigungen', Icons.notifications_outlined),
-  skills('Skills & Abläufe', Icons.auto_awesome),
+  extensions('Extensions', Icons.extension_outlined),
+  skills('Skills & Automatisierung', Icons.auto_awesome),
   tasks('Geplante Aufgaben', Icons.schedule),
   flows('Abläufe', Icons.account_tree_outlined),
   watch('Beobachtungen', Icons.radar),
@@ -38,6 +40,7 @@ enum AppSection {
 
 Widget pageFor(AppSection s) => switch (s) {
       AppSection.inbox => const InboxHub(),
+      AppSection.extensions => const ExtensionsPage(),
       AppSection.skills => const SkillsPage(),
       AppSection.tasks => const SkillsPage(filter: 'schedule'),
       AppSection.flows => const SkillsPage(filter: 'flow'),

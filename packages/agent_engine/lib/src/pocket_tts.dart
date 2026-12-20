@@ -112,6 +112,18 @@ class PocketTts {
     if (!_disposed) NativeEngine.instance.ttsStop(_ptr);
   }
 
+  /// Adresse der nativen Stimme – damit ein anderes Isolate (die Oberfläche) per [stopAt] sofort abbrechen kann,
+  /// während dieses Isolate im Rechnen blockiert ist.
+  int get address => _ptr.address;
+
+  /// Bricht die laufende Erzeugung der Stimme an [address] ab (thread-sicher, direkter FFI-Aufruf).
+  static void stopAt(int address) {
+    if (address == 0) return;
+    try {
+      NativeEngine.instance.ttsStop(Pointer<Void>.fromAddress(address));
+    } catch (_) {}
+  }
+
   void dispose() {
     if (_disposed) return;
     _disposed = true;

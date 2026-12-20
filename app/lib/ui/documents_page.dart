@@ -307,7 +307,7 @@ class _DocumentsPageState extends State<DocumentsPage> {
     }
     return Scaffold(
       appBar: AppBar(title: Text(tr('Dokumente')), actions: [
-        TextButton.icon(onPressed: () => openGallery(context), icon: const Icon(Icons.storefront_outlined), label: Text(tr('Galerie'))),
+        TextButton.icon(onPressed: () => openGallery(context), icon: const Icon(Icons.storefront_outlined), label: Text(tr('Gadgets'))),
       ]),
       body: Column(children: [
         Padding(

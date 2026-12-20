@@ -14,6 +14,12 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.215.0', [
+    'Extensions: Skills & Automatisierung, Gadgets und Code scannen in einem Menüpunkt – ganz oben im Schnellmenü, am Mac in der Leiste. Eine Seite mit Suche über alles, Filtern (Skills, Automatisierung, Gadgets, Werkzeuge) und „Neu“ direkt oben: Neuer Skill, Neue Automatisierung, Neues Gadget',
+    'Galerie heißt jetzt Gadgets. Neue Gadgets (Mini-Apps) gibt es jetzt per Knopf „Neues Gadget“ – einen Satz eingeben, Junels baut es im Chat',
+    'Gespräch: Die Ladeanzeige („Denke nach …“) erscheint in jeder Runde – auch wenn Junels schon „Okay, Moment.“ sagt. Oben steht dann „Denke nach …“ statt „Ich spreche …“',
+    'Gespräch: Unterbrechen geht schneller – die Stimme bricht den laufenden Satz sofort ab (vorher rechnete sie ihn zu Ende und bremste die nächste Antwort), der Ton verstummt sofort und die neue Frage wartet nicht mehr bis zu 5 s auf die alte Runde',
+  ]),
   ('1.214.0', [
     'Internet „Immer erlauben“ für feste Dienste: Wetter (Open-Meteo), Börsenkurse, Produkt-Scan und Nachrichten-Feeds – im Freigabe-Dialog „Immer für …“ oder unter Einstellungen → Verbindungen & Web. Gilt auch für geplante Aufgaben wie die Morgen-Übersicht. Websuche und beliebige Seiten fragen weiter je Chat',
     'Mini-Apps mit eigener Seite dürfen ausgewählte Adressen abfragen (z. B. eine Kurs-API): Junels fragt beim ersten Öffnen, die Abfragen laufen über Junels (nur https, ohne Cookies, im Protokoll), alles andere bleibt gesperrt. Freigaben in der App unter ⋮ → Internet-Zugriff entziehen',

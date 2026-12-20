@@ -282,14 +282,15 @@ class _SidebarState extends State<Sidebar> {
               ],
 
               if (q.isEmpty) ...[
-                // ---- Skills & Abläufe: Anleitungen, Abläufe mit Auslöser, Beobachtungen und ihre Ergebnis-Chats
+                // ---- Extensions: Skills, Automatisierung, Gadgets, Werkzeuge (Code scannen) an einem Ort
                 _GroupHeader(
-                  label: tr('Skills & Abläufe'),
+                  label: tr('Extensions'),
                   open: _open.contains('auto'),
                   dot: app.watchlist.unseen > 0 ? c.amber : null,
                   onTap: () => _toggle('auto'),
                 ),
                 if (_open.contains('auto')) ...[
+                  item(AppSection.extensions),
                   item(AppSection.skills,
                       count: app.watchlist.unseen > 0 || app.skills.own.isEmpty ? null : '${app.skills.own.length}',
                       dot: app.watchlist.unseen > 0),

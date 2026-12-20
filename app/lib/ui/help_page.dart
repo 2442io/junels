@@ -49,40 +49,43 @@ const helpArticles = <HelpArticle>[
     id: 'mini-apps',
     category: 'Wissen',
     icon: Icons.widgets_outlined,
-    title: 'Mini-Apps: kleine Werkzeuge bauen lassen',
+    title: 'Gadgets (Mini-Apps): kleine Werkzeuge bauen lassen',
     summary: 'Tracker, Protokolle und Listen, die du selbst bedienst – Junels baut sie auf Zuruf.',
-    keywords: 'app apps mini-app miniapp erstellen bauen tracker werkzeug tool trainings haushaltsbuch protokoll eintragen eintrag liste',
+    keywords: 'gadget gadgets neues app apps mini-app miniapp erstellen bauen neu anlegen tracker werkzeug tool trainings haushaltsbuch protokoll eintragen eintrag liste',
     open: 'gallery',
     body: '''Eine **Mini-App** ist ein kleines Werkzeug mit Eingabe, Liste, Überblick (gesamt, Schnitt, letzte 7 Tage) und Verlauf. Du bedienst sie selbst – sofort, ohne dass das Sprachmodell jedes Mal rechnet. Anders als ein **Skill**: Der ist eine Anleitung für Junels; eine Mini-App ist ein fertiges Werkzeug für dich.
 
-**So erstellst du eine Mini-App**
-1. **Per Satz im Chat:** „Bau mir einen Tracker für mein Training mit Distanz in km, Dauer in Minuten und Gefühl gut/mittel/schwer.“ Junels legt sie an; unter der Antwort erscheint die Karte **Öffnen**.
-2. **Aus der Galerie:** Schnellmenü → **Galerie** → *Von Junels* → z. B. Trainings-Tracker, Haushaltsbuch, Gewicht, Leseliste, Einkaufsliste → **Übernehmen**.
-3. **Aus dem Team:** Galerie → *Vom Team* (mit SSO-Anmeldung und Agent-API v25).
+**So erstellst du eine Mini-App (ein Gadget)**
+1. **Mit dem Knopf:** Schnellmenü → **Extensions** → **Neues Gadget** (oder Extensions → Gadgets → *Meine* → **Neues Gadget**). Beschreib in einem Satz, was es können soll – Junels baut es im Chat.
+2. **Per Satz im Chat:** „Bau mir einen Tracker für mein Training mit Distanz in km, Dauer in Minuten und Gefühl gut/mittel/schwer.“ Junels legt sie an; unter der Antwort erscheint die Karte **Öffnen**.
+3. **Fertig übernehmen:** Schnellmenü → **Extensions** → **Gadgets** → *Von Junels* → z. B. Trainings-Tracker, Haushaltsbuch, Gewicht, Leseliste, Einkaufsliste → **Übernehmen**.
+4. **Aus dem Team:** Gadgets → *Vom Team* (mit SSO-Anmeldung und Agent-API v25).
 
 **Benutzen**
-- Öffnen über die Karte im Chat, **Dokumente → Apps** oder Galerie → *Meine*.
+- Öffnen über die Karte im Chat, **Dokumente → Apps** oder Extensions → Gadgets → *Meine*.
 - Eintragen direkt in der App – oder Junels sagen: „Trag 5,5 km und 30 Minuten ein.“ Fragen gehen auch: „Wie viel bin ich diese Woche gelaufen?“
 - **Ändern per Satz:** in der App oben ✨ („Füg Gewicht in kg hinzu“). Jede Änderung ist eine neue **Fassung**; ⋮ → Fassungen holt eine frühere zurück. Deine Einträge bleiben.
-- **Teilen:** Galerie → *Meine* → Teilen-Symbol. Geteilt wird nur der Bauplan, nie deine Einträge.
+- **Teilen:** Gadgets → *Meine* → Teilen-Symbol. Geteilt wird nur der Bauplan, nie deine Einträge.
 
 **Sicherheit:** Mini-Apps laufen abgeschottet und offline – kein Internet, keine Seiten von außen, kein Zugriff auf andere Junels-Daten.''',
   ),
   HelpArticle(
     id: 'gallery',
     category: 'Wissen',
-    icon: Icons.storefront_outlined,
-    title: 'Galerie',
-    summary: 'Mini-Apps und Skills an einem Ort: von Junels, vom Team, deine eigenen.',
-    keywords: 'galerie store appstore app-store teilen team bibliothek übernehmen installieren update fassung',
+    icon: Icons.widgets_outlined,
+    title: 'Extensions und Gadgets',
+    summary: 'Skills, Automatisierung, Gadgets (Mini-Apps) und Code scannen an einem Ort – durchsuchen und filtern.',
+    keywords: 'extensions erweiterungen gadgets gadget galerie code scannen skills automatisierung automatik store appstore app-store teilen team bibliothek übernehmen installieren update fassung',
     open: 'gallery',
-    body: '''Die **Galerie** öffnest du über das Schnellmenü oder **Dokumente → Galerie**.
+    body: '''**Extensions** (Schnellmenü ganz oben, am Mac in der Leiste) sammeln alles, was Junels zusätzlich kann: **Skills**, **Automatisierung** (geplant, beobachtet, Abläufe), **Gadgets** und **Werkzeuge** wie *Code scannen*, *Ziele* oder *Vorlagen*. Oben legst du Neues an, darunter suchst du über alles und filterst nach Art. „Verwalten ›“ führt in die ausführliche Seite.
+
+Die **Gadgets** (früher „Galerie“) öffnest du über Extensions → Gadgets oder **Dokumente → Gadgets**:
 
 - **Von Junels:** mitgelieferte Mini-Apps zum Sofort-Loslegen.
 - **Vom Team:** was Kolleginnen und Kollegen auf eurem Server geteilt haben – Mini-Apps, Skills und Plugins. Braucht die SSO-Anmeldung (Einstellungen → Konto & Daten) und Agent-API v25. Vor dem Übernehmen zeigt Junels, was eine App darf. Gibt es eine neue Fassung, steht „Neue Fassung verfügbar“ – **Aktualisieren** behält deine Einträge.
 - **Meine:** deine Mini-Apps, mit Teilen ins Team.
 
-Die Galerie ist nicht öffentlich – nur euer Team sieht, was geteilt wurde.''',
+Die Team-Gadgets sind nicht öffentlich – nur euer Team sieht, was geteilt wurde.''',
   ),
   HelpArticle(
     id: 'im-blick',
@@ -136,7 +139,7 @@ Das Ergebnis kommt über den Abgleich auf alle Geräte und in die Benachrichtigu
     keywords: 'tour führung rundgang neuigkeiten neu version was ist neu zeigen',
     body: '''Schnellmenü → **Geführte Tour**: die ganze Tour, nur die Neuigkeiten der letzten Version oder alles seit deiner letzten Tour. Junels öffnet dabei die echten Bereiche – du kannst dich dort umsehen, scrollen und antippen, die Sprechblase bleibt stehen. **Weiter** springt zum nächsten Bereich, **Beenden** bringt dich zur Startseite zurück.
 
-Du kannst Junels auch einfach fragen: „Zeig mir die Galerie“ oder „Wo finde ich die Dokumente?“ – dann öffnet Junels den Bereich.''',
+Du kannst Junels auch einfach fragen: „Zeig mir die Gadgets“ oder „Wo finde ich die Dokumente?“ – dann öffnet Junels den Bereich.''',
   ),
   // ------------------------------------------------------------ Erste Schritte
   HelpArticle(

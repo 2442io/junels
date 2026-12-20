@@ -91,6 +91,10 @@ class ConversationMode {
   final state = ValueNotifier<ConvState>(ConvState.off);
   final userText = ValueNotifier<String>('');
   final agentText = ValueNotifier<String>('');
+
+  /// Frage ist gestellt, die Antwort (erste Worte) noch nicht da – auch während „Okay, Moment.“ läuft.
+  /// Steuert die Ladeanzeige in jeder Runde, nicht nur in der ersten.
+  final waiting = ValueNotifier<bool>(false);
   final error = ValueNotifier<String?>(null);
   final muted = ValueNotifier<bool>(false);
 
@@ -246,6 +250,10 @@ class ConversationMode {
   bool _sttSlow = false;
   int _turn = 0; // erhöht sich bei jeder neuen Runde/Unterbrechung
   bool _speakingStarted = false;
+  int _bargedTurn = -1;
+
+  /// Die laufende Runde wurde unterbrochen (ihre Antwort wird verworfen)
+  bool get _interruptedTurn => _bargedTurn == _turn;
   Future<void>? _turnFuture;
   Timer? _watchdog;
   bool _restartingMic = false;
@@ -415,6 +423,7 @@ class ConversationMode {
     answerConsent(NetworkChoice.deny);
     _turn++;
     state.value = ConvState.off;
+    waiting.value = false;
     await app.voice.mic.stop();
     app.voice.output.stop();
     if (app.running) app.stop(isEnglish ? 'conversation ended' : 'Gespräch beendet');
@@ -695,6 +704,8 @@ class ConversationMode {
   void _bargeIn([String reason = 'Tipp']) {
     if (state.value == ConvState.speaking || state.value == ConvState.thinking) voiceLog('Antwort unterbrochen: $reason');
     _turn++;
+    _bargedTurn = _turn;
+    waiting.value = false;
     final spoken = _streamer.spokenSoFar;
     app.voice.output.stop();
     final why = _whyText(reason);
@@ -745,9 +756,11 @@ class ConversationMode {
 
   Future<void> _handleUtterance(Float32List pcm, {String? pre, int preMs = 0}) async {
     // vorherige Runde sauber beenden lassen
+    // Nach einem Unterbrechen ist die alte Runde schon ungültig (_turn erhöht) – dann nur kurz warten,
+    // bis Sprachmodell und Stimme angehalten haben, statt bis zu 5 s die neue Frage zurückzuhalten
     if (_turnFuture != null) {
       try {
-        await _turnFuture!.timeout(const Duration(seconds: 5));
+        await _turnFuture!.timeout(Duration(milliseconds: _interruptedTurn ? 1200 : 5000));
       } catch (_) {}
     }
     final myTurn = ++_turn;
@@ -954,6 +967,7 @@ class ConversationMode {
     out.begin();
     _streamer.reset();
     _speakingStarted = false;
+    waiting.value = true;
     final sw = Stopwatch()..start();
     final turnStart = DateTime.now().subtract(const Duration(seconds: 1));
     var firstMs = -1;
@@ -998,6 +1012,7 @@ class ConversationMode {
       // Nur Gerede über die Frage/Anweisungen, keine Antwort → nachfragen statt vorlesen
       if (done && !_speakingStarted && full.trim().isNotEmpty && onlyPreamble(full, text)) full = isEnglish ? "Sorry, I didn't quite catch that. Could you say it again?" : voiceNotUnderstood;
       if (firstMs < 0 && full.trim().isNotEmpty) {
+        waiting.value = false;
         firstMs = sw.elapsedMilliseconds;
         _lastFirstMs = firstMs;
         final total = endAt == null ? null : DateTime.now().difference(endAt).inMilliseconds;
@@ -1012,6 +1027,7 @@ class ConversationMode {
       }
       if (done) out.finish();
     });
+    if (myTurn == _turn) waiting.value = false;
     voiceLog('Antwort: erste Worte nach ${firstMs < 0 ? '–' : _sec(firstMs)}, fertig nach ${_sec(sw.elapsedMilliseconds)}');
     // erster hörbarer Ton (die Sprachausgabe startet beim ersten fertigen Satz)
     final snd = out.firstSoundMs;

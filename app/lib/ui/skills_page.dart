@@ -152,7 +152,7 @@ class _SkillsPageState extends State<SkillsPage> {
           initialIndex: _initialTab,
           child: Scaffold(
             appBar: JAppBar(
-              title: Text(tr('Skills & Abläufe')),
+              title: Text(tr('Skills & Automatisierung')),
               actions: [
                 IconButton(tooltip: tr('Modelle & Wissen zuweisen'), icon: const Icon(Icons.alt_route), onPressed: () => openModelAssign(context)),
                 PopupMenuButton<String>(

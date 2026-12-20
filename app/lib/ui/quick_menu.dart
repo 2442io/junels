@@ -14,6 +14,7 @@ import 'conversation_page.dart';
 import 'nav.dart';
 import 'goals_page.dart';
 import 'documents_page.dart' show openDocuments;
+import 'extensions_page.dart' show openSkillsManager;
 import 'gallery_page.dart' show openGallery;
 import 'help_page.dart' show helpArticles, openHelp;
 import 'mac_sidebar.dart' show sidebarSearch;
@@ -63,9 +64,13 @@ List<MenuGroup> menuGroups(AppController app) {
   final results = app.feedUnread;
   final pending = app.memory.pending.length;
   return [
-    // Skills, Abläufe, Geplantes und Beobachtetes stehen auf EINER Seite (Reiter) – kein eigener Punkt mehr dafür
-    MenuGroup(Icons.auto_awesome_outlined, tr('Skills & Automatik'), tr('Skills, Ziele, Abläufe, Geplantes, Vorlagen'), [
-      MenuTarget(Icons.auto_awesome_outlined, tr('Skills & Abläufe'), (c) => openSection(c, AppSection.skills)),
+    // Extensions: Skills & Automatisierung, Gadgets, Code scannen … – eine Seite mit Suche und Filter, darunter die Bereiche direkt
+    MenuGroup(Icons.extension_outlined, tr('Extensions'), tr('Skills & Automatisierung, Gadgets, Code scannen, Ziele'), [
+      MenuTarget(Icons.extension_outlined, tr('Alle Extensions'), (c) => openSection(c, AppSection.extensions),
+          hint: tr('Alles durchsuchen und filtern')),
+      MenuTarget(Icons.auto_awesome_outlined, tr('Skills & Automatisierung'), (c) => openSkillsManager(c)),
+      MenuTarget(Icons.widgets_outlined, tr('Gadgets'), openGallery, hint: tr('Mini-Apps – von Junels, vom Team, deine eigenen; neue bauen')),
+      if (canScanCodes) MenuTarget(Icons.qr_code_scanner, tr('Code scannen'), (c) => scanCodeAndAsk(c)),
       MenuTarget(Icons.flag_outlined, tr('Ziele'), openGoals,
           badge: app.goals.overdueCount() > 0 ? '${app.goals.overdueCount()}' : null,
           hint: app.goals.overdueCount() > 0 ? '${app.goals.overdueCount()} ${tr('Schritte überfällig')}' : null),
@@ -83,13 +88,11 @@ List<MenuGroup> menuGroups(AppController app) {
       MenuTarget(AppSection.knowledge.icon, tr('Wissen & Wissensnetz'), (c) => openSection(c, AppSection.knowledge),
           badge: pending > 0 ? '$pending' : null, hint: pending > 0 ? tr('Erinnerungen warten auf deine Bestätigung') : null),
       MenuTarget(Icons.folder_copy_outlined, tr('Dokumente'), openDocuments, hint: tr('Alles, was in Chats entstanden ist – mit Sprung in den Chat')),
-      MenuTarget(Icons.storefront_outlined, tr('Galerie'), openGallery, hint: tr('Mini-Apps und Skills – von Junels, vom Team, deine eigenen')),
       MenuTarget(Icons.school_outlined, tr('Heute gelernt'), (c) {
         openSection(c, AppSection.chat);
         app.newConversation();
         app.send(tr('Was hast du heute gelernt?'));
       }),
-      if (canScanCodes) MenuTarget(Icons.qr_code_scanner, tr('Code scannen'), (c) => scanCodeAndAsk(c)),
     ]),
     // Benachrichtigungen und Verlauf: eine Seite mit zwei Reitern unter der Glocke (im Schnellmenü oben als Glocke)
     MenuGroup(Icons.notifications_none, tr('Benachrichtigungen & Verlauf'), tr('Was auf dich wartet, was Junels erledigt hat – und alles davor'), [

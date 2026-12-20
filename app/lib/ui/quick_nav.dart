@@ -67,7 +67,7 @@ Future<void> showQuickNav(BuildContext context) async {
   final c = AppColors.of(context);
   final sections = [
     (AppSection.inbox, app.todoCount > 0 ? '${app.todoCount}' : null),
-    (AppSection.skills, null),
+    (AppSection.extensions, null),
     (AppSection.prompts, null),
     (AppSection.knowledge, app.memory.pending.isNotEmpty ? '${app.memory.pending.length}' : null),
     (AppSection.activity, null),
@@ -216,7 +216,8 @@ String _short(AppSection s) => switch (s) {
       AppSection.flows => tr('Prozesse'),
       AppSection.tasks => tr('Geplant'),
       AppSection.prompts => tr('Vorlagen'),
-      AppSection.skills => tr('Skills & Abläufe'),
+      AppSection.extensions => tr('Extensions'),
+      AppSection.skills => tr('Skills & Automatisierung'),
       AppSection.knowledge => tr('Wissen'),
       AppSection.activity => tr('Aktivität'),
       AppSection.settings => tr('Einstellungen'),

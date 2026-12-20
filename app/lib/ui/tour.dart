@@ -44,10 +44,10 @@ const tourSteps = <TourStep>[
       anchor: TourAnchor.left, wear: JunelsWear.detective, since: '1.148.0', go: 'history'),
   TourStep('Skills und Automatik', 'Skills sind meine Fähigkeiten – mit /befehl auch mitten im Satz. Ich kann Dinge regelmäßig selbst erledigen (z. B. die Morgen-Übersicht) und Seiten für dich im Blick behalten.',
       anchor: TourAnchor.left, wear: JunelsWear.wizard, go: 'skills'),
-  TourStep('Dokumente und Mini-Apps', 'Alles, was in Chats entsteht – Texte, Tabellen, Bilder samt Fassungen, Mini-Apps – sammle ich hier. Oben rechts geht’s in die Galerie mit fertigen Mini-Apps.',
+  TourStep('Dokumente und Mini-Apps', 'Alles, was in Chats entsteht – Texte, Tabellen, Bilder samt Fassungen, Mini-Apps – sammle ich hier. Oben rechts geht’s zu den Gadgets mit fertigen Mini-Apps.',
       wear: JunelsWear.professor, mood: JunelsMood.info, since: '1.208.0', go: 'documents'),
-  TourStep('Die Galerie', 'Fertige Mini-Apps zum Sofort-Loslegen (Trainings-Tracker, Haushaltsbuch …), Sachen aus deinem Team und deine eigenen. Eine eigene App bekommst du, wenn du mir sagst: „Bau mir einen Tracker für mein Training“.',
-      wear: JunelsWear.explorer, mood: JunelsMood.done, since: '1.209.0', go: 'gallery'),
+  TourStep('Extensions', 'Skills, Automatisierung, Gadgets und Code scannen an einem Ort – durchsuchen, filtern, Neues anlegen. Ein eigenes Gadget bekommst du mit „Neues Gadget“ oder wenn du mir sagst: „Bau mir einen Tracker für mein Training“.',
+      wear: JunelsWear.explorer, mood: JunelsMood.done, since: '1.215.0', go: 'extensions'),
   TourStep('Reden wie mit einem Menschen', 'Im Gespräch hörst du mich und unterbrichst mich einfach. Ich schreibe Meetings mit und fasse sie zusammen – alles auf deinem Gerät.',
       wear: JunelsWear.rockstar, mood: JunelsMood.listening),
   TourStep('Dein Wissensnetz', 'Erzähl mir von deinen Projekten – ich trage sie ins Wissensnetz ein und zeige dir, was du doppelt baust, wo Lücken sind und was zusammenpasst.',
@@ -228,8 +228,10 @@ Future<void> showTour(BuildContext context, AppController app, List<TourStep> st
 String? tourTargetFor(String text) {
   final t = text.toLowerCase();
   const map = [
-    (r'galerie|mini-app', 'gallery'),
+    (r'extensions', 'extensions'),
+    (r'galerie|gadget|mini-app', 'gallery'),
     (r'dokumente|fassungen', 'documents'),
+    (r'gespräch|unterbrech', 'start'),
     (r'im blick|beobacht', 'skills'),
     (r'benachrichtigung|posteingang|ergebnisse', 'inbox'),
     (r'geplante aufgabe|aufgaben über|morgen-übersicht', 'tasks'),

@@ -1,5 +1,5 @@
 // Bereiche der App mit Namen – zum Hinspringen aus der Tour, aus der Hilfe („Öffnen“) und für Junels selbst
-// („Zeig mir die Galerie“). Ein Ziel öffnet immer von der Startseite aus, damit sich keine Seiten stapeln.
+// („Zeig mir die Gadgets“). Ein Ziel öffnet immer von der Startseite aus, damit sich keine Seiten stapeln.
 
 import 'package:flutter/material.dart';
 
@@ -17,12 +17,13 @@ import 'system_check.dart' show openSystemCheck;
 const appTargets = <String, (String, String)>{
   'start': ('Startseite', 'Wetter, Karten, Eingabefeld'),
   'inbox': ('Benachrichtigungen', 'Ergebnisse, Freigaben, Meldungen'),
-  'skills': ('Skills & Abläufe', 'Skills, geplante Aufgaben, Beobachtungen, Abläufe, „Im Blick“ (Mac)'),
+  'extensions': ('Extensions', 'alles an einem Ort: Skills, Automatisierung, Gadgets (Mini-Apps), Code scannen – suchen und filtern'),
+  'skills': ('Skills & Automatisierung', 'Skills, geplante Aufgaben, Beobachtungen, Abläufe, „Im Blick“ (Mac)'),
   'tasks': ('Geplante Aufgaben', 'regelmäßige Aufgaben wie die Morgen-Übersicht'),
   'knowledge': ('Wissen & Gedächtnis', 'Notizen, Gedächtnis, Vorlagen'),
   'graph': ('Wissensnetz', 'Projekte und Zusammenhänge'),
   'documents': ('Dokumente', 'alles, was in Chats entstanden ist, auch Mini-Apps und Bild-Fassungen'),
-  'gallery': ('Galerie', 'Mini-Apps und Skills von Junels, vom Team, eigene'),
+  'gallery': ('Gadgets', 'Mini-Apps (Gadgets) und Skills von Junels, vom Team, eigene – neues Gadget bauen'),
   'history': ('Verlauf', 'Suche über alles'),
   'goals': ('Ziele', 'Ziele mit Coaching'),
   'recipes': ('Gelernte Wege', 'wie Junels Aufgaben gelöst hat'),

@@ -1,4 +1,4 @@
-// Galerie: Mini-Apps und Skills an einem Ort – „Von Junels“ (mitgeliefert), „Vom Team“ (Team-Bibliothek
+// Gadgets (früher „Galerie“): Mini-Apps und Skills an einem Ort – „Von Junels“ (mitgeliefert), „Vom Team“ (Team-Bibliothek
 // auf eurem Server, SSO) und „Meine“ (selbst gebaut, zum Teilen). Nicht öffentlich – nur euer Team.
 
 import 'dart:async';
@@ -11,20 +11,59 @@ import '../state/app_controller.dart';
 import '../state/app_scope.dart';
 import '../state/mini_apps.dart';
 import 'mini_app_page.dart';
+import 'nav.dart' show ShellNav, AppSection;
 import 'skills_page.dart' show showSkillImport;
 import 'theme.dart';
 
-Future<void> openGallery(BuildContext context) =>
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const GalleryPage()));
+Future<void> openGallery(BuildContext context, {String tab = 'junels'}) =>
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => GalleryPage(tab: tab)));
+
+/// Neues Gadget: in einem Satz beschreiben – Junels baut es im Chat (Mini-App mit Feldern, Liste, Diagramm).
+Future<void> createGadget(BuildContext context) async {
+  final ctl = TextEditingController();
+  final what = await showDialog<String>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      icon: const Icon(Icons.widgets_outlined),
+      title: Text(tr('Neues Gadget')),
+      content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        TextField(
+          controller: ctl,
+          autofocus: true,
+          minLines: 2,
+          maxLines: 4,
+          decoration: InputDecoration(hintText: tr('z. B. Tracker für mein Training mit Distanz, Dauer und Gefühl')),
+          onSubmitted: (v) => Navigator.pop(ctx, v),
+        ),
+        const SizedBox(height: 8),
+        Text(tr('Junels baut das Gadget im Chat – danach findest du es unter Extensions → Gadgets → Meine.'),
+            style: Theme.of(ctx).textTheme.bodySmall),
+      ]),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Abbrechen'))),
+        FilledButton(onPressed: () => Navigator.pop(ctx, ctl.text), child: Text(tr('Bauen'))),
+      ],
+    ),
+  );
+  if (what == null || what.trim().isEmpty || !context.mounted) return;
+  final app = AppScope.read(context);
+  context.getInheritedWidgetOfExactType<ShellNav>()?.go(AppSection.chat);
+  Navigator.of(context).popUntil((r) => r.isFirst);
+  app.newConversation();
+  unawaited(app.send('${tr('Bau mir eine Mini-App')}: ${what.trim()}'));
+}
 
 class GalleryPage extends StatefulWidget {
-  const GalleryPage({super.key});
+  const GalleryPage({super.key, this.tab = 'junels'});
+
+  /// Start-Reiter: junels | team | mine
+  final String tab;
   @override
   State<GalleryPage> createState() => _GalleryPageState();
 }
 
 class _GalleryPageState extends State<GalleryPage> {
-  String _tab = 'junels';
+  late String _tab = widget.tab;
   String _q = '';
   String? _kind; // null = alle (nur „Vom Team“)
   List<Map<String, dynamic>>? _team;
@@ -38,7 +77,7 @@ class _GalleryPageState extends State<GalleryPage> {
 
   Future<void> _loadTeam([Map<String, dynamic>? body]) async {
     if (!_app.sync.canShare) {
-      setState(() => _teamErr = tr('Die Team-Galerie braucht die Anmeldung mit SSO (Einstellungen → Konto, Daten & Abgleich).'));
+      setState(() => _teamErr = tr('Die Team-Gadgets brauchen die Anmeldung mit SSO (Einstellungen → Konto, Daten & Abgleich).'));
       return;
     }
     try {
@@ -147,7 +186,7 @@ class _GalleryPageState extends State<GalleryPage> {
     try {
       final zip = MiniAppPackage.of(a, description: desc).toZip();
       await _app.sync.libraryApi({'op': 'publish', 'name': a.title, 'description': desc, 'kind': 'app', 'zip': base64Encode(zip)});
-      m.showSnackBar(SnackBar(content: Text('„${a.title}“ ${tr('ist jetzt in der Team-Galerie')}')));
+      m.showSnackBar(SnackBar(content: Text('„${a.title}“ ${tr('ist jetzt bei den Team-Gadgets')}')));
       setState(() {
         _team = null;
         _teamRequested = false;
@@ -183,7 +222,7 @@ class _GalleryPageState extends State<GalleryPage> {
     return [
       Padding(
         padding: const EdgeInsets.only(bottom: 10),
-        child: Text(tr('Fertige Mini-Apps zum Sofort-Loslegen. Junels trägt auch auf Zuruf ein („trag 5 km ein“) und baut weitere nach deinem Satz.'),
+        child: Text(tr('Fertige Gadgets zum Sofort-Loslegen. Junels trägt auch auf Zuruf ein („trag 5 km ein“) und baut weitere nach deinem Satz.'),
             style: TextStyle(color: AppColors.of(context).muted)),
       ),
       for (final e in builtinMiniApps.entries)
@@ -264,10 +303,17 @@ class _GalleryPageState extends State<GalleryPage> {
   List<Widget> _mine() {
     final apps = AppScope.of(context).miniApps.apps.where((a) => _hit(a.title)).toList();
     return [
+      Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: FilledButton.icon(onPressed: () => createGadget(context), icon: const Icon(Icons.add), label: Text(tr('Neues Gadget'))),
+        ),
+      ),
       if (apps.isEmpty)
         Padding(
           padding: const EdgeInsets.all(24),
-          child: Text(tr('Noch keine eigenen Mini-Apps. Sag Junels z. B. „Bau mir einen Tracker für mein Training“.'), textAlign: TextAlign.center),
+          child: Text(tr('Noch keine eigenen Gadgets. Tipp auf „Neues Gadget“ oder sag Junels z. B. „Bau mir einen Tracker für mein Training“.'), textAlign: TextAlign.center),
         ),
       for (final a in apps)
         _tile(
@@ -291,9 +337,9 @@ class _GalleryPageState extends State<GalleryPage> {
   Widget build(BuildContext context) {
     AppScope.of(context); // neu zeichnen bei Änderungen
     final body = switch (_tab) { 'team' => _teamList(), 'mine' => _mine(), _ => _junels() };
-    return Scaffold(
-      appBar: AppBar(title: Text(tr('Galerie'))),
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 24), children: [
+    final list = ListView(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
+      children: [
         SegmentedButton<String>(
           segments: [
             ButtonSegment(value: 'junels', label: Text(tr('Von Junels')), icon: const Icon(Icons.auto_awesome_outlined)),
@@ -316,7 +362,15 @@ class _GalleryPageState extends State<GalleryPage> {
         ),
         const SizedBox(height: 12),
         ...body,
-      ]),
+      ],
+    );
+    return Scaffold(
+      appBar: AppBar(title: Text(tr('Gadgets'))),
+      floatingActionButton: _tab == 'mine'
+          ? null
+          : FloatingActionButton.extended(
+              heroTag: null, onPressed: () => createGadget(context), icon: const Icon(Icons.add), label: Text(tr('Neues Gadget'))),
+      body: list,
     );
   }
 }

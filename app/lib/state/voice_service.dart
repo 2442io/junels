@@ -454,6 +454,8 @@ class SpeechOutput {
 
   void stop() {
     _generation++;
+    // Stimme rechnet noch am Satz → sofort abbrechen statt CPU für verworfenen Ton zu verbrauchen
+    _piper?.stopNow();
     if (Platform.isMacOS && _nativeClips) unawaited(_device.invokeMethod<void>('stopClip').catchError((_) {}));
     // schon erzeugte bzw. noch entstehende Sätze wegräumen
     for (final q in _queue) {
@@ -467,7 +469,11 @@ class SpeechOutput {
     final p = _playDone;
     if (p != null && !p.isCompleted) p.complete();
     try {
-      _player.stop();
+      // Pause verstummt sofort, stop() gibt den Player danach frei (am Handy sonst hörbar verzögert)
+      final pl = _player, g = _generation;
+      unawaited(pl.pause().then((_) {
+        if (g == _generation) return pl.stop();
+      }).catchError((Object _) {}));
     } catch (_) {}
     try {
       _system?.stop();
@@ -1103,7 +1109,18 @@ void _asrMain(SendPort out) {
 // ===========================================================================
 
 class _TtsWorker {
-  _TtsWorker(this._isolate, this._send, this._responses, {this.english = false, this.englishNote});
+  _TtsWorker(this._isolate, this._send, this._responses, {this.english = false, this.englishNote, this.ptrs = const []});
+
+  /// Native Pocket-Stimmen dieses Prozesses (leer bei Piper/Kokoro)
+  final List<int> ptrs;
+
+  /// Laufenden Satz sofort abbrechen (Unterbrechen): ohne das rechnete die Stimme den Satz zu Ende
+  /// und bremste Erkennung und Sprachmodell der nächsten Frage aus.
+  void stopNow() {
+    for (final a in ptrs) {
+      PocketTts.stopAt(a);
+    }
+  }
 
   /// Englisches Paket mitgeladen: englische Passagen werden englisch gesprochen.
   final bool english;
@@ -1132,7 +1149,10 @@ class _TtsWorker {
       iso.kill(priority: Isolate.immediate);
       throw Exception(r['error'] ?? 'Stimme konnte nicht geladen werden');
     }
-    return _TtsWorker(iso, send, responses, english: r['english'] == true, englishNote: r['englishNote'] as String?);
+    return _TtsWorker(iso, send, responses,
+        english: r['english'] == true,
+        englishNote: r['englishNote'] as String?,
+        ptrs: [for (final k in const ['ptr', 'ptrEn']) if ((r[k] as num?)?.toInt() case final a? when a != 0) a]);
   }
 
   Future<_Clip> synth(String text, String outPath, double speed,
@@ -1316,7 +1336,7 @@ void _ttsMain(SendPort out) {
                 enNote = '$e';
               }
             }
-            out.send({'id': id, 'ok': true, 'engine': 'pocket', 'english': pocketEn != null, 'englishNote': enNote});
+            out.send({'id': id, 'ok': true, 'engine': 'pocket', 'english': pocketEn != null, 'englishNote': enNote, 'ptr': pocket!.address, 'ptrEn': pocketEn?.address ?? 0});
             return;
           }
           _initSherpa();

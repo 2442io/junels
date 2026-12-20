@@ -333,7 +333,13 @@ class _StatusHeader extends StatelessWidget {
     final label = Row(mainAxisSize: MainAxisSize.min, children: [
       voiced,
       const SizedBox(width: 8),
-      Flexible(child: Text(st.label, style: t.titleMedium)),
+      // Während „Okay, Moment.“ läuft, denkt Junels noch – dann nicht „Ich spreche …“ zeigen
+      Flexible(
+        child: ValueListenableBuilder<bool>(
+          valueListenable: conv.waiting,
+          builder: (context, w, _) => Text(w && st == ConvState.speaking ? ConvState.thinking.label : st.label, style: t.titleMedium),
+        ),
+      ),
     ]);
     return AnimatedSize(
       duration: const Duration(milliseconds: 260),
@@ -459,14 +465,33 @@ class _Dialog extends StatelessWidget {
               ],
             ],
             if (showLive) _Bubble(turn: VoiceTurn(user: true, text: live), live: true),
-            if (state == ConvState.thinking && (turns.isEmpty || turns.last.user))
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 6, left: 4),
-                  child: SizedBox(width: 28, height: 12, child: LinearProgressIndicator(borderRadius: BorderRadius.circular(6))),
-                ),
-              ),
+            // Ladeanzeige in JEDER Runde: solange die Antwort fehlt – auch wenn schon „Okay, Moment.“ gesprochen wird
+            ValueListenableBuilder<bool>(
+              valueListenable: conv.waiting,
+              builder: (context, w, _) => (w || state == ConvState.thinking) && (turns.isEmpty || turns.last.user)
+                  ? Align(
+                      alignment: Alignment.centerLeft,
+                      child: Container(
+                        margin: const EdgeInsets.only(top: 6),
+                        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                        decoration: BoxDecoration(
+                          color: scheme.surfaceContainerHigh,
+                          borderRadius: const BorderRadius.only(
+                            topLeft: Radius.circular(18),
+                            topRight: Radius.circular(18),
+                            bottomLeft: Radius.circular(4),
+                            bottomRight: Radius.circular(18),
+                          ),
+                        ),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          SizedBox(width: 28, height: 6, child: LinearProgressIndicator(borderRadius: BorderRadius.circular(6))),
+                          const SizedBox(width: 10),
+                          Text(tr('Denke nach …'), style: t.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+                        ]),
+                      ),
+                    )
+                  : const SizedBox.shrink(),
+            ),
           ],
         );
       },
