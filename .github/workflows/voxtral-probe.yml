@@ -75,9 +75,13 @@ jobs:
               --audio "$wav" --text-out "v_$name.txt" > "v_$name.log" 2> "v_$name.err" || true
             /usr/bin/time -l "$AUDIOCPP" --task asr --family voxtral_realtime --model models/voxtral-q4_k.gguf --backend metal --threads 3 \
               --mode streaming --audio "$wav" --text-out "s_$name.txt" > "s_$name.log" 2> "s_$name.err" || true
-            for k in w v s; do
-              label=$( [ $k = w ] && echo "Whisper turbo q5" || ([ $k = v ] && echo "Voxtral Q4_K offline" || echo "Voxtral Q4_K streaming"))
-              real=$(awk '/real/ {print $1 " s"; exit}' "${k}_$name.err")
+            # Rückfall CPU (die virtuelle GPU der Mac-Runner kann nicht alle Metal-Funktionen) – zeigt die Genauigkeit
+            /usr/bin/time -l "$AUDIOCPP" --task asr --family voxtral_realtime --model models/voxtral-q4_k.gguf --backend cpu --threads 3 \
+              --audio "$wav" --text-out "c_$name.txt" > "c_$name.log" 2> "c_$name.err" || true
+            echo "== Metal-Fehler ($name):"; grep -iE "error|assert|fail|unsupported|abort" "v_$name.err" | head -5
+            for k in w v s c; do
+              label=$( [ $k = w ] && echo "Whisper turbo q5" || ([ $k = v ] && echo "Voxtral Q4_K Metal offline" || ([ $k = s ] && echo "Voxtral Q4_K Metal streaming" || echo "Voxtral Q4_K CPU offline")))
+              real=$(awk '$2 == "real" {print $1 " s"; exit}' "${k}_$name.err")
               rss=$(awk '/maximum resident set size/ {printf "%.1f GB", $1/1073741824; exit}' "${k}_$name.err")
               hyp=$(cat "${k}_$name.txt" 2>/dev/null | tr '\n' ' ' | sed 's/\[[^]]*\]//g')
               wer=$(python3 - "$name" "$hyp" <<'PY'
@@ -96,7 +100,8 @@ jobs:
           PY
               )
               short=$(echo "$hyp" | cut -c1-80)
-              echo "| $name | $dur | $label | ${real:-Fehler} | ${rss:-?} | $wer | ${short:-$(tail -c 120 "${k}_$name.err" | tr '\n|' '  ')} |" >> results.md
+              fail=$(grep -m1 -iE "error|assert|abort|unsupported" "${k}_$name.err" | cut -c1-100 | tr '|' ' ')
+              echo "| $name | $dur | $label | ${real:-?} | ${rss:-?} | $wer | ${short:-${fail:-abgestürzt}} |" >> results.md
             done
           done
           cat results.md
@@ -110,7 +115,7 @@ jobs:
             echo
             cat results.md 2>/dev/null || echo "keine Messung"
           } >> "$GITHUB_STEP_SUMMARY"
-          tail -n 30 v_*.err s_*.err 2>/dev/null | tail -n 60 || true
+          head -n 15 v_kurz.err c_kurz.err 2>/dev/null || true
 
       - name: Ergebnisse sichern
         if: always()
@@ -119,7 +124,7 @@ jobs:
           name: voxtral-probe
           path: |
             results.md
-            *_*.txt
+            ?_*.txt
             *_*.err
             *_*.log
           if-no-files-found: ignore
