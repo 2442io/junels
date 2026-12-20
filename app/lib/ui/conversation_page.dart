@@ -897,6 +897,42 @@ class ConversationOptions extends StatelessWidget {
                 value: st.voiceBargeIn,
                 onChanged: st.voiceWakeWord ? null : (v) => app.setVoiceOptions(bargeIn: v),
               ),
+              if (st.voiceBargeIn && !st.voiceWakeWord) ...[
+                Text(tr('Wie leicht unterbreche ich Junels?'), style: t.titleSmall),
+                const SizedBox(height: 6),
+                SegmentedButton<String>(
+                  segments: [
+                    ButtonSegment(value: 'leicht', label: Text(tr('Leicht'))),
+                    ButtonSegment(value: 'normal', label: Text(tr('Normal'))),
+                    ButtonSegment(value: 'deutlich', label: Text(tr('Nur deutlich'))),
+                  ],
+                  selected: {st.voiceBargeLevel},
+                  showSelectedIcon: false,
+                  onSelectionChanged: (v) => app.setVoiceOptions(bargeLevel: v.first),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  switch (st.voiceBargeLevel) {
+                    'leicht' => tr('Schon ein kurzes Wort hält Junels an – für ruhige Umgebungen.'),
+                    'deutlich' => tr('Nur klares, längeres Reden unterbricht – gegen Geräusche, Musik und Echo der eigenen Stimme.'),
+                    _ => tr('Gut eine halbe Sekunde Reden unterbricht.'),
+                  },
+                  style: t.bodySmall,
+                ),
+                const SizedBox(height: 12),
+              ],
+              Row(children: [
+                Expanded(child: Text(tr('Sprechtempo'), style: t.titleSmall)),
+                Text('${(st.voiceRate * 100).round()} %', style: t.bodySmall),
+              ]),
+              Slider(
+                value: st.voiceRate,
+                min: 0.8,
+                max: 1.4,
+                divisions: 12,
+                label: '${(st.voiceRate * 100).round()} %',
+                onChanged: (v) => app.setVoiceOptions(rate: double.parse(v.toStringAsFixed(2))),
+              ),
               const Divider(height: 24),
               Text(tr('Wann bin ich fertig?'), style: t.titleMedium),
               const SizedBox(height: 8),

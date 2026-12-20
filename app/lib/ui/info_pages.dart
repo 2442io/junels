@@ -14,6 +14,10 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.206.0', [
+    'Gespräch: „Wie leicht unterbreche ich Junels?“ – Leicht, Normal oder Nur deutlich. „Nur deutlich“ verhindert Abbrüche durch Geräusche, Musik und das Echo der eigenen Stimme. Der Stopp-Grund nennt die eingestellte Stufe',
+    'Sprechtempo der Stimme einstellbar (80–140 %), für alle Stimmen gleich – in den Gesprächs-Einstellungen (im Gespräch über ⋮)',
+  ]),
   ('1.205.0', [
     'Geführte Tour mit Neuigkeiten: Jede Version kommt automatisch aus „Was ist neu“ in die Tour. Im Schnellmenü wählst du „Gesamte Tour“ (mit dem Neuen der aktuellen Version), „Nur letzte Version“ oder „Seit meiner letzten Tour“. Nach einem Update bietet Junels das Neue seit deiner letzten Tour an',
   ]),

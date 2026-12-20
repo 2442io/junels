@@ -579,7 +579,7 @@ class SpeechOutput {
       final total = text.length * 0.065;
       final partSec = part == null || rtf >= 0.9 ? 0.0 : math.max(1.0, total * rtf / (1 + rtf) + 0.4);
       final c = await w
-          .synth(text, path, speed, partSeconds: partSec < total - 0.8 ? partSec : 0, onPart: (p) {
+          .synth(text, path, 1.0, partSeconds: partSec < total - 0.8 ? partSec : 0, onPart: (p) {
             if (part != null && !part.isCompleted) part.complete(p);
           })
           .timeout(const Duration(seconds: 45), onTimeout: () => throw Exception('Stimme antwortet nicht (Zeitüberschreitung)'));
@@ -677,6 +677,8 @@ class SpeechOutput {
     try {
       try {
         await player.play(DeviceFileSource(clip.path!)).timeout(const Duration(seconds: 4));
+        // Sprechtempo: über die Wiedergabe (Tonhöhe bleibt) – gilt so für Pocket, Piper und Kokoro gleich
+        if ((speed - 1).abs() > 0.01) unawaited(player.setPlaybackRate(speed).catchError((Object _) {}));
       } on TimeoutException {
         // macOS: play() meldet sich manchmal nicht zurück, obwohl der Ton schon läuft –
         // dann NICHT abbrechen und neu starten (das klang wie Stottern/Wiederholen)
@@ -735,7 +737,7 @@ class SpeechOutput {
           voiceLog('Gerätestimme nicht gesetzt: $e');
         }
       }
-      await t.setSpeechRate(Platform.isAndroid ? 0.5 : 0.5 * speed);
+      await t.setSpeechRate(0.5 * speed);
       engineLabel = 'Systemstimme';
       await t.speak(text).timeout(Duration(seconds: 10 + text.length ~/ 8), onTimeout: () => null);
     } catch (e) {

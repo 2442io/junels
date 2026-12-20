@@ -625,7 +625,10 @@ class ConversationMode {
     // Während der Agent spricht, höhere Schwelle (Rest-Echo der eigenen Stimme).
     // Mit Echo-Unterdrückung reicht wenig, ohne (Mac-Ersatzweg) braucht es viel
     final aec = app.voice.mic.echoCancelling;
-    _vad.extraMarginDb = s == ConvState.speaking ? (aec ? 8 : (Platform.isMacOS ? 18 : 12)) : 0;
+    // Stufe „Wie leicht unterbreche ich Junels“: leicht / normal / nur deutlich
+    final lvl = app.settings.voiceBargeLevel;
+    final margin = aec ? 8 : (Platform.isMacOS ? 18 : 12);
+    _vad.extraMarginDb = s == ConvState.speaking ? margin + (lvl == 'leicht' ? -3 : (lvl == 'deutlich' ? 6 : 0)) : 0;
     final ev = _vad.add(frame);
     voiced.value = _vad.inSpeech;
 
@@ -667,7 +670,7 @@ class ConversationMode {
     }
     final since = _bargeSince;
     if (since != null && busy && _vad.inSpeech &&
-        DateTime.now().difference(since).inMilliseconds >= (app.voice.mic.echoCancelling ? 250 : 500)) {
+        DateTime.now().difference(since).inMilliseconds >= _bargeMs) {
       _bargeSince = null;
       _bargeIn('Stimme erkannt');
       state.value = ConvState.hearing;
@@ -709,19 +712,30 @@ class ConversationMode {
     _speakingStarted = false;
   }
 
+  /// Wie lange Stimme anhalten muss, bis Reinreden unterbricht (je nach Stufe).
+  int get _bargeMs {
+    final aec = app.voice.mic.echoCancelling;
+    return switch (app.settings.voiceBargeLevel) {
+      'leicht' => aec ? 180 : 350,
+      'deutlich' => aec ? 450 : 900,
+      _ => aec ? 250 : 500,
+    };
+  }
+
   /// Grund fürs Unterbrechen in Worten (steht im Chat unter „gestoppt“ und im Gesprächsverlauf).
   String _whyText(String reason) {
+    final lvl = app.settings.voiceBargeLevel;
     if (isEnglish) {
       return switch (reason) {
         'Tipp' => 'you tapped interrupt',
-        'Stimme erkannt' => 'voice heard while answering (talking over)',
+        'Stimme erkannt' => 'voice heard while answering (talking over, sensitivity: $lvl)',
         'Verworfen' => 'recording discarded',
         _ => 'interrupted: $reason',
       };
     }
     return switch (reason) {
       'Tipp' => 'du hast auf Unterbrechen getippt',
-      'Stimme erkannt' => 'während der Antwort Stimme gehört (Reinreden)',
+      'Stimme erkannt' => 'während der Antwort Stimme gehört (Reinreden, Stufe „$lvl“ – änderbar in den Gesprächs-Einstellungen)',
       'Verworfen' => 'Aufnahme verworfen',
       _ => 'unterbrochen: $reason',
     };

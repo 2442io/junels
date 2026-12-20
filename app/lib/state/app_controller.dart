@@ -783,6 +783,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       await _loadDataProfiles();
       await loadWebShares();
       voice.output.speedByDir.addAll(settings.voiceSpeed);
+      voice.output.speed = settings.voiceRate;
       await _loadDeviceSetup();
       // Neues Design „Begleiter“ einmal einschalten; wer zurückstellt, bleibt beim Gewählten
       if (settings.designVersion < 2) {
@@ -1655,7 +1656,23 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Einstellungen des Gesprächsmodus ändern und speichern.
   Future<void> setVoiceOptions(
-      {bool? manualEnd, int? pauseMs, bool? nearField, bool? smartVad, String? agentName, bool? wakeWord, bool? bargeIn, bool? smartTurn, bool? backchannel, bool? voiceModel}) async {
+      {bool? manualEnd,
+      int? pauseMs,
+      bool? nearField,
+      bool? smartVad,
+      String? agentName,
+      bool? wakeWord,
+      bool? bargeIn,
+      bool? smartTurn,
+      bool? backchannel,
+      bool? voiceModel,
+      String? bargeLevel,
+      double? rate}) async {
+    if (bargeLevel != null) settings.voiceBargeLevel = bargeLevel;
+    if (rate != null) {
+      settings.voiceRate = rate.clamp(0.8, 1.4);
+      voice.output.speed = settings.voiceRate;
+    }
     if (voiceModel != null) {
       settings.voiceModel = voiceModel;
       if (voiceModel && conversation.active) unawaited(prepareVoiceModel());

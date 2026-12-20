@@ -2114,4 +2114,12 @@ const enStrings = <String, String>{
   'Was zuletzt neu dazugekommen ist': 'What was added most recently',
   'Versionen': 'versions',
   'Alles von Anfang an, mit dem Neuen in': 'Everything from the start, with what is new in',
+  'Wie leicht unterbreche ich Junels?': 'How easily can I interrupt Junels?',
+  'Leicht': 'Easily',
+  'Normal': 'Normal',
+  'Nur deutlich': 'Only clearly',
+  'Sprechtempo': 'Speaking rate',
+  'Schon ein kurzes Wort hält Junels an – für ruhige Umgebungen.': 'Even a short word stops Junels – for quiet places.',
+  'Nur klares, längeres Reden unterbricht – gegen Geräusche, Musik und Echo der eigenen Stimme.': 'Only clear, longer speech interrupts – against noise, music and echo of its own voice.',
+  'Gut eine halbe Sekunde Reden unterbricht.': 'About half a second of speech interrupts.',
 };

@@ -584,6 +584,8 @@ class AppSettings {
     this.callName = '',
     this.voiceWakeWord = true,
     this.voiceBargeIn = true,
+    this.voiceBargeLevel = 'normal',
+    this.voiceRate = 1.0,
     this.memoryConfirm = true,
     this.memorySensitive = false,
     this.meetingFollowUp = true,
@@ -734,7 +736,7 @@ class AppSettings {
   static const deviceKeys = [
     'contextSize', 'contextAuto', 'lastModelId', 'autoLoadLastModel', 'enabledTools', 'darkMode', 'uiStyle', 'designVersion', 'appLanguage', 'guard', 'sttModelId',
     'ttsVoiceId', 'systemVoice', 'sttLanguage', 'autoSpeak', 'sendAfterVoice', 'voiceManualEnd', 'voiceWakeWord',
-    'voiceBargeIn', 'routing', 'autoModel', 'hybridFirst', 'hybridTarget', 'voicePauseMs', 'voiceSmartTurn', 'voiceBackchannel', 'voiceModel', 'voiceModelId', 'pocketOffered', 'voiceHintsHidden', 'pocketVoice', 'voiceEnglish', 'voiceNearField',
+    'voiceBargeIn', 'voiceBargeLevel', 'voiceRate', 'routing', 'autoModel', 'hybridFirst', 'hybridTarget', 'voicePauseMs', 'voiceSmartTurn', 'voiceBackchannel', 'voiceModel', 'voiceModelId', 'pocketOffered', 'voiceHintsHidden', 'pocketVoice', 'voiceEnglish', 'voiceNearField',
     'voiceSmartVad', 'activeProfileId', 'allowedApps', 'modelSpeeds', 'heartbeat', 'fastModelId', 'strongModelId', 'subtaskModel', 'automationModel', 'voiceRouting', 'qualityLast', 'magnitudeOffered', 'computeViaMagnitude',
   ];
 
@@ -750,6 +752,8 @@ class AppSettings {
   String agentName; // Name, auf den der Agent im Gespräch hört
   String callName; // Anruf-Assistent: in wessen Auftrag (zuletzt verwendet)
   bool voiceWakeWord; // Gesprächsmodus: nur reagieren, wenn der Name fällt
+  String voiceBargeLevel; // Reinreden: 'leicht' | 'normal' | 'deutlich' (wie viel Stimme es braucht)
+  double voiceRate; // Sprechtempo der Stimme (0,8 … 1,4)
   bool voiceBargeIn; // Gesprächsmodus: Reinreden unterbricht die Antwort (sonst nur Tipp/Name)
   bool memoryConfirm; // neue Gedächtnis-Einträge erst nach Bestätigung verwenden
   bool memorySensitive; // Gesundheit, Finanzen, Religion … merken erlaubt
@@ -927,6 +931,8 @@ class AppSettings {
         if (callName.isNotEmpty) 'callName': callName,
         'voiceWakeWord': voiceWakeWord,
         'voiceBargeIn': voiceBargeIn,
+        'voiceBargeLevel': voiceBargeLevel,
+        'voiceRate': voiceRate,
         'bargeInV2': true,
         'memoryConfirm': memoryConfirm,
         'memorySensitive': memorySensitive,
@@ -1044,6 +1050,8 @@ class AppSettings {
         voiceWakeWord: j['voiceWakeWord'] as bool? ?? true,
         // ab 1.164 an: Reinreden unterbricht erst bei anhaltender Stimme (früher aus, weil Geräusche abbrachen)
         voiceBargeIn: j['bargeInV2'] == true ? (j['voiceBargeIn'] as bool? ?? true) : true,
+        voiceBargeLevel: j['voiceBargeLevel'] as String? ?? 'normal',
+        voiceRate: ((j['voiceRate'] as num?) ?? 1.0).toDouble().clamp(0.8, 1.4),
         memoryConfirm: j['memoryConfirm'] as bool? ?? true,
         memorySensitive: j['memorySensitive'] as bool? ?? false,
         meetingFollowUp: j['meetingFollowUp'] as bool? ?? true,
