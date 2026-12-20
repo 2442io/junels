@@ -1121,6 +1121,14 @@ class LevelWave extends StatelessWidget {
       );
 }
 
+/// Aufmachung des Tages (Wetter, Jahreszeit, Festtag) – dieselbe wie im Himmel der Startseite.
+JunelsLook todayLook(AppController app) {
+  final now = DateTime.now();
+  final w = app.skyWeather;
+  final kind = w == null ? null : '${w['nowKind'] ?? 'cloud'}';
+  return JunelsLook.of(kind, now, night: now.hour < 6 || now.hour >= 20, wind: w?['wind'] as num?);
+}
+
 /// Die Figur als Knopf – immer links in der Eingabe; Antippen öffnet das Schnellmenü.
 class JunelsButton extends StatelessWidget {
   const JunelsButton({super.key, required this.app, required this.onTap, this.size = 48, this.tooltip, this.seat = false});
@@ -1162,10 +1170,10 @@ class JunelsButton extends StatelessWidget {
                     builder: (context, away, _) => AnimatedOpacity(
                       opacity: away ? 0 : 1,
                       duration: const Duration(milliseconds: 120),
-                      child: Center(child: JunelsFigure(mood: moodOf(app), size: size * 0.92)),
+                      child: Center(child: JunelsFigure(mood: moodOf(app), size: size * 0.92, look: todayLook(app))),
                     ),
                   )
-                : Center(child: JunelsFigure(mood: moodOf(app), size: size * 0.92)),
+                : Center(child: JunelsFigure(mood: moodOf(app), size: size * 0.92, look: todayLook(app))),
           ),
         ),
       );

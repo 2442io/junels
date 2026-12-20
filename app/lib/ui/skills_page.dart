@@ -1,5 +1,6 @@
 // Skills: eigene Fähigkeiten entwerfen, Basis-Skills anpassen, im Agent-Skills-Standard (SKILL.md) importieren und teilen.
 
+import 'screen_watch_section.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -303,6 +304,7 @@ class _SkillsPageState extends State<SkillsPage> {
             if (g.$1 == 'schedule' && !_onlyProblems) for (final p in legacyPlans) _PlanPromptCard(prompt: p),
             if (g.$1 == 'watch' && legacyWatch.isNotEmpty && !_onlyProblems) legacyWatchCard(),
           ]));
+          if (g.$1 == 'watch' && !_onlyProblems && app.screenWatch.watches.isNotEmpty) children.add(const ScreenWatchSection());
         }
       case 'schedule':
         final list = of('schedule');
@@ -388,6 +390,7 @@ class _SkillsPageState extends State<SkillsPage> {
           ));
         }
         children.add(section(tr('Beobachtet'), [...cards(list), if (legacyWatch.isNotEmpty) legacyWatchCard()]));
+        children.add(const ScreenWatchSection());
     }
     return ListView(
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 96),

@@ -11,7 +11,8 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:agent_engine/agent_engine.dart';
-import '../ui/help_page.dart' show isAppQuestion, helpContextFor;
+import '../ui/help_page.dart' show isAppQuestion;
+import 'help_tool.dart';
 import '../ui/junels_figure.dart' show junelsCostume, junelsCostumes, junelsTaskCostume, costumeForRequest;
 import 'package:archive/archive_io.dart';
 import 'package:flutter/services.dart';
@@ -728,6 +729,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
               undo: {'op': 'snapshot', 'file': file, 'snap': snap})));
         }),
         LooseEndsTool(this),
+        JunelsHelpTool(),
         MiniAppTool(miniApps, convId: () => current?.id, onApp: (a) {
           final ans = _runningAnswer;
           if (ans != null && !(ans.apps ??= []).contains(a.id)) {
@@ -9240,7 +9242,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         : knowledge.search(turnInput, only: kOnly).where((h) => rag.contains(h.chunk.url)).toList();
     if (rag.isNotEmpty) turnInput = '$rag\n\nFrage des Nutzers: $turnInput';
     // Fragen zu Junels selbst („wie funktioniert die Selbstanalyse?“): mit der eingebauten Hilfe beantworten
-    final helpCtx = calc == null && skill == null && isAppQuestion(input) ? helpContextFor(input) : '';
+    final helpCtx = calc == null && skill == null && isAppQuestion(input) ? appKnowledgeFor(input) : '';
     if (helpCtx.isNotEmpty) {
       turnInput = 'Aus der Junels-Hilfe (so funktioniert die App, in der du läufst – erkläre es dem Nutzer kurz in eigenen Worten, '
           'Du-Form, mit dem Weg in der App):\n$helpCtx\n\nFrage des Nutzers: $turnInput';

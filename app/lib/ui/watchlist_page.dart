@@ -12,6 +12,7 @@ import 'markdown_lite.dart';
 import 'notify_style.dart';
 import 'theme.dart';
 import 'quick_nav.dart';
+import 'screen_watch_section.dart';
 import 'answer_views.dart' show OutputViewField;
 
 String _two(int v) => v.toString().padLeft(2, '0');
@@ -747,6 +748,7 @@ class WatchlistPage extends StatelessWidget {
                         'Jede Beobachtung ist ein Prozess im Canvas.',
                   ),
                   const WatchSection(),
+                  const ScreenWatchSection(),
                   const SizedBox(height: 12),
                   Text(
                     'Geprüft wird, solange Junels läuft – am Mac auch im Hintergrund, unter Android über den Hintergrunddienst. '

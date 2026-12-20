@@ -170,6 +170,9 @@ class ToolRouter {
     'read_file': RegExp(r'datei|file|\.txt|\.csv|\.md\b'),
     'text_search': RegExp(r'such(e|en)? (in|im) (der|dem|den) (datei|text)'),
     'json_query': RegExp(r'\bjson\b'),
+    'junels_hilfe': RegExp(r'\bjunels\b|in der app|wo finde ich|zeig mir (die|den|das|meine)|bring mich (zu|in)|'
+        r'wie (erstelle|baue|lege|teile|lösche|ändere|öffne|starte|stoppe|bekomme|installiere|finde|funktioniert|geht) (ich|man|das|die|der)\b|'
+        r'mini-?apps?|galerie|geführte tour|was ist neu|neu in (der )?version|hilfe zu'),
     'im_blick': RegExp(r'im blick|im auge|beobacht\w* (das|den|die|mal)? ?(fenster|app|bildschirm|build|download|export|upload)|'
         r'(sag|gib|meld)\w* (mir )?(bescheid|dich)\W*,? (wenn|sobald)|wenn .* (fertig|durch|abgeschlossen) ist|hör auf zu beobachten'),
     'mini_app': RegExp(r'mini-?apps?|tracker|\bapp\b.*\b(bau|erstell|mach)|(bau|erstell|mach)\w* mir .*\b(app|werkzeug|tool|tracker|protokoll|tagebuch|log)\b|'

@@ -320,7 +320,7 @@ class ScreenWatchTool extends AgentTool {
       minutes: int.tryParse('${args['dauer'] ?? ''}') ?? 120,
     );
     return 'Ich behalte „${w.appName}“ im Blick (${w.condition.isEmpty ? 'jede Änderung' : w.condition}), prüfe alle ${w.interval.inSeconds} s '
-        'bis ${w.until.hour}:${w.until.minute.toString().padLeft(2, '0')} und melde mich von selbst. Beenden: Prozesse & Beobachtungen → Im Blick, '
+        'bis ${w.until.hour}:${w.until.minute.toString().padLeft(2, '0')} und melde mich von selbst. Beenden: Skills & Abläufe → Beobachtet → Im Blick, '
         'oder „hör auf zu beobachten“.';
   }
 }

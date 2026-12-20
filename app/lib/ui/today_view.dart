@@ -13,6 +13,7 @@ import '../state/app_controller.dart';
 import '../state/app_scope.dart';
 import 'chat_style.dart';
 import 'guardrails_page.dart';
+import 'floating_junels.dart' show junelsFloating;
 import 'junels_figure.dart';
 import 'nav.dart';
 import 'sidebar.dart';
@@ -292,6 +293,19 @@ class TodayPanel extends StatelessWidget {
     ]);
   }
 
+  /// Termin-Titel zum Anzeigen: ein bloßer Link (z. B. Besprechungs-Link als Titel) wird zu „Termin · codenote.app“.
+  static String eventLabel(String title) {
+    final t = title.trim();
+    final url = RegExp(r'^(https?://|www\.)\S+$', caseSensitive: false);
+    if (url.hasMatch(t)) {
+      final host = Uri.tryParse(t.startsWith('http') ? t : 'https://$t')?.host.replaceFirst(RegExp(r'^www\.'), '') ?? '';
+      return host.isEmpty ? tr('Termin') : '${tr('Termin')} · $host';
+    }
+    // Links mitten im Titel weglassen
+    final clean = t.replaceAll(RegExp(r'\s*https?://\S+'), '').trim();
+    return clean.isEmpty ? tr('Termin') : clean;
+  }
+
   static const _days = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
   static const _months = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 
@@ -348,7 +362,7 @@ class TodayPanel extends StatelessWidget {
             const SizedBox(width: 5),
             Flexible(
               child: Text(
-                '${event!.begin.isAfter(now) ? '${event.begin.hour.toString().padLeft(2, '0')}:${event.begin.minute.toString().padLeft(2, '0')}' : tr('Jetzt')} ${event.title}',
+                '${event!.begin.isAfter(now) ? '${event.begin.hour.toString().padLeft(2, '0')}:${event.begin.minute.toString().padLeft(2, '0')}' : tr('Jetzt')} ${eventLabel(event.title)}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: ink),
@@ -360,8 +374,9 @@ class TodayPanel extends StatelessWidget {
       SkyScene(
         kind: kind,
         hour: now.hour + now.minute / 60,
-        // Junels steht selbst im Himmel – gekleidet nach Wetter, Jahreszeit und Festtag
-        corner: JunelsFigure(mood: JunelsMood.idle, size: compact ? 48 : 58, playful: true, greet: true, look: JunelsLook.of(kind, now, night: night, wind: w?.$1['wind'] as num?)),
+        // Junels steht selbst im Himmel – gekleidet nach Wetter, Jahreszeit und Festtag. Schwebt die Figur frei
+        // (vom Nutzer verschoben), gibt es sie schon – dann keine zweite im Himmel (sie trägt dieselbe Aufmachung).
+        corner: junelsFloating.value && app.settings.junelsDock.isNotEmpty ? null : JunelsFigure(mood: JunelsMood.idle, size: compact ? 48 : 58, playful: true, greet: true, look: JunelsLook.of(kind, now, night: night, wind: w?.$1['wind'] as num?)),
         onTap: w == null
             ? null
             : () {

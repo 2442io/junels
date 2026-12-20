@@ -12,6 +12,7 @@ import 'settings_page.dart';
 import 'system_check.dart';
 import 'theme.dart';
 import 'quick_nav.dart';
+import 'targets.dart' show openTarget;
 
 class HelpArticle {
   const HelpArticle({
@@ -43,6 +44,100 @@ class HelpArticle {
 const helpCategories = ['Erste Schritte', 'Chat', 'Sprache', 'Automatik', 'Wissen', 'Modelle & Anbieter', 'Verbindungen', 'App & Sicherheit'];
 
 const helpArticles = <HelpArticle>[
+  // ------------------------------------------------------------ Neu (1.206–1.211)
+  HelpArticle(
+    id: 'mini-apps',
+    category: 'Wissen',
+    icon: Icons.widgets_outlined,
+    title: 'Mini-Apps: kleine Werkzeuge bauen lassen',
+    summary: 'Tracker, Protokolle und Listen, die du selbst bedienst – Junels baut sie auf Zuruf.',
+    keywords: 'app apps mini-app miniapp erstellen bauen tracker werkzeug tool trainings haushaltsbuch protokoll eintragen eintrag liste',
+    open: 'gallery',
+    body: '''Eine **Mini-App** ist ein kleines Werkzeug mit Eingabe, Liste, Überblick (gesamt, Schnitt, letzte 7 Tage) und Verlauf. Du bedienst sie selbst – sofort, ohne dass das Sprachmodell jedes Mal rechnet. Anders als ein **Skill**: Der ist eine Anleitung für Junels; eine Mini-App ist ein fertiges Werkzeug für dich.
+
+**So erstellst du eine Mini-App**
+1. **Per Satz im Chat:** „Bau mir einen Tracker für mein Training mit Distanz in km, Dauer in Minuten und Gefühl gut/mittel/schwer.“ Junels legt sie an; unter der Antwort erscheint die Karte **Öffnen**.
+2. **Aus der Galerie:** Schnellmenü → **Galerie** → *Von Junels* → z. B. Trainings-Tracker, Haushaltsbuch, Gewicht, Leseliste, Einkaufsliste → **Übernehmen**.
+3. **Aus dem Team:** Galerie → *Vom Team* (mit SSO-Anmeldung und Agent-API v25).
+
+**Benutzen**
+- Öffnen über die Karte im Chat, **Dokumente → Apps** oder Galerie → *Meine*.
+- Eintragen direkt in der App – oder Junels sagen: „Trag 5,5 km und 30 Minuten ein.“ Fragen gehen auch: „Wie viel bin ich diese Woche gelaufen?“
+- **Ändern per Satz:** in der App oben ✨ („Füg Gewicht in kg hinzu“). Jede Änderung ist eine neue **Fassung**; ⋮ → Fassungen holt eine frühere zurück. Deine Einträge bleiben.
+- **Teilen:** Galerie → *Meine* → Teilen-Symbol. Geteilt wird nur der Bauplan, nie deine Einträge.
+
+**Sicherheit:** Mini-Apps laufen abgeschottet und offline – kein Internet, keine Seiten von außen, kein Zugriff auf andere Junels-Daten.''',
+  ),
+  HelpArticle(
+    id: 'gallery',
+    category: 'Wissen',
+    icon: Icons.storefront_outlined,
+    title: 'Galerie',
+    summary: 'Mini-Apps und Skills an einem Ort: von Junels, vom Team, deine eigenen.',
+    keywords: 'galerie store appstore app-store teilen team bibliothek übernehmen installieren update fassung',
+    open: 'gallery',
+    body: '''Die **Galerie** öffnest du über das Schnellmenü oder **Dokumente → Galerie**.
+
+- **Von Junels:** mitgelieferte Mini-Apps zum Sofort-Loslegen.
+- **Vom Team:** was Kolleginnen und Kollegen auf eurem Server geteilt haben – Mini-Apps, Skills und Plugins. Braucht die SSO-Anmeldung (Einstellungen → Konto & Daten) und Agent-API v25. Vor dem Übernehmen zeigt Junels, was eine App darf. Gibt es eine neue Fassung, steht „Neue Fassung verfügbar“ – **Aktualisieren** behält deine Einträge.
+- **Meine:** deine Mini-Apps, mit Teilen ins Team.
+
+Die Galerie ist nicht öffentlich – nur euer Team sieht, was geteilt wurde.''',
+  ),
+  HelpArticle(
+    id: 'im-blick',
+    category: 'Automatik',
+    icon: Icons.visibility_outlined,
+    title: 'Im Blick behalten (Mac)',
+    summary: 'Junels beobachtet das Fenster einer App und meldet sich, wenn etwas eintritt.',
+    keywords: 'im blick beobachten fenster bildschirm build fertig download bescheid melden xcode warten',
+    open: 'skills',
+    body: '''Nur am Mac. Sag z. B. „Sag mir Bescheid, wenn der Build in Xcode fertig ist“ oder „Behalte das Terminal im Blick, bis ‚done‘ erscheint“.
+
+- Die App muss unter **Einstellungen → Verbindungen & Web → Apps steuern** für „Bildschirm bedienen“ freigegeben sein.
+- Junels liest den Fenstertext, ohne das Fenster nach vorne zu holen, und fragt das Modell nur, wenn sich etwas ändert. Text in Anführungszeichen wird direkt verglichen. Ohne lesbaren Text vergleicht Junels ein kleines Vorschaubild.
+- Gemeldet wird per Benachrichtigung, im Gespräch auch per Stimme. Danach endet die Beobachtung.
+- Übersicht und Stopp: **Skills & Abläufe → Beobachtet → Im Blick**, dort auch „Fenster beobachten“.
+- Aufnahmen werden nicht gespeichert – nur das Foto eines Treffers. Beobachtungen gelten bis zum Neustart der App.''',
+  ),
+  HelpArticle(
+    id: 'image-versions',
+    category: 'Chat',
+    icon: Icons.auto_fix_high_outlined,
+    title: 'Bilder weiterbearbeiten',
+    summary: 'Ein erzeugtes Bild im selben Chat per Satz ändern – mit Fassungen.',
+    keywords: 'bild bilder ändern bearbeiten fassung fassungen himmel heller dunkler bild-zu-bild stable diffusion',
+    open: 'documents',
+    body: '''Nach einem erzeugten (oder angehängten PNG-)Bild sagst du einfach, was anders sein soll: „Mach den Himmel dunkler“, „etwas bunter“. Junels erzeugt eine neue **Fassung** ausgehend vom letzten Bild.
+
+- Stärke: „leicht“ bleibt nah am Original, „stark“ ändert mehr.
+- Unter der Antwort stehen alle Fassungen als Reihe. **Tippen** wählt die Fassung, von der die nächste Änderung ausgeht; **lange drücken** öffnet sie.
+- In **Dokumente** erscheint eine Reihe als ein Eintrag mit Anzahl der Fassungen.
+- Das schnelle Bildmodell verändert meist das ganze Bild etwas mit – für feine Änderungen „leicht“ sagen.''',
+  ),
+  HelpArticle(
+    id: 'devices',
+    category: 'Automatik',
+    icon: Icons.devices_outlined,
+    title: 'Aufgaben über alle Geräte',
+    summary: 'Geplante Aufgaben laufen dort, wo es am besten geht – Mac vor Handy.',
+    keywords: 'geräte mac handy aufgaben geplant morgen übersicht abgleich doppelt läuft wo',
+    open: 'tasks',
+    body: '''Mit SSO-Anmeldung und Agent-API v25 sprechen sich deine Geräte ab: Ist der Mac an, führt er geplante Aufgaben (z. B. die Morgen-Übersicht) mit dem größeren Modell aus. Das Handy wartet nach der Fälligkeit 3 Minuten und übernimmt nur, wenn kein anderes Gerät die Aufgabe hat.
+
+Das Ergebnis kommt über den Abgleich auf alle Geräte und in die Benachrichtigungen. Bei den Aufgaben steht, auf welchem Gerät sie zuletzt lief. Ohne Server-Anmeldung läuft alles wie bisher auf jedem Gerät selbst.''',
+  ),
+  HelpArticle(
+    id: 'tour',
+    category: 'Erste Schritte',
+    icon: Icons.tour_outlined,
+    title: 'Geführte Tour',
+    summary: 'Junels führt dich durch die App und springt dabei in die Bereiche.',
+    keywords: 'tour führung rundgang neuigkeiten neu version was ist neu zeigen',
+    body: '''Schnellmenü → **Geführte Tour**: die ganze Tour, nur die Neuigkeiten der letzten Version oder alles seit deiner letzten Tour. Junels öffnet dabei die echten Bereiche – du kannst dich dort umsehen, scrollen und antippen, die Sprechblase bleibt stehen. **Weiter** springt zum nächsten Bereich, **Beenden** bringt dich zur Startseite zurück.
+
+Du kannst Junels auch einfach fragen: „Zeig mir die Galerie“ oder „Wo finde ich die Dokumente?“ – dann öffnet Junels den Bereich.''',
+  ),
   // ------------------------------------------------------------ Erste Schritte
   HelpArticle(
     id: 'start',
@@ -947,7 +1042,9 @@ Mit „Junels-Rechner rechnet mit Magnitude“ nutzen Handy und iPad die schnell
 
 final _appQuestion = RegExp(
     r'\b(junels|die app|der app|in der app|deine? (funktion|einstellung)\w*|wie (funktioniert|geht|mache|kann|stelle|richte|finde|aktiviere|schalte|nutze|benutze) (ich|man|die|der|das|den)\b|'
-    r'wo (finde|ist|sind|stelle)|was (kannst du|kann junels|ist (die|der|das))|was macht (die|der|das)|wofür ist|was bedeutet|einstellung\w*|funktion\w*)',
+    r'wo (finde|ist|sind|stelle)|was (kannst du|kann junels|ist (die|der|das))|was macht (die|der|das)|wofür ist|was bedeutet|einstellung\w*|funktion\w*|'
+    r'wie (erstelle|baue|lege|teile|lösche|ändere|öffne|starte|stoppe|bekomme|installiere|aktualisiere|bearbeite) (ich|man)\b|'
+    r'mini-?apps?|galerie|im blick|was ist neu|neu in (der )?version|geführte tour)',
     caseSensitive: false);
 
 String _norm(String t) => t.toLowerCase().replaceAll(RegExp(r'[^a-zäöüß0-9 ]'), ' ');
@@ -967,6 +1064,7 @@ String helpContextFor(String q, {int max = 2, int maxChars = 2200}) {
   if (words.isEmpty) return '';
   // Wortanfang oder fast gleich geschrieben (Tippfehler wie „selbstsnalyze“)
   bool near(String w, String k) =>
+      w == k ||
       (w.length >= 5 && k.startsWith(w)) ||
       (k.length >= 5 && w.startsWith(k)) ||
       (w.length >= 7 && k.length >= 7 && w.substring(0, 3) == k.substring(0, 3) && editDistance(w, k) <= (w.length >= 10 ? 3 : 2));
@@ -1180,6 +1278,8 @@ class HelpArticleView extends StatelessWidget {
         } else {
           Navigator.of(context).push(MaterialPageRoute(builder: (_) => pageFor(s)));
         }
+      } else {
+        openTarget(o, context);
       }
     }
   }

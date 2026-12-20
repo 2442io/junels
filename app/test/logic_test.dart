@@ -3,6 +3,8 @@
 
 import 'package:offline_agent/state/spell.dart';
 import 'package:offline_agent/state/mini_apps.dart';
+import 'package:offline_agent/state/help_tool.dart';
+import 'package:offline_agent/ui/today_view.dart' show TodayPanel;
 import 'package:offline_agent/state/screen_watch.dart';
 import 'package:offline_agent/state/image_versions.dart';
 import 'package:offline_agent/ui/help_page.dart' show isAppQuestion, helpContextFor;
@@ -1343,6 +1345,26 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
       final b = thumb32(RasterImage(64, 64, Uint8List.fromList(List.filled(64 * 64 * 3, 255))));
       expect(thumbDiff(a, a), 0);
       expect(thumbDiff(a, b), greaterThan(200));
+    });
+  });
+  group('Hilfe-Wissen, Tour, Anzeige', () {
+    test('Junels beantwortet App-Fragen aus der Hilfe', () {
+      expect(isAppQuestion('wie erstelle ich Apps?'), isTrue);
+      expect(appKnowledgeFor('wie erstelle ich Apps?'), contains('Mini-App'));
+      expect(appKnowledgeFor('Was ist die Galerie?'), contains('Galerie'));
+      expect(changelogContextFor('Mini-Apps Galerie teilen'), contains('Neu in'));
+      expect(appKnowledgeFor('xyzqwv'), isEmpty);
+    });
+    test('Tour springt in Bereiche', () {
+      expect(tourTargetFor('Galerie (Schnellmenü …)'), 'gallery');
+      expect(tourTargetFor('Bilder im selben Chat weiterbearbeiten: Fassungen'), 'documents');
+      expect(tourTargetFor('Irgendwas ohne Bezug'), isNull);
+      expect(fullTour().where((s) => s.go != null), isNotEmpty);
+    });
+    test('Termin-Titel ohne nackte Links', () {
+      expect(TodayPanel.eventLabel('https://codenote.app/meet/123'), 'Termin · codenote.app');
+      expect(TodayPanel.eventLabel('Daily https://meet.google.com/abc'), 'Daily');
+      expect(TodayPanel.eventLabel('Zahnarzt'), 'Zahnarzt');
     });
   });
 }

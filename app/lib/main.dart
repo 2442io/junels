@@ -9,6 +9,8 @@ import 'state/background_work.dart';
 import 'state/voice_service.dart' show appLog;
 import 'ui/top_notice.dart';
 import 'ui/home_shell.dart';
+import 'ui/keyboard_guard.dart';
+import 'ui/tour.dart' show TourLayer;
 import 'ui/nav.dart' show ShellControls, ShellObserver;
 import 'ui/junels_figure.dart' show JunelsStage;
 import 'ui/quick_nav.dart' show QuickFabLayer;
@@ -76,10 +78,13 @@ class OfflineAgentApp extends StatelessWidget {
               navigatorObservers: [_shellObserver],
               // Schnellmenü als schwebender Knopf rechts unten – mit einer Hand erreichbar (Handy, Unterseiten)
               // Meldungen („Danke für die Bewertung.“) kommen oben im Kopf und verschwinden von selbst
-              builder: (context, child) => Stack(fit: StackFit.expand, children: [
-                TopMessenger(child: QuickFabLayer(child: child ?? const SizedBox())),
-                const TopNoticeLayer(),
-              ]),
+              builder: (context, child) => KeyboardInsetGuard(
+                child: Stack(fit: StackFit.expand, children: [
+                  TopMessenger(child: QuickFabLayer(child: child ?? const SizedBox())),
+                  const TopNoticeLayer(),
+                  const TourLayer(),
+                ]),
+              ),
               home: const JunelsStage(child: HomeShell()),
             ),
           ),
