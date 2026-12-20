@@ -766,7 +766,20 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           await notifyUser(k, title, text, target: current?.id, source: 'chat:${current?.id}', at: at);
         }),
         SavePromptTool(savePrompt, () => prompts),
-        WeatherTool(defaultLocation: () => settings.homeCity),
+        WeatherTool(
+          defaultLocation: () => settings.homeCity,
+          // Wetter als Karte unter der Antwort – auch in Aufträgen und geplanten Aufgaben (Morgen-Übersicht)
+          onData: (place, w) {
+            final ans = _runningAnswer;
+            if (ans == null) return;
+            try {
+              ans.weather = weatherCardData(place, w, 0, english: appLang == 'en').cast<String, dynamic>();
+              notifyListeners();
+            } catch (e) {
+              appLog('Wetter', 'Karte aus Werkzeug-Daten fehlgeschlagen: $e');
+            }
+          },
+        ),
         NewsTool(),
         SiteSearchTool(),
         browserTool,

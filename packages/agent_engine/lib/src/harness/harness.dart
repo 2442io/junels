@@ -308,8 +308,15 @@ String? budgetFallbackAnswer(List<(String, String)> results) {
   final picked = latest.entries.toList();
   final shown = picked.length > 3 ? picked.sublist(picked.length - 3) : picked;
   final per = shown.length == 1 ? 900 : 450;
-  String cut(String out) {
-    var t = out.trim().replaceAll(RegExp(r'\n{3,}'), '\n\n');
+  String cut(String tool, String out) {
+    // Hinweise ans Modell und Innenleben weglassen („Beantworte die Frage …“, „Gelesene Kalender: …“)
+    var lines = [
+      for (final l in out.trim().split('\n'))
+        if (!RegExp(r'^\s*(Beantworte|Antworte|Heute ist \w+tag|Gelesene Kalender|\(Quelle: Junels|Hinweis an dich)', caseSensitive: false).hasMatch(l)) l,
+    ];
+    // Wetter: die Karte zeigt den Rest – hier nur jetzt, heute, morgen
+    if (tool == 'weather' && lines.length > 4) lines = lines.take(4).toList();
+    var t = lines.join('\n').replaceAll(RegExp(r'\n{3,}'), '\n\n');
     if (t.length > per) {
       final c = t.lastIndexOf(RegExp(r'[.!?\n]'), per);
       t = '${t.substring(0, c > per ~/ 3 ? c + 1 : per)} …';
@@ -317,6 +324,6 @@ String? budgetFallbackAnswer(List<(String, String)> results) {
     return t;
   }
 
-  final parts = [for (final e in shown) '**${labels[e.key] ?? e.key}**\n${cut(e.value)}'];
+  final parts = [for (final e in shown) '**${labels[e.key] ?? e.key}**\n${cut(e.key, e.value)}'];
   return 'Ich bin in der Zeit nicht ganz fertig geworden – hier, was ich schon habe:\n\n${parts.join('\n\n')}';
 }

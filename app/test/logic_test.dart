@@ -1367,4 +1367,14 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
       expect(TodayPanel.eventLabel('Zahnarzt'), 'Zahnarzt');
     });
   });
+  test('Zeit knapp: Antwort ohne interne Hinweise, Wetter kurz', () {
+    final out = budgetFallbackAnswer([
+      ('calendar_list', 'Termine So 20.12.:\n- 16:00 Snaff\nGelesene Kalender: My calendar (8 Termine)'),
+      ('weather', 'Wetter für Wien\nJetzt: 9 °C\nHeute: Regen\nMorgen: Regen\nDi: Sonne\nMi: Sonne\nHeute ist Sonntag, 20.12.2026. Beantworte die Frage mit diesen Daten'),
+    ])!;
+    expect(out, isNot(contains('Gelesene Kalender')));
+    expect(out, isNot(contains('Beantworte')));
+    expect(out, contains('Morgen: Regen'));
+    expect(out, isNot(contains('Di: Sonne')));
+  });
 }

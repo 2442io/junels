@@ -14,6 +14,10 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.213.0', [
+    'Wetter als Karte auch in Aufträgen und geplanten Aufgaben (z. B. Morgen-Übersicht) – bisher nur bei direkten Wetterfragen, sonst als Textblock',
+    'Wird die Zeit knapp, zeigt Junels keine internen Hinweise mehr („Gelesene Kalender …“, „Beantworte die Frage …“), beim Wetter nur jetzt, heute und morgen',
+  ]),
   ('1.212.0', [
     'Geführte Tour zum Mitgehen: Junels öffnet bei jeder Station den echten Bereich (Benachrichtigungen, Skills & Abläufe, Dokumente, Galerie, Wissensnetz …) – du kannst dich dort umsehen, die Sprechblase bleibt stehen. Auch die Neuigkeiten einer Version springen in ihren Bereich',
     'Junels kennt die eigene Hilfe: Fragen wie „Wie erstelle ich Apps?“ beantwortet Junels aus Hilfe und „Was ist neu“ – und öffnet auf Wunsch den Bereich („zeig mir die Galerie“)',

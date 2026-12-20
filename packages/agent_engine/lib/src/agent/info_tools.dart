@@ -21,9 +21,12 @@ const _wmo = <int, String>{
 String weatherText(int? code) => _wmo[code] ?? 'unbekannt';
 
 class WeatherTool extends AgentTool {
-  WeatherTool({this.fetcher = httpGetText, String Function()? defaultLocation})
+  WeatherTool({this.fetcher = httpGetText, String Function()? defaultLocation, this.onData})
       : _defaultLocation = defaultLocation ?? (() => '');
   final Future<String> Function(Uri) fetcher;
+
+  /// Rohdaten (Ort, Open-Meteo-Antwort) – die App macht daraus die Wetterkarte unter der Antwort.
+  final void Function(Map<String, dynamic> place, Map<String, dynamic> w)? onData;
   final String Function() _defaultLocation;
 
   @override
@@ -63,11 +66,16 @@ class WeatherTool extends AgentTool {
     final w = jsonDecode(await fetcher(Uri.https('api.open-meteo.com', '/v1/forecast', {
       'latitude': '${place['latitude']}',
       'longitude': '${place['longitude']}',
-      'current': 'temperature_2m,apparent_temperature,weather_code,wind_speed_10m,precipitation,relative_humidity_2m',
+      'current': 'temperature_2m,apparent_temperature,weather_code,wind_speed_10m,precipitation,relative_humidity_2m,is_day',
+      // stündlich für die Wetterkarte (Verlauf über den Tag)
+      'hourly': 'temperature_2m,weather_code,precipitation_probability,is_day',
       'daily': 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,sunrise,sunset',
       'timezone': 'auto',
       'forecast_days': '$days',
     }))) as Map<String, dynamic>;
+    try {
+      onData?.call(place, w);
+    } catch (_) {}
     ctx.answerNow = true;
     return '${formatWeather(place, w)}\nHeute ist ${_weekdays[ctx.clock().weekday - 1]}, '
         '${ctx.clock().day}.${ctx.clock().month}.${ctx.clock().year}. Beantworte die Frage mit diesen Daten '
