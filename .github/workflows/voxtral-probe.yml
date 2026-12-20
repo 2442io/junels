@@ -1,0 +1,125 @@
+# Voxtral-Probe (Karte K-1Z751): Läuft Voxtral Mini 4B Realtime über audio.cpp stabil auf Apple Silicon, und wie
+# schlägt es sich gegen Whisper large-v3-turbo bei deutscher Sprache? Baut audio.cpp (Metal) auf einem Mac-Runner,
+# erzeugt deutsche Sprachproben mit der macOS-Stimme „Anna“ und vergleicht Dauer, Speicher und Wortfehlerrate.
+# Berührt die App nicht. Der Runner (M1, 7 GB) ist langsamer als ein aktueller Mac – die Zahlen zeigen die Richtung.
+
+name: Voxtral-Probe
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['dev/**']
+    paths: ['.github/workflows/voxtral-probe.yml']
+
+jobs:
+  probe:
+    runs-on: macos-14
+    timeout-minutes: 75
+    steps:
+      - name: Werkzeuge
+        run: |
+          brew install whisper-cpp cmake ninja >/dev/null 2>&1 || true
+          which whisper-cli || ls "$(brew --prefix)/bin" | grep -i whisper || true
+          sysctl -n machdep.cpu.brand_string; sysctl -n hw.memsize | awk '{print $1/1073741824 " GB RAM"}'
+
+      - name: audio.cpp bauen (Metal)
+        run: |
+          git clone --depth 1 https://github.com/0xShug0/audio.cpp
+          cd audio.cpp
+          git log -1 --format='audio.cpp %h %cs' | tee ../commit.txt
+          if [ -x scripts/build_metal.sh ] || [ -f scripts/build_metal.sh ]; then bash scripts/build_metal.sh --target audiocpp_cli; else bash build-macos-metal.sh; fi
+          BIN=$(find . -type f -name audiocpp_cli -perm -u+x | head -1)
+          test -n "$BIN" && echo "AUDIOCPP=$PWD/${BIN#./}" >> "$GITHUB_ENV"
+          echo "gebaut: $BIN"
+
+      - name: Modelle laden
+        run: |
+          mkdir -p models
+          curl -sSL -o models/voxtral-q4_k.gguf \
+            https://huggingface.co/mistral-experimental/AudioCPP-Voxtral-Mini-4B-Realtime-2602-GGUF/resolve/main/voxtral-mini-4b-realtime-2602-q4_k.gguf
+          curl -sSL -o models/whisper-turbo.bin \
+            https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin
+          ls -lh models
+
+      - name: Deutsche Sprachproben (macOS-Stimme)
+        run: |
+          mkdir -p samples
+          cat > samples/texts.txt <<'EOF'
+          kurz|Erinnere mich morgen um halb acht an den Zahnarzttermin und schick Anna eine Nachricht, dass ich später komme.
+          mittel|Wie wird das Wetter am Wochenende in Wien? Wenn es regnet, such mir bitte ein Museum mit Kinderprogramm und trag den Besuch am Samstag um zehn Uhr in meinen Kalender ein.
+          lang|Fass mir bitte die wichtigsten Punkte aus dem Bericht zusammen. Der Umsatz im dritten Quartal ist um zwölf Prozent gestiegen, die Kosten für Energie sind gesunken, und das Team in Graz übernimmt ab Jänner die Betreuung der Kunden in der Steiermark. Offen ist noch, ob die neue Software vor Ostern eingeführt wird.
+          EOF
+          VOICE=$(say -v '?' | awk '/de_DE/ {print $1; exit}')
+          echo "Stimme: ${VOICE:-keine}"
+          while IFS='|' read -r name text; do
+            name=$(echo "$name" | xargs)
+            say -v "${VOICE:-Anna}" -o "samples/$name.aiff" "$text"
+            afconvert -f WAVE -d LEI16@16000 -c 1 "samples/$name.aiff" "samples/$name.wav"
+            echo "$text" > "samples/$name.ref"
+          done < samples/texts.txt
+          ls -l samples
+
+      - name: Messen
+        continue-on-error: true
+        run: |
+          WHISPER=$(which whisper-cli || echo "$(brew --prefix)/bin/whisper-cli")
+          echo "| Probe | Länge | Laufzeit | Zeit | Spitze RAM | Wortfehler | Ergebnis |" > results.md
+          echo "|---|---|---|---|---|---|---|" >> results.md
+          for wav in samples/*.wav; do
+            name=$(basename "$wav" .wav)
+            dur=$(afinfo "$wav" | awk '/estimated duration/ {printf "%.1f s", $3}')
+            # Whisper large-v3-turbo (Metal)
+            /usr/bin/time -l "$WHISPER" -m models/whisper-turbo.bin -l de -nt -f "$wav" > "w_$name.txt" 2> "w_$name.err" || true
+            # Voxtral Realtime über audio.cpp – offline und streaming
+            /usr/bin/time -l "$AUDIOCPP" --task asr --family voxtral_realtime --model models/voxtral-q4_k.gguf --backend metal --threads 3 \
+              --audio "$wav" --text-out "v_$name.txt" > "v_$name.log" 2> "v_$name.err" || true
+            /usr/bin/time -l "$AUDIOCPP" --task asr --family voxtral_realtime --model models/voxtral-q4_k.gguf --backend metal --threads 3 \
+              --mode streaming --audio "$wav" --text-out "s_$name.txt" > "s_$name.log" 2> "s_$name.err" || true
+            for k in w v s; do
+              label=$( [ $k = w ] && echo "Whisper turbo q5" || ([ $k = v ] && echo "Voxtral Q4_K offline" || echo "Voxtral Q4_K streaming"))
+              real=$(awk '/real/ {print $1 " s"; exit}' "${k}_$name.err")
+              rss=$(awk '/maximum resident set size/ {printf "%.1f GB", $1/1073741824; exit}' "${k}_$name.err")
+              hyp=$(cat "${k}_$name.txt" 2>/dev/null | tr '\n' ' ' | sed 's/\[[^]]*\]//g')
+              wer=$(python3 - "$name" "$hyp" <<'PY'
+          import re, sys
+          ref = open(f"samples/{sys.argv[1]}.ref").read()
+          hyp = sys.argv[2]
+          norm = lambda s: re.sub(r"[^\wäöüß ]", " ", s.lower()).split()
+          r, h = norm(ref), norm(hyp)
+          if not h: print("–"); sys.exit()
+          d = list(range(len(h) + 1))
+          for i in range(1, len(r) + 1):
+              p, d[0] = d[0], i
+              for j in range(1, len(h) + 1):
+                  p, d[j] = d[j], min(d[j] + 1, d[j - 1] + 1, p + (r[i - 1] != h[j - 1]))
+          print(f"{100 * d[len(h)] / len(r):.0f} %")
+          PY
+              )
+              short=$(echo "$hyp" | cut -c1-80)
+              echo "| $name | $dur | $label | ${real:-Fehler} | ${rss:-?} | $wer | ${short:-$(tail -c 120 "${k}_$name.err" | tr '\n|' '  ')} |" >> results.md
+            done
+          done
+          cat results.md
+
+      - name: Zusammenfassung
+        if: always()
+        run: |
+          {
+            echo "## Voxtral-Probe"
+            echo "$(cat commit.txt 2>/dev/null) · Runner: $(sysctl -n machdep.cpu.brand_string), $(sysctl -n hw.memsize | awk '{print $1/1073741824}') GB"
+            echo
+            cat results.md 2>/dev/null || echo "keine Messung"
+          } >> "$GITHUB_STEP_SUMMARY"
+          tail -n 30 v_*.err s_*.err 2>/dev/null | tail -n 60 || true
+
+      - name: Ergebnisse sichern
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: voxtral-probe
+          path: |
+            results.md
+            *_*.txt
+            *_*.err
+            *_*.log
+          if-no-files-found: ignore
