@@ -50,7 +50,7 @@ Future<void> createGadget(BuildContext context) async {
   );
   if (r == null || !context.mounted) return;
   final (what, asSkill) = r;
-  if (asSkill || looksLikePrompt(what)) {
+  if (asSkill || (looksLikePrompt(what) && !looksLikeApp(what))) {
     await createSkillQuick(context, initial: what.trim());
     return;
   }

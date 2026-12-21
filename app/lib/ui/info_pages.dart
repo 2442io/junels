@@ -14,6 +14,11 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.220.0', [
+    'Neues Gadget „Touren-Karte (GPX)“: GPX-Datei wählen – Tour auf OpenStreetMap, Kilometer, Höhenmeter bergauf und bergab, Dauer (aufgezeichnet oder Gehzeit nach DIN 33466), Höhenprofil; Start und Ziel in Google Maps, Anfahrt zum Start. Touren bleiben gespeichert',
+    'Gadgets können jetzt mehr: Dateien einlesen, Links nach außen öffnen (mit Rückfrage) und Karten mit OpenStreetMap zeigen – auch die, die Junels selbst baut',
+    'Beschreibt eine Anweisung ein Werkzeug mit Oberfläche (Datei einlesen, Karte, Knöpfe …), baut Junels ein Gadget statt daraus einen Skill zu machen. „Bau mir ein Gadget für GPX-Touren“ liefert sofort die Touren-Karte',
+  ]),
   ('1.219.0', [
     'Skills, Automatisierung und Auftrags-Gadgets sind jetzt eins: ein Skill. Er kann Eingaben haben (beim Start abgefragt), einen Zeitplan, etwas beobachten oder ein Ablauf sein – in Extensions → Skills filterst du nach Alle, Mit Eingaben, Geplant, Beobachtet, Abläufe',
     'Neuer Skill: Anweisung einfügen, Name und Eingaben werden vorgeschlagen – „Speichern & starten“ oder „Mehr Optionen“ (Zeitplan, Werkzeuge, Modell, Internet …). Beim Start (▶) fragt der Skill nach Webseite, Text …',

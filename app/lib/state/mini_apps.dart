@@ -14,6 +14,8 @@ import 'package:agent_engine/agent_engine.dart';
 import 'package:archive/archive.dart';
 import 'package:flutter/foundation.dart';
 
+import 'gadget_gpx.dart';
+
 /// Ein Feld der Vorlage (Eingabe, Liste, Auswertung).
 class MiniField {
   const MiniField(this.name, this.type, {this.unit = '', this.options = const []});
@@ -444,6 +446,11 @@ class MiniAppPackage {
 
 /// Mitgelieferte Start-Apps („Von Junels“)
 final builtinMiniApps = <String, MiniAppPackage>{
+  'gpx-tour': const MiniAppPackage(
+      title: 'Touren-Karte (GPX)',
+      description: 'GPX-Datei einlesen: Tour auf OpenStreetMap, Kilometer, Höhenmeter, Dauer, Höhenprofil – Start und Ziel in Google Maps.',
+      html: gpxTourHtml,
+      hosts: ['tile.openstreetmap.org']),
   'training': MiniAppPackage(
       title: 'Trainings-Tracker',
       description: 'Läufe, Radtouren, Krafttraining – mit Wochen-Summe und Verlauf.',
@@ -473,6 +480,10 @@ final builtinMiniApps = <String, MiniAppPackage>{
 // ---------------------------------------------------------------- Abschottung & Brücke
 
 /// Strenge Regeln für die Seite: kein Netz, keine fremden Skripte, keine Formulare nach außen, keine Rahmen.
+/// Bilder (z. B. Kartenkacheln) dürfen nur von freigegebenen Adressen kommen – sonst bleibt alles offline.
+String miniAppCspFor(MiniApp a) => miniAppCsp.replaceFirst(
+    'img-src data: blob:;', 'img-src data: blob:${[for (final h in a.hosts) ' https://$h'].join()};');
+
 const miniAppCsp = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; "
     "font-src data:; media-src data: blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'";
 
@@ -491,6 +502,84 @@ window.Junels = {
       JunelsApp.postMessage(JSON.stringify({op: 'fetch', id: i, url: String(url), method: (o && o.method) || 'GET',
         body: (o && o.body != null) ? String(o.body) : null, headers: (o && o.headers) || {}}));
     });
+  },
+  // Datei wählen (Text, max. 10 MB): Junels.pickFile(['gpx']) → {name, text} oder null
+  pickFile(ext) {
+    return new Promise(r => { const i = ++this._n; this._cb[i] = r;
+      JunelsApp.postMessage(JSON.stringify({op: 'pick', id: i, ext: ext || []})); });
+  },
+  // Link außerhalb öffnen (Browser, Google Maps …) – fragt vorher nach
+  open(url) { JunelsApp.postMessage(JSON.stringify({op: 'open', url: String(url)})); },
+  // Karte mit OpenStreetMap-Kacheln (braucht Freigabe für tile.openstreetmap.org, sonst ohne Hintergrund):
+  // Junels.map(element, {lines: [[[lat, lon], …]], markers: [{lat, lon, label, color}], color, height})
+  map(el, o) {
+    o = o || {};
+    const lines = o.lines || [], marks = o.markers || [];
+    const pts = [].concat(...lines, marks.map(m => [m.lat, m.lon]));
+    el.innerHTML = '';
+    el.style.position = 'relative'; el.style.overflow = 'hidden'; el.style.touchAction = 'none';
+    el.style.background = el.style.background || '#dfe6e9'; el.style.borderRadius = el.style.borderRadius || '12px';
+    if (!el.style.height) el.style.height = (o.height || 320) + 'px';
+    const W = () => el.clientWidth || 320, H = () => el.clientHeight || 320;
+    const px = (lat, lon, z) => { const s = 256 * Math.pow(2, z), r = lat * Math.PI / 180;
+      return [(lon + 180) / 360 * s, (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * s]; };
+    let z = 3, cx = 0, cy = 0;
+    const fit = () => {
+      if (!pts.length) { const p = px(47.5, 13.5, z); cx = p[0]; cy = p[1]; return; }
+      let a = 90, b = -90, c = 180, d = -180;
+      pts.forEach(p => { a = Math.min(a, p[0]); b = Math.max(b, p[0]); c = Math.min(c, p[1]); d = Math.max(d, p[1]); });
+      for (z = 17; z > 2; z--) { const p1 = px(b, c, z), p2 = px(a, d, z); if (p2[0] - p1[0] < W() * 0.85 && p2[1] - p1[1] < H() * 0.85) break; }
+      const p1 = px(b, c, z), p2 = px(a, d, z); cx = (p1[0] + p2[0]) / 2; cy = (p1[1] + p2[1]) / 2;
+    };
+    const tiles = document.createElement('div'); tiles.style.cssText = 'position:absolute;inset:0';
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
+    const att = document.createElement('div');
+    att.style.cssText = 'position:absolute;right:4px;bottom:3px;font:10px sans-serif;background:rgba(255,255,255,.75);color:#333;padding:1px 4px;border-radius:4px';
+    att.textContent = '© OpenStreetMap';
+    const ctl = document.createElement('div'); ctl.style.cssText = 'position:absolute;left:8px;top:8px;display:flex;flex-direction:column;gap:6px';
+    const btn = (t, f) => { const b = document.createElement('button'); b.textContent = t;
+      b.style.cssText = 'width:34px;height:34px;border-radius:10px;border:0;background:rgba(255,255,255,.92);color:#222;font:600 18px sans-serif;box-shadow:0 1px 4px rgba(0,0,0,.25)';
+      b.onclick = e => { e.stopPropagation(); f(); }; ctl.appendChild(b); };
+    const zoomTo = nz => { nz = Math.max(2, Math.min(18, nz)); const f = Math.pow(2, nz - z); cx *= f; cy *= f; z = nz; draw(); };
+    btn('+', () => zoomTo(z + 1)); btn('−', () => zoomTo(z - 1)); btn('⤢', () => { fit(); draw(); });
+    el.append(tiles, svg, att, ctl);
+    const draw = () => {
+      const w = W(), h = H(), n = Math.pow(2, z), x0 = cx - w / 2, y0 = cy - h / 2;
+      tiles.innerHTML = '';
+      if (o.tiles !== false) {
+        for (let tx = Math.floor(x0 / 256); tx <= Math.floor((x0 + w) / 256); tx++)
+          for (let ty = Math.floor(y0 / 256); ty <= Math.floor((y0 + h) / 256); ty++) {
+            if (ty < 0 || ty >= n) continue;
+            const img = new Image(); img.alt = '';
+            img.style.cssText = 'position:absolute;width:256px;height:256px;left:' + (tx * 256 - x0) + 'px;top:' + (ty * 256 - y0) + 'px';
+            img.onerror = () => img.remove();
+            img.src = 'https://tile.openstreetmap.org/' + z + '/' + (((tx % n) + n) % n) + '/' + ty + '.png';
+            tiles.appendChild(img);
+          }
+      }
+      const P = (lat, lon) => { const q = px(lat, lon, z); return [(q[0] - x0).toFixed(1), (q[1] - y0).toFixed(1)]; };
+      let s = '';
+      lines.forEach(l => {
+        const pl = l.map(p => P(p[0], p[1]).join(',')).join(' ');
+        s += '<polyline fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" points="' + pl + '"/>'
+          + '<polyline fill="none" stroke="' + (o.color || '#e4572e') + '" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" points="' + pl + '"/>';
+      });
+      marks.forEach(m => { const q = P(m.lat, m.lon);
+        s += '<circle cx="' + q[0] + '" cy="' + q[1] + '" r="8" fill="' + (m.color || '#2e86de') + '" stroke="#fff" stroke-width="3"/>';
+        if (m.label) s += '<text x="' + (+q[0] + 12) + '" y="' + (+q[1] + 4) + '" font-size="12" font-family="sans-serif" font-weight="700" fill="#222" stroke="#fff" stroke-width="3" paint-order="stroke">'
+          + String(m.label).replace(/[<&]/g, '') + '</text>'; });
+      svg.innerHTML = s;
+    };
+    let drag = null;
+    el.addEventListener('pointerdown', e => { if (e.target.tagName === 'BUTTON') return; drag = [e.clientX, e.clientY]; el.setPointerCapture(e.pointerId); });
+    el.addEventListener('pointermove', e => { if (!drag) return; cx -= e.clientX - drag[0]; cy -= e.clientY - drag[1]; drag = [e.clientX, e.clientY]; draw(); });
+    el.addEventListener('pointerup', () => drag = null);
+    el.addEventListener('wheel', e => { e.preventDefault(); zoomTo(z + (e.deltaY < 0 ? 1 : -1)); }, {passive: false});
+    el.addEventListener('dblclick', () => zoomTo(z + 1));
+    fit(); draw();
+    try { new ResizeObserver(() => draw()).observe(el); } catch (e) {}
+    return {redraw: draw, fit: () => { fit(); draw(); }};
   }
 };
 try { Object.defineProperty(window, 'localStorage', {get() { throw new Error('Speicher: bitte Junels.save verwenden'); }}); } catch (e) {}
@@ -498,7 +587,7 @@ try { Object.defineProperty(window, 'localStorage', {get() { throw new Error('Sp
 
 /// Seite für die Ansicht: Abschottung + Brücke vorne einfügen (auch bei vom Modell geschriebenem HTML).
 String miniAppDocument(MiniApp a) {
-  final head = '<meta http-equiv="Content-Security-Policy" content="$miniAppCsp">'
+  final head = '<meta http-equiv="Content-Security-Policy" content="${miniAppCspFor(a)}">'
       '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">'
       '<script>$miniAppBridgeJs</script>';
   var html = a.html;
@@ -697,7 +786,11 @@ class MiniAppTool extends AgentTool {
       'Gefühl:auswahl:gut|mittel|schlecht, Notiz:text“; Typen zahl, text, datum, auswahl, ja_nein). aktion=ändern ändert '
       'titel/felder (felder = vollständige neue Liste) einer App. aktion=eintragen ergänzt einen Eintrag (werte="Distanz=5; Dauer=30"). '
       'aktion=lesen zeigt Überblick und letzte Einträge, aktion=liste alle Apps. Mini-Apps sind offline; nur eigene Seiten (html) dürfen '
-      'über await Junels.fetch(url) Adressen abfragen, die bei internet stehen und der Nutzer freigibt (z. B. Kurse, Fahrplan).';
+      'über await Junels.fetch(url) Adressen abfragen, die bei internet stehen und der Nutzer freigibt (z. B. Kurse, Fahrplan). '
+      'Eigene Seiten (html) haben außerdem: await Junels.pickFile(["gpx"]) → {name, text} zum Einlesen einer Datei, '
+      'Junels.open(url) für Links nach außen (Google Maps, Webseite) und Junels.map(element, {lines:[[[lat,lon],…]], markers:[{lat,lon,label}]}) '
+      'für eine OpenStreetMap-Karte (internet="tile.openstreetmap.org"). Keine externen Skripte/CDNs (Leaflet & Co. laden nicht), '
+      'kein localStorage. Für GPX-Touren gibt es das fertige Gadget „Touren-Karte (GPX)“.';
   @override
   List<ToolParam> get params => const [
         ToolParam('aktion', ParamType.enumeration, 'was tun', values: ['erstellen', 'ändern', 'eintragen', 'lesen', 'liste']),
@@ -979,3 +1072,17 @@ List<MiniField> parseGadgetInputs(String list, String prompt) {
   }
   return out.isEmpty ? promptInputs(prompt) : out;
 }
+
+/// Beschreibt der Text ein Werkzeug mit eigener Oberfläche (Datei einlesen, Karte, Knöpfe …)? Dann ist es ein Gadget,
+/// kein Skill – auch wenn es wie eine Anweisung („Du bist Entwickler … baue …“) formuliert ist.
+bool looksLikeApp(String s) => RegExp(
+        r'\bhtml\b|oberfläche|\bbutton|knopf|drag ?(&|und) ?drop|datei[^.]{0,40}(einles|auslesen|lesen|hochlad|wählen)|einlesen|auslesen|'
+        r'hochladen|upload|openstreetmap|\bosm\b|leaflet|landkarte|\bkarte\b|\bmap\b|\bgpx\b|tracker|eingabefeld|formular|rechner|kalkulator|'
+        r'diagramm|\bchart\b|dashboard|widget|anzeige über|infoleiste|mini-?app',
+        caseSensitive: false)
+    .hasMatch(s);
+
+/// Wünscht sich der Text eine GPX-/Touren-Karte? Dafür gibt es das fertige Gadget „Touren-Karte (GPX)“.
+bool wantsGpxGadget(String s) =>
+    RegExp(r'\bgp[xu]\b|\.gp[xu]\b|gpx-|wanderroute|wandertour|tourdaten', caseSensitive: false).hasMatch(s) &&
+    RegExp(r'karte|map|openstreetmap|\bosm\b|anzeig|darstell|km|höhenmeter|\bhm\b', caseSensitive: false).hasMatch(s);

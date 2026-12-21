@@ -2334,4 +2334,7 @@ const enStrings = <String, String>{
   'Läuft von selbst – geplant, wenn sich etwas ändert, oder als Ablauf': 'Runs on its own – scheduled, when something changes, or as a flow',
   'Eigene Oberfläche wie ein Trainings-Tracker – Junels baut es': 'Own interface like a training tracker – Junels builds it',
   'Anweisung einmal einfügen – beim Start fragt der Skill nach Webseite, Text …': 'Paste the instruction once – at start the skill asks for website, text …',
+  'Touren-Karte (GPX)': 'Tour map (GPX)',
+  'GPX-Datei einlesen: Tour auf OpenStreetMap, Kilometer, Höhenmeter, Dauer, Höhenprofil – Start und Ziel in Google Maps.': 'Load a GPX file: tour on OpenStreetMap, kilometres, elevation gain, duration, elevation profile – start and finish in Google Maps.',
+  'Datei zu groß (max. 10 MB)': 'File too large (max. 10 MB)',
 };

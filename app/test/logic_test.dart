@@ -1466,4 +1466,14 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
     expect(s.inputNames, 'Text, Zielgruppe');
     expect(builtinSkills.where((x) => x.command == 'ux-check'), hasLength(1));
   });
+
+  test('Gadget oder Skill: Werkzeug mit Oberfläche erkennen', () {
+    const gpx = 'Erstelle eine einzelne, eigenständige HTML-Datei, die eine .gpu-Datei einliest und in einer OpenStreetMap darstellt.';
+    expect(looksLikeApp(gpx), isTrue);
+    expect(looksLikeApp('Du bist ein erfahrener UX-Designer. Analysiere die Webseite und gib Empfehlungen.'), isFalse);
+    expect(wantsGpxGadget('ein Gadget welches ein .gpu file auslesen und in einer Openstreetmap darstellen kann'), isTrue);
+    expect(wantsGpxGadget('Was ist ein GPX-Track?'), isFalse);
+    expect(builtinMiniApps['gpx-tour']!.hosts, ['tile.openstreetmap.org']);
+    expect(builtinMiniApps['gpx-tour']!.html, contains('Junels.pickFile'));
+  });
 }

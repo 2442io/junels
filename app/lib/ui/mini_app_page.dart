@@ -3,7 +3,9 @@
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
@@ -11,6 +13,7 @@ import '../l10n.dart';
 import '../state/app_scope.dart';
 import '../state/mini_apps.dart';
 import '../state/voice_service.dart' show appLog;
+import 'markdown_lite.dart' show openExternalLink;
 import 'theme.dart';
 
 Future<void> openMiniApp(BuildContext context, String id) =>
@@ -81,6 +84,28 @@ class _MiniAppPageState extends State<MiniAppPage> {
           final id = (j['id'] as num?)?.toInt() ?? 0;
           final r = await miniAppFetch(a, j, log: (l) => appLog('Mini-App', l));
           await c.runJavaScript('Junels._reply($id, ${jsonEncode(r)})');
+        } else if (j['op'] == 'pick') {
+          // Datei wählen und als Text an die Seite geben (z. B. GPX)
+          final id = (j['id'] as num?)?.toInt() ?? 0;
+          Object? out;
+          try {
+            final r = await FilePicker.platform.pickFiles(type: FileType.any, withData: true);
+            final f = r?.files.firstOrNull;
+            if (f != null) {
+              final bytes = f.bytes ?? (f.path == null ? null : await File(f.path!).readAsBytes());
+              if (bytes != null && bytes.length <= 10 * 1024 * 1024) {
+                out = {'name': f.name, 'text': utf8.decode(bytes, allowMalformed: true)};
+              } else if (bytes != null && mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Datei zu groß (max. 10 MB)'))));
+              }
+            }
+          } catch (e) {
+            appLog('Mini-App', 'Datei wählen: $e', error: true);
+          }
+          await c.runJavaScript('Junels._reply($id, ${jsonEncode(out)})');
+        } else if (j['op'] == 'open') {
+          final url = '${j['url'] ?? ''}';
+          if (mounted) await openExternalLink(context, url);
         } else if (j['op'] == 'save') {
           final ok = await _store!.setData(a, j['data']);
           if (!ok && mounted) {

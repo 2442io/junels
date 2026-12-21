@@ -82,6 +82,10 @@ Kontrolle und Fachrollen lassen sich dort oder unter Einstellungen → KI → Ag
     open: 'gallery',
     body: '''Eine **Mini-App** ist ein kleines Werkzeug mit Eingabe, Liste, Überblick (gesamt, Schnitt, letzte 7 Tage) und Verlauf. Du bedienst sie selbst – sofort, ohne dass das Sprachmodell jedes Mal rechnet. Anders als ein **Skill**: Der ist eine Anleitung für Junels; eine Mini-App ist ein fertiges Werkzeug für dich.
 
+**Fertig dabei:** **Touren-Karte (GPX)** – GPX-Datei wählen, Tour auf OpenStreetMap mit Kilometern, Höhenmetern, Dauer und Höhenprofil; Start und Ziel in Google Maps. Beim ersten Öffnen die Kartenkacheln (tile.openstreetmap.org) freigeben.
+
+**Was Gadgets können:** eigene Eingaben und Listen speichern, Dateien einlesen, Links nach außen öffnen (mit Rückfrage), Karten zeigen und – nach deiner Freigabe – bestimmte Adressen im Internet abfragen. Fremde Skripte (CDNs) laden sie nicht.
+
 Eine Anweisung, die beim Start nach Webseite, Text … fragt, ist ein **Skill mit Eingaben** (siehe Hilfe „Skills“) – Gadgets sind Werkzeuge mit eigener Oberfläche.
 
 **So erstellst du eine Mini-App (ein Gadget)**

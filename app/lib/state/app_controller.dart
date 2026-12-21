@@ -9110,11 +9110,38 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     // „Bau mir eine Mini-App / ein Gadget / einen Skill: <Anweisung>“ – ist das eine fertige Anweisung (Prompt), wird daraus
     // sofort ein Skill mit Eingaben. Er fragt erst beim Aufruf nach Webseite, Text …, statt jetzt danach zu fragen.
     if (!voice && !headless && conv.id != feedId) {
-      final m = RegExp(r'^\s*(?:bau|erstell|mach|leg)\w*\s+(?:mir\s+)?(?:(?:eine?n?|ein)\s+)?(?:neue[sn]?\s+)?(?:mini-?app|gadget|skill)\s*[:\-–]\s*(.+)$',
+      final m = RegExp(r'^\s*(?:bau|erstell|mach|leg)\w*\s+(?:mir\s+)?(?:(?:eine?n?|ein)\s+)?(?:neue[sn]?\s+)?(mini-?app|gadget|skill)\s*[:\-–]\s*(.+)$',
               caseSensitive: false, dotAll: true)
           .firstMatch(input);
-      final body = m?.group(1)?.trim().replaceAll(RegExp(r'''^["'„“]+|["'“”]+$'''), '').trim();
-      if (body != null && looksLikePrompt(body)) {
+      final kind = m?.group(1)?.toLowerCase() ?? '';
+      final body = m?.group(2)?.trim().replaceAll(RegExp(r'''^["'„“]+|["'“”]+$'''), '').trim();
+      // GPX-/Touren-Karte: fertiges Gadget statt das Modell eine Seite schreiben zu lassen
+      final gpxWanted = wantsGpxGadget(m == null ? input : body!) &&
+          (m != null && kind != 'skill' || RegExp(r'gadget|mini-?app|tool|werkzeug', caseSensitive: false).hasMatch(input));
+      if (gpxWanted) {
+        final a = await miniApps.install(builtinMiniApps['gpx-tour']!, source: 'junels:gpx-tour', version: 1);
+        conv.entries
+          ..add(ChatEntry(role: 'user', text: input.trim(), shown: _shownFor(input)))
+          ..add(ChatEntry(
+              role: 'assistant',
+              text: isEnglish
+                  ? '🗺 Here is the gadget **${a.title}**: choose a GPX file – it shows the tour on OpenStreetMap with kilometres, '
+                      'elevation gain, duration and an elevation profile; start and finish open in Google Maps. '
+                      'The first time, allow the map tiles (tile.openstreetmap.org).'
+                  : '🗺 Dafür gibt es das Gadget **${a.title}**: GPX-Datei wählen – es zeigt die Tour auf OpenStreetMap mit Kilometern, '
+                      'Höhenmetern, Dauer und Höhenprofil; Start und Ziel öffnest du in Google Maps. '
+                      'Beim ersten Öffnen die Kartenkacheln (tile.openstreetmap.org) freigeben.')
+            ..apps = [a.id]);
+        if (conv.title == 'Neuer Chat' || conv.title.length > 40) conv.title = '🗺 ${a.title}';
+        conv.updated = DateTime.now();
+        if (identical(conv, current)) conv.seen = conv.updated;
+        await storage.saveConversation(conv);
+        notifyListeners();
+        onAnswer?.call('', true);
+        return;
+      }
+      // Eine Anweisung (Prompt) wird ein Skill – beschreibt sie aber ein Werkzeug mit Oberfläche, baut Junels ein Gadget
+      if (body != null && looksLikePrompt(body) && (kind == 'skill' || !looksLikeApp(body))) {
         final sk = skillFromPrompt(body);
         final names = sk.inputNames;
         conv.entries
