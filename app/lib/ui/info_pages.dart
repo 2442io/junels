@@ -14,6 +14,12 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.218.0', [
+    'Gadgets mit Eingaben: Eine Anweisung (Prompt) einmal speichern – was sich ändert (Webseite, Text, Zielgruppe …), fragt das Gadget erst beim Aufruf. Felder ausfüllen, „Los“, Junels startet einen neuen Chat; dort stehen nur Gadget-Name und Eingaben',
+    'Neues Gadget: Auswahl „Auftrag“ oder „Tracker / Liste“; Name und Eingaben werden aus der Anweisung vorgeschlagen ({{Platzhalter}} oder typische Begriffe wie Webseite, Text, Thema)',
+    '„Bau mir ein Gadget/eine Mini-App: <Anweisung>“ im Chat macht daraus sofort ein Auftrags-Gadget, statt nach der Webseite zu fragen',
+    'Neu bei Von Junels: Webseiten-Check (UX) und Text verbessern',
+  ]),
   ('1.217.0', [
     'Team: Kontrolle – prüft jedes Arbeitsergebnis, bevor du es siehst (Zahlen, Fristen und Beträge gegen die Quellen, Auftrag erfüllt, Ton und Anrede, Platzhalter). Texte mit Mängeln gehen einmal zurück und werden nachgebessert; bei Entwürfen und Dateien steht das Urteil gleich daneben',
     'Team: Fachrollen – Junels wählt je Auftrag selbst Büro, Finanzen, Übersetzung, Recherche oder Texte, mit eigenen Arbeitsregeln. An der Antwort steht klein, wer gearbeitet hat',

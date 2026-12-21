@@ -8900,7 +8900,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       bool noHistory = false,
       List<Attachment>? withDocs,
       bool forceCloud = false,
-      bool forceStrong = false}) async {
+      bool forceStrong = false,
+      String? shown}) async {
     if (!canChat && !forceCloud || input.trim().isEmpty) {
       onAnswer?.call('', true);
       return;
@@ -8917,10 +8918,12 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       _costumeTimer?.cancel();
       junelsTaskCostume.value = wear;
     }
+    _shown = shown == null ? null : (input.trim(), shown);
     try {
       await _send(input,
           voice: voice, onAnswer: onAnswer, onToolStart: onToolStart, target: target, noHistory: noHistory, withDocs: withDocs, forceCloud: forceCloud, forceStrong: forceStrong);
     } finally {
+      _shown = null;
       if (wear != null) {
         _costumeTimer?.cancel();
         _costumeTimer = Timer(const Duration(seconds: 45), () {
@@ -8931,6 +8934,15 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Timer? _costumeTimer;
+
+  /// Anzeige für den nächsten Auftrag (Gadget-Aufruf): (Text an das Modell, was im Chat steht)
+  (String, String)? _shown;
+  String? _shownFor(String input) {
+    final s = _shown;
+    if (s == null || s.$1 != input.trim()) return null;
+    _shown = null;
+    return s.$2;
+  }
 
   Future<void> _send(String input,
       {bool voice = false,
@@ -8950,7 +8962,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       }
       final docs = List<Attachment>.of(withDocs ?? attachments);
       if (withDocs == null) _attachments.remove(busyConv.id);
-      final ph = ChatEntry(role: 'user', text: input.trim(), attachments: docs.map((d) => d.name).toList());
+      final ph = ChatEntry(role: 'user', text: input.trim(), shown: _shownFor(input), attachments: docs.map((d) => d.name).toList());
       busyConv.entries.add(ph);
       _queue.add((conv: busyConv, text: input.trim(), docs: docs, placeholder: ph));
       notifyListeners();
@@ -8966,7 +8978,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           _pilotNotes.add(input.trim());
           browser.finishHandOver(true);
         }
-        final note = ChatEntry(role: 'user', text: input.trim());
+        final note = ChatEntry(role: 'user', text: input.trim(), shown: _shownFor(input));
         final i = here.entries.indexOf(ans);
         here.entries.insert(i < 0 ? here.entries.length : i, note);
         _noteEntries.add(note);
@@ -8985,7 +8997,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       final c = target ?? _ensureConversation();
       final docs = List<Attachment>.of(target != null ? const <Attachment>[] : attachments);
       _attachments.remove(c.id);
-      final ph = ChatEntry(role: 'user', text: input.trim(), attachments: docs.map((d) => d.name).toList());
+      final ph = ChatEntry(role: 'user', text: input.trim(), shown: _shownFor(input), attachments: docs.map((d) => d.name).toList());
       c.entries.add(ph);
       _queue.add((conv: c, text: input.trim(), docs: docs, placeholder: ph));
       statusMessage = 'Wartet, bis die laufende Antwort fertig ist';
@@ -9014,7 +9026,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       final job = webJobs.start(goal: jobCmd.group(2)!.trim());
       if (conv.id != feedId) {
         conv.entries
-          ..add(ChatEntry(role: 'user', text: input.trim()))
+          ..add(ChatEntry(role: 'user', text: input.trim(), shown: _shownFor(input)))
           ..add(ChatEntry(
               role: 'assistant',
               originId: 'job:${job.id}',
@@ -9028,7 +9040,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     // „Danke“, „passt“, „ok“ nach einer Antwort: nur reagieren, kein Modell nötig
     final ack = voice || onAnswer != null || headless || noHistory ? null : ackReaction(input);
     if (ack != null && conv.entries.isNotEmpty && conv.entries.last.role == 'assistant' && attachments.isEmpty && withDocs == null) {
-      conv.entries.add(ChatEntry(role: 'user', text: input.trim(), reaction: ack));
+      conv.entries.add(ChatEntry(role: 'user', text: input.trim(), shown: _shownFor(input), reaction: ack));
       conv.updated = DateTime.now(); if (identical(conv, current)) conv.seen = conv.updated;
       await storage.saveConversation(conv);
       notifyListeners();
@@ -9062,6 +9074,36 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           true);
       return;
     }
+    // „Bau mir eine Mini-App / ein Gadget: <Anweisung>“ – ist das eine fertige Anweisung (Prompt), wird daraus sofort ein
+    // Auftrags-Gadget. Es fragt erst beim Aufruf nach den Eingaben (Webseite, Text …), statt jetzt danach zu fragen.
+    if (!voice && !headless && conv.id != feedId) {
+      final m = RegExp(r'^\s*(?:bau|erstell|mach|leg)\w*\s+(?:mir\s+)?(?:(?:eine?n?|ein)\s+)?(?:neue[sn]?\s+)?(?:mini-?app|gadget)\s*[:\-–]\s*(.+)$',
+              caseSensitive: false, dotAll: true)
+          .firstMatch(input);
+      final body = m?.group(1)?.trim().replaceAll(RegExp(r'''^["'„“]+|["'“”]+$'''), '').trim();
+      if (body != null && looksLikePrompt(body)) {
+        final inputs = promptInputs(body);
+        final a = await miniApps.create(title: promptTitle(body), fields: inputs, prompt: body, convId: conv.id);
+        final names = inputs.map((f) => f.name).join(', ');
+        conv.entries
+          ..add(ChatEntry(role: 'user', text: input.trim(), shown: _shownFor(input) ?? '🧩 ${isEnglish ? 'New gadget' : 'Neues Gadget'}: ${a.title}'))
+          ..add(ChatEntry(
+              role: 'assistant',
+              text: isEnglish
+                  ? '🧩 I turned this into the gadget **${a.title}**. When you open it, it asks for: $names – then I get to work. '
+                      'You find it under Extensions → Gadgets.'
+                  : '🧩 Daraus habe ich das Gadget **${a.title}** gemacht. Beim Öffnen fragt es nach: $names – dann lege ich los. '
+                      'Du findest es unter Extensions → Gadgets.')
+            ..apps = [a.id]);
+        if (conv.title == 'Neuer Chat' || conv.title.length > 40) conv.title = '🧩 ${a.title}';
+        conv.updated = DateTime.now();
+        if (identical(conv, current)) conv.seen = conv.updated;
+        await storage.saveConversation(conv);
+        notifyListeners();
+        onAnswer?.call('', true);
+        return;
+      }
+    }
     // Web-Job-Skill: läuft selbstständig im Browser, Fortschritt als Karte (hier und in „Ergebnisse“)
     if (skill != null && (skill.job || skill.macro.isNotEmpty) && !headless) {
       final task = skillTask.trim();
@@ -9071,7 +9113,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           params: skill.macro.isEmpty ? const {} : parseParams(task, [...skill.macroParams.keys], defaults: skill.macroParams));
       if (conv.id != feedId) {
         conv.entries
-          ..add(ChatEntry(role: 'user', text: input.trim()))
+          ..add(ChatEntry(role: 'user', text: input.trim(), shown: _shownFor(input)))
           ..add(ChatEntry(
               role: 'assistant',
               skill: skill.name,
@@ -9100,7 +9142,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           ? 'I opened the call assistant. Check the details and when it suits you – then dial, and I\'ll do the talking.'
           : 'Ich habe den Anruf-Assistenten geöffnet. Prüf kurz Anliegen und Zeitfenster – dann wählen, und ich übernehme das Gespräch.';
       conv.entries
-        ..add(ChatEntry(role: 'user', text: input.trim()))
+        ..add(ChatEntry(role: 'user', text: input.trim(), shown: _shownFor(input)))
         ..add(ChatEntry(role: 'assistant', text: txt));
       conv.updated = DateTime.now(); if (identical(conv, current)) conv.seen = conv.updated;
       await storage.saveConversation(conv);
@@ -9145,7 +9187,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     if (eng0 == null) {
       runningConvId = null;
       conv.entries
-        ..add(ChatEntry(role: 'user', text: input.trim()))
+        ..add(ChatEntry(role: 'user', text: input.trim(), shown: _shownFor(input)))
         ..add(ChatEntry(role: 'assistant', error: usedCloud ? 'Kein Cloud-Anbieter eingerichtet (Einstellungen → Cloud & eigene Server).' : 'Kein Modell bereit.'));
       notifyListeners();
       onAnswer?.call('', true);

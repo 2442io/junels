@@ -93,6 +93,7 @@ class MiniApp {
     this.sourceVersion,
     List<String>? hosts,
     List<String>? wantedHosts,
+    this.prompt,
   })  : hosts = hosts ?? [],
         wantedHosts = wantedHosts ?? [],
         data = data ?? {'entries': <dynamic>[]},
@@ -134,6 +135,12 @@ class MiniApp {
   /// Angefragte, noch nicht freigegebene Adressen – die App fragt beim Öffnen
   List<String> wantedHosts;
 
+  /// Auftrags-Gadget: gespeicherte Anweisung; [fields] sind dann die Eingaben, die beim Aufruf abgefragt werden
+  /// (z. B. Webseite). null = klassische Mini-App mit Liste und Auswertung.
+  String? prompt;
+
+  bool get isPrompt => prompt != null && prompt!.trim().isNotEmpty;
+
   /// Zähler für Änderungen von außen (Junels trägt ein, neue Fassung) – die offene Ansicht lädt dann neu
   int rev = 0;
 
@@ -147,6 +154,7 @@ class MiniApp {
         'fields': [for (final f in fields) f.toJson()],
         if (chart != null) 'chart': chart,
         'custom': custom,
+        if (prompt != null) 'prompt': prompt,
         'what': what,
         'at': DateTime.now().toIso8601String(),
       };
@@ -167,6 +175,7 @@ class MiniApp {
         if (wantedHosts.isNotEmpty) 'wantedHosts': wantedHosts,
         if (source != null) 'source': source,
         if (sourceVersion != null) 'sourceVersion': sourceVersion,
+        if (prompt != null) 'prompt': prompt,
       };
 
   factory MiniApp.fromJson(Map<String, dynamic> j) => MiniApp(
@@ -185,6 +194,7 @@ class MiniApp {
         wantedHosts: [for (final h in (j['wantedHosts'] as List? ?? const [])) '$h'],
         source: j['source'] as String?,
         sourceVersion: (j['sourceVersion'] as num?)?.toInt(),
+        prompt: j['prompt'] as String?,
       );
 }
 
@@ -228,7 +238,14 @@ class MiniAppStore extends ChangeNotifier {
   }
 
   Future<MiniApp> create(
-      {required String title, required List<MiniField> fields, String? chart, String? html, String? convId, String? source, int? sourceVersion}) async {
+      {required String title,
+      required List<MiniField> fields,
+      String? chart,
+      String? html,
+      String? convId,
+      String? source,
+      int? sourceVersion,
+      String? prompt}) async {
     final a = MiniApp(
       source: source,
       sourceVersion: sourceVersion,
@@ -239,6 +256,7 @@ class MiniAppStore extends ChangeNotifier {
       chart: chart,
       custom: html != null,
       convId: convId,
+      prompt: prompt,
     );
     a.html = html ?? miniAppTemplate(a);
     apps.insert(0, a);
@@ -327,7 +345,7 @@ class MiniAppStore extends ChangeNotifier {
   Future<MiniApp> install(MiniAppPackage p, {required String source, int? version}) async {
     final have = bySource(source);
     if (have == null) {
-      final a = await create(title: p.title, fields: p.fields, chart: p.chart, html: p.html, source: source, sourceVersion: version);
+      final a = await create(title: p.title, fields: p.fields, chart: p.chart, html: p.html, source: source, sourceVersion: version, prompt: p.prompt);
       if (p.hosts.isNotEmpty) await requestHosts(a, p.hosts);
       return a;
     }
@@ -338,6 +356,7 @@ class MiniAppStore extends ChangeNotifier {
       a.chart = p.chart;
       a.custom = p.html != null;
       if (p.html != null) a.html = p.html!;
+      a.prompt = p.prompt;
       a.sourceVersion = version;
     });
     return have;
@@ -346,7 +365,10 @@ class MiniAppStore extends ChangeNotifier {
 
 /// Bauplan einer Mini-App ohne Daten – zum Teilen und für die mitgelieferten Start-Apps.
 class MiniAppPackage {
-  const MiniAppPackage({required this.title, this.description = '', this.fields = const [], this.chart, this.html, this.hosts = const []});
+  const MiniAppPackage({required this.title, this.description = '', this.fields = const [], this.chart, this.html, this.hosts = const [], this.prompt});
+
+  /// Auftrags-Gadget: gespeicherte Anweisung, Eingaben = [fields]
+  final String? prompt;
 
   /// Internet-Adressen, die die App braucht (werden beim Übernehmen angefragt, nicht freigegeben)
   final List<String> hosts;
@@ -360,7 +382,13 @@ class MiniAppPackage {
 
   factory MiniAppPackage.of(MiniApp a, {String description = ''}) =>
       MiniAppPackage(
-          title: a.title, description: description, fields: a.fields, chart: a.chart, html: a.custom ? a.html : null, hosts: a.custom ? a.hosts : const []);
+          title: a.title,
+          description: description,
+          fields: a.fields,
+          chart: a.chart,
+          html: a.custom ? a.html : null,
+          hosts: a.custom ? a.hosts : const [],
+          prompt: a.prompt);
 
   /// Als ZIP (miniapp.json) – so nimmt die Team-Bibliothek des Servers Pakete an. Daten gehen nie mit.
   Uint8List toZip() {
@@ -375,6 +403,7 @@ class MiniAppPackage {
             if (chart != null) 'chart': chart,
             if (html != null) 'html': html,
             if (hosts.isNotEmpty) 'hosts': hosts,
+            if (prompt != null) 'prompt': prompt,
           })));
     return Uint8List.fromList(ZipEncoder().encodeBytes(arc));
   }
@@ -387,13 +416,15 @@ class MiniAppPackage {
       final j = (jsonDecode(utf8.decode(f.content as List<int>)) as Map).cast<String, dynamic>();
       final fields = [for (final x in (j['fields'] as List? ?? const [])) if (x is Map) MiniField.fromJson(x.cast())];
       final html = j['html'] as String?;
-      if (fields.isEmpty && html == null) return null;
+      final prompt = j['prompt'] as String?;
+      if (fields.isEmpty && html == null && prompt == null) return null;
       return MiniAppPackage(
           title: '${j['title'] ?? 'Mini-App'}',
           description: '${j['description'] ?? ''}',
           fields: fields,
           chart: j['chart'] as String?,
           html: html,
+          prompt: prompt,
           hosts: html == null ? const [] : normalizeHosts([for (final h in (j['hosts'] as List? ?? const [])) '$h']));
     } catch (_) {
       return null;
@@ -401,7 +432,9 @@ class MiniAppPackage {
   }
 
   /// Was die App darf – vor dem ersten Öffnen gezeigt
-  String get permissions => html == null
+  String get permissions => prompt != null
+      ? 'Auftrags-Gadget: eine gespeicherte Anweisung für Junels. Beim Aufruf fragt es nach ${fields.map((f) => f.name).join(', ')} und startet einen Chat.'
+      : html == null
       ? 'Aus der Junels-Vorlage: Eingabe, Liste und Auswertung. Kein Netz, keine Daten außerhalb der App.'
       : hosts.isEmpty
           ? 'Eigene Seite (HTML/JavaScript) – läuft abgeschottet: kein Netz, keine Seiten von außen, nur ihre eigenen Daten.'
@@ -411,6 +444,20 @@ class MiniAppPackage {
 
 /// Mitgelieferte Start-Apps („Von Junels“)
 final builtinMiniApps = <String, MiniAppPackage>{
+  'ux-check': MiniAppPackage(
+      title: 'Webseiten-Check (UX)',
+      description: 'Usability, Customer Journey und Barrierefreiheit einer Webseite – mit priorisierten Empfehlungen.',
+      fields: const [MiniField('Webseite', 'link')],
+      prompt: 'Du bist ein erfahrener UX/UI-Designer und Usability-Experte. Analysiere die Webseite {{Webseite}} '
+          '(öffne sie und sieh sie dir an): Usability-Probleme, Navigation, Lesbarkeit, Barrierefreiheit und kritische Punkte der '
+          'Customer Journey. Gib konkrete, umsetzbare Empfehlungen und priorisiere sie (hoch/mittel/niedrig). '
+          'Am Ende eine kurze Checkliste.'),
+  'text-polish': MiniAppPackage(
+      title: 'Text verbessern',
+      description: 'Klarer, kürzer, passender Ton – du gibst Text und Zielgruppe an.',
+      fields: const [MiniField('Text', 'langtext'), MiniField('Zielgruppe', 'text')],
+      prompt: 'Überarbeite den folgenden Text für die Zielgruppe {{Zielgruppe}}: klarer, kürzer, aktive Sprache, '
+          'ohne den Inhalt zu verändern. Gib zuerst die überarbeitete Fassung, darunter höchstens 3 Stichpunkte, was du geändert hast.\n\n{{Text}}'),
   'training': MiniAppPackage(
       title: 'Trainings-Tracker',
       description: 'Läufe, Radtouren, Krafttraining – mit Wochen-Summe und Verlauf.',
@@ -837,4 +884,112 @@ Future<Map<String, Object?>> miniAppFetch(MiniApp a, Map<String, dynamic> req, {
   } finally {
     client.close(force: true);
   }
+}
+
+// ------------------------------------------------------------------------------------------ Auftrags-Gadgets
+// Gespeicherte Anweisung + Eingaben, die erst beim Aufruf abgefragt werden (Webseite, Text, Thema …).
+
+/// Eingaben aus der Anweisung ableiten: Platzhalter {{Name}} / [NAME] zuerst, sonst typische Begriffe.
+List<MiniField> promptInputs(String prompt) {
+  final out = <MiniField>[];
+  final seen = <String>{};
+  void add(String name, String type) {
+    final n = name.trim();
+    if (n.isEmpty || !seen.add(n.toLowerCase()) || out.length >= 6) return;
+    out.add(MiniField(n, type));
+  }
+
+  String typeFor(String n) => gadgetInputType(n);
+
+  for (final m in RegExp(r'\{\{\s*([^}]{1,30}?)\s*\}\}|\[([A-ZÄÖÜ][A-ZÄÖÜa-zäöüß _-]{1,28})\]').allMatches(prompt)) {
+    final n = (m.group(1) ?? m.group(2))!;
+    final nice = n == n.toUpperCase() ? '${n[0]}${n.substring(1).toLowerCase()}' : n;
+    add(nice, typeFor(nice));
+  }
+  if (out.isNotEmpty) return out;
+  final l = prompt.toLowerCase();
+  if (RegExp(r'webseite|website|\burl\b|landingpage|online-shop|homepage').hasMatch(l)) add('Webseite', 'link');
+  if (RegExp(r'\b(den|einen|folgenden|diesen) text\b|\btext:|dokument|e-mail|entwurf').hasMatch(l)) add('Text', 'langtext');
+  if (RegExp(r'\bthema\b').hasMatch(l)) add('Thema', 'text');
+  if (RegExp(r'\bprodukt\b').hasMatch(l)) add('Produkt', 'text');
+  if (RegExp(r'unternehmen|firma\b').hasMatch(l)) add('Unternehmen', 'text');
+  if (RegExp(r'zielgruppe').hasMatch(l)) add('Zielgruppe', 'text');
+  if (out.isEmpty) add('Eingabe', 'langtext');
+  return out;
+}
+
+/// Sieht der Text wie eine fertige Anweisung (Prompt) aus statt wie ein Tracker-Wunsch?
+bool looksLikePrompt(String s) {
+  final t = s.trim().toLowerCase();
+  if (RegExp(r'tracker|protokoll(iere)?|haushaltsbuch|tagebuch|liste (für|mit)|zähl|eintrag|eintragen|log\b').hasMatch(t) && t.length < 200) {
+    return false;
+  }
+  return t.length >= 120 ||
+      RegExp(r'^(du bist|agiere als|act as|you are|analysiere|erstelle|schreib|prüfe|übersetze|fasse)').hasMatch(t) ||
+      RegExp(r'\{\{[^}]+\}\}').hasMatch(t);
+}
+
+/// Kurzer Name aus der Anweisung („Du bist ein erfahrener UX/UI-Designer …“ → „UX/UI-Designer“).
+String promptTitle(String prompt) {
+  final role = RegExp(r'du bist (?:ein|eine)?\s*(?:erfahrene[rn]?|professionelle[rn]?|kreative[rn]?|\s)*([A-ZÄÖÜ][\wÄÖÜäöüß/+-]{2,40})', caseSensitive: false)
+      .firstMatch(prompt);
+  if (role != null) return role.group(1)!;
+  final first = prompt.trim().split(RegExp(r'[.\n:]')).first.trim();
+  return first.length > 40 ? '${first.substring(0, 40).trim()} …' : (first.isEmpty ? 'Gadget' : first);
+}
+
+/// Nachricht an Junels: Anweisung mit eingesetzten Eingaben (fehlende Platzhalter → Liste darunter).
+String composeGadget(String prompt, List<MiniField> inputs, Map<String, String> values) {
+  var text = prompt.trim();
+  final rest = <String>[];
+  for (final f in inputs) {
+    final v = (values[f.name] ?? '').trim();
+    var used = false;
+    for (final ph in ['{{${f.name}}}', '{{ ${f.name} }}', '[${f.name.toUpperCase()}]', '[${f.name}]']) {
+      if (text.contains(ph)) {
+        text = text.replaceAll(ph, v.isEmpty ? '(nicht angegeben)' : v);
+        used = true;
+      }
+    }
+    if (!used && v.isNotEmpty) rest.add('- ${f.name}: $v');
+  }
+  if (rest.isNotEmpty) text = '$text\n\nEingaben:\n${rest.join('\n')}';
+  return text;
+}
+
+/// Was im Chat als „Dein Auftrag“ steht: Gadget-Name und die Eingaben – nicht die ganze Anweisung.
+String gadgetShown(String title, List<MiniField> inputs, Map<String, String> values) {
+  final b = StringBuffer('🧩 $title');
+  for (final f in inputs) {
+    final v = (values[f.name] ?? '').trim();
+    if (v.isEmpty) continue;
+    b.write('\n${f.name}: ${v.length > 300 ? '${v.substring(0, 300)} …' : v}');
+  }
+  return b.toString();
+}
+
+/// Art einer Eingabe nach ihrem Namen: link (Webseite), langtext (Text, Mail …) oder text
+String gadgetInputType(String name) {
+  final l = name.toLowerCase();
+  if (RegExp(r'webseite|website|url|link|seite|domain|shop').hasMatch(l)) return 'link';
+  if (RegExp(r'text|inhalt|dokument|mail|entwurf|beschreibung|notizen').hasMatch(l)) return 'langtext';
+  return 'text';
+}
+
+/// „Webseite:link, Zielgruppe, Text:langtext“ → Eingaben; leer → aus der Anweisung ableiten
+List<MiniField> parseGadgetInputs(String list, String prompt) {
+  final out = <MiniField>[];
+  final seen = <String>{};
+  for (final raw in list.split(RegExp(r'[,;\n]'))) {
+    final parts = raw.split(':').map((x) => x.trim()).toList();
+    final name = parts.first;
+    if (name.isEmpty || !seen.add(name.toLowerCase())) continue;
+    final t = parts.length > 1 ? parts[1].toLowerCase() : '';
+    final type = const {'link', 'langtext', 'text'}.contains(t)
+        ? t
+        : (t == 'url' || t == 'webseite' ? 'link' : (t == 'lang' || t == 'mehrzeilig' ? 'langtext' : gadgetInputType(name)));
+    out.add(MiniField(name, type));
+    if (out.length >= 8) break;
+  }
+  return out.isEmpty ? promptInputs(prompt) : out;
 }

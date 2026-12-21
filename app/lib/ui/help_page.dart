@@ -82,6 +82,12 @@ Kontrolle und Fachrollen lassen sich dort oder unter Einstellungen → KI → Ag
     open: 'gallery',
     body: '''Eine **Mini-App** ist ein kleines Werkzeug mit Eingabe, Liste, Überblick (gesamt, Schnitt, letzte 7 Tage) und Verlauf. Du bedienst sie selbst – sofort, ohne dass das Sprachmodell jedes Mal rechnet. Anders als ein **Skill**: Der ist eine Anleitung für Junels; eine Mini-App ist ein fertiges Werkzeug für dich.
 
+**Zwei Arten von Gadgets**
+- **Auftrag mit Eingaben:** eine Anweisung (Prompt), die du immer wieder brauchst – z. B. „Du bist UX-Experte, analysiere die Webseite {{Webseite}} …“. Was sich jedes Mal ändert (Webseite, Text, Zielgruppe …), fragt das Gadget erst beim Aufruf: Felder ausfüllen, **Los** – Junels startet einen neuen Chat. Platzhalter schreibst du als `{{Name}}`; ohne Platzhalter erkennt Junels typische Eingaben (Webseite, Text, Thema …) selbst. Im Chat steht dann nur Gadget-Name und deine Eingaben.
+- **Tracker / Liste:** ein Werkzeug mit Eingabe, Liste und Auswertung (siehe unten).
+
+Auch im Chat: „Bau mir ein Gadget: <deine Anweisung>“ – ist das eine Anweisung, wird sofort ein Auftrags-Gadget daraus, statt jetzt nach der Webseite zu fragen.
+
 **So erstellst du eine Mini-App (ein Gadget)**
 1. **Mit dem Knopf:** Schnellmenü → **Extensions** → **Neues Gadget** (oder Extensions → Gadgets → *Meine* → **Neues Gadget**). Beschreib in einem Satz, was es können soll – Junels baut es im Chat.
 2. **Per Satz im Chat:** „Bau mir einen Tracker für mein Training mit Distanz in km, Dauer in Minuten und Gefühl gut/mittel/schwer.“ Junels legt sie an; unter der Antwort erscheint die Karte **Öffnen**.

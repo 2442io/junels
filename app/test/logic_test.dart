@@ -1438,4 +1438,26 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
           '1. An welche Adresse soll die Mail gehen? → max@example.at\n2. Welcher Termin passt dir? → Dienstag 10 Uhr');
     });
   });
+
+  group('Auftrags-Gadgets', () {
+    const ux = 'Du bist ein erfahrener UX/UI-Designer und Usability-Experte. Deine Aufgabe ist es, das Design einer Webseite '
+        'zu analysieren und zu verbessern, um die Usability und die Customer Journey zu optimieren.';
+    test('Anweisung erkennen, Name und Eingaben vorschlagen', () {
+      expect(looksLikePrompt(ux), isTrue);
+      expect(looksLikePrompt('Tracker für mein Training'), isFalse);
+      expect(promptTitle(ux), 'UX/UI-Designer');
+      final inputs = promptInputs(ux);
+      expect(inputs.map((f) => f.name), ['Webseite']);
+      expect(inputs.first.type, 'link');
+      expect(promptInputs('Fasse {{Text}} für {{Zielgruppe}} zusammen').map((f) => '${f.name}:${f.type}'), ['Text:langtext', 'Zielgruppe:text']);
+    });
+    test('Eingaben einsetzen und kurz anzeigen', () {
+      final inputs = [const MiniField('Webseite', 'link')];
+      final text = composeGadget(ux, inputs, {'Webseite': 'https://example.at'});
+      expect(text, contains('Eingaben:\n- Webseite: https://example.at'));
+      expect(composeGadget('Prüfe {{Webseite}}.', inputs, {'Webseite': 'https://a.at'}), 'Prüfe https://a.at.');
+      expect(gadgetShown('UX-Check', inputs, {'Webseite': 'https://a.at'}), '🧩 UX-Check\nWebseite: https://a.at');
+      expect(parseGadgetInputs('Webseite:link, Zielgruppe', ux).map((f) => f.type), ['link', 'text']);
+    });
+  });
 }

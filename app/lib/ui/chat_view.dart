@@ -1061,7 +1061,7 @@ class _UserBubble extends StatelessWidget {
                     if (entry.reaction != null) Padding(padding: const EdgeInsets.only(left: 8), child: Text(entry.reaction!, style: const TextStyle(fontSize: 14))),
                   ]),
                   const SizedBox(height: 3),
-                  Text(entry.text, style: TextStyle(fontSize: 15, height: 1.4, color: c.muted)),
+                  Text(entry.shown ?? entry.text, style: TextStyle(fontSize: 15, height: 1.4, color: c.muted)),
                   if (app.isQueued(entry)) Text(tr('⏳ wartet auf die laufende Antwort'), style: TextStyle(fontSize: 12, color: c.faint)),
                 ]),
               ),
@@ -1119,7 +1119,7 @@ class _UserBubble extends StatelessWidget {
                           child: Icon(Icons.mic, size: 14, color: scheme.onSurfaceVariant),
                         ),
                       ),
-                    TextSpan(text: entry.text),
+                    TextSpan(text: entry.shown ?? entry.text),
                     if (app.isQueued(entry))
                       TextSpan(
                         text: tr('\n⏳ wartet auf die laufende Antwort'),

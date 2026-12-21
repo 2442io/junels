@@ -268,6 +268,7 @@ class ChatEntry {
   ChatEntry({
     required this.role,
     this.text = '',
+    this.shown,
     List<StepLog>? steps,
     this.attachments = const [],
     this.error,
@@ -363,6 +364,9 @@ class ChatEntry {
   /// Mini-Apps, die diese Antwort erstellt, geändert oder befüllt hat (ids) – Karte „Öffnen“
   List<String>? apps;
 
+  /// Anzeige statt [text] (z. B. Gadget-Aufruf: Name und Eingaben statt der ganzen Anweisung) – das Modell bekommt [text]
+  String? shown;
+
   /// Fachrolle, die den Auftrag bearbeitet hat (crewRoles: buero, finanzen, uebersetzung, recherche, text)
   String? crew;
 
@@ -394,6 +398,7 @@ class ChatEntry {
         if (changes != null && changes!.isNotEmpty) 'changes': changes,
         if (apps != null && apps!.isNotEmpty) 'apps': apps,
         if (crew != null) 'crew': crew,
+        if (shown != null) 'shown': shown,
         if (review != null) 'review': review,
         if (rating != null) 'rating': rating,
         if ((feedback ?? '').isNotEmpty) 'feedback': feedback,
@@ -449,6 +454,7 @@ class ChatEntry {
         ..changes = j['changes'] == null ? null : [for (final x in (j['changes'] as List)) if (x is Map) x.map((k, v) => MapEntry('$k', '$v'))]
         ..apps = j['apps'] == null ? null : [for (final x in (j['apps'] as List)) '$x']
         ..crew = j['crew'] as String?
+        ..shown = j['shown'] as String?
         ..review = (j['review'] as Map?)?.cast<String, dynamic>();
 }
 

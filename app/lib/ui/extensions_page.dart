@@ -196,7 +196,9 @@ class _ExtensionsPageState extends State<ExtensionsPage> {
         if (show('gadget') && (mine.isNotEmpty || builtin.isNotEmpty || _q.isEmpty)) {
           body.add(section(tr('Gadgets'), [
             for (final a in mine)
-              tile(Icons.widgets_outlined, a.title, '${a.entries.length} ${tr('Einträge')}', () => openMiniApp(context, a.id)),
+              tile(a.isPrompt ? Icons.play_circle_outline : Icons.widgets_outlined, a.title,
+                  a.isPrompt ? '${tr('fragt nach')}: ${a.fields.map((f) => f.name).join(', ')}' : '${a.entries.length} ${tr('Einträge')}',
+                  () => openMiniApp(context, a.id)),
             for (final e in builtin)
               tile(Icons.widgets_outlined, tr(e.value.title), tr(e.value.description), () => openGallery(context),
                   tint: c.muted, trailing: Text(tr('Übernehmen'), style: t.labelMedium?.copyWith(color: c.mint))),
