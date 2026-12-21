@@ -10,6 +10,9 @@ class BackgroundWork {
   static const _files = MethodChannel('junels/files');
   static final Map<String, String> _active = {};
 
+  /// Läuft gerade etwas als Vordergrunddienst (Antwort, Laden, Auftrag)?
+  static bool get busy => _active.isNotEmpty;
+
   /// Arbeit [key] beginnt; [text] erscheint in der Benachrichtigung.
   static Future<void> begin(String key, String text) async {
     if (!Platform.isAndroid) return;

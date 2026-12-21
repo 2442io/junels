@@ -14,6 +14,10 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.216.0', [
+    'Android: Liegt Junels länger als 2 Minuten im Hintergrund und läuft nichts, gibt er die Modelle frei – Android beendet die App dann nicht mehr wegen Speichermangel. Beim Zurückkommen lädt Junels das Modell von selbst wieder',
+    'Absturz-Meldung: Beendet Android Junels im Hintergrund, weil Speicher knapp ist, ist das kein Absturz mehr – es steht nur noch im Protokoll. Echte Abstürze zeigen jetzt, ob Junels dabei im Vordergrund oder Hintergrund war',
+  ]),
   ('1.215.0', [
     'Extensions: Skills & Automatisierung, Gadgets und Code scannen in einem Menüpunkt – ganz oben im Schnellmenü, am Mac in der Leiste. Eine Seite mit Suche über alles, Filtern (Skills, Automatisierung, Gadgets, Werkzeuge) und „Neu“ direkt oben: Neuer Skill, Neue Automatisierung, Neues Gadget',
     'Galerie heißt jetzt Gadgets. Neue Gadgets (Mini-Apps) gibt es jetzt per Knopf „Neues Gadget“ – einen Satz eingeben, Junels baut es im Chat',

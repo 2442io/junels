@@ -145,7 +145,18 @@ object JunelsDevice {
                             android.app.ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE -> "zu viel Speicher/Rechenzeit"
                             else -> "Start fehlgeschlagen"
                         }
-                        parts.add("System: $why · ${java.util.Date(info.timestamp)} · PSS ${info.pss / 1024} MB · ${info.description ?: ""}")
+                        val imp = info.importance
+                        val where = when {
+                            imp <= android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND -> "im Vordergrund"
+                            imp <= android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_PERCEPTIBLE -> "sichtbar/Dienst"
+                            else -> "im Hintergrund"
+                        }
+                        val line = "System: $why · $where · ${java.util.Date(info.timestamp)} · PSS ${info.pss / 1024} MB · ${info.description ?: ""}"
+                        // Speicher knapp, während Junels im Hintergrund lag: das ist kein Absturz, sondern Android räumt auf
+                        // (passiert jeder App). Nur ins Protokoll, keine Absturz-Meldung.
+                        val quiet = info.reason == android.app.ApplicationExitInfo.REASON_LOW_MEMORY &&
+                            imp > android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_PERCEPTIBLE
+                        parts.add(if (quiet) "[leise] $line" else line)
                     }
                 } else if (info != null && seen == 0L) {
                     prefs.edit().putLong("exitSeen", info.timestamp).apply()

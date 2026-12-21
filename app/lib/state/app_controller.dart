@@ -975,7 +975,16 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     }
     if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
       _backgroundSince ??= DateTime.now();
+      _scheduleBackgroundRelease();
     } else if (state == AppLifecycleState.resumed) {
+      _bgRelease?.cancel();
+      _bgRelease = null;
+      final back = _reloadAfterBackground;
+      _reloadAfterBackground = null;
+      if (back != null && engine == null && status != EngineStatus.loading && models.any((m) => m.id == back.id)) {
+        appLog('Speicher', '${back.displayName} wird nach dem Hintergrund wieder geladen');
+        unawaited(loadModel(back, remember: false));
+      }
       unawaited(notifier.syncNative());
       unawaited(_syncFeedFromDisk());
       unawaited(refreshNextEvent());
@@ -988,6 +997,36 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         newConversation();
       }
     }
+  }
+
+  // Android: Ein geladenes Modell belegt Gigabytes. Liegt Junels damit im Hintergrund, beendet das System die App
+  // als Erstes („zu wenig Arbeitsspeicher“) – beim Zurückkommen startet sie dann ganz neu. Deshalb nach ein paar
+  // Minuten im Hintergrund das Modell freigeben, wenn gerade nichts läuft, und beim Zurückkommen von selbst wieder laden.
+  static const backgroundRelease = Duration(minutes: 2);
+  Timer? _bgRelease;
+  StoredModel? _reloadAfterBackground;
+
+  void _scheduleBackgroundRelease() {
+    if (!Platform.isAndroid || _bgRelease != null) return;
+    _bgRelease = Timer(backgroundRelease, () async {
+      _bgRelease = null;
+      if (_backgroundSince == null) return; // schon zurück
+      // Läuft etwas (Antwort, Gespräch, Laden, Auftrag im Hintergrund)? Dann später nochmals prüfen.
+      if (running || conversation.active || status == EngineStatus.loading || BackgroundWork.busy) {
+        _scheduleBackgroundRelease();
+        return;
+      }
+      final m = loadedModel;
+      if (engine == null && strongEngine == null && voiceEngine == null) return;
+      appLog('Speicher', 'Im Hintergrund: Modelle freigegeben, damit Android Junels nicht beendet');
+      if (strongEngine != null) await _disposeStrong();
+      if (voiceEngine != null) await _disposeVoiceModel();
+      if (m != null) {
+        _reloadAfterBackground = m;
+        await unloadModel(notify: false);
+      }
+      notifyListeners();
+    });
   }
 
   @override
@@ -1094,6 +1133,11 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     if (!DeviceBridge.supported) return;
     final t = await deviceBridge.takeCrash();
     if (t == null || t.trim().isEmpty) return;
+    // Von Android im Hintergrund beendet (Speicher knapp) – kein Absturz, nur ins Protokoll
+    if (t.startsWith('[leise] ') && !t.contains('\n')) {
+      appLog('Speicher', 'Android hat Junels im Hintergrund beendet: ${t.substring(8)}');
+      return;
+    }
     appLog('Absturz', t, error: true);
     lastCrash.value = t;
     notifyListeners();
