@@ -1460,4 +1460,10 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
       expect(parseGadgetInputs('Webseite:link, Zielgruppe', ux).map((f) => f.type), ['link', 'text']);
     });
   });
+
+  test('Skill mit Eingaben: Namen ohne Art', () {
+    final s = builtinSkills.firstWhere((x) => x.id == 'b-text-polish');
+    expect(s.inputNames, 'Text, Zielgruppe');
+    expect(builtinSkills.where((x) => x.command == 'ux-check'), hasLength(1));
+  });
 }

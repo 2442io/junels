@@ -643,6 +643,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       await liveDocs.load();
       miniApps.file = File('${storage.root.path}/mini_apps.json');
       await miniApps.load();
+      await _migratePromptGadgets();
       miniApps.addListener(notifyListeners);
       imageVersions.file = File('${storage.root.path}/image_versions.json');
       await imageVersions.load();
@@ -8935,6 +8936,38 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
 
   Timer? _costumeTimer;
 
+  /// Skill aus einer Anweisung (Prompt) – Eingaben werden beim Aufruf abgefragt (Webseite, Text …).
+  /// So entstehen auch „Bau mir ein Gadget: <Anweisung>“ und das Schnell-Anlegen in Extensions.
+  Skill skillFromPrompt(String prompt, {String? title, List<MiniField>? inputs}) {
+    final p = prompt.trim();
+    final name = (title ?? '').trim().isEmpty ? promptTitle(p) : title!.trim();
+    final ins = inputs ?? promptInputs(p);
+    final firstSentence = p.split(RegExp(r'(?<=[.!?])\s|\n')).firstWhere((x) => x.trim().length > 15, orElse: () => p).trim();
+    final s = Skill(
+      id: 'u-${DateTime.now().microsecondsSinceEpoch}',
+      name: name,
+      slug: skills.uniqueSlug(name),
+      when: firstSentence.length > 180 ? '${firstSentence.substring(0, 180)}…' : firstSentence,
+      instructions: p,
+      inputs: ins.map((f) => f.type == 'text' ? f.name : '${f.name}:${f.type}').join(', '),
+      icon: 'play_circle',
+      auto: false,
+    );
+    skills.upsert(s);
+    return s;
+  }
+
+  /// Frühere Auftrags-Gadgets (Mini-Apps mit Anweisung) sind jetzt Skills mit Eingaben – einmalig umziehen.
+  Future<void> _migratePromptGadgets() async {
+    final old = [for (final a in miniApps.apps) if (a.isPrompt) a];
+    for (final a in old) {
+      final builtin = switch (a.source) { 'junels:ux-check' => true, 'junels:text-polish' => true, _ => false };
+      if (!builtin) skillFromPrompt(a.prompt!, title: a.title, inputs: a.fields);
+      await miniApps.remove(a);
+    }
+    if (old.isNotEmpty) appLog('Skills', '${old.length} Auftrags-Gadget(s) in Skills mit Eingaben umgewandelt');
+  }
+
   /// Anzeige für den nächsten Auftrag (Gadget-Aufruf): (Text an das Modell, was im Chat steht)
   (String, String)? _shown;
   String? _shownFor(String input) {
@@ -9074,28 +9107,27 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           true);
       return;
     }
-    // „Bau mir eine Mini-App / ein Gadget: <Anweisung>“ – ist das eine fertige Anweisung (Prompt), wird daraus sofort ein
-    // Auftrags-Gadget. Es fragt erst beim Aufruf nach den Eingaben (Webseite, Text …), statt jetzt danach zu fragen.
+    // „Bau mir eine Mini-App / ein Gadget / einen Skill: <Anweisung>“ – ist das eine fertige Anweisung (Prompt), wird daraus
+    // sofort ein Skill mit Eingaben. Er fragt erst beim Aufruf nach Webseite, Text …, statt jetzt danach zu fragen.
     if (!voice && !headless && conv.id != feedId) {
-      final m = RegExp(r'^\s*(?:bau|erstell|mach|leg)\w*\s+(?:mir\s+)?(?:(?:eine?n?|ein)\s+)?(?:neue[sn]?\s+)?(?:mini-?app|gadget)\s*[:\-–]\s*(.+)$',
+      final m = RegExp(r'^\s*(?:bau|erstell|mach|leg)\w*\s+(?:mir\s+)?(?:(?:eine?n?|ein)\s+)?(?:neue[sn]?\s+)?(?:mini-?app|gadget|skill)\s*[:\-–]\s*(.+)$',
               caseSensitive: false, dotAll: true)
           .firstMatch(input);
       final body = m?.group(1)?.trim().replaceAll(RegExp(r'''^["'„“]+|["'“”]+$'''), '').trim();
       if (body != null && looksLikePrompt(body)) {
-        final inputs = promptInputs(body);
-        final a = await miniApps.create(title: promptTitle(body), fields: inputs, prompt: body, convId: conv.id);
-        final names = inputs.map((f) => f.name).join(', ');
+        final sk = skillFromPrompt(body);
+        final names = sk.inputNames;
         conv.entries
-          ..add(ChatEntry(role: 'user', text: input.trim(), shown: _shownFor(input) ?? '🧩 ${isEnglish ? 'New gadget' : 'Neues Gadget'}: ${a.title}'))
+          ..add(ChatEntry(role: 'user', text: input.trim(), shown: _shownFor(input) ?? '🧩 ${isEnglish ? 'New skill' : 'Neuer Skill'}: ${sk.name}'))
           ..add(ChatEntry(
               role: 'assistant',
+              skill: sk.name,
               text: isEnglish
-                  ? '🧩 I turned this into the gadget **${a.title}**. When you open it, it asks for: $names – then I get to work. '
-                      'You find it under Extensions → Gadgets.'
-                  : '🧩 Daraus habe ich das Gadget **${a.title}** gemacht. Beim Öffnen fragt es nach: $names – dann lege ich los. '
-                      'Du findest es unter Extensions → Gadgets.')
-            ..apps = [a.id]);
-        if (conv.title == 'Neuer Chat' || conv.title.length > 40) conv.title = '🧩 ${a.title}';
+                  ? '🧩 I saved this as the skill **${sk.name}** (`/${sk.command}`). When you start it, it asks for: $names – then I get to work. '
+                      'You find it under Extensions → Skills; you can also give it a schedule there.'
+                  : '🧩 Daraus habe ich den Skill **${sk.name}** gemacht (`/${sk.command}`). Beim Starten fragt er nach: $names – dann lege ich los. '
+                      'Du findest ihn unter Extensions → Skills; dort kannst du ihm auch einen Zeitplan geben.'));
+        if (conv.title == 'Neuer Chat' || conv.title.length > 40) conv.title = '🧩 ${sk.name}';
         conv.updated = DateTime.now();
         if (identical(conv, current)) conv.seen = conv.updated;
         await storage.saveConversation(conv);

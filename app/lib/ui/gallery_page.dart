@@ -12,152 +12,54 @@ import '../state/app_scope.dart';
 import '../state/mini_apps.dart';
 import 'mini_app_page.dart';
 import 'nav.dart' show ShellNav, AppSection;
+import 'skill_run_page.dart' show createSkillQuick;
 import 'skills_page.dart' show showSkillImport;
 import 'theme.dart';
 
 Future<void> openGallery(BuildContext context, {String tab = 'junels'}) =>
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => GalleryPage(tab: tab)));
 
-/// Neues Gadget – zwei Arten:
-/// • Auftrag mit Eingaben: gespeicherte Anweisung (Prompt); beim Aufruf fragt das Gadget nach Webseite, Text … und startet.
-/// • Tracker/Liste: Junels baut im Chat ein Werkzeug mit Feldern, Liste und Auswertung.
-Future<void> createGadget(BuildContext context, {String initial = ''}) async {
-  final result = await showDialog<_NewGadget>(context: context, builder: (_) => _NewGadgetDialog(initial: initial));
-  if (result == null || !context.mounted) return;
-  final app = AppScope.read(context);
-  if (result.prompt != null) {
-    final a = await app.miniApps.create(title: result.title, fields: result.inputs, prompt: result.prompt);
-    if (context.mounted) await openMiniApp(context, a.id);
+/// Neues Gadget: ein Werkzeug mit eigener Oberfläche (Felder, Liste, Auswertung) – Junels baut es im Chat.
+/// Eine Anweisung, die beim Start nach Webseite, Text … fragt, ist ein Skill mit Eingaben (→ createSkillQuick).
+Future<void> createGadget(BuildContext context) async {
+  final ctl = TextEditingController();
+  final r = await showDialog<(String, bool)>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      icon: const Icon(Icons.widgets_outlined),
+      title: Text(tr('Neues Gadget')),
+      content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        TextField(
+          controller: ctl,
+          autofocus: true,
+          minLines: 2,
+          maxLines: 6,
+          decoration: InputDecoration(hintText: tr('z. B. Tracker für mein Training mit Distanz, Dauer und Gefühl')),
+        ),
+        const SizedBox(height: 8),
+        Text(tr('Ein Werkzeug mit Feldern, Liste und Auswertung – Junels baut es im Chat.'), style: Theme.of(ctx).textTheme.bodySmall),
+        const SizedBox(height: 4),
+        Text(tr('Eine Anweisung, die beim Start nach Webseite, Text … fragt? Das ist ein Skill.'), style: Theme.of(ctx).textTheme.bodySmall),
+      ]),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Abbrechen'))),
+        TextButton(onPressed: () => Navigator.pop(ctx, (ctl.text, true)), child: Text(tr('Als Skill anlegen'))),
+        FilledButton(onPressed: () => Navigator.pop(ctx, (ctl.text, false)), child: Text(tr('Bauen'))),
+      ],
+    ),
+  );
+  if (r == null || !context.mounted) return;
+  final (what, asSkill) = r;
+  if (asSkill || looksLikePrompt(what)) {
+    await createSkillQuick(context, initial: what.trim());
     return;
   }
+  if (what.trim().isEmpty) return;
+  final app = AppScope.read(context);
   context.getInheritedWidgetOfExactType<ShellNav>()?.go(AppSection.chat);
   Navigator.of(context).popUntil((r) => r.isFirst);
   app.newConversation();
-  unawaited(app.send('${tr('Bau mir eine Mini-App')}: ${result.title}'));
-}
-
-class _NewGadget {
-  const _NewGadget(this.title, {this.prompt, this.inputs = const []});
-  final String title;
-  final String? prompt;
-  final List<MiniField> inputs;
-}
-
-class _NewGadgetDialog extends StatefulWidget {
-  const _NewGadgetDialog({this.initial = ''});
-  final String initial;
-
-  @override
-  State<_NewGadgetDialog> createState() => _NewGadgetDialogState();
-}
-
-class _NewGadgetDialogState extends State<_NewGadgetDialog> {
-  late final _text = TextEditingController(text: widget.initial);
-  final _title = TextEditingController();
-  final _inputs = TextEditingController();
-  late bool _prompt = widget.initial.isEmpty || looksLikePrompt(widget.initial);
-  bool _titleTouched = false, _inputsTouched = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _derive();
-  }
-
-  void _derive() {
-    final p = _text.text.trim();
-    if (!_titleTouched) _title.text = p.isEmpty ? '' : promptTitle(p);
-    if (!_inputsTouched) {
-      _inputs.text = p.isEmpty ? '' : promptInputs(p).map((f) => f.type == 'text' ? f.name : '${f.name}:${f.type}').join(', ');
-    }
-  }
-
-  @override
-  void dispose() {
-    _text.dispose();
-    _title.dispose();
-    _inputs.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
-    return AlertDialog(
-      icon: const Icon(Icons.widgets_outlined),
-      title: Text(tr('Neues Gadget')),
-      content: SizedBox(
-        width: 520,
-        child: SingleChildScrollView(
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            SegmentedButton<bool>(
-              segments: [
-                ButtonSegment(value: true, icon: const Icon(Icons.play_circle_outline), label: Text(tr('Auftrag'))),
-                ButtonSegment(value: false, icon: const Icon(Icons.list_alt), label: Text(tr('Tracker / Liste'))),
-              ],
-              selected: {_prompt},
-              onSelectionChanged: (v) => setState(() => _prompt = v.first),
-            ),
-            const SizedBox(height: 8),
-            Text(
-                _prompt
-                    ? tr('Eine Anweisung, die du immer wieder brauchst. Was sich ändert (Webseite, Text …), fragt das Gadget erst beim Aufruf.')
-                    : tr('Ein Werkzeug mit Feldern, Liste und Auswertung – Junels baut es im Chat.'),
-                style: t.bodySmall),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _text,
-              autofocus: widget.initial.isEmpty,
-              minLines: _prompt ? 5 : 2,
-              maxLines: _prompt ? 14 : 4,
-              onChanged: (_) => setState(_derive),
-              decoration: InputDecoration(
-                labelText: _prompt ? tr('Anweisung') : tr('Was soll es können?'),
-                hintText: _prompt
-                    ? tr('z. B. Du bist UX-Experte. Analysiere die Webseite {{Webseite}} und gib priorisierte Empfehlungen.')
-                    : tr('z. B. Tracker für mein Training mit Distanz, Dauer und Gefühl'),
-                hintMaxLines: 3,
-                border: const OutlineInputBorder(),
-              ),
-            ),
-            if (_prompt) ...[
-              const SizedBox(height: 12),
-              TextField(
-                controller: _title,
-                onChanged: (_) => _titleTouched = true,
-                decoration: InputDecoration(labelText: tr('Name')),
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: _inputs,
-                onChanged: (_) => _inputsTouched = true,
-                decoration: InputDecoration(
-                  labelText: tr('Eingaben beim Aufruf'),
-                  helperText: tr('Komma-getrennt, z. B. Webseite:link, Zielgruppe, Text:langtext'),
-                  helperMaxLines: 2,
-                ),
-              ),
-            ],
-          ]),
-        ),
-      ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('Abbrechen'))),
-        FilledButton(
-          onPressed: () {
-            final p = _text.text.trim();
-            if (p.isEmpty) return;
-            Navigator.pop(
-                context,
-                _prompt
-                    ? _NewGadget(_title.text.trim().isEmpty ? promptTitle(p) : _title.text.trim(), prompt: p, inputs: parseGadgetInputs(_inputs.text, p))
-                    : _NewGadget(p));
-          },
-          child: Text(_prompt ? tr('Speichern') : tr('Bauen')),
-        ),
-      ],
-    );
-  }
+  unawaited(app.send('${tr('Bau mir eine Mini-App')}: ${what.trim()}'));
 }
 
 class GalleryPage extends StatefulWidget {
@@ -427,9 +329,7 @@ class _GalleryPageState extends State<GalleryPage> {
           icon: Icons.widgets_outlined,
           title: a.title,
           sub: [
-            a.isPrompt
-                ? '${tr('fragt nach')}: ${a.fields.map((f) => f.name).join(', ')}'
-                : '${a.entries.length} ${tr('Einträge')} · ${tr('Fassung')} ${a.version}',
+            '${a.entries.length} ${tr('Einträge')} · ${tr('Fassung')} ${a.version}',
             if (a.source?.startsWith('junels:') ?? false) tr('aus „Von Junels“'),
             if (a.source?.startsWith('team:') ?? false) tr('aus „Vom Team“'),
           ].join(' · '),

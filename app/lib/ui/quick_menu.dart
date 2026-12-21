@@ -66,10 +66,11 @@ List<MenuGroup> menuGroups(AppController app) {
   final pending = app.memory.pending.length;
   return [
     // Extensions: Skills & Automatisierung, Gadgets, Code scannen … – eine Seite mit Suche und Filter, darunter die Bereiche direkt
-    MenuGroup(Icons.extension_outlined, tr('Extensions'), tr('Skills & Automatisierung, Gadgets, Code scannen, Ziele'), [
+    MenuGroup(Icons.extension_outlined, tr('Extensions'), tr('Skills (auch geplant und beobachtet), Gadgets, Code scannen, Ziele'), [
       MenuTarget(Icons.extension_outlined, tr('Alle Extensions'), (c) => openSection(c, AppSection.extensions),
           hint: tr('Alles durchsuchen und filtern')),
-      MenuTarget(Icons.auto_awesome_outlined, tr('Skills & Automatisierung'), (c) => openSkillsManager(c)),
+      MenuTarget(Icons.auto_awesome_outlined, tr('Skills'), (c) => openSkillsManager(c),
+          hint: tr('Anweisungen mit Eingaben, Zeitplan, Beobachten, Abläufe')),
       MenuTarget(Icons.widgets_outlined, tr('Gadgets'), openGallery, hint: tr('Mini-Apps – von Junels, vom Team, deine eigenen; neue bauen')),
       if (canScanCodes) MenuTarget(Icons.qr_code_scanner, tr('Code scannen'), (c) => scanCodeAndAsk(c)),
       MenuTarget(Icons.flag_outlined, tr('Ziele'), openGoals,

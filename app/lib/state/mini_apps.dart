@@ -444,20 +444,6 @@ class MiniAppPackage {
 
 /// Mitgelieferte Start-Apps („Von Junels“)
 final builtinMiniApps = <String, MiniAppPackage>{
-  'ux-check': MiniAppPackage(
-      title: 'Webseiten-Check (UX)',
-      description: 'Usability, Customer Journey und Barrierefreiheit einer Webseite – mit priorisierten Empfehlungen.',
-      fields: const [MiniField('Webseite', 'link')],
-      prompt: 'Du bist ein erfahrener UX/UI-Designer und Usability-Experte. Analysiere die Webseite {{Webseite}} '
-          '(öffne sie und sieh sie dir an): Usability-Probleme, Navigation, Lesbarkeit, Barrierefreiheit und kritische Punkte der '
-          'Customer Journey. Gib konkrete, umsetzbare Empfehlungen und priorisiere sie (hoch/mittel/niedrig). '
-          'Am Ende eine kurze Checkliste.'),
-  'text-polish': MiniAppPackage(
-      title: 'Text verbessern',
-      description: 'Klarer, kürzer, passender Ton – du gibst Text und Zielgruppe an.',
-      fields: const [MiniField('Text', 'langtext'), MiniField('Zielgruppe', 'text')],
-      prompt: 'Überarbeite den folgenden Text für die Zielgruppe {{Zielgruppe}}: klarer, kürzer, aktive Sprache, '
-          'ohne den Inhalt zu verändern. Gib zuerst die überarbeitete Fassung, darunter höchstens 3 Stichpunkte, was du geändert hast.\n\n{{Text}}'),
   'training': MiniAppPackage(
       title: 'Trainings-Tracker',
       description: 'Läufe, Radtouren, Krafttraining – mit Wochen-Summe und Verlauf.',

@@ -8,14 +8,13 @@ import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../l10n.dart';
-import 'gadget_run_page.dart';
 import '../state/app_scope.dart';
 import '../state/mini_apps.dart';
 import '../state/voice_service.dart' show appLog;
 import 'theme.dart';
 
-Future<void> openMiniApp(BuildContext context, String id) => Navigator.of(context).push(MaterialPageRoute(
-    builder: (_) => AppScope.read(context).miniApps.byId(id)?.isPrompt == true ? GadgetRunPage(appId: id) : MiniAppPage(appId: id)));
+Future<void> openMiniApp(BuildContext context, String id) =>
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => MiniAppPage(appId: id)));
 
 class MiniAppPage extends StatefulWidget {
   const MiniAppPage({super.key, required this.appId});

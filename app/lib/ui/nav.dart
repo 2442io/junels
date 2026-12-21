@@ -19,7 +19,7 @@ enum AppSection {
   chat('Chat', Icons.forum_outlined),
   inbox('Benachrichtigungen', Icons.notifications_outlined),
   extensions('Extensions', Icons.extension_outlined),
-  skills('Skills & Automatisierung', Icons.auto_awesome),
+  skills('Skills', Icons.auto_awesome),
   tasks('Geplante Aufgaben', Icons.schedule),
   flows('Abläufe', Icons.account_tree_outlined),
   watch('Beobachtungen', Icons.radar),

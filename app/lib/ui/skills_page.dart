@@ -17,6 +17,7 @@ import '../state/skills.dart';
 import 'nav.dart' show ShellNav, AppSection;
 import 'browser_panel.dart' show RecordPage;
 import 'quick_nav.dart';
+import 'skill_run_page.dart' show startSkill, createSkillQuick;
 import 'theme.dart';
 import 'welcome_view.dart' show WelcomeView;
 import 'answer_views.dart' show OutputViewField, outputViewIcon;
@@ -152,7 +153,7 @@ class _SkillsPageState extends State<SkillsPage> {
           initialIndex: _initialTab,
           child: Scaffold(
             appBar: JAppBar(
-              title: Text(tr('Skills & Automatisierung')),
+              title: Text(tr('Skills')),
               actions: [
                 IconButton(tooltip: tr('Modelle & Wissen zuweisen'), icon: const Icon(Icons.alt_route), onPressed: () => openModelAssign(context)),
                 PopupMenuButton<String>(
@@ -432,8 +433,8 @@ class _SkillsPageState extends State<SkillsPage> {
         Text(tr('Womit fangen wir an?'), style: t.titleMedium),
         const SizedBox(height: 10),
         option(Icons.schedule, tr('Etwas regelmäßig erledigen'), tr('z. B. jeden Morgen News, Wetter und Termine'), () => openPlanEditor(context)),
-        option(Icons.auto_awesome, tr('Eine Aufgabe beibringen'), tr('Anleitung einmal schreiben, dann /befehl im Chat'),
-            () => openSkillEditor(context, null)),
+        option(Icons.auto_awesome, tr('Eine Aufgabe beibringen'), tr('Anweisung einmal einfügen – beim Start fragt der Skill nach Webseite, Text …'),
+            () => createSkillQuick(context)),
         option(Icons.radar, tr('Etwas beobachten'), tr('Melden, wenn sich Preis, Seite oder Thema ändert'), () => showWatchDialog(context)),
         option(Icons.account_tree_outlined, tr('Mehrere Schritte verbinden'), tr('Ablauf beschreiben – Junels baut ihn'),
             () => describeNewFlow(context)),
@@ -544,7 +545,7 @@ Future<void> showCreateSheet(BuildContext context, {String preferred = 'all'}) a
     case 'schedule':
       openPlanEditor(context);
     case 'skill':
-      openSkillEditor(context, null);
+      await createSkillQuick(context);
     case 'flow':
       describeNewFlow(context);
     case 'watch':
@@ -692,9 +693,7 @@ class SkillCard extends StatelessWidget {
                         app.runPrompt(plan);
                         goHome(context);
                       } else {
-                        goHome(context);
-                        app.newConversation();
-                        app.pendingInput.value = '/${s.command} ';
+                        startSkill(context, s);
                       }
                     },
             ),

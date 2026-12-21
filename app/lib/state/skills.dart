@@ -431,7 +431,8 @@ class Skill {
     final b = StringBuffer('[SKILL „$name“ – folge dieser Anleitung]\n');
     if (when.isNotEmpty) b.writeln('Zweck: $when');
     if (inputs.trim().isNotEmpty) {
-      b.writeln('Benötigte Angaben: $inputs – fehlt etwas Wichtiges, frag kurz danach (alles in einer Frage), sonst leg los.');
+      b.writeln('Benötigte Angaben: $inputNames – stehen sie in der Nachricht (z. B. „Webseite: …“), nimm sie; fehlt etwas '
+          'Wichtiges, frag alles auf einmal, sonst leg los.');
     }
     b.writeln('Anleitung:\n${instructions.trim()}');
     if (knowledge.trim().isNotEmpty) b.writeln('Wissen & Beispiele:\n${knowledge.trim()}');
@@ -466,6 +467,12 @@ class Skill {
     return b.toString();
   }
 
+  /// Eingaben ohne Art-Angabe („Webseite:link, Zielgruppe“ → „Webseite, Zielgruppe“)
+  String get inputNames => [
+        for (final p in inputs.split(RegExp(r'[,;\n]')))
+          if (p.split(':').first.trim().isNotEmpty) p.split(':').first.trim()
+      ].join(', ');
+
   /// Vorlagen für Ergebnisse: Dateien unter templates/ (auch template/, vorlagen/).
   static bool isTemplatePath(String p) => RegExp(r'^(templates?|vorlagen?)/', caseSensitive: false).hasMatch(p);
 
@@ -486,6 +493,32 @@ class Skill {
 
 /// Eingebaute Basis-Skills – aus den Werkzeugen von Junels. Anpassbar, jederzeit zurücksetzbar.
 final builtinSkills = <Skill>[
+  Skill(
+    id: 'b-ux-check',
+    name: 'Webseiten-Check (UX)',
+    slug: 'ux-check',
+    icon: 'travel_explore',
+    when: 'Wenn ich eine Webseite auf Usability, Customer Journey oder Barrierefreiheit prüfen lassen möchte.',
+    instructions: 'Du bist ein erfahrener UX/UI-Designer und Usability-Experte.\n'
+        '1. Öffne die Webseite und sieh sie dir an (Startseite und die wichtigsten Unterseiten).\n'
+        '2. Analysiere Usability-Probleme, Navigation, Lesbarkeit, Barrierefreiheit und kritische Punkte der Customer Journey.\n'
+        '3. Gib konkrete, umsetzbare Empfehlungen und priorisiere sie (hoch/mittel/niedrig).\n'
+        '4. Am Ende eine kurze Checkliste.',
+    tools: ['browser', 'web_fetch', 'web_search', 'create_document'],
+    inputs: 'Webseite:link',
+    builtin: true,
+  ),
+  Skill(
+    id: 'b-text-polish',
+    name: 'Text verbessern',
+    slug: 'text-verbessern',
+    icon: 'edit_note',
+    when: 'Wenn ich einen Text klarer, kürzer oder für eine Zielgruppe passender haben möchte.',
+    instructions: '1. Überarbeite den Text für die Zielgruppe: klarer, kürzer, aktive Sprache – Inhalt nicht verändern.\n'
+        '2. Gib zuerst die überarbeitete Fassung aus.\n3. Darunter höchstens 3 Stichpunkte, was du geändert hast.',
+    inputs: 'Text:langtext, Zielgruppe',
+    builtin: true,
+  ),
   Skill(
     id: 'b-praesentation',
     name: 'Präsentation',

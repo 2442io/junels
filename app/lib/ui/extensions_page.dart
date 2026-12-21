@@ -14,14 +14,16 @@ import 'nav.dart';
 import 'quick_nav.dart';
 import 'recipes_page.dart' show openRecipes;
 import 'scan.dart' show canScanCodes, scanCodeAndAsk;
-import 'skills_page.dart' show SkillCard, SkillsPage, skillKind, showCreateSheet, openSkillEditor;
+import '../state/skills.dart' show Skill;
+import 'skill_run_page.dart' show createSkillQuick;
+import 'skills_page.dart' show SkillCard, SkillsPage, skillKind, showCreateSheet;
 import 'theme.dart';
 import 'welcome_view.dart' show openIdeas;
 
 Future<void> openExtensions(BuildContext context, {String filter = 'all'}) =>
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => ExtensionsPage(filter: filter)));
 
-/// Skills & Automatisierung ausführlich (Reiter, Probleme, Basis-Skills, Import/Export)
+/// Skills ausführlich (Reiter, Probleme, Basis-Skills, Import/Export)
 Future<void> openSkillsManager(BuildContext context, {String filter = 'all'}) =>
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => SkillsPage(filter: filter)));
 
@@ -47,6 +49,9 @@ class _ExtensionsPageState extends State<ExtensionsPage> {
   String _q = '';
   bool _showBasis = false;
 
+  /// Unterfilter der Skills: all | inputs | schedule | watch | flow
+  String _skillKind = 'all';
+
   bool _hit(String s) => _q.isEmpty || s.toLowerCase().contains(_q.toLowerCase());
 
   List<_Tool> _tools() => [
@@ -67,10 +72,15 @@ class _ExtensionsPageState extends State<ExtensionsPage> {
     return ListenableBuilder(
       listenable: Listenable.merge([app.skills, app.miniApps]),
       builder: (context, _) {
+        // Skills und Automatisierung sind eins: ein Skill kann Eingaben haben, geplant laufen, beobachten oder ein Ablauf sein
+        bool kindOk(Skill s) => switch (_skillKind) {
+              'inputs' => s.inputs.trim().isNotEmpty,
+              'all' => true,
+              final k => skillKind(app, s) == k,
+            };
         final own = app.skills.own;
-        final skills = [for (final s in own) if (skillKind(app, s) == 'skill' && _hit('${s.name} ${s.when} /${s.command}')) s];
-        final basis = [for (final s in app.skills.basis) if (_hit('${s.name} ${s.when} /${s.command}')) s];
-        final autos = [for (final s in own) if (skillKind(app, s) != 'skill' && _hit('${s.name} ${s.when}')) s];
+        final skills = [for (final s in own) if (kindOk(s) && _hit('${s.name} ${s.when} /${s.command}')) s];
+        final basis = [for (final s in app.skills.basis) if (kindOk(s) && _hit('${s.name} ${s.when} /${s.command}')) s];
         final mine = [for (final a in app.miniApps.apps) if (_hit(a.title)) a];
         final builtin = [
           for (final e in builtinMiniApps.entries)
@@ -79,9 +89,8 @@ class _ExtensionsPageState extends State<ExtensionsPage> {
         final tools = [for (final x in _tools()) if (_hit('${x.title} ${x.sub}')) x];
 
         final filters = [
-          ('all', tr('Alle'), Icons.dashboard_outlined, skills.length + autos.length + mine.length + builtin.length + tools.length),
+          ('all', tr('Alle'), Icons.dashboard_outlined, skills.length + mine.length + builtin.length + tools.length),
           ('skill', 'Skills', Icons.auto_awesome, skills.length + basis.length),
-          ('auto', tr('Automatisierung'), Icons.schedule, autos.length),
           ('gadget', tr('Gadgets'), Icons.widgets_outlined, mine.length + builtin.length),
           ('tool', tr('Werkzeuge'), Icons.handyman_outlined, tools.length),
         ];
@@ -126,10 +135,10 @@ class _ExtensionsPageState extends State<ExtensionsPage> {
         final body = <Widget>[
           // Neu anlegen – sichtbar auf der Seite (am Handy steht der „Neu“-Knopf sonst nur im Schnellmenü)
           Wrap(spacing: 8, runSpacing: 8, children: [
-            ActionChip(avatar: const Icon(Icons.auto_awesome, size: 18), label: Text(tr('Neuer Skill')), onPressed: () => openSkillEditor(context, null)),
+            ActionChip(avatar: const Icon(Icons.auto_awesome, size: 18), label: Text(tr('Neuer Skill')), onPressed: () => createSkillQuick(context)),
             ActionChip(
                 avatar: const Icon(Icons.schedule, size: 18),
-                label: Text(tr('Neue Automatisierung')),
+                label: Text(tr('Geplant / beobachtet')),
                 onPressed: () => showCreateSheet(context, preferred: 'schedule')),
             ActionChip(avatar: const Icon(Icons.widgets_outlined, size: 18), label: Text(tr('Neues Gadget')), onPressed: () => createGadget(context)),
           ]),
@@ -169,10 +178,40 @@ class _ExtensionsPageState extends State<ExtensionsPage> {
           ]));
         }
         if (show('skill')) {
-          final list = <Widget>[for (final s in skills) SkillCard(skill: s)];
-          if (skills.isEmpty && _q.isEmpty) list.add(empty(tr('Noch keine eigenen Skills – „Neuer Skill“ oben, oder im Chat beschreiben.')));
+          final list = <Widget>[
+            // Art des Skills: mit Eingaben, geplant, beobachtet, Ablauf
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(children: [
+                for (final k in [
+                  ('all', tr('Alle'), Icons.auto_awesome),
+                  ('inputs', tr('Mit Eingaben'), Icons.play_circle_outline),
+                  ('schedule', tr('Geplant'), Icons.schedule),
+                  ('watch', tr('Beobachtet'), Icons.visibility_outlined),
+                  ('flow', tr('Abläufe'), Icons.account_tree_outlined),
+                ])
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6, bottom: 8),
+                    child: ChoiceChip(
+                      visualDensity: VisualDensity.compact,
+                      avatar: Icon(k.$3, size: 15),
+                      label: Text(k.$2),
+                      selected: _skillKind == k.$1,
+                      showCheckmark: false,
+                      onSelected: (_) => setState(() => _skillKind = k.$1),
+                    ),
+                  ),
+              ]),
+            ),
+            for (final s in skills) SkillCard(skill: s),
+          ];
+          if (skills.isEmpty && _q.isEmpty) {
+            list.add(empty(_skillKind == 'all'
+                ? tr('Noch keine eigenen Skills – „Neuer Skill“ oben: Anweisung einfügen, fertig. Zeitplan oder Beobachten gibst du ihm in den Optionen.')
+                : tr('Keine eigenen Skills dieser Art.')));
+          }
           // Basis-Skills: bei Suche oder im Filter „Skills“ sichtbar, sonst aufklappbar
-          final openBasis = _showBasis || _q.isNotEmpty || _filter == 'skill';
+          final openBasis = _showBasis || _q.isNotEmpty || _filter == 'skill' || _skillKind != 'all';
           if (basis.isNotEmpty) {
             list.add(InkWell(
               onTap: () => setState(() => _showBasis = !_showBasis),
@@ -182,23 +221,12 @@ class _ExtensionsPageState extends State<ExtensionsPage> {
             ));
             if (openBasis) list.addAll([for (final s in basis) SkillCard(skill: s)]);
           }
-          if (list.isNotEmpty || _filter == 'skill') {
-            body.add(section('Skills', list.isEmpty ? [empty(tr('Nichts gefunden.'))] : list,
-                manage: () => openSkillsManager(context, filter: 'skill')));
-          }
-        }
-        if (show('auto') && (autos.isNotEmpty || _q.isEmpty)) {
-          body.add(section(tr('Automatisierung'), [
-            for (final s in autos) SkillCard(skill: s),
-            if (autos.isEmpty) empty(tr('Noch nichts geplant oder beobachtet – „Neue Automatisierung“ oben.')),
-          ], manage: () => openSkillsManager(context)));
+          body.add(section('Skills', list, manage: () => openSkillsManager(context)));
         }
         if (show('gadget') && (mine.isNotEmpty || builtin.isNotEmpty || _q.isEmpty)) {
           body.add(section(tr('Gadgets'), [
             for (final a in mine)
-              tile(a.isPrompt ? Icons.play_circle_outline : Icons.widgets_outlined, a.title,
-                  a.isPrompt ? '${tr('fragt nach')}: ${a.fields.map((f) => f.name).join(', ')}' : '${a.entries.length} ${tr('Einträge')}',
-                  () => openMiniApp(context, a.id)),
+              tile(Icons.widgets_outlined, a.title, '${a.entries.length} ${tr('Einträge')}', () => openMiniApp(context, a.id)),
             for (final e in builtin)
               tile(Icons.widgets_outlined, tr(e.value.title), tr(e.value.description), () => openGallery(context),
                   tint: c.muted, trailing: Text(tr('Übernehmen'), style: t.labelMedium?.copyWith(color: c.mint))),
@@ -212,7 +240,7 @@ class _ExtensionsPageState extends State<ExtensionsPage> {
             actions: [
               if (canScanCodes) IconButton(tooltip: tr('Code scannen'), icon: const Icon(Icons.qr_code_scanner), onPressed: () => scanCodeAndAsk(context)),
               IconButton(
-                  tooltip: tr('Skills & Automatisierung verwalten'),
+                  tooltip: tr('Skills verwalten'),
                   icon: const Icon(Icons.tune),
                   onPressed: () => openSkillsManager(context)),
             ],
@@ -245,19 +273,19 @@ class _ExtensionsPageState extends State<ExtensionsPage> {
           ListTile(
             leading: const Icon(Icons.auto_awesome),
             title: Text(tr('Skill')),
-            subtitle: Text(tr('Anleitung für eine wiederkehrende Aufgabe, Aufruf per /befehl')),
+            subtitle: Text(tr('Anweisung, die du immer wieder brauchst – mit Eingaben, die beim Start abgefragt werden')),
             onTap: () => Navigator.pop(ctx, 'skill'),
           ),
           ListTile(
             leading: const Icon(Icons.schedule),
-            title: Text(tr('Automatisierung')),
-            subtitle: Text(tr('Geplant, beobachtet oder als Ablauf')),
+            title: Text(tr('Skill mit Zeitplan oder Beobachten')),
+            subtitle: Text(tr('Läuft von selbst – geplant, wenn sich etwas ändert, oder als Ablauf')),
             onTap: () => Navigator.pop(ctx, 'auto'),
           ),
           ListTile(
             leading: const Icon(Icons.widgets_outlined),
             title: Text(tr('Gadget')),
-            subtitle: Text(tr('Kleines Werkzeug wie ein Trainings-Tracker – Junels baut es')),
+            subtitle: Text(tr('Eigene Oberfläche wie ein Trainings-Tracker – Junels baut es')),
             onTap: () => Navigator.pop(ctx, 'gadget'),
           ),
         ]),
@@ -266,7 +294,7 @@ class _ExtensionsPageState extends State<ExtensionsPage> {
     if (picked == null || !context.mounted) return;
     switch (picked) {
       case 'skill':
-        openSkillEditor(context, null);
+        await createSkillQuick(context);
       case 'auto':
         await showCreateSheet(context, preferred: 'schedule');
       case 'gadget':

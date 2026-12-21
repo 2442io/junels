@@ -19,7 +19,7 @@ const appTargets = <String, (String, String)>{
   'start': ('Startseite', 'Wetter, Karten, Eingabefeld'),
   'inbox': ('Benachrichtigungen', 'Ergebnisse, Freigaben, Meldungen'),
   'extensions': ('Extensions', 'alles an einem Ort: Skills, Automatisierung, Gadgets (Mini-Apps), Code scannen – suchen und filtern'),
-  'skills': ('Skills & Automatisierung', 'Skills, geplante Aufgaben, Beobachtungen, Abläufe, „Im Blick“ (Mac)'),
+  'skills': ('Skills', 'Skills mit Eingaben, geplante Skills, Beobachtungen, Abläufe, „Im Blick“ (Mac)'),
   'tasks': ('Geplante Aufgaben', 'regelmäßige Aufgaben wie die Morgen-Übersicht'),
   'knowledge': ('Wissen & Gedächtnis', 'Notizen, Gedächtnis, Vorlagen'),
   'graph': ('Wissensnetz', 'Projekte und Zusammenhänge'),

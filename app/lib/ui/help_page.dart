@@ -82,11 +82,7 @@ Kontrolle und Fachrollen lassen sich dort oder unter Einstellungen → KI → Ag
     open: 'gallery',
     body: '''Eine **Mini-App** ist ein kleines Werkzeug mit Eingabe, Liste, Überblick (gesamt, Schnitt, letzte 7 Tage) und Verlauf. Du bedienst sie selbst – sofort, ohne dass das Sprachmodell jedes Mal rechnet. Anders als ein **Skill**: Der ist eine Anleitung für Junels; eine Mini-App ist ein fertiges Werkzeug für dich.
 
-**Zwei Arten von Gadgets**
-- **Auftrag mit Eingaben:** eine Anweisung (Prompt), die du immer wieder brauchst – z. B. „Du bist UX-Experte, analysiere die Webseite {{Webseite}} …“. Was sich jedes Mal ändert (Webseite, Text, Zielgruppe …), fragt das Gadget erst beim Aufruf: Felder ausfüllen, **Los** – Junels startet einen neuen Chat. Platzhalter schreibst du als `{{Name}}`; ohne Platzhalter erkennt Junels typische Eingaben (Webseite, Text, Thema …) selbst. Im Chat steht dann nur Gadget-Name und deine Eingaben.
-- **Tracker / Liste:** ein Werkzeug mit Eingabe, Liste und Auswertung (siehe unten).
-
-Auch im Chat: „Bau mir ein Gadget: <deine Anweisung>“ – ist das eine Anweisung, wird sofort ein Auftrags-Gadget daraus, statt jetzt nach der Webseite zu fragen.
+Eine Anweisung, die beim Start nach Webseite, Text … fragt, ist ein **Skill mit Eingaben** (siehe Hilfe „Skills“) – Gadgets sind Werkzeuge mit eigener Oberfläche.
 
 **So erstellst du eine Mini-App (ein Gadget)**
 1. **Mit dem Knopf:** Schnellmenü → **Extensions** → **Neues Gadget** (oder Extensions → Gadgets → *Meine* → **Neues Gadget**). Beschreib in einem Satz, was es können soll – Junels baut es im Chat.
@@ -324,10 +320,14 @@ Auf großen Bildschirmen blendest du den Bereich mit dem Symbol oben rechts ein 
     icon: Icons.auto_awesome,
     title: 'Skills: eigene Fähigkeiten',
     summary: 'Anleitung + erlaubte Werkzeuge, aufrufbar mit /befehl – selbst entwerfen, aus einem Chat speichern oder von Junels bauen lassen.',
-    keywords: 'skill skills fähigkeit befehl slash anleitung werkzeuge vorlage wiederverwenden skill.md claude',
+    keywords: 'skill skills eingaben prompt anweisung formular automatisierung geplant zeitplan beobachten ablauf gadget fähigkeit befehl slash anleitung werkzeuge vorlage wiederverwenden skill.md claude',
     body: '''Ein **Skill** sagt Junels, *wann* und *wie* es eine Aufgabe erledigt, und welche Werkzeuge es dafür nutzen darf.
 
 **Nutzen:** Im Chat „/“ tippen – passende Skills erscheinen über dem Eingabefeld (auch im ⚡-Menü). Beispiel: „/praesentation Peru-Reise, 8 Folien“. Eigene Skills mit „Automatisch erkennen“ nutzt Junels von selbst, wenn deine Nachricht zur Beschreibung passt. Unter der Antwort steht dann „Skill: …“.
+
+**Ein Skill für alles:** Skills, geplante Aufgaben, Beobachtungen und Abläufe sind dasselbe – ein Skill. Er kann **Eingaben** haben (beim Start abgefragt), einen **Zeitplan**, etwas **beobachten** oder ein **Ablauf** sein. In Extensions → Skills filterst du danach.
+
+**Skill mit Eingaben:** Extensions → **Neuer Skill** → Anweisung einfügen (z. B. „Du bist UX-Experte, analysiere die Webseite {{Webseite}} …“). Name und Eingaben schlägt Junels vor. Beim Start (▶) fragt der Skill nach Webseite, Text … – **Los**, und Junels arbeitet im neuen Chat. Im Chat steht dann nur Skill-Name und deine Eingaben. Auch per Satz: „Bau mir einen Skill: <Anweisung>“. Fertig dabei: **Webseiten-Check (UX)** und **Text verbessern**.
 
 **Entwerfen:** Bereich „Skills“ → „Eigenen Skill entwerfen“: Name, Befehl, Wann nutzen, Anleitung (Schritte), Werkzeuge ankreuzen, optional „Ergebnis muss entstehen mit“ (z. B. Präsentation), Angaben, Wissen & Beispiele. „Testen“ öffnet einen neuen Chat mit dem Befehl.
 
