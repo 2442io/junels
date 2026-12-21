@@ -7,7 +7,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:agent_engine/agent_engine.dart' show modelCatalog, cleanModelText, ImapAccount, OutputView;
+import 'package:agent_engine/agent_engine.dart' show modelCatalog, cleanModelText, ImapAccount, OutputView, bundledQuestions, answerQuestions;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
@@ -16,6 +16,7 @@ import 'package:flutter/services.dart';
 import '../data/models.dart';
 import '../state/app_controller.dart';
 import '../state/app_scope.dart';
+import 'team_page.dart' show CrewBadge, ReviewNotes;
 import '../state/follow_ups.dart';
 import '../state/goals.dart' show goalCoachChatPrompt;
 import '../state/skills.dart';
@@ -1225,6 +1226,22 @@ class _AssistantMessage extends StatelessWidget {
             ),
           if (entry.report != null && entry.report!.isNotEmpty) _RunReport(rows: entry.report!),
           for (var i = 0; i < entry.actions.length; i++) ActionCard(entry: entry, index: i),
+          // Team: Fachrolle und Urteil der Kontrolle; offene Hinweise gleich sichtbar (vor dem Freigeben)
+          if (!live && (entry.crew != null || entry.review != null))
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: CrewBadge(
+                  entry: entry,
+                  onTap: entry.review?['fixed'] == true ? () => _showReview(context, entry.review!) : null,
+                ),
+              ),
+            ),
+          if (!live && entry.review != null && entry.review!['ok'] != true && entry.review!['fixed'] != true) ReviewNotes(review: entry.review!),
+          // Gesammelte Rückfragen: gleich hier beantworten, alles auf einmal
+          if (!live && index == (AppScope.of(context).current?.entries.length ?? 0) - 1)
+            if (bundledQuestions(cleaned) case final qs when qs.isNotEmpty) _QuestionsForm(key: ValueKey('q-${entry.time.microsecondsSinceEpoch}'), questions: qs),
           if (entry.cards.isNotEmpty && !(shaped && (entry.view == OutputView.cards || entry.view == OutputView.table)))
             ResultCarousel(
               cards: entry.cards,
@@ -1503,6 +1520,89 @@ class _AssistantMessage extends StatelessWidget {
               ]),
             ),
           ),
+      ]),
+    );
+  }
+}
+
+void _showReview(BuildContext context, Map<String, dynamic> review) => showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        icon: const Icon(Icons.verified_outlined),
+        title: Text(tr('Kontrolle')),
+        content: ReviewNotes(review: review),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Schließen')))],
+      ),
+    );
+
+/// Gesammelte Rückfragen als Formular: je Frage ein Feld (Vorschlag als Hinweis), ein Knopf schickt alles zusammen.
+class _QuestionsForm extends StatefulWidget {
+  const _QuestionsForm({super.key, required this.questions});
+  final List<(String, String)> questions;
+
+  @override
+  State<_QuestionsForm> createState() => _QuestionsFormState();
+}
+
+class _QuestionsFormState extends State<_QuestionsForm> {
+  late final _ctl = [for (final _ in widget.questions) TextEditingController()];
+
+  @override
+  void dispose() {
+    for (final c in _ctl) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    return Container(
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+      decoration: BoxDecoration(
+        color: c.amber.withValues(alpha: 0.07),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: c.amber.withValues(alpha: 0.4)),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Icon(Icons.quiz_outlined, size: 16, color: c.amber),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(tr('Rückfragen – alles auf einmal beantworten'),
+                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: c.amber)),
+          ),
+        ]),
+        for (var i = 0; i < widget.questions.length; i++)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: TextField(
+              controller: _ctl[i],
+              minLines: 1,
+              maxLines: 3,
+              decoration: InputDecoration(
+                isDense: true,
+                labelText: widget.questions[i].$1,
+                hintText: widget.questions[i].$2.isEmpty ? tr('leer lassen = Junels entscheidet') : widget.questions[i].$2,
+                border: const OutlineInputBorder(),
+              ),
+            ),
+          ),
+        const SizedBox(height: 8),
+        Align(
+          alignment: Alignment.centerRight,
+          child: FilledButton.icon(
+            icon: const Icon(Icons.send, size: 18),
+            label: Text(tr('Antworten')),
+            onPressed: () {
+              final app = AppScope.read(context);
+              if (app.running) return;
+              app.send(answerQuestions(widget.questions, [for (final c in _ctl) c.text]));
+            },
+          ),
+        ),
       ]),
     );
   }

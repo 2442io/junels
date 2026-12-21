@@ -48,6 +48,8 @@ const tourSteps = <TourStep>[
       wear: JunelsWear.professor, mood: JunelsMood.info, since: '1.208.0', go: 'documents'),
   TourStep('Extensions', 'Skills, Automatisierung, Gadgets und Code scannen an einem Ort – durchsuchen, filtern, Neues anlegen. Ein eigenes Gadget bekommst du mit „Neues Gadget“ oder wenn du mir sagst: „Bau mir einen Tracker für mein Training“.',
       wear: JunelsWear.explorer, mood: JunelsMood.done, since: '1.215.0', go: 'extensions'),
+  TourStep('Dein Team', 'Du sprichst nur mit mir – im Hintergrund arbeiten Fachrollen wie Büro, Finanzen oder Recherche, und die Kontrolle prüft jedes Ergebnis, bevor du es siehst. Fehlt mir etwas, frage ich alles auf einmal. Unter „Team & Freigaben“ siehst du, was läuft und was auf dein OK wartet – nichts geht raus ohne dich.',
+      wear: JunelsWear.detective, mood: JunelsMood.done, since: '1.217.0', go: 'team'),
   TourStep('Reden wie mit einem Menschen', 'Im Gespräch hörst du mich und unterbrichst mich einfach. Ich schreibe Meetings mit und fasse sie zusammen – alles auf deinem Gerät.',
       wear: JunelsWear.rockstar, mood: JunelsMood.listening),
   TourStep('Dein Wissensnetz', 'Erzähl mir von deinen Projekten – ich trage sie ins Wissensnetz ein und zeige dir, was du doppelt baust, wo Lücken sind und was zusammenpasst.',
@@ -229,6 +231,7 @@ String? tourTargetFor(String text) {
   final t = text.toLowerCase();
   const map = [
     (r'extensions', 'extensions'),
+    (r'kontrolle|fachrolle|freigabe|rückfrage', 'team'),
     (r'galerie|gadget|mini-app', 'gallery'),
     (r'dokumente|fassungen', 'documents'),
     (r'gespräch|unterbrech', 'start'),

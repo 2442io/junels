@@ -46,6 +46,33 @@ const helpCategories = ['Erste Schritte', 'Chat', 'Sprache', 'Automatik', 'Wisse
 const helpArticles = <HelpArticle>[
   // ------------------------------------------------------------ Neu (1.206–1.211)
   HelpArticle(
+    id: 'team',
+    category: 'Chat',
+    icon: Icons.groups_outlined,
+    title: 'Team: Fachrollen, Kontrolle und Freigaben',
+    summary: 'Du sprichst nur mit Junels – Fachrollen arbeiten, die Kontrolle prüft, du gibst frei.',
+    keywords: 'team kontrolle prüfung prüfer fachrolle rolle büro finanzen übersetzung recherche text freigabe freigeben rückfragen fragen cockpit wartet',
+    open: 'team',
+    body: '''Du gibst Junels einen Auftrag in normaler Sprache – mehr nicht. Im Hintergrund arbeitet ein kleines Team:
+
+**Fachrollen** – Junels wählt je Auftrag selbst die passende:
+- **Büro:** Mails, Antwortentwürfe, Nachfassen, Termine, Protokolle – Entwürfe immer zur Freigabe
+- **Finanzen:** Angebote, Rechnungen mit Pflichtangaben, Mahnungen, Fristen, Umsatzsteuer
+- **Übersetzung:** mit Ton und Anrede, österreichisch ↔ bundesdeutsch
+- **Recherche:** Markt, Preise, Förderungen und Fristen – jede Angabe mit Quelle
+- **Texte:** Artikel, Posts, Newsletter, Zusammenfassungen
+
+An der Antwort steht klein, welche Rolle gearbeitet hat.
+
+**Kontrolle** – prüft jedes Arbeitsergebnis, bevor du es siehst: Zahlen, Daten und Fristen gegen die Quellen, ob der Auftrag erfüllt ist, Ton und Anrede, vergessene Platzhalter. Bei Mängeln geht ein Text einmal zurück und wird nachgebessert („geprüft · 2 Punkte verbessert“ – antippen zeigt, was). Bei Entwürfen zum Senden und bei Dateien steht das Urteil gleich daneben, damit du es vor dem Freigeben siehst.
+
+**Rückfragen gesammelt** – fehlt etwas, fragt Junels alles auf einmal. Unter der Antwort steht dann ein kleines Formular: ausfüllen, „Antworten“ – leere Felder entscheidet Junels selbst.
+
+**Team & Freigaben** (Schnellmenü → Benachrichtigungen & Verlauf, oder in den Benachrichtigungen bei „Zu tun“): was gerade läuft, was auf dein OK wartet – mit dem Urteil der Kontrolle und dem Knopf **Freigeben** –, und was in den letzten 7 Tagen fertig wurde. Nichts geht raus ohne dein OK.
+
+Kontrolle und Fachrollen lassen sich dort oder unter Einstellungen → KI → Agent abschalten. Die Kontrolle braucht etwas Rechenzeit – am Handy prüft sie nur echte Arbeitsergebnisse (Entwürfe, Dateien, längere Ausarbeitungen), nicht Plaudern oder kurze Antworten.''',
+  ),
+  HelpArticle(
     id: 'mini-apps',
     category: 'Wissen',
     icon: Icons.widgets_outlined,

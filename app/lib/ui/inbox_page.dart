@@ -11,6 +11,7 @@ import '../state/notifications.dart';
 import 'nav.dart';
 import 'notify_style.dart';
 import 'slide_to_done.dart';
+import 'team_page.dart' show openTeam;
 import 'theme.dart';
 import 'quick_nav.dart';
 import '../l10n.dart';
@@ -500,7 +501,10 @@ class _TodoSection extends StatelessWidget {
     if (cards.isEmpty) return const SizedBox.shrink();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       SectionLabel(tr('Zu tun'), padding: const EdgeInsets.fromLTRB(4, 14, 4, 6),
-          trailing: total == 0 ? null : Text('$total offen', style: t.labelSmall?.copyWith(color: c.violet))),
+          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+            if (total > 0) Text('$total offen', style: t.labelSmall?.copyWith(color: c.violet)),
+            TextButton(onPressed: () => openTeam(context), child: Text('${tr('Team & Freigaben')} ›')),
+          ])),
       ...cards,
     ]);
   }

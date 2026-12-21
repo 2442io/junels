@@ -12,6 +12,7 @@ import 'nav.dart';
 import 'recipes_page.dart' show openRecipes;
 import 'settings_page.dart' show openSettings;
 import 'system_check.dart' show openSystemCheck;
+import 'team_page.dart' show openTeam;
 
 /// Ziel → (Name für Menschen, Beschreibung für das Modell)
 const appTargets = <String, (String, String)>{
@@ -23,6 +24,7 @@ const appTargets = <String, (String, String)>{
   'knowledge': ('Wissen & Gedächtnis', 'Notizen, Gedächtnis, Vorlagen'),
   'graph': ('Wissensnetz', 'Projekte und Zusammenhänge'),
   'documents': ('Dokumente', 'alles, was in Chats entstanden ist, auch Mini-Apps und Bild-Fassungen'),
+  'team': ('Team & Freigaben', 'was gerade läuft, was auf deine Freigabe wartet (mit Urteil der Kontrolle), was fertig ist; Fachrollen und Kontrolle an/aus'),
   'gallery': ('Gadgets', 'Mini-Apps (Gadgets) und Skills von Junels, vom Team, eigene – neues Gadget bauen'),
   'history': ('Verlauf', 'Suche über alles'),
   'goals': ('Ziele', 'Ziele mit Coaching'),
@@ -71,6 +73,7 @@ bool openTarget(String target, [BuildContext? context]) {
   final Future<void> Function(BuildContext)? open = switch (t) {
     'documents' => openDocuments,
     'gallery' => openGallery,
+    'team' => openTeam,
     'goals' => openGoals,
     'graph' => openGraph,
     'history' => (c) => openHistory(c),

@@ -16,6 +16,7 @@ import 'goals_page.dart';
 import 'documents_page.dart' show openDocuments;
 import 'extensions_page.dart' show openSkillsManager;
 import 'gallery_page.dart' show openGallery;
+import 'team_page.dart' show openTeam;
 import 'help_page.dart' show helpArticles, openHelp;
 import 'mac_sidebar.dart' show sidebarSearch;
 import 'history_page.dart';
@@ -99,6 +100,9 @@ List<MenuGroup> menuGroups(AppController app) {
       MenuTarget(Icons.notifications_none, tr('Benachrichtigungen'), (c) => openSection(c, AppSection.inbox),
           badge: todo + results > 0 ? '${todo + results}' : null,
           hint: [if (todo > 0) '$todo ${tr('warten auf dich')}', if (results > 0) '$results ${tr('neue Ergebnisse')}'].join(' · ')),
+      MenuTarget(Icons.groups_outlined, tr('Team & Freigaben'), openTeam,
+          badge: app.pendingApprovals.isEmpty ? null : '${app.pendingApprovals.length}',
+          hint: tr('Was läuft, was auf dein OK wartet, was die Kontrolle sagt')),
       MenuTarget(Icons.manage_search, tr('Verlauf'), (c) => openHistory(c), hint: tr('Über alles suchen – Chats, Gespräche, Mitschriften, Automatik')),
     ]),
     // Einstellungen: die Bereiche direkt – kein „Einstellungen“ unter „Einstellungen“, keine doppelten Modell-Menüs

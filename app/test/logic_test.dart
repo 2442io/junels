@@ -1404,4 +1404,38 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
       expect(b.wantedHosts, ['api.coingecko.com']);
     });
   });
+
+  group('Team: Fachrollen, Kontrolle, Rückfragen', () {
+    test('Fachrolle passend zum Auftrag', () {
+      expect(crewFor('Schreib eine Mail an Herrn Maier wegen dem Termin')?.id, 'buero');
+      expect(crewFor('Erstell mir eine Rechnung für 10 Stunden Beratung')?.id, 'finanzen');
+      expect(crewFor('Übersetz diese Mail ins Englische')?.id, 'uebersetzung');
+      expect(crewFor('Welche Förderungen gibt es für Photovoltaik in Wien?')?.id, 'recherche');
+      expect(crewFor('Wie spät ist es eigentlich?'), isNull);
+      expect(crewFor('Hallo'), isNull);
+    });
+    test('Kontrolle: Urteil auswerten', () {
+      expect(parseControl('OK').$1, isTrue);
+      final (ok, notes) = parseControl('MÄNGEL:\n- Preis 12 € stimmt nicht mit der Quelle (15 €)\n- Enddatum der Aktion fehlt');
+      expect(ok, isFalse);
+      expect(notes, hasLength(2));
+      expect(parseControl('Mängel: keine').$1, isTrue);
+    });
+    test('Kontrolle nur bei Arbeitsergebnissen', () {
+      expect(worthControl(text: 'Gern!', hasDrafts: false, madeFiles: false, usedWeb: false, hasRole: false), isFalse);
+      expect(worthControl(text: 'x', hasDrafts: true, madeFiles: false, usedWeb: false, hasRole: false), isTrue);
+      expect(worthControl(text: 'a' * 700, hasDrafts: false, madeFiles: false, usedWeb: true, hasRole: false), isTrue);
+    });
+    test('Gesammelte Rückfragen erkennen und beantworten', () {
+      const text = 'Gern! Dafür brauche ich noch:\n\n1. An welche Adresse soll die Mail gehen?\n'
+          '2. Welcher Termin passt dir (z. B. Dienstag 10 Uhr)?\n\nDann lege ich los.';
+      final qs = bundledQuestions(text);
+      expect(qs, hasLength(2));
+      expect(qs[1].$1, 'Welcher Termin passt dir?');
+      expect(qs[1].$2, 'Dienstag 10 Uhr');
+      expect(bundledQuestions('Einkaufsliste:\n1. Brot\n2. Milch'), isEmpty);
+      expect(answerQuestions(qs, ['max@example.at', '']),
+          '1. An welche Adresse soll die Mail gehen? → max@example.at\n2. Welcher Termin passt dir? → Dienstag 10 Uhr');
+    });
+  });
 }

@@ -68,6 +68,7 @@ export 'src/watch.dart';
 export 'src/flow.dart';
 export 'src/agent/design_resolver.dart';
 export 'src/agent/mail_inbox.dart';
+export 'src/agent/crew.dart';
 export 'src/agent/language.dart';
 export 'src/model_router.dart';
 export 'src/http_call.dart';

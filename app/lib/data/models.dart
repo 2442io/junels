@@ -363,6 +363,12 @@ class ChatEntry {
   /// Mini-Apps, die diese Antwort erstellt, geändert oder befüllt hat (ids) – Karte „Öffnen“
   List<String>? apps;
 
+  /// Fachrolle, die den Auftrag bearbeitet hat (crewRoles: buero, finanzen, uebersetzung, recherche, text)
+  String? crew;
+
+  /// Urteil der Kontrolle: {ok: bool, notes: [..], fixed: bool} – null = nicht geprüft
+  Map<String, dynamic>? review;
+
   /// Bewertung dieser Antwort durch den Nutzer: 1 = Daumen hoch, -1 = Daumen runter, null = keine
   int? rating;
 
@@ -387,6 +393,8 @@ class ChatEntry {
         if (report != null && report!.isNotEmpty) 'report': report,
         if (changes != null && changes!.isNotEmpty) 'changes': changes,
         if (apps != null && apps!.isNotEmpty) 'apps': apps,
+        if (crew != null) 'crew': crew,
+        if (review != null) 'review': review,
         if (rating != null) 'rating': rating,
         if ((feedback ?? '').isNotEmpty) 'feedback': feedback,
         if (feedbackTags.isNotEmpty) 'feedbackTags': feedbackTags,
@@ -439,7 +447,9 @@ class ChatEntry {
         switchNote: j['switchNote'] as String?,
       )
         ..changes = j['changes'] == null ? null : [for (final x in (j['changes'] as List)) if (x is Map) x.map((k, v) => MapEntry('$k', '$v'))]
-        ..apps = j['apps'] == null ? null : [for (final x in (j['apps'] as List)) '$x'];
+        ..apps = j['apps'] == null ? null : [for (final x in (j['apps'] as List)) '$x']
+        ..crew = j['crew'] as String?
+        ..review = (j['review'] as Map?)?.cast<String, dynamic>();
 }
 
 class Conversation {
@@ -645,6 +655,8 @@ class AppSettings {
     List<Map<String, String>>? graphSources,
     this.computeHost = false,
     this.costumeByTask = true,
+    this.teamRoles = true,
+    this.teamControl = true,
     List<String>? avoidIngredients,
     this.notifyPrefs,
     this.countryCode = '43',
@@ -847,6 +859,12 @@ class AppSettings {
   List<Map<String, String>> graphSources;
   String graphGithub; // zuletzt eingelesenes GitHub-Konto/Repo fürs Wissensnetz
   bool costumeByTask; // Junels zieht sich passend zur Anfrage an
+
+  /// Team: Junels wählt je Auftrag eine Fachrolle (Büro, Finanzen, Übersetzung, Recherche, Text)
+  bool teamRoles;
+
+  /// Team: Die Kontrolle prüft Arbeitsergebnisse und Entwürfe, bevor du sie siehst
+  bool teamControl;
   String tourVersion; // bis zu welcher Version die geführte Tour gezeigt/übersprungen wurde (leer = noch nie)
   String junelsCostume; // gewähltes Kostüm der Figur (leer = nach Jahreszeit und Wetter)
   String junelsDockFull; // Platz der Figur auf Vollbild-Seiten (Gespräch, Anruf, Mitschrift): '' = links oben in der Kopfleiste, sonst "x,y"
@@ -998,6 +1016,8 @@ class AppSettings {
         'graphSources': graphSources,
         'computeHost': computeHost,
         'costumeByTask': costumeByTask,
+        'teamRoles': teamRoles,
+        'teamControl': teamControl,
         if (notifyPrefs != null) 'notifyPrefs': notifyPrefs,
         'countryCode': countryCode,
         'watchFolders': watchFolders,
@@ -1116,6 +1136,8 @@ class AppSettings {
         graphSources: [for (final x in (j['graphSources'] as List? ?? const [])) (x as Map).map((k, v) => MapEntry('$k', '$v'))],
         computeHost: j['computeHost'] as bool? ?? false,
         costumeByTask: j['costumeByTask'] as bool? ?? true,
+        teamRoles: j['teamRoles'] as bool? ?? true,
+        teamControl: j['teamControl'] as bool? ?? true,
         avoidIngredients: (j['avoidIngredients'] as List?)?.map((e) => '$e').toList(),
         notifyPrefs: (j['notifyPrefs'] as Map?)?.cast<String, dynamic>(),
         countryCode: j['countryCode'] as String? ?? '43',

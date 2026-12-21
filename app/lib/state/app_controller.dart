@@ -542,6 +542,9 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   static const maxParallelChats = 3;
   int get parallelChats => _side.length;
 
+  /// Chats, die gerade parallel antworten (Team-Übersicht)
+  List<String> get sideConvIds => _side.keys.toList();
+
   /// Der angezeigte Chat läuft als paralleler Chat (Kommentare an die laufende Antwort gehen dort nicht).
   bool get sideHere => _side.containsKey(current?.id);
 
@@ -1324,6 +1327,14 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   void setCostume(String key) {
     settings.junelsCostume = key;
     junelsCostume.value = junelsCostumes[key]?.$2;
+    unawaited(storage.saveSettings(settings));
+    notifyListeners();
+  }
+
+  /// Team: Fachrollen bzw. Kontrolle an/aus.
+  void setTeam({bool? roles, bool? control}) {
+    if (roles != null) settings.teamRoles = roles;
+    if (control != null) settings.teamControl = control;
     unawaited(storage.saveSettings(settings));
     notifyListeners();
   }
@@ -5231,7 +5242,11 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     final b = StringBuffer(activeProfile.systemPrompt.trim());
     // Reine Mitteilungen erkennt die App selbst und gibt dann einen Hinweis zur Frage mit – eine allgemeine
     // „Antworte mit 👍“-Regel hier ließ Modelle auch auf Fragen und Aufträge nur 👍 bzw. „Alles klar“ sagen.
-    b.write('\n\nFrag nur nach, wenn wirklich etwas Wesentliches fehlt; sonst handle mit sinnvollen Annahmen.');
+    b.write('\n\nFrag nur nach, wenn wirklich etwas Wesentliches fehlt; sonst handle mit sinnvollen Annahmen. '
+        'RÜCKFRAGEN GESAMMELT: Fehlt dir mehr als eine Angabe, stell ALLE Fragen auf einmal – am Ende deiner Antwort als '
+        'nummerierte Liste, je Frage eine Zeile, die mit „?“ endet, und wenn möglich mit Vorschlag in Klammern „(z. B. …)“. '
+        'Nie Stück für Stück nachfragen. Was in „Meine Daten“, im Gedächtnis oder im Verlauf steht, nicht fragen – nutzen. '
+        'Was du sinnvoll selbst entscheiden kannst, entscheide und sag kurz, wie.');
     b.write('\n\nQUELLEN: Stütze dich auf Auszüge aus der Wissensbasis, angehängte Dokumente oder '
         'Webseiten, wenn vorhanden, und nenne sie im Text (Titel oder Adresse). Nutzt du nur dein eigenes '
         'Wissen, sag das nicht extra – die App ergänzt die Quellenangabe automatisch. Nenne NIE eine Adresse, Website oder '
@@ -9311,6 +9326,13 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       }
     }
     if (view.isNotEmpty && calc == null) turnInput = '$turnInput\n\n${OutputView.instruction(view)}';
+    // Team: Fachrolle passend zum Auftrag (Büro, Finanzen, Übersetzung, Recherche, Text) – Regeln hängen am Auftrag,
+    // nicht am System-Prompt (der bleibt im Cache)
+    final crew = settings.teamRoles && !voice && calc == null && skill == null && !guideNow && !thanksOnly ? crewFor(input) : null;
+    if (crew != null) {
+      turnInput = '$turnInput\n\n[${crew.brief}]';
+      answer.crew = crew.id;
+    }
     // Gespräch: Gesprächsregeln im System-Prompt (vorgerechnet beim Start des Gesprächs) statt bei jeder Frage neu
     final system = _systemText(voice: voice, tools: runTools);
     _voiceHidden = system;
@@ -9835,6 +9857,10 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
               : '${chk.text}\n\n_${isEnglish ? 'Source not verified (${chk.removed.join(', ')}) – removed. Ask me to look it up and I\'ll search for real sources.' : 'Nicht geprüfte Quelle entfernt (${chk.removed.join(', ')}). Sag „Such Quellen dazu“, dann recherchiere ich echte.'}_';
         }
       }
+      // Team: Die Kontrolle prüft Arbeitsergebnisse und Entwürfe, bevor du sie siehst – bei Mängeln einmal zurück an den Agenten
+      if (settings.teamControl && !voice && answer.error == null && !runner.isStopped && answer.reaction == null) {
+        await _controlCheck(eng, input, answer, docs, crewById(answer.crew));
+      }
       if (voice) {
         final cleaned = cleanSpokenAnswer(answer.text, userInput: input, hidden: [voiceTurnHint(), _voiceHidden ?? '']);
         if (cleaned != answer.text.trim()) {
@@ -10176,6 +10202,66 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   final _pilotNotes = <String>[];
 
   /// Eine Entscheidung des Modells holen (kurz, ohne Werkzeuge).
+  /// Einfache Anfrage ans Modell ohne Werkzeuge (Kontrolle, Nachbessern).
+  Future<String> _plainAsk(AgentBackend eng, String prompt, {int maxTokens = 300}) async {
+    final buf = StringBuffer();
+    await for (final ev in eng.generate(skipThinking(await eng.formatChat([ChatMessage('user', prompt)])),
+        sampling: const SamplingParams(temperature: 0.1), maxTokens: maxTokens)) {
+      if (ev is TokenEvent) buf.write(ev.text);
+    }
+    return cleanModelText(buf.toString()).trim();
+  }
+
+  /// Kontrolle: prüft Fakten gegen die Belege, ob der Auftrag erfüllt ist, Ton/Anrede und Platzhalter.
+  /// Reiner Text wird bei Mängeln einmal nachgebessert; bei Entwürfen und Dateien steht das Urteil an der Freigabe.
+  Future<void> _controlCheck(AgentBackend eng, String task, ChatEntry answer, List<Attachment> docs, CrewRole? role) async {
+    const fileTools = {'create_document', 'create_word', 'create_text', 'create_excel', 'create_presentation', 'create_chart', 'edit_file'};
+    final madeFiles = answer.files.isNotEmpty || answer.steps.any((st) => fileTools.contains(st.tool) && st.isError != true);
+    final drafts = [for (final a in answer.actions) if (a['status'] == 'pending') a];
+    final usedWeb = answer.steps.any((st) => const {'web_search', 'web_fetch', 'browser', 'site_search', 'news'}.contains(st.tool));
+    if (!worthControl(text: answer.text, hasDrafts: drafts.isNotEmpty, madeFiles: madeFiles, usedWeb: usedWeb, hasRole: role != null)) return;
+    final evidence = [
+      for (final st in answer.steps)
+        if ((st.observation ?? '').trim().isNotEmpty && st.isError != true) '[${st.tool ?? 'Schritt'}] ${st.observation!.trim()}',
+      for (final d in docs) '[${d.name}] ${d.content}',
+    ].join('\n');
+    final draftText = [
+      for (final a in drafts)
+        '${a['type']} an ${(a['name'] ?? '').isNotEmpty ? a['name'] : a['to'] ?? ''}'
+            '${(a['subject'] ?? '').isEmpty ? '' : ' · Betreff: ${a['subject']}'}\n${a['body'] ?? ''}',
+    ].join('\n---\n');
+    final sw = Stopwatch()..start();
+    statusMessage = isEnglish ? 'Review is checking …' : 'Kontrolle prüft …';
+    notifyListeners();
+    try {
+      final reply = await _plainAsk(eng,
+          controlPrompt(task: task, result: answer.text, drafts: draftText, evidence: evidence, role: role), maxTokens: 160);
+      final (ok, notes) = parseControl(reply);
+      if (ok) {
+        answer.review = {'ok': true};
+        appLog('Kontrolle', 'OK (${(sw.elapsedMilliseconds / 1000).toStringAsFixed(1)} s)');
+        return;
+      }
+      var fixed = false;
+      if (drafts.isEmpty && !madeFiles) {
+        statusMessage = isEnglish ? 'Review: improving …' : 'Kontrolle: bessere nach …';
+        notifyListeners();
+        final again = await _plainAsk(eng, revisePrompt(task: task, result: answer.text, notes: notes), maxTokens: 1500);
+        final cleaned = stripMetaPreamble(again).trim();
+        if (cleaned.length >= answer.text.trim().length * 0.4 && !deniesCapability(cleaned)) {
+          answer.text = stripInventedLinks(cleaned, '$task\n$evidence\n${answer.text}');
+          fixed = true;
+        }
+      }
+      answer.review = {'ok': false, 'notes': notes, 'fixed': fixed};
+      appLog('Kontrolle', '${fixed ? 'Nachgebessert' : 'Hinweise'}: ${notes.join(' | ')} (${(sw.elapsedMilliseconds / 1000).toStringAsFixed(1)} s)');
+    } catch (e) {
+      appLog('Kontrolle', 'Prüfung nicht möglich: $e', error: true);
+    } finally {
+      statusMessage = null;
+    }
+  }
+
   Future<String> _pilotAsk(AgentBackend eng, String system, String user) async {
     final buf = StringBuffer();
     final prompt = skipThinking(await eng.formatChat([ChatMessage('system', system), ChatMessage('user', user)]));

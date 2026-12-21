@@ -40,6 +40,7 @@ import 'logins_page.dart';
 import 'costume_picker.dart';
 import 'junels_figure.dart' show junelsCostumes;
 import 'scan.dart';
+import 'team_page.dart' show openTeam;
 import 'theme.dart';
 import 'web_settings.dart';
 import 'update_page.dart';
@@ -492,6 +493,29 @@ class SettingsBody extends StatelessWidget {
       case 'agent':
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           group(tr('Profil'), [_ProfileSection(app: app)]),
+          group(tr('Team'), [
+            SwitchListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+              title: Text(tr('Kontrolle')),
+              subtitle: Text(tr('Prüft Arbeitsergebnisse und Entwürfe, bevor du sie siehst – schickt Mängel einmal zurück')),
+              value: app.settings.teamControl,
+              onChanged: (v) => app.setTeam(control: v),
+            ),
+            SwitchListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+              title: Text(tr('Fachrollen')),
+              subtitle: Text(tr('Büro, Finanzen, Übersetzung, Recherche, Texte – Junels wählt selbst')),
+              value: app.settings.teamRoles,
+              onChanged: (v) => app.setTeam(roles: v),
+            ),
+            ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+              leading: const Icon(Icons.groups_outlined),
+              title: Text(tr('Team & Freigaben')),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => openTeam(context),
+            ),
+          ]),
           group(tr('Werkzeuge'), [_ToolSection(app: app)]),
         ]);
       case 'voice':

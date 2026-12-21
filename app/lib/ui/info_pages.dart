@@ -14,6 +14,12 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.217.0', [
+    'Team: Kontrolle – prüft jedes Arbeitsergebnis, bevor du es siehst (Zahlen, Fristen und Beträge gegen die Quellen, Auftrag erfüllt, Ton und Anrede, Platzhalter). Texte mit Mängeln gehen einmal zurück und werden nachgebessert; bei Entwürfen und Dateien steht das Urteil gleich daneben',
+    'Team: Fachrollen – Junels wählt je Auftrag selbst Büro, Finanzen, Übersetzung, Recherche oder Texte, mit eigenen Arbeitsregeln. An der Antwort steht klein, wer gearbeitet hat',
+    'Rückfragen gesammelt: Fehlt etwas, fragt Junels alles auf einmal – darunter ein Formular zum Ausfüllen, leere Felder entscheidet Junels',
+    'Team & Freigaben: was gerade läuft, was auf dein OK wartet (mit Urteil der Kontrolle und „Freigeben“) und was fertig ist – im Schnellmenü und bei „Zu tun“',
+  ]),
   ('1.216.0', [
     'Android: Liegt Junels länger als 2 Minuten im Hintergrund und läuft nichts, gibt er die Modelle frei – Android beendet die App dann nicht mehr wegen Speichermangel. Beim Zurückkommen lädt Junels das Modell von selbst wieder',
     'Absturz-Meldung: Beendet Android Junels im Hintergrund, weil Speicher knapp ist, ist das kein Absturz mehr – es steht nur noch im Protokoll. Echte Abstürze zeigen jetzt, ob Junels dabei im Vordergrund oder Hintergrund war',
