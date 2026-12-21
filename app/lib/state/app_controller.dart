@@ -28,6 +28,7 @@ import 'background_work.dart';
 import 'goals.dart';
 import 'cloud_budget.dart';
 import 'live_docs.dart';
+import 'gadget_builder.dart';
 import 'mini_apps.dart';
 import 'online_services.dart';
 import 'image_versions.dart';
@@ -7877,6 +7878,9 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   /// Öffnet den Anruf-Assistenten (von der Oberfläche gesetzt).
   void Function(CallBrief brief)? openCallAssistant;
 
+  /// Selbsttest des Gadget-Bauers (von der Oberfläche gesetzt): Fehlerliste, leer = bestanden, null = kein Test möglich
+  Future<List<String>?> Function(String html, List<String> hosts)? gadgetTester;
+
   /// Einfache Textantwort für Hintergrund-Aufgaben (Zusammenfassen, Prozesse erzeugen).
   Future<String> automationText(String prompt, {String? grammar, int maxTokens = 600}) async {
     final eng = await _automationBackend();
@@ -9231,6 +9235,30 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       final probe = isAffirmation(input) ? '${lastA.substring(math.max(0, lastA.length - 400))} $input' : input;
       if (requiredToolFor(probe)?.contains('create_') ?? false) forceStrong = true;
     }
+    // Gadget-Bauer: neues Gadget mit Oberfläche – oder Änderung am Gadget dieses Chats bzw. per Name
+    MiniApp? gadgetTarget;
+    String gadgetChange = '';
+    var gadgetNew = false;
+    if (!voice && !headless && skill == null && conv.id != feedId && attachments.isEmpty && withDocs == null) {
+      final byName = gadgetChangeByName(input);
+      final named = byName == null ? null : miniApps.find(byName.$1);
+      if (byName != null && named != null && named.custom) {
+        gadgetTarget = named;
+        gadgetChange = byName.$2;
+      } else if (wantsGadgetBuild(input)) {
+        gadgetNew = true;
+      } else {
+        final lastA = conv.entries.lastWhere((e) => e.role == 'assistant', orElse: () => ChatEntry(role: 'assistant'));
+        final id = lastA.skill == gadgetBuilderName ? lastA.apps?.firstOrNull : null;
+        final last = id == null ? null : miniApps.byId(id);
+        if (last != null && last.custom && looksLikeGadgetChange(input)) {
+          gadgetTarget = last;
+          gadgetChange = input.trim();
+        }
+      }
+      // Bauen braucht das stärkste Modell, das verfügbar ist
+      if (gadgetNew || gadgetTarget != null) forceStrong = true;
+    }
     // Vorgabe: Skill vor Gesprächs-Modell (Voice) – ein gerufener Skill behält sein eigenes Modell
     final pin = (skill?.model ?? '').isNotEmpty ? skill!.model : (voice ? settings.voiceRouting : '');
     if (pin == 'strong') forceStrong = true;
@@ -9253,6 +9281,14 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       return;
     }
     final AgentBackend eng = eng0;
+    if (gadgetNew || gadgetTarget != null) {
+      try {
+        await _gadgetTurn(conv, input, eng, via ?? '', target: gadgetTarget, change: gadgetChange, onAnswer: onAnswer);
+      } finally {
+        if (eng is RemoteBackend) eng.close();
+      }
+      return;
+    }
 
     // In der Sammlung zählt nur das eigene Gespräch als Verlauf (nicht die Ergebnisse der Abläufe)
     final inFeed = conv.id == feedId;
@@ -10303,6 +10339,157 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   final _pilotNotes = <String>[];
 
   /// Eine Entscheidung des Modells holen (kurz, ohne Werkzeuge).
+  /// Gadget bauen oder ändern: Plan → Seite → Selbsttest → bis zu 3× nachbessern. Gespeichert wird nur, was den
+  /// Selbsttest besteht; beim Ändern bleibt sonst die alte Fassung.
+  Future<void> _gadgetTurn(Conversation conv, String input, AgentBackend eng, String via,
+      {MiniApp? target, String change = '', void Function(String, bool)? onAnswer}) async {
+    final user = ChatEntry(role: 'user', text: input.trim(), shown: _shownFor(input));
+    final answer = ChatEntry(role: 'assistant', via: via, skill: gadgetBuilderName);
+    conv.entries..add(user)..add(answer);
+    if (conv.title == 'Neuer Chat') conv.title = target == null ? '🧩 Gadget bauen' : '🧩 ${target.title} ändern';
+    runningConvId = conv.id;
+    running = true;
+    final sw = Stopwatch()..start();
+    StepLog step(String what) {
+      final l = StepLog(step: answer.steps.length + 1, tool: 'gadget', thought: what, args: {'Schritt': what});
+      answer.steps.add(l);
+      statusMessage = what;
+      notifyListeners();
+      return l;
+    }
+
+    void done(StepLog l, String obs, {bool error = false, required Stopwatch t}) {
+      l
+        ..observation = obs
+        ..isError = error
+        ..durationMs = t.elapsedMilliseconds;
+      notifyListeners();
+    }
+
+    // Antwortlänge an den Kontext des Modells anpassen (Prompt grob 3 Zeichen je Token)
+    int tok(String prompt, int want) => math.max(512, math.min(want, eng.contextSize - prompt.length ~/ 3 - 300));
+    Future<String> ask(String prompt, int want) => _plainAsk(eng, prompt, maxTokens: tok(prompt, want));
+    final tester = gadgetTester;
+    Future<List<String>?> test(String html, List<String> hosts) async {
+      final stat = gadgetStaticProblems(html);
+      if (stat.isNotEmpty) return stat;
+      if (tester == null) return null;
+      return tester(html, hosts);
+    }
+
+    try {
+      var html = '';
+      var hosts = <String>[];
+      var title = target?.title ?? '';
+      var plan = '';
+      if (target == null) {
+        // 1. Plan
+        final t1 = Stopwatch()..start();
+        final s1 = step(isEnglish ? 'Planning the gadget' : 'Gadget planen');
+        plan = await ask(gadgetPlanPrompt(input), 400);
+        title = gadgetTitleFromPlan(plan, input);
+        done(s1, plan, t: t1);
+        // 2. Seite schreiben
+        final t2 = Stopwatch()..start();
+        final s2 = step(isEnglish ? 'Writing the page' : 'Seite schreiben');
+        final reply = await ask(gadgetWritePrompt(input, plan), 9000);
+        html = extractGadgetHtml(reply) ?? '';
+        hosts = extractGadgetHosts('$plan\n$reply');
+        done(s2, html.isEmpty ? 'Keine Seite in der Antwort' : '${html.length} Zeichen', error: html.isEmpty, t: t2);
+        if (html.isEmpty) throw StateError(isEnglish ? 'The model did not return a page.' : 'Das Modell hat keine Seite geliefert.');
+      } else {
+        // Ändern: nur die betroffenen Stellen
+        final t2 = Stopwatch()..start();
+        final s2 = step(isEnglish ? 'Changing the page' : 'Seite ändern');
+        final reply = await ask(gadgetChangePrompt(target.title, target.html, change), 6000);
+        final edited = applyGadgetEdits(target.html, reply);
+        html = edited ?? extractGadgetHtml(reply) ?? '';
+        hosts = {...target.hosts, ...extractGadgetHosts(reply)}.toList();
+        done(s2, edited != null ? 'Nur betroffene Stellen geändert' : (html.isEmpty ? 'Keine Änderung erkannt' : 'Seite neu geschrieben'),
+            error: html.isEmpty, t: t2);
+        if (html.isEmpty) throw StateError(isEnglish ? 'The model did not return a change.' : 'Das Modell hat keine Änderung geliefert.');
+      }
+      // 3. Selbsttest, bis zu 3× nachbessern
+      var errors = <String>[];
+      var tested = true;
+      for (var round = 0; round <= gadgetMaxFixes; round++) {
+        final tt = Stopwatch()..start();
+        final st = step(round == 0 ? (isEnglish ? 'Self-test' : 'Selbsttest') : '${isEnglish ? 'Self-test' : 'Selbsttest'} ${round + 1}');
+        final r = await test(html, hosts);
+        if (r == null) {
+          tested = false;
+          done(st, isEnglish ? 'Not possible here – skipped' : 'Hier nicht möglich – übersprungen', t: tt);
+          errors = [];
+          break;
+        }
+        errors = r;
+        done(st, errors.isEmpty ? (isEnglish ? 'Passed' : 'Bestanden') : errors.join('\n'), error: errors.isNotEmpty, t: tt);
+        if (errors.isEmpty || round == gadgetMaxFixes) break;
+        final tf = Stopwatch()..start();
+        final sf = step(isEnglish ? 'Fixing (${round + 1}/$gadgetMaxFixes)' : 'Nachbessern (${round + 1}/$gadgetMaxFixes)');
+        final fixed = extractGadgetHtml(await ask(gadgetFixPrompt(target == null ? input : change, html, errors), 9000));
+        if (fixed != null && fixed.length > 80) html = fixed;
+        done(sf, fixed == null ? 'Keine Seite in der Antwort' : 'Neue Fassung', error: fixed == null, t: tf);
+      }
+      if (errors.isNotEmpty) {
+        answer.error = null;
+        answer.text = isEnglish
+            ? '⚠️ ${target == null ? 'The gadget' : 'The change'} did not pass the self-test after $gadgetMaxFixes fixes – '
+                '${target == null ? 'so I did not save it' : 'your gadget stays as it was'}.\n\nLast errors:\n${errors.map((e) => '- $e').join('\n')}\n\n'
+                'Try again with a stronger model (e.g. cloud) or describe it more simply.'
+            : '⚠️ ${target == null ? 'Das Gadget' : 'Die Änderung'} hat den Selbsttest auch nach $gadgetMaxFixes Nachbesserungen nicht bestanden – '
+                '${target == null ? 'ich habe es deshalb nicht gespeichert' : 'dein Gadget bleibt, wie es war'}.\n\nLetzte Fehler:\n${errors.map((e) => '- $e').join('\n')}\n\n'
+                'Versuch es mit einem stärkeren Modell (z. B. Cloud) oder beschreib es einfacher.';
+        if (target != null) answer.apps = [target.id];
+        return;
+      }
+      // 4. Speichern
+      final MiniApp a;
+      if (target == null) {
+        a = await miniApps.create(title: title, fields: const [], html: html, convId: conv.id);
+        if (hosts.isNotEmpty) await miniApps.requestHosts(a, hosts);
+      } else {
+        a = target;
+        await miniApps.revise(a, change.length > 60 ? '${change.substring(0, 60)}…' : change, (x) {
+          x.html = html;
+          x.custom = true;
+        });
+        final extra = [for (final h in hosts) if (!a.hosts.contains(h)) h];
+        if (extra.isNotEmpty) await miniApps.requestHosts(a, extra);
+        a.rev++;
+      }
+      answer.apps = [a.id];
+      final secs = (sw.elapsedMilliseconds / 1000).round();
+      final check = tested ? (isEnglish ? 'self-test passed' : 'Selbsttest bestanden') : (isEnglish ? 'not tested on this device' : 'hier nicht getestet');
+      answer.text = target == null
+          ? (isEnglish
+              ? '🧩 **${a.title}** is ready – $check ($secs s).\n\n$plan\n\nWant changes? Just write them here, e.g. “make the line blue” or “also show the speed”.'
+              : '🧩 **${a.title}** ist fertig – $check ($secs s).\n\n$plan\n\nÄnderungen? Schreib sie einfach hier, z. B. „Mach die Linie blau“ oder „Zeig auch die Geschwindigkeit“.')
+          : (isEnglish
+              ? '🧩 **${a.title}** changed – $check ($secs s). The previous version is under ⋯ → Versions.'
+              : '🧩 **${a.title}** geändert – $check ($secs s). Die vorige Fassung findest du unter ⋯ → Fassungen.');
+      if (hosts.isNotEmpty && target == null) {
+        answer.text += isEnglish
+            ? '\n\nWhen you open it, it asks to allow: ${hosts.join(', ')}.'
+            : '\n\nBeim Öffnen fragt es nach der Freigabe für: ${hosts.join(', ')}.';
+      }
+      if (target == null && (conv.title == '🧩 Gadget bauen')) conv.title = '🧩 ${a.title}';
+    } catch (e) {
+      answer.error = '${isEnglish ? 'Gadget builder' : 'Gadget-Bauer'}: ${e is StateError ? e.message : e}';
+      if (target != null) answer.apps = [target.id];
+    } finally {
+      answer.durationMs = sw.elapsedMilliseconds;
+      statusMessage = null;
+      running = false;
+      runningConvId = null;
+      conv.updated = DateTime.now();
+      if (identical(conv, current)) conv.seen = conv.updated;
+      await storage.saveConversation(conv);
+      notifyListeners();
+      onAnswer?.call(answer.text, true);
+    }
+  }
+
   /// Einfache Anfrage ans Modell ohne Werkzeuge (Kontrolle, Nachbessern).
   Future<String> _plainAsk(AgentBackend eng, String prompt, {int maxTokens = 300}) async {
     final buf = StringBuffer();

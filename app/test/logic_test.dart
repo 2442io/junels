@@ -25,6 +25,7 @@ import 'package:offline_agent/state/follow_ups.dart';
 import 'package:offline_agent/ui/tour.dart';
 import 'package:offline_agent/state/recipes.dart';
 import 'package:offline_agent/state/notifications.dart';
+import 'package:offline_agent/state/gadget_builder.dart';
 import 'package:offline_agent/state/skills.dart';
 import 'package:offline_agent/state/skill_import.dart';
 import 'package:agent_engine/agent_engine.dart';
@@ -1475,5 +1476,37 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
     expect(wantsGpxGadget('Was ist ein GPX-Track?'), isFalse);
     expect(builtinMiniApps['gpx-tour']!.hosts, ['tile.openstreetmap.org']);
     expect(builtinMiniApps['gpx-tour']!.html, contains('Junels.pickFile'));
+  });
+
+  group('Gadget-Bauer', () {
+    test('Bauwunsch erkennen', () {
+      expect(wantsGadgetBuild('Bau mir ein Gadget, das Wechselkurse vergleicht und als Diagramm zeigt'), isTrue);
+      expect(wantsGadgetBuild('Bau mir einen Tracker für mein Training'), isFalse);
+      expect(wantsGadgetBuild('Bau mir einen Tracker für mein Training mit Karte der Strecke'), isTrue);
+      expect(wantsGadgetBuild('Schreib mir einen Prompt für ein Gadget'), isFalse);
+      expect(wantsGadgetBuild('Wie spät ist es?'), isFalse);
+    });
+    test('Seite und Hosts aus der Antwort', () {
+      const r = 'Hier:\n```html\n<!doctype html><html><body><div>Hi</div></body></html>\n```\nINTERNET: api.frankfurter.app, https://x.org/a';
+      expect(extractGadgetHtml(r), startsWith('<!doctype html>'));
+      expect(extractGadgetHosts(r), ['api.frankfurter.app', 'x.org']);
+      expect(extractGadgetHosts('INTERNET: keins'), isEmpty);
+      expect(gadgetTitleFromPlan('TITEL: Kurs-Vergleich\nZEIGT: …', 'x'), 'Kurs-Vergleich');
+    });
+    test('Nur betroffene Stellen ändern', () {
+      const html = '<html><body><svg><polyline stroke="#e4572e"/></svg></body></html>';
+      const edit = '<<<<<<< SUCHEN\nstroke="#e4572e"\n=======\nstroke="#2e86de"\n>>>>>>> ERSETZEN';
+      expect(applyGadgetEdits(html, edit), contains('#2e86de'));
+      expect(applyGadgetEdits(html, '<<<<<<< SUCHEN\ngibt es nicht\n=======\nx\n>>>>>>> ERSETZEN'), isNull);
+      expect(applyGadgetEdits(html, 'nichts'), isNull);
+    });
+    test('Vorab-Prüfung und Änderungswünsche', () {
+      expect(gadgetStaticProblems('<html><body><script src="https://unpkg.com/leaflet.js"></script></body></html>'), isNotEmpty);
+      expect(gadgetStaticProblems('<html><body><div id="a"></div><script>Junels.fetch("x")</script></body></html>'), isEmpty);
+      expect(gadgetChangeByName('Ändere das Gadget „Touren-Karte“: Linie blau'), ('Touren-Karte', 'Linie blau'));
+      expect(looksLikeGadgetChange('Mach die Linie blau'), isTrue);
+      expect(looksLikeGadgetChange('Danke!'), isFalse);
+      expect(looksLikeGadgetChange('Wie funktioniert das?'), isFalse);
+    });
   });
 }

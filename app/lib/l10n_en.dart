@@ -2337,4 +2337,8 @@ const enStrings = <String, String>{
   'Touren-Karte (GPX)': 'Tour map (GPX)',
   'GPX-Datei einlesen: Tour auf OpenStreetMap, Kilometer, Höhenmeter, Dauer, Höhenprofil – Start und Ziel in Google Maps.': 'Load a GPX file: tour on OpenStreetMap, kilometres, elevation gain, duration, elevation profile – start and finish in Google Maps.',
   'Datei zu groß (max. 10 MB)': 'File too large (max. 10 MB)',
+  'Ändern lassen …': 'Have it changed …',
+  'ändern': 'change',
+  'z. B. Mach die Linie blau und zeig auch die Geschwindigkeit': 'e.g. Make the line blue and also show the speed',
+  'Dieses Gadget hat Felder statt einer eigenen Seite – ändern im Chat mit „Ändere die Mini-App …“.': 'This gadget has fields instead of its own page – change it in chat with “Change the mini app …”.',
 };

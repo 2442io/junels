@@ -481,11 +481,32 @@ final builtinMiniApps = <String, MiniAppPackage>{
 
 /// Strenge Regeln für die Seite: kein Netz, keine fremden Skripte, keine Formulare nach außen, keine Rahmen.
 /// Bilder (z. B. Kartenkacheln) dürfen nur von freigegebenen Adressen kommen – sonst bleibt alles offline.
-String miniAppCspFor(MiniApp a) => miniAppCsp.replaceFirst(
-    'img-src data: blob:;', 'img-src data: blob:${[for (final h in a.hosts) ' https://$h'].join()};');
+String miniAppCspFor(MiniApp a) => miniAppCspForHosts(a.hosts);
+
+String miniAppCspForHosts(List<String> hosts) =>
+    miniAppCsp.replaceFirst('img-src data: blob:;', 'img-src data: blob:${[for (final h in hosts) ' https://$h'].join()};');
 
 const miniAppCsp = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; "
     "font-src data:; media-src data: blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'";
+
+/// Grundstile für eigene Seiten (Baustein): niedrige Spezifität (:where), damit die Seite alles überschreiben kann.
+const miniAppBaseCss = '''
+:where(:root){--bg:#f6f7f5;--card:#fff;--ink:#1f2a24;--muted:#6b7a72;--acc:#3f8f6b;--line:#e3e8e4;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:where(:root){--bg:#22272b;--card:#2c3236;--ink:#eef2ef;--muted:#a3b0a9;--acc:#8fd0b0;--line:#3a4247}}
+:where(body){margin:0;padding:14px;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,system-ui,Roboto,sans-serif}
+:where(h1){font-size:20px;margin:2px 0 10px}:where(h2){font-size:16px;margin:14px 0 8px}
+:where(button){border:0;border-radius:12px;padding:10px 14px;font:600 14px/1.2 inherit;font-family:inherit;background:var(--acc);color:#fff;cursor:pointer}
+:where(button.ghost){background:var(--card);color:var(--ink);border:1px solid var(--line)}
+:where(input,select,textarea){width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit}
+:where(.card){background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin:10px 0}
+:where(.row){display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+:where(.stats){display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px;margin:10px 0}
+:where(.stat){background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}
+:where(.stat b){display:block;font-size:19px}:where(.stat span){font-size:12px;color:var(--muted)}
+:where(.muted){color:var(--muted);font-size:13px}
+:where(table.jt){width:100%;border-collapse:collapse;font-size:14px}:where(table.jt th,table.jt td){padding:7px 8px;border-bottom:1px solid var(--line);text-align:left}
+:where(table.jt th){color:var(--muted);font-weight:600}
+''';
 
 /// Kleines Skript vor der Seite: Junels.load() / Junels.save(daten) über den Kanal „JunelsApp“.
 const miniAppBridgeJs = r'''
@@ -507,6 +528,37 @@ window.Junels = {
   pickFile(ext) {
     return new Promise(r => { const i = ++this._n; this._cb[i] = r;
       JunelsApp.postMessage(JSON.stringify({op: 'pick', id: i, ext: ext || []})); });
+  },
+  // Diagramm: Junels.chart(el, {labels: [...], series: [{name, values: [...]}], type: 'line'|'bar', unit})
+  chart(el, o) {
+    o = o || {}; const ser = (o.series || []).filter(s => s && s.values && s.values.length), lab = o.labels || [];
+    const cols = ['var(--acc,#3f8f6b)', '#e4572e', '#2e86de', '#f2a541', '#8e6bd6'];
+    const all = [].concat(...ser.map(s => s.values)).filter(v => typeof v === 'number' && isFinite(v));
+    if (!all.length) { el.innerHTML = '<div style="color:var(--muted,#888);font-size:13px">Noch keine Daten</div>'; return; }
+    const W = 320, H = 170, L = 36, B = 22, mx = Math.max(...all, 0), mn = Math.min(...all, 0), r = (mx - mn) || 1;
+    const n = Math.max(...ser.map(s => s.values.length)), X = i => L + (n < 2 ? (W - L) / 2 : i * (W - L - 8) / (n - 1)), Y = v => 8 + (mx - v) / r * (H - B - 8);
+    const f = v => Math.abs(v) >= 1000 ? Math.round(v).toLocaleString('de-AT') : (Math.round(v * 10) / 10).toLocaleString('de-AT');
+    let s = '<line x1="' + L + '" y1="' + Y(0) + '" x2="' + W + '" y2="' + Y(0) + '" stroke="currentColor" stroke-opacity=".2"/>'
+      + '<text x="2" y="14" font-size="10" fill="currentColor" opacity=".6">' + f(mx) + (o.unit ? ' ' + o.unit : '') + '</text>'
+      + '<text x="2" y="' + (H - B) + '" font-size="10" fill="currentColor" opacity=".6">' + f(mn) + '</text>';
+    ser.forEach((sr, k) => { const c = sr.color || cols[k % cols.length];
+      if (o.type === 'bar') { const bw = Math.max(4, (W - L) / n / (ser.length + 1));
+        sr.values.forEach((v, i) => { if (typeof v !== 'number') return; const x = X(i) - bw * ser.length / 2 + k * bw;
+          s += '<rect x="' + x.toFixed(1) + '" y="' + Math.min(Y(v), Y(0)).toFixed(1) + '" width="' + (bw - 2).toFixed(1) + '" height="' + Math.abs(Y(v) - Y(0)).toFixed(1) + '" rx="2" fill="' + c + '"/>'; });
+      } else s += '<polyline fill="none" stroke="' + c + '" stroke-width="2.5" stroke-linejoin="round" points="'
+        + sr.values.map((v, i) => typeof v === 'number' ? X(i).toFixed(1) + ',' + Y(v).toFixed(1) : '').filter(Boolean).join(' ') + '"/>'; });
+    const step = Math.max(1, Math.ceil(n / 6));
+    lab.forEach((l, i) => { if (i % step === 0) s += '<text x="' + X(i).toFixed(1) + '" y="' + (H - 6) + '" font-size="10" text-anchor="middle" fill="currentColor" opacity=".6">' + String(l).replace(/[<&]/g, '').slice(0, 10) + '</text>'; });
+    const leg = ser.length > 1 ? '<div style="display:flex;gap:10px;font-size:12px;margin-top:4px">' + ser.map((sr, k) => '<span><b style="color:' + (sr.color || cols[k % cols.length]) + '">●</b> ' + String(sr.name || '').replace(/[<&]/g, '') + '</span>').join('') + '</div>' : '';
+    el.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto;display:block">' + s + '</svg>' + leg;
+  },
+  // Tabelle: Junels.table(el, [{Spalte: Wert, …}], ['Spalte', …]?)
+  table(el, rows, cols) {
+    rows = rows || []; cols = cols || [...new Set([].concat(...rows.map(r => Object.keys(r || {}))))];
+    const e = v => String(v == null ? '' : v).replace(/[<&]/g, c => c === '<' ? '&lt;' : '&amp;');
+    el.innerHTML = rows.length ? '<table class="jt"><thead><tr>' + cols.map(c => '<th>' + e(c) + '</th>').join('') + '</tr></thead><tbody>'
+      + rows.map(r => '<tr>' + cols.map(c => '<td>' + e((r || {})[c]) + '</td>').join('') + '</tr>').join('') + '</tbody></table>'
+      : '<div style="color:var(--muted,#888);font-size:13px">Noch keine Einträge</div>';
   },
   // Link außerhalb öffnen (Browser, Google Maps …) – fragt vorher nach
   open(url) { JunelsApp.postMessage(JSON.stringify({op: 'open', url: String(url)})); },
@@ -586,11 +638,15 @@ try { Object.defineProperty(window, 'localStorage', {get() { throw new Error('Sp
 ''';
 
 /// Seite für die Ansicht: Abschottung + Brücke vorne einfügen (auch bei vom Modell geschriebenem HTML).
-String miniAppDocument(MiniApp a) {
-  final head = '<meta http-equiv="Content-Security-Policy" content="${miniAppCspFor(a)}">'
+String miniAppDocument(MiniApp a, {String testHook = ''}) => miniAppDocumentFor(a.html, miniAppCspFor(a), testHook: testHook);
+
+/// Wie [miniAppDocument], für eine Seite, die (noch) nicht gespeichert ist – z. B. im Selbsttest des Gadget-Bauers.
+String miniAppDocumentFor(String page, String csp, {String testHook = ''}) {
+  final head = '<meta http-equiv="Content-Security-Policy" content="$csp">'
       '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">'
-      '<script>$miniAppBridgeJs</script>';
-  var html = a.html;
+      '${testHook.isEmpty ? '' : '<script>$testHook</script>'}'
+      '<script>$miniAppBridgeJs</script><style>$miniAppBaseCss</style>';
+  final html = page;
   final m = RegExp(r'<head[^>]*>', caseSensitive: false).firstMatch(html);
   if (m != null) return html.replaceRange(m.end, m.end, head);
   final b = RegExp(r'<html[^>]*>', caseSensitive: false).firstMatch(html);

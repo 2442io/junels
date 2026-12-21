@@ -32,6 +32,7 @@ import 'top_notice.dart';
 import 'tour.dart';
 import 'junels_bell.dart';
 import 'chat_tabs.dart';
+import 'gadget_tester.dart' show testGadgetPage;
 import 'theme.dart';
 import 'today_view.dart';
 import 'start_bar.dart';
@@ -274,6 +275,11 @@ class _HomeShellState extends State<HomeShell> {
     // „Ruf beim … an und mach einen Termin“ → Anruf-Assistent
     app.openCallAssistant = (b) {
       if (mounted) openCallAssistant(context, b);
+    };
+    // Gadget-Bauer: Selbsttest unsichtbar im Overlay
+    app.gadgetTester = (html, hosts) async {
+      if (!mounted) return null;
+      return testGadgetPage(Overlay.of(context, rootOverlay: true), html, hosts);
     };
     app.pendingLaunch.addListener(() => _launch(app));
     if (app.pendingLaunch.value != null) WidgetsBinding.instance.addPostFrameCallback((_) => _launch(app));
