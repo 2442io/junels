@@ -14,7 +14,6 @@ import '../state/app_scope.dart';
 import '../state/mini_apps.dart';
 import '../state/voice_service.dart' show appLog;
 import 'markdown_lite.dart' show openExternalLink;
-import 'nav.dart' show ShellNav, AppSection;
 import 'theme.dart';
 
 Future<void> openMiniApp(BuildContext context, String id) =>
@@ -127,40 +126,6 @@ class _MiniAppPageState extends State<MiniAppPage> {
     return c;
   }
 
-  /// Gadget im Gespräch ändern lassen: Junels ändert nur die betroffenen Stellen und testet die neue Fassung selbst.
-  Future<void> _change(MiniApp a) async {
-    final ctl = TextEditingController();
-    final what = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        icon: const Icon(Icons.auto_fix_high),
-        title: Text('„${a.title}“ ${tr('ändern')}'),
-        content: TextField(
-          controller: ctl,
-          autofocus: true,
-          minLines: 2,
-          maxLines: 5,
-          decoration: InputDecoration(hintText: tr('z. B. Mach die Linie blau und zeig auch die Geschwindigkeit')),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Abbrechen'))),
-          FilledButton(onPressed: () => Navigator.pop(ctx, ctl.text), child: Text(tr('Ändern'))),
-        ],
-      ),
-    );
-    if (what == null || what.trim().isEmpty || !mounted) return;
-    if (!a.custom) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Dieses Gadget hat Felder statt einer eigenen Seite – ändern im Chat mit „Ändere die Mini-App …“.'))));
-      return;
-    }
-    final app = AppScope.read(context);
-    context.getInheritedWidgetOfExactType<ShellNav>()?.go(AppSection.chat);
-    Navigator.of(context).popUntil((r) => r.isFirst);
-    app.newConversation();
-    app.current?.title = '🧩 ${a.title} ändern';
-    unawaited(app.send('Ändere das Gadget „${a.title}“: ${what.trim()}', shown: '🧩 ${a.title}: ${what.trim()}'));
-  }
-
   /// Freigegebene Adressen ansehen und entziehen
   Future<void> _net(MiniApp a) async {
     await showSheet<void>(
@@ -241,6 +206,14 @@ class _MiniAppPageState extends State<MiniAppPage> {
     if (text == null || text.isEmpty || !mounted) return;
     final app = AppScope.read(context);
     final nav = Navigator.of(context);
+    // Eigene Seite: der Gadget-Bauer ändert nur die betroffenen Stellen und testet die neue Fassung selbst
+    if (a.custom) {
+      app.newConversation();
+      nav.popUntil((r) => r.isFirst);
+      app.showChatRequest.value++;
+      unawaited(app.send('Ändere das Gadget „${a.title}“: $text', shown: '🧩 ${a.title}: $text'));
+      return;
+    }
     final fields = a.fields.map((f) => '${f.name}:${f.type}${f.type == 'auswahl' ? ':${f.options.join('|')}' : (f.unit.isEmpty ? '' : ':${f.unit}')}').join(', ');
     app.newConversation();
     nav.popUntil((r) => r.isFirst);
@@ -276,14 +249,12 @@ class _MiniAppPageState extends State<MiniAppPage> {
           IconButton(tooltip: tr('Ändern per Satz'), icon: const Icon(Icons.auto_fix_high), onPressed: () => _change(a)),
           PopupMenuButton<String>(
             onSelected: (v) {
-              if (v == 'change') _change(a);
               if (v == 'versions') _versions(a);
               if (v == 'net') _net(a);
               if (v == 'reload') _reload();
               if (v == 'delete') _delete(a);
             },
             itemBuilder: (_) => [
-              PopupMenuItem(value: 'change', child: Text(tr('Ändern lassen …'))),
               PopupMenuItem(value: 'versions', child: Text('${tr('Fassungen')} (${a.version})')),
               PopupMenuItem(value: 'reload', child: Text(tr('Neu laden'))),
               if (a.custom) PopupMenuItem(value: 'net', child: Text('${tr('Internet-Zugriff')} (${a.hosts.length})')),

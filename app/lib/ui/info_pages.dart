@@ -16,7 +16,7 @@ import 'quick_nav.dart';
 const changelog = <(String, List<String>)>[
   ('1.221.0', [
     'Gadget-Bauer: „Bau mir ein Gadget, das …“ – Junels plant kurz, schreibt die Seite, testet sie unsichtbar (JavaScript-Fehler, leere Seite, gesperrte Skripte) und bessert bis zu 3× selbst nach. Du bekommst es erst, wenn der Selbsttest bestanden ist. Gebaut wird mit dem stärksten verfügbaren Modell',
-    'Ändern im Gespräch: im Chat des Gadgets einfach „Mach die Linie blau“ schreiben – oder im Gadget ⋯ → Ändern lassen. Junels ändert nur die betroffenen Stellen; besteht die neue Fassung den Test nicht, bleibt die alte',
+    'Ändern im Gespräch: im Chat des Gadgets einfach „Mach die Linie blau“ schreiben – oder im Gadget oben ✨ „Ändern per Satz“. Junels ändert nur die betroffenen Stellen; besteht die neue Fassung den Test nicht, bleibt die alte',
     'Neue Bausteine für Gadgets: Diagramm, Tabelle und fertige Stile (Karten, Kennzahlen, Knöpfe, hell/dunkel) – dazu Karte, Datei einlesen und Links aus 1.220',
   ]),
   ('1.220.0', [

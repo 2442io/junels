@@ -84,7 +84,7 @@ Kontrolle und Fachrollen lassen sich dort oder unter Einstellungen → KI → Ag
 
 **Fertig dabei:** **Touren-Karte (GPX)** – GPX-Datei wählen, Tour auf OpenStreetMap mit Kilometern, Höhenmetern, Dauer und Höhenprofil; Start und Ziel in Google Maps. Beim ersten Öffnen die Kartenkacheln (tile.openstreetmap.org) freigeben.
 
-**Gadget per Satz bauen:** „Bau mir ein Gadget, das …“ – Junels plant kurz, schreibt die Seite, testet sie unsichtbar und bessert bis zu 3× selbst nach; du bekommst es erst nach bestandenem Selbsttest. Ändern: im selben Chat einfach schreiben („Mach die Linie blau“) oder im Gadget ⋯ → **Ändern lassen**. Junels ändert nur die betroffenen Stellen; klappt es nicht, bleibt die alte Fassung. Am besten mit einem großen Modell am Mac oder in der Cloud – am Handy klappen eher einfache Gadgets.
+**Gadget per Satz bauen:** „Bau mir ein Gadget, das …“ – Junels plant kurz, schreibt die Seite, testet sie unsichtbar und bessert bis zu 3× selbst nach; du bekommst es erst nach bestandenem Selbsttest. Ändern: im selben Chat einfach schreiben („Mach die Linie blau“) oder im Gadget oben ✨ **Ändern per Satz**. Junels ändert nur die betroffenen Stellen; klappt es nicht, bleibt die alte Fassung. Am besten mit einem großen Modell am Mac oder in der Cloud – am Handy klappen eher einfache Gadgets.
 
 **Was Gadgets können:** eigene Eingaben und Listen speichern, Dateien einlesen, Links nach außen öffnen (mit Rückfrage), Karten zeigen und – nach deiner Freigabe – bestimmte Adressen im Internet abfragen. Fremde Skripte (CDNs) laden sie nicht.
 
