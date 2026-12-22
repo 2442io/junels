@@ -15,6 +15,7 @@ import 'package:archive/archive.dart';
 import 'package:flutter/foundation.dart';
 
 import 'gadget_gpx.dart';
+import 'gadget_tally.dart';
 
 /// Ein Feld der Vorlage (Eingabe, Liste, Auswertung).
 class MiniField {
@@ -96,10 +97,14 @@ class MiniApp {
     List<String>? hosts,
     List<String>? wantedHosts,
     this.prompt,
+    this.request,
+    int? ver,
+    this.verNote,
   })  : hosts = hosts ?? [],
         wantedHosts = wantedHosts ?? [],
         data = data ?? {'entries': <dynamic>[]},
         versions = versions ?? [],
+        ver = ver ?? (versions?.length ?? 0) + 1,
         created = created ?? DateTime.now(),
         updated = updated ?? DateTime.now();
 
@@ -141,6 +146,13 @@ class MiniApp {
   /// (z. B. Webseite). null = klassische Mini-App mit Liste und Auswertung.
   String? prompt;
 
+  /// Ursprünglicher Wunsch beim Bauen (Gadget-Bauer) – hilft beim späteren Ändern
+  String? request;
+
+  /// Nummer der aktuellen Fassung (läuft immer weiter, auch beim Zurückholen) und wie sie entstand
+  int ver;
+  String? verNote;
+
   bool get isPrompt => prompt != null && prompt!.trim().isNotEmpty;
 
   /// Zähler für Änderungen von außen (Junels trägt ein, neue Fassung) – die offene Ansicht lädt dann neu
@@ -148,9 +160,22 @@ class MiniApp {
 
   List<Map<String, dynamic>> get entries => [for (final e in (data['entries'] as List? ?? const [])) if (e is Map) e.cast<String, dynamic>()];
 
-  int get version => versions.length + 1;
+  int get version => ver;
+
+  /// Nummer einer gespeicherten Fassung (ältere Daten ohne „n“: nach Position)
+  int versionNo(int i) => (versions[i]['n'] as num?)?.toInt() ?? i + 1;
+
+  /// Wie die gespeicherte Fassung entstand (ältere Daten: was danach geändert wurde)
+  String versionNote(int i) {
+    final v = versions[i];
+    if (v['note'] != null) return '${v['note']}';
+    final w = '${v['what'] ?? ''}';
+    return w.isEmpty ? '' : '→ $w';
+  }
 
   Map<String, dynamic> snapshot(String what) => {
+        'n': ver,
+        if (verNote != null) 'note': verNote,
         'title': title,
         'html': html,
         'fields': [for (final f in fields) f.toJson()],
@@ -178,6 +203,9 @@ class MiniApp {
         if (source != null) 'source': source,
         if (sourceVersion != null) 'sourceVersion': sourceVersion,
         if (prompt != null) 'prompt': prompt,
+        if (request != null) 'request': request,
+        'ver': ver,
+        if (verNote != null) 'verNote': verNote,
       };
 
   factory MiniApp.fromJson(Map<String, dynamic> j) => MiniApp(
@@ -197,6 +225,9 @@ class MiniApp {
         source: j['source'] as String?,
         sourceVersion: (j['sourceVersion'] as num?)?.toInt(),
         prompt: j['prompt'] as String?,
+        request: j['request'] as String?,
+        ver: (j['ver'] as num?)?.toInt(),
+        verNote: j['verNote'] as String?,
       );
 }
 
@@ -247,7 +278,9 @@ class MiniAppStore extends ChangeNotifier {
       String? convId,
       String? source,
       int? sourceVersion,
-      String? prompt}) async {
+      String? prompt,
+      String? request,
+      String? note}) async {
     final a = MiniApp(
       source: source,
       sourceVersion: sourceVersion,
@@ -259,6 +292,8 @@ class MiniAppStore extends ChangeNotifier {
       custom: html != null,
       convId: convId,
       prompt: prompt,
+      request: request,
+      verNote: note,
     );
     a.html = html ?? miniAppTemplate(a);
     apps.insert(0, a);
@@ -267,10 +302,21 @@ class MiniAppStore extends ChangeNotifier {
     return a;
   }
 
-  /// neue Fassung – die alte bleibt zum Zurückholen (höchstens 10)
+  /// Höchstzahl gespeicherter früherer Fassungen je Gadget
+  static const maxVersions = 30;
+
+  void _pushVersion(MiniApp a) {
+    a.versions.add(a.snapshot(''));
+    while (a.versions.length > maxVersions) {
+      a.versions.removeAt(0);
+    }
+    a.ver = [a.ver, for (var i = 0; i < a.versions.length; i++) a.versionNo(i)].reduce((x, y) => x > y ? x : y) + 1;
+  }
+
+  /// neue Fassung – die alte bleibt zum Zurückholen; [what] beschreibt, wie die neue entstand
   Future<void> revise(MiniApp a, String what, void Function(MiniApp a) change) async {
-    a.versions.add(a.snapshot(what));
-    if (a.versions.length > 10) a.versions.removeAt(0);
+    _pushVersion(a);
+    a.verNote = what;
     change(a);
     if (!a.custom) a.html = miniAppTemplate(a);
     a.updated = DateTime.now();
@@ -279,11 +325,14 @@ class MiniAppStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Fassung [i] zurückholen (die aktuelle wird selbst zur Fassung)
+  /// Fassung [i] zurückholen: die aktuelle wird selbst zur Fassung, die zurückgeholte bleibt in der Liste –
+  /// der Verlauf geht nie verloren, die zurückgeholte bekommt eine neue Nummer.
   Future<void> restore(MiniApp a, int i) async {
     if (i < 0 || i >= a.versions.length) return;
-    final v = a.versions.removeAt(i);
-    a.versions.add(a.snapshot('vor dem Zurückholen'));
+    final v = Map<String, dynamic>.from(a.versions[i]);
+    final n = a.versionNo(i);
+    _pushVersion(a);
+    a.verNote = 'Fassung $n zurückgeholt';
     a.title = '${v['title'] ?? a.title}';
     a.html = '${v['html'] ?? a.html}';
     a.fields = [for (final f in (v['fields'] as List? ?? const [])) if (f is Map) MiniField.fromJson(f.cast())];
@@ -291,6 +340,16 @@ class MiniAppStore extends ChangeNotifier {
     a.custom = v['custom'] == true;
     a.updated = DateTime.now();
     a.rev++;
+    await save();
+    notifyListeners();
+  }
+
+  /// Nur umbenennen – keine neue Fassung
+  Future<void> rename(MiniApp a, String title) async {
+    final t = title.trim();
+    if (t.isEmpty || t == a.title) return;
+    a.title = t;
+    a.updated = DateTime.now();
     await save();
     notifyListeners();
   }
@@ -451,6 +510,10 @@ final builtinMiniApps = <String, MiniAppPackage>{
       description: 'GPX-Datei einlesen: Tour auf OpenStreetMap, Kilometer, Höhenmeter, Dauer, Höhenprofil – Start und Ziel in Google Maps.',
       html: gpxTourHtml,
       hosts: ['tile.openstreetmap.org']),
+  'strichliste': const MiniAppPackage(
+      title: 'Strichliste',
+      description: 'Zählen wie mit Kreide auf der Tafel: vier Striche, der fünfte quer. Ab dem 3. Block wandern je zehn als Zähler neben das Thema.',
+      html: tallyGadgetHtml),
   'training': MiniAppPackage(
       title: 'Trainings-Tracker',
       description: 'Läufe, Radtouren, Krafttraining – mit Wochen-Summe und Verlauf.',
@@ -491,21 +554,66 @@ const miniAppCsp = "default-src 'none'; script-src 'unsafe-inline'; style-src 'u
 
 /// Grundstile für eigene Seiten (Baustein): niedrige Spezifität (:where), damit die Seite alles überschreiben kann.
 const miniAppBaseCss = '''
-:where(:root){--bg:#f6f7f5;--card:#fff;--ink:#1f2a24;--muted:#6b7a72;--acc:#3f8f6b;--line:#e3e8e4;color-scheme:light dark}
-@media (prefers-color-scheme:dark){:where(:root){--bg:#22272b;--card:#2c3236;--ink:#eef2ef;--muted:#a3b0a9;--acc:#8fd0b0;--line:#3a4247}}
-:where(body){margin:0;padding:14px;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,system-ui,Roboto,sans-serif}
-:where(h1){font-size:20px;margin:2px 0 10px}:where(h2){font-size:16px;margin:14px 0 8px}
-:where(button){border:0;border-radius:12px;padding:10px 14px;font:600 14px/1.2 inherit;font-family:inherit;background:var(--acc);color:#fff;cursor:pointer}
+:where(:root){--bg:#f4f5f2;--card:#fff;--ink:#1c2420;--muted:#6b7a72;--acc:#2f8f6b;--acc2:#e3f2ea;--on-acc:#fff;--line:#e2e7e3;
+--ok:#2f8f6b;--warn:#c98a16;--bad:#d1453b;--r:18px;--sh:0 1px 2px rgba(20,30,25,.06),0 8px 24px -12px rgba(20,30,25,.18);color-scheme:light dark}
+@media (prefers-color-scheme:dark){:where(:root){--bg:#181c1e;--card:#22282b;--ink:#eef2ef;--muted:#9fada6;--acc:#6fcf9f;--acc2:#20352b;--on-acc:#0d1a14;
+--line:#323a3e;--ok:#6fcf9f;--warn:#f0b84a;--bad:#ff7a6b;--sh:0 1px 2px rgba(0,0,0,.3),0 10px 28px -14px rgba(0,0,0,.6)}}
+:where(*,*::before,*::after){box-sizing:border-box}
+[hidden]{display:none!important}
+:where(body){margin:0;padding:16px 16px calc(28px + env(safe-area-inset-bottom));background:var(--bg);color:var(--ink);
+font:16px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,Roboto,sans-serif;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+:where(h1){font-size:24px;line-height:1.15;letter-spacing:-.02em;font-weight:800;margin:4px 0 6px}
+:where(h2){font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700;margin:22px 0 8px}
+:where(h3){font-size:17px;margin:0 0 6px}
+:where(p){margin:6px 0}
+:where(button){-webkit-appearance:none;appearance:none;border:0;border-radius:14px;min-height:46px;padding:12px 18px;font:650 15px/1.2 inherit;font-family:inherit;
+background:var(--acc);color:var(--on-acc);cursor:pointer;transition:transform .12s,filter .12s;touch-action:manipulation}
+:where(button:active){transform:scale(.97);filter:brightness(.95)}
 :where(button.ghost){background:var(--card);color:var(--ink);border:1px solid var(--line)}
-:where(input,select,textarea){width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit}
-:where(.card){background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin:10px 0}
-:where(.row){display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-:where(.stats){display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px;margin:10px 0}
-:where(.stat){background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}
-:where(.stat b){display:block;font-size:19px}:where(.stat span){font-size:12px;color:var(--muted)}
-:where(.muted){color:var(--muted);font-size:13px}
-:where(table.jt){width:100%;border-collapse:collapse;font-size:14px}:where(table.jt th,table.jt td){padding:7px 8px;border-bottom:1px solid var(--line);text-align:left}
+:where(button.soft){background:var(--acc2);color:var(--acc)}
+:where(button.danger){background:transparent;color:var(--bad);border:1px solid var(--line)}
+:where(button.big){width:100%;min-height:58px;font-size:17px;border-radius:18px}
+:where(button.icon){min-height:44px;width:44px;padding:0;border-radius:50%;font-size:20px}
+:where(button:disabled){opacity:.45}
+:where(input,select,textarea){width:100%;padding:12px 14px;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;outline:none}
+:where(input:focus,select:focus,textarea:focus){border-color:var(--acc);box-shadow:0 0 0 3px var(--acc2)}
+:where(label){display:block;font-size:13px;color:var(--muted);font-weight:600;margin:12px 0 6px}
+:where(.top){display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin:0 0 14px}
+:where(.top .sub,.sub){color:var(--muted);font-size:14px}
+:where(.card){background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin:12px 0;box-shadow:var(--sh)}
+:where(.row){display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+:where(.row>*){flex:1}
+:where(.grid2){display:grid;grid-template-columns:1fr 1fr;gap:10px}
+:where(.stats){display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:10px;margin:12px 0}
+:where(.stat){background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;text-align:center;box-shadow:var(--sh)}
+:where(.stat b){display:block;font-size:22px;letter-spacing:-.02em}:where(.stat span){font-size:12px;color:var(--muted)}
+:where(.hero){text-align:center;padding:18px 8px}
+:where(.hero b){display:block;font-size:56px;line-height:1;font-weight:800;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+:where(.hero span){color:var(--muted);font-size:14px}
+:where(.badge){display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;background:var(--acc2);color:var(--acc);font-weight:700;font-size:13px;white-space:nowrap}
+:where(.chips){display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+:where(.chip){padding:8px 14px;min-height:38px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:600;font-size:14px}
+:where(.chip.on){background:var(--acc);border-color:var(--acc);color:var(--on-acc)}
+:where(.seg){display:flex;background:var(--acc2);border-radius:14px;padding:4px;gap:4px}
+:where(.seg button){flex:1;min-height:38px;background:transparent;color:var(--ink);font-weight:600}
+:where(.seg button.on){background:var(--card);box-shadow:var(--sh)}
+:where(.list){background:var(--card);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;box-shadow:var(--sh);margin:12px 0}
+:where(.item){display:flex;align-items:center;gap:12px;padding:13px 16px;border-bottom:1px solid var(--line)}
+:where(.item:last-child){border-bottom:0}
+:where(.item .main){flex:1;min-width:0}:where(.item small){display:block;color:var(--muted);font-size:13px}
+:where(.actions){position:sticky;bottom:0;display:flex;gap:10px;padding:12px 0 calc(4px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 30%)}
+:where(.actions>*){flex:1}
+:where(.empty){text-align:center;color:var(--muted);padding:28px 12px}
+:where(.empty b){display:block;font-size:40px;margin-bottom:6px}
+:where(.muted){color:var(--muted);font-size:14px}
+:where(.ok){color:var(--ok)}:where(.warn){color:var(--warn)}:where(.bad){color:var(--bad)}
+:where(.pop){animation:jpop .25s ease}
+@keyframes jpop{0%{transform:scale(.92)}60%{transform:scale(1.04)}100%{transform:none}}
+:where(table.jt){width:100%;border-collapse:collapse;font-size:14px}:where(table.jt th,table.jt td){padding:9px 8px;border-bottom:1px solid var(--line);text-align:left}
 :where(table.jt th){color:var(--muted);font-weight:600}
+#jtoast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);opacity:0;transition:.25s;
+background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;font-weight:600;pointer-events:none;z-index:99;max-width:86vw;text-align:center}
+#jtoast.on{opacity:1;transform:translateX(-50%)}
 ''';
 
 /// Kleines Skript vor der Seite: Junels.load() / Junels.save(daten) über den Kanal „JunelsApp“.
@@ -560,6 +668,20 @@ window.Junels = {
       + rows.map(r => '<tr>' + cols.map(c => '<td>' + e((r || {})[c]) + '</td>').join('') + '</tr>').join('') + '</tbody></table>'
       : '<div style="color:var(--muted,#888);font-size:13px">Noch keine Einträge</div>';
   },
+  // Rückfrage mit Ja/Nein (statt confirm): if (await Junels.confirm('Alles löschen?')) …
+  confirm(text) {
+    return new Promise(r => { const i = ++this._n; this._cb[i] = v => r(v === true);
+      JunelsApp.postMessage(JSON.stringify({op: 'confirm', id: i, text: String(text || '')})); });
+  },
+  // Kurzer Hinweis unten (statt alert)
+  toast(text) {
+    let t = document.getElementById('jtoast');
+    if (!t) { t = document.createElement('div'); t.id = 'jtoast'; document.body.appendChild(t); }
+    t.textContent = String(text || ''); t.classList.add('on');
+    clearTimeout(this._tt); this._tt = setTimeout(() => t.classList.remove('on'), 2200);
+  },
+  // Kurzes Vibrieren bei Tippen (wo möglich)
+  tap() { try { navigator.vibrate && navigator.vibrate(8); } catch (e) {} },
   // Link außerhalb öffnen (Browser, Google Maps …) – fragt vorher nach
   open(url) { JunelsApp.postMessage(JSON.stringify({op: 'open', url: String(url)})); },
   // Karte mit OpenStreetMap-Kacheln (braucht Freigabe für tile.openstreetmap.org, sonst ohne Hintergrund):
@@ -634,6 +756,11 @@ window.Junels = {
     return {redraw: draw, fit: () => { fit(); draw(); }};
   }
 };
+// alert/confirm/prompt gibt es in der App-Ansicht nicht: Hinweis statt alert, confirm fragt nicht (immer „ja“) –
+// Gadgets sollen await Junels.confirm(...) verwenden.
+window.alert = t => Junels.toast(t);
+window.confirm = () => true;
+window.prompt = () => null;
 try { Object.defineProperty(window, 'localStorage', {get() { throw new Error('Speicher: bitte Junels.save verwenden'); }}); } catch (e) {}
 ''';
 

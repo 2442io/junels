@@ -14,6 +14,14 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.222.0', [
+    'Gadgets bearbeiten: im Gadget (und an der Karte im Chat) ✏️ Bearbeiten – Ändern per Satz mit Vorschlägen, Umbenennen, Code ansehen und selbst bearbeiten (Vorschau mit deinen Daten; „Testen & speichern“ prüft die Seite vorher) und alle Fassungen',
+    'Fassungen: jede Fassung mit Nummer, Datum und wie sie entstand; ansehen, zurückholen oder in den Code-Editor laden. Zurückholen legt eine neue Fassung an – nichts geht verloren, die letzten 30 bleiben',
+    'Schöneres Design: Gadgets bauen auf einem Design-Kit auf (Kopfzeile, Karten, große Zahlen, Listen, Chips, Knopf-Leiste, hell/dunkel). Ein Design-Check bessert eigene Farben, fremde Schriften und fehlende Kopfzeilen einmal nach; der Selbsttest tippt jetzt auch jeden Knopf einmal an',
+    'Rückfragen im Gadget mit Junels.confirm (Ja/Nein-Dialog) statt confirm() – vorher funktionierten „Zurücksetzen“-Knöpfe in der App nicht',
+    'Chat des Gadgets: „Nein, ich wollte eine Strichliste“ wird jetzt als Änderung erkannt (vorher antwortete das Modell mit altem Code); „Wo sehe ich den Code?“ führt zu ✏️ Bearbeiten. Der Plan landet nicht mehr samt angefangenem Code im Chat',
+    'Neu bei Von Junels: Strichliste – wie mit Kreide auf der Tafel, vier Striche und der fünfte quer; ab dem 3. Block wandern je zehn als Zähler neben das Thema',
+  ]),
   ('1.221.0', [
     'Gadget-Bauer: „Bau mir ein Gadget, das …“ – Junels plant kurz, schreibt die Seite, testet sie unsichtbar (JavaScript-Fehler, leere Seite, gesperrte Skripte) und bessert bis zu 3× selbst nach. Du bekommst es erst, wenn der Selbsttest bestanden ist. Gebaut wird mit dem stärksten verfügbaren Modell',
     'Ändern im Gespräch: im Chat des Gadgets einfach „Mach die Linie blau“ schreiben – oder im Gadget oben ✨ „Ändern per Satz“. Junels ändert nur die betroffenen Stellen; besteht die neue Fassung den Test nicht, bleibt die alte',

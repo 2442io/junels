@@ -1507,6 +1507,58 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
       expect(looksLikeGadgetChange('Mach die Linie blau'), isTrue);
       expect(looksLikeGadgetChange('Danke!'), isFalse);
       expect(looksLikeGadgetChange('Wie funktioniert das?'), isFalse);
+      // Ablehnung ohne Stichwort ist auch eine Änderung (Strichliste)
+      expect(looksLikeGadgetChange('Nein ich möchte eine STRICHLISTE und NICHT Rundreise.'), isTrue);
+      expect(looksLikeGadgetChange('ok danke'), isFalse);
+      expect(isGadgetHowToQuestion('wo kann ich den neuen Code ansehen?'), isTrue);
+      expect(isGadgetHowToQuestion('Wie wird das Wetter?'), isFalse);
+      expect(gadgetHowToAnswer('Strichliste'), contains('Fassungen'));
+    });
+    test('Plan ohne angefangenen Code, Zusammenfassung', () {
+      const raw = 'TITEL: Strichliste\nZEIGT: Striche in Fünferblöcken\nEINGABEN: Tippen\nINTERNET: keins\n\n```html\n<!doctype html><html>';
+      final p = cleanGadgetPlan(raw);
+      expect(p, isNot(contains('```')));
+      expect(p, isNot(contains('<html')));
+      expect(gadgetTitleFromPlan(p, 'x'), 'Strichliste');
+      expect(gadgetPlanSummary(p), contains('Striche in Fünferblöcken'));
+      expect(gadgetPlanSummary(p), isNot(contains('INTERNET')));
+    });
+    test('Design-Check', () {
+      const bad = '<html><head><style>body{font-family:Arial}.a{background:#f0f0f0}.b{color:#4a90d9}.c{color:#e74c3c}.d{color:#123456}</style></head>'
+          '<body><h2>X</h2><script>if (confirm("weg?")) {}</script></body></html>';
+      final d = gadgetDesignProblems(bad);
+      expect(d.length, 4);
+      const good = '<html><head><style>.x{color:var(--acc,#2f8f6b)}</style></head><body><header class="top"><div><h1>X</h1></div></header>'
+          '<script>(async()=>{ if (await Junels.confirm("weg?")) Junels.toast("ok"); })()</script></body></html>';
+      expect(gadgetDesignProblems(good), isEmpty);
+      // Das mitgelieferte Strichlisten-Gadget besteht die Vorab-Prüfung
+      expect(gadgetStaticProblems(builtinMiniApps['strichliste']!.html!), isEmpty);
+    });
+    test('Fassungen: fortlaufend, Zurückholen behält den Verlauf', () async {
+      final dir = Directory.systemTemp.createTempSync('ma');
+      final store = MiniAppStore()..file = File('${dir.path}/m.json');
+      final a = await store.create(title: 'T', fields: const [], html: '<p>1</p>', note: 'Erstellt');
+      expect(a.version, 1);
+      await store.revise(a, 'Farbe', (x) => x.html = '<p>2</p>');
+      await store.revise(a, 'Größer', (x) => x.html = '<p>3</p>');
+      expect(a.version, 3);
+      expect(a.verNote, 'Größer');
+      expect([for (var i = 0; i < a.versions.length; i++) a.versionNo(i)], [1, 2]);
+      expect(a.versionNote(0), 'Erstellt');
+      await store.restore(a, 0);
+      expect(a.html, '<p>1</p>');
+      expect(a.version, 4);
+      expect(a.verNote, 'Fassung 1 zurückgeholt');
+      expect(a.versions.length, 3); // 1, 2 und 3 bleiben erhalten
+      final again = MiniApp.fromJson(jsonDecode(jsonEncode(a.toJson())) as Map<String, dynamic>);
+      expect(again.version, 4);
+      expect(again.versionNo(2), 3);
+      // ältere Daten ohne Nummer
+      final old = MiniApp.fromJson({'id': 'x', 'title': 'Alt', 'html': '<p></p>', 'custom': true, 'versions': [{'html': '<p>0</p>', 'what': 'blau'}]});
+      expect(old.version, 2);
+      expect(old.versionNo(0), 1);
+      expect(old.versionNote(0), '→ blau');
+      dir.deleteSync(recursive: true);
     });
   });
 }

@@ -36,6 +36,7 @@ Future<List<String>> testGadgetPage(OverlayState overlay, String html, List<Stri
       // Im Test: noch nichts gespeichert, kein Netz, keine Datei
       if (j['op'] == 'load' || j['op'] == 'pick') await c.runJavaScript('Junels._reply($id, null)');
       if (j['op'] == 'fetch') await c.runJavaScript('Junels._reply($id, {error: "Im Selbsttest kein Netz"})');
+      if (j['op'] == 'confirm') await c.runJavaScript('Junels._reply($id, true)');
     } catch (_) {}
   });
   await c.setNavigationDelegate(NavigationDelegate(onNavigationRequest: (r) {
@@ -59,6 +60,12 @@ Future<List<String>> testGadgetPage(OverlayState overlay, String html, List<Stri
         '(function(){ const b = document.body; if (!b) return 0; return (b.innerText || "").trim().length + b.querySelectorAll("*").length; })()');
     final n = num.tryParse('$r'.replaceAll('"', '')) ?? 0;
     if (n < 5) errors.add('Die Seite bleibt leer – beim Öffnen wird nichts angezeigt.');
+    // Klicktest: jeden Knopf einmal antippen – Fehler in den Klick-Funktionen fallen sonst erst beim Benutzen auf
+    if (n >= 5) {
+      await c.runJavaScript('(function(){ const bs = Array.from(document.querySelectorAll("button, [onclick], .chip, [role=button]")).slice(0, 16);'
+          ' bs.forEach((b, i) => setTimeout(() => { try { b.click(); } catch (e) { JunelsTest.postMessage("Klick auf „" + (b.innerText || b.className).slice(0, 30) + "“: " + e.message); } }, 60 * i)); })()');
+      await Future<void>.delayed(const Duration(milliseconds: 1400));
+    }
   } catch (e) {
     errors.add('Seite ließ sich nicht laden: $e');
   } finally {

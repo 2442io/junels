@@ -32,17 +32,39 @@ bool wantsGadgetBuild(String s) {
   return (m.group(1)!.trim(), m.group(2)!.trim());
 }
 
-/// Ist die Nachricht im Chat eines gerade gebauten Gadgets ein Änderungswunsch (keine Frage, kein neues Thema)?
+/// Ist die Nachricht im Chat eines gerade gebauten Gadgets ein Änderungswunsch? Im Chat des Gadgets ist fast alles
+/// eine Änderung („Nein, ich will eine Strichliste“, „größer“) – außer Fragen, Dank und kurzen Bestätigungen.
+/// Neue, andere Aufträge (Mail schreiben, suchen …) erkennt der AppController zusätzlich.
 bool looksLikeGadgetChange(String s) {
   final t = s.trim();
-  if (t.isEmpty || t.length > 600 || t.endsWith('?')) return false;
-  if (RegExp(r'^(danke|super|passt|ok|okay|perfekt|cool|toll|gut)\b[\s!.]*$', caseSensitive: false).hasMatch(t)) return false;
-  return RegExp(
-          r'\b(mach|mache|ändere?|zeig|zeige|füg|füge|nimm|setz|setze|entfern|lösch|verschieb|größer|kleiner|farbe|blau|rot|grün|gelb|'
-          r'schwarz|weiß|dunkel|hell|statt|ohne|auch|zusätzlich|button|knopf|feld|spalte|diagramm|karte|liste|sortier|filter|anzeige|text|titel)\b',
-          caseSensitive: false)
-      .hasMatch(t);
+  if (t.length < 3 || t.length > 1500 || t.endsWith('?')) return false;
+  if (RegExp(r'^(danke|vielen dank|super|passt|ok|okay|perfekt|cool|toll|gut|genau|ja|jep|nice|schön)\b[\s!.,a-zäöüß]{0,20}$', caseSensitive: false)
+      .hasMatch(t)) {
+    return false;
+  }
+  if (RegExp(r'^(wie|wo|was|warum|wieso|weshalb|wann|welche[rsmn]?|kann ich|kannst du mir erklären|erklär)\b', caseSensitive: false).hasMatch(t)) {
+    return false;
+  }
+  return true;
 }
+
+/// Frage nach Code/Bearbeiten/Fassungen eines Gadgets („wo kann ich den Code ansehen?“)
+bool isGadgetHowToQuestion(String s) {
+  final t = s.toLowerCase();
+  if (!RegExp(r'\b(wo|wie|kann ich|können|lässt sich)\b').hasMatch(t) && !t.trim().endsWith('?')) return false;
+  return RegExp(r'\b(code|quelltext|html|bearbeit\w*|fassung\w*|version\w*|zurückhol\w*|editier\w*)\b').hasMatch(t);
+}
+
+/// Antwort auf [isGadgetHowToQuestion]
+String gadgetHowToAnswer(String title, {bool en = false}) => en
+    ? 'Open **$title** and tap ✏️ **Edit** at the top:\n'
+        '- **Change** – describe the change in a sentence, Junels rewrites and tests it\n'
+        '- **Code** – the complete page (HTML/CSS/JavaScript) to view and edit; saving tests it first\n'
+        '- **Versions** – every version with date and note; view or restore any of them (nothing gets lost)'
+    : 'Öffne **$title** und tippe oben auf ✏️ **Bearbeiten**:\n'
+        '- **Ändern** – Änderung in einem Satz beschreiben, Junels baut und testet sie\n'
+        '- **Code** – die ganze Seite (HTML/CSS/JavaScript) ansehen und selbst bearbeiten; beim Speichern wird sie zuerst getestet\n'
+        '- **Fassungen** – jede Fassung mit Datum und Notiz; ansehen oder zurückholen (es geht nichts verloren)';
 
 /// Was Gadget-Seiten können – für alle Prompts des Bauers gleich
 const gadgetRules = '''
@@ -57,9 +79,18 @@ REGELN:
   • Junels.chart(element, {labels: […], series: [{name, values: […]}], type: 'line' oder 'bar', unit}) – Diagramm
   • Junels.table(element, [{Spalte: Wert}, …], ['Spalte', …]) – Tabelle
   • await Junels.fetch(url) → {status, text} – NUR für Adressen, die unter INTERNET stehen (der Nutzer gibt sie frei)
-  • Fertige Stile: Klassen card, row, stats (mit div.stat > b + span), muted; button (Klasse ghost = zweitrangig), input, select, textarea sind schon gestaltet, hell/dunkel automatisch. Eigene Stile nur, wenn nötig.
-- Deutsch, mobil zuerst (schmal, große Tippflächen), alles funktioniert auch ohne Internet. Fehler freundlich auf der Seite anzeigen statt abzustürzen; Code in try/catch, wo Daten von außen kommen.
-- Beim Öffnen sofort etwas Sinnvolles zeigen (Überschrift, Erklärung in einem Satz, Eingabe bzw. Knopf).''';
+  • await Junels.confirm('Wirklich löschen?') → true/false (confirm/alert/prompt gibt es NICHT), Junels.toast('Gespeichert'), Junels.tap() (kurz vibrieren)
+- DESIGN-KIT (schon geladen, hell/dunkel automatisch – NUTZEN, nicht nachbauen):
+  • Farben NUR als Variablen: var(--bg) var(--card) var(--ink) var(--muted) var(--acc) var(--acc2) var(--on-acc) var(--line) var(--ok) var(--warn) var(--bad); Radius var(--r), Schatten var(--sh). KEINE eigenen Farbcodes (#…, rgb), KEINE eigene Schrift.
+  • Kopf: <header class="top"><div><h1>Titel</h1><div class="sub">ein Satz</div></div><span class="badge">…</span></header>
+  • Bereiche: div.card · große Zahl: div.hero > b + span · Kennzahlen: div.stats > div.stat > b + span · Liste: div.list > div.item (div.main + small)
+  • Knöpfe: button (Hauptaktion), button.ghost, button.soft, button.danger, button.big (ganze Breite), button.icon (rund); Leiste unten: div.actions
+  • Auswahl: div.chips > button.chip(.on) · Umschalter: div.seg > button(.on) · leer: div.empty > b(Emoji) + Text · zwei Spalten: div.grid2 · Klasse pop für kurze Animation
+  • Eigenes CSS nur für das, was es im Kit nicht gibt (z. B. eine Zeichnung als SVG) – und auch dort nur die Farb-Variablen.
+- Gutes Design: klare Kopfzeile, EINE Hauptaktion groß und gut erreichbar, viel Luft, große Tippflächen (mind. 44 px), Zahlen groß, sinnvolle leere Ansicht, Rückmeldung beim Tippen (pop/toast). Zeichnungen (Striche, Balken, Symbole) mit inline-SVG statt mit Buchstaben oder Kreisen.
+- Deutsch, mobil zuerst, alles funktioniert auch ohne Internet. Fehler freundlich auf der Seite anzeigen statt abzustürzen; Code in try/catch, wo Daten von außen kommen.
+- Beim Öffnen sofort etwas Sinnvolles zeigen.
+- Nimm Wörter in ihrer üblichen Bedeutung und denk an Tippfehler (z. B. „wie mit Kreise“ = „wie mit Kreide“): eine Strichliste zeigt Striche, keine Kreise.''';
 
 /// Schritt 1: kurzer Plan
 String gadgetPlanPrompt(String request) => '''Du planst ein Gadget für die App Junels.
@@ -67,11 +98,12 @@ $gadgetRules
 
 WUNSCH: $request
 
-Plane kurz, höchstens 8 Zeilen, genau in diesem Format:
+Plane kurz – NUR diese 7 Zeilen, KEIN Code:
 TITEL: (2–4 Wörter)
 ZEIGT: …
+AUFBAU: (von oben nach unten, mit den Klassen aus dem Design-Kit)
 EINGABEN: …
-BAUSTEINE: (welche von pickFile, open, map, chart, table, fetch, load/save)
+BAUSTEINE: (welche von pickFile, open, map, chart, table, fetch, confirm, toast, load/save)
 SPEICHERT: …
 INTERNET: (Hosts, nur wenn nötig – die Karte braucht tile.openstreetmap.org – sonst „keins“)''';
 
@@ -103,10 +135,11 @@ $html
 Behebe die Fehler. Antworte NUR mit der vollständigen korrigierten Seite in ```html … ```, danach „INTERNET: …“.''';
 
 /// Ändern: nur die betroffenen Stellen (Blöcke SUCHEN/ERSETZEN), bei großen Änderungen die ganze Seite
-String gadgetChangePrompt(String title, String html, String change) => '''Ändere das Gadget „$title“ der App Junels.
+String gadgetChangePrompt(String title, String html, String change, {String request = ''}) => '''Ändere das Gadget „$title“ der App Junels.
 $gadgetRules
-
+${request.isEmpty ? '' : '\nURSPRÜNGLICHER WUNSCH: $request\n'}
 ÄNDERUNG: $change
+(Ist die Änderung eine Ablehnung wie „Nein, ich will …“ oder passt das Gadget gar nicht zum Wunsch, schreib die ganze Seite neu.)
 
 AKTUELLE SEITE:
 ```html
@@ -198,5 +231,46 @@ List<String> gadgetStaticProblems(String html) {
   if (l.contains('localstorage')) p.add('localStorage ist gesperrt – speichere mit Junels.save(daten) und lies mit await Junels.load().');
   if (RegExp(r'(^|[^.\w])fetch\s*\(').hasMatch(html)) p.add('fetch() ist gesperrt – nutze await Junels.fetch(url) für freigegebene Adressen.');
   if (html.length > 200000) p.add('Die Seite ist zu groß (über 200 000 Zeichen).');
+  return p;
+}
+
+/// Plan säubern: nur die Planzeilen, kein angefangener Code (manche Modelle schreiben gleich weiter)
+String cleanGadgetPlan(String plan) {
+  var p = plan;
+  final cut = RegExp(r'```|<!doctype|<html|<style|<script', caseSensitive: false).firstMatch(p);
+  if (cut != null) p = p.substring(0, cut.start);
+  final keys = RegExp(r'^\s*\**\s*(TITEL|ZEIGT|AUFBAU|EINGABEN|BAUSTEINE|SPEICHERT|INTERNET)\s*\**\s*:', caseSensitive: false);
+  final lines = [for (final l in p.split('\n')) if (keys.hasMatch(l)) l.replaceAll('**', '').trim()];
+  return lines.isEmpty ? p.trim() : lines.join('\n');
+}
+
+/// Kurze Beschreibung für den Chat aus dem Plan (was das Gadget zeigt und wie man es bedient)
+String gadgetPlanSummary(String plan) {
+  String? v(String k) => RegExp('^\\s*$k\\s*:\\s*(.+)\$', caseSensitive: false, multiLine: true).firstMatch(plan)?.group(1)?.trim();
+  final zeigt = v('ZEIGT'), ein = v('EINGABEN');
+  return [if (zeigt != null && zeigt.isNotEmpty) '**Zeigt:** $zeigt', if (ein != null && ein.isNotEmpty) '**Bedienung:** $ein'].join('\n');
+}
+
+/// Design-Hinweise (weich: einmal nachbessern, gespeichert wird trotzdem)
+List<String> gadgetDesignProblems(String html) {
+  final p = <String>[];
+  final css = [
+    for (final m in RegExp(r'<style[^>]*>([\s\S]*?)</style>', caseSensitive: false).allMatches(html)) m.group(1)!,
+    for (final m in RegExp(r'''style\s*=\s*"([^"]*)"''', caseSensitive: false).allMatches(html)) m.group(1)!,
+  ].join('\n');
+  // Farben außerhalb von var(--x, Ersatz)
+  final noVar = css.replaceAll(RegExp(r'var\([^)]*\)'), '');
+  final colors = RegExp(r'#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)|hsla?\([^)]*\)').allMatches(noVar).map((m) => m.group(0)!.toLowerCase().replaceAll(' ', '')).toSet();
+  colors.removeAll(['#fff', '#ffffff', '#000', '#000000', 'rgba(0,0,0,0)']);
+  if (colors.length > 3) {
+    p.add('Eigene Farbcodes (${colors.take(4).join(', ')} …) – nimm die Farb-Variablen des Design-Kits (var(--acc), var(--card), var(--ink) …), sonst passt es nicht zu hell/dunkel.');
+  }
+  if (RegExp(r'font-family\s*:', caseSensitive: false).hasMatch(css)) p.add('Eigene Schrift (font-family) – lass die Schrift des Design-Kits.');
+  if (RegExp(r'(^|[^.\w])(confirm|alert|prompt)\s*\(').hasMatch(html)) {
+    p.add('confirm()/alert()/prompt() gibt es in der App nicht – nimm await Junels.confirm(text) bzw. Junels.toast(text).');
+  }
+  if (!RegExp(r'''<h1[\s>]|class\s*=\s*["'][^"']*\btop\b''', caseSensitive: false).hasMatch(html)) {
+    p.add('Oben fehlt die Kopfzeile – <header class="top"><div><h1>…</h1><div class="sub">…</div></div></header>.');
+  }
   return p;
 }

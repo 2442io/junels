@@ -9251,7 +9251,19 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         final lastA = conv.entries.lastWhere((e) => e.role == 'assistant', orElse: () => ChatEntry(role: 'assistant'));
         final id = lastA.skill == gadgetBuilderName ? lastA.apps?.firstOrNull : null;
         final last = id == null ? null : miniApps.byId(id);
-        if (last != null && last.custom && looksLikeGadgetChange(input)) {
+        if (last != null && last.custom && isGadgetHowToQuestion(input)) {
+          // „Wo kann ich den Code ansehen?“ – feste Antwort statt einer erfundenen
+          conv.entries
+            ..add(ChatEntry(role: 'user', text: input.trim(), shown: _shownFor(input)))
+            ..add(ChatEntry(role: 'assistant', text: gadgetHowToAnswer(last.title, en: isEnglish), skill: gadgetBuilderName)..apps = [last.id]);
+          conv.updated = DateTime.now();
+          await storage.saveConversation(conv);
+          notifyListeners();
+          onAnswer?.call('', true);
+          return;
+        }
+        // Im Chat des Gadgets ist fast alles eine Änderung – außer ein ganz anderer Auftrag (Mail, Suche, Datei …)
+        if (last != null && last.custom && looksLikeGadgetChange(input) && requiredToolFor(input) == null) {
           gadgetTarget = last;
           gadgetChange = input.trim();
         }
@@ -10386,7 +10398,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         // 1. Plan
         final t1 = Stopwatch()..start();
         final s1 = step(isEnglish ? 'Planning the gadget' : 'Gadget planen');
-        plan = await ask(gadgetPlanPrompt(input), 400);
+        plan = cleanGadgetPlan(await ask(gadgetPlanPrompt(input), 320));
         title = gadgetTitleFromPlan(plan, input);
         done(s1, plan, t: t1);
         // 2. Seite schreiben
@@ -10401,7 +10413,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         // Ändern: nur die betroffenen Stellen
         final t2 = Stopwatch()..start();
         final s2 = step(isEnglish ? 'Changing the page' : 'Seite ändern');
-        final reply = await ask(gadgetChangePrompt(target.title, target.html, change), 6000);
+        final reply = await ask(gadgetChangePrompt(target.title, target.html, change, request: target.request ?? ''), 9000);
         final edited = applyGadgetEdits(target.html, reply);
         html = edited ?? extractGadgetHtml(reply) ?? '';
         hosts = {...target.hosts, ...extractGadgetHosts(reply)}.toList();
@@ -10412,6 +10424,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       // 3. Selbsttest, bis zu 3× nachbessern
       var errors = <String>[];
       var tested = true;
+      var designFixed = false;
       for (var round = 0; round <= gadgetMaxFixes; round++) {
         final tt = Stopwatch()..start();
         final st = step(round == 0 ? (isEnglish ? 'Self-test' : 'Selbsttest') : '${isEnglish ? 'Self-test' : 'Selbsttest'} ${round + 1}');
@@ -10420,11 +10433,29 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           tested = false;
           done(st, isEnglish ? 'Not possible here – skipped' : 'Hier nicht möglich – übersprungen', t: tt);
           errors = [];
+        } else {
+          errors = r;
+          done(st, errors.isEmpty ? (isEnglish ? 'Passed' : 'Bestanden') : errors.join('\n'), error: errors.isNotEmpty, t: tt);
+        }
+        // Design-Check: einmal nachbessern lassen, gespeichert wird aber auch ohne
+        if (errors.isEmpty && !designFixed && round < gadgetMaxFixes) {
+          final design = gadgetDesignProblems(html);
+          if (design.isEmpty) break;
+          designFixed = true;
+          final td = Stopwatch()..start();
+          final sd = step(isEnglish ? 'Design check' : 'Design-Check');
+          final better = extractGadgetHtml(await ask(gadgetFixPrompt(target == null ? input : change, html, design), 9000));
+          final ok = better != null && better.length > 80 && gadgetStaticProblems(better).isEmpty;
+          done(sd, ok ? '${design.length} ${isEnglish ? 'points improved' : 'Punkte verbessert'}' : design.join('\n'), t: td);
+          if (!ok) break;
+          final before = html;
+          html = better;
+          // die verbesserte Fassung muss den Test ebenso bestehen – sonst bleibt die vorige
+          final r2 = await test(html, hosts);
+          if (r2 != null && r2.isNotEmpty) html = before;
           break;
         }
-        errors = r;
-        done(st, errors.isEmpty ? (isEnglish ? 'Passed' : 'Bestanden') : errors.join('\n'), error: errors.isNotEmpty, t: tt);
-        if (errors.isEmpty || round == gadgetMaxFixes) break;
+        if (errors.isEmpty || r == null || round == gadgetMaxFixes) break;
         final tf = Stopwatch()..start();
         final sf = step(isEnglish ? 'Fixing (${round + 1}/$gadgetMaxFixes)' : 'Nachbessern (${round + 1}/$gadgetMaxFixes)');
         final fixed = extractGadgetHtml(await ask(gadgetFixPrompt(target == null ? input : change, html, errors), 9000));
@@ -10446,7 +10477,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       // 4. Speichern
       final MiniApp a;
       if (target == null) {
-        a = await miniApps.create(title: title, fields: const [], html: html, convId: conv.id);
+        a = await miniApps.create(title: title, fields: const [], html: html, convId: conv.id, request: input.trim(), note: isEnglish ? 'Built' : 'Erstellt');
         if (hosts.isNotEmpty) await miniApps.requestHosts(a, hosts);
       } else {
         a = target;
@@ -10463,11 +10494,13 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       final check = tested ? (isEnglish ? 'self-test passed' : 'Selbsttest bestanden') : (isEnglish ? 'not tested on this device' : 'hier nicht getestet');
       answer.text = target == null
           ? (isEnglish
-              ? '🧩 **${a.title}** is ready – $check ($secs s).\n\n$plan\n\nWant changes? Just write them here, e.g. “make the line blue” or “also show the speed”.'
-              : '🧩 **${a.title}** ist fertig – $check ($secs s).\n\n$plan\n\nÄnderungen? Schreib sie einfach hier, z. B. „Mach die Linie blau“ oder „Zeig auch die Geschwindigkeit“.')
+              ? '🧩 **${a.title}** is ready – $check ($secs s).\n\n${gadgetPlanSummary(plan)}\n\nWant changes? Just write them here, e.g. “bigger numbers” or “add a reset button”. '
+                  'Code and versions: open the gadget → ✏️ Edit.'
+              : '🧩 **${a.title}** ist fertig – $check ($secs s).\n\n${gadgetPlanSummary(plan)}\n\nÄnderungen? Schreib sie einfach hier, z. B. „Zahlen größer“ oder „Füg einen Zurück-Knopf hinzu“. '
+                  'Code und Fassungen: Gadget öffnen → ✏️ Bearbeiten.')
           : (isEnglish
-              ? '🧩 **${a.title}** changed – $check ($secs s). The previous version is under ⋯ → Versions.'
-              : '🧩 **${a.title}** geändert – $check ($secs s). Die vorige Fassung findest du unter ⋯ → Fassungen.');
+              ? '🧩 **${a.title}** changed – version ${a.version}, $check ($secs s). Earlier versions: open the gadget → ✏️ Edit → Versions.'
+              : '🧩 **${a.title}** geändert – Fassung ${a.version}, $check ($secs s). Frühere Fassungen: Gadget öffnen → ✏️ Bearbeiten → Fassungen.');
       if (hosts.isNotEmpty && target == null) {
         answer.text += isEnglish
             ? '\n\nWhen you open it, it asks to allow: ${hosts.join(', ')}.'

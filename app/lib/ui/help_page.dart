@@ -84,7 +84,7 @@ Kontrolle und Fachrollen lassen sich dort oder unter Einstellungen → KI → Ag
 
 **Fertig dabei:** **Touren-Karte (GPX)** – GPX-Datei wählen, Tour auf OpenStreetMap mit Kilometern, Höhenmetern, Dauer und Höhenprofil; Start und Ziel in Google Maps. Beim ersten Öffnen die Kartenkacheln (tile.openstreetmap.org) freigeben.
 
-**Gadget per Satz bauen:** „Bau mir ein Gadget, das …“ – Junels plant kurz, schreibt die Seite, testet sie unsichtbar und bessert bis zu 3× selbst nach; du bekommst es erst nach bestandenem Selbsttest. Ändern: im selben Chat einfach schreiben („Mach die Linie blau“) oder im Gadget oben ✨ **Ändern per Satz**. Junels ändert nur die betroffenen Stellen; klappt es nicht, bleibt die alte Fassung. Am besten mit einem großen Modell am Mac oder in der Cloud – am Handy klappen eher einfache Gadgets.
+**Gadget per Satz bauen:** „Bau mir ein Gadget, das …“ – Junels plant kurz, schreibt die Seite, testet sie unsichtbar und bessert bis zu 3× selbst nach; du bekommst es erst nach bestandenem Selbsttest. Ändern: im selben Chat einfach schreiben („Mach die Linie blau“, auch „Nein, ich wollte …“) oder im Gadget oben ✏️ **Bearbeiten**. Junels ändert nur die betroffenen Stellen; klappt es nicht, bleibt die alte Fassung. Gebaut wird mit einem Design-Kit (Kopfzeile, Karten, große Knöpfe, hell/dunkel) – ein Design-Check bessert eigene Farben und fehlende Kopfzeilen einmal nach. Am besten mit einem großen Modell am Mac oder in der Cloud – am Handy klappen eher einfache Gadgets.
 
 **Was Gadgets können:** eigene Eingaben und Listen speichern, Dateien einlesen, Links nach außen öffnen (mit Rückfrage), Karten zeigen und – nach deiner Freigabe – bestimmte Adressen im Internet abfragen. Fremde Skripte (CDNs) laden sie nicht.
 
@@ -93,13 +93,16 @@ Eine Anweisung, die beim Start nach Webseite, Text … fragt, ist ein **Skill mi
 **So erstellst du eine Mini-App (ein Gadget)**
 1. **Mit dem Knopf:** Schnellmenü → **Extensions** → **Neues Gadget** (oder Extensions → Gadgets → *Meine* → **Neues Gadget**). Beschreib in einem Satz, was es können soll – Junels baut es im Chat.
 2. **Per Satz im Chat:** „Bau mir einen Tracker für mein Training mit Distanz in km, Dauer in Minuten und Gefühl gut/mittel/schwer.“ Junels legt sie an; unter der Antwort erscheint die Karte **Öffnen**.
-3. **Fertig übernehmen:** Schnellmenü → **Extensions** → **Gadgets** → *Von Junels* → z. B. Trainings-Tracker, Haushaltsbuch, Gewicht, Leseliste, Einkaufsliste → **Übernehmen**.
+3. **Fertig übernehmen:** Schnellmenü → **Extensions** → **Gadgets** → *Von Junels* → z. B. Strichliste, Trainings-Tracker, Haushaltsbuch, Gewicht, Leseliste, Einkaufsliste → **Übernehmen**.
 4. **Aus dem Team:** Gadgets → *Vom Team* (mit SSO-Anmeldung und Agent-API v25).
 
 **Benutzen**
 - Öffnen über die Karte im Chat, **Dokumente → Apps** oder Extensions → Gadgets → *Meine*.
 - Eintragen direkt in der App – oder Junels sagen: „Trag 5,5 km und 30 Minuten ein.“ Fragen gehen auch: „Wie viel bin ich diese Woche gelaufen?“
-- **Ändern per Satz:** in der App oben ✨ („Füg Gewicht in kg hinzu“). Jede Änderung ist eine neue **Fassung**; ⋮ → Fassungen holt eine frühere zurück. Deine Einträge bleiben.
+- **Bearbeiten:** im Gadget oben ✏️ (oder ✏️ an der Karte im Chat) – drei Bereiche:
+  - **Ändern:** Änderung in einem Satz („Füg Gewicht in kg hinzu“, „Zahlen größer“), dazu Vorschläge zum Antippen; außerdem umbenennen.
+  - **Code:** die ganze Seite (HTML/CSS/JavaScript) ansehen, kopieren und selbst bearbeiten – **Vorschau** zeigt sie mit deinen Daten, ohne etwas zu speichern; **Testen & speichern** prüft sie zuerst (Fehler, leere Seite, jeder Knopf einmal angetippt).
+  - **Fassungen:** jede Fassung mit Nummer, Datum und wie sie entstand („Erstellt“, „Zahlen größer“, „Code von Hand bearbeitet“). Antippen = ansehen; ⋮ → **Zurückholen** oder Code in den Editor laden. Zurückholen legt eine neue Fassung an – es geht nichts verloren (die letzten 30 bleiben). Deine Einträge bleiben immer.
 - **Teilen:** Gadgets → *Meine* → Teilen-Symbol. Geteilt wird nur der Bauplan, nie deine Einträge.
 
 **Sicherheit:** Mini-Apps laufen abgeschottet und offline – kein Internet, keine Seiten von außen, kein Zugriff auf andere Junels-Daten.''',

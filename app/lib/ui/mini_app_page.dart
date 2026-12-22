@@ -14,6 +14,7 @@ import '../state/app_scope.dart';
 import '../state/mini_apps.dart';
 import '../state/voice_service.dart' show appLog;
 import 'markdown_lite.dart' show openExternalLink;
+import 'gadget_edit_page.dart';
 import 'theme.dart';
 
 Future<void> openMiniApp(BuildContext context, String id) =>
@@ -103,6 +104,23 @@ class _MiniAppPageState extends State<MiniAppPage> {
             appLog('Mini-App', 'Datei wählen: $e', error: true);
           }
           await c.runJavaScript('Junels._reply($id, ${jsonEncode(out)})');
+        } else if (j['op'] == 'confirm') {
+          final id = (j['id'] as num?)?.toInt() ?? 0;
+          var ok = false;
+          if (mounted) {
+            ok = await showDialog<bool>(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                    content: Text('${j['text'] ?? ''}'),
+                    actions: [
+                      TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Nein'))),
+                      FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Ja'))),
+                    ],
+                  ),
+                ) ??
+                false;
+          }
+          await c.runJavaScript('Junels._reply($id, $ok)');
         } else if (j['op'] == 'open') {
           final url = '${j['url'] ?? ''}';
           if (mounted) await openExternalLink(context, url);
@@ -152,76 +170,6 @@ class _MiniAppPageState extends State<MiniAppPage> {
     );
   }
 
-  Future<void> _versions(MiniApp a) async {
-    final store = _store!;
-    await showSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (ctx) => SafeArea(
-        child: ListView(shrinkWrap: true, children: [
-          ListTile(
-            leading: const Icon(Icons.check_circle_outline),
-            title: Text('${tr('Fassung')} ${a.version} · ${tr('aktuell')}'),
-          ),
-          for (var i = a.versions.length - 1; i >= 0; i--)
-            ListTile(
-              leading: const Icon(Icons.history),
-              title: Text('${tr('Fassung')} ${i + 1}'),
-              subtitle: Text('${tr('danach')}: ${a.versions[i]['what'] ?? ''}'),
-              trailing: TextButton(
-                onPressed: () async {
-                  Navigator.pop(ctx);
-                  await store.restore(a, i);
-                },
-                child: Text(tr('Zurückholen')),
-              ),
-            ),
-          if (a.versions.isEmpty)
-            Padding(padding: const EdgeInsets.all(16), child: Text(tr('Noch keine früheren Fassungen.'))),
-        ]),
-      ),
-    );
-  }
-
-  /// „Ändern per Satz“ – Junels baut die neue Fassung in einem Chat
-  Future<void> _change(MiniApp a) async {
-    final ctl = TextEditingController();
-    final text = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(tr('Mini-App ändern')),
-        content: TextField(
-          controller: ctl,
-          autofocus: true,
-          minLines: 2,
-          maxLines: 4,
-          decoration: InputDecoration(hintText: tr('z. B. „Füg Gewicht in kg hinzu“')),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Abbrechen'))),
-          FilledButton(onPressed: () => Navigator.pop(ctx, ctl.text.trim()), child: Text(tr('Ändern'))),
-        ],
-      ),
-    );
-    if (text == null || text.isEmpty || !mounted) return;
-    final app = AppScope.read(context);
-    final nav = Navigator.of(context);
-    // Eigene Seite: der Gadget-Bauer ändert nur die betroffenen Stellen und testet die neue Fassung selbst
-    if (a.custom) {
-      app.newConversation();
-      nav.popUntil((r) => r.isFirst);
-      app.showChatRequest.value++;
-      unawaited(app.send('Ändere das Gadget „${a.title}“: $text', shown: '🧩 ${a.title}: $text'));
-      return;
-    }
-    final fields = a.fields.map((f) => '${f.name}:${f.type}${f.type == 'auswahl' ? ':${f.options.join('|')}' : (f.unit.isEmpty ? '' : ':${f.unit}')}').join(', ');
-    app.newConversation();
-    nav.popUntil((r) => r.isFirst);
-    app.showChatRequest.value++;
-    unawaited(app.send('Ändere die Mini-App „${a.title}“: $text\n'
-        '(Werkzeug mini_app, aktion=ändern, app="${a.title}". Bisherige Felder: $fields. Gib bei felder die vollständige neue Liste an.)'));
-  }
-
   Future<void> _delete(MiniApp a) async {
     final ok = await showDialog<bool>(
       context: context,
@@ -246,16 +194,18 @@ class _MiniAppPageState extends State<MiniAppPage> {
       appBar: AppBar(
         title: Text(a.title),
         actions: [
-          IconButton(tooltip: tr('Ändern per Satz'), icon: const Icon(Icons.auto_fix_high), onPressed: () => _change(a)),
+          IconButton(tooltip: tr('Bearbeiten'), icon: const Icon(Icons.edit_outlined), onPressed: () => openGadgetEdit(context, a.id)),
           PopupMenuButton<String>(
             onSelected: (v) {
-              if (v == 'versions') _versions(a);
+              if (v == 'versions') openGadgetEdit(context, a.id, tab: 2);
+              if (v == 'code') openGadgetEdit(context, a.id, tab: 1);
               if (v == 'net') _net(a);
               if (v == 'reload') _reload();
               if (v == 'delete') _delete(a);
             },
             itemBuilder: (_) => [
-              PopupMenuItem(value: 'versions', child: Text('${tr('Fassungen')} (${a.version})')),
+              if (a.custom) PopupMenuItem(value: 'code', child: Text(tr('Code bearbeiten'))),
+              PopupMenuItem(value: 'versions', child: Text('${tr('Fassungen')} (${a.versions.length + 1})')),
               PopupMenuItem(value: 'reload', child: Text(tr('Neu laden'))),
               if (a.custom) PopupMenuItem(value: 'net', child: Text('${tr('Internet-Zugriff')} (${a.hosts.length})')),
               PopupMenuItem(value: 'delete', child: Text(tr('Löschen'))),

@@ -1,6 +1,7 @@
 // Mitte: Streaming-Chat mit aufklappbarem Thought Log und Eingabefeld.
 
 import '../state/online_services.dart';
+import 'gadget_edit_page.dart';
 import 'mini_app_page.dart';
 import 'welcome_view.dart';
 import 'dart:async';
@@ -3323,8 +3324,13 @@ class _MiniAppsCard extends StatelessWidget {
           child: ListTile(
             leading: Icon(Icons.widgets_outlined, color: c.mint),
             title: Text(a.title, style: t.titleSmall),
-            subtitle: Text('${tr('Mini-App')} · ${a.entries.length} ${tr('Einträge')} · ${tr('Fassung')} ${a.version}'),
-            trailing: FilledButton.tonal(onPressed: () => openMiniApp(context, a.id), child: Text(tr('Öffnen'))),
+            subtitle: Text(a.custom
+                ? '${tr('Gadget')} · ${tr('Fassung')} ${a.version}'
+                : '${tr('Mini-App')} · ${a.entries.length} ${tr('Einträge')} · ${tr('Fassung')} ${a.version}'),
+            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+              IconButton(tooltip: tr('Bearbeiten'), icon: const Icon(Icons.edit_outlined, size: 20), onPressed: () => openGadgetEdit(context, a.id)),
+              FilledButton.tonal(onPressed: () => openMiniApp(context, a.id), child: Text(tr('Öffnen'))),
+            ]),
             onTap: () => openMiniApp(context, a.id),
           ),
         ),
