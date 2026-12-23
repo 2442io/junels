@@ -1716,6 +1716,35 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
       expect(AppController.improveTaskRequest('x').contains('Im Team'), isFalse);
     });
 
+    test('Letzter Lauf reist mit dem Team zu den anderen Geräten', () {
+      final run = TeamRun('t1', 'Kredit umschulden?', [TeamSeat('p1', 'Zahlen'), TeamSeat('p2', 'Recht'), TeamSeat('p3', 'Büro')])
+        ..understood = 'Lohnt sich.'
+        ..issues = ['Kosten fehlen.']
+        ..fixed = true
+        ..result = 'Ja – ab 0,5 Punkten.'
+        ..device = 'Android'
+        ..chatId = 'c9'
+        ..phase = TeamPhase.done;
+      run.seats[0]
+        ..state = 'fertig'
+        ..task = 'Rechne.';
+      run.seats[1].state = 'arbeitet'; // abgebrochen: kein „arbeitet“ für immer
+      run.seats[2].state = 'frei';
+      final t = AgentTeam(id: 't1', name: 'Finanzen')..last = run.toJson();
+      final back = AgentTeam.fromJson((jsonDecode(jsonEncode(t.toJson())) as Map).cast());
+      final r = TeamRun.fromJson(back.id, back.last)!;
+      expect(r.phase, TeamPhase.done);
+      expect(r.result, 'Ja – ab 0,5 Punkten.');
+      expect(r.issues, ['Kosten fehlen.']);
+      expect(r.fixed, isTrue);
+      expect([for (final s in r.seats) s.state], ['fertig', 'fehler', 'frei']);
+      expect(r.seats.first.task, 'Rechne.');
+      expect(r.device, 'Android');
+      expect(r.chatId, 'c9');
+      expect(TeamRun.fromJson('t1', null), isNull);
+      expect((TeamRun('t', 'x' * 5000, [])..result = 'y' * 9000).toJson()['result'].toString().length, lessThan(6100));
+    });
+
     test('Befehl im Chat: /team Auftrag', () {
       expect(teamCommandOf('/finanzen Soll ich den Kredit umschulden?'), ('finanzen', 'Soll ich den Kredit umschulden?'));
       expect(teamCommandOf('/finanzen'), ('finanzen', ''));

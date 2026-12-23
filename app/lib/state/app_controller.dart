@@ -3010,8 +3010,17 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           ? 'Team “${team.name}” has no members yet. Tap “Agent” above the input › Teams to add agent profiles.'
           : 'Das Team „${team.name}“ hat noch keine Mitglieder. Tippe über der Eingabe auf „Agent“ › Teams und füge Agent-Profile hinzu.');
     }
-    final run = TeamRun(team.id, task, [for (final m in members) TeamSeat(m.profileId, profileOf(m).name)]);
+    final run = TeamRun(team.id, task, [for (final m in members) TeamSeat(m.profileId, profileOf(m).name)])
+      ..device = sync.config.deviceName
+      ..chatId = c.id;
     teamBoard.show(run);
+    // Lauf am Team festhalten und gleich abgleichen: Team-Karte und Ergebnis stimmen dann auf allen Geräten
+    void keep() {
+      team.last = run.toJson();
+      teams.upsert(team);
+      _syncInboxSoon();
+    }
+
     _teamStop = false;
     var stepNo = 0;
     void log(String thought, String observation, {bool error = false}) {
@@ -3188,6 +3197,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         team
           ..lastRun = DateTime.now()
           ..lastTask = task;
+        keep();
         appLog('Team', '${team.name}: ${busy.length} Mitglied(er), ${run.issues.length} Mängel${run.fixed ? ' (nachgebessert)' : ''}, '
             '${(sw.elapsedMilliseconds / 1000).toStringAsFixed(1)} s (${remote == null ? 'nacheinander' : 'gleichzeitig'})');
         await finish(result);
@@ -3198,6 +3208,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         run
           ..finished = DateTime.now()
           ..phase = TeamPhase.done;
+        keep();
         final partial = [for (final s in run.seats) if (s.result.isNotEmpty) '**${s.name}**\n${s.result}'].join('\n\n');
         await finish(partial);
       } finally {

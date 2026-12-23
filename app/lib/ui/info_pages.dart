@@ -14,6 +14,10 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.227.0', [
+    'Teams und ihre Ergebnisse auf allen Geräten: Der letzte Lauf eines Teams (Auftrag, wer was getan hat, Urteil des Prüfers, Ergebnis) reist mit dem Team über den Abgleich – die Team-Karte zeigt am Mac, was am Handy gelaufen ist, und umgekehrt, mit „Gelaufen auf …“ und „Im Chat öffnen“',
+    'Nach einem Team-Lauf wird gleich abgeglichen. Der Chat mit dem vollen Ergebnis, den Entwürfen und Dateien kommt wie bisher mit den Chats; Teams selbst mit den Agent-Profilen',
+  ]),
   ('1.226.0', [
     'Agent-Teams: „Darf“ je Mitglied – schalte einzeln frei, wer E-Mails oder WhatsApp entwerfen, Termine eintragen oder Dateien erstellen darf (Team-Karte → Mitglieder). Ohne Häkchen darf ein Mitglied nur nachschlagen',
     'Senden bleibt in deiner Hand: Ein Mitglied bereitet die Nachricht als Entwurf vor, sie steht im Chat des Auftrags mit „Freigeben“ – ohne dein OK geht nichts raus. Der Prüfer ohne Vorwissen liest die Entwürfe mit (Empfänger, Ton, Platzhalter), bevor du sie siehst',

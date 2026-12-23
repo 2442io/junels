@@ -80,6 +80,10 @@ class AgentTeam {
   DateTime? lastRun;
   String lastTask;
 
+  /// Der letzte Lauf (Auftrag, wer was getan hat, Urteil des Prüfers, Ergebnis) – wird mit dem Team abgeglichen,
+  /// damit die Team-Karte auf allen Geräten denselben Stand zeigt.
+  Map<String, dynamic>? last;
+
   String get command => slug.isEmpty ? slugify(name) : slug;
 
   /// Mitglied hinzufügen: höchstens [maxMembers], jedes Profil nur einmal.
@@ -103,6 +107,7 @@ class AgentTeam {
         'slug': command,
         'members': [for (final m in members) m.toJson()],
         'review': review,
+        if (last != null) 'last': last!,
       };
 
   factory AgentTeam.fromJson(Map<String, dynamic> j) => AgentTeam(
@@ -111,7 +116,7 @@ class AgentTeam {
         slug: '${j['slug'] ?? ''}',
         members: [for (final m in (j['members'] as List? ?? const []).take(maxMembers)) TeamMember.fromJson((m as Map).cast())],
         review: j['review'] != false,
-      );
+      )..last = (j['last'] as Map?)?.cast<String, dynamic>();
 }
 
 /// Alle Teams (teams.json im App-Ordner).
@@ -215,8 +220,50 @@ class TeamRun {
   List<String> issues = const [];
   bool fixed = false;
   String result = '';
-  final DateTime started = DateTime.now();
+  DateTime started = DateTime.now();
   DateTime? finished;
+
+  /// Wo der Lauf stattfand (Gerätename) und in welchem Chat das Ergebnis steht
+  String device = '';
+  String chatId = '';
+
+  static String _cut(String s, int n) => s.length > n ? '${s.substring(0, n)}…' : s;
+
+  /// Abgeschlossener Lauf zum Speichern und Abgleichen (lange Texte gekürzt – das ganze Ergebnis steht im Chat).
+  Map<String, dynamic> toJson() => {
+        'task': _cut(task, 1200),
+        'seats': [
+          for (final s in seats) {'p': s.profileId, 'n': s.name, 's': s.state == 'arbeitet' || s.state == 'wartet' ? 'fehler' : s.state, if (s.task.isNotEmpty) 't': _cut(s.task, 400)}
+        ],
+        if (understood.isNotEmpty) 'understood': _cut(understood, 600),
+        if (issues.isNotEmpty) 'issues': [for (final i in issues) _cut(i, 300)],
+        if (fixed) 'fixed': true,
+        'result': _cut(result, 6000),
+        'started': started.toIso8601String(),
+        'finished': (finished ?? DateTime.now()).toIso8601String(),
+        if (device.isNotEmpty) 'device': device,
+        if (chatId.isNotEmpty) 'chat': chatId,
+      };
+
+  static TeamRun? fromJson(String teamId, Map<String, dynamic>? j) {
+    if (j == null) return null;
+    final r = TeamRun(teamId, '${j['task'] ?? ''}', [
+      for (final s in (j['seats'] as List? ?? const []))
+        TeamSeat('${(s as Map)['p'] ?? ''}', '${s['n'] ?? ''}')
+          ..state = '${s['s'] ?? 'frei'}'
+          ..task = '${s['t'] ?? ''}',
+    ])
+      ..phase = TeamPhase.done
+      ..understood = '${j['understood'] ?? ''}'
+      ..issues = [for (final i in (j['issues'] as List? ?? const [])) '$i']
+      ..fixed = j['fixed'] == true
+      ..result = '${j['result'] ?? ''}'
+      ..device = '${j['device'] ?? ''}'
+      ..chatId = '${j['chat'] ?? ''}';
+    r.started = DateTime.tryParse('${j['started']}') ?? r.started;
+    r.finished = DateTime.tryParse('${j['finished']}') ?? r.started;
+    return r;
+  }
 }
 
 /// Laufender bzw. letzter Team-Lauf – die Team-Runde hört darauf.

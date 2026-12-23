@@ -111,7 +111,9 @@ class _AgentTeamPageState extends State<AgentTeamPage> {
         }
         final c = AppColors.of(context);
         final t = Theme.of(context).textTheme;
-        final run = app.teamBoard.run?.teamId == team.id ? app.teamBoard.run : null;
+        // laufender Lauf auf diesem Gerät – sonst der letzte abgeschlossene (auch von einem anderen Gerät, über den Abgleich)
+        final live = app.teamBoard.run?.teamId == team.id ? app.teamBoard.run : null;
+        final run = live != null && (live.phase != TeamPhase.done || team.last == null) ? live : (TeamRun.fromJson(team.id, team.last) ?? live);
         final active = run != null && run.phase != TeamPhase.done && app.running;
         final members = [for (final m in team.members) if (app.profiles.any((p) => p.id == m.profileId)) m];
         String nameOf(TeamMember m) => app.profiles.firstWhere((p) => p.id == m.profileId).name;
@@ -257,6 +259,27 @@ class _AgentTeamPageState extends State<AgentTeamPage> {
                       MarkdownLite(run.result),
                       const SizedBox(height: 6),
                       Text(tr('Entwürfe zum Freigeben und erstellte Dateien findest du im Chat dieses Auftrags.'), style: t.bodySmall?.copyWith(color: c.muted)),
+                      const SizedBox(height: 6),
+                      Row(children: [
+                        Expanded(
+                          child: Text(
+                            [
+                              if (run.device.isNotEmpty) '${tr('Gelaufen auf')} ${run.device}',
+                              if (run.finished != null) '${run.finished!.day}.${run.finished!.month}. ${run.finished!.hour.toString().padLeft(2, '0')}:${run.finished!.minute.toString().padLeft(2, '0')}',
+                            ].join(' · '),
+                            style: TextStyle(fontFamily: Ui.mono, fontSize: 11, color: c.muted),
+                          ),
+                        ),
+                        if (run.chatId.isNotEmpty && app.conversations.any((x) => x.id == run.chatId))
+                          TextButton.icon(
+                            onPressed: () {
+                              Navigator.of(context).popUntil((r) => r.isFirst);
+                              app.openConversationById(run.chatId);
+                            },
+                            icon: const Icon(Icons.chat_bubble_outline, size: 16),
+                            label: Text(tr('Im Chat öffnen')),
+                          ),
+                      ]),
                     ]),
                   ),
                 ],
