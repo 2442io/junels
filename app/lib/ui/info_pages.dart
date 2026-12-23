@@ -14,6 +14,16 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.228.0', [
+    'Team klonen: Knopf oben in der Team-Karte – gleiche Mitglieder, Zuständigkeiten, Rechte und Leitung unter neuem Namen',
+    'Leitung festlegen: in der Team-Karte unter „Leitung“ – Junels selbst (Standard) oder eines deiner Agent-Profile; dessen System-Prompt gilt dann beim Verteilen, Zusammenfügen und Nachbessern',
+    'Agents direkt im Team bearbeiten: Stift an jedem Mitglied öffnet das Agent-Profil (Prompt, Werkzeuge, Modell)',
+    'Zuständigkeit je Agent: Solange du keine eigene Zeile schreibst, leitet Junels sie aus dem System-Prompt des Agents ab – jeder Agent zeigt damit seine eigene Aufgabe, und die Leitung verteilt danach',
+    'Team-Karte bewegt sich, wenn gearbeitet wird: Die Leitung pulsiert beim Verteilen und Zusammenfügen, Aufträge wandern als Punkte zu den arbeitenden Agents, deren Knoten pulsieren',
+    'Breite Fenster werden genutzt: links die Team-Karte (größer), rechts Auftrag, Ergebnis, Leitung und Mitglieder',
+    'Verteilung der Leitung wird besser verstanden (mehrzeilig, mit Überschriften, Namen mit „&“ oder „/“). War sie bisher nicht lesbar, bekam jeder Agent wortgleich den ganzen Auftrag – jetzt bearbeitet ihn jeder ausdrücklich nur aus Sicht seiner Zuständigkeit',
+    'Agent-Blatt über der Eingabe: Agents stehen unter ihrem Team, jedes Team lässt sich ein- und ausklappen (anfangs ausgeklappt); Agents ohne Team stehen darunter',
+  ]),
   ('1.227.0', [
     'Teams und ihre Ergebnisse auf allen Geräten: Der letzte Lauf eines Teams (Auftrag, wer was getan hat, Urteil des Prüfers, Ergebnis) reist mit dem Team über den Abgleich – die Team-Karte zeigt am Mac, was am Handy gelaufen ist, und umgekehrt, mit „Gelaufen auf …“ und „Im Chat öffnen“',
     'Nach einem Team-Lauf wird gleich abgeglichen. Der Chat mit dem vollen Ergebnis, den Entwürfen und Dateien kommt wie bisher mit den Chats; Teams selbst mit den Agent-Profilen',

@@ -2961,6 +2961,24 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
 
   void deleteTeam(AgentTeam t) => teams.remove(t.id);
 
+  /// Team klonen: gleiche Mitglieder, Zuständigkeiten, Rechte und Leitung unter neuem Namen.
+  AgentTeam cloneTeam(AgentTeam t) {
+    var name = '${t.name} (${isEnglish ? 'copy' : 'Kopie'})';
+    for (var i = 2; teams.teams.any((x) => x.name == name); i++) {
+      name = '${t.name} (${isEnglish ? 'copy' : 'Kopie'} $i)';
+    }
+    final copy = t.clone(newId(), name);
+    saveTeam(copy);
+    return copy;
+  }
+
+  /// Zuständigkeit eines Mitglieds: die eigene Zeile, sonst aus dem System-Prompt seines Profils abgeleitet.
+  String teamDuty(TeamMember m) {
+    if (m.duty.trim().isNotEmpty) return m.duty.trim();
+    final p = profiles.where((x) => x.id == m.profileId).firstOrNull;
+    return p == null ? '' : dutyFromPrompt(p.systemPrompt);
+  }
+
   Future<bool> _quickTeam(Conversation conv, String input, void Function(String, bool)? onAnswer) async {
     final c = teamCommandOf(input);
     if (c == null) return false;
@@ -3010,6 +3028,9 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           ? 'Team “${team.name}” has no members yet. Tap “Agent” above the input › Teams to add agent profiles.'
           : 'Das Team „${team.name}“ hat noch keine Mitglieder. Tippe über der Eingabe auf „Agent“ › Teams und füge Agent-Profile hinzu.');
     }
+    // Leitung: ein gewähltes Agent-Profil (sein System-Prompt gilt beim Verteilen, Zusammenfügen, Nachbessern) – sonst Junels
+    final leadProfile = profiles.where((p) => p.id == team.leadId).firstOrNull;
+    final leadSystem = leadProfile == null ? '' : leadProfile.systemPrompt.trim();
     final run = TeamRun(team.id, task, [for (final m in members) TeamSeat(m.profileId, profileOf(m).name)])
       ..device = sync.config.deviceName
       ..chatId = c.id;
@@ -3071,7 +3092,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
                     (p.internet != false || !t.requiresNetwork))
                   t
             ];
-      final brief = teamMemberBrief(team.name, p.name, m.duty, rights: p.useTools ? TeamRight.describe(m.can) : '');
+      final brief = teamMemberBrief(team.name, p.name, teamDuty(m), rights: p.useTools ? TeamRight.describe(m.can) : '');
       if (own.isEmpty) return _teamAsk(eng, '${p.systemPrompt.trim()}\n\n$brief', sub, temperature: p.temperature);
       final r = _makeRunner(eng, '${p.systemPrompt.trim()}\n\n${agentIdentity(online: deviceOnline)}\n\n$brief', tools: own, conv: c, interactive: m.can.isNotEmpty);
       _teamRunners.add(r);
@@ -3099,19 +3120,25 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         // 1. Leitung verteilt (ein Mitglied: der ganze Auftrag geht an es)
         phase(TeamPhase.plan, isEnglish ? 'Team ${team.name}: assigning …' : 'Team ${team.name}: Leitung verteilt …');
         var plan = <String, String>{};
+        final fullTask = <String, String>{}; // was das Mitglied wirklich bekommt, wenn die Anzeige nur eine Kurzform ist
         if (members.length == 1) {
           plan = {run.seats.first.name: task};
         } else {
           final reply = await _teamAsk(
               eng,
-              '',
-              teamPlanPrompt(team.name, [for (final m in members) (profileOf(m).name, m.duty)], task,
+              leadSystem,
+              teamPlanPrompt(team.name, [for (final m in members) (profileOf(m).name, teamDuty(m))], task,
                   rights: {for (final m in members) if (profileOf(m).useTools) profileOf(m).name: TeamRight.describe(m.can)}),
-              maxTokens: 700, temperature: 0.2);
+              maxTokens: 1400, temperature: 0.2);
           plan = parseTeamPlan(reply, [for (final s in run.seats) s.name]);
           if (plan.isEmpty) {
-            // Verteilung nicht lesbar: jedes Mitglied nimmt den Auftrag aus seiner Sicht
-            plan = {for (final s in run.seats) s.name: task};
+            // Verteilung nicht lesbar: jedes Mitglied nimmt den Auftrag aus Sicht seiner Zuständigkeit
+            appLog('Team', '${team.name}: Verteilung der Leitung nicht lesbar – jedes Mitglied arbeitet aus seiner Sicht', error: true);
+            for (var i = 0; i < members.length; i++) {
+              final f = teamFallbackTask(task, run.seats[i].name, teamDuty(members[i]));
+              plan[run.seats[i].name] = f.$1;
+              fullTask[run.seats[i].name] = f.$2;
+            }
           }
         }
         for (final s in run.seats) {
@@ -3127,7 +3154,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           seat.state = 'arbeitet';
           phase(TeamPhase.work, isEnglish ? 'Team ${team.name}: ${seat.name} is working …' : 'Team ${team.name}: ${seat.name} arbeitet …');
           try {
-            seat.result = await memberWork(b, members[i], seat.task);
+            seat.result = await memberWork(b, members[i], fullTask[seat.name] ?? seat.task);
             seat.state = seat.result.isEmpty ? 'fehler' : 'fertig';
           } catch (e) {
             seat.state = 'fehler';
@@ -3161,7 +3188,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         if (parts.isEmpty) throw StateError(isEnglish ? 'No member delivered a contribution.' : 'Kein Mitglied hat einen Beitrag geliefert.');
         // 3. Leitung fügt zusammen (ein einziger Beitrag ist schon die Antwort)
         phase(TeamPhase.merge, isEnglish ? 'Team ${team.name}: putting it together …' : 'Team ${team.name}: Leitung fügt zusammen …');
-        var result = parts.length == 1 ? parts.first.$2 : await _teamAsk(eng, '', teamMergePrompt(task, parts), maxTokens: 1600);
+        var result = parts.length == 1 ? parts.first.$2 : await _teamAsk(eng, leadSystem, teamMergePrompt(task, parts), maxTokens: 1600);
         if (result.isEmpty) result = [for (final p in parts) '**${p.$1}**\n${p.$2}'].join('\n\n');
         // 4. Prüfer ohne Vorwissen: sieht nur Auftrag und Ergebnis
         if (team.review && !_teamStop) {
@@ -3179,7 +3206,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
             ..issues = verdict.issues;
           if (verdict.issues.isNotEmpty && !_teamStop) {
             phase(TeamPhase.revise, isEnglish ? 'Team ${team.name}: revising …' : 'Team ${team.name}: Leitung bessert nach …');
-            final better = await _teamAsk(eng, '', teamRevisePrompt(task, result, verdict.issues, parts), maxTokens: 1600);
+            final better = await _teamAsk(eng, leadSystem, teamRevisePrompt(task, result, verdict.issues, parts), maxTokens: 1600);
             if (better.length > 40) {
               result = better;
               run.fixed = true;

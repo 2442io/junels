@@ -40,6 +40,8 @@ class _ProfilePicker extends StatelessWidget {
     final selected = app.profileFor(conv);
     final source = app.profileSource(conv);
     final folder = conv?.folder;
+    // Agents, die in keinem Team sitzen
+    final loose = [for (final p in app.profiles) if (!app.teams.teams.any((team) => team.members.any((m) => m.profileId == p.id))) p];
     return SafeArea(
       child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.8),
@@ -58,119 +60,7 @@ class _ProfilePicker extends StatelessWidget {
               style: t.bodySmall?.copyWith(color: c.muted),
             ),
             const SizedBox(height: 14),
-            // ------------------------------------------------------------ Agents
-            _Head(tr('Agents'), '${app.profiles.length}',
-                action: TextButton.icon(
-                  onPressed: () async {
-                    final p = AgentProfile(
-                      id: 'p${DateTime.now().millisecondsSinceEpoch}',
-                      name: tr('Neues Profil'),
-                      systemPrompt: selected.systemPrompt,
-                      temperature: selected.temperature,
-                      maxSteps: selected.maxSteps,
-                      maxMinutes: selected.maxMinutes,
-                      maxTokensK: selected.maxTokensK,
-                      verify: selected.verify,
-                      useTools: selected.useTools,
-                      guard: selected.guard,
-                    );
-                    await editProfile(context, p, makeDefault: false);
-                    if (app.profiles.any((x) => x.id == p.id)) await app.setChatProfile(conv, p.id);
-                    if (context.mounted) Navigator.pop(context);
-                  },
-                  icon: const Icon(Icons.add, size: 16),
-                  label: Text(tr('Neuer Agent')),
-                )),
-            for (final p in app.profiles)
-              _Card(
-                selected: p.id == selected.id,
-                accent: c.violet,
-                onTap: () async {
-                  await app.setChatProfile(conv, p.id);
-                  if (context.mounted) Navigator.pop(context);
-                },
-                child: Row(children: [
-                  Icon(p.id == selected.id ? Icons.check_circle : Icons.circle_outlined, size: 18, color: p.id == selected.id ? c.violet : c.faint),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(tr(p.name), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
-                      const SizedBox(height: 2),
-                      Text(_summary(context, p), maxLines: 1, overflow: TextOverflow.ellipsis, style: t.bodySmall?.copyWith(color: c.muted, fontSize: 11.5)),
-                    ]),
-                  ),
-                  // in welchen Teams dieser Agent sitzt
-                  if (app.teams.teams.any((team) => team.members.any((m) => m.profileId == p.id)))
-                    Padding(
-                      padding: const EdgeInsets.only(left: 6),
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 110),
-                        child: StatusChip(
-                          () {
-                            final mine = [for (final team in app.teams.teams) if (team.members.any((m) => m.profileId == p.id)) team.name];
-                            return mine.length == 1 ? mine.first : '${mine.length} Teams';
-                          }(),
-                          color: c.muted,
-                          soft: c.raised,
-                          icon: Icons.hub_outlined,
-                          dense: true,
-                        ),
-                      ),
-                    ),
-                  PopupMenuButton<String>(
-                    tooltip: tr('Bearbeiten, zu Team hinzufügen'),
-                    icon: const Icon(Icons.more_horiz, size: 20),
-                    onSelected: (v) {
-                      if (v == 'edit') {
-                        editProfile(context, p, makeDefault: false);
-                      } else if (v == 'newteam') {
-                        Navigator.pop(context);
-                        createAgentTeam(context, withProfile: p.id);
-                      } else {
-                        final team = app.teams.byId(v);
-                        if (team != null && team.add(p.id)) app.saveTeam(team);
-                      }
-                    },
-                    itemBuilder: (_) => [
-                      PopupMenuItem(value: 'edit', child: Text(tr('Bearbeiten'))),
-                      const PopupMenuDivider(),
-                      for (final team in app.teams.teams)
-                        PopupMenuItem(
-                          value: team.id,
-                          enabled: team.members.length < AgentTeam.maxMembers && !team.members.any((m) => m.profileId == p.id),
-                          child: Text('${tr('Zu Team')} „${team.name}“${team.members.any((m) => m.profileId == p.id) ? ' – ${tr('schon dabei')}' : (team.members.length >= AgentTeam.maxMembers ? ' – ${tr('voll (8)')}' : '')}'),
-                        ),
-                      PopupMenuItem(value: 'newteam', child: Text(tr('Neues Team mit diesem Profil …'))),
-                    ],
-                  ),
-                ]),
-              ),
-            if (source == 'chat')
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton.icon(
-                  onPressed: () async {
-                    await app.setChatProfile(conv, null);
-                    if (context.mounted) Navigator.pop(context);
-                  },
-                  icon: const Icon(Icons.undo, size: 16),
-                  label: Text(folder != null && app.settings.folderProfiles[folder] != null
-                      ? '${tr('Profil des Ordners verwenden')} („$folder“)'
-                      : '${tr('Standard verwenden')} (${tr(app.defaultProfile.name)})'),
-                ),
-              ),
-            if (folder != null)
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text('${tr('Für alle Chats im Ordner')} „$folder“'),
-                subtitle: Text(app.settings.folderProfiles[folder] == null
-                    ? tr('Neue und bestehende Chats im Ordner bekommen dieses Profil, solange sie kein eigenes haben')
-                    : '${tr('Ordner nutzt')} ${tr(app.profiles.where((p) => p.id == app.settings.folderProfiles[folder]).firstOrNull?.name ?? '')}'),
-                value: app.settings.folderProfiles[folder] == selected.id,
-                onChanged: (v) => app.setFolderProfile(folder, v ? selected.id : null),
-              ),
-            const SizedBox(height: 14),
-            // ------------------------------------------------------------ Teams
+            // ------------------------------------------------------------ Teams: Agents stehen unter ihrem Team
             _Head(tr('Teams'), '${app.teams.teams.length}',
                 action: TextButton.icon(
                   onPressed: () {
@@ -187,16 +77,9 @@ class _ProfilePicker extends StatelessWidget {
                     style: t.bodySmall?.copyWith(color: c.muted)),
               ),
             for (final team in app.teams.teams)
-              _Card(
-                selected: false,
-                accent: c.mint,
-                onTap: () {
-                  Navigator.pop(context);
-                  openAgentTeam(context, team.id);
-                },
-                child: Row(children: [
-                  Icon(Icons.hub_outlined, size: 18, color: c.muted),
-                  const SizedBox(width: 10),
+              _TeamGroup(
+                key: ValueKey('team-${team.id}'),
+                header: Row(children: [
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(team.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
@@ -223,12 +106,181 @@ class _ProfilePicker extends StatelessWidget {
                     style: FilledButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 12)),
                     child: Text(tr('Auftrag geben')),
                   ),
-                  const SizedBox(width: 2),
-                  Icon(Icons.chevron_right, size: 18, color: c.faint),
+                  IconButton(
+                    tooltip: tr('Team-Karte öffnen'),
+                    icon: Icon(Icons.open_in_new, size: 18, color: c.muted),
+                    onPressed: () {
+                      Navigator.pop(context);
+                      openAgentTeam(context, team.id);
+                    },
+                  ),
                 ]),
+                children: [
+                  for (final m in team.members)
+                    if (app.profiles.any((p) => p.id == m.profileId)) _agentRow(context, app.profiles.firstWhere((p) => p.id == m.profileId), duty: app.teamDuty(m)),
+                  if (team.members.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(4, 2, 4, 8),
+                      child: Text(tr('Noch keine Agents in diesem Team – über „…“ an einem Agent hinzufügen.'), style: t.bodySmall?.copyWith(color: c.muted)),
+                    ),
+                ],
+              ),
+            const SizedBox(height: 10),
+            // ------------------------------------------------------------ Agents ohne Team
+            _Head(app.teams.teams.isEmpty ? tr('Agents') : tr('Ohne Team'), '${loose.length}',
+                action: TextButton.icon(
+                  onPressed: () async {
+                    final p = AgentProfile(
+                      id: 'p${DateTime.now().millisecondsSinceEpoch}',
+                      name: tr('Neues Profil'),
+                      systemPrompt: selected.systemPrompt,
+                      temperature: selected.temperature,
+                      maxSteps: selected.maxSteps,
+                      maxMinutes: selected.maxMinutes,
+                      maxTokensK: selected.maxTokensK,
+                      verify: selected.verify,
+                      useTools: selected.useTools,
+                      guard: selected.guard,
+                    );
+                    await editProfile(context, p, makeDefault: false);
+                    if (app.profiles.any((x) => x.id == p.id)) await app.setChatProfile(conv, p.id);
+                    if (context.mounted) Navigator.pop(context);
+                  },
+                  icon: const Icon(Icons.add, size: 16),
+                  label: Text(tr('Neuer Agent')),
+                )),
+            for (final p in loose) _agentRow(context, p),
+            if (source == 'chat')
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: () async {
+                    await app.setChatProfile(conv, null);
+                    if (context.mounted) Navigator.pop(context);
+                  },
+                  icon: const Icon(Icons.undo, size: 16),
+                  label: Text(folder != null && app.settings.folderProfiles[folder] != null
+                      ? '${tr('Profil des Ordners verwenden')} („$folder“)'
+                      : '${tr('Standard verwenden')} (${tr(app.defaultProfile.name)})'),
+                ),
+              ),
+            if (folder != null)
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text('${tr('Für alle Chats im Ordner')} „$folder“'),
+                subtitle: Text(app.settings.folderProfiles[folder] == null
+                    ? tr('Neue und bestehende Chats im Ordner bekommen dieses Profil, solange sie kein eigenes haben')
+                    : '${tr('Ordner nutzt')} ${tr(app.profiles.where((p) => p.id == app.settings.folderProfiles[folder]).firstOrNull?.name ?? '')}'),
+                value: app.settings.folderProfiles[folder] == selected.id,
+                onChanged: (v) => app.setFolderProfile(folder, v ? selected.id : null),
               ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// Ein Agent: antippen wählt ihn für diesen Chat; über „…“ bearbeiten oder in ein Team setzen.
+  /// [duty]: unter einem Team steht hier, wofür er dort zuständig ist.
+  Widget _agentRow(BuildContext context, AgentProfile p, {String? duty}) {
+    final app = AppScope.read(context);
+    final c = AppColors.of(context);
+    final t = Theme.of(context).textTheme;
+    final conv = app.current;
+    final on = p.id == app.profileFor(conv).id;
+    return _Card(
+      selected: on,
+      accent: c.violet,
+      onTap: () async {
+        await app.setChatProfile(conv, p.id);
+        if (context.mounted) Navigator.pop(context);
+      },
+      child: Row(children: [
+        Icon(on ? Icons.check_circle : Icons.circle_outlined, size: 18, color: on ? c.violet : c.faint),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(tr(p.name), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
+            const SizedBox(height: 2),
+            Text(duty != null && duty.isNotEmpty ? duty : _summary(context, p),
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: t.bodySmall?.copyWith(color: c.muted, fontSize: 11.5)),
+          ]),
+        ),
+        PopupMenuButton<String>(
+          tooltip: tr('Bearbeiten, zu Team hinzufügen'),
+          icon: const Icon(Icons.more_horiz, size: 20),
+          onSelected: (v) {
+            if (v == 'edit') {
+              editProfile(context, p, makeDefault: false);
+            } else if (v == 'newteam') {
+              Navigator.pop(context);
+              createAgentTeam(context, withProfile: p.id);
+            } else {
+              final team = app.teams.byId(v);
+              if (team != null && team.add(p.id)) app.saveTeam(team);
+            }
+          },
+          itemBuilder: (_) => [
+            PopupMenuItem(value: 'edit', child: Text(tr('Bearbeiten'))),
+            const PopupMenuDivider(),
+            for (final team in app.teams.teams)
+              PopupMenuItem(
+                value: team.id,
+                enabled: team.members.length < AgentTeam.maxMembers && !team.members.any((m) => m.profileId == p.id),
+                child: Text('${tr('Zu Team')} „${team.name}“${team.members.any((m) => m.profileId == p.id) ? ' – ${tr('schon dabei')}' : (team.members.length >= AgentTeam.maxMembers ? ' – ${tr('voll (8)')}' : '')}'),
+              ),
+            PopupMenuItem(value: 'newteam', child: Text(tr('Neues Team mit diesem Profil …'))),
+          ],
+        ),
+      ]),
+    );
+  }
+}
+
+/// Ein Team mit seinen Agents darunter – ein- und ausklappbar, anfangs ausgeklappt.
+class _TeamGroup extends StatefulWidget {
+  const _TeamGroup({super.key, required this.header, required this.children});
+  final Widget header;
+  final List<Widget> children;
+
+  @override
+  State<_TeamGroup> createState() => _TeamGroupState();
+}
+
+class _TeamGroupState extends State<_TeamGroup> {
+  bool _open = true;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Container(
+        decoration: BoxDecoration(color: c.raised, borderRadius: BorderRadius.circular(12), border: Border.all(color: c.border)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () => setState(() => _open = !_open),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(4, 6, 2, 6),
+              child: Row(children: [
+                Tooltip(
+                  message: _open ? tr('Einklappen') : tr('Ausklappen'),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: AnimatedRotation(turns: _open ? 0.25 : 0, duration: const Duration(milliseconds: 150), child: Icon(Icons.chevron_right, size: 20, color: c.muted)),
+                  ),
+                ),
+                Expanded(child: widget.header),
+              ]),
+            ),
+          ),
+          if (_open)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 0, 10, 4),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: widget.children),
+            ),
+        ]),
       ),
     );
   }

@@ -63,8 +63,21 @@ class TeamMember {
 }
 
 class AgentTeam {
-  AgentTeam({required this.id, required this.name, this.slug = '', List<TeamMember>? members, this.review = true, this.lastRun, this.lastTask = ''})
+  AgentTeam({required this.id, required this.name, this.slug = '', List<TeamMember>? members, this.review = true, this.lastRun, this.lastTask = '', this.leadId = ''})
       : members = members ?? [];
+
+  /// Wer leitet: Kennung eines Agent-Profils – sein System-Prompt gilt beim Verteilen, Zusammenfügen und Nachbessern.
+  /// Leer = Junels selbst (ohne eigenes Profil).
+  String leadId;
+
+  /// Kopie mit neuem Namen: gleiche Mitglieder, Zuständigkeiten, Rechte und Leitung – ohne den letzten Lauf.
+  AgentTeam clone(String id, String name) => AgentTeam(
+        id: id,
+        name: name,
+        members: [for (final m in members) TeamMember(profileId: m.profileId, duty: m.duty, costume: m.costume, can: [...m.can])],
+        review: review,
+        leadId: leadId,
+      );
 
   static const maxMembers = 8;
 
@@ -107,6 +120,7 @@ class AgentTeam {
         'slug': command,
         'members': [for (final m in members) m.toJson()],
         'review': review,
+        if (leadId.isNotEmpty) 'lead': leadId,
         if (last != null) 'last': last!,
       };
 
@@ -116,6 +130,7 @@ class AgentTeam {
         slug: '${j['slug'] ?? ''}',
         members: [for (final m in (j['members'] as List? ?? const []).take(maxMembers)) TeamMember.fromJson((m as Map).cast())],
         review: j['review'] != false,
+        leadId: '${j['lead'] ?? ''}',
       )..last = (j['last'] as Map?)?.cast<String, dynamic>();
 }
 
@@ -297,21 +312,48 @@ String teamPlanPrompt(String teamName, List<(String name, String duty)> members,
       'und sonst nichts.',
     ].join('\n');
 
-/// Zeilen „Name: Teilauftrag“ lesen; nur bekannte Mitglieder (Name ohne Groß/Klein, auch nummeriert oder fett).
+/// Verteilung der Leitung lesen. Verstanden werden „Name: Teilauftrag“ in einer Zeile ebenso wie ein Name als
+/// Überschrift mit dem Teilauftrag in den Zeilen darunter – auch nummeriert, fett oder als „## Name“, und bei
+/// Namen mit Sonderzeichen („UX/UI & Design“). Nur bekannte Mitglieder; Zeilen fremder Namen fallen weg.
 Map<String, String> parseTeamPlan(String reply, List<String> names) {
+  String norm(String s) => s.toLowerCase().replaceAll(RegExp(r'[^a-z0-9äöüß]+'), ' ').trim();
+  final known = [for (final n in names) if (norm(n).isNotEmpty) (n, norm(n))]..sort((a, b) => b.$2.length.compareTo(a.$2.length));
   final out = <String, String>{};
+  String? cur;
+  var inline = false; // der laufende Block begann als „Name: Auftrag“ in einer Zeile
+  final sep = RegExp(r'[:：]|\s[–—-]\s');
   for (final raw in reply.split('\n')) {
-    final line = raw.trim().replaceFirst(RegExp(r'^(\d+[.)]|[-*•])\s*'), '').replaceAll('**', '');
-    final i = line.indexOf(':');
-    if (i <= 0) continue;
-    final who = line.substring(0, i).trim().toLowerCase();
-    final what = line.substring(i + 1).trim();
-    if (what.length < 4) continue;
-    final name = names.where((n) => n.toLowerCase() == who).firstOrNull ?? names.where((n) => who.contains(n.toLowerCase())).firstOrNull;
-    if (name == null) continue;
-    out[name] = out.containsKey(name) ? '${out[name]} $what' : what;
+    final line = raw.trim().replaceAll('**', '').replaceAll('__', '').replaceFirst(RegExp(r'^(#{1,6}\s*|\d+[.)]\s*|[-*•]\s+)+'), '').trim();
+    if (line.isEmpty) continue;
+    final m = sep.firstMatch(line);
+    final head = norm(m == null ? line : line.substring(0, m.start));
+    final rest = m == null ? '' : line.substring(m.end).trim();
+    // beginnt die Zeile mit dem Namen eines Mitglieds (höchstens zwei Wörter Beiwerk wie „Agent“)?
+    final hit = known
+        .where((k) => head == k.$2 || (head.startsWith('${k.$2} ') && head.substring(k.$2.length).trim().split(' ').length <= 2))
+        .firstOrNull;
+    if (hit != null) {
+      cur = hit.$1;
+      inline = rest.isNotEmpty;
+      if (rest.isNotEmpty) out[cur] = out.containsKey(cur) ? '${out[cur]} $rest' : rest;
+      continue;
+    }
+    // Einzeilige Verteilung („Name: Auftrag“): eine weitere Zeile „Fremder Name: …“ gehört niemandem im Team
+    if (inline && m != null && line[m.start] != ' ' && rest.isNotEmpty && head.split(' ').length <= 3 && RegExp(r'^[A-ZÄÖÜ]').hasMatch(line) && !raw.startsWith(' ')) {
+      cur = null;
+      continue;
+    }
+    if (cur != null) out[cur] = out.containsKey(cur) ? '${out[cur]}\n$line' : line;
   }
+  out.removeWhere((_, v) => v.trim().length < 4);
   return out;
+}
+
+/// Hat die Leitung nichts Lesbares verteilt, nimmt jedes Mitglied den ganzen Auftrag aus Sicht seiner Zuständigkeit.
+/// Liefert (Kurzform für die Anzeige, voller Auftrag für das Mitglied).
+(String shown, String full) teamFallbackTask(String task, String name, String duty) {
+  final view = duty.trim().isEmpty ? name : duty.trim();
+  return ('Ganzer Auftrag aus Sicht: $view', '${task.trim()}\n\nBearbeite den Auftrag nur aus Sicht deiner Zuständigkeit: $view. Was nicht dazugehört, lässt du weg.');
 }
 
 /// Was ein Mitglied zusätzlich zu seinem eigenen System-Prompt erfährt.
@@ -406,6 +448,26 @@ String teamRevisePrompt(String task, String result, List<String> issues, List<(S
       'Regeln: Behebe genau diese Mängel. Was die Beiträge nicht hergeben, erfindest du nicht – sag stattdessen offen, dass es offen ist. '
           'Gib NUR die verbesserte Antwort aus.',
     ].join('\n');
+
+/// Zuständigkeit aus dem System-Prompt eines Agents ableiten, solange du keine eigene Zeile geschrieben hast:
+/// der erste Satz ohne „Du bist ein …“, gekürzt. Leer, wenn der Prompt nichts hergibt.
+String dutyFromPrompt(String systemPrompt, {int max = 90}) {
+  var t = systemPrompt.replaceAll(RegExp(r'[#*_`>]'), ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
+  if (t.isEmpty) return '';
+  // erster Satz
+  final end = RegExp(r'[.!?](\s|$)').firstMatch(t);
+  if (end != null && end.start > 12) t = t.substring(0, end.start);
+  t = t
+      .replaceFirst(RegExp(r'^(du bist|you are|sie sind|ich bin|rolle\s*:|role\s*:)\s+', caseSensitive: false), '')
+      .replaceFirst(RegExp(r'^(ein|eine|einer|der|die|das|an|a|the)\s+', caseSensitive: false), '')
+      .trim();
+  if (t.length > max) {
+    final cut = t.substring(0, max);
+    final sp = cut.lastIndexOf(' ');
+    t = '${sp > max * 0.6 ? cut.substring(0, sp) : cut}…';
+  }
+  return t.isEmpty ? '' : '${t[0].toUpperCase()}${t.substring(1)}';
+}
 
 /// „/befehl Auftrag“ zerlegen (null = kein Befehl).
 (String command, String task)? teamCommandOf(String input) {

@@ -11,6 +11,7 @@ import '../state/agent_teams.dart';
 import '../state/app_controller.dart';
 import '../state/app_scope.dart';
 import 'markdown_lite.dart';
+import 'profile_editor.dart';
 import 'quick_nav.dart';
 import 'theme.dart';
 
@@ -124,6 +125,14 @@ class _AgentTeamPageState extends State<AgentTeamPage> {
             title: Text('Team ${team.name}'),
             actions: [
               IconButton(
+                tooltip: tr('Team klonen'),
+                icon: const Icon(Icons.copy_all_outlined),
+                onPressed: () {
+                  final copy = app.cloneTeam(team);
+                  Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => AgentTeamPage(teamId: copy.id)));
+                },
+              ),
+              IconButton(
                 tooltip: tr('Umbenennen'),
                 icon: const Icon(Icons.edit_outlined),
                 onPressed: () async {
@@ -155,20 +164,21 @@ class _AgentTeamPageState extends State<AgentTeamPage> {
               ),
             ],
           ),
-          body: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 760),
-              child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
+          // Breite Fenster nutzen den Platz: links die Team-Karte, rechts Auftrag, Ergebnis und Mitglieder
+          body: LayoutBuilder(builder: (context, box) {
+            final mapPart = <Widget>[
                 // ------------------------------------------------------- Team-Karte
                 TeamMap(
-                  members: [for (final m in members) (nameOf(m), [m.duty, if (m.can.isNotEmpty) '${tr('Darf')}: ${[for (final r in TeamRight.all) if (m.can.contains(r.id)) tr(r.label)].join(', ')}'].where((x) => x.isNotEmpty).join(' · '))],
+                  lead: app.profiles.where((p) => p.id == team.leadId).firstOrNull?.name ?? '',
+                  members: [for (final m in members) (nameOf(m), [app.teamDuty(m), if (m.can.isNotEmpty) '${tr('Darf')}: ${[for (final r in TeamRight.all) if (m.can.contains(r.id)) tr(r.label)].join(', ')}'].where((x) => x.isNotEmpty).join(' · '))],
                   run: run,
                   review: team.review,
                   command: team.command,
                 ),
                 const SizedBox(height: 10),
                 _PhaseStrip(run: run, review: team.review, active: active),
-                const SizedBox(height: 12),
+            ];
+            final workPart = <Widget>[
                 // ------------------------------------------------------- Auftrag
                 Panel(
                   padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
@@ -302,6 +312,48 @@ class _AgentTeamPageState extends State<AgentTeamPage> {
                         ]),
                       ),
                     )),
+                // Leitung: wer verteilt, zusammenfügt und nachbessert
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Panel(
+                    padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
+                    child: Row(children: [
+                      Icon(Icons.hub_outlined, size: 18, color: c.muted),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(tr('Leitung'), style: const TextStyle(fontWeight: FontWeight.w600)),
+                          Text(
+                            team.leadId.isEmpty || !app.profiles.any((p) => p.id == team.leadId)
+                                ? tr('Junels selbst – verteilt den Auftrag, fügt zusammen, bessert nach')
+                                : '${app.profiles.firstWhere((p) => p.id == team.leadId).name} – ${tr('leitet mit seinem System-Prompt')}',
+                            style: t.bodySmall?.copyWith(color: c.muted),
+                          ),
+                        ]),
+                      ),
+                      PopupMenuButton<String>(
+                        enabled: !active,
+                        tooltip: tr('Leitung wählen'),
+                        onSelected: (id) {
+                          team.leadId = id == '__junels__' ? '' : id;
+                          app.saveTeam(team);
+                        },
+                        itemBuilder: (_) => [
+                          CheckedPopupMenuItem(value: '__junels__', checked: team.leadId.isEmpty, child: Text(tr('Junels selbst (Standard)'))),
+                          const PopupMenuDivider(),
+                          for (final p in app.profiles) CheckedPopupMenuItem(value: p.id, checked: team.leadId == p.id, child: Text(p.name)),
+                        ],
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            Text(tr('Ändern'), style: TextStyle(color: active ? c.faint : c.mint, fontWeight: FontWeight.w600)),
+                            Icon(Icons.arrow_drop_down, color: active ? c.faint : c.mint),
+                          ]),
+                        ),
+                      ),
+                    ]),
+                  ),
+                ),
                 if (team.members.isEmpty)
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
@@ -314,6 +366,11 @@ class _AgentTeamPageState extends State<AgentTeamPage> {
                     index: i,
                     name: app.profiles.where((p) => p.id == team.members[i].profileId).firstOrNull?.name ?? tr('(Profil gelöscht)'),
                     locked: active,
+                    suggested: app.teamDuty(TeamMember(profileId: team.members[i].profileId)),
+                    onEdit: () {
+                      final p = app.profiles.where((p) => p.id == team.members[i].profileId).firstOrNull;
+                      if (p != null) editProfile(context, p, makeDefault: false);
+                    },
                     onChanged: () => app.saveTeam(team),
                     onRemove: () {
                       team.members.removeAt(i);
@@ -343,9 +400,25 @@ class _AgentTeamPageState extends State<AgentTeamPage> {
                     style: t.bodySmall,
                   ),
                 ),
-              ]),
-            ),
-          ),
+            ];
+            if (box.maxWidth >= 1100) {
+              return Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1680),
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Expanded(flex: 11, child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 10, 32), children: mapPart)),
+                    Expanded(flex: 8, child: ListView(padding: const EdgeInsets.fromLTRB(10, 12, 20, 32), children: workPart)),
+                  ]),
+                ),
+              );
+            }
+            return Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 900),
+                child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [...mapPart, const SizedBox(height: 12), ...workPart]),
+              ),
+            );
+          }),
         );
       },
     );
@@ -353,7 +426,20 @@ class _AgentTeamPageState extends State<AgentTeamPage> {
 }
 
 class _MemberRow extends StatefulWidget {
-  const _MemberRow({super.key, required this.member, required this.index, required this.name, required this.locked, required this.onChanged, required this.onRemove});
+  const _MemberRow(
+      {super.key,
+      required this.member,
+      required this.index,
+      required this.name,
+      required this.locked,
+      required this.onChanged,
+      required this.onRemove,
+      required this.onEdit,
+      this.suggested = ''});
+
+  /// Zuständigkeit, die Junels aus dem System-Prompt dieses Agents ableitet – gilt, solange das Feld leer ist.
+  final String suggested;
+  final VoidCallback onEdit;
   final TeamMember member;
   final int index;
   final String name;
@@ -405,7 +491,9 @@ class _MemberRowState extends State<_MemberRow> {
                   focusedBorder: InputBorder.none,
                   filled: false,
                   contentPadding: const EdgeInsets.symmetric(vertical: 4),
-                  hintText: tr('Zuständig für … (z. B. Zahlen prüfen, Quellen suchen)'),
+                  // leer = aus dem System-Prompt dieses Agents abgeleitet (steht hier grau), eigene Zeile überschreibt es
+                  hintText: widget.suggested.isNotEmpty ? widget.suggested : tr('Zuständig für … (z. B. Zahlen prüfen, Quellen suchen)'),
+                  hintMaxLines: 2,
                 ),
                 onChanged: (v) {
                   m.duty = v.trim();
@@ -432,6 +520,11 @@ class _MemberRowState extends State<_MemberRow> {
             ]),
           ),
           IconButton(
+            tooltip: tr('Agent bearbeiten (Prompt, Werkzeuge, Modell)'),
+            icon: const Icon(Icons.edit_outlined, size: 18),
+            onPressed: widget.locked ? null : widget.onEdit,
+          ),
+          IconButton(
             tooltip: tr('Aus dem Team nehmen'),
             icon: const Icon(Icons.close, size: 18),
             onPressed: widget.locked ? null : widget.onRemove,
@@ -454,7 +547,10 @@ String _no(int i) => (i + 1).toString().padLeft(2, '0');
 /// Die Team-Karte: Knoten-Diagramm (Leitung in der Mitte, Mitglieder 01–08 auf dem Ring), daneben je Mitglied eine
 /// Karte mit Zuständigkeit, Teilauftrag und Stand; darunter Kennzahlen, das Urteil des Prüfers und das Protokoll.
 class TeamMap extends StatelessWidget {
-  const TeamMap({super.key, required this.members, this.run, this.review = true, this.command = ''});
+  const TeamMap({super.key, required this.members, this.run, this.review = true, this.command = '', this.lead = ''});
+
+  /// Name des leitenden Agents; leer = Junels selbst
+  final String lead;
 
   /// (Name, Zuständigkeit)
   final List<(String, String)> members;
@@ -476,8 +572,10 @@ class TeamMap extends StatelessWidget {
     final n = members.length;
     final hub = AspectRatio(
       aspectRatio: 1,
-      child: CustomPaint(
-        painter: _HubPainter(
+      child: _Hub(
+        // bewegt sich nur, solange das Team arbeitet
+        animate: run != null && run!.phase != TeamPhase.done,
+        build: (pulse) => _HubPainter(
           n: n,
           colors: [for (var i = 0; i < n; i++) teamColor(context, i)],
           states: [for (var i = 0; i < n; i++) _state(i)],
@@ -486,7 +584,8 @@ class TeamMap extends StatelessWidget {
           faint: c.border,
           panel: c.panel,
           textStyle: TextStyle(fontFamily: Ui.mono, fontSize: 10, fontWeight: FontWeight.w700, color: c.muted),
-          lead: tr('Leitung').toUpperCase(),
+          lead: (lead.isEmpty ? tr('Leitung') : lead).toUpperCase(),
+          pulse: pulse,
         ),
       ),
     );
@@ -508,7 +607,7 @@ class TeamMap extends StatelessWidget {
         if (wide)
           Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
             Expanded(child: Column(mainAxisSize: MainAxisSize.min, children: [for (final i in left) card(i)])),
-            SizedBox(width: math.min(340.0, box.maxWidth * 0.4), child: hub),
+            SizedBox(width: math.min(440.0, box.maxWidth * 0.42), child: hub),
             Expanded(child: Column(mainAxisSize: MainAxisSize.min, children: [for (final i in right) card(i)])),
           ])
         else ...[
@@ -745,10 +844,72 @@ class _RunLog extends StatelessWidget {
   }
 }
 
+/// Trägt die Bewegung des Diagramms: läuft nur, solange gearbeitet wird; in Tests und bei „Bewegung reduzieren“ steht es.
+class _Hub extends StatefulWidget {
+  const _Hub({required this.animate, required this.build});
+  final bool animate;
+
+  /// [pulse] läuft von 0 bis 1 und beginnt wieder (0, wenn nichts läuft)
+  final CustomPainter Function(double pulse) build;
+
+  @override
+  State<_Hub> createState() => _HubState();
+}
+
+class _HubState extends State<_Hub> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 2400));
+  bool get _still => WidgetsBinding.instance.runtimeType.toString().contains('Test');
+
+  void _sync() {
+    final on = widget.animate && !_still && !(MediaQuery.maybeOf(context)?.disableAnimations ?? false);
+    if (on && !_c.isAnimating) {
+      _c.repeat();
+    } else if (!on && _c.isAnimating) {
+      _c
+        ..stop()
+        ..value = 0;
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(covariant _Hub old) {
+    super.didUpdateWidget(old);
+    _sync();
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(animation: _c, builder: (context, _) => CustomPaint(painter: widget.build(_c.isAnimating ? _c.value : 0)));
+}
+
 /// Knoten-Diagramm: feine Ringe, in der Mitte die Leitung als Punktwolke, auf dem Ring je Mitglied ein nummerierter
 /// Knoten mit Strahlen nach außen (kräftig, wenn es arbeitet oder fertig ist).
 class _HubPainter extends CustomPainter {
-  _HubPainter({required this.n, required this.colors, required this.states, required this.leadBusy, required this.ink, required this.faint, required this.panel, required this.textStyle, required this.lead});
+  _HubPainter(
+      {required this.n,
+      required this.colors,
+      required this.states,
+      required this.leadBusy,
+      required this.ink,
+      required this.faint,
+      required this.panel,
+      required this.textStyle,
+      required this.lead,
+      this.pulse = 0});
+
+  /// 0…1, läuft im Kreis, solange gearbeitet wird: Leitung pulsiert, Aufträge wandern zu den arbeitenden Knoten
+  final double pulse;
   final int n;
   final List<Color> colors;
   final List<String> states;
@@ -770,8 +931,19 @@ class _HubPainter extends CustomPainter {
     // Leitung: Punktwolke (fest ausgewürfelt, damit sie bei jedem Zeichnen gleich aussieht)
     final rnd = math.Random(7);
     final dot = Paint()..color = (leadBusy ? ink : ink.withValues(alpha: 0.55));
+    final turn = leadBusy ? pulse * 2 * math.pi : 0.0;
+    if (leadBusy && pulse > 0) {
+      // Welle von der Leitung nach außen
+      canvas.drawCircle(
+          center,
+          s * (0.11 + 0.15 * pulse),
+          Paint()
+            ..color = ink.withValues(alpha: 0.5 * (1 - pulse))
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.4);
+    }
     for (var i = 0; i < 90; i++) {
-      final a = rnd.nextDouble() * 2 * math.pi, d = math.sqrt(rnd.nextDouble()) * s * 0.105;
+      final a = rnd.nextDouble() * 2 * math.pi + turn, d = math.sqrt(rnd.nextDouble()) * s * 0.105;
       canvas.drawCircle(center + Offset(math.cos(a), math.sin(a)) * d, rnd.nextDouble() * 1.1 + 0.5, dot);
     }
     final tp = TextPainter(text: TextSpan(text: lead, style: textStyle.copyWith(letterSpacing: 1.4, fontSize: 9)), textDirection: TextDirection.ltr)..layout();
@@ -798,6 +970,22 @@ class _HubPainter extends CustomPainter {
           ..color = (on ? ink : faint)
           ..strokeWidth = 0.9);
         canvas.drawCircle(to, on ? 2.1 : 1.6, Paint()..color = on ? (k.isEven ? col : ink) : faint);
+      }
+      if (st == 'arbeitet' && pulse > 0) {
+        // Auftrag wandert von der Leitung zum Knoten (zwei Punkte, versetzt) …
+        final from = center + dir * s * 0.12, to = p - dir * 13;
+        for (final shift in const [0.0, 0.5]) {
+          final k = (pulse + shift) % 1.0;
+          canvas.drawCircle(Offset.lerp(from, to, k)!, 2.6, Paint()..color = col.withValues(alpha: 0.35 + 0.65 * math.sin(k * math.pi)));
+        }
+        // … und der Knoten pulsiert
+        canvas.drawCircle(
+            p,
+            12 + 12 * pulse,
+            Paint()
+              ..color = col.withValues(alpha: 0.6 * (1 - pulse))
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 2);
       }
       // Knoten mit Nummer
       canvas.drawCircle(p, 12, Paint()..color = panel);

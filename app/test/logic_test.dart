@@ -1745,6 +1745,47 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
       expect((TeamRun('t', 'x' * 5000, [])..result = 'y' * 9000).toJson()['result'].toString().length, lessThan(6100));
     });
 
+    test('Verteilung der Leitung: mehrzeilig, Überschriften, Namen mit Sonderzeichen', () {
+      final names = ['UX/UI & Design', 'Product & Scope', 'QA, Eval & Security'];
+      final plan = parseTeamPlan('''## 1. UX/UI & Design Agent
+- Prüfe die Startseite auf Verständlichkeit.
+- Ziel: drei konkrete Verbesserungen.
+
+**Product & Scope**
+Bewerte, welche Funktionen wegkönnen.
+
+3) QA, Eval & Security – Suche Fehlerzustände im Anmeldefluss.''', names);
+      expect(plan.keys.toSet(), names.toSet());
+      expect(plan['UX/UI & Design'], contains('Prüfe die Startseite'));
+      expect(plan['UX/UI & Design'], contains('Ziel: drei konkrete Verbesserungen.'));
+      expect(plan['Product & Scope'], 'Bewerte, welche Funktionen wegkönnen.');
+      expect(plan['QA, Eval & Security'], startsWith('Suche Fehlerzustände'));
+      final f = teamFallbackTask('Audit der Seite', 'Zahlen', 'Kosten rechnen');
+      expect(f.$1, 'Ganzer Auftrag aus Sicht: Kosten rechnen');
+      expect(f.$2, startsWith('Audit der Seite'));
+      expect(teamFallbackTask('A', 'Zahlen', '').$1, endsWith('Zahlen'));
+    });
+
+    test('Team klonen, Leitung, Zuständigkeit aus dem Prompt', () {
+      final t = AgentTeam(id: 't1', name: 'Finanzen', leadId: 'p9')
+        ..add('p1', duty: 'Zahlen')
+        ..members.first.can.add('mail')
+        ..last = {'task': 'x'};
+      final c = t.clone('t2', 'Finanzen (Kopie)');
+      expect(c.id, 't2');
+      expect(c.leadId, 'p9');
+      expect(c.members.single.duty, 'Zahlen');
+      expect(c.members.single.can, ['mail']);
+      expect(c.last, isNull);
+      c.members.single.can.add('files');
+      expect(t.members.single.can, ['mail']); // Kopie hängt nicht am Original
+      expect(AgentTeam.fromJson((jsonDecode(jsonEncode(t.toJson())) as Map).cast()).leadId, 'p9');
+      expect(dutyFromPrompt('Du bist ein erfahrener Finanzberater für Privatkunden. Du rechnest immer nach.'), 'Erfahrener Finanzberater für Privatkunden');
+      expect(dutyFromPrompt('## Rolle\nYou are a QA engineer who hunts edge cases in login flows and writes test plans for every release of the product.').length, lessThanOrEqualTo(91));
+      expect(dutyFromPrompt(''), '');
+      expect(dutyFromPrompt('Du bist ein Übersetzer.') == dutyFromPrompt('Du bist ein Jurist.'), isFalse);
+    });
+
     test('Befehl im Chat: /team Auftrag', () {
       expect(teamCommandOf('/finanzen Soll ich den Kredit umschulden?'), ('finanzen', 'Soll ich den Kredit umschulden?'));
       expect(teamCommandOf('/finanzen'), ('finanzen', ''));
