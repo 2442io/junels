@@ -289,30 +289,43 @@ Future<void> showQuickMenu(BuildContext context) async {
                     onTap: () => Navigator.pop(ctx, 'history'),
                   ),
                 ] else ...[
-                // Die zwei Wege zu Junels – schreiben oder sprechen
+                // Die Wege zu Junels – schreiben, Agent/Team wählen, sprechen, Code scannen
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
                   child: Row(children: [
                     Expanded(
                       child: FilledButton.tonalIcon(
-                        style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18))),
+                        style: FilledButton.styleFrom(
+                            minimumSize: const Size.fromHeight(52), padding: const EdgeInsets.symmetric(horizontal: 8), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18))),
                         onPressed: () => Navigator.pop(ctx, 'write'),
                         icon: const Icon(Icons.edit_outlined, size: 20),
-                        label: Text(tr('Schreiben')),
+                        label: Text(tr('Schreiben'), maxLines: 1, overflow: TextOverflow.ellipsis),
                       ),
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 8),
+                    // Agent und Teams: auswählen, bearbeiten, einem Team einen Auftrag geben
+                    Expanded(
+                      child: FilledButton.tonalIcon(
+                        style: FilledButton.styleFrom(
+                            minimumSize: const Size.fromHeight(52), padding: const EdgeInsets.symmetric(horizontal: 8), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18))),
+                        onPressed: () => Navigator.pop(ctx, 'agent'),
+                        icon: const Icon(Icons.badge_outlined, size: 20),
+                        label: Text(tr('Agent'), maxLines: 1, overflow: TextOverflow.ellipsis),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: FilledButton.icon(
-                        style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18))),
+                        style: FilledButton.styleFrom(
+                            minimumSize: const Size.fromHeight(52), padding: const EdgeInsets.symmetric(horizontal: 8), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18))),
                         onPressed: () => Navigator.pop(ctx, 'talk'),
                         icon: const Icon(Icons.graphic_eq, size: 20),
-                        label: Text(tr('Sprechen')),
+                        label: Text(tr('Sprechen'), maxLines: 1, overflow: TextOverflow.ellipsis),
                       ),
                     ),
                     // Kamera: Barcode oder QR-Code scannen (Produkt → Zutaten, Warnung vor der Meide-Liste)
                     if (canScanCodes) ...[
-                      const SizedBox(width: 10),
+                      const SizedBox(width: 8),
                       Tooltip(
                         message: tr('Code scannen'),
                         child: OutlinedButton(
@@ -460,6 +473,13 @@ Future<void> showQuickMenu(BuildContext context) async {
   if (picked == 'home') {
     Navigator.of(context).popUntil((r) => r.isFirst);
     app.goHome();
+    return;
+  }
+  if (picked == 'agent') {
+    // erst zum Chat (dort gilt der gewählte Agent), dann das Agent-Blatt
+    final nav = Navigator.of(context);
+    nav.popUntil((r) => r.isFirst);
+    await openProfilePicker(ShellControls.navigatorKey.currentContext ?? nav.context);
     return;
   }
   if (picked == 'scan') {

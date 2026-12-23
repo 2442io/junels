@@ -15,6 +15,7 @@ import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
   ('1.228.0', [
+    'Schnellmenü: oben neben „Schreiben“ und „Sprechen“ jetzt auch „Agent“ – öffnet das Blatt mit Teams und Agents (auswählen, bearbeiten, einem Team einen Auftrag geben)',
     'Team klonen: Knopf oben in der Team-Karte – gleiche Mitglieder, Zuständigkeiten, Rechte und Leitung unter neuem Namen',
     'Leitung festlegen: in der Team-Karte unter „Leitung“ – Junels selbst (Standard) oder eines deiner Agent-Profile; dessen System-Prompt gilt dann beim Verteilen, Zusammenfügen und Nachbessern',
     'Agents direkt im Team bearbeiten: Stift an jedem Mitglied öffnet das Agent-Profil (Prompt, Werkzeuge, Modell)',
