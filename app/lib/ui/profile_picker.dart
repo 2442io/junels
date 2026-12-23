@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import '../data/models.dart';
 import '../l10n.dart';
 import '../state/app_scope.dart';
+import '../state/agent_teams.dart' show AgentTeam;
+import 'agent_team_page.dart';
 import 'profile_editor.dart';
 import 'theme.dart';
 
@@ -45,47 +47,119 @@ class _ProfilePicker extends StatelessWidget {
           shrinkWrap: true,
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           children: [
-            Text(tr('Profil für diesen Chat'), style: t.titleMedium),
+            Text(tr('Agent für diesen Chat'), style: t.titleMedium),
             const SizedBox(height: 4),
             Text(
               switch (source) {
-                'chat' => tr('Eigenes Profil für diesen Chat.'),
+                'chat' => tr('Eigener Agent für diesen Chat.'),
                 'folder' => '${tr('Kommt vom Ordner')} „$folder“.',
-                _ => tr('Standard-Profil aus den Einstellungen.'),
+                _ => tr('Standard-Agent aus den Einstellungen.'),
               },
               style: t.bodySmall?.copyWith(color: c.muted),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 14),
+            // ------------------------------------------------------------ Agents
+            _Head(tr('Agents'), '${app.profiles.length}',
+                action: TextButton.icon(
+                  onPressed: () async {
+                    final p = AgentProfile(
+                      id: 'p${DateTime.now().millisecondsSinceEpoch}',
+                      name: tr('Neues Profil'),
+                      systemPrompt: selected.systemPrompt,
+                      temperature: selected.temperature,
+                      maxSteps: selected.maxSteps,
+                      maxMinutes: selected.maxMinutes,
+                      maxTokensK: selected.maxTokensK,
+                      verify: selected.verify,
+                      useTools: selected.useTools,
+                      guard: selected.guard,
+                    );
+                    await editProfile(context, p, makeDefault: false);
+                    if (app.profiles.any((x) => x.id == p.id)) await app.setChatProfile(conv, p.id);
+                    if (context.mounted) Navigator.pop(context);
+                  },
+                  icon: const Icon(Icons.add, size: 16),
+                  label: Text(tr('Neuer Agent')),
+                )),
             for (final p in app.profiles)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: Icon(p.id == selected.id ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-                    color: p.id == selected.id ? c.violet : c.muted),
-                title: Text(tr(p.name)),
-                subtitle: Text(_summary(context, p), maxLines: 2, overflow: TextOverflow.ellipsis),
-                trailing: IconButton(
-                  tooltip: tr('Bearbeiten'),
-                  icon: const Icon(Icons.tune),
-                  onPressed: () => editProfile(context, p, makeDefault: false),
-                ),
+              _Card(
+                selected: p.id == selected.id,
+                accent: c.violet,
                 onTap: () async {
                   await app.setChatProfile(conv, p.id);
                   if (context.mounted) Navigator.pop(context);
                 },
+                child: Row(children: [
+                  Icon(p.id == selected.id ? Icons.check_circle : Icons.circle_outlined, size: 18, color: p.id == selected.id ? c.violet : c.faint),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(tr(p.name), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
+                      const SizedBox(height: 2),
+                      Text(_summary(context, p), maxLines: 1, overflow: TextOverflow.ellipsis, style: t.bodySmall?.copyWith(color: c.muted, fontSize: 11.5)),
+                    ]),
+                  ),
+                  // in welchen Teams dieser Agent sitzt
+                  if (app.teams.teams.any((team) => team.members.any((m) => m.profileId == p.id)))
+                    Padding(
+                      padding: const EdgeInsets.only(left: 6),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 110),
+                        child: StatusChip(
+                          () {
+                            final mine = [for (final team in app.teams.teams) if (team.members.any((m) => m.profileId == p.id)) team.name];
+                            return mine.length == 1 ? mine.first : '${mine.length} Teams';
+                          }(),
+                          color: c.muted,
+                          soft: c.raised,
+                          icon: Icons.hub_outlined,
+                          dense: true,
+                        ),
+                      ),
+                    ),
+                  PopupMenuButton<String>(
+                    tooltip: tr('Bearbeiten, zu Team hinzufügen'),
+                    icon: const Icon(Icons.more_horiz, size: 20),
+                    onSelected: (v) {
+                      if (v == 'edit') {
+                        editProfile(context, p, makeDefault: false);
+                      } else if (v == 'newteam') {
+                        Navigator.pop(context);
+                        createAgentTeam(context, withProfile: p.id);
+                      } else {
+                        final team = app.teams.byId(v);
+                        if (team != null && team.add(p.id)) app.saveTeam(team);
+                      }
+                    },
+                    itemBuilder: (_) => [
+                      PopupMenuItem(value: 'edit', child: Text(tr('Bearbeiten'))),
+                      const PopupMenuDivider(),
+                      for (final team in app.teams.teams)
+                        PopupMenuItem(
+                          value: team.id,
+                          enabled: team.members.length < AgentTeam.maxMembers && !team.members.any((m) => m.profileId == p.id),
+                          child: Text('${tr('Zu Team')} „${team.name}“${team.members.any((m) => m.profileId == p.id) ? ' – ${tr('schon dabei')}' : (team.members.length >= AgentTeam.maxMembers ? ' – ${tr('voll (8)')}' : '')}'),
+                        ),
+                      PopupMenuItem(value: 'newteam', child: Text(tr('Neues Team mit diesem Profil …'))),
+                    ],
+                  ),
+                ]),
               ),
             if (source == 'chat')
-              TextButton.icon(
-                onPressed: () async {
-                  await app.setChatProfile(conv, null);
-                  if (context.mounted) Navigator.pop(context);
-                },
-                icon: const Icon(Icons.undo),
-                label: Text(folder != null && app.settings.folderProfiles[folder] != null
-                    ? '${tr('Profil des Ordners verwenden')} („$folder“)'
-                    : '${tr('Standard verwenden')} (${tr(app.defaultProfile.name)})'),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: () async {
+                    await app.setChatProfile(conv, null);
+                    if (context.mounted) Navigator.pop(context);
+                  },
+                  icon: const Icon(Icons.undo, size: 16),
+                  label: Text(folder != null && app.settings.folderProfiles[folder] != null
+                      ? '${tr('Profil des Ordners verwenden')} („$folder“)'
+                      : '${tr('Standard verwenden')} (${tr(app.defaultProfile.name)})'),
+                ),
               ),
-            if (folder != null) ...[
-              const Divider(height: 24),
+            if (folder != null)
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text('${tr('Für alle Chats im Ordner')} „$folder“'),
@@ -95,30 +169,119 @@ class _ProfilePicker extends StatelessWidget {
                 value: app.settings.folderProfiles[folder] == selected.id,
                 onChanged: (v) => app.setFolderProfile(folder, v ? selected.id : null),
               ),
-            ],
-            const Divider(height: 24),
-            OutlinedButton.icon(
-              onPressed: () async {
-                final p = AgentProfile(
-                  id: 'p${DateTime.now().millisecondsSinceEpoch}',
-                  name: tr('Neues Profil'),
-                  systemPrompt: selected.systemPrompt,
-                  temperature: selected.temperature,
-                  maxSteps: selected.maxSteps,
-                  maxMinutes: selected.maxMinutes,
-                  maxTokensK: selected.maxTokensK,
-                  verify: selected.verify,
-                  useTools: selected.useTools,
-                  guard: selected.guard,
-                );
-                await editProfile(context, p, makeDefault: false);
-                if (app.profiles.any((x) => x.id == p.id)) await app.setChatProfile(conv, p.id);
-                if (context.mounted) Navigator.pop(context);
-              },
-              icon: const Icon(Icons.add),
-              label: Text(tr('Neues Profil (Kopie des gewählten)')),
-            ),
+            const SizedBox(height: 14),
+            // ------------------------------------------------------------ Teams
+            _Head(tr('Teams'), '${app.teams.teams.length}',
+                action: TextButton.icon(
+                  onPressed: () {
+                    Navigator.pop(context);
+                    createAgentTeam(context);
+                  },
+                  icon: const Icon(Icons.add, size: 16),
+                  label: Text(tr('Neues Team')),
+                )),
+            if (app.teams.teams.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text(tr('Mehrere Agents arbeiten gemeinsam an einem Auftrag (höchstens 8): Die Leitung verteilt, jeder arbeitet mit seinem Profil, am Ende liest ein Prüfer ohne Vorwissen.'),
+                    style: t.bodySmall?.copyWith(color: c.muted)),
+              ),
+            for (final team in app.teams.teams)
+              _Card(
+                selected: false,
+                accent: c.mint,
+                onTap: () {
+                  Navigator.pop(context);
+                  openAgentTeam(context, team.id);
+                },
+                child: Row(children: [
+                  Icon(Icons.hub_outlined, size: 18, color: c.muted),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(team.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
+                      const SizedBox(height: 3),
+                      Row(children: [
+                        for (var i = 0; i < team.members.length; i++)
+                          Container(width: 7, height: 7, margin: const EdgeInsets.only(right: 3), decoration: BoxDecoration(color: teamColor(context, i), shape: BoxShape.circle)),
+                        if (team.members.isNotEmpty) const SizedBox(width: 5),
+                        Flexible(
+                          child: Text('${team.members.length}/${AgentTeam.maxMembers} · /${team.command}',
+                              maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: Ui.mono, fontSize: 11, color: c.muted)),
+                        ),
+                      ]),
+                    ]),
+                  ),
+                  // Befehl ins Eingabefeld – dahinter nur noch den Auftrag schreiben
+                  FilledButton.tonal(
+                    onPressed: team.members.isEmpty
+                        ? null
+                        : () {
+                            app.pendingInput.value = '/${team.command} ';
+                            Navigator.pop(context);
+                          },
+                    style: FilledButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 12)),
+                    child: Text(tr('Auftrag geben')),
+                  ),
+                  const SizedBox(width: 2),
+                  Icon(Icons.chevron_right, size: 18, color: c.faint),
+                ]),
+              ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Abschnittskopf: Titel in Kapitälchen, Anzahl, rechts eine Aktion.
+class _Head extends StatelessWidget {
+  const _Head(this.title, this.count, {this.action});
+  final String title, count;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Row(children: [
+        Text(title.toUpperCase(), style: TextStyle(fontFamily: Ui.mono, fontSize: 10.5, letterSpacing: 1.2, fontWeight: FontWeight.w700, color: c.muted)),
+        const SizedBox(width: 6),
+        Text(count, style: TextStyle(fontFamily: Ui.mono, fontSize: 10.5, color: c.faint)),
+        const Spacer(),
+        if (action != null) action!,
+      ]),
+    );
+  }
+}
+
+class _Card extends StatelessWidget {
+  const _Card({required this.child, required this.selected, required this.accent, this.onTap});
+  final Widget child;
+  final bool selected;
+  final Color accent;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Material(
+        color: c.panel,
+        borderRadius: BorderRadius.circular(10),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: selected ? accent : c.border, width: selected ? 1.4 : 1),
+            ),
+            child: child,
+          ),
         ),
       ),
     );
@@ -136,7 +299,7 @@ class ProfileChip extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final own = app.profileSource(app.current) != 'default';
     return Tooltip(
-      message: tr('Profil für diesen Chat'),
+      message: tr('Agent für diesen Chat und Teams'),
       child: InkWell(
         borderRadius: BorderRadius.circular(99),
         onTap: () => openProfilePicker(context),

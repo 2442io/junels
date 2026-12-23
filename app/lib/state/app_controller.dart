@@ -994,12 +994,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     } else if (state == AppLifecycleState.resumed) {
       _bgRelease?.cancel();
       _bgRelease = null;
-      final back = _reloadAfterBackground;
-      _reloadAfterBackground = null;
-      if (back != null && engine == null && status != EngineStatus.loading && models.any((m) => m.id == back.id)) {
-        appLog('Speicher', '${back.displayName} wird nach dem Hintergrund wieder geladen');
-        unawaited(loadModel(back, remember: false));
-      }
+      unawaited(_reloadAfterRelease());
       unawaited(notifier.syncNative());
       // App wieder vorne: Stand der anderen Geräte holen (erledigte/gelesene Benachrichtigungen, neue Chats)
       _syncInboxSoon();
@@ -1023,9 +1018,39 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   Timer? _bgRelease;
   StoredModel? _reloadAfterBackground;
 
+  Future<void>? _bgReleaseJob;
+
+  /// Zurück im Vordergrund: das im Hintergrund freigegebene Modell wieder laden. Kommt man genau dann zurück,
+  /// wenn die Freigabe noch läuft oder gerade etwas rechnet, wird gewartet statt aufgegeben – sonst blieb
+  /// Junels ohne Modell stehen („Jetzt laden“).
+  Future<void> _reloadAfterRelease() async {
+    try {
+      await _bgReleaseJob;
+    } catch (_) {}
+    final back = _reloadAfterBackground;
+    _reloadAfterBackground = null;
+    if (back == null || !models.any((m) => m.id == back.id)) return;
+    for (var i = 0; i < 60 && (running || status == EngineStatus.loading); i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+    }
+    if (engine != null || status == EngineStatus.loading || _backgroundSince != null) {
+      // inzwischen wieder im Hintergrund: beim nächsten Zurückkommen erneut versuchen
+      if (engine == null && _backgroundSince != null) _reloadAfterBackground = back;
+      return;
+    }
+    appLog('Speicher', '${back.displayName} wird nach dem Hintergrund wieder geladen');
+    await loadModel(back, remember: false);
+  }
+
   void _scheduleBackgroundRelease() {
     if (!Platform.isAndroid || _bgRelease != null) return;
-    _bgRelease = Timer(backgroundRelease, () async {
+    _bgRelease = Timer(backgroundRelease, () {
+      _bgReleaseJob = _releaseInBackground();
+    });
+  }
+
+  Future<void> _releaseInBackground() async {
+    {
       _bgRelease = null;
       if (_backgroundSince == null) return; // schon zurück
       // Läuft etwas (Antwort, Gespräch, Laden, Auftrag im Hintergrund)? Dann später nochmals prüfen.
@@ -1043,7 +1068,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         await unloadModel(notify: false);
       }
       notifyListeners();
-    });
+    }
   }
 
   @override
@@ -2982,8 +3007,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     }
     if (members.isEmpty) {
       return finish(isEnglish
-          ? 'Team “${team.name}” has no members yet. Add agent profiles under Settings › Agent profile › Teams.'
-          : 'Das Team „${team.name}“ hat noch keine Mitglieder. Füge unter Einstellungen › Agent-Profil › Teams Agent-Profile hinzu.');
+          ? 'Team “${team.name}” has no members yet. Tap “Agent” above the input › Teams to add agent profiles.'
+          : 'Das Team „${team.name}“ hat noch keine Mitglieder. Tippe über der Eingabe auf „Agent“ › Teams und füge Agent-Profile hinzu.');
     }
     final run = TeamRun(team.id, task, [for (final m in members) TeamSeat(m.profileId, profileOf(m).name)]);
     teamBoard.show(run);

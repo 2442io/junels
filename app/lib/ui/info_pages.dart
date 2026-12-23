@@ -14,6 +14,11 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.225.0', [
+    'Agent-Knopf über der Eingabe neu: ein Blatt mit zwei Abschnitten – Agents (auswählen, bearbeiten, neu, über „…“ zu einem Team hinzufügen) und Teams (Team-Karte öffnen, „Auftrag geben“ setzt den Befehl ins Eingabefeld, neues Team)',
+    'Teams findest du jetzt an zwei Stellen: über „Agent“ über der Eingabe und unter Einstellungen → KI: Chat, Voice & Agent → Reiter Agent → Profil → Teams. Die Suche in den Einstellungen findet „Team“',
+    'Android: Kam man genau dann zur App zurück, während das Modell im Hintergrund freigegeben wurde oder noch etwas rechnete, blieb Junels ohne Modell stehen („Jetzt laden“). Jetzt wartet Junels kurz und lädt das Modell von selbst wieder',
+  ]),
   ('1.224.0', [
     'Agent-Teams: Stell aus deinen Agent-Profilen ein Team zusammen (höchstens 8 Agents). Einstellungen → Agent-Profil → Teams: „Neues Team“ oder das gewählte Profil mit „zu Team“ in ein Team setzen; je Mitglied eine Zeile, wofür es zuständig ist',
     'So arbeitet ein Team: Die Leitung verteilt den Auftrag, jedes Mitglied erledigt seinen Teil mit seinem eigenen Profil (System-Prompt, Temperatur, Werkzeuge zum Nachschlagen), die Leitung fügt zusammen. Mit Cloud oder eigenem Server gleichzeitig, auf dem Gerät nacheinander',

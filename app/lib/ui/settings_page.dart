@@ -148,7 +148,7 @@ List<SettingsEntry> settingsParts(AppController app) => [
           app.providers.isEmpty ? tr('OpenAI, Claude, Gemini, Ollama … verbinden') : '${app.providers.length} Anbieter · wann die Cloud helfen darf',
           keywords: [tr('KI-Anbieter'), 'OpenAI', 'Anthropic', 'Claude', 'Gemini', 'Ollama', 'On-Prem', 'Hybrid', tr('API-Schlüssel'), 'Routing']),
       SettingsEntry('agent', 'KI', Icons.smart_toy_outlined, tr('Agent & Werkzeuge'), tr('Profil, Persönlichkeit, welche Werkzeuge der Agent nutzt'),
-          keywords: [tr('Profil'), tr('Systemprompt'), tr('Werkzeuge'), 'Tools', tr('Websuche'), tr('Wetter')]),
+          keywords: [tr('Profil'), 'Team', 'Teams', 'Agents', tr('Systemprompt'), tr('Werkzeuge'), 'Tools', tr('Websuche'), tr('Wetter')]),
       SettingsEntry('systemprompt', 'KI', Icons.article_outlined, tr('Systemprompt'),
           app.systemPromptCustom ? tr('Eigener Text · ansehen, bearbeiten, zurücksetzen') : tr('Standard · ansehen, bearbeiten, zurücksetzen'),
           keywords: [tr('Systemprompt'), 'System Prompt', tr('Anweisungen'), 'Prompt', tr('Standard')],
