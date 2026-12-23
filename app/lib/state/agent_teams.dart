@@ -11,9 +11,40 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 
 /// Mitglied eines Teams: ein Agent-Profil mit Zuständigkeit und Kostüm (für die Team-Runde).
+/// Was ein Mitglied über das Nachschlagen hinaus tun darf – je Mitglied einzeln freigeschaltet.
+/// Senden heißt immer: Entwurf, der erst nach deiner Freigabe rausgeht. Kaufen und Bezahlen gibt es im Team nicht.
+class TeamRight {
+  const TeamRight(this.id, this.label, this.what, this.tools);
+  final String id;
+  final String label;
+
+  /// Für den Auftrag ans Modell („darf: E-Mails entwerfen“)
+  final String what;
+  final Set<String> tools;
+
+  static const all = [
+    TeamRight('mail', 'E-Mail', 'E-Mails entwerfen', {'compose_email', 'contacts_search'}),
+    TeamRight('whatsapp', 'WhatsApp', 'WhatsApp-Nachrichten entwerfen', {'compose_whatsapp', 'contacts_search'}),
+    TeamRight('calendar', 'Kalender', 'Termine eintragen', {'calendar_add'}),
+    TeamRight('files', 'Dateien', 'Dateien erstellen (PDF, Word, Excel, Präsentation, Diagramm)',
+        {'create_document', 'create_word', 'create_text', 'create_excel', 'create_presentation', 'create_chart'}),
+  ];
+
+  static TeamRight? byId(String id) => all.where((r) => r.id == id).firstOrNull;
+
+  /// Werkzeuge, die diese Rechte freischalten
+  static Set<String> toolsFor(Iterable<String> ids) => {for (final id in ids) ...?byId(id)?.tools};
+
+  /// „E-Mails entwerfen, Termine eintragen“ – leer, wenn nichts freigeschaltet ist
+  static String describe(Iterable<String> ids) => [for (final r in all) if (ids.contains(r.id)) r.what].join(', ');
+}
+
 class TeamMember {
-  TeamMember({required this.profileId, this.duty = '', this.costume = ''});
+  TeamMember({required this.profileId, this.duty = '', this.costume = '', List<String>? can}) : can = can ?? [];
   final String profileId;
+
+  /// Freigeschaltete Rechte (TeamRight.id): mail, whatsapp, calendar, files. Leer = nur nachschlagen.
+  final List<String> can;
 
   /// Wofür dieses Mitglied im Team zuständig ist (eine Zeile) – danach verteilt die Leitung.
   String duty;
@@ -21,9 +52,14 @@ class TeamMember {
   /// Kostüm der Figur (Schlüssel aus junelsCostumes); leer = eines nach der Reihenfolge.
   String costume;
 
-  Map<String, Object> toJson() => {'profile': profileId, if (duty.isNotEmpty) 'duty': duty, if (costume.isNotEmpty) 'costume': costume};
-  factory TeamMember.fromJson(Map<String, dynamic> j) =>
-      TeamMember(profileId: '${j['profile'] ?? ''}', duty: '${j['duty'] ?? ''}', costume: '${j['costume'] ?? ''}');
+  Map<String, Object> toJson() =>
+      {'profile': profileId, if (duty.isNotEmpty) 'duty': duty, if (costume.isNotEmpty) 'costume': costume, if (can.isNotEmpty) 'can': can};
+  factory TeamMember.fromJson(Map<String, dynamic> j) => TeamMember(
+        profileId: '${j['profile'] ?? ''}',
+        duty: '${j['duty'] ?? ''}',
+        costume: '${j['costume'] ?? ''}',
+        can: [for (final x in (j['can'] as List? ?? const [])) if (TeamRight.byId('$x') != null) '$x'],
+      );
 }
 
 class AgentTeam {
@@ -197,16 +233,18 @@ class TeamBoard extends ChangeNotifier {
 // ------------------------------------------------------------------- Aufträge ans Modell (ohne Zustand, testbar)
 
 /// Leitung verteilt: je Zeile „Name: Teilauftrag“. Wer nichts beitragen kann, bekommt keine Zeile.
-String teamPlanPrompt(String teamName, List<(String name, String duty)> members, String task) => [
+String teamPlanPrompt(String teamName, List<(String name, String duty)> members, String task, {Map<String, String> rights = const {}}) => [
       'Du leitest das Team „$teamName“. Verteile den Auftrag an die Mitglieder.',
       'MITGLIEDER:',
-      for (final m in members) '- ${m.$1}${m.$2.trim().isEmpty ? '' : ' – zuständig für: ${m.$2.trim()}'}',
+      for (final m in members)
+        '- ${m.$1}${m.$2.trim().isEmpty ? '' : ' – zuständig für: ${m.$2.trim()}'}${(rights[m.$1] ?? '').isEmpty ? '' : ' – darf: ${rights[m.$1]}'}',
       '',
       'AUFTRAG: ${task.trim()}',
       '',
       'Regeln: Jedes Mitglied arbeitet für sich und sieht nur seinen Teilauftrag – schreib ihn deshalb vollständig und '
           'für sich verständlich (mit allen Angaben aus dem Auftrag, die es braucht). Nur Mitglieder, die wirklich etwas beitragen. '
-          'Keine Überschneidungen.',
+          'Keine Überschneidungen. Soll etwas gesendet, eingetragen oder als Datei erstellt werden, gib das nur einem Mitglied, das es darf – '
+          'darf es keines, lass es weg (der Nutzer erfährt dann, dass im Team niemand dafür freigeschaltet ist).',
       'Antworte NUR mit Zeilen in der Form',
       'Name: Teilauftrag',
       'und sonst nichts.',
@@ -230,10 +268,11 @@ Map<String, String> parseTeamPlan(String reply, List<String> names) {
 }
 
 /// Was ein Mitglied zusätzlich zu seinem eigenen System-Prompt erfährt.
-String teamMemberBrief(String teamName, String memberName, String duty) =>
+String teamMemberBrief(String teamName, String memberName, String duty, {String rights = ''}) =>
     'Du arbeitest im Team „$teamName“ als „$memberName“${duty.trim().isEmpty ? '' : ' – zuständig für: ${duty.trim()}'}. '
     'Erledige nur deinen Teilauftrag, knapp und konkret. Nenne Zahlen und – wenn du etwas nachgeschlagen hast – die Quellen '
-    'mit der vollständigen Adresse der genauen Seite. Was du nicht weißt oder nicht prüfen konntest, sagst du offen.';
+    'mit der vollständigen Adresse der genauen Seite. Was du nicht weißt oder nicht prüfen konntest, sagst du offen.'
+    '${rights.isEmpty ? ' Du darfst nur nachschlagen – nichts senden, eintragen oder erstellen.' : ' Du darfst: $rights. Nachrichten bereitest du nur als Entwurf vor – raus gehen sie erst, wenn der Nutzer sie freigibt. Schreib in deiner Antwort, was du vorbereitet hast.'}';
 
 /// Leitung fügt die Beiträge zu einer Antwort zusammen.
 String teamMergePrompt(String task, List<(String name, String part)> parts) => [
@@ -248,13 +287,18 @@ String teamMergePrompt(String task, List<(String name, String part)> parts) => [
     ].join('\n');
 
 /// Prüfer ohne Vorwissen: bekommt NUR Auftrag und Ergebnis – nie das Gespräch, den Plan oder die Beiträge.
-String goldfishPrompt(String task, String result) => [
+String goldfishPrompt(String task, String result, {String drafts = ''}) => [
       'Du siehst diesen Auftrag und dieses Ergebnis zum ersten Mal. Du kennst nichts außer dem, was hier steht.',
       'AUFTRAG: ${task.trim()}',
       '',
       'ERGEBNIS:',
       result.trim(),
       '',
+      if (drafts.trim().isNotEmpty) ...[
+        'ENTWÜRFE, DIE AUF FREIGABE WARTEN (prüfe sie mit: richtiger Empfänger, Ton, vergessene Platzhalter, passt der Inhalt zum Auftrag):',
+        drafts.trim(),
+        '',
+      ],
       'Prüfe in zwei Schritten:',
       '1. Erkläre in ein bis zwei eigenen Sätzen, was das Ergebnis sagt. Gelingt dir das nicht, ist es unklar.',
       '2. Suche Mängel: Teile des Auftrags, die nicht beantwortet sind; Aussagen, die sich widersprechen; Behauptungen ohne Beleg, '

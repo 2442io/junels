@@ -1689,6 +1689,33 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
       expect(lib.byCommand('Finanzen-Recht')?.id, 't1');
     });
 
+    test('Darf ausführen: je Mitglied, nur bekannte Rechte, kein Kaufen', () {
+      final m = TeamMember.fromJson({'profile': 'p1', 'can': ['mail', 'kaufen', 'calendar']});
+      expect(m.can, ['mail', 'calendar']);
+      expect(TeamRight.toolsFor(m.can), containsAll(['compose_email', 'contacts_search', 'calendar_add']));
+      expect(TeamRight.toolsFor(m.can).contains('compose_whatsapp'), isFalse);
+      expect(TeamRight.toolsFor(const []), isEmpty);
+      expect(TeamRight.all.expand((r) => r.tools).any((t) => t.contains('browser') || t.contains('pay') || t.contains('buy')), isFalse);
+      expect(TeamRight.describe(m.can), 'E-Mails entwerfen, Termine eintragen');
+      expect((jsonDecode(jsonEncode(m.toJson())) as Map)['can'], ['mail', 'calendar']);
+      expect(teamMemberBrief('Finanzen', 'Büro', 'Post', rights: TeamRight.describe(m.can)), contains('erst, wenn der Nutzer sie freigibt'));
+      expect(teamMemberBrief('Finanzen', 'Zahlen', ''), contains('Du darfst nur nachschlagen'));
+      final plan = teamPlanPrompt('Finanzen', [('Büro', 'Post'), ('Zahlen', '')], 'Schick dem Berater die Zahlen', rights: {'Büro': 'E-Mails entwerfen', 'Zahlen': ''});
+      expect(plan, contains('- Büro – zuständig für: Post – darf: E-Mails entwerfen'));
+      expect(plan, contains('- Zahlen\n'));
+      final g = goldfishPrompt('A', 'B', drafts: 'email an Berater · Betreff: Zahlen\nHallo …');
+      expect(g, contains('ENTWÜRFE, DIE AUF FREIGABE WARTEN'));
+      expect(goldfishPrompt('A', 'B').contains('ENTWÜRFE'), isFalse);
+    });
+
+    test('Auftrag ans Team verbessern: Entwurf und Team stehen im Auftrag, nichts wird erfunden', () {
+      final r = AppController.improveTaskRequest('kredit umschulden ja nein', team: 'Finanzen', members: [('Zahlen', 'rechnen'), ('Recht', '')]);
+      expect(r, contains('ENTWURF:\nkredit umschulden ja nein'));
+      expect(r, contains('Im Team: Zahlen (rechnen), Recht.'));
+      expect(r, contains('erfinde keine Fakten'));
+      expect(AppController.improveTaskRequest('x').contains('Im Team'), isFalse);
+    });
+
     test('Befehl im Chat: /team Auftrag', () {
       expect(teamCommandOf('/finanzen Soll ich den Kredit umschulden?'), ('finanzen', 'Soll ich den Kredit umschulden?'));
       expect(teamCommandOf('/finanzen'), ('finanzen', ''));

@@ -3031,15 +3031,30 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         ? (providerById(sm.substring(2)) ?? cloudProvider)
         : switch (sm.isEmpty ? settings.routing : sm) { 'cloud' => cloudProvider, 'onprem' => onPremProvider, _ => null };
     const allowed = {'web_search', 'web_fetch', 'site_search', 'weather', 'news', 'knowledge_search', 'search_history', 'wissensnetz', 'calendar_list', 'calculator', 'datetime'};
-    final ctx = ToolContext(requestNetwork: (purpose) => _requestNetwork(c, purpose))..userRequest = task;
+    // Entwürfe (Mail, WhatsApp) landen wie im Chat als „Freigeben“ an der Antwort, erstellte Dateien ebenso
+    final ctx = ToolContext(
+      requestNetwork: (purpose) => _requestNetwork(c, purpose),
+      propose: (a) {
+        answer.actions.add(a);
+        notifyListeners();
+      },
+      onArtifact: (a) {
+        c.artifacts.removeWhere((x) => x['content'] == a.content && x['kind'] == a.kind);
+        c.artifacts.add(a.toJson());
+        if (const {'pdf', 'pptx', 'docx', 'xlsx', 'image', 'file'}.contains(a.kind) && !answer.files.contains(a.content)) answer.files.add(a.content);
+        notifyListeners();
+      },
+    )..userRequest = task;
 
     Future<String> memberWork(AgentBackend eng, TeamMember m, String sub) async {
       final p = profileOf(m);
+      // freigeschaltete Rechte dieses Mitglieds (Senden = Entwurf mit Freigabe; Kaufen gibt es im Team nicht)
+      final may = TeamRight.toolsFor(m.can);
       final own = !p.useTools
           ? const <AgentTool>[]
           : [
               for (final t in tools)
-                if (allowed.contains(t.name) &&
+                if ((allowed.contains(t.name) || may.contains(t.name)) &&
                     settings.enabledTools.contains(t.name) &&
                     _toolAvailableHere(t) &&
                     (t.name != 'knowledge_search' || !knowledge.isEmpty) &&
@@ -3047,9 +3062,9 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
                     (p.internet != false || !t.requiresNetwork))
                   t
             ];
-      final brief = teamMemberBrief(team.name, p.name, m.duty);
+      final brief = teamMemberBrief(team.name, p.name, m.duty, rights: p.useTools ? TeamRight.describe(m.can) : '');
       if (own.isEmpty) return _teamAsk(eng, '${p.systemPrompt.trim()}\n\n$brief', sub, temperature: p.temperature);
-      final r = _makeRunner(eng, '${p.systemPrompt.trim()}\n\n${agentIdentity(online: deviceOnline)}\n\n$brief', tools: own, conv: c);
+      final r = _makeRunner(eng, '${p.systemPrompt.trim()}\n\n${agentIdentity(online: deviceOnline)}\n\n$brief', tools: own, conv: c, interactive: m.can.isNotEmpty);
       _teamRunners.add(r);
       var out = '';
       try {
@@ -3078,7 +3093,11 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         if (members.length == 1) {
           plan = {run.seats.first.name: task};
         } else {
-          final reply = await _teamAsk(eng, '', teamPlanPrompt(team.name, [for (final m in members) (profileOf(m).name, m.duty)], task),
+          final reply = await _teamAsk(
+              eng,
+              '',
+              teamPlanPrompt(team.name, [for (final m in members) (profileOf(m).name, m.duty)], task,
+                  rights: {for (final m in members) if (profileOf(m).useTools) profileOf(m).name: TeamRight.describe(m.can)}),
               maxTokens: 700, temperature: 0.2);
           plan = parseTeamPlan(reply, [for (final s in run.seats) s.name]);
           if (plan.isEmpty) {
@@ -3138,7 +3157,14 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         // 4. Prüfer ohne Vorwissen: sieht nur Auftrag und Ergebnis
         if (team.review && !_teamStop) {
           phase(TeamPhase.review, isEnglish ? 'Team ${team.name}: fresh-eyes review …' : 'Team ${team.name}: Prüfer ohne Vorwissen liest …');
-          final verdict = parseGoldfish(await _teamAsk(eng, '', goldfishPrompt(task, result), maxTokens: 450, temperature: 0.1));
+          // Der Prüfer liest auch, was auf deine Freigabe wartet – bevor du es siehst
+          final drafts = [
+            for (final a in answer.actions)
+              if (a['status'] == 'pending')
+                '${a['type']} an ${(a['name'] ?? '').isNotEmpty ? a['name'] : a['to'] ?? ''}'
+                    '${(a['subject'] ?? '').isEmpty ? '' : ' · Betreff: ${a['subject']}'}\n${a['body'] ?? ''}',
+          ].join('\n---\n');
+          final verdict = parseGoldfish(await _teamAsk(eng, '', goldfishPrompt(task, result, drafts: drafts), maxTokens: 450, temperature: 0.1));
           run
             ..understood = verdict.understood
             ..issues = verdict.issues;
@@ -10854,12 +10880,28 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     return t;
   }
 
-  /// Eingegebenen Prompt (Agent-Profil) mit KI verbessern. null = kein Modell erreichbar oder nichts Brauchbares.
-  Future<String?> improvePrompt(String draft, {String name = ''}) async {
+  /// Auftrag ans Modell: einen Auftrag an ein Agent-Team schärfen, ohne etwas dazuzuerfinden.
+  static String improveTaskRequest(String draft, {String team = '', List<(String name, String duty)> members = const []}) => [
+        'Formuliere den folgenden Auftrag an ein Team aus KI-Agenten klarer${team.trim().isEmpty ? '' : ' (Team „${team.trim()}“)'}.',
+        if (members.isNotEmpty) 'Im Team: ${[for (final m in members) m.$2.trim().isEmpty ? m.$1 : '${m.$1} (${m.$2.trim()})'].join(', ')}.',
+        'Behalte Ziel und Sprache bei und erfinde keine Fakten, Zahlen, Namen oder Fristen dazu. Mach deutlich:',
+        '1. Was am Ende vorliegen soll (Ergebnis und Form, z. B. Empfehlung mit Begründung, Tabelle, Entwurf einer Mail).',
+        '2. Welche Angaben aus dem Entwurf gelten (Zahlen, Orte, Zeitraum) – unverändert übernehmen.',
+        '3. Worauf es ankommt (z. B. Quellen mit vollständiger Adresse, Risiken nennen, Kosten ausrechnen).',
+        'Fehlt eine wichtige Angabe, erfinde sie nicht – schreib am Ende eine Zeile „Offen: …“.',
+        'Höchstens etwa 120 Wörter, Du-Form an das Team. Gib NUR den fertigen Auftrag aus – ohne Einleitung, ohne Erklärung, ohne Code-Block.',
+        '',
+        'ENTWURF:',
+        draft.trim(),
+      ].join('\n');
+
+  /// Eingegebenen Prompt mit KI verbessern: System-Prompt eines Agent-Profils oder ([request] gesetzt) ein anderer
+  /// Auftrag, z. B. der Auftrag an ein Team. null = kein Modell erreichbar oder nichts Brauchbares.
+  Future<String?> improvePrompt(String draft, {String name = '', String? request}) async {
     if (draft.trim().isEmpty) return null;
     final eng = await _automationBackend();
     if (eng == null) return null;
-    final out = await _exclusive('improve-prompt', () => _plainAsk(eng, improvePromptRequest(draft, name: name), maxTokens: 900));
+    final out = await _exclusive('improve-prompt', () => _plainAsk(eng, request ?? improvePromptRequest(draft, name: name), maxTokens: 900));
     final t = cleanImprovedPrompt(out);
     return t.length < 20 ? null : t;
   }

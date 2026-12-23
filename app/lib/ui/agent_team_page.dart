@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import '../data/models.dart';
 import '../l10n.dart';
 import '../state/agent_teams.dart';
+import '../state/app_controller.dart';
 import '../state/app_scope.dart';
 import 'markdown_lite.dart';
 import 'quick_nav.dart';
@@ -57,6 +58,40 @@ class AgentTeamPage extends StatefulWidget {
 
 class _AgentTeamPageState extends State<AgentTeamPage> {
   final _task = TextEditingController();
+  bool _improving = false;
+  String? _beforeImprove; // Auftrag vor „Mit KI verbessern“ – für Rückgängig
+  String? _improveNote;
+
+  /// Auftrag vom Modell schärfen lassen (Ergebnis, Angaben, worauf es ankommt) – nichts wird dazuerfunden.
+  Future<void> _improve(AgentTeam team) async {
+    final app = AppScope.read(context);
+    final draft = _task.text;
+    setState(() {
+      _improving = true;
+      _improveNote = null;
+    });
+    String? better;
+    try {
+      better = await app.improvePrompt(draft,
+          request: AppController.improveTaskRequest(draft, team: team.name, members: [
+            for (final m in team.members)
+              if (app.profiles.any((p) => p.id == m.profileId)) (app.profiles.firstWhere((p) => p.id == m.profileId).name, m.duty),
+          ]));
+    } catch (e) {
+      _improveNote = '$e';
+    }
+    if (!mounted) return;
+    setState(() {
+      _improving = false;
+      if (better == null) {
+        _improveNote ??= tr('Kein Modell erreichbar – lade ein Modell oder prüfe die Verbindung.');
+      } else {
+        _beforeImprove = draft;
+        _task.text = better;
+        _improveNote = tr('Verbessert – lies den Auftrag durch, bevor du auf „Los“ tippst.');
+      }
+    });
+  }
 
   @override
   void dispose() {
@@ -124,7 +159,7 @@ class _AgentTeamPageState extends State<AgentTeamPage> {
               child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
                 // ------------------------------------------------------- Team-Karte
                 TeamMap(
-                  members: [for (final m in members) (nameOf(m), m.duty)],
+                  members: [for (final m in members) (nameOf(m), [m.duty, if (m.can.isNotEmpty) '${tr('Darf')}: ${[for (final r in TeamRight.all) if (m.can.contains(r.id)) tr(r.label)].join(', ')}'].where((x) => x.isNotEmpty).join(' · '))],
                   run: run,
                   review: team.review,
                   command: team.command,
@@ -149,7 +184,31 @@ class _AgentTeamPageState extends State<AgentTeamPage> {
                         hintText: tr('Was soll das Team erledigen? Die Leitung verteilt, jedes Mitglied arbeitet mit seinem Profil.'),
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    // Auftrag mit KI verbessern – mit Rückgängig
+                    ListenableBuilder(
+                      listenable: _task,
+                      builder: (context, _) => Wrap(spacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                        TextButton.icon(
+                          onPressed: _improving || _task.text.trim().isEmpty || app.running ? null : () => _improve(team),
+                          icon: _improving
+                              ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                              : const Icon(Icons.auto_fix_high, size: 18),
+                          label: Text(_improving ? tr('Junels verbessert …') : tr('Mit KI verbessern')),
+                        ),
+                        if (_beforeImprove != null && !_improving)
+                          TextButton.icon(
+                            onPressed: () => setState(() {
+                              _task.text = _beforeImprove!;
+                              _beforeImprove = null;
+                              _improveNote = null;
+                            }),
+                            icon: const Icon(Icons.undo, size: 18),
+                            label: Text(tr('Rückgängig')),
+                          ),
+                        if (_improveNote != null) Text(_improveNote!, style: t.bodySmall),
+                      ]),
+                    ),
+                    const SizedBox(height: 4),
                     Row(children: [
                       Expanded(
                         child: Text(
@@ -196,6 +255,8 @@ class _AgentTeamPageState extends State<AgentTeamPage> {
                       ]),
                       const SizedBox(height: 8),
                       MarkdownLite(run.result),
+                      const SizedBox(height: 6),
+                      Text(tr('Entwürfe zum Freigeben und erstellte Dateien findest du im Chat dieses Auftrags.'), style: t.bodySmall?.copyWith(color: c.muted)),
                     ]),
                   ),
                 ],
@@ -253,8 +314,9 @@ class _AgentTeamPageState extends State<AgentTeamPage> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
                   child: Text(
-                    tr('Mitglieder dürfen nachschlagen (Web, Wissensbasis, Kalender lesen, rechnen) – senden, ändern oder kaufen kann im Team niemand. '
-                        'Mit Cloud oder eigenem Server arbeiten sie gleichzeitig, auf dem Gerät nacheinander.'),
+                    tr('Jedes Mitglied darf nachschlagen (Web, Wissensbasis, Kalender lesen, rechnen). Mit „Darf“ schaltest du je Mitglied frei: E-Mail und WhatsApp '
+                        '(als Entwurf – raus geht es erst mit deiner Freigabe im Chat), Termine eintragen, Dateien erstellen. Kaufen und Bezahlen gibt es im Team nicht. '
+                        'Mit Cloud oder eigenem Server arbeiten die Mitglieder gleichzeitig, auf dem Gerät nacheinander.'),
                     style: t.bodySmall,
                   ),
                 ),
@@ -327,6 +389,23 @@ class _MemberRowState extends State<_MemberRow> {
                   widget.onChanged();
                 },
               ),
+              // Darf ausführen: je Mitglied einzeln. Senden bleibt ein Entwurf, den du freigibst.
+              Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                Text(tr('Darf:'), style: Theme.of(context).textTheme.labelSmall?.copyWith(color: AppColors.of(context).muted)),
+                for (final r in TeamRight.all)
+                  FilterChip(
+                    label: Text(tr(r.label), style: const TextStyle(fontSize: 11.5)),
+                    visualDensity: VisualDensity.compact,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    selected: m.can.contains(r.id),
+                    onSelected: widget.locked
+                        ? null
+                        : (v) {
+                            v ? m.can.add(r.id) : m.can.remove(r.id);
+                            widget.onChanged();
+                          },
+                  ),
+              ]),
             ]),
           ),
           IconButton(

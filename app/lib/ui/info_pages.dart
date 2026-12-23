@@ -14,6 +14,12 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.226.0', [
+    'Agent-Teams: „Darf“ je Mitglied – schalte einzeln frei, wer E-Mails oder WhatsApp entwerfen, Termine eintragen oder Dateien erstellen darf (Team-Karte → Mitglieder). Ohne Häkchen darf ein Mitglied nur nachschlagen',
+    'Senden bleibt in deiner Hand: Ein Mitglied bereitet die Nachricht als Entwurf vor, sie steht im Chat des Auftrags mit „Freigeben“ – ohne dein OK geht nichts raus. Der Prüfer ohne Vorwissen liest die Entwürfe mit (Empfänger, Ton, Platzhalter), bevor du sie siehst',
+    'Auftrag ans Team: „Mit KI verbessern“ unter dem Eingabefeld – Junels formuliert den Auftrag klarer (was am Ende vorliegen soll, welche Angaben gelten, worauf es ankommt), erfindet nichts dazu und nennt, was noch offen ist. Mit Rückgängig',
+    'Die Leitung weiß, wer was darf, und gibt Sende- und Datei-Aufträge nur an freigeschaltete Mitglieder. Kaufen und Bezahlen gibt es im Team weiterhin nicht',
+  ]),
   ('1.225.0', [
     'Agent-Knopf über der Eingabe neu: ein Blatt mit zwei Abschnitten – Agents (auswählen, bearbeiten, neu, über „…“ zu einem Team hinzufügen) und Teams (Team-Karte öffnen, „Auftrag geben“ setzt den Befehl ins Eingabefeld, neues Team)',
     'Teams findest du jetzt an zwei Stellen: über „Agent“ über der Eingabe und unter Einstellungen → KI: Chat, Voice & Agent → Reiter Agent → Profil → Teams. Die Suche in den Einstellungen findet „Team“',
