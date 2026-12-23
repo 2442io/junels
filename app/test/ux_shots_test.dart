@@ -643,7 +643,7 @@ void main() {
       ),
       // Team-Karte am Mac (im Lauf) und am Handy (fertig, mit Urteil des Prüfers)
       'b18_team': (
-        const Size(1180, 900),
+        const Size(1460, 900),
         Scaffold(
           body: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             for (final done in [false, true])

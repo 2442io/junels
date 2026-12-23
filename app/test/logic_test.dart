@@ -1764,5 +1764,4 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
       }
     });
   });
-  });
 }
