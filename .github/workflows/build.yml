@@ -125,7 +125,7 @@ jobs:
 
   macos:
     name: macOS-DMG
-    runs-on: macos-latest
+    runs-on: macos-14  # macos-latest (15) bekam ab 21.12.2026 keinen Rechner zugeteilt; 14 ist ebenfalls Apple Silicon
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
