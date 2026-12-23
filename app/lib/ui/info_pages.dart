@@ -14,6 +14,9 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.228.1', [
+    '„Neues Team“ im Agent-Blatt (über „Agent“ über der Eingabe oder im Schnellmenü) tat nichts: Das Blatt schloss sich, der Dialog für den Namen kam nicht. Behoben – ebenso „Team-Karte öffnen“ und „Neues Team mit diesem Profil“ von dort',
+  ]),
   ('1.228.0', [
     'Schnellmenü: oben neben „Schreiben“ und „Sprechen“ jetzt auch „Agent“ – öffnet das Blatt mit Teams und Agents (auswählen, bearbeiten, einem Team einen Auftrag geben)',
     'Team klonen: Knopf oben in der Team-Karte – gleiche Mitglieder, Zuständigkeiten, Rechte und Leitung unter neuem Namen',

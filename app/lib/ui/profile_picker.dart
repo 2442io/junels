@@ -64,8 +64,10 @@ class _ProfilePicker extends StatelessWidget {
             _Head(tr('Teams'), '${app.teams.teams.length}',
                 action: TextButton.icon(
                   onPressed: () {
-                    Navigator.pop(context);
-                    createAgentTeam(context);
+                    // das Blatt schließt sich – weiter mit dem Kontext dahinter, der bleibt bestehen
+                    final nav = Navigator.of(context);
+                    nav.pop();
+                    createAgentTeam(nav.context);
                   },
                   icon: const Icon(Icons.add, size: 16),
                   label: Text(tr('Neues Team')),
@@ -110,8 +112,9 @@ class _ProfilePicker extends StatelessWidget {
                     tooltip: tr('Team-Karte öffnen'),
                     icon: Icon(Icons.open_in_new, size: 18, color: c.muted),
                     onPressed: () {
-                      Navigator.pop(context);
-                      openAgentTeam(context, team.id);
+                      final nav = Navigator.of(context);
+                      nav.pop();
+                      openAgentTeam(nav.context, team.id);
                     },
                   ),
                 ]),
@@ -213,8 +216,9 @@ class _ProfilePicker extends StatelessWidget {
             if (v == 'edit') {
               editProfile(context, p, makeDefault: false);
             } else if (v == 'newteam') {
-              Navigator.pop(context);
-              createAgentTeam(context, withProfile: p.id);
+              final nav = Navigator.of(context);
+              nav.pop();
+              createAgentTeam(nav.context, withProfile: p.id);
             } else {
               final team = app.teams.byId(v);
               if (team != null && team.add(p.id)) app.saveTeam(team);
