@@ -772,7 +772,15 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           }
           await notifyUser(k, title, text, target: current?.id, source: 'chat:${current?.id}', at: at);
         }),
-        SavePromptTool(savePrompt, () => prompts),
+        SavePromptTool(savePrompt, () => prompts, asSkill: (title, text, internet) {
+          // Ohne Zeitplan: ein Skill (in der App heißt alles Wiederverwendbare so) – gleicher Name aktualisiert
+          final old = skills.own.where((x) => x.name.toLowerCase() == title.toLowerCase()).firstOrNull;
+          final s = old ?? Skill(id: 'u-${DateTime.now().microsecondsSinceEpoch}', name: title, slug: skills.uniqueSlug(title), instructions: text, auto: false);
+          s.instructions = text;
+          if (internet) s.internet = 'allow';
+          skills.upsert(s);
+          return (s.command, old == null);
+        }),
         WeatherTool(
           defaultLocation: () => settings.homeCity,
           // Wetter als Karte unter der Antwort – auch in Aufträgen und geplanten Aufgaben (Morgen-Übersicht)
@@ -991,6 +999,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         unawaited(loadModel(back, remember: false));
       }
       unawaited(notifier.syncNative());
+      // App wieder vorne: Stand der anderen Geräte holen (erledigte/gelesene Benachrichtigungen, neue Chats)
+      _syncInboxSoon();
       unawaited(_syncFeedFromDisk());
       unawaited(refreshNextEvent());
       unawaited(refreshSkyWeather());
@@ -3577,7 +3587,24 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Benachrichtigungen: Postfach + Zustellung nach Art (Aktion, Warnung, Erinnerung, Ergebnis, Info).
   late final Notifier notifier =
-      Notifier(File('${storage.root.path}/inbox.json'), () => NotifySettings.fromJson(settings.notifyPrefs))..addListener(notifyListeners);
+      Notifier(File('${storage.root.path}/inbox.json'), () => NotifySettings.fromJson(settings.notifyPrefs))
+        ..addListener(notifyListeners)
+        ..onLocalChange = _syncInboxSoon;
+
+  Timer? _inboxSyncTimer;
+
+  /// Benachrichtigungen geöffnet: gleich den Stand der anderen Geräte holen
+  void syncInboxNow() {
+    if (sync.configured && sync.config.auto && sync.config.serverUrl.isNotEmpty) unawaited(sync.syncServer(quiet: true));
+  }
+
+  /// Gelesen/erledigt/archiviert: kurz darauf abgleichen, damit die anderen Geräte denselben Stand zeigen.
+  void _syncInboxSoon() {
+    _inboxSyncTimer?.cancel();
+    _inboxSyncTimer = Timer(const Duration(seconds: 4), () {
+      if (sync.configured && sync.config.auto && sync.config.serverUrl.isNotEmpty) unawaited(sync.syncServer(quiet: true));
+    });
+  }
 
   /// Offene Freigaben in Chats (Mail, Nachricht, App …), die auf „Ausführen“ warten.
   List<(Conversation, ChatEntry, int)> get pendingApprovals => [
@@ -8834,11 +8861,12 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   /// [voice]: Gesprächsmodus (kurze, gesprochene Antworten).
   /// [onAnswer]: bekommt den wachsenden Antworttext (für Vorlesen während des Schreibens).
   /// Welche Quellen eine Antwort hatte: Wissensbasis, Anhänge, Web-Tools – sonst das Modell.
-  List<SourceRef> _collectSources(ChatEntry answer, List<Attachment> docs, List<KnowledgeHit> ragHits) {
+  List<SourceRef> _collectSources(ChatEntry answer, List<Attachment> docs, List<KnowledgeHit> ragHits, {String question = ''}) {
     final out = <SourceRef>[];
     final seen = <String>{};
     void add(SourceRef r) {
-      final key = '${r.kind}|${r.url ?? r.label}';
+      // https://seite.at und https://seite.at/ sind dieselbe Quelle
+      final key = '${r.kind}|${r.url != null && r.url!.startsWith('http') ? SourceRef.sameUrlKey(r.url!) : (r.url ?? r.label)}';
       if (seen.add(key)) out.add(r);
     }
 
@@ -8846,8 +8874,9 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     void addKb(String title, String url) =>
         url.startsWith('http') ? add(SourceRef('web', title.isEmpty ? url : title, url)) : add(SourceRef('doc', title.isEmpty ? url : title));
 
+    // Wissensbasis nur, wenn die Antwort den Auszug wirklich benutzt hat – nicht jeder Treffer ist eine Quelle
     for (final h in ragHits) {
-      addKb(h.chunk.title, h.chunk.url);
+      if (knowledgeUsed(answer.text, question, h.chunk)) addKb(h.chunk.title, h.chunk.url);
     }
     for (final d in docs) {
       add(SourceRef('doc', d.name));
@@ -9931,7 +9960,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
               'erstes Token ${(ms.timeToFirstTokenMs / 1000).toStringAsFixed(1)} s, ${ms.tokensPerSecond.toStringAsFixed(1)} Tokens/s'}');
       answer.sources
         ..clear()
-        ..addAll(_collectSources(answer, docs, ragHits));
+        ..addAll(_collectSources(answer, docs, ragHits, question: input));
       // Adressen, die in keiner Quelle vorkamen, hat das Modell erfunden → entfernen
       final known = [
         input,
@@ -10521,6 +10550,40 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       notifyListeners();
       onAnswer?.call(answer.text, true);
     }
+  }
+
+  /// Auftrag ans Modell: einen System-Prompt (Agent-Profil) schärfen, ohne den Zweck zu ändern.
+  static String improvePromptRequest(String draft, {String name = ''}) =>
+      'Verbessere den folgenden System-Prompt für einen KI-Agenten${name.trim().isEmpty ? '' : ' namens „${name.trim()}“'}. '
+      'Behalte Zweck und Sprache des Entwurfs bei und erfinde keine neuen Aufgaben. Mach ihn klar und konkret:\n'
+      '1. Rolle und Ziel in ein bis zwei Sätzen.\n'
+      '2. Vorgehen als kurze, nummerierte Schritte.\n'
+      '3. Regeln und Grenzen (was der Agent nie tut, wann er nachfragt oder warnt).\n'
+      '4. Form der Antwort (Aufbau, Länge, Ton) – verlangt der Entwurf Quellen, dann immer mit der vollständigen Adresse der genauen Seite.\n'
+      'Schreib in der Du-Form an den Agenten („Du bist …“), höchstens etwa 250 Wörter. '
+      'Gib NUR den fertigen Prompt aus – ohne Einleitung, ohne Erklärung, ohne Code-Block.\n\nENTWURF:\n${draft.trim()}';
+
+  /// Antwort des Modells auf [improvePromptRequest] säubern (Code-Zaun, „Hier ist …:“-Zeile, Anführungszeichen).
+  static String cleanImprovedPrompt(String reply) {
+    var t = reply.trim();
+    final fence = RegExp(r'^```[a-zA-Z]*\n([\s\S]*?)\n?```$').firstMatch(t);
+    if (fence != null) t = fence.group(1)!.trim();
+    final lines = t.split('\n');
+    if (lines.length > 1 && RegExp(r'^(hier (ist|kommt)|verbessert\w*|here is|here.s|improved)\b.*:\s*$', caseSensitive: false).hasMatch(lines.first.trim())) {
+      t = lines.skip(1).join('\n').trim();
+    }
+    if (t.length > 1 && ((t.startsWith('"') && t.endsWith('"')) || (t.startsWith('„') && t.endsWith('“')))) t = t.substring(1, t.length - 1).trim();
+    return t;
+  }
+
+  /// Eingegebenen Prompt (Agent-Profil) mit KI verbessern. null = kein Modell erreichbar oder nichts Brauchbares.
+  Future<String?> improvePrompt(String draft, {String name = ''}) async {
+    if (draft.trim().isEmpty) return null;
+    final eng = await _automationBackend();
+    if (eng == null) return null;
+    final out = await _exclusive('improve-prompt', () => _plainAsk(eng, improvePromptRequest(draft, name: name), maxTokens: 900));
+    final t = cleanImprovedPrompt(out);
+    return t.length < 20 ? null : t;
   }
 
   /// Einfache Anfrage ans Modell ohne Werkzeuge (Kontrolle, Nachbessern).

@@ -14,6 +14,13 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.223.0', [
+    'Benachrichtigungen gelten auf allen Geräten: erledigt, gelesen, archiviert, geschlummert oder gelöscht am Handy stimmt auch am Mac – und umgekehrt. Läuft mit dem Abgleich der Chats mit (verschlüsselt); nach einer Änderung, beim Öffnen der Benachrichtigungen und wenn die App wieder vorne ist, wird gleich abgeglichen',
+    'Dieselbe Meldung, die Mac und Handy beide selbst erzeugt haben (z. B. „Zeit loszufahren“ oder das Ergebnis einer geplanten Aufgabe), wird zu einer – einmal erledigen reicht',
+    'Quellen zeigen immer die direkte Adresse der Seite (z. B. seite.at/pfad/artikel) statt nur Titel oder Domain; dieselbe Seite steht nicht mehr doppelt da. Die Wissensbasis erscheint nur als Quelle, wenn die Antwort sie wirklich benutzt hat',
+    'Agent-Profil: „Mit KI verbessern“ unter dem System-Prompt – Junels schärft deinen Entwurf (Rolle, Schritte, Regeln, Form der Antwort), mit Rückgängig; gespeichert wird erst mit „Speichern“',
+    '„Schreib mir einen System-Prompt für …“ schreibt den Prompt jetzt als Antwort, statt ihn ungefragt abzulegen. Speichern auf Wunsch legt einen Skill an und sagt, wo er liegt (Skills, im Chat mit /name) – den Ort „Meine Prompts“ gibt es nicht mehr',
+  ]),
   ('1.222.0', [
     'Gadgets bearbeiten: im Gadget (und an der Karte im Chat) ✏️ Bearbeiten – Ändern per Satz mit Vorschlägen, Umbenennen, Code ansehen und selbst bearbeiten (Vorschau mit deinen Daten; „Testen & speichern“ prüft die Seite vorher) und alle Fassungen',
     'Fassungen: jede Fassung mit Nummer, Datum und wie sie entstand; ansehen, zurückholen oder in den Code-Editor laden. Zurückholen legt eine neue Fassung an – nichts geht verloren, die letzten 30 bleiben',

@@ -147,7 +147,10 @@ class ToolRouter {
     'datetime': RegExp(r'uhrzeit|wie spät|datum|wochentag|welcher tag|kalenderwoche|wie lange (noch )?bis|in \d+ tagen'),
     'remember': RegExp(r'merk dir|merke dir|vergiss|behalt|notier dir|erinnere dich|was weißt du über mich|wie (heißt|alt ist) mein|mein(e)? lieblings'),
     'send_notification': RegExp(r'erinner|wecker|weck mich|timer|stoppuhr|bescheid (geben|sagen)|sag mir bescheid|benachrichtig|push|in \d+ (minuten|stunden)|um \d{1,2}[:.]\d{2}|morgen um'),
-    'save_prompt': RegExp(r'prompt|vorlage|als (prompt|vorlage)|jeden (morgen|tag|montag)|täglich'),
+    // Nur bei Speicher-/Zeitplan-Wunsch – „schreib mir einen System-Prompt“ will den Text sehen, nichts ablegen
+    'save_prompt': RegExp(r'\b(ab)?(speicher|sicher|leg|merk|heb)\w* .*(prompt|vorlage)|(prompt|vorlage)\w* .*(speicher|sicher|ableg|anleg|aufheb|merk)|'
+        r'\bleg\w* .*(prompt|vorlage).*\b(an|ab)\b|als (prompt|vorlage)|'
+        r'jeden (morgen|abend|tag|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag)|täglich|wöchentlich|werktags'),
     'create_document': RegExp(r'\bpdf\b|dokument|bericht|report|handout'),
     'create_word': RegExp(r'\bword\b|docx|brief\b|anschreiben|kündigung|vorlage|bearbeitbar'),
     'create_excel': RegExp(r'excel|xlsx|tabellenkalkulation|spreadsheet|kalkulation|budget|haushaltsbuch|als tabelle'),

@@ -43,6 +43,35 @@ class _ProfileDialogState extends State<_ProfileDialog> {
   late bool? _internet = widget.profile.internet;
   late String? _guard = widget.profile.guard;
   late Set<String>? _toolSet = widget.profile.tools?.toSet();
+  bool _improving = false;
+  String? _beforeImprove; // Text vor „Mit KI verbessern“ – für Rückgängig
+  String? _improveNote;
+
+  Future<void> _improve() async {
+    final app = AppScope.read(context);
+    final draft = _prompt.text;
+    setState(() {
+      _improving = true;
+      _improveNote = null;
+    });
+    String? better;
+    try {
+      better = await app.improvePrompt(draft, name: _name.text);
+    } catch (e) {
+      _improveNote = '$e';
+    }
+    if (!mounted) return;
+    setState(() {
+      _improving = false;
+      if (better == null) {
+        _improveNote ??= tr('Kein Modell erreichbar – lade ein Modell oder prüfe die Verbindung.');
+      } else {
+        _beforeImprove = draft;
+        _prompt.text = better;
+        _improveNote = tr('Verbessert – lies ihn durch und passe ihn an. Gespeichert wird erst mit „Speichern“.');
+      }
+    });
+  }
 
   @override
   void dispose() {
@@ -72,6 +101,35 @@ class _ProfileDialogState extends State<_ProfileDialog> {
                 maxLines: 12,
                 decoration: const InputDecoration(labelText: 'System-Prompt', alignLabelWithHint: true),
               ),
+              const SizedBox(height: 4),
+              // Eingegebenen Prompt vom Modell schärfen lassen (Rolle, Schritte, Regeln, Form) – mit Rückgängig
+              ListenableBuilder(
+                listenable: Listenable.merge([_prompt, AppScope.read(context)]),
+                builder: (context, _) => Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  TextButton.icon(
+                    onPressed: _improving || _prompt.text.trim().isEmpty || AppScope.read(context).running ? null : _improve,
+                    icon: _improving
+                        ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.auto_fix_high, size: 18),
+                    label: Text(_improving ? tr('Junels verbessert …') : tr('Mit KI verbessern')),
+                  ),
+                  if (_beforeImprove != null && !_improving)
+                    TextButton.icon(
+                      onPressed: () => setState(() {
+                        _prompt.text = _beforeImprove!;
+                        _beforeImprove = null;
+                        _improveNote = null;
+                      }),
+                      icon: const Icon(Icons.undo, size: 18),
+                      label: Text(tr('Rückgängig')),
+                    ),
+                ]),
+              ),
+              if (_improveNote != null)
+                Padding(
+                  padding: const EdgeInsets.only(left: 12, bottom: 4),
+                  child: Text(_improveNote!, style: t.bodySmall),
+                ),
               const SizedBox(height: 12),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,

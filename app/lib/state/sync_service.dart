@@ -22,9 +22,9 @@ import 'voice_service.dart' show appLog;
 
 /// Was abgeglichen wird.
 enum SyncCategory {
-  chats('chat', 'Chats'),
+  chats('chat', 'Chats & Benachrichtigungen'),
   memory('mem', 'Gedächtnis'),
-  prompts('prompt', 'Meine Prompts'),
+  prompts('prompt', 'Geplante Aufgaben & Prompts'),
   profiles('profile', 'Profile'),
   mcp('mcp', 'MCP-Server'),
   knowledge('kb', 'Wissensbasis'),
@@ -53,7 +53,7 @@ class PrivacyLevel {
         {'setup', 'design', 'prompt', 'skill', 'profile', 'mcp'}, '⚙️'),
     PrivacyLevel(3, '+ Gedächtnis & Wissen', 'Zusätzlich, was sich der Agent über dich merkt, und deine Wissensbasis.',
         {'setup', 'design', 'prompt', 'skill', 'profile', 'mcp', 'mem', 'kb'}, '🧠'),
-    PrivacyLevel(4, 'Alles', 'Zusätzlich alle Chats – volle Übergabe zwischen deinen Geräten.',
+    PrivacyLevel(4, 'Alles', 'Zusätzlich alle Chats und Benachrichtigungen – volle Übergabe zwischen deinen Geräten.',
         {'setup', 'design', 'prompt', 'skill', 'profile', 'mcp', 'mem', 'kb', 'chat'}, '☁️'),
   ];
 }
@@ -672,6 +672,8 @@ class SyncService implements SyncSource {
         if (c.entries.isEmpty) continue;
         out['chat:${c.id}'] = jsonEncode(c.toJson());
       }
+      // Benachrichtigungen gehören zu den Inhalten: gelesen/erledigt/archiviert/gelöscht gilt auf allen Geräten
+      out.addAll(app.notifier.exportSync());
     }
     if (_on(SyncCategory.memory)) {
       for (final n in app.memory.notes) {
@@ -763,6 +765,9 @@ class SyncService implements SyncSource {
           app.conversations.sort((a, b) => b.updated.compareTo(a.updated));
           await app.storage.saveConversation(c);
         }
+      case 'note':
+        if (!_on(SyncCategory.chats)) return;
+        app.notifier.applySync(id, j);
       case 'kgn':
         if (j == null) {
           app.graph.remove(id);

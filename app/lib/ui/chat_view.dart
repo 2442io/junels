@@ -1613,6 +1613,8 @@ class _Sources extends StatelessWidget {
   const _Sources(this.sources);
   final List<SourceRef> sources;
 
+  static String _fit(String s) => s.length <= 48 ? s : '${s.substring(0, 26)}…${s.substring(s.length - 20)}';
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -1622,11 +1624,6 @@ class _Sources extends StatelessWidget {
           'doc' => Icons.description_outlined,
           'tool' => Icons.calculate_outlined,
           _ => Icons.memory,
-        };
-    String label(SourceRef r) => switch (r.kind) {
-          'model' => 'Modell: ${r.label}',
-          'web' => r.label == r.url ? (Uri.tryParse(r.url!)?.host ?? r.label) : r.label,
-          _ => r.label,
         };
     return Padding(
       padding: const EdgeInsets.only(top: 8),
@@ -1638,14 +1635,15 @@ class _Sources extends StatelessWidget {
           Text(tr('Quellen'), style: t.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
           for (final r in sources)
             Tooltip(
-              message: r.url ?? r.label,
+              message: r.hint,
               child: ActionChip(
                 visualDensity: VisualDensity.compact,
                 materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 avatar: Icon(icon(r.kind), size: 14),
                 label: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 220),
-                  child: Text(label(r), overflow: TextOverflow.ellipsis, style: t.labelSmall),
+                  constraints: const BoxConstraints(maxWidth: 320),
+                  // Adressen in der Mitte kürzen: Anfang (Seite) und Ende (genaue Unterseite) bleiben lesbar
+                  child: Text(_fit(r.display), overflow: TextOverflow.ellipsis, style: t.labelSmall),
                 ),
                 backgroundColor: r.kind == 'web' ? AppColors.of(context).blueSoft : null,
                 side: r.kind == 'web' ? BorderSide(color: AppColors.of(context).blue.withValues(alpha: 0.3)) : null,

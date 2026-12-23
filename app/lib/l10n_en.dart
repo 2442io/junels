@@ -2367,4 +2367,8 @@ const enStrings = <String, String>{
   'Bleiben': 'Stay',
   'Vorschau – Änderungen werden nicht gespeichert': 'Preview – changes are not saved',
   'Code bearbeiten': 'Edit code',
+  'Mit KI verbessern': 'Improve with AI',
+  'Junels verbessert …': 'Junels is improving …',
+  'Kein Modell erreichbar – lade ein Modell oder prüfe die Verbindung.': 'No model available – load a model or check the connection.',
+  'Verbessert – lies ihn durch und passe ihn an. Gespeichert wird erst mit „Speichern“.': 'Improved – read it through and adjust it. It is only saved when you tap “Save”.',
 };

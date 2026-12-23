@@ -266,7 +266,7 @@ class AgentRunner {
       }
       if (activeTools.any((t) => t.requiresNetwork)) {
         b.writeln('- Internet-Tools nur nutzen, wenn aktuelle oder externe Informationen nötig sind. '
-            'Der Nutzer muss den Zugriff bestätigen. Nenne in der final_answer die genutzten Quellen (URL).');
+            'Der Nutzer muss den Zugriff bestätigen. Nenne in der final_answer die genutzten Quellen mit der vollständigen Adresse der genauen Seite (nicht nur die Domain).');
       }
     }
     if (docs.isNotEmpty) {

@@ -64,6 +64,7 @@ class InboxItem {
     this.due,
     this.nativeId,
     this.archived = false,
+    this.synced = false,
   });
 
   final String id;
@@ -78,6 +79,7 @@ class InboxItem {
   DateTime? due; // Erinnerung: wann sie fällig ist (in der Zukunft = geplant)
   String? nativeId; // Kennung der geplanten System-Meldung (Schlummern, Abbrechen)
   bool archived; // aus der Liste genommen, aber im Archiv auffindbar
+  bool synced; // kam über den Abgleich von einem anderen Gerät (nicht hier entstanden)
 
   bool get planned => due != null && due!.isAfter(DateTime.now()) && !done;
   bool get waiting => (kind == NotifyKind.aktion || kind == NotifyKind.erinnerung) && !done && !planned;
@@ -95,6 +97,7 @@ class InboxItem {
         if (due != null) 'due': due!.toIso8601String(),
         if (nativeId != null) 'native': nativeId,
         if (archived) 'archived': true,
+        if (synced) 'sy': true,
       };
 
   factory InboxItem.fromJson(Map<String, dynamic> j) => InboxItem(
@@ -110,6 +113,7 @@ class InboxItem {
         due: DateTime.tryParse('${j['due'] ?? ''}'),
         nativeId: j['native'] as String?,
         archived: j['archived'] == true,
+        synced: j['sy'] == true,
       );
 }
 
@@ -211,6 +215,8 @@ class Notifier extends ChangeNotifier {
     title = title.trim().isEmpty ? 'Junels' : title.trim();
     body = body.trim();
     final now = DateTime.now();
+    // Kam dieselbe Meldung schon über den Abgleich vom anderen Gerät, nicht noch einmal anlegen
+    if (inboxOnly && at == null && source.startsWith('sync:') && twinOf(kind, title, target, now) != null) return;
     if (kind != NotifyKind.ruhig && at == null) {
       // Gleiche Quelle kurz hintereinander (Infos/Ergebnisse): eine Postfach-Zeile aktualisieren
       final same = source.isEmpty
@@ -293,28 +299,119 @@ class Notifier extends ChangeNotifier {
     await BackgroundWork.notify(t, b, conversationId: target, kind: kind.name, id: id, actions: actions);
   }
 
+  // ------------------------------------------------- Abgleich zwischen den eigenen Geräten
+
+  /// Der Nutzer hat an einer Meldung etwas geändert (gelesen, erledigt, archiviert, gelöscht …) –
+  /// die App stößt damit den Abgleich an, damit die anderen Geräte denselben Stand bekommen.
+  void Function()? onLocalChange;
+
+  void _changed() {
+    _save();
+    onLocalChange?.call();
+  }
+
+  /// Meldungen für den Abgleich: Schlüssel → JSON (ohne die Kennung der System-Meldung dieses Geräts).
+  Map<String, String> exportSync() => {
+        for (final i in items.take(300)) 'note:${i.id}': jsonEncode(i.toJson()..remove('native')..remove('sy')),
+      };
+
+  /// Dieselbe Meldung, die ein anderes Gerät selbst erzeugt hat – z. B. der Wächter auf Mac und Handy oder das
+  /// Ergebnis einer Aufgabe: gleiche Art und gleiches Ziel (höchstens 6 Stunden auseinander) oder gleicher Titel
+  /// (höchstens 2 Stunden). [localOnly]: nur Meldungen, die hier entstanden sind – zwei verschiedene Meldungen
+  /// eines anderen Geräts mit gleichem Titel bleiben zwei.
+  InboxItem? twinOf(NotifyKind kind, String title, String? target, DateTime at, {bool localOnly = false}) => items
+      .where((i) =>
+          i.kind == kind &&
+          (!localOnly || !i.synced) &&
+          ((target != null && i.target == target && i.at.difference(at).abs() < const Duration(hours: 6)) ||
+              (i.title == title && i.at.difference(at).abs() < const Duration(hours: 2))))
+      .firstOrNull;
+
+  /// Stand einer Meldung von einem anderen Gerät übernehmen ([j] == null: dort gelöscht).
+  void applySync(String id, Map<String, dynamic>? j) {
+    final own = items.where((i) => i.id == id).firstOrNull;
+    if (j == null) {
+      if (own == null) return;
+      if (own.nativeId != null) unawaited(BackgroundWork.cancelNotify(own.nativeId!));
+      items.remove(own);
+      _save();
+      return;
+    }
+    final r = InboxItem.fromJson({...j, 'id': id});
+    if (own != null) {
+      // dieselbe Meldung: der neuere Stand gilt ganz (auch „wieder ungelesen“, Wiederherstellen, Schlummern)
+      own
+        ..title = r.title
+        ..body = r.body
+        ..at = r.at
+        ..due = r.due
+        ..read = r.read
+        ..done = r.done
+        ..archived = r.archived;
+      if (r.done && own.nativeId != null) unawaited(BackgroundWork.cancelNotify(own.nativeId!));
+      _save();
+      return;
+    }
+    final twin = twinOf(r.kind, r.title, r.target, r.at, localOnly: true);
+    if (twin == null) {
+      items.add(r..synced = true);
+      items.sort((a, b) => b.at.compareTo(a.at));
+      _save();
+      return;
+    }
+    // Zwilling (beide Geräte haben die Meldung selbst erzeugt): erledigt/gelesen/archiviert gilt, sobald es eines sagt.
+    // Damit am Ende beide dieselbe Meldung führen, gewinnt die kleinere Kennung.
+    final read = twin.read || r.read, done = twin.done || r.done, archived = twin.archived || r.archived;
+    if (done && twin.nativeId != null) unawaited(BackgroundWork.cancelNotify(twin.nativeId!));
+    if (_idBefore(id, twin.id)) {
+      items[items.indexOf(twin)] = InboxItem(
+        id: id,
+        kind: twin.kind,
+        title: twin.title,
+        body: twin.body,
+        at: twin.at,
+        target: twin.target,
+        source: twin.source,
+        read: read,
+        done: done,
+        due: twin.due,
+        nativeId: twin.nativeId,
+        archived: archived,
+        synced: true,
+      );
+    } else {
+      twin
+        ..read = read
+        ..done = done
+        ..archived = archived;
+    }
+    _save();
+  }
+
+  static bool _idBefore(String a, String b) => a.length != b.length ? a.length < b.length : a.compareTo(b) < 0;
+
   void markRead(InboxItem i) {
     i.read = true;
-    _save();
+    _changed();
   }
 
   void markAllRead() {
     for (final i in visible) {
       i.read = true;
     }
-    _save();
+    _changed();
   }
 
   void markAllUnread() {
     for (final i in visible) {
       if (!i.planned) i.read = false;
     }
-    _save();
+    _changed();
   }
 
   void toggleRead(InboxItem i) {
     i.read = !i.read;
-    _save();
+    _changed();
   }
 
   /// Aus der Liste nehmen – bleibt im Archiv und lässt sich wiederherstellen.
@@ -322,12 +419,12 @@ class Notifier extends ChangeNotifier {
     i
       ..archived = true
       ..read = true;
-    _save();
+    _changed();
   }
 
   void restore(InboxItem i) {
     i.archived = false;
-    _save();
+    _changed();
   }
 
   /// Gelesenes (außer Offenem) ins Archiv.
@@ -335,7 +432,7 @@ class Notifier extends ChangeNotifier {
     for (final i in items) {
       if (i.read && !i.waiting && !i.planned) i.archived = true;
     }
-    _save();
+    _changed();
   }
 
   void markDone(InboxItem i) {
@@ -343,7 +440,7 @@ class Notifier extends ChangeNotifier {
       ..done = true
       ..read = true;
     if (i.nativeId != null) unawaited(BackgroundWork.cancelNotify(i.nativeId!));
-    _save();
+    _changed();
   }
 
   /// Erinnerung verschieben (Schlummern) – neue System-Meldung zur neuen Zeit.
@@ -354,7 +451,7 @@ class Notifier extends ChangeNotifier {
       ..due = when
       ..at = when
       ..read = true;
-    _save();
+    _changed();
     await BackgroundWork.cancelNotify(i.nativeId!);
     await BackgroundWork.notify(i.title, i.body, conversationId: i.target, at: when, kind: i.kind.name, id: i.nativeId);
   }
@@ -376,7 +473,7 @@ class Notifier extends ChangeNotifier {
           ..at = e.at;
       }
     }
-    _save();
+    _changed();
   }
 
   /// Offene Aktionen eines Ziels erledigt (z. B. Begleitung „Weiter“ getippt).
@@ -390,16 +487,16 @@ class Notifier extends ChangeNotifier {
         changed = true;
       }
     }
-    if (changed) _save();
+    if (changed) _changed();
   }
 
   void remove(InboxItem i) {
     items.remove(i);
-    _save();
+    _changed();
   }
 
   void clearArchive() {
     items.removeWhere((i) => i.archived);
-    _save();
+    _changed();
   }
 }

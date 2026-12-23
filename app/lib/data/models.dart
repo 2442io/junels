@@ -255,6 +255,25 @@ class StepLog {
 /// Quelle einer Antwort: Modell, Dokument oder Webseite.
 class SourceRef {
   const SourceRef(this.kind, this.label, [this.url]);
+
+  /// Web-Adresse ohne Unterschiede, die keine sind (Schrägstrich am Ende, #anker, www.) – zum Erkennen von Doppelten.
+  static String sameUrlKey(String url) {
+    final u = Uri.tryParse(url.trim());
+    if (u == null || u.host.isEmpty) return url.trim();
+    final path = u.path.endsWith('/') ? u.path.substring(0, u.path.length - 1) : u.path;
+    return '${u.host.toLowerCase().replaceFirst('www.', '')}$path${u.hasQuery ? '?${u.query}' : ''}';
+  }
+
+  /// Was am Quellen-Knopf steht: bei Webseiten immer die direkte Adresse der Seite (ohne https://),
+  /// nie nur der Seitentitel oder die Domain einer Unterseite.
+  String get display => switch (kind) {
+        'model' => 'Modell: $label',
+        'web' when url != null && url!.startsWith('http') => sameUrlKey(url!),
+        _ => label,
+      };
+
+  /// Hinweis beim Darüberfahren: Titel der Seite (falls bekannt) und die volle Adresse.
+  String get hint => url == null ? label : (label.isEmpty || label == url ? url! : '$label\n$url');
   final String kind; // model | doc | web
   final String label;
   final String? url;

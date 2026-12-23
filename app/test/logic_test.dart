@@ -2,6 +2,7 @@
 // Geprüft wird das Verhalten, das im Alltag schon einmal kaputt war.
 
 import 'package:offline_agent/state/spell.dart';
+import 'package:offline_agent/tools/save_prompt_tool.dart';
 import 'package:offline_agent/state/mini_apps.dart';
 import 'package:offline_agent/state/online_services.dart';
 import 'package:offline_agent/state/help_tool.dart';
@@ -1558,6 +1559,109 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
       expect(old.version, 2);
       expect(old.versionNo(0), 1);
       expect(old.versionNote(0), '→ blau');
+      dir.deleteSync(recursive: true);
+    });
+  });
+
+  group('Quellen, Prompt speichern, Agent-Prompt verbessern, Benachrichtigungen abgleichen (1.223)', () {
+    test('Quelle zeigt die direkte Adresse, Doppelte fallen zusammen', () {
+      const r = SourceRef('web', 'anyai.fyi – find the AI tool', 'https://www.anyai.fyi/tools/finanz?x=1#oben');
+      expect(r.display, 'anyai.fyi/tools/finanz?x=1');
+      expect(r.hint, contains('https://www.anyai.fyi/tools/finanz'));
+      expect(SourceRef.sameUrlKey('https://anyai.fyi'), SourceRef.sameUrlKey('https://anyai.fyi/'));
+      expect(const SourceRef('web', 'https://a.at/b', 'https://a.at/b').display, 'a.at/b');
+      expect(const SourceRef('model', 'Hermes').display, 'Modell: Hermes');
+      expect(const SourceRef('doc', 'Notiz.pdf').display, 'Notiz.pdf');
+    });
+
+    test('Wissensbasis zählt nur als Quelle, wenn die Antwort sie benutzt', () {
+      final chunk = KnowledgeChunk(sourceId: 's', title: 'anyai.fyi', url: 'https://anyai.fyi',
+          text: 'Finde das passende KI-Werkzeug: Bildgeneratoren, Transkription, Übersetzung und Prompts für jede Aufgabe.');
+      expect(knowledgeUsed('Ich habe den Prompt gespeichert. Du findest ihn dort.', 'wo finde ich meine prompte?', chunk), isFalse);
+      expect(knowledgeUsed('Laut anyai.fyi gibt es dafür eigene Werkzeuge.', 'welche tools gibt es?', chunk), isTrue);
+      expect(knowledgeUsed('Dort gibt es Bildgeneratoren, Transkription und Übersetzung.', 'was bietet die seite?', chunk), isTrue);
+    });
+
+    test('Prompt speichern: nur bei Speicher- oder Zeitplan-Wunsch im Angebot', () {
+      final t = ToolRouter.triggers['save_prompt']!;
+      expect(t.hasMatch('schreib mir einen system prompt für einen agent welcher finanzberatung macht'), isFalse);
+      expect(t.hasMatch('wo finde ich "meine prompte"?'), isFalse);
+      expect(t.hasMatch('speichere das als prompt'), isTrue);
+      expect(t.hasMatch('speicher mir diesen prompt'), isTrue);
+      expect(t.hasMatch('leg dafür eine vorlage an'), isTrue);
+      expect(t.hasMatch('schick mir jeden morgen um 8 die nachrichten'), isTrue);
+    });
+
+    test('Prompt speichern ohne Zeitplan wird ein Skill – mit Ort und Text in der Rückmeldung', () async {
+      final saved = <SavedPrompt>[];
+      String? skillText;
+      final tool = SavePromptTool((p) async => saved.add(p), () => saved, asSkill: (title, text, internet) {
+        skillText = text;
+        return ('finanzberater', true);
+      });
+      final ctx = ToolContext();
+      final out = await tool.run({'title': 'Finanzberater', 'text': 'Du bist ein Finanzberater.', 'schedule': 'off', 'allow_internet': true}, ctx);
+      expect(saved, isEmpty);
+      expect(skillText, 'Du bist ein Finanzberater.');
+      expect(out, contains('/finanzberater'));
+      expect(out, contains('Reiter „Skills“'));
+      expect(out, contains('Du bist ein Finanzberater.'));
+      expect(ctx.answerNow, isTrue);
+      final planned = await tool.run({'title': 'Morgen', 'text': 'Nachrichten des Tages', 'schedule': 'daily', 'time': '08:30'}, ToolContext());
+      expect(saved.single.title, 'Morgen');
+      expect(planned, contains('Reiter „Geplant“'));
+    });
+
+    test('Agent-Prompt verbessern: Auftrag und Säubern der Antwort', () {
+      final req = AppController.improvePromptRequest('Du berätst zu Finanzen.', name: 'Finanzberater');
+      expect(req, contains('ENTWURF:\nDu berätst zu Finanzen.'));
+      expect(req, contains('„Finanzberater“'));
+      expect(AppController.cleanImprovedPrompt('```\nDu bist ein Finanzberater.\n```'), 'Du bist ein Finanzberater.');
+      expect(AppController.cleanImprovedPrompt('Hier ist der verbesserte Prompt:\nDu bist ein Finanzberater.'), 'Du bist ein Finanzberater.');
+      expect(AppController.cleanImprovedPrompt('„Du bist ein Finanzberater.“'), 'Du bist ein Finanzberater.');
+      expect(AppController.cleanImprovedPrompt('Du bist ein Finanzberater.\n1. Recherchiere.'), 'Du bist ein Finanzberater.\n1. Recherchiere.');
+    });
+
+    test('Benachrichtigungen: erledigt/gelesen/gelöscht gilt auf allen Geräten', () async {
+      final dir = Directory.systemTemp.createTempSync('junels_inbox');
+      final mac = Notifier(File('${dir.path}/mac.json'), () => NotifySettings());
+      final handy = Notifier(File('${dir.path}/handy.json'), () => NotifySettings());
+      var changes = 0;
+      handy.onLocalChange = () => changes++;
+      // Meldung entsteht am Mac und kommt über den Abgleich aufs Handy
+      await mac.send(NotifyKind.aktion, 'Chips kaufen', 'Heute noch', inboxOnly: true);
+      void macToHandy() => mac.exportSync().forEach((k, v) => handy.applySync(k.substring(5), (jsonDecode(v) as Map).cast()));
+      void handyToMac() => handy.exportSync().forEach((k, v) => mac.applySync(k.substring(5), (jsonDecode(v) as Map).cast()));
+      macToHandy();
+      expect(handy.items.single.title, 'Chips kaufen');
+      expect(handy.items.single.done, isFalse);
+      expect(changes, 0); // Übernehmen stößt keinen neuen Abgleich an
+      // am Handy erledigt → am Mac erledigt
+      handy.markDone(handy.items.single);
+      expect(changes, 1);
+      handyToMac();
+      expect(mac.items.single.done, isTrue);
+      expect(mac.items.single.read, isTrue);
+      expect(mac.items.length, 1);
+      // Dieselbe Meldung, auf beiden Geräten selbst erzeugt (Wächter): Stand gleicht sich an, nichts verdoppelt sich
+      await mac.send(NotifyKind.erinnerung, 'Zeit loszufahren', 'Mac', inboxOnly: true);
+      await Future<void>.delayed(const Duration(milliseconds: 2));
+      await handy.send(NotifyKind.erinnerung, 'Zeit loszufahren', 'Handy', inboxOnly: true);
+      macToHandy();
+      expect(handy.items.where((i) => i.title == 'Zeit loszufahren').length, 1);
+      mac.archive(mac.items.firstWhere((i) => i.title == 'Zeit loszufahren'));
+      macToHandy();
+      expect(handy.items.firstWhere((i) => i.title == 'Zeit loszufahren').archived, isTrue);
+      // Ergebnis kam schon vom anderen Gerät: die Meldung „über den Abgleich“ wird nicht noch einmal angelegt
+      final n = handy.items.length;
+      await handy.send(NotifyKind.aktion, 'Chips kaufen', 'noch einmal', source: 'sync:plan-1', inboxOnly: true);
+      expect(handy.items.length, n);
+      // am Mac gelöscht → am Handy weg
+      final id = mac.items.firstWhere((i) => i.title == 'Chips kaufen').id;
+      handy.applySync(id, null);
+      expect(handy.items.any((i) => i.title == 'Chips kaufen'), isFalse);
+      expect(mac.exportSync().values.every((v) => !v.contains('"native"')), isTrue);
+      await Future<void>.delayed(const Duration(milliseconds: 600));
       dir.deleteSync(recursive: true);
     });
   });

@@ -71,6 +71,21 @@ class KnowledgeHit {
   final double score;
 }
 
+/// Hat die Antwort diesen Auszug der Wissensbasis wirklich benutzt? Nur dann zählt er als Quelle.
+/// Benutzt = die Antwort nennt seine Adresse/Seite oder teilt mit ihm mindestens drei längere Wörter,
+/// die nicht schon in der Frage standen (sonst hängt jeder zufällige Treffer als „Quelle“ an der Antwort).
+bool knowledgeUsed(String answer, String question, KnowledgeChunk chunk) {
+  final a = answer.toLowerCase();
+  final host = Uri.tryParse(chunk.url)?.host.replaceFirst('www.', '') ?? '';
+  if (host.isNotEmpty && a.contains(host)) return true;
+  if (!chunk.url.startsWith('http') && chunk.title.length > 3 && a.contains(chunk.title.toLowerCase())) return true;
+  final asked = knowledgeTokens(question).toSet();
+  final said = {for (final t in knowledgeTokens(answer)) if (t.length >= 5 && !asked.contains(t)) t};
+  if (said.length < 3) return false;
+  final inChunk = knowledgeTokens(chunk.text).toSet();
+  return said.where(inChunk.contains).length >= 3;
+}
+
 /// Wortzerlegung mit leichter deutscher/englischer Normalisierung.
 List<String> knowledgeTokens(String text) {
   final out = <String>[];
@@ -284,7 +299,7 @@ class KnowledgeBase {
     final hits = search(query, k: k, only: only, minCoverage: words.length <= 3 ? 1.0 : 0.5);
     if (hits.isEmpty) return '';
     final b = StringBuffer('Auszüge aus der Wissensbasis des Nutzers (nutze sie, wenn sie zur Frage passen, '
-        'und nenne die Quelle mit Adresse):\n');
+        'und nenne als Quelle die genaue Adresse der Seite – vollständig, nicht nur die Domain):\n');
     var used = 0;
     for (final (i, h) in hits.indexed) {
       final text = h.chunk.text.length > 1200 ? '${h.chunk.text.substring(0, 1200)} …' : h.chunk.text;

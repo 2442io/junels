@@ -71,11 +71,17 @@ class _InboxPageState extends State<InboxPage> {
   NotifyKind? _filter;
   bool _unreadOnly = false;
   bool _archive = false;
+  bool _synced = false;
 
   @override
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
     final n = app.notifier;
+    // Beim Öffnen einmal abgleichen: was auf einem anderen Gerät erledigt oder gelesen wurde, stimmt dann auch hier
+    if (!_synced) {
+      _synced = true;
+      app.syncInboxNow();
+    }
     final t = Theme.of(context).textTheme;
     final c = AppColors.of(context);
     return ListenableBuilder(
