@@ -509,7 +509,7 @@ class _RoundPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final r = math.min(size.width, size.height) * 0.2;
+    final r = math.min(size.width, size.height) * 0.17;
     // der Tisch
     canvas.drawCircle(center, r, Paint()..color = table);
     canvas.drawCircle(
