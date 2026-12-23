@@ -1786,6 +1786,63 @@ Bewerte, welche Funktionen wegkönnen.
       expect(dutyFromPrompt('Du bist ein Übersetzer.') == dutyFromPrompt('Du bist ein Jurist.'), isFalse);
     });
 
+    test('Verlauf: Läufe sammeln, Versionen hängen zusammen, älteres Ergebnis gekürzt', () {
+      final t = AgentTeam(id: 't1', name: 'Finanzen');
+      final r1 = TeamRun('t1', 'Kredit umschulden?', [TeamSeat('p1', 'Zahlen')], id: 'r1')..result = 'x' * 4000;
+      t.addRun(r1.toJson());
+      final r2 = TeamRun('t1', 'Kredit umschulden? Mit Gebühren.', [TeamSeat('p1', 'Zahlen')], id: 'r2')
+        ..rootId = 'r1'
+        ..parentId = 'r1'
+        ..version = 2
+        ..end = TeamEnd.stopped
+        ..reason = 'Du hast das Team gestoppt.'
+        ..result = 'Bericht';
+      t.addRun(r2.toJson());
+      t.addRun(TeamRun('t1', 'Anderes', [], id: 'r3').toJson());
+      expect([for (final h in t.history) h['id']], ['r3', 'r2', 'r1']);
+      expect([for (final v in t.versionsOf('r1')) v['v']], [1, 2]);
+      expect(t.versionsOf('r3').length, 1);
+      t.addRun(r2.toJson()); // derselbe Lauf noch einmal: ersetzt, nicht doppelt
+      expect(t.history.length, 3);
+      expect(t.history.first['id'], 'r2');
+      final back = AgentTeam.fromJson((jsonDecode(jsonEncode(t.toJson())) as Map).cast());
+      expect(back.history.length, 3);
+      final b2 = TeamRun.fromJson('t1', back.history.first)!;
+      expect(b2.end, TeamEnd.stopped);
+      expect(b2.version, 2);
+      expect(b2.rootId, 'r1');
+      expect(b2.reason, 'Du hast das Team gestoppt.');
+      expect('${back.history.last['result']}'.length, lessThan(1600)); // ältere gekürzt, das volle steht im Chat
+      for (var i = 0; i < 30; i++) {
+        t.addRun(TeamRun('t1', 'A$i', [], id: 'x$i').toJson());
+      }
+      expect(t.history.length, AgentTeam.maxHistory);
+      // Team einer älteren App-Fassung: nur „last“
+      expect(AgentTeam.fromJson({'id': 'o', 'name': 'Alt', 'last': {'task': 'T', 'result': 'R'}}).history.single['task'], 'T');
+    });
+
+    test('Bericht bei Stopp oder Abbruch: warum, wo, Stand der Mitglieder, was vorlag', () {
+      final run = TeamRun('t', 'Audit', [TeamSeat('p1', 'Zahlen'), TeamSeat('p2', 'Recht'), TeamSeat('p3', 'Büro')])..phase = TeamPhase.work;
+      run.seats[0]
+        ..state = 'fertig'
+        ..result = '1200 € Gebühren.';
+      run.seats[1].state = 'arbeitet';
+      run.seats[2].state = 'wartet';
+      final rep = teamStopReport(run, stopped: false, reason: 'Kein Modell geladen.');
+      expect(rep, contains('Abgebrochen'));
+      expect(rep, contains('**Warum:** Kein Modell geladen.'));
+      expect(rep, contains('während die Mitglieder arbeiteten'));
+      expect(rep, contains('- Recht: war mitten in der Arbeit (nicht fertig)'));
+      expect(rep, contains('- Büro: noch nicht begonnen'));
+      expect(rep, contains('### Zahlen\n1200 € Gebühren.'));
+      final none = teamStopReport(TeamRun('t', 'A', [TeamSeat('p', 'X')]), stopped: true, reason: 'Du hast das Team gestoppt.');
+      expect(none, contains('Gestoppt'));
+      expect(none, contains('noch nichts Verwertbares'));
+      expect(teamVersionContext(2, 'Altes Ergebnis'), contains('Version 2'));
+      expect(teamVersionContext(2, 'Altes Ergebnis'), contains('Altes Ergebnis'));
+      expect(teamVersionContext(3, '', previousEnd: TeamEnd.failed), contains('kein Ergebnis'));
+    });
+
     test('Befehl im Chat: /team Auftrag', () {
       expect(teamCommandOf('/finanzen Soll ich den Kredit umschulden?'), ('finanzen', 'Soll ich den Kredit umschulden?'));
       expect(teamCommandOf('/finanzen'), ('finanzen', ''));

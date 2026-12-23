@@ -241,7 +241,7 @@ class _ProfilePicker extends StatelessWidget {
   }
 }
 
-/// Ein Team mit seinen Agents darunter – ein- und ausklappbar, anfangs ausgeklappt.
+/// Ein Team mit seinen Agents darunter – ein- und ausklappbar, anfangs eingeklappt.
 class _TeamGroup extends StatefulWidget {
   const _TeamGroup({super.key, required this.header, required this.children});
   final Widget header;
@@ -252,7 +252,7 @@ class _TeamGroup extends StatefulWidget {
 }
 
 class _TeamGroupState extends State<_TeamGroup> {
-  bool _open = true;
+  bool _open = false; // anfangs eingeklappt – ein Tipp auf das Team zeigt seine Agents
 
   @override
   Widget build(BuildContext context) {

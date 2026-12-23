@@ -59,6 +59,11 @@ class AgentTeamPage extends StatefulWidget {
 
 class _AgentTeamPageState extends State<AgentTeamPage> {
   final _task = TextEditingController();
+  /// Im Verlauf gewählter Lauf (null = der letzte)
+  String? _viewId;
+
+  /// Lauf, aus dem die nächste Beauftragung als neue Version entsteht
+  String? _basedOnId;
   bool _improving = false;
   String? _beforeImprove; // Auftrag vor „Mit KI verbessern“ – für Rückgängig
   String? _improveNote;
@@ -114,8 +119,12 @@ class _AgentTeamPageState extends State<AgentTeamPage> {
         final t = Theme.of(context).textTheme;
         // laufender Lauf auf diesem Gerät – sonst der letzte abgeschlossene (auch von einem anderen Gerät, über den Abgleich)
         final live = app.teamBoard.run?.teamId == team.id ? app.teamBoard.run : null;
-        final run = live != null && (live.phase != TeamPhase.done || team.last == null) ? live : (TeamRun.fromJson(team.id, team.last) ?? live);
+        // sonst der im Verlauf gewählte Lauf, ohne Auswahl der letzte
+        final picked = _viewId == null ? null : team.history.where((h) => h['id'] == _viewId).firstOrNull;
+        final run = live != null && (live.phase != TeamPhase.done || team.history.isEmpty) ? live : (TeamRun.fromJson(team.id, picked ?? team.last) ?? live);
         final active = run != null && run.phase != TeamPhase.done && app.running;
+        final versions = run == null ? const <Map<String, dynamic>>[] : team.versionsOf(run.rootId.isEmpty ? run.id : run.rootId);
+        final basedOn = _basedOnId == null ? null : team.history.where((h) => h['id'] == _basedOnId).firstOrNull;
         final members = [for (final m in team.members) if (app.profiles.any((p) => p.id == m.profileId)) m];
         String nameOf(TeamMember m) => app.profiles.firstWhere((p) => p.id == m.profileId).name;
         final free = [for (final p in app.profiles) if (!team.members.any((m) => m.profileId == p.id)) p];
@@ -187,6 +196,24 @@ class _AgentTeamPageState extends State<AgentTeamPage> {
                       Expanded(child: Text(tr('Auftrag ans Team'), style: t.titleSmall)),
                       StatusChip('/${team.command}', color: c.violet, soft: c.violetSoft, dense: true),
                     ]),
+                    if (basedOn != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Row(children: [
+                          Icon(Icons.call_split, size: 15, color: c.violet),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text('${tr('Neue Version von')} v${basedOn['v'] ?? 1} – ${tr('die Leitung bekommt das vorige Ergebnis mit. Ändere den Auftrag, wenn du willst.')}',
+                                style: t.bodySmall?.copyWith(color: c.violet)),
+                          ),
+                          IconButton(
+                            tooltip: tr('Doch als neuer Auftrag'),
+                            visualDensity: VisualDensity.compact,
+                            icon: const Icon(Icons.close, size: 16),
+                            onPressed: () => setState(() => _basedOnId = null),
+                          ),
+                        ]),
+                      ),
                     const SizedBox(height: 8),
                     TextField(
                       controller: _task,
@@ -231,19 +258,29 @@ class _AgentTeamPageState extends State<AgentTeamPage> {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      if (active)
-                        OutlinedButton.icon(onPressed: () => app.stop(), icon: const Icon(Icons.stop, size: 18), label: Text(tr('Stopp')))
-                      else
+                      if (active) ...[
+                        // Pause: wer gerade arbeitet, macht fertig – der nächste Schritt wartet auf „Weiter“
+                        if (run?.paused ?? false)
+                          FilledButton.icon(onPressed: app.resumeTeam, icon: const Icon(Icons.play_arrow_rounded, size: 18), label: Text(tr('Weiter')))
+                        else
+                          OutlinedButton.icon(onPressed: app.pauseTeam, icon: const Icon(Icons.pause, size: 18), label: Text(tr('Pause'))),
+                        const SizedBox(width: 6),
+                        OutlinedButton.icon(onPressed: () => app.stop(), icon: const Icon(Icons.stop, size: 18), label: Text(tr('Stopp'))),
+                      ] else
                         FilledButton.icon(
                           onPressed: members.isEmpty || app.running
                               ? null
                               : () {
                                   final task = _task.text.trim();
                                   if (task.isEmpty) return;
-                                  app.runTeam(team, task);
+                                  setState(() {
+                                    _viewId = null;
+                                    _basedOnId = null;
+                                  });
+                                  app.runTeam(team, task, basedOn: basedOn);
                                 },
                           icon: const Icon(Icons.play_arrow_rounded, size: 18),
-                          label: Text(tr('Los')),
+                          label: Text(basedOn == null ? tr('Los') : '${tr('Als Version')} ${((team.versionsOf('${basedOn['root'] ?? basedOn['id']}').lastOrNull?['v'] as num?)?.toInt() ?? 1) + 1} ${tr('beauftragen')}'),
                         ),
                     ]),
                   ]),
@@ -253,8 +290,18 @@ class _AgentTeamPageState extends State<AgentTeamPage> {
                   Panel(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                       Row(children: [
-                        Expanded(child: Text(tr('Ergebnis'), style: t.titleSmall)),
-                        if (team.review)
+                        Expanded(
+                          child: Text(
+                              run.end == TeamEnd.ok ? '${tr('Ergebnis')}${run.version > 1 || versions.length > 1 ? ' · v${run.version}' : ''}' : tr('Bericht'),
+                              style: t.titleSmall),
+                        ),
+                        if (run.end != TeamEnd.ok)
+                          Padding(
+                            padding: const EdgeInsets.only(right: 6),
+                            child: StatusChip(run.end == TeamEnd.stopped ? tr('gestoppt') : tr('abgebrochen'),
+                                color: run.end == TeamEnd.stopped ? c.amber : c.red, soft: run.end == TeamEnd.stopped ? c.amberSoft : c.redSoft, dense: true),
+                          ),
+                        if (team.review && run.end == TeamEnd.ok)
                           StatusChip(
                             run.issues.isEmpty
                                 ? tr('geprüft – keine Mängel')
@@ -265,6 +312,22 @@ class _AgentTeamPageState extends State<AgentTeamPage> {
                             dense: true,
                           ),
                       ]),
+                      // Versionen dieses Auftrags hängen zusammen – hier zwischen ihnen wechseln
+                      if (versions.length > 1)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                            Text(tr('Versionen:'), style: t.labelSmall?.copyWith(color: c.muted)),
+                            for (final v in versions)
+                              ChoiceChip(
+                                label: Text('v${v['v'] ?? 1}', style: const TextStyle(fontSize: 11.5)),
+                                visualDensity: VisualDensity.compact,
+                                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                selected: v['id'] == run.id,
+                                onSelected: (_) => setState(() => _viewId = '${v['id']}'),
+                              ),
+                          ]),
+                        ),
                       const SizedBox(height: 8),
                       MarkdownLite(run.result),
                       const SizedBox(height: 6),
@@ -292,6 +355,30 @@ class _AgentTeamPageState extends State<AgentTeamPage> {
                       ]),
                     ]),
                   ),
+                ],
+                // ------------------------------------------------------- Verlauf
+                if (team.history.isNotEmpty) ...[
+                  SectionLabel('${tr('Verlauf')} (${team.history.length})', padding: const EdgeInsets.fromLTRB(4, 20, 4, 8)),
+                  for (final h in team.history)
+                    _HistoryRow(
+                      run: h,
+                      selected: run != null && h['id'] == run.id,
+                      versions: team.versionsOf('${h['root'] ?? h['id'] ?? ''}').length,
+                      hasChat: app.conversations.any((x) => x.id == h['chat']),
+                      onTap: () => setState(() => _viewId = '${h['id']}'),
+                      onAgain: active
+                          ? null
+                          : () => setState(() {
+                                _basedOnId = '${h['id']}';
+                                _task.text = '${h['task'] ?? ''}';
+                                _beforeImprove = null;
+                                _improveNote = null;
+                              }),
+                      onChat: () {
+                        Navigator.of(context).popUntil((r) => r.isFirst);
+                        app.openConversationById('${h['chat']}');
+                      },
+                    ),
                 ],
                 // ------------------------------------------------------- Mitglieder
                 SectionLabel('${tr('Mitglieder')} (${team.members.length}/${AgentTeam.maxMembers})',
@@ -535,6 +622,68 @@ class _MemberRowState extends State<_MemberRow> {
   }
 }
 
+/// Ein Auftrag im Verlauf: Stand, Version, Auftrag, wann und wo – antippen zeigt ihn in der Karte.
+class _HistoryRow extends StatelessWidget {
+  const _HistoryRow({required this.run, required this.selected, required this.versions, required this.hasChat, required this.onTap, required this.onAgain, required this.onChat});
+  final Map<String, dynamic> run;
+  final bool selected, hasChat;
+  final int versions;
+  final VoidCallback onTap, onChat;
+  final VoidCallback? onAgain;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final t = Theme.of(context).textTheme;
+    final end = TeamEnd.of(run['end']);
+    final when = DateTime.tryParse('${run['finished'] ?? run['started'] ?? ''}');
+    final tone = switch (end) { TeamEnd.ok => c.mint, TeamEnd.stopped => c.amber, TeamEnd.failed => c.red };
+    final v = (run['v'] as num?)?.toInt() ?? 1;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Material(
+        color: c.panel,
+        borderRadius: BorderRadius.circular(10),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(10), border: Border.all(color: selected ? c.mint : c.border, width: selected ? 1.4 : 1)),
+            child: Row(children: [
+              Container(width: 7, height: 7, decoration: BoxDecoration(color: tone, shape: BoxShape.circle)),
+              const SizedBox(width: 8),
+              if (v > 1 || versions > 1) ...[
+                Text('v$v', style: TextStyle(fontFamily: Ui.mono, fontSize: 11, fontWeight: FontWeight.w700, color: c.violet)),
+                const SizedBox(width: 8),
+              ],
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('${run['task'] ?? ''}'.replaceAll('\n', ' '), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                  const SizedBox(height: 2),
+                  Text(
+                    [
+                      switch (end) { TeamEnd.ok => tr('fertig'), TeamEnd.stopped => tr('gestoppt'), TeamEnd.failed => tr('abgebrochen') },
+                      if (when != null) '${when.day}.${when.month}. ${when.hour.toString().padLeft(2, '0')}:${when.minute.toString().padLeft(2, '0')}',
+                      if ('${run['device'] ?? ''}'.isNotEmpty) '${run['device']}',
+                      if (end != TeamEnd.ok && '${run['reason'] ?? ''}'.isNotEmpty) '${run['reason']}',
+                    ].join(' · '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: t.bodySmall?.copyWith(color: end == TeamEnd.ok ? c.muted : tone, fontSize: 11.5),
+                  ),
+                ]),
+              ),
+              if (hasChat) IconButton(tooltip: tr('Im Chat öffnen'), icon: const Icon(Icons.chat_bubble_outline, size: 18), onPressed: onChat),
+              IconButton(tooltip: tr('Als neue Version beauftragen'), icon: const Icon(Icons.replay, size: 18), onPressed: onAgain),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Farbe eines Mitglieds (Platz 1–8) – Knoten, Karte und Protokoll tragen dieselbe.
 Color teamColor(BuildContext context, int index) {
   final c = AppColors.of(context);
@@ -574,7 +723,7 @@ class TeamMap extends StatelessWidget {
       aspectRatio: 1,
       child: _Hub(
         // bewegt sich nur, solange das Team arbeitet
-        animate: run != null && run!.phase != TeamPhase.done,
+        animate: run != null && run!.phase != TeamPhase.done && !run!.paused,
         build: (pulse) => _HubPainter(
           n: n,
           colors: [for (var i = 0; i < n; i++) teamColor(context, i)],
@@ -1020,6 +1169,9 @@ class _PhaseStrip extends StatelessWidget {
       if (review) (TeamPhase.review, tr('Prüfen')),
       (TeamPhase.done, tr('Fertig')),
     ];
+    if (run != null && run!.paused && run!.phase != TeamPhase.done) {
+      return Center(child: StatusChip(tr('Pausiert – „Weiter“ setzt an derselben Stelle fort'), color: c.amber, soft: c.amberSoft, icon: Icons.pause, dense: true));
+    }
     final now = run == null ? -1 : steps.indexWhere((s) => s.$1 == (run!.phase == TeamPhase.revise ? TeamPhase.review : run!.phase));
     return Wrap(alignment: WrapAlignment.center, spacing: 4, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
       for (var i = 0; i < steps.length; i++) ...[

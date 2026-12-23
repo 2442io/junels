@@ -2961,6 +2961,25 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
 
   void deleteTeam(AgentTeam t) => teams.remove(t.id);
 
+  /// Laufendes Team anhalten: Wer gerade arbeitet, macht seinen Teil fertig – der nächste Schritt wartet auf „Weiter“.
+  void pauseTeam() {
+    final r = teamBoard.run;
+    if (r == null || r.phase == TeamPhase.done) return;
+    r.paused = true;
+    appLog('Team', 'pausiert');
+    teamBoard.touch();
+    notifyListeners();
+  }
+
+  void resumeTeam() {
+    final r = teamBoard.run;
+    if (r == null) return;
+    r.paused = false;
+    appLog('Team', 'läuft weiter');
+    teamBoard.touch();
+    notifyListeners();
+  }
+
   /// Team klonen: gleiche Mitglieder, Zuständigkeiten, Rechte und Leitung unter neuem Namen.
   AgentTeam cloneTeam(AgentTeam t) {
     var name = '${t.name} (${isEnglish ? 'copy' : 'Kopie'})';
@@ -2991,7 +3010,10 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   /// Ein Team erledigt einen Auftrag: Leitung verteilt → Mitglieder arbeiten (jedes mit seinem Profil) →
   /// Leitung fügt zusammen → Prüfer ohne Vorwissen liest → ggf. einmal nachbessern.
   /// Mitglieder dürfen nachschlagen (Web, Wissen, Kalender lesen), aber nichts senden, ändern oder kaufen.
-  Future<void> runTeam(AgentTeam team, String task, {Conversation? conv, String? shown, void Function(String, bool)? onAnswer}) async {
+  /// [basedOn]: ein früherer Lauf aus dem Verlauf – der Auftrag läuft dann als neue, damit verknüpfte Version;
+  /// die Leitung bekommt das Ergebnis der vorigen Version mit.
+  Future<void> runTeam(AgentTeam team, String task,
+      {Conversation? conv, String? shown, void Function(String, bool)? onAnswer, Map<String, dynamic>? basedOn}) async {
     if (conv == null) {
       newConversation();
       conv = current!;
@@ -3016,6 +3038,20 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       onAnswer?.call(text, true);
     }
 
+    /// Fertig, gestoppt oder abgebrochen: Mitteilung (auch als Push, wenn die App nicht vorn ist)
+    Future<void> tell(TeamRun run) async {
+      final what = run.version > 1 ? ' (v${run.version})' : '';
+      final title = switch (run.end) {
+        TeamEnd.ok => isEnglish ? 'Team ${team.name} is done$what' : 'Team ${team.name} ist fertig$what',
+        TeamEnd.stopped => isEnglish ? 'Team ${team.name} was stopped$what' : 'Team ${team.name} wurde gestoppt$what',
+        TeamEnd.failed => isEnglish ? 'Team ${team.name} aborted$what' : 'Team ${team.name} hat abgebrochen$what',
+      };
+      final body = run.end == TeamEnd.ok
+          ? (run.task.length > 120 ? '${run.task.substring(0, 120)}…' : run.task)
+          : '${isEnglish ? 'Why' : 'Warum'}: ${run.reason}';
+      await notifyUser(run.end == TeamEnd.ok ? NotifyKind.ergebnis : NotifyKind.warnung, title, body, target: c.id, source: 'team:${team.id}');
+    }
+
     final members = [for (final m in team.members) if (profiles.any((p) => p.id == m.profileId)) m];
     AgentProfile profileOf(TeamMember m) => profiles.firstWhere((p) => p.id == m.profileId);
     if (task.trim().isEmpty) {
@@ -3034,10 +3070,37 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     final run = TeamRun(team.id, task, [for (final m in members) TeamSeat(m.profileId, profileOf(m).name)])
       ..device = sync.config.deviceName
       ..chatId = c.id;
+    // Neue Version eines früheren Auftrags: gleiche Wurzel, Nummer zählt hoch
+    var leadTask = task;
+    if (basedOn != null) {
+      final root = '${basedOn['root'] ?? basedOn['id'] ?? ''}';
+      final chain = team.versionsOf(root);
+      run
+        ..rootId = root
+        ..parentId = '${basedOn['id'] ?? ''}'
+        ..version = (chain.isEmpty ? ((basedOn['v'] as num?)?.toInt() ?? 1) : ((chain.last['v'] as num?)?.toInt() ?? 1)) + 1;
+      leadTask = '$task${teamVersionContext(run.version, '${basedOn['result'] ?? ''}', previousEnd: TeamEnd.of(basedOn['end']))}';
+    }
     teamBoard.show(run);
+    // Im Hintergrund weiterlaufen (am Handy als Vordergrunddienst) – am Ende gibt es eine Mitteilung
+    final bgKey = 'team-${run.id}';
+    unawaited(BackgroundWork.begin(bgKey, isEnglish ? 'Team ${team.name} is working …' : 'Team ${team.name} arbeitet …'));
+    /// Sichere Stelle zwischen zwei Schritten: bei „Pause“ hier warten, bei „Stopp“ hier aussteigen.
+    Future<void> gate() async {
+      if (run.paused) {
+        statusMessage = isEnglish ? 'Team ${team.name}: paused' : 'Team ${team.name}: pausiert';
+        teamBoard.touch();
+        notifyListeners();
+        while (run.paused && !_teamStop) {
+          await Future<void>.delayed(const Duration(milliseconds: 300));
+        }
+      }
+      if (_teamStop) throw const _TeamStopped();
+    }
+
     // Lauf am Team festhalten und gleich abgleichen: Team-Karte und Ergebnis stimmen dann auf allen Geräten
     void keep() {
-      team.last = run.toJson();
+      team.addRun(run.toJson());
       teams.upsert(team);
       _syncInboxSoon();
     }
@@ -3117,6 +3180,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           lead = engine!;
         }
         final eng = lead;
+        await gate();
         // 1. Leitung verteilt (ein Mitglied: der ganze Auftrag geht an es)
         phase(TeamPhase.plan, isEnglish ? 'Team ${team.name}: assigning …' : 'Team ${team.name}: Leitung verteilt …');
         var plan = <String, String>{};
@@ -3127,7 +3191,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           final reply = await _teamAsk(
               eng,
               leadSystem,
-              teamPlanPrompt(team.name, [for (final m in members) (profileOf(m).name, teamDuty(m))], task,
+              teamPlanPrompt(team.name, [for (final m in members) (profileOf(m).name, teamDuty(m))], leadTask,
                   rights: {for (final m in members) if (profileOf(m).useTools) profileOf(m).name: TeamRight.describe(m.can)}),
               maxTokens: 1400, temperature: 0.2);
           plan = parseTeamPlan(reply, [for (final s in run.seats) s.name]);
@@ -3150,6 +3214,13 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         final busy = [for (var i = 0; i < members.length; i++) if (run.seats[i].task.isNotEmpty) i];
         Future<void> work(int i, AgentBackend b) async {
           final seat = run.seats[i];
+          if (_teamStop) return;
+          // Pause greift zwischen zwei Mitgliedern – wer gerade arbeitet, macht seinen Teil noch fertig
+          while (run.paused && !_teamStop) {
+            statusMessage = isEnglish ? 'Team ${team.name}: paused' : 'Team ${team.name}: pausiert';
+            teamBoard.touch();
+            await Future<void>.delayed(const Duration(milliseconds: 300));
+          }
           if (_teamStop) return;
           seat.state = 'arbeitet';
           phase(TeamPhase.work, isEnglish ? 'Team ${team.name}: ${seat.name} is working …' : 'Team ${team.name}: ${seat.name} arbeitet …');
@@ -3183,15 +3254,16 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
             await work(i, eng);
           }
         }
-        if (_teamStop) throw StateError(isEnglish ? 'Stopped.' : 'Gestoppt.');
+        await gate();
         final parts = [for (final s in run.seats) if (s.result.isNotEmpty) (s.name, s.result)];
         if (parts.isEmpty) throw StateError(isEnglish ? 'No member delivered a contribution.' : 'Kein Mitglied hat einen Beitrag geliefert.');
         // 3. Leitung fügt zusammen (ein einziger Beitrag ist schon die Antwort)
         phase(TeamPhase.merge, isEnglish ? 'Team ${team.name}: putting it together …' : 'Team ${team.name}: Leitung fügt zusammen …');
-        var result = parts.length == 1 ? parts.first.$2 : await _teamAsk(eng, leadSystem, teamMergePrompt(task, parts), maxTokens: 1600);
+        var result = parts.length == 1 ? parts.first.$2 : await _teamAsk(eng, leadSystem, teamMergePrompt(leadTask, parts), maxTokens: 1600);
+        await gate();
         if (result.isEmpty) result = [for (final p in parts) '**${p.$1}**\n${p.$2}'].join('\n\n');
         // 4. Prüfer ohne Vorwissen: sieht nur Auftrag und Ergebnis
-        if (team.review && !_teamStop) {
+        if (team.review) {
           phase(TeamPhase.review, isEnglish ? 'Team ${team.name}: fresh-eyes review …' : 'Team ${team.name}: Prüfer ohne Vorwissen liest …');
           // Der Prüfer liest auch, was auf deine Freigabe wartet – bevor du es siehst
           final drafts = [
@@ -3201,12 +3273,14 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
                     '${(a['subject'] ?? '').isEmpty ? '' : ' · Betreff: ${a['subject']}'}\n${a['body'] ?? ''}',
           ].join('\n---\n');
           final verdict = parseGoldfish(await _teamAsk(eng, '', goldfishPrompt(task, result, drafts: drafts), maxTokens: 450, temperature: 0.1));
+          await gate();
           run
             ..understood = verdict.understood
             ..issues = verdict.issues;
-          if (verdict.issues.isNotEmpty && !_teamStop) {
+          if (verdict.issues.isNotEmpty) {
             phase(TeamPhase.revise, isEnglish ? 'Team ${team.name}: revising …' : 'Team ${team.name}: Leitung bessert nach …');
             final better = await _teamAsk(eng, leadSystem, teamRevisePrompt(task, result, verdict.issues, parts), maxTokens: 1600);
+            await gate();
             if (better.length > 40) {
               result = better;
               run.fixed = true;
@@ -3228,17 +3302,28 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         appLog('Team', '${team.name}: ${busy.length} Mitglied(er), ${run.issues.length} Mängel${run.fixed ? ' (nachgebessert)' : ''}, '
             '${(sw.elapsedMilliseconds / 1000).toStringAsFixed(1)} s (${remote == null ? 'nacheinander' : 'gleichzeitig'})');
         await finish(result);
+        unawaited(tell(run));
       } catch (e) {
-        final msg = e is StateError ? e.message : '$e';
-        appLog('Team', '${team.name}: $msg', error: true);
-        answer.error = msg;
+        // Gestoppt oder abgebrochen: es gibt immer einen Bericht – warum, wie weit, und was schon vorlag
+        final stopped = e is _TeamStopped || _teamStop;
+        final msg = stopped
+            ? (isEnglish ? 'You stopped the team.' : 'Du hast das Team gestoppt.')
+            : (e is StateError ? e.message : '$e');
+        appLog('Team', '${team.name}: ${stopped ? 'gestoppt' : 'abgebrochen'} – $msg', error: !stopped);
+        final report = teamStopReport(run, stopped: stopped, reason: msg, english: isEnglish);
         run
+          ..end = stopped ? TeamEnd.stopped : TeamEnd.failed
+          ..reason = msg
+          ..result = report
           ..finished = DateTime.now()
+          ..paused = false
           ..phase = TeamPhase.done;
+        if (!stopped) answer.error = msg;
         keep();
-        final partial = [for (final s in run.seats) if (s.result.isNotEmpty) '**${s.name}**\n${s.result}'].join('\n\n');
-        await finish(partial);
+        await finish(report);
+        unawaited(tell(run));
       } finally {
+        unawaited(BackgroundWork.end(bgKey));
         if (lead is RemoteBackend) lead.close();
       }
     });
@@ -11276,4 +11361,9 @@ class ChatDecision {
   void answer(NetworkChoice c) {
     if (!done.isCompleted) done.complete(c);
   }
+}
+
+/// Der Nutzer hat ein laufendes Team gestoppt.
+class _TeamStopped implements Exception {
+  const _TeamStopped();
 }

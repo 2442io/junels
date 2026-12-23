@@ -93,9 +93,32 @@ class AgentTeam {
   DateTime? lastRun;
   String lastTask;
 
-  /// Der letzte Lauf (Auftrag, wer was getan hat, Urteil des Prüfers, Ergebnis) – wird mit dem Team abgeglichen,
-  /// damit die Team-Karte auf allen Geräten denselben Stand zeigt.
-  Map<String, dynamic>? last;
+  /// Verlauf der Aufträge, neuester zuerst (höchstens [maxHistory]) – wird mit dem Team abgeglichen, damit Team-Karte
+  /// und Verlauf auf allen Geräten denselben Stand zeigen. Das volle Ergebnis steht jeweils im Chat des Auftrags.
+  final List<Map<String, dynamic>> history = [];
+  static const maxHistory = 20;
+
+  /// Der letzte Lauf
+  Map<String, dynamic>? get last => history.firstOrNull;
+  set last(Map<String, dynamic>? j) {
+    if (j == null) {
+      history.clear();
+    } else {
+      addRun(j);
+    }
+  }
+
+  /// Lauf festhalten: derselbe Lauf (gleiche Kennung) wird ersetzt, ein neuer kommt nach vorn.
+  void addRun(Map<String, dynamic> j) {
+    final id = '${j['id'] ?? ''}';
+    if (id.isNotEmpty) history.removeWhere((x) => x['id'] == id);
+    history.insert(0, j);
+    if (history.length > maxHistory) history.removeRange(maxHistory, history.length);
+  }
+
+  /// Alle Versionen eines Auftrags (gleiche Wurzel), älteste zuerst.
+  List<Map<String, dynamic>> versionsOf(String rootId) =>
+      [for (final h in history) if ('${h['root'] ?? h['id'] ?? ''}' == rootId && rootId.isNotEmpty) h]..sort((a, b) => ((a['v'] ?? 1) as num).compareTo((b['v'] ?? 1) as num));
 
   String get command => slug.isEmpty ? slugify(name) : slug;
 
@@ -121,7 +144,14 @@ class AgentTeam {
         'members': [for (final m in members) m.toJson()],
         'review': review,
         if (leadId.isNotEmpty) 'lead': leadId,
-        if (last != null) 'last': last!,
+        // ältere Fassungen der App lesen nur „last“
+        if (history.isNotEmpty) 'last': history.first,
+        if (history.isNotEmpty)
+          'history': [
+            for (var i = 0; i < history.length; i++)
+              // nur der neueste Lauf trägt das lange Ergebnis mit – die älteren gekürzt (voll im Chat)
+              i == 0 ? history[i] : {...history[i], 'result': TeamRun.cut('${history[i]['result'] ?? ''}', 1500)},
+          ],
       };
 
   factory AgentTeam.fromJson(Map<String, dynamic> j) => AgentTeam(
@@ -131,7 +161,12 @@ class AgentTeam {
         members: [for (final m in (j['members'] as List? ?? const []).take(maxMembers)) TeamMember.fromJson((m as Map).cast())],
         review: j['review'] != false,
         leadId: '${j['lead'] ?? ''}',
-      )..last = (j['last'] as Map?)?.cast<String, dynamic>();
+      )..history.addAll([
+          if (j['history'] is List)
+            for (final h in (j['history'] as List).take(maxHistory)) (h as Map).cast<String, dynamic>()
+          else if (j['last'] is Map)
+            (j['last'] as Map).cast<String, dynamic>(),
+        ]);
 }
 
 /// Alle Teams (teams.json im App-Ordner).
@@ -211,6 +246,17 @@ class TeamLibrary extends ChangeNotifier {
 
 enum TeamPhase { plan, work, merge, review, revise, done }
 
+/// Wie ein Lauf geendet hat
+enum TeamEnd {
+  ok('fertig'),
+  stopped('gestoppt'),
+  failed('abgebrochen');
+
+  const TeamEnd(this.id);
+  final String id;
+  static TeamEnd of(Object? id) => values.where((e) => e.id == id).firstOrNull ?? ok;
+}
+
 /// Was ein Mitglied gerade tut (für die Übersicht).
 class TeamSeat {
   TeamSeat(this.profileId, this.name);
@@ -224,7 +270,23 @@ class TeamSeat {
 }
 
 class TeamRun {
-  TeamRun(this.teamId, this.task, this.seats);
+  TeamRun(this.teamId, this.task, this.seats, {String? id}) : id = id ?? 'r${DateTime.now().microsecondsSinceEpoch}';
+
+  /// Kennung dieses Laufs
+  final String id;
+
+  /// Versionen eines Auftrags hängen zusammen: [rootId] ist der erste Lauf, [version] zählt hoch, [parentId] ist der
+  /// Lauf, aus dem diese Version beauftragt wurde.
+  String rootId = '';
+  String parentId = '';
+  int version = 1;
+
+  /// Wie der Lauf endete – und, wenn nicht fertig, warum (für den Bericht)
+  TeamEnd end = TeamEnd.ok;
+  String reason = '';
+
+  /// Angehalten: läuft nach „Weiter“ an derselben Stelle fort
+  bool paused = false;
   final String teamId;
   final String task;
   final List<TeamSeat> seats;
@@ -242,10 +304,17 @@ class TeamRun {
   String device = '';
   String chatId = '';
 
-  static String _cut(String s, int n) => s.length > n ? '${s.substring(0, n)}…' : s;
+  static String cut(String s, int n) => s.length > n ? '${s.substring(0, n)}…' : s;
+  static String _cut(String s, int n) => cut(s, n);
 
   /// Abgeschlossener Lauf zum Speichern und Abgleichen (lange Texte gekürzt – das ganze Ergebnis steht im Chat).
   Map<String, dynamic> toJson() => {
+        'id': id,
+        'root': rootId.isEmpty ? id : rootId,
+        if (parentId.isNotEmpty) 'parent': parentId,
+        'v': version,
+        'end': end.id,
+        if (reason.isNotEmpty) 'reason': _cut(reason, 500),
         'task': _cut(task, 1200),
         'seats': [
           for (final s in seats) {'p': s.profileId, 'n': s.name, 's': s.state == 'arbeitet' || s.state == 'wartet' ? 'fehler' : s.state, if (s.task.isNotEmpty) 't': _cut(s.task, 400)}
@@ -262,12 +331,21 @@ class TeamRun {
 
   static TeamRun? fromJson(String teamId, Map<String, dynamic>? j) {
     if (j == null) return null;
-    final r = TeamRun(teamId, '${j['task'] ?? ''}', [
-      for (final s in (j['seats'] as List? ?? const []))
-        TeamSeat('${(s as Map)['p'] ?? ''}', '${s['n'] ?? ''}')
-          ..state = '${s['s'] ?? 'frei'}'
-          ..task = '${s['t'] ?? ''}',
-    ])
+    final r = TeamRun(
+        teamId,
+        '${j['task'] ?? ''}',
+        [
+          for (final s in (j['seats'] as List? ?? const []))
+            TeamSeat('${(s as Map)['p'] ?? ''}', '${s['n'] ?? ''}')
+              ..state = '${s['s'] ?? 'frei'}'
+              ..task = '${s['t'] ?? ''}',
+        ],
+        id: j['id'] == null ? null : '${j['id']}')
+      ..rootId = '${j['root'] ?? j['id'] ?? ''}'
+      ..parentId = '${j['parent'] ?? ''}'
+      ..version = (j['v'] as num?)?.toInt() ?? 1
+      ..end = TeamEnd.of(j['end'])
+      ..reason = '${j['reason'] ?? ''}'
       ..phase = TeamPhase.done
       ..understood = '${j['understood'] ?? ''}'
       ..issues = [for (final i in (j['issues'] as List? ?? const [])) '$i']
@@ -280,6 +358,52 @@ class TeamRun {
     return r;
   }
 }
+
+/// Bericht, wenn ein Lauf nicht fertig wurde: warum, wie weit er kam, wer was geliefert hat – und was schon vorliegt.
+String teamStopReport(TeamRun run, {required bool stopped, required String reason, bool english = false}) {
+  final phase = switch (run.phase) {
+    TeamPhase.plan => english ? 'assigning the task' : 'beim Verteilen des Auftrags',
+    TeamPhase.work => english ? 'while the members were working' : 'während die Mitglieder arbeiteten',
+    TeamPhase.merge => english ? 'while combining the contributions' : 'beim Zusammenfügen der Beiträge',
+    TeamPhase.review => english ? 'during the review' : 'bei der Prüfung',
+    TeamPhase.revise => english ? 'while revising' : 'beim Nachbessern',
+    TeamPhase.done => english ? 'at the end' : 'am Ende',
+  };
+  String state(TeamSeat s) => switch (s.state) {
+        'fertig' => english ? 'done' : 'fertig',
+        'frei' => english ? 'not needed' : 'nicht beteiligt',
+        'fehler' => english ? 'no contribution' : 'kein Beitrag',
+        'arbeitet' => english ? 'was working (not finished)' : 'war mitten in der Arbeit (nicht fertig)',
+        _ => english ? 'had not started' : 'noch nicht begonnen',
+      };
+  final parts = [for (final s in run.seats) if (s.result.trim().isNotEmpty) s];
+  return [
+    '## ${stopped ? (english ? 'Stopped' : 'Gestoppt') : (english ? 'Aborted' : 'Abgebrochen')} – ${english ? 'report' : 'Bericht'}',
+    '',
+    '**${english ? 'Why' : 'Warum'}:** ${reason.trim().isEmpty ? (english ? 'unknown' : 'unbekannt') : reason.trim()}',
+    '**${english ? 'Where' : 'Wo'}:** $phase',
+    '',
+    '**${english ? 'Status of the members' : 'Stand der Mitglieder'}:**',
+    for (final s in run.seats) '- ${s.name}: ${state(s)}',
+    '',
+    if (parts.isEmpty)
+      (english ? 'Nothing usable was delivered before that.' : 'Bis dahin lag noch nichts Verwertbares vor.')
+    else ...[
+      '**${english ? 'What was delivered so far (not combined, not reviewed)' : 'Was bis dahin vorlag (nicht zusammengefügt, nicht geprüft)'}:**',
+      '',
+      for (final s in parts) '### ${s.name}\n${s.result.trim()}\n',
+    ],
+    english
+        ? 'You can commission the task again as a new version from the team’s history.'
+        : 'Du kannst den Auftrag im Verlauf des Teams als neue Version noch einmal beauftragen.',
+  ].join('\n');
+}
+
+/// Zusatz für die Leitung, wenn ein Auftrag als neue Version läuft: das Ergebnis der vorigen Version.
+String teamVersionContext(int version, String previousResult, {TeamEnd previousEnd = TeamEnd.ok}) => previousResult.trim().isEmpty
+    ? '\n\nDies ist Version $version dieses Auftrags. Die vorige Version hat kein Ergebnis geliefert.'
+    : '\n\nDies ist Version $version dieses Auftrags. Ergebnis der vorigen Version${previousEnd == TeamEnd.ok ? '' : ' (nicht fertig geworden)'} – '
+        'verbessere es, wiederhole es nicht nur:\n${TeamRun.cut(previousResult.trim(), 2500)}';
 
 /// Laufender bzw. letzter Team-Lauf – die Team-Runde hört darauf.
 class TeamBoard extends ChangeNotifier {

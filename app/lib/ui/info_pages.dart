@@ -14,6 +14,14 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.229.0', [
+    'Team-Verlauf: Die letzten 20 Aufträge eines Teams stehen in der Team-Karte – mit Stand (fertig, gestoppt, abgebrochen), Datum und Gerät. Ein Tipp zeigt den Auftrag in der Karte, die Sprechblase öffnet den Chat mit dem vollen Ergebnis',
+    'Neue Version beauftragen: Pfeil am Auftrag im Verlauf – der Auftrag steht wieder im Eingabefeld (änderbar) und läuft als v2, v3 … Die Versionen hängen zusammen, du wechselst im Ergebnis zwischen ihnen, und die Leitung bekommt das Ergebnis der vorigen Version mit',
+    'Teams laufen im Hintergrund weiter (am Handy als Vordergrunddienst) und melden sich mit einer Mitteilung, wenn sie fertig sind, gestoppt wurden oder abgebrochen haben',
+    'Bei Stopp oder Abbruch gibt es immer einen Bericht: warum, an welcher Stelle, wie weit jedes Mitglied war und was bis dahin schon vorlag – im Chat, in der Team-Karte und im Verlauf',
+    'Pause: In der Team-Karte „Pause“ und „Weiter“. Wer gerade arbeitet, macht seinen Teil fertig, der nächste Schritt wartet. Eine Pause übersteht kein Beenden der App',
+    'Agent-Blatt: Teams sind anfangs eingeklappt',
+  ]),
   ('1.228.1', [
     '„Neues Team“ im Agent-Blatt (über „Agent“ über der Eingabe oder im Schnellmenü) tat nichts: Das Blatt schloss sich, der Dialog für den Namen kam nicht. Behoben – ebenso „Team-Karte öffnen“ und „Neues Team mit diesem Profil“ von dort',
   ]),
