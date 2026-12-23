@@ -125,7 +125,7 @@ jobs:
 
   macos:
     name: macOS-DMG
-    runs-on: macos-14  # macos-latest (15) bekam ab 21.12.2026 keinen Rechner zugeteilt; 14 ist ebenfalls Apple Silicon
+    runs-on: macos-15  # macos-latest (26) bekam ab 21.12.2026 keinen Rechner zugeteilt; 15 ist ebenfalls Apple Silicon (macos-14 gibt es nicht mehr)
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
@@ -141,7 +141,7 @@ jobs:
         uses: actions/cache@v5
         with:
           path: packages/agent_engine/macos/Frameworks/AgentEngine.xcframework
-          key: xcf-macos-${{ hashFiles('scripts/fetch_llama.sh', 'scripts/slim_sd_vocab.py', 'scripts/build_apple_framework.sh', 'packages/agent_engine/src/**') }}
+          key: xcf-macos15-${{ hashFiles('scripts/fetch_llama.sh', 'scripts/slim_sd_vocab.py', 'scripts/build_apple_framework.sh', 'packages/agent_engine/src/**') }}
       - name: Einrichten (inkl. Metal-Framework, nur macOS-Variante)
         env:
           AE_APPLE_TARGETS: macos
