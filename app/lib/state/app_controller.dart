@@ -3132,6 +3132,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         }
         run
           ..result = result
+          ..finished = DateTime.now()
           ..phase = TeamPhase.done;
         team
           ..lastRun = DateTime.now()
@@ -3143,7 +3144,9 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         final msg = e is StateError ? e.message : '$e';
         appLog('Team', '${team.name}: $msg', error: true);
         answer.error = msg;
-        run.phase = TeamPhase.done;
+        run
+          ..finished = DateTime.now()
+          ..phase = TeamPhase.done;
         final partial = [for (final s in run.seats) if (s.result.isNotEmpty) '**${s.name}**\n${s.result}'].join('\n\n');
         await finish(partial);
       } finally {

@@ -641,50 +641,57 @@ void main() {
           ),
         ),
       ),
-      // Team-Runde: links im Lauf (Mitglieder arbeiten), rechts fertig mit Urteil des Prüfers
+      // Team-Karte am Mac (im Lauf) und am Handy (fertig, mit Urteil des Prüfers)
       'b18_team': (
-        const Size(900, 460),
+        const Size(1180, 900),
         Scaffold(
-          body: Row(children: [
+          body: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             for (final done in [false, true])
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Panel(
-                    padding: const EdgeInsets.all(8),
-                    child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      Text(done ? 'Fertig – 8 Mitglieder' : 'Im Lauf – 5 Mitglieder', style: const TextStyle(fontWeight: FontWeight.w600)),
-                      TeamRound(
-                        members: [
-                          for (final (i, n) in (done
-                                  ? ['Recherche', 'Zahlen', 'Recht', 'Texte', 'Übersetzung', 'Büro', 'Technik', 'Kritiker']
-                                  : ['Recherche', 'Zahlen', 'Recht', 'Texte', 'Büro'])
-                              .indexed)
-                            (n, 'zuständig', junelsCostumes.values.toList()[i * 2].$2)
-                        ],
-                        run: () {
-                          final r = TeamRun('t', 'Auftrag', [
-                            for (final n in done
-                                ? ['Recherche', 'Zahlen', 'Recht', 'Texte', 'Übersetzung', 'Büro', 'Technik', 'Kritiker']
-                                : ['Recherche', 'Zahlen', 'Recht', 'Texte', 'Büro'])
-                              TeamSeat(n, n)
-                          ]);
-                          final states = done
-                              ? ['fertig', 'fertig', 'frei', 'fertig', 'frei', 'fertig', 'fehler', 'fertig']
-                              : ['fertig', 'arbeitet', 'wartet', 'wartet', 'frei'];
-                          for (var i = 0; i < states.length; i++) {
-                            r.seats[i].state = states[i];
-                          }
-                          r.phase = done ? TeamPhase.done : TeamPhase.work;
-                          if (done) {
-                            r
-                              ..issues = ['Die Kosten für Jahr 2 fehlen.']
-                              ..fixed = true;
-                          }
-                          return r;
-                        }(),
-                      ),
-                    ]),
+              SizedBox(
+                width: done ? 380 : 800,
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(14),
+                  child: TeamMap(
+                    command: 'finanzen',
+                    members: [
+                      for (final (n, d) in [
+                        ('Recherche', 'Aktuelle Zinssätze und Angebote suchen, mit Quellen'),
+                        ('Zahlen', 'Ersparnis und Kosten durchrechnen'),
+                        ('Recht', 'Vertrag, Fristen und Gebühren prüfen'),
+                        ('Texte', 'Ergebnis verständlich zusammenschreiben'),
+                        ('Kritiker', 'Schwachstellen und Gegenargumente suchen'),
+                        if (!done) ...[('Büro', 'Termine und Unterlagen'), ('Technik', 'Rechner und Tabellen'), ('Übersetzung', 'Englische Quellen')],
+                      ])
+                        (n, d)
+                    ],
+                    run: () {
+                      final names = done
+                          ? ['Recherche', 'Zahlen', 'Recht', 'Texte', 'Kritiker']
+                          : ['Recherche', 'Zahlen', 'Recht', 'Texte', 'Kritiker', 'Büro', 'Technik', 'Übersetzung'];
+                      final r = TeamRun('t', 'Soll ich meinen Kredit umschulden? Bitte mit Zahlen, Fristen und Quellen.', [for (final n in names) TeamSeat(n, n)]);
+                      final states = done ? ['fertig', 'fertig', 'fertig', 'fertig', 'fertig'] : ['fertig', 'arbeitet', 'wartet', 'wartet', 'wartet', 'frei', 'frei', 'frei'];
+                      const tasks = [
+                        'Suche aktuelle Zinssätze für Umschuldungen in Österreich.',
+                        'Rechne die Ersparnis bei 3,2 % statt 4,1 % über die Restlaufzeit.',
+                        'Prüfe Vorfälligkeitsentschädigung und Kündigungsfristen.',
+                        'Schreib die Empfehlung in fünf Sätzen.',
+                        'Nenne die drei größten Risiken.',
+                      ];
+                      for (var i = 0; i < states.length; i++) {
+                        r.seats[i]
+                          ..state = states[i]
+                          ..task = i < tasks.length && states[i] != 'frei' ? tasks[i] : '';
+                      }
+                      r.phase = done ? TeamPhase.done : TeamPhase.work;
+                      if (done) {
+                        r
+                          ..finished = r.started.add(const Duration(seconds: 194))
+                          ..understood = 'Umschulden lohnt sich, wenn der neue Zins mindestens 0,5 Punkte niedriger ist und die Gebühren unter 1 200 € bleiben.'
+                          ..issues = ['Die Kosten für das zweite Jahr fehlen.']
+                          ..fixed = true;
+                      }
+                      return r;
+                    }(),
                   ),
                 ),
               ),

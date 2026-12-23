@@ -38,7 +38,7 @@ import 'conversation_page.dart' show ConversationOptions;
 import 'model_assign_page.dart';
 import 'logins_page.dart';
 import 'costume_picker.dart';
-import 'junels_figure.dart' show junelsCostumes, JunelsPose, JunelsLook;
+import 'junels_figure.dart' show junelsCostumes;
 import 'agent_team_page.dart';
 import '../state/agent_teams.dart' show AgentTeam;
 import 'scan.dart';
@@ -962,9 +962,9 @@ class _ProfileSection extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
               onTap: () => openAgentTeam(context, team.id),
               child: Row(children: [
-                // die ersten Mitglieder als Figuren in ihren Kostümen
-                for (var i = 0; i < team.members.length && i < 4; i++)
-                  Padding(padding: const EdgeInsets.only(right: 2), child: JunelsPose(size: 26, look: JunelsLook(wear: teamWear(team.members[i], i)))),
+                // Mitglieder als Punkte in ihrer Teamfarbe
+                for (var i = 0; i < team.members.length; i++)
+                  Container(width: 8, height: 8, margin: const EdgeInsets.only(right: 3), decoration: BoxDecoration(color: teamColor(context, i), shape: BoxShape.circle)),
                 if (team.members.isNotEmpty) const SizedBox(width: 8),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

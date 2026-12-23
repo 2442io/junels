@@ -1,4 +1,4 @@
-// Agent-Team: die „Team-Runde“ (wer sitzt am Tisch, wer arbeitet gerade, was sagt der Prüfer ohne Vorwissen),
+// Agent-Team: die Team-Karte (Knoten-Diagramm, Karten je Mitglied, Kennzahlen, Urteil des Prüfers, Protokoll),
 // darunter Mitglieder verwalten (höchstens 8 Agent-Profile) und einen Auftrag starten.
 
 import 'dart:math' as math;
@@ -9,7 +9,6 @@ import '../data/models.dart';
 import '../l10n.dart';
 import '../state/agent_teams.dart';
 import '../state/app_scope.dart';
-import 'junels_figure.dart';
 import 'markdown_lite.dart';
 import 'quick_nav.dart';
 import 'theme.dart';
@@ -46,14 +45,6 @@ Future<String?> _askName(BuildContext context, String title, String initial) {
       ],
     ),
   );
-}
-
-/// Kostüm eines Mitglieds: das gewählte, sonst eines nach dem Platz am Tisch (jeder sieht anders aus).
-JunelsWear teamWear(TeamMember m, int index) {
-  final own = junelsCostumes[m.costume];
-  if (own != null) return own.$2;
-  final all = junelsCostumes.values.toList();
-  return all[index % all.length].$2;
 }
 
 class AgentTeamPage extends StatefulWidget {
@@ -131,19 +122,15 @@ class _AgentTeamPageState extends State<AgentTeamPage> {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 760),
               child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
-                // ------------------------------------------------------- Team-Runde
-                Panel(
-                  padding: const EdgeInsets.fromLTRB(8, 12, 8, 12),
-                  child: Column(children: [
-                    TeamRound(
-                      members: [for (var i = 0; i < members.length; i++) (nameOf(members[i]), members[i].duty, teamWear(members[i], team.members.indexOf(members[i])))],
-                      run: run,
-                      review: team.review,
-                    ),
-                    const SizedBox(height: 8),
-                    _PhaseStrip(run: run, review: team.review, active: active),
-                  ]),
+                // ------------------------------------------------------- Team-Karte
+                TeamMap(
+                  members: [for (final m in members) (nameOf(m), m.duty)],
+                  run: run,
+                  review: team.review,
+                  command: team.command,
                 ),
+                const SizedBox(height: 10),
+                _PhaseStrip(run: run, review: team.review, active: active),
                 const SizedBox(height: 12),
                 // ------------------------------------------------------- Auftrag
                 Panel(
@@ -209,11 +196,6 @@ class _AgentTeamPageState extends State<AgentTeamPage> {
                       ]),
                       const SizedBox(height: 8),
                       MarkdownLite(run.result),
-                      if (run.issues.isNotEmpty) ...[
-                        const SizedBox(height: 10),
-                        Text(tr('Das hat der Prüfer ohne Vorwissen bemängelt:'), style: t.labelMedium),
-                        for (final i in run.issues) Padding(padding: const EdgeInsets.only(top: 4), child: Text('• $i', style: t.bodySmall)),
-                      ],
                     ]),
                   ),
                 ],
@@ -315,21 +297,13 @@ class _MemberRowState extends State<_MemberRow> {
       child: Panel(
         padding: const EdgeInsets.fromLTRB(8, 8, 4, 8),
         child: Row(children: [
-          // Kostüm: antippen wechselt zum nächsten
-          Tooltip(
-            message: tr('Kostüm wechseln'),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(Ui.r),
-              onTap: widget.locked
-                  ? null
-                  : () {
-                      final keys = junelsCostumes.keys.toList();
-                      final now = keys.indexOf(m.costume);
-                      m.costume = keys[((now < 0 ? widget.index : now) + 1) % keys.length];
-                      widget.onChanged();
-                    },
-              child: SizedBox(width: 56, height: 56, child: Center(child: JunelsPose(size: 40, look: JunelsLook(wear: teamWear(m, widget.index))))),
-            ),
+          Container(
+            width: 34,
+            height: 34,
+            margin: const EdgeInsets.only(left: 4),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: teamColor(context, widget.index), width: 1.6)),
+            child: Text(_no(widget.index), style: TextStyle(fontFamily: Ui.mono, fontSize: 11, fontWeight: FontWeight.w700, color: teamColor(context, widget.index))),
           ),
           const SizedBox(width: 8),
           Expanded(
@@ -366,178 +340,377 @@ class _MemberRowState extends State<_MemberRow> {
   }
 }
 
-/// Die Team-Runde: Mitglieder im Kreis um die Leitung, Linien zeigen, wer gerade einen Teilauftrag hat;
-/// der Prüfer ohne Vorwissen sitzt abseits – er war beim Gespräch nicht dabei.
-class TeamRound extends StatelessWidget {
-  const TeamRound({super.key, required this.members, this.run, this.review = true, this.height = 320});
+/// Farbe eines Mitglieds (Platz 1–8) – Knoten, Karte und Protokoll tragen dieselbe.
+Color teamColor(BuildContext context, int index) {
+  final c = AppColors.of(context);
+  final all = [c.amber, c.red, c.violet, c.mint, c.blue, const Color(0xFFE8A0C8), const Color(0xFF9AD0E6), const Color(0xFFC9D98A)];
+  return all[index % all.length];
+}
 
-  /// (Name, Zuständigkeit, Kostüm)
-  final List<(String, String, JunelsWear)> members;
+String _no(int i) => (i + 1).toString().padLeft(2, '0');
+
+/// Die Team-Karte: Knoten-Diagramm (Leitung in der Mitte, Mitglieder 01–08 auf dem Ring), daneben je Mitglied eine
+/// Karte mit Zuständigkeit, Teilauftrag und Stand; darunter Kennzahlen, das Urteil des Prüfers und das Protokoll.
+class TeamMap extends StatelessWidget {
+  const TeamMap({super.key, required this.members, this.run, this.review = true, this.command = ''});
+
+  /// (Name, Zuständigkeit)
+  final List<(String, String)> members;
   final TeamRun? run;
   final bool review;
-  final double height;
+  final String command;
 
-  /// Platz i von n auf dem Kreis (oben beginnend, im Uhrzeigersinn) – als Anteil der Fläche.
-  static Offset seat(int i, int n) {
+  /// Knoten i von n auf dem Ring (oben beginnend, im Uhrzeigersinn) – als Anteil der Fläche.
+  static Offset node(int i, int n) {
     final a = -math.pi / 2 + 2 * math.pi * i / math.max(n, 1);
-    return Offset(0.5 + 0.36 * math.cos(a), 0.42 + 0.30 * math.sin(a));
+    return Offset(0.5 + 0.27 * math.cos(a), 0.5 + 0.27 * math.sin(a));
   }
+
+  String _state(int i) => run != null && i < run!.seats.length ? run!.seats[i].state : '';
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final n = members.length;
+    final hub = AspectRatio(
+      aspectRatio: 1,
+      child: CustomPaint(
+        painter: _HubPainter(
+          n: n,
+          colors: [for (var i = 0; i < n; i++) teamColor(context, i)],
+          states: [for (var i = 0; i < n; i++) _state(i)],
+          leadBusy: const {TeamPhase.plan, TeamPhase.merge, TeamPhase.revise}.contains(run?.phase),
+          ink: c.muted,
+          faint: c.border,
+          panel: c.panel,
+          textStyle: TextStyle(fontFamily: Ui.mono, fontSize: 10, fontWeight: FontWeight.w700, color: c.muted),
+          lead: tr('Leitung').toUpperCase(),
+        ),
+      ),
+    );
+    Widget card(int i) => _MemberCard(
+          no: _no(i),
+          color: teamColor(context, i),
+          name: members[i].$1,
+          duty: members[i].$2,
+          state: _state(i),
+          task: run != null && i < run!.seats.length ? run!.seats[i].task : '',
+        );
+    return LayoutBuilder(builder: (context, box) {
+      final wide = box.maxWidth >= 680;
+      final left = [for (var i = 0; i < n; i++) if (i >= (n + 1) ~/ 2) i].reversed.toList(); // linke Hälfte des Rings, von oben
+      final right = [for (var i = 0; i < n; i++) if (i < (n + 1) ~/ 2) i];
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        _TaskBar(task: run?.task ?? '', command: command, members: n, review: review),
+        const SizedBox(height: 10),
+        if (wide)
+          Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+            Expanded(child: Column(mainAxisSize: MainAxisSize.min, children: [for (final i in left) card(i)])),
+            SizedBox(width: math.min(340.0, box.maxWidth * 0.4), child: hub),
+            Expanded(child: Column(mainAxisSize: MainAxisSize.min, children: [for (final i in right) card(i)])),
+          ])
+        else ...[
+          Center(child: SizedBox(width: math.min(300.0, box.maxWidth), child: hub)),
+          for (var i = 0; i < n; i++) card(i),
+        ],
+        if (n == 0)
+          Padding(
+            padding: const EdgeInsets.only(top: 4, bottom: 8),
+            child: Text(tr('Noch keine Mitglieder – füge unten Agent-Profile hinzu.'), textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
+          ),
+        const SizedBox(height: 10),
+        _Scoreboard(run: run, members: n, review: review),
+        if (run != null) ...[
+          const SizedBox(height: 10),
+          _RunLog(run: run!, colorOf: (i) => teamColor(context, i)),
+        ],
+      ]);
+    });
+  }
+}
+
+/// Kopfzeile: der Auftrag und woraus das Team besteht.
+class _TaskBar extends StatelessWidget {
+  const _TaskBar({required this.task, required this.command, required this.members, required this.review});
+  final String task, command;
+  final int members;
+  final bool review;
 
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     final t = Theme.of(context).textTheme;
-    final n = members.length;
-    String stateOf(int i) => run != null && i < run!.seats.length ? run!.seats[i].state : '';
-    Color ring(String s) => switch (s) { 'arbeitet' => c.amber, 'fertig' => c.mint, 'fehler' => c.red, 'frei' => c.faint, 'wartet' => c.violet, _ => c.border };
-    JunelsMood mood(String s) => switch (s) { 'arbeitet' => JunelsMood.working, 'fertig' => JunelsMood.done, 'fehler' => JunelsMood.warn, _ => JunelsMood.idle };
-    final phase = run?.phase;
-    final leadMood = switch (phase) {
-      TeamPhase.plan || TeamPhase.merge || TeamPhase.revise => JunelsMood.working,
-      TeamPhase.done => JunelsMood.done,
-      _ => JunelsMood.idle,
+    Widget chip(IconData icon, String text) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+          decoration: BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(8), border: Border.all(color: c.border)),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(icon, size: 13, color: c.muted),
+            const SizedBox(width: 5),
+            Text(text, style: t.labelSmall?.copyWith(fontSize: 11)),
+          ]),
+        );
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Text(tr('Auftrag').toUpperCase(), style: TextStyle(fontFamily: Ui.mono, fontSize: 10, letterSpacing: 1.2, fontWeight: FontWeight.w700, color: c.muted)),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(task.isEmpty ? tr('noch keiner – unten eingeben') : task,
+              maxLines: 2, overflow: TextOverflow.ellipsis, style: t.bodyMedium?.copyWith(fontWeight: task.isEmpty ? FontWeight.w400 : FontWeight.w600, color: task.isEmpty ? c.muted : null)),
+        ),
+      ]),
+      const SizedBox(height: 8),
+      Wrap(spacing: 6, runSpacing: 6, children: [
+        if (command.isNotEmpty) chip(Icons.terminal, '/$command'),
+        chip(Icons.hub_outlined, tr('Leitung verteilt')),
+        chip(Icons.group_outlined, '$members/${AgentTeam.maxMembers} ${tr('Agents')}'),
+        chip(review ? Icons.verified_outlined : Icons.remove_circle_outline, review ? tr('Prüfer ohne Vorwissen') : tr('ohne Prüfer')),
+      ]),
+    ]);
+  }
+}
+
+class _MemberCard extends StatelessWidget {
+  const _MemberCard({required this.no, required this.color, required this.name, required this.duty, required this.state, required this.task});
+  final String no, name, duty, state, task;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final t = Theme.of(context).textTheme;
+    final (label, tone) = switch (state) {
+      'arbeitet' => (tr('arbeitet'), c.amber),
+      'fertig' => (tr('fertig'), c.mint),
+      'fehler' => (tr('kein Beitrag'), c.red),
+      'frei' => (tr('diesmal frei'), c.faint),
+      'wartet' => (tr('wartet'), c.muted),
+      _ => ('', c.muted),
     };
-    final goldMood = switch (phase) {
-      TeamPhase.review => JunelsMood.working,
-      TeamPhase.revise => JunelsMood.ask,
-      TeamPhase.done => (run!.issues.isEmpty || run!.fixed) ? JunelsMood.done : JunelsMood.ask,
-      _ => JunelsMood.idle,
-    };
-    return SizedBox(
-      height: height,
-      child: LayoutBuilder(builder: (context, box) {
-        final w = box.maxWidth, h = box.maxHeight;
-        Offset at(int i) => Offset(seat(i, n).dx * w, seat(i, n).dy * h);
-        final center = Offset(0.5 * w, 0.42 * h);
-        final small = w < 420;
-        final fig = small ? 36.0 : 44.0;
-        final label = small ? 78.0 : 110.0;
-        return Stack(clipBehavior: Clip.none, children: [
-          Positioned.fill(
-            child: CustomPaint(
-              painter: _RoundPainter(
-                center: center,
-                seats: [for (var i = 0; i < n; i++) at(i)],
-                colors: [for (var i = 0; i < n; i++) ring(stateOf(i))],
-                live: [for (var i = 0; i < n; i++) const {'arbeitet', 'fertig', 'wartet'}.contains(stateOf(i))],
-                table: c.raised,
-                tableLine: c.border,
-              ),
-            ),
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.fromLTRB(10, 8, 10, 9),
+      decoration: BoxDecoration(
+        color: c.panel,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: state == 'arbeitet' ? color : c.border, width: state == 'arbeitet' ? 1.4 : 1),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        Row(children: [
+          Container(width: 7, height: 7, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+          const SizedBox(width: 6),
+          Text(no, style: TextStyle(fontFamily: Ui.mono, fontSize: 10.5, fontWeight: FontWeight.w700, color: color)),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(name.toUpperCase(),
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: t.labelSmall?.copyWith(fontWeight: FontWeight.w700, letterSpacing: 0.8, fontSize: 11)),
           ),
-          // Leitung in der Mitte: kennt den ganzen Auftrag
-          Positioned(
-            left: center.dx - 60,
-            top: center.dy - 34,
-            width: 120,
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              JunelsPose(mood: leadMood, size: fig + 8),
-              const SizedBox(height: 2),
-              Text(tr('Leitung'), style: t.labelSmall?.copyWith(fontWeight: FontWeight.w700)),
-            ]),
+          if (label.isNotEmpty) Text(label, style: t.labelSmall?.copyWith(color: tone, fontSize: 10.5, fontWeight: FontWeight.w600)),
+        ]),
+        if (duty.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Text(duty, maxLines: 2, overflow: TextOverflow.ellipsis, style: t.bodySmall?.copyWith(color: c.muted, fontSize: 11.5)),
+        ],
+        if (task.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+            decoration: BoxDecoration(color: c.raised, borderRadius: BorderRadius.circular(6)),
+            child: Text(task, maxLines: 2, overflow: TextOverflow.ellipsis, style: t.bodySmall?.copyWith(fontSize: 11.5)),
           ),
-          for (var i = 0; i < n; i++)
-            Positioned(
-              left: at(i).dx - label / 2,
-              top: at(i).dy - fig / 2 - 6,
-              width: label,
-              child: Tooltip(
-                message: [
-                  members[i].$1,
-                  if (members[i].$2.isNotEmpty) '${tr('Zuständig für')}: ${members[i].$2}',
-                  if (run != null && i < run!.seats.length && run!.seats[i].task.isNotEmpty) '${tr('Teilauftrag')}: ${run!.seats[i].task}',
-                ].join('\n'),
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Container(
-                    padding: const EdgeInsets.all(3),
-                    decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: ring(stateOf(i)), width: 2), color: c.panel),
-                    child: JunelsPose(mood: mood(stateOf(i)), size: fig, look: JunelsLook(wear: members[i].$3)),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(members[i].$1, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: t.labelSmall?.copyWith(fontWeight: FontWeight.w600)),
-                  if (stateOf(i).isNotEmpty || members[i].$2.isNotEmpty)
-                    Text(
-                      switch (stateOf(i)) { 'arbeitet' => tr('arbeitet …'), 'fertig' => tr('fertig'), 'fehler' => tr('kein Beitrag'), 'frei' => tr('diesmal frei'), 'wartet' => tr('ist gleich dran'), _ => members[i].$2 },
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                      style: t.labelSmall?.copyWith(color: stateOf(i).isEmpty ? c.muted : ring(stateOf(i)), fontSize: 10.5),
-                    ),
-                ]),
-              ),
-            ),
-          if (n == 0)
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 18,
-              child: Text(tr('Die Plätze am Tisch sind noch frei.'), textAlign: TextAlign.center, style: t.bodySmall),
-            ),
-          // Prüfer ohne Vorwissen: abseits, sieht nur das Ergebnis
-          if (review)
-            Positioned(
-              right: 4,
-              bottom: 0,
-              width: small ? 96 : 130,
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Container(
-                  padding: const EdgeInsets.all(3),
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: c.panel,
-                    border: Border.all(color: phase == TeamPhase.review ? c.amber : (phase == TeamPhase.done ? (run!.issues.isEmpty || run!.fixed ? c.mint : c.amber) : c.border), width: 2),
-                  ),
-                  child: JunelsPose(mood: goldMood, size: fig - 6, look: const JunelsLook(wear: JunelsWear.detective)),
-                ),
-                const SizedBox(height: 2),
-                Text(tr('Prüfer ohne Vorwissen'), maxLines: 2, textAlign: TextAlign.center, style: t.labelSmall?.copyWith(fontSize: 10.5, color: c.muted)),
-              ]),
-            ),
-        ]);
-      }),
+        ],
+      ]),
     );
   }
 }
 
-class _RoundPainter extends CustomPainter {
-  _RoundPainter({required this.center, required this.seats, required this.colors, required this.live, required this.table, required this.tableLine});
-  final Offset center;
-  final List<Offset> seats;
+/// Kennzahlen des Laufs und das Urteil des Prüfers ohne Vorwissen.
+class _Scoreboard extends StatelessWidget {
+  const _Scoreboard({required this.run, required this.members, required this.review});
+  final TeamRun? run;
+  final int members;
+  final bool review;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final t = Theme.of(context).textTheme;
+    final r = run;
+    final busy = r == null ? 0 : r.seats.where((s) => s.task.isNotEmpty).length;
+    final done = r == null ? 0 : r.seats.where((s) => s.state == 'fertig').length;
+    final secs = r == null ? 0 : (r.finished ?? DateTime.now()).difference(r.started).inSeconds;
+    Widget tile(String label, String value, {Color? color}) => Expanded(
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(10, 8, 10, 9),
+            decoration: BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(10), border: Border.all(color: c.border)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.labelSmall?.copyWith(color: c.muted, fontSize: 10.5)),
+              const SizedBox(height: 3),
+              Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: color, height: 1.1)),
+            ]),
+          ),
+        );
+    final verdict = r == null || r.phase != TeamPhase.done || !review
+        ? null
+        : (r.issues.isEmpty ? (tr('keine Mängel'), c.mint) : ('${r.issues.length} · ${r.fixed ? tr('behoben') : tr('offen')}', r.fixed ? c.mint : c.amber));
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(children: [
+        tile(tr('Im Team'), '$members/${AgentTeam.maxMembers}'),
+        const SizedBox(width: 8),
+        tile(tr('Beteiligt'), r == null ? '–' : '$busy'),
+        const SizedBox(width: 8),
+        tile(tr('Fertig'), r == null ? '–' : '$done/$busy', color: r != null && busy > 0 && done == busy ? c.mint : null),
+        const SizedBox(width: 8),
+        tile(tr('Dauer'), r == null ? '–' : '${secs ~/ 60}:${(secs % 60).toString().padLeft(2, '0')}'),
+      ]),
+      if (review && r != null && (r.understood.isNotEmpty || r.issues.isNotEmpty || r.phase == TeamPhase.review)) ...[
+        const SizedBox(height: 8),
+        Container(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+          decoration: BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(10), border: Border.all(color: c.border)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Icon(Icons.verified_outlined, size: 15, color: verdict?.$2 ?? c.muted),
+              const SizedBox(width: 6),
+              Expanded(child: Text(tr('Prüfer ohne Vorwissen'), style: t.labelMedium?.copyWith(fontWeight: FontWeight.w700))),
+              Text(verdict?.$1 ?? tr('liest …'), style: t.labelSmall?.copyWith(color: verdict?.$2 ?? c.amber, fontWeight: FontWeight.w600)),
+            ]),
+            if (r.understood.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text('${tr('So hat er es verstanden')}: ${r.understood}', style: t.bodySmall),
+            ],
+            for (final i in r.issues)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Padding(padding: const EdgeInsets.only(top: 5, right: 7), child: Container(width: 5, height: 5, decoration: BoxDecoration(color: r.fixed ? c.mint : c.amber, shape: BoxShape.circle))),
+                  Expanded(child: Text(i, style: t.bodySmall)),
+                ]),
+              ),
+          ]),
+        ),
+      ],
+    ]);
+  }
+}
+
+/// Protokoll: wer was getan hat, mit Stand.
+class _RunLog extends StatelessWidget {
+  const _RunLog({required this.run, required this.colorOf});
+  final TeamRun run;
+  final Color Function(int) colorOf;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final t = Theme.of(context).textTheme;
+    final rows = <(Color, String, String, String, Color)>[
+      (c.muted, tr('Leitung'), tr('Auftrag verteilt'), run.phase == TeamPhase.plan ? tr('läuft') : tr('fertig'), run.phase == TeamPhase.plan ? c.amber : c.mint),
+      for (var i = 0; i < run.seats.length; i++)
+        if (run.seats[i].task.isNotEmpty)
+          (
+            colorOf(i),
+            run.seats[i].name,
+            run.seats[i].task,
+            switch (run.seats[i].state) { 'arbeitet' => tr('läuft'), 'fertig' => tr('fertig'), 'fehler' => tr('kein Beitrag'), _ => tr('wartet') },
+            switch (run.seats[i].state) { 'arbeitet' => c.amber, 'fertig' => c.mint, 'fehler' => c.red, _ => c.muted },
+          ),
+      if (run.phase.index >= TeamPhase.merge.index)
+        (c.muted, tr('Leitung'), tr('Beiträge zusammengefügt'), run.phase == TeamPhase.merge ? tr('läuft') : tr('fertig'), run.phase == TeamPhase.merge ? c.amber : c.mint),
+      if (run.phase == TeamPhase.revise || run.fixed)
+        (c.muted, tr('Leitung'), tr('nach dem Prüfer nachgebessert'), run.phase == TeamPhase.revise ? tr('läuft') : tr('fertig'), run.phase == TeamPhase.revise ? c.amber : c.mint),
+    ];
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+      decoration: BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(10), border: Border.all(color: c.border)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(tr('Protokoll').toUpperCase(), style: TextStyle(fontFamily: Ui.mono, fontSize: 10, letterSpacing: 1.2, fontWeight: FontWeight.w700, color: c.muted)),
+        const SizedBox(height: 4),
+        for (final r in rows)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Row(children: [
+              Container(width: 6, height: 6, decoration: BoxDecoration(color: r.$1, shape: BoxShape.circle)),
+              const SizedBox(width: 8),
+              SizedBox(width: 92, child: Text(r.$2, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: Ui.mono, fontSize: 11, color: r.$1 == c.muted ? c.muted : r.$1))),
+              Expanded(child: Text(r.$3, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.bodySmall?.copyWith(fontSize: 11.5))),
+              const SizedBox(width: 8),
+              Text(r.$4, style: t.labelSmall?.copyWith(color: r.$5, fontSize: 10.5, fontWeight: FontWeight.w600)),
+            ]),
+          ),
+      ]),
+    );
+  }
+}
+
+/// Knoten-Diagramm: feine Ringe, in der Mitte die Leitung als Punktwolke, auf dem Ring je Mitglied ein nummerierter
+/// Knoten mit Strahlen nach außen (kräftig, wenn es arbeitet oder fertig ist).
+class _HubPainter extends CustomPainter {
+  _HubPainter({required this.n, required this.colors, required this.states, required this.leadBusy, required this.ink, required this.faint, required this.panel, required this.textStyle, required this.lead});
+  final int n;
   final List<Color> colors;
-  final List<bool> live;
-  final Color table, tableLine;
+  final List<String> states;
+  final bool leadBusy;
+  final Color ink, faint, panel;
+  final TextStyle textStyle;
+  final String lead;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final r = math.min(size.width, size.height) * 0.17;
-    // der Tisch
-    canvas.drawCircle(center, r, Paint()..color = table);
-    canvas.drawCircle(
-        center,
-        r,
-        Paint()
-          ..color = tableLine
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.2);
-    // Verbindungen: Leitung ↔ Mitglied (kräftig, wenn das Mitglied einen Teilauftrag hat)
-    for (var i = 0; i < seats.length; i++) {
-      final d = seats[i] - center;
-      final len = d.distance;
-      if (len <= r) continue;
-      final from = center + d / len * r;
-      final to = center + d / len * (len - 30);
-      canvas.drawLine(
-          from,
-          to,
-          Paint()
-            ..color = live[i] ? colors[i] : tableLine
-            ..strokeWidth = live[i] ? 2 : 1
-            ..strokeCap = StrokeCap.round);
+    final s = size.shortestSide;
+    final center = Offset(size.width / 2, size.height / 2);
+    final thin = Paint()
+      ..color = faint
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    canvas.drawCircle(center, s * 0.27, thin);
+    canvas.drawCircle(center, s * 0.44, thin..color = faint.withValues(alpha: 0.45));
+    // Leitung: Punktwolke (fest ausgewürfelt, damit sie bei jedem Zeichnen gleich aussieht)
+    final rnd = math.Random(7);
+    final dot = Paint()..color = (leadBusy ? ink : ink.withValues(alpha: 0.55));
+    for (var i = 0; i < 90; i++) {
+      final a = rnd.nextDouble() * 2 * math.pi, d = math.sqrt(rnd.nextDouble()) * s * 0.105;
+      canvas.drawCircle(center + Offset(math.cos(a), math.sin(a)) * d, rnd.nextDouble() * 1.1 + 0.5, dot);
+    }
+    final tp = TextPainter(text: TextSpan(text: lead, style: textStyle.copyWith(letterSpacing: 1.4, fontSize: 9)), textDirection: TextDirection.ltr)..layout();
+    tp.paint(canvas, center + Offset(-tp.width / 2, s * 0.125));
+    for (var i = 0; i < n; i++) {
+      final p = Offset(TeamMap.node(i, n).dx * size.width, TeamMap.node(i, n).dy * size.height);
+      final dir = (p - center) / (p - center).distance;
+      final st = states[i];
+      final on = st == 'arbeitet' || st == 'fertig';
+      final col = st == 'frei' || st == 'fehler' ? faint : colors[i];
+      // Speiche zur Leitung
+      canvas.drawLine(center + dir * s * 0.12, p - dir * 13, Paint()
+        ..color = on ? col : faint
+        ..strokeWidth = on ? 1.6 : 1);
+      // Strahlen nach außen mit Punkten
+      final base = math.atan2(dir.dy, dir.dx);
+      final r2 = math.Random(31 + i);
+      for (var k = -3; k <= 3; k++) {
+        final a = base + k * 0.24;
+        final len = s * (0.085 + r2.nextDouble() * 0.06);
+        final from = p + Offset(math.cos(a), math.sin(a)) * 13;
+        final to = p + Offset(math.cos(a), math.sin(a)) * (13 + len);
+        canvas.drawLine(from, to, Paint()
+          ..color = (on ? ink : faint)
+          ..strokeWidth = 0.9);
+        canvas.drawCircle(to, on ? 2.1 : 1.6, Paint()..color = on ? (k.isEven ? col : ink) : faint);
+      }
+      // Knoten mit Nummer
+      canvas.drawCircle(p, 12, Paint()..color = panel);
+      canvas.drawCircle(p, 12, Paint()
+        ..color = col
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = st == 'arbeitet' ? 2.4 : 1.6);
+      if (st == 'fertig') canvas.drawCircle(p, 12, Paint()..color = col.withValues(alpha: 0.18));
+      final np = TextPainter(text: TextSpan(text: _no(i), style: textStyle.copyWith(color: col == faint ? ink : col)), textDirection: TextDirection.ltr)..layout();
+      np.paint(canvas, p - Offset(np.width / 2, np.height / 2));
     }
   }
 
   @override
-  bool shouldRepaint(covariant _RoundPainter old) => true;
+  bool shouldRepaint(covariant _HubPainter old) => true;
 }
 
 /// Ablauf als Leiste: Verteilen → Arbeiten → Zusammenfügen → Prüfen → Fertig.

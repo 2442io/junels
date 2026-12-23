@@ -1723,34 +1723,46 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
       expect(teamMergePrompt('A', [('Zahlen', 'x'), ('Recht', '')]), contains('(kein Beitrag)'));
     });
 
-    testWidgets('Team-Runde zeichnet 0 bis 8 Mitglieder ohne Überlauf', (tester) async {
-      for (final n in [0, 1, 5, 8]) {
-        final run = TeamRun('t', 'Auftrag', [for (var i = 0; i < n; i++) TeamSeat('p$i', 'Agent $i')])..phase = TeamPhase.work;
-        for (var i = 0; i < n; i++) {
-          run.seats[i].state = const ['arbeitet', 'fertig', 'wartet', 'frei', 'fehler'][i % 5];
-        }
-        await tester.pumpWidget(MaterialApp(
-          theme: buildTheme(Brightness.dark),
-          home: Scaffold(
-            body: Center(
-              child: SizedBox(
-                width: 360,
-                child: TeamRound(members: [for (var i = 0; i < n; i++) ('Agent $i', 'zuständig für Sache $i', teamWear(TeamMember(profileId: 'p$i'), i))], run: run),
+    testWidgets('Team-Karte zeichnet 0 bis 8 Mitglieder ohne Überlauf – schmal und breit', (tester) async {
+      for (final width in [340.0, 760.0]) {
+        for (final n in [0, 1, 5, 8]) {
+          final run = TeamRun('t', 'Soll ich den Kredit umschulden? Bitte mit Zahlen und Quellen.', [for (var i = 0; i < n; i++) TeamSeat('p$i', 'Agent $i')])
+            ..phase = TeamPhase.done
+            ..understood = 'Umschulden lohnt sich ab einem halben Prozentpunkt.'
+            ..issues = ['Die Kosten der Umschuldung fehlen.']
+            ..fixed = true;
+          for (var i = 0; i < n; i++) {
+            run.seats[i]
+              ..state = const ['arbeitet', 'fertig', 'wartet', 'frei', 'fehler'][i % 5]
+              ..task = i % 5 == 3 ? '' : 'Teilauftrag $i mit einer längeren Beschreibung, die umbrechen muss';
+          }
+          tester.view.physicalSize = Size(width, 1600);
+          tester.view.devicePixelRatio = 1;
+          await tester.pumpWidget(MaterialApp(
+            theme: buildTheme(Brightness.dark),
+            home: Scaffold(
+              body: SingleChildScrollView(
+                padding: const EdgeInsets.all(12),
+                child: TeamMap(members: [for (var i = 0; i < n; i++) ('Agent $i', 'zuständig für Sache $i')], run: run, command: 'finanzen'),
               ),
             ),
-          ),
-        ));
-        expect(tester.takeException(), isNull);
-        expect(find.text('Leitung'), findsOneWidget);
-        expect(find.text('Prüfer ohne Vorwissen'), findsOneWidget);
+          ));
+          expect(tester.takeException(), isNull);
+          expect(find.text('PROTOKOLL'), findsOneWidget);
+          expect(find.text('Prüfer ohne Vorwissen'), findsWidgets);
+          if (n > 0) expect(find.text('AGENT 0'), findsOneWidget);
+        }
       }
-      // Plätze liegen auf dem Kreis und nicht aufeinander
-      final seats = [for (var i = 0; i < 8; i++) TeamRound.seat(i, 8)];
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+      // Knoten liegen auf dem Ring und nicht aufeinander
+      final nodes = [for (var i = 0; i < 8; i++) TeamMap.node(i, 8)];
       for (var a = 0; a < 8; a++) {
         for (var b = a + 1; b < 8; b++) {
-          expect((seats[a] - seats[b]).distance, greaterThan(0.2));
+          expect((nodes[a] - nodes[b]).distance, greaterThan(0.15));
         }
       }
     });
+  });
   });
 }

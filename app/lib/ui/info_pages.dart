@@ -18,8 +18,8 @@ const changelog = <(String, List<String>)>[
     'Agent-Teams: Stell aus deinen Agent-Profilen ein Team zusammen (höchstens 8 Agents). Einstellungen → Agent-Profil → Teams: „Neues Team“ oder das gewählte Profil mit „zu Team“ in ein Team setzen; je Mitglied eine Zeile, wofür es zuständig ist',
     'So arbeitet ein Team: Die Leitung verteilt den Auftrag, jedes Mitglied erledigt seinen Teil mit seinem eigenen Profil (System-Prompt, Temperatur, Werkzeuge zum Nachschlagen), die Leitung fügt zusammen. Mit Cloud oder eigenem Server gleichzeitig, auf dem Gerät nacheinander',
     'Prüfer ohne Vorwissen (nach der Idee „Elefant und Goldfisch“): liest am Ende nur Auftrag und Ergebnis – nicht das Gespräch, nicht die Beiträge. Er erklärt das Ergebnis in eigenen Worten und nennt Mängel; dann bessert die Leitung einmal nach. Je Team abschaltbar',
-    'Team-Runde: die Mitglieder als Figuren in Kostümen im Kreis um die Leitung – du siehst, wer gerade arbeitet, wer fertig ist und was der Prüfer sagt. Kostüm je Mitglied durch Antippen wechseln',
-    'Starten: in der Team-Runde, im Chat mit /teamname Auftrag – und damit auch als geplante Aufgabe. Teams werden mit den Profilen zwischen deinen Geräten abgeglichen',
+    'Team-Karte: Knoten-Diagramm mit der Leitung in der Mitte und den Mitgliedern 01–08 auf dem Ring, daneben je Mitglied eine Karte mit Zuständigkeit, Teilauftrag und Stand; darunter Kennzahlen, das Urteil des Prüfers und ein Protokoll',
+    'Starten: in der Team-Karte, im Chat mit /teamname Auftrag – und damit auch als geplante Aufgabe. Teams werden mit den Profilen zwischen deinen Geräten abgeglichen',
     'Im Team darf niemand senden, ändern oder kaufen – Mitglieder schlagen nur nach (Web, Wissensbasis, Kalender lesen, rechnen)',
   ]),
   ('1.223.0', [

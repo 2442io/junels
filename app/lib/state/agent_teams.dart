@@ -180,6 +180,7 @@ class TeamRun {
   bool fixed = false;
   String result = '';
   final DateTime started = DateTime.now();
+  DateTime? finished;
 }
 
 /// Laufender bzw. letzter Team-Lauf – die Team-Runde hört darauf.
