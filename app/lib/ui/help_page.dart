@@ -908,8 +908,12 @@ Unter jeder Antwort steht, welches Modell geantwortet hat. Einstellen und Modell
     title: 'Agent-Profile & Werkzeuge',
     summary: 'Verhalten des Agenten und seine Werkzeuge einstellen.',
     open: 'settings:agent',
-    keywords: 'profil pro chat ordner system prompt werkzeuge tools temperatur schritte modell internet',
-    body: '''Unter Einstellungen → **Agent & Werkzeuge**:
+    keywords: 'profil pro chat ordner system prompt werkzeuge tools temperatur schritte modell internet team teams agenten gruppe leitung prüfer goldfisch elefant mitglieder',
+    body: '''**Teams aus Agent-Profilen:** Einstellungen → Agent-Profil → **Teams** → *Neues Team* (oder das gewählte Profil mit *zu Team* in ein Team setzen). Höchstens 8 Agents je Team; schreib zu jedem, wofür es zuständig ist. Starten in der Team-Runde oder im Chat mit **/teamname Auftrag** (so auch als geplante Aufgabe). Die Leitung verteilt, jedes Mitglied arbeitet mit seinem Profil, die Leitung fügt zusammen – am Ende liest ein **Prüfer ohne Vorwissen** nur Auftrag und Ergebnis und nennt Mängel, dann wird einmal nachgebessert. Im Team darf niemand senden, ändern oder kaufen.
+
+**System-Prompt verbessern:** Im Agent-Profil unter dem System-Prompt *Mit KI verbessern* – mit Rückgängig.
+
+Unter Einstellungen → **Agent & Werkzeuge**:
 
 - **Profil** – System-Prompt, Temperatur und maximale Schritte. Mehrere Profile für unterschiedliche Aufgaben.
 - **Werkzeuge** – einzeln ein- und ausschalten: Rechner, Websuche, Webseiten, Browser, Wetter, Nachrichten, Kalender, Kontakte, E-Mail, Dokumente, Diagramme, Bilder und mehr.

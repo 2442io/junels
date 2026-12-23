@@ -2,6 +2,9 @@
 // Geprüft wird das Verhalten, das im Alltag schon einmal kaputt war.
 
 import 'package:offline_agent/state/spell.dart';
+import 'package:offline_agent/state/agent_teams.dart';
+import 'package:offline_agent/ui/agent_team_page.dart';
+import 'package:offline_agent/ui/theme.dart' show buildTheme;
 import 'package:offline_agent/tools/save_prompt_tool.dart';
 import 'package:offline_agent/state/mini_apps.dart';
 import 'package:offline_agent/state/online_services.dart';
@@ -1663,6 +1666,91 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
       expect(mac.exportSync().values.every((v) => !v.contains('"native"')), isTrue);
       await Future<void>.delayed(const Duration(milliseconds: 600));
       dir.deleteSync(recursive: true);
+    });
+  });
+
+  group('Agent-Teams (1.224)', () {
+    test('Team: höchstens 8 Mitglieder, jedes Profil einmal, Befehl aus dem Namen', () {
+      final t = AgentTeam(id: 't1', name: 'Finanzen & Recht');
+      for (var i = 0; i < 10; i++) {
+        t.add('p$i');
+      }
+      expect(t.members.length, AgentTeam.maxMembers);
+      expect(t.add('p0'), isFalse);
+      expect(t.command, 'finanzen-recht');
+      final back = AgentTeam.fromJson((jsonDecode(jsonEncode(t.toJson())) as Map).cast());
+      expect(back.members.length, 8);
+      expect(back.review, isTrue);
+      final lib = TeamLibrary(File('${Directory.systemTemp.path}/junels_teams_test.json'));
+      lib.teams.add(t);
+      expect(lib.uniqueSlug('Finanzen & Recht'), 'finanzen-recht-2');
+      expect(lib.uniqueSlug('Finanzen & Recht', exceptId: 't1'), 'finanzen-recht');
+      expect(lib.uniqueSlug('Wetter', taken: (s) => s == 'wetter'), 'wetter-2');
+      expect(lib.byCommand('Finanzen-Recht')?.id, 't1');
+    });
+
+    test('Befehl im Chat: /team Auftrag', () {
+      expect(teamCommandOf('/finanzen Soll ich den Kredit umschulden?'), ('finanzen', 'Soll ich den Kredit umschulden?'));
+      expect(teamCommandOf('/finanzen'), ('finanzen', ''));
+      expect(teamCommandOf('finanzen bitte'), isNull);
+    });
+
+    test('Leitung verteilt: nur bekannte Mitglieder, auch nummeriert und fett', () {
+      final names = ['Recherche', 'Zahlen', 'Recht'];
+      final plan = parseTeamPlan('Hier die Verteilung:\n1. **Recherche**: Suche aktuelle Zinssätze für Umschuldungen in Österreich.\n'
+          '- zahlen: Rechne die Ersparnis bei 3,2 % statt 4,1 % aus.\nMarketing: Schreib einen Slogan.\nRecht:', names);
+      expect(plan.keys.toList(), ['Recherche', 'Zahlen']);
+      expect(plan['Zahlen'], startsWith('Rechne die Ersparnis'));
+      expect(parseTeamPlan('Ich weiß nicht.', names), isEmpty);
+      final p = teamPlanPrompt('Finanzen', [('Recherche', 'Quellen suchen'), ('Zahlen', '')], 'Kredit umschulden?');
+      expect(p, contains('- Recherche – zuständig für: Quellen suchen'));
+      expect(p, contains('AUFTRAG: Kredit umschulden?'));
+    });
+
+    test('Prüfer ohne Vorwissen: sieht nur Auftrag und Ergebnis, Urteil wird gelesen', () {
+      final g = goldfishPrompt('Kredit umschulden?', 'Ja, es lohnt sich ab 0,5 Punkten Unterschied.');
+      expect(g, contains('AUFTRAG: Kredit umschulden?'));
+      expect(g, contains('Ja, es lohnt sich'));
+      expect(g.contains('Beitrag von'), isFalse);
+      final ok = parseGoldfish('VERSTANDEN: Umschulden lohnt sich ab einem halben Prozentpunkt.\nMÄNGEL: keine');
+      expect(ok.understood, startsWith('Umschulden lohnt sich'));
+      expect(ok.issues, isEmpty);
+      final bad = parseGoldfish('**VERSTANDEN:** Es geht um einen Kredit.\n**MÄNGEL:**\n- Die Kosten der Umschuldung fehlen.\n2. Keine Quelle für den Zinssatz.\n- keine');
+      expect(bad.issues, ['Die Kosten der Umschuldung fehlen.', 'Keine Quelle für den Zinssatz.']);
+      final r = teamRevisePrompt('A', 'B', bad.issues, [('Zahlen', '1200 € Gebühren')]);
+      expect(r, contains('- Die Kosten der Umschuldung fehlen.'));
+      expect(r, contains('1200 € Gebühren'));
+      expect(teamMergePrompt('A', [('Zahlen', 'x'), ('Recht', '')]), contains('(kein Beitrag)'));
+    });
+
+    testWidgets('Team-Runde zeichnet 0 bis 8 Mitglieder ohne Überlauf', (tester) async {
+      for (final n in [0, 1, 5, 8]) {
+        final run = TeamRun('t', 'Auftrag', [for (var i = 0; i < n; i++) TeamSeat('p$i', 'Agent $i')])..phase = TeamPhase.work;
+        for (var i = 0; i < n; i++) {
+          run.seats[i].state = const ['arbeitet', 'fertig', 'wartet', 'frei', 'fehler'][i % 5];
+        }
+        await tester.pumpWidget(MaterialApp(
+          theme: buildTheme(Brightness.dark),
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 360,
+                child: TeamRound(members: [for (var i = 0; i < n; i++) ('Agent $i', 'zuständig für Sache $i', teamWear(TeamMember(profileId: 'p$i'), i))], run: run),
+              ),
+            ),
+          ),
+        ));
+        expect(tester.takeException(), isNull);
+        expect(find.text('Leitung'), findsOneWidget);
+        expect(find.text('Prüfer ohne Vorwissen'), findsOneWidget);
+      }
+      // Plätze liegen auf dem Kreis und nicht aufeinander
+      final seats = [for (var i = 0; i < 8; i++) TeamRound.seat(i, 8)];
+      for (var a = 0; a < 8; a++) {
+        for (var b = a + 1; b < 8; b++) {
+          expect((seats[a] - seats[b]).distance, greaterThan(0.2));
+        }
+      }
     });
   });
 }

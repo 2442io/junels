@@ -48,6 +48,7 @@ import 'notifications.dart';
 import 'self_test.dart';
 import 'skill_tool.dart';
 import 'skills.dart';
+import 'agent_teams.dart';
 import 'transcriber.dart';
 import 'web_jobs.dart';
 import 'run_stats.dart';
@@ -630,6 +631,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       await activity.load();
       await notifier.load();
       await skills.load();
+      await teams.load();
       await runStats.load();
       await agentEval.load();
       unawaited(_selfTestAfterUpdate());
@@ -2916,6 +2918,251 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     ].join('\n');
   }
 
+  // ------------------------------------------------------------------ Agent-Teams
+
+  /// Teams aus Agent-Profilen (höchstens 8 Mitglieder je Team)
+  late final TeamLibrary teams = TeamLibrary(File('${storage.root.path}/teams.json'))..addListener(notifyListeners);
+
+  /// Laufender bzw. letzter Team-Lauf (für die Team-Runde)
+  final TeamBoard teamBoard = TeamBoard();
+  bool _teamStop = false;
+  final List<AgentRunner> _teamRunners = [];
+
+  /// Team speichern; der Chat-Befehl folgt dem Namen und kollidiert nicht mit Skills.
+  void saveTeam(AgentTeam t) {
+    t.slug = teams.uniqueSlug(t.name, exceptId: t.id, taken: (s) => skills.all.any((k) => k.command == s));
+    teams.upsert(t);
+  }
+
+  void deleteTeam(AgentTeam t) => teams.remove(t.id);
+
+  Future<bool> _quickTeam(Conversation conv, String input, void Function(String, bool)? onAnswer) async {
+    final c = teamCommandOf(input);
+    if (c == null) return false;
+    final team = teams.byCommand(c.$1);
+    if (team == null) return false;
+    await runTeam(team, c.$2, conv: conv, shown: input.trim(), onAnswer: onAnswer);
+    return true;
+  }
+
+  /// Ein Team erledigt einen Auftrag: Leitung verteilt → Mitglieder arbeiten (jedes mit seinem Profil) →
+  /// Leitung fügt zusammen → Prüfer ohne Vorwissen liest → ggf. einmal nachbessern.
+  /// Mitglieder dürfen nachschlagen (Web, Wissen, Kalender lesen), aber nichts senden, ändern oder kaufen.
+  Future<void> runTeam(AgentTeam team, String task, {Conversation? conv, String? shown, void Function(String, bool)? onAnswer}) async {
+    if (conv == null) {
+      newConversation();
+      conv = current!;
+    }
+    final c = conv;
+    final sw = Stopwatch()..start();
+    final answer = ChatEntry(role: 'assistant', text: '', skill: 'Team ${team.name}');
+    c.entries
+      ..add(ChatEntry(role: 'user', text: shown ?? '/${team.command} $task'))
+      ..add(answer);
+    if (c.title == 'Neuer Chat') c.title = 'Team ${team.name}: ${task.length > 40 ? '${task.substring(0, 40)}…' : task}';
+    Future<void> finish(String text) async {
+      answer
+        ..text = text
+        ..durationMs = sw.elapsedMilliseconds;
+      statusMessage = null;
+      c.updated = DateTime.now();
+      if (identical(c, current)) c.seen = c.updated;
+      await storage.saveConversation(c);
+      teamBoard.touch();
+      notifyListeners();
+      onAnswer?.call(text, true);
+    }
+
+    final members = [for (final m in team.members) if (profiles.any((p) => p.id == m.profileId)) m];
+    AgentProfile profileOf(TeamMember m) => profiles.firstWhere((p) => p.id == m.profileId);
+    if (task.trim().isEmpty) {
+      return finish(isEnglish
+          ? 'What should team “${team.name}” do? Write the task after the command: `/${team.command} <task>`'
+          : 'Was soll das Team „${team.name}“ tun? Schreib den Auftrag hinter den Befehl: `/${team.command} <Auftrag>`');
+    }
+    if (members.isEmpty) {
+      return finish(isEnglish
+          ? 'Team “${team.name}” has no members yet. Add agent profiles under Settings › Agent profile › Teams.'
+          : 'Das Team „${team.name}“ hat noch keine Mitglieder. Füge unter Einstellungen › Agent-Profil › Teams Agent-Profile hinzu.');
+    }
+    final run = TeamRun(team.id, task, [for (final m in members) TeamSeat(m.profileId, profileOf(m).name)]);
+    teamBoard.show(run);
+    _teamStop = false;
+    var stepNo = 0;
+    void log(String thought, String observation, {bool error = false}) {
+      answer.steps.add(StepLog(step: ++stepNo, thought: thought, observation: observation, isError: error));
+    }
+
+    void phase(TeamPhase p, String status) {
+      run.phase = p;
+      statusMessage = status;
+      teamBoard.touch();
+      notifyListeners();
+    }
+
+    // Wer rechnet: wie bei Teilaufgaben – Cloud/eigener Server gleichzeitig, auf dem Gerät nacheinander
+    final sm = settings.subtaskModel;
+    final remote = sm.startsWith('p:')
+        ? (providerById(sm.substring(2)) ?? cloudProvider)
+        : switch (sm.isEmpty ? settings.routing : sm) { 'cloud' => cloudProvider, 'onprem' => onPremProvider, _ => null };
+    const allowed = {'web_search', 'web_fetch', 'site_search', 'weather', 'news', 'knowledge_search', 'search_history', 'wissensnetz', 'calendar_list', 'calculator', 'datetime'};
+    final ctx = ToolContext(requestNetwork: (purpose) => _requestNetwork(c, purpose))..userRequest = task;
+
+    Future<String> memberWork(AgentBackend eng, TeamMember m, String sub) async {
+      final p = profileOf(m);
+      final own = !p.useTools
+          ? const <AgentTool>[]
+          : [
+              for (final t in tools)
+                if (allowed.contains(t.name) &&
+                    settings.enabledTools.contains(t.name) &&
+                    _toolAvailableHere(t) &&
+                    (t.name != 'knowledge_search' || !knowledge.isEmpty) &&
+                    (p.tools == null || p.tools!.contains(t.name)) &&
+                    (p.internet != false || !t.requiresNetwork))
+                  t
+            ];
+      final brief = teamMemberBrief(team.name, p.name, m.duty);
+      if (own.isEmpty) return _teamAsk(eng, '${p.systemPrompt.trim()}\n\n$brief', sub, temperature: p.temperature);
+      final r = _makeRunner(eng, '${p.systemPrompt.trim()}\n\n${agentIdentity(online: deviceOnline)}\n\n$brief', tools: own, conv: c);
+      _teamRunners.add(r);
+      var out = '';
+      try {
+        await for (final ev in r.run(history: const [], userInput: sub, context: ctx)) {
+          if (ev is FinalAnswer) out = ev.text;
+        }
+      } finally {
+        _teamRunners.remove(r);
+      }
+      return cleanModelText(out).trim();
+    }
+
+    await _exclusive(c.id, () async {
+      AgentBackend? lead;
+      try {
+        if (remote != null) {
+          lead = await remoteBackend(remote);
+        } else {
+          if (!await _ensureEngine()) throw StateError(isEnglish ? 'No model loaded.' : 'Kein Modell geladen.');
+          lead = engine!;
+        }
+        final eng = lead;
+        // 1. Leitung verteilt (ein Mitglied: der ganze Auftrag geht an es)
+        phase(TeamPhase.plan, isEnglish ? 'Team ${team.name}: assigning …' : 'Team ${team.name}: Leitung verteilt …');
+        var plan = <String, String>{};
+        if (members.length == 1) {
+          plan = {run.seats.first.name: task};
+        } else {
+          final reply = await _teamAsk(eng, '', teamPlanPrompt(team.name, [for (final m in members) (profileOf(m).name, m.duty)], task),
+              maxTokens: 700, temperature: 0.2);
+          plan = parseTeamPlan(reply, [for (final s in run.seats) s.name]);
+          if (plan.isEmpty) {
+            // Verteilung nicht lesbar: jedes Mitglied nimmt den Auftrag aus seiner Sicht
+            plan = {for (final s in run.seats) s.name: task};
+          }
+        }
+        for (final s in run.seats) {
+          s.task = plan[s.name] ?? '';
+          s.state = s.task.isEmpty ? 'frei' : 'wartet';
+        }
+        log(isEnglish ? 'Lead assigns the work' : 'Leitung verteilt den Auftrag', [for (final s in run.seats) if (s.task.isNotEmpty) '${s.name}: ${s.task}'].join('\n'));
+        // 2. Mitglieder arbeiten
+        final busy = [for (var i = 0; i < members.length; i++) if (run.seats[i].task.isNotEmpty) i];
+        Future<void> work(int i, AgentBackend b) async {
+          final seat = run.seats[i];
+          if (_teamStop) return;
+          seat.state = 'arbeitet';
+          phase(TeamPhase.work, isEnglish ? 'Team ${team.name}: ${seat.name} is working …' : 'Team ${team.name}: ${seat.name} arbeitet …');
+          try {
+            seat.result = await memberWork(b, members[i], seat.task);
+            seat.state = seat.result.isEmpty ? 'fehler' : 'fertig';
+          } catch (e) {
+            seat.state = 'fehler';
+            seat.result = '';
+            appLog('Team', '${seat.name}: $e', error: true);
+          }
+          log('${seat.name}: ${seat.task}', seat.result.isEmpty ? (isEnglish ? '(no contribution)' : '(kein Beitrag)') : seat.result, error: seat.state == 'fehler');
+          teamBoard.touch();
+          notifyListeners();
+        }
+
+        if (remote != null) {
+          await Future.wait([
+            for (final i in busy)
+              () async {
+                final b = await remoteBackend(remote);
+                try {
+                  await work(i, b);
+                } finally {
+                  b.close();
+                }
+              }(),
+          ]);
+        } else {
+          for (final i in busy) {
+            await work(i, eng);
+          }
+        }
+        if (_teamStop) throw StateError(isEnglish ? 'Stopped.' : 'Gestoppt.');
+        final parts = [for (final s in run.seats) if (s.result.isNotEmpty) (s.name, s.result)];
+        if (parts.isEmpty) throw StateError(isEnglish ? 'No member delivered a contribution.' : 'Kein Mitglied hat einen Beitrag geliefert.');
+        // 3. Leitung fügt zusammen (ein einziger Beitrag ist schon die Antwort)
+        phase(TeamPhase.merge, isEnglish ? 'Team ${team.name}: putting it together …' : 'Team ${team.name}: Leitung fügt zusammen …');
+        var result = parts.length == 1 ? parts.first.$2 : await _teamAsk(eng, '', teamMergePrompt(task, parts), maxTokens: 1600);
+        if (result.isEmpty) result = [for (final p in parts) '**${p.$1}**\n${p.$2}'].join('\n\n');
+        // 4. Prüfer ohne Vorwissen: sieht nur Auftrag und Ergebnis
+        if (team.review && !_teamStop) {
+          phase(TeamPhase.review, isEnglish ? 'Team ${team.name}: fresh-eyes review …' : 'Team ${team.name}: Prüfer ohne Vorwissen liest …');
+          final verdict = parseGoldfish(await _teamAsk(eng, '', goldfishPrompt(task, result), maxTokens: 450, temperature: 0.1));
+          run
+            ..understood = verdict.understood
+            ..issues = verdict.issues;
+          if (verdict.issues.isNotEmpty && !_teamStop) {
+            phase(TeamPhase.revise, isEnglish ? 'Team ${team.name}: revising …' : 'Team ${team.name}: Leitung bessert nach …');
+            final better = await _teamAsk(eng, '', teamRevisePrompt(task, result, verdict.issues, parts), maxTokens: 1600);
+            if (better.length > 40) {
+              result = better;
+              run.fixed = true;
+            }
+          }
+          answer.review = verdict.issues.isEmpty ? {'ok': true} : {'ok': false, 'notes': verdict.issues, 'fixed': run.fixed};
+          log(isEnglish ? 'Fresh-eyes reviewer (sees only task and result)' : 'Prüfer ohne Vorwissen (sieht nur Auftrag und Ergebnis)',
+              '${verdict.understood.isEmpty ? '' : 'Verstanden: ${verdict.understood}\n'}'
+              '${verdict.issues.isEmpty ? 'Keine Mängel.' : 'Mängel:\n${verdict.issues.map((i) => '- $i').join('\n')}\n${run.fixed ? 'Nachgebessert.' : 'Nicht nachgebessert.'}'}');
+        }
+        run
+          ..result = result
+          ..phase = TeamPhase.done;
+        team
+          ..lastRun = DateTime.now()
+          ..lastTask = task;
+        appLog('Team', '${team.name}: ${busy.length} Mitglied(er), ${run.issues.length} Mängel${run.fixed ? ' (nachgebessert)' : ''}, '
+            '${(sw.elapsedMilliseconds / 1000).toStringAsFixed(1)} s (${remote == null ? 'nacheinander' : 'gleichzeitig'})');
+        await finish(result);
+      } catch (e) {
+        final msg = e is StateError ? e.message : '$e';
+        appLog('Team', '${team.name}: $msg', error: true);
+        answer.error = msg;
+        run.phase = TeamPhase.done;
+        final partial = [for (final s in run.seats) if (s.result.isNotEmpty) '**${s.name}**\n${s.result}'].join('\n\n');
+        await finish(partial);
+      } finally {
+        if (lead is RemoteBackend) lead.close();
+      }
+    });
+  }
+
+  /// Anfrage ans Modell ohne Werkzeuge (Leitung, Prüfer, Mitglieder ohne Werkzeuge).
+  Future<String> _teamAsk(AgentBackend eng, String system, String user, {int maxTokens = 900, double temperature = 0.3}) async {
+    final buf = StringBuffer();
+    final msgs = [if (system.trim().isNotEmpty) ChatMessage('system', system), ChatMessage('user', user)];
+    await for (final ev in eng.generate(skipThinking(await eng.formatChat(msgs)), sampling: SamplingParams(temperature: temperature), maxTokens: maxTokens)) {
+      if (ev is TokenEvent) buf.write(ev.text);
+      if (_teamStop) break;
+    }
+    return cleanModelText(buf.toString()).trim();
+  }
+
   /// Teilaufgaben: jede mit eigenem Lauf (nur Recherche-Werkzeuge). Cloud/Rechner: gleichzeitig, Gerät: nacheinander.
   Future<String> _runSubtasks(List<String> tasks, ToolContext ctx) async {
     const allowed = {'web_search', 'web_fetch', 'site_search', 'weather', 'news', 'knowledge_search', 'search_history', 'wissensnetz', 'calendar_list'};
@@ -3493,6 +3740,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> deleteProfile(AgentProfile p) async {
     if (p.builtin) return;
     profiles.removeWhere((x) => x.id == p.id);
+    teams.dropProfile(p.id);
     if (settings.activeProfileId == p.id) settings.activeProfileId = profiles.first.id;
     await storage.saveProfiles(profiles);
     await storage.saveSettings(settings);
@@ -9243,6 +9491,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       openCallAssistant!(callAsk);
       return;
     }
+    // „/teamname Auftrag“: ein Agent-Team übernimmt (auch aus Zeitplan und Ablauf)
+    if (skill == null && withDocs == null && attachments.isEmpty && await _quickTeam(conv, input, onAnswer)) return;
     // Einfache Wetterfrage: direkt Open-Meteo, fertiger Satz – kein Sprachmodell, ~1 s statt Minuten
     if (skill == null && !headless && withDocs == null && attachments.isEmpty && await _quickWeather(conv, input, onAnswer)) return;
     // Gescannter Produkt-Barcode: direkt Open Food Facts + Abgleich mit der Meide-Liste – kein Sprachmodell
@@ -10857,6 +11107,10 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     pendingDecision.value?.answer(NetworkChoice.deny);
     _harness?.stop();
     _runner?.stop();
+    _teamStop = true;
+    for (final r in _teamRunners) {
+      r.stop();
+    }
     engine?.stop();
     voiceEngine?.stop();
     strongEngine?.stop();

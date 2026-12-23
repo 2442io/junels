@@ -1009,3 +1009,53 @@ Mit KI verbessern	Improve with AI
 Junels verbessert …	Junels is improving …
 Kein Modell erreichbar – lade ein Modell oder prüfe die Verbindung.	No model available – load a model or check the connection.
 Verbessert – lies ihn durch und passe ihn an. Gespeichert wird erst mit „Speichern“.	Improved – read it through and adjust it. It is only saved when you tap “Save”.
+Teams	Teams
+Neues Team	New team
+Name des Teams	Team name
+z. B. Finanzen	e.g. Finance
+Team umbenennen	Rename team
+Team löschen	Delete team
+Die Agent-Profile bleiben erhalten.	The agent profiles are kept.
+Dieses Team gibt es nicht mehr.	This team no longer exists.
+Auftrag ans Team	Task for the team
+Was soll das Team erledigen? Die Leitung verteilt, jedes Mitglied arbeitet mit seinem Profil.	What should the team do? The lead assigns, each member works with its own profile.
+Füge unten zuerst Mitglieder hinzu.	Add members below first.
+Auch im Chat	Also in chat
+so auch als geplante Aufgabe.	this also works as a scheduled task.
+Los	Go
+geprüft – keine Mängel	reviewed – no issues
+Mangel	issue
+Mängel	issues
+nachgebessert	revised
+Das hat der Prüfer ohne Vorwissen bemängelt:	What the fresh-eyes reviewer flagged:
+Mitglieder	Members
+Höchstens 8 Agents je Team	At most 8 agents per team
+Agent-Profil hinzufügen	Add agent profile
+Team ist voll	Team is full
+Noch niemand im Team. Füge bis zu 8 Agent-Profile hinzu und schreib dazu, wofür jedes zuständig ist.	Nobody on the team yet. Add up to 8 agent profiles and note what each is responsible for.
+(Profil gelöscht)	(profile deleted)
+Prüfer ohne Vorwissen	Fresh-eyes reviewer
+Liest am Ende nur Auftrag und Ergebnis – nicht das Gespräch und nicht die Zwischenschritte. Versteht er es nicht oder findet er Mängel, bessert die Leitung einmal nach. Kostet einen bis zwei Modellaufrufe mehr.	Reads only the task and the result at the end – not the conversation and not the intermediate steps. If it does not understand it or finds issues, the lead revises once. Costs one or two more model calls.
+Mitglieder dürfen nachschlagen (Web, Wissensbasis, Kalender lesen, rechnen) – senden, ändern oder kaufen kann im Team niemand. Mit Cloud oder eigenem Server arbeiten sie gleichzeitig, auf dem Gerät nacheinander.	Members may look things up (web, knowledge base, read calendar, calculate) – nobody on a team can send, change or buy. With cloud or your own server they work at the same time, on the device one after another.
+Kostüm wechseln	Change costume
+Zuständig für … (z. B. Zahlen prüfen, Quellen suchen)	Responsible for … (e.g. check numbers, find sources)
+Aus dem Team nehmen	Remove from team
+Leitung	Lead
+Zuständig für	Responsible for
+Teilauftrag	Assignment
+arbeitet …	working …
+kein Beitrag	no contribution
+diesmal frei	not needed this time
+ist gleich dran	up next
+Die Plätze am Tisch sind noch frei.	The seats at the table are still free.
+Verteilen	Assign
+Arbeiten	Work
+Zusammenfügen	Combine
+Prüfen	Review
+Nachbessern	Revise
+Dieses Profil zu einem Team hinzufügen	Add this profile to a team
+schon dabei	already in
+voll (8)	full (8)
+Neues Team mit diesem Profil …	New team with this profile …
+zu Team	to team
+Stell aus deinen Agent-Profilen ein Team zusammen (höchstens 8): Die Leitung verteilt den Auftrag, jedes Mitglied arbeitet mit seinem Profil, am Ende liest ein Prüfer ohne Vorwissen.	Build a team from your agent profiles (at most 8): the lead assigns the task, each member works with its own profile, and a fresh-eyes reviewer reads the result at the end.

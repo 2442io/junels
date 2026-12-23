@@ -38,7 +38,9 @@ import 'conversation_page.dart' show ConversationOptions;
 import 'model_assign_page.dart';
 import 'logins_page.dart';
 import 'costume_picker.dart';
-import 'junels_figure.dart' show junelsCostumes;
+import 'junels_figure.dart' show junelsCostumes, JunelsPose, JunelsLook;
+import 'agent_team_page.dart';
+import '../state/agent_teams.dart' show AgentTeam;
 import 'scan.dart';
 import 'team_page.dart' show openTeam;
 import 'theme.dart';
@@ -906,6 +908,81 @@ class _ProfileSection extends StatelessWidget {
                 '${p.useTools ? 'Agent, max. ${p.maxSteps} Schritte, ${p.maxMinutes} min${p.verify ? ', plant & prüft' : ''}' : 'Nur Chat'} · Temp. ${p.temperature.toStringAsFixed(1)}'),
           ),
         ),
+        const SizedBox(height: 10),
+        // Teams: bis zu 8 Agent-Profile arbeiten gemeinsam an einem Auftrag
+        Row(children: [
+          Expanded(child: Text(tr('Teams'), style: t.titleSmall)),
+          // das gewählte Profil in ein Team setzen
+          PopupMenuButton<String>(
+            tooltip: tr('Dieses Profil zu einem Team hinzufügen'),
+            onSelected: (id) {
+              if (id == '__new__') {
+                createAgentTeam(context, withProfile: p.id);
+                return;
+              }
+              final team = app.teams.byId(id);
+              if (team != null && team.add(p.id)) app.saveTeam(team);
+            },
+            itemBuilder: (_) => [
+              for (final team in app.teams.teams)
+                PopupMenuItem(
+                  value: team.id,
+                  enabled: team.members.length < AgentTeam.maxMembers && !team.members.any((m) => m.profileId == p.id),
+                  child: Text(team.members.any((m) => m.profileId == p.id)
+                      ? '${team.name} – ${tr('schon dabei')}'
+                      : (team.members.length >= AgentTeam.maxMembers ? '${team.name} – ${tr('voll (8)')}' : team.name)),
+                ),
+              PopupMenuItem(value: '__new__', child: Text(tr('Neues Team mit diesem Profil …'))),
+            ],
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                const Icon(Icons.group_add_outlined, size: 18),
+                const SizedBox(width: 6),
+                Flexible(child: Text('„${p.name}“ ${tr('zu Team')}', overflow: TextOverflow.ellipsis)),
+              ]),
+            ),
+          ),
+          TextButton.icon(
+            icon: const Icon(Icons.add, size: 18),
+            label: Text(tr('Neues Team')),
+            onPressed: () => createAgentTeam(context),
+          ),
+        ]),
+        if (app.teams.teams.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Text(tr('Stell aus deinen Agent-Profilen ein Team zusammen (höchstens 8): Die Leitung verteilt den Auftrag, jedes Mitglied arbeitet mit seinem Profil, am Ende liest ein Prüfer ohne Vorwissen.'),
+                style: t.bodySmall),
+          ),
+        for (final team in app.teams.teams)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Panel(
+              padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+              onTap: () => openAgentTeam(context, team.id),
+              child: Row(children: [
+                // die ersten Mitglieder als Figuren in ihren Kostümen
+                for (var i = 0; i < team.members.length && i < 4; i++)
+                  Padding(padding: const EdgeInsets.only(right: 2), child: JunelsPose(size: 26, look: JunelsLook(wear: teamWear(team.members[i], i)))),
+                if (team.members.isNotEmpty) const SizedBox(width: 8),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(team.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
+                    Text(
+                      '${team.members.length}/${AgentTeam.maxMembers} · /${team.command}${team.members.isEmpty ? '' : ' · ${[
+                          for (final m in team.members) app.profiles.where((x) => x.id == m.profileId).firstOrNull?.name ?? '?'
+                        ].join(', ')}'}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: t.bodySmall,
+                    ),
+                  ]),
+                ),
+                const Icon(Icons.chevron_right),
+              ]),
+            ),
+          ),
       ],
     );
   }

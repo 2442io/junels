@@ -3,6 +3,8 @@
 
 // ignore_for_file: depend_on_referenced_packages
 
+import 'package:offline_agent/ui/agent_team_page.dart';
+import 'package:offline_agent/state/agent_teams.dart';
 import 'dart:io';
 
 import 'package:agent_engine/agent_engine.dart';
@@ -637,6 +639,56 @@ void main() {
                 ),
             ]),
           ),
+        ),
+      ),
+      // Team-Runde: links im Lauf (Mitglieder arbeiten), rechts fertig mit Urteil des Prüfers
+      'b18_team': (
+        const Size(900, 460),
+        Scaffold(
+          body: Row(children: [
+            for (final done in [false, true])
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Panel(
+                    padding: const EdgeInsets.all(8),
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      Text(done ? 'Fertig – 8 Mitglieder' : 'Im Lauf – 5 Mitglieder', style: const TextStyle(fontWeight: FontWeight.w600)),
+                      TeamRound(
+                        members: [
+                          for (final (i, n) in (done
+                                  ? ['Recherche', 'Zahlen', 'Recht', 'Texte', 'Übersetzung', 'Büro', 'Technik', 'Kritiker']
+                                  : ['Recherche', 'Zahlen', 'Recht', 'Texte', 'Büro'])
+                              .indexed)
+                            (n, 'zuständig', junelsCostumes.values.toList()[i * 2].$2)
+                        ],
+                        run: () {
+                          final r = TeamRun('t', 'Auftrag', [
+                            for (final n in done
+                                ? ['Recherche', 'Zahlen', 'Recht', 'Texte', 'Übersetzung', 'Büro', 'Technik', 'Kritiker']
+                                : ['Recherche', 'Zahlen', 'Recht', 'Texte', 'Büro'])
+                              TeamSeat(n, n)
+                          ]);
+                          final states = done
+                              ? ['fertig', 'fertig', 'frei', 'fertig', 'frei', 'fertig', 'fehler', 'fertig']
+                              : ['fertig', 'arbeitet', 'wartet', 'wartet', 'frei'];
+                          for (var i = 0; i < states.length; i++) {
+                            r.seats[i].state = states[i];
+                          }
+                          r.phase = done ? TeamPhase.done : TeamPhase.work;
+                          if (done) {
+                            r
+                              ..issues = ['Die Kosten für Jahr 2 fehlen.']
+                              ..fixed = true;
+                          }
+                          return r;
+                        }(),
+                      ),
+                    ]),
+                  ),
+                ),
+              ),
+          ]),
         ),
       ),
       // alle Aufmachungen der Figur nebeneinander

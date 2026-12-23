@@ -17,6 +17,7 @@ import 'memory_store.dart';
 import 'notifications.dart' show NotifyKind;
 import 'native_files.dart';
 import 'skills.dart';
+import 'agent_teams.dart';
 import 'vault.dart';
 import 'voice_service.dart' show appLog;
 
@@ -25,7 +26,7 @@ enum SyncCategory {
   chats('chat', 'Chats & Benachrichtigungen'),
   memory('mem', 'Gedächtnis'),
   prompts('prompt', 'Geplante Aufgaben & Prompts'),
-  profiles('profile', 'Profile'),
+  profiles('profile', 'Profile & Teams'),
   mcp('mcp', 'MCP-Server'),
   knowledge('kb', 'Wissensbasis'),
   setups('setup', 'Geräte-Setups'),
@@ -689,6 +690,10 @@ class SyncService implements SyncSource {
       for (final p in app.profiles) {
         out['profile:${p.id}'] = jsonEncode(p.toJson());
       }
+      // Teams gehören zu den Agent-Profilen
+      for (final t in app.teams.teams) {
+        out['team:${t.id}'] = jsonEncode(t.toJson());
+      }
     }
     if (_on(SyncCategory.mcp)) {
       for (final s in app.mcpServers) {
@@ -817,6 +822,12 @@ class SyncService implements SyncSource {
           }
         }
         await app.storage.saveProfiles(app.profiles);
+      case 'team':
+        if (j == null) {
+          app.teams.remove(id);
+        } else {
+          app.teams.upsert(AgentTeam.fromJson({...j, 'id': id}));
+        }
       case 'mcp':
         final idx = app.mcpServers.indexWhere((s) => s.id == id);
         if (j == null) {
