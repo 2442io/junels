@@ -59,6 +59,9 @@ class AgentTeamPage extends StatefulWidget {
 
 class _AgentTeamPageState extends State<AgentTeamPage> {
   final _task = TextEditingController();
+  /// Mitglieder aufgeklappt? (null = von selbst: nur solange das Team leer ist)
+  bool? _membersOpen;
+
   /// Im Verlauf gewählter Lauf (null = der letzte)
   String? _viewId;
 
@@ -126,6 +129,8 @@ class _AgentTeamPageState extends State<AgentTeamPage> {
         final versions = run == null ? const <Map<String, dynamic>>[] : team.versionsOf(run.rootId.isEmpty ? run.id : run.rootId);
         final basedOn = _basedOnId == null ? null : team.history.where((h) => h['id'] == _basedOnId).firstOrNull;
         final members = [for (final m in team.members) if (app.profiles.any((p) => p.id == m.profileId)) m];
+        // Mitglieder sind eingeklappt, sobald das Team steht – ein leeres Team zeigt sie offen
+        final membersOpen = _membersOpen ?? members.isEmpty;
         String nameOf(TeamMember m) => app.profiles.firstWhere((p) => p.id == m.profileId).name;
         final free = [for (final p in app.profiles) if (!team.members.any((m) => m.profileId == p.id)) p];
         final full = team.members.length >= AgentTeam.maxMembers;
@@ -179,7 +184,7 @@ class _AgentTeamPageState extends State<AgentTeamPage> {
                 // ------------------------------------------------------- Team-Karte
                 TeamMap(
                   lead: app.profiles.where((p) => p.id == team.leadId).firstOrNull?.name ?? '',
-                  members: [for (final m in members) (nameOf(m), [app.teamDuty(m), if (m.can.isNotEmpty) '${tr('Darf')}: ${[for (final r in TeamRight.all) if (m.can.contains(r.id)) tr(r.label)].join(', ')}'].where((x) => x.isNotEmpty).join(' · '))],
+                  members: [for (final m in members) (teamShownName(nameOf(m)), [app.teamDuty(m), if (m.can.isNotEmpty) '${tr('Darf')}: ${[for (final r in TeamRight.all) if (m.can.contains(r.id)) tr(r.label)].join(', ')}'].where((x) => x.isNotEmpty).join(' · '))],
                   run: run,
                   review: team.review,
                   command: team.command,
@@ -356,6 +361,8 @@ class _AgentTeamPageState extends State<AgentTeamPage> {
                     ]),
                   ),
                 ],
+            ];
+            final setupPart = <Widget>[
                 // ------------------------------------------------------- Verlauf
                 if (team.history.isNotEmpty) ...[
                   SectionLabel('${tr('Verlauf')} (${team.history.length})', padding: const EdgeInsets.fromLTRB(4, 20, 4, 8)),
@@ -381,7 +388,10 @@ class _AgentTeamPageState extends State<AgentTeamPage> {
                     ),
                 ],
                 // ------------------------------------------------------- Mitglieder
-                SectionLabel('${tr('Mitglieder')} (${team.members.length}/${AgentTeam.maxMembers})',
+                InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () => setState(() => _membersOpen = !membersOpen),
+                  child: SectionLabel('${membersOpen ? '▾' : '▸'} ${tr('Mitglieder')} (${team.members.length}/${AgentTeam.maxMembers})',
                     padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
                     trailing: PopupMenuButton<String>(
                       enabled: !full && free.isNotEmpty && !active,
@@ -399,6 +409,21 @@ class _AgentTeamPageState extends State<AgentTeamPage> {
                         ]),
                       ),
                     )),
+                ),
+                if (!membersOpen)
+                  InkWell(
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: () => setState(() => _membersOpen = true),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
+                      child: Text(
+                          [for (final m in members) teamShownName(nameOf(m))].join(' · '),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: t.bodySmall?.copyWith(color: c.muted)),
+                    ),
+                  ),
+                if (membersOpen) ...[
                 // Leitung: wer verteilt, zusammenfügt und nachbessert
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
@@ -451,7 +476,7 @@ class _AgentTeamPageState extends State<AgentTeamPage> {
                     key: ValueKey('${team.id}-${team.members[i].profileId}'),
                     member: team.members[i],
                     index: i,
-                    name: app.profiles.where((p) => p.id == team.members[i].profileId).firstOrNull?.name ?? tr('(Profil gelöscht)'),
+                    name: teamShownName(app.profiles.where((p) => p.id == team.members[i].profileId).firstOrNull?.name ?? tr('(Profil gelöscht)')),
                     locked: active,
                     suggested: app.teamDuty(TeamMember(profileId: team.members[i].profileId)),
                     onEdit: () {
@@ -464,6 +489,7 @@ class _AgentTeamPageState extends State<AgentTeamPage> {
                       app.saveTeam(team);
                     },
                   ),
+                ],
                 const SizedBox(height: 8),
                 SwitchListTile(
                   contentPadding: const EdgeInsets.symmetric(horizontal: 4),
@@ -494,7 +520,7 @@ class _AgentTeamPageState extends State<AgentTeamPage> {
                   constraints: const BoxConstraints(maxWidth: 1680),
                   child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Expanded(flex: 11, child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 10, 32), children: mapPart)),
-                    Expanded(flex: 8, child: ListView(padding: const EdgeInsets.fromLTRB(10, 12, 20, 32), children: workPart)),
+                    Expanded(flex: 8, child: ListView(padding: const EdgeInsets.fromLTRB(10, 12, 20, 32), children: [...workPart, ...setupPart])),
                   ]),
                 ),
               );
@@ -502,7 +528,8 @@ class _AgentTeamPageState extends State<AgentTeamPage> {
             return Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 900),
-                child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [...mapPart, const SizedBox(height: 12), ...workPart]),
+                child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), // Schmal (Handy): erst der Auftrag und das Ergebnis, dann die Karte mit dem Fortschritt, dann Verlauf und Einrichtung
+                    children: [...workPart, const SizedBox(height: 12), ...mapPart, ...setupPart]),
               ),
             );
           }),

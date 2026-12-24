@@ -440,21 +440,28 @@ String teamPlanPrompt(String teamName, List<(String name, String duty)> members,
 /// Überschrift mit dem Teilauftrag in den Zeilen darunter – auch nummeriert, fett oder als „## Name“, und bei
 /// Namen mit Sonderzeichen („UX/UI & Design“). Nur bekannte Mitglieder; Zeilen fremder Namen fallen weg.
 Map<String, String> parseTeamPlan(String reply, List<String> names) {
+  final lead = RegExp(r'^(#{1,6}\s*|\d+[.)]\s*|[-*•]\s+)+');
   String norm(String s) => s.toLowerCase().replaceAll(RegExp(r'[^a-z0-9äöüß]+'), ' ').trim();
-  final known = [for (final n in names) if (norm(n).isNotEmpty) (n, norm(n))]..sort((a, b) => b.$2.length.compareTo(a.$2.length));
+  // Namen ohne führende Zeichen und Nummern („## 2. Makro-Agent“ → „makro agent“) und ohne Klammerzusatz – so wie die Zeilen unten
+  String key(String n) => norm(n.trim().replaceFirst(lead, '').replaceAll(RegExp(r'\s*\(.*$'), ''));
+  final known = [for (final n in names) if (key(n).isNotEmpty) (n, key(n))]..sort((a, b) => b.$2.length.compareTo(a.$2.length));
   final out = <String, String>{};
   String? cur;
   var inline = false; // der laufende Block begann als „Name: Auftrag“ in einer Zeile
   final sep = RegExp(r'[:：]|\s[–—-]\s');
   for (final raw in reply.split('\n')) {
-    final line = raw.trim().replaceAll('**', '').replaceAll('__', '').replaceFirst(RegExp(r'^(#{1,6}\s*|\d+[.)]\s*|[-*•]\s+)+'), '').trim();
+    final line = raw.trim().replaceAll('**', '').replaceAll('__', '').replaceFirst(lead, '').trim();
     if (line.isEmpty) continue;
     final m = sep.firstMatch(line);
-    final head = norm(m == null ? line : line.substring(0, m.start));
+    final head = norm((m == null ? line : line.substring(0, m.start)).replaceAll(RegExp(r'\s*\(.*$'), ''));
     final rest = m == null ? '' : line.substring(m.end).trim();
     // beginnt die Zeile mit dem Namen eines Mitglieds (höchstens zwei Wörter Beiwerk wie „Agent“)?
     final hit = known
-        .where((k) => head == k.$2 || (head.startsWith('${k.$2} ') && head.substring(k.$2.length).trim().split(' ').length <= 2))
+        .where((k) =>
+            head == k.$2 ||
+            (head.startsWith('${k.$2} ') && head.substring(k.$2.length).trim().split(' ').length <= 2) ||
+            // lange Namen kürzt die Leitung gern ab: der Anfang des Namens reicht, wenn er eindeutig lang ist
+            (head.length >= 10 && k.$2.startsWith('$head ')))
         .firstOrNull;
     if (hit != null) {
       cur = hit.$1;
@@ -471,6 +478,26 @@ Map<String, String> parseTeamPlan(String reply, List<String> names) {
   }
   out.removeWhere((_, v) => v.trim().length < 4);
   return out;
+}
+
+/// Name eines Mitglieds für die Anzeige: ohne führende Markdown-Zeichen („## 2. Makro“ → „2. Makro“).
+String teamShownName(String name) {
+  final t = name.trim().replaceFirst(RegExp(r'^[#*\s]+'), '').trim();
+  return t.isEmpty ? name.trim() : t;
+}
+
+/// Heutiges Datum für alle im Team – das Modell kennt von sich aus nur den Stand seines Trainings.
+/// [canLookUp]: Das Mitglied hat die Websuche und soll Veränderliches damit nachschlagen.
+String teamToday(DateTime now, {bool canLookUp = false, bool english = false}) {
+  final d = '${now.day}.${now.month}.${now.year}';
+  if (english) {
+    return 'Today is $d. Your training knowledge is older than that. '
+        '${canLookUp ? 'Anything that changes (market situation, prices, rates, interest, laws, products, people in office) you look up with the web search before you state it, and you give the date of the figure and the source. If the search finds nothing, say so.' : 'You cannot look anything up here.'} '
+        'Never present a state from an earlier year as current: if a figure is not from a current source, write clearly from when it is and that it may be outdated.';
+  }
+  return 'Heute ist der $d. Dein Wissen aus dem Training ist älter. '
+      '${canLookUp ? 'Alles, was sich ändert (Marktlage, Kurse, Preise, Zinsen, Gesetze, Produkte, Amtsinhaber), schlägst du mit der Websuche nach, bevor du es nennst, und gibst Stand und Quelle an. Findet die Suche nichts, sagst du das.' : 'Nachschlagen kannst du hier nicht.'} '
+      'Gib nie einen Stand aus einem früheren Jahr als aktuell aus: Stammt eine Angabe nicht aus einer aktuellen Quelle, schreib deutlich dazu, von wann sie ist und dass sie veraltet sein kann.';
 }
 
 /// Hat die Leitung nichts Lesbares verteilt, nimmt jedes Mitglied den ganzen Auftrag aus Sicht seiner Zuständigkeit.
@@ -500,8 +527,11 @@ String teamMergePrompt(String task, List<(String name, String part)> parts) => [
     ].join('\n');
 
 /// Prüfer ohne Vorwissen: bekommt NUR Auftrag und Ergebnis – nie das Gespräch, den Plan oder die Beiträge.
-String goldfishPrompt(String task, String result, {String drafts = ''}) => [
+String goldfishPrompt(String task, String result, {String drafts = '', DateTime? today}) => [
       'Du siehst diesen Auftrag und dieses Ergebnis zum ersten Mal. Du kennst nichts außer dem, was hier steht.',
+      if (today != null)
+        'Heute ist der ${today.day}.${today.month}.${today.year}. Nennt das Ergebnis einen Stand aus einem früheren Jahr als aktuell '
+            '(etwa „Stand Juni ${today.year - 2}“ bei Marktlage, Kursen, Zinsen), ist das ein Mangel.',
       'AUFTRAG: ${task.trim()}',
       '',
       'ERGEBNIS:',

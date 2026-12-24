@@ -3066,8 +3066,9 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     }
     // Leitung: ein gewähltes Agent-Profil (sein System-Prompt gilt beim Verteilen, Zusammenfügen, Nachbessern) – sonst Junels
     final leadProfile = profiles.where((p) => p.id == team.leadId).firstOrNull;
-    final leadSystem = leadProfile == null ? '' : leadProfile.systemPrompt.trim();
-    final run = TeamRun(team.id, task, [for (final m in members) TeamSeat(m.profileId, profileOf(m).name)])
+    // Alle im Team kennen das heutige Datum – sonst gilt dem Modell der Stand seines Trainings als „aktuell“
+    final leadSystem = '${leadProfile == null ? '' : '${leadProfile.systemPrompt.trim()}\n\n'}${teamToday(DateTime.now(), english: isEnglish)}';
+    final run = TeamRun(team.id, task, [for (final m in members) TeamSeat(m.profileId, teamShownName(profileOf(m).name))])
       ..device = sync.config.deviceName
       ..chatId = c.id;
     // Neue Version eines früheren Auftrags: gleiche Wurzel, Nummer zählt hoch
@@ -3155,9 +3156,11 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
                     (p.internet != false || !t.requiresNetwork))
                   t
             ];
-      final brief = teamMemberBrief(team.name, p.name, teamDuty(m), rights: p.useTools ? TeamRight.describe(m.can) : '');
-      if (own.isEmpty) return _teamAsk(eng, '${p.systemPrompt.trim()}\n\n$brief', sub, temperature: p.temperature);
-      final r = _makeRunner(eng, '${p.systemPrompt.trim()}\n\n${agentIdentity(online: deviceOnline)}\n\n$brief', tools: own, conv: c, interactive: m.can.isNotEmpty);
+      final brief = teamMemberBrief(team.name, teamShownName(p.name), teamDuty(m), rights: p.useTools ? TeamRight.describe(m.can) : '');
+      final canLookUp = own.any((t) => t.name == 'web_search' || t.name == 'news');
+      final today = teamToday(DateTime.now(), canLookUp: canLookUp, english: isEnglish);
+      if (own.isEmpty) return _teamAsk(eng, '${p.systemPrompt.trim()}\n\n$brief\n\n$today', sub, temperature: p.temperature);
+      final r = _makeRunner(eng, '${p.systemPrompt.trim()}\n\n${agentIdentity(online: deviceOnline)}\n\n$brief\n\n$today', tools: own, conv: c, interactive: m.can.isNotEmpty);
       _teamRunners.add(r);
       var out = '';
       try {
@@ -3191,8 +3194,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           final reply = await _teamAsk(
               eng,
               leadSystem,
-              teamPlanPrompt(team.name, [for (final m in members) (profileOf(m).name, teamDuty(m))], leadTask,
-                  rights: {for (final m in members) if (profileOf(m).useTools) profileOf(m).name: TeamRight.describe(m.can)}),
+              teamPlanPrompt(team.name, [for (final m in members) (teamShownName(profileOf(m).name), teamDuty(m))], leadTask,
+                  rights: {for (final m in members) if (profileOf(m).useTools) teamShownName(profileOf(m).name): TeamRight.describe(m.can)}),
               maxTokens: 1400, temperature: 0.2);
           plan = parseTeamPlan(reply, [for (final s in run.seats) s.name]);
           if (plan.isEmpty) {
@@ -3272,7 +3275,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
                 '${a['type']} an ${(a['name'] ?? '').isNotEmpty ? a['name'] : a['to'] ?? ''}'
                     '${(a['subject'] ?? '').isEmpty ? '' : ' · Betreff: ${a['subject']}'}\n${a['body'] ?? ''}',
           ].join('\n---\n');
-          final verdict = parseGoldfish(await _teamAsk(eng, '', goldfishPrompt(task, result, drafts: drafts), maxTokens: 450, temperature: 0.1));
+          final verdict = parseGoldfish(await _teamAsk(eng, '', goldfishPrompt(task, result, drafts: drafts, today: DateTime.now()), maxTokens: 450, temperature: 0.1));
           await gate();
           run
             ..understood = verdict.understood

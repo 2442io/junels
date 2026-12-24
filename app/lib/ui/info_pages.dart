@@ -14,6 +14,12 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.230.0', [
+    'Teams arbeiten mit dem heutigen Datum: Leitung, Mitglieder und Prüfer wissen, welcher Tag ist. Mitglieder mit Websuche schlagen Veränderliches (Marktlage, Kurse, Zinsen, Preise, Gesetze) nach und nennen Stand und Quelle; ein alter Stand darf nicht mehr als aktuell ausgegeben werden – der Prüfer meldet das als Mangel',
+    'Team-Karte am Handy neu geordnet: oben Auftrag und Ergebnis, darunter die Karte mit dem Fortschritt, dann Verlauf und Einrichtung',
+    'Mitglieder in der Team-Karte sind einklappbar – eingeklappt, sobald das Team steht; ein Tipp auf „Mitglieder“ klappt auf',
+    'Behoben: Bei Agent-Namen mit Nummer oder Raute („## 2. Makro …“) konnte die Verteilung der Leitung nicht gelesen werden – jedes Mitglied bekam dann den ganzen Auftrag. Die Namen werden im Team ohne Rauten gezeigt',
+  ]),
   ('1.229.0', [
     'Team-Verlauf: Die letzten 20 Aufträge eines Teams stehen in der Team-Karte – mit Stand (fertig, gestoppt, abgebrochen), Datum und Gerät. Ein Tipp zeigt den Auftrag in der Karte, die Sprechblase öffnet den Chat mit dem vollen Ergebnis',
     'Neue Version beauftragen: Pfeil am Auftrag im Verlauf – der Auftrag steht wieder im Eingabefeld (änderbar) und läuft als v2, v3 … Die Versionen hängen zusammen, du wechselst im Ergebnis zwischen ihnen, und die Leitung bekommt das Ergebnis der vorigen Version mit',

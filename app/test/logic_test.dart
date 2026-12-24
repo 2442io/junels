@@ -1843,6 +1843,32 @@ Bewerte, welche Funktionen wegkönnen.
       expect(teamVersionContext(3, '', previousEnd: TeamEnd.failed), contains('kein Ergebnis'));
     });
 
+    test('Namen mit Nummern und Rauten: Verteilung wird trotzdem gelesen (1.230)', () {
+      final names = [for (final n in ['##1. Investor-Profil & Ziel-Agent (Mandat)', '## 2. Makro-, Zins- & Markt-Agent', '## 3. ETF-Analyst & Selektions-Agent']) teamShownName(n)];
+      expect(names.first, '1. Investor-Profil & Ziel-Agent (Mandat)');
+      final plan = parseTeamPlan(
+          '1. Investor-Profil & Ziel-Agent: Kläre Horizont und Risiko.\n'
+          '## 2. Makro-, Zins- & Markt-Agent\nBewerte Zinsen und Inflation heute.\n'
+          '**ETF-Analyst & Selektions-Agent (UCITS)**: Vergleiche drei Welt-ETFs.',
+          names);
+      expect(plan[names[0]], 'Kläre Horizont und Risiko.');
+      expect(plan[names[1]], 'Bewerte Zinsen und Inflation heute.');
+      expect(plan[names[2]], 'Vergleiche drei Welt-ETFs.');
+      // abgekürzter langer Name
+      expect(parseTeamPlan('Investor-Profil: Mandat schärfen.', names)[names[0]], 'Mandat schärfen.');
+    });
+
+    test('Heutiges Datum für das Team: nachschlagen statt Trainingsstand (1.230)', () {
+      final d = DateTime(2026, 12, 24);
+      expect(teamToday(d, canLookUp: true), contains('Heute ist der 24.12.2026'));
+      expect(teamToday(d, canLookUp: true), contains('Websuche'));
+      expect(teamToday(d), contains('Nachschlagen kannst du hier nicht'));
+      expect(teamToday(d), contains('veraltet'));
+      expect(teamToday(d, english: true), contains('Today is 24.12.2026'));
+      expect(goldfishPrompt('A', 'B', today: d), contains('Stand Juni 2024'));
+      expect(goldfishPrompt('A', 'B'), isNot(contains('Heute ist')));
+    });
+
     test('Befehl im Chat: /team Auftrag', () {
       expect(teamCommandOf('/finanzen Soll ich den Kredit umschulden?'), ('finanzen', 'Soll ich den Kredit umschulden?'));
       expect(teamCommandOf('/finanzen'), ('finanzen', ''));
