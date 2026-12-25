@@ -4,7 +4,7 @@
 import 'package:offline_agent/state/spell.dart';
 import 'package:offline_agent/state/agent_teams.dart';
 import 'package:offline_agent/ui/agent_team_page.dart';
-import 'package:offline_agent/ui/theme.dart' show buildTheme;
+import 'package:offline_agent/ui/theme.dart' show Ui, buildTheme;
 import 'package:offline_agent/tools/save_prompt_tool.dart';
 import 'package:offline_agent/state/mini_apps.dart';
 import 'package:offline_agent/state/online_services.dart';
