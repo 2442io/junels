@@ -1928,6 +1928,23 @@ Bewerte, welche Funktionen wegkönnen.
       expect(Ui.chatWidthFor(2560), 1400); // sehr breit: Zeilen bleiben lesbar
     });
 
+    test('Antwort im eigenen JSON-Format ist eine Antwort, kein Tool-Aufruf (1.233.2)', () {
+      final a = answerFromLooseJson({'thought': 'x', 'antwort': 'Der Leitzins der EZB liegt bei 2,0 Prozent (Stand heute).'});
+      expect(a!.$1, startsWith('Der Leitzins'));
+      expect(a.$2, isTrue);
+      final b = answerFromLooseJson({
+        'thought': '',
+        'Makro': {'Leitzins EZB': '2,0 %', 'Inflation': '2,1 %'},
+        'Empfehlungen': ['Anleihen kurz halten', 'Aktienquote 70 %'],
+      });
+      expect(b!.$2, isFalse);
+      expect(b.$1, contains('**Makro**'));
+      expect(b.$1, contains('**Leitzins EZB:** 2,0 %'));
+      expect(b.$1, contains('- Aktienquote 70 %'));
+      expect(answerFromLooseJson({'thought': 'nichts'}), isNull);
+      expect(answerFromLooseJson({'action': '', 'args': {}}), isNull);
+    });
+
     test('Befehl im Chat: /team Auftrag', () {
       expect(teamCommandOf('/finanzen Soll ich den Kredit umschulden?'), ('finanzen', 'Soll ich den Kredit umschulden?'));
       expect(teamCommandOf('/finanzen'), ('finanzen', ''));

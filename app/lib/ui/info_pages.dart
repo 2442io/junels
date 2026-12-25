@@ -14,6 +14,11 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.233.2', [
+    'Behoben: Team brach mit „Kein Mitglied hat einen Beitrag geliefert“ ab. Antwortete ein Agent in einem eigenen JSON-Format (etwa weil sein Prompt ein Schema vorgibt), hielt Belvin das für einen Tool-Aufruf ohne Namen und drehte sich bis zum Schrittlimit im Kreis. Solche Antworten gelten jetzt als Antwort – auch im normalen Chat',
+    'Team: Liefert ein Mitglied im Agent-Lauf nichts, antwortet es in einem zweiten Versuch direkt als Text. Wen die Leitung bei der Verteilung auslässt, arbeitet aus Sicht seiner Zuständigkeit mit – „nicht beteiligt“ gibt es nicht mehr',
+    'Im Protokoll steht zu Beginn jedes Team-Laufs, wo gerechnet wird (Gerät oder Cloud/eigener Server) und warum',
+  ]),
   ('1.233.1', [
     'Chat nutzt breite Fenster: Verlauf und Eingabefeld wachsen am Mac mit der Fensterbreite mit (bisher fest 820 breit) – links und rechts bleibt nur ein schmaler Rand. Bei sehr breiten Fenstern ist bei 1400 Schluss, damit Zeilen lesbar bleiben',
   ]),

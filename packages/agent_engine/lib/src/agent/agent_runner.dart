@@ -405,6 +405,7 @@ class AgentRunner {
     // (kleine Modelle legen sonst „Zusammenfassung Mitschrift“ immer wieder neu an, bis die Zeit abläuft)
     final made = <String, String>{};
     var nudges = 0;
+    var noAction = 0; // Antworten ohne Tool und ohne final_answer
     var metaRetries = 0;
 
     for (var step = 1; step <= maxSteps + 1; step++) {
@@ -586,8 +587,29 @@ class AgentRunner {
         continue;
       }
 
-      final toolName = (obj['action'] ?? '').toString();
+      final toolName = (obj['action'] ?? '').toString().trim();
       final args = (obj['args'] is Map) ? Map<String, dynamic>.from(obj['args'] as Map) : <String, dynamic>{};
+      if (toolName.isEmpty) {
+        // JSON ohne „action“ und ohne „final_answer“: Das Modell hat in einem eigenen Format geantwortet
+        // (oft, weil der Prompt des Agents ein eigenes Schema vorgibt). Das ist eine Antwort, kein Tool-Aufruf –
+        // früher lief das als „Unbekanntes Tool“ bis zum Schrittlimit im Kreis, ohne Ergebnis.
+        final direct = answerFromLooseJson(obj);
+        if (direct != null && (noAction > 0 || direct.$2)) {
+          emit(FinalAnswer(direct.$1, thought: thought));
+          emit(AgentFinished(AgentStopReason.answered));
+          return;
+        }
+        noAction++;
+        scratch.add(ChatMessage('assistant', text));
+        hint = 'Das war weder ein Tool-Aufruf noch eine final_answer. Antworte jetzt mit genau {"thought": "", "final_answer": "…"} – '
+            'die ganze Antwort als Text in final_answer.';
+        if (noAction >= 3 || step >= maxSteps) {
+          emit(FinalAnswer(direct?.$1 ?? thought, thought: thought));
+          emit(AgentFinished(AgentStopReason.answered));
+          return;
+        }
+        continue;
+      }
       emit(ToolCalled(step, toolName, args, thought));
       // Lange Argumente (z. B. ganzer Dokumentinhalt) nicht im Verlauf mitschleppen
       final compact = Map<String, dynamic>.from(obj);
@@ -913,4 +935,40 @@ String? shrinkSystemPrompt(String system) {
   if (longest < 0) return null;
   paras.removeAt(longest);
   return paras.join('\n\n');
+}
+
+/// Antwort aus einem JSON-Objekt, das weder „action“ noch „final_answer“ hat.
+/// Rückgabe: (Text, eindeutig?) – eindeutig, wenn ein Feld klar die Antwort ist (answer, antwort, ergebnis …);
+/// sonst wird das Objekt lesbar als Text ausgegeben (Schlüssel als Überschriften). null, wenn nichts Brauchbares drinsteht.
+(String, bool)? answerFromLooseJson(Map<String, dynamic> obj) {
+  const direct = ['answer', 'antwort', 'final', 'result', 'ergebnis', 'response', 'output', 'content', 'text', 'message', 'empfehlung'];
+  for (final k in obj.keys) {
+    if (direct.contains(k.toLowerCase()) && obj[k] is String && (obj[k] as String).trim().length > 20) return ((obj[k] as String).trim(), true);
+  }
+  final b = StringBuffer();
+  void write(Object? v, int depth, [String? key]) {
+    final pad = '  ' * (depth > 1 ? depth - 1 : 0);
+    if (v is Map) {
+      if (key != null) b.writeln(depth == 0 ? '\n**$key**' : '$pad- **$key**');
+      v.forEach((k, x) => write(x, depth + 1, '$k'));
+    } else if (v is List) {
+      if (key != null) b.writeln(depth <= 1 ? '\n**$key**' : '$pad- **$key**');
+      for (final x in v) {
+        if (x is Map || x is List) {
+          write(x, depth + 1);
+        } else {
+          b.writeln('$pad- $x');
+        }
+      }
+    } else if (v != null && '$v'.trim().isNotEmpty) {
+      b.writeln(key == null ? '$pad- $v' : (depth <= 1 ? '\n**$key:** $v' : '$pad- **$key:** $v'));
+    }
+  }
+
+  obj.forEach((k, v) {
+    if (k == 'thought' || k == 'action' || k == 'args') return;
+    write(v, 1, k);
+  });
+  final t = b.toString().trim();
+  return t.length < 40 ? null : (t, false);
 }

@@ -3198,7 +3198,15 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       } finally {
         _teamRunners.remove(r);
       }
-      return cleanModelText(out).trim();
+      out = cleanModelText(out).trim();
+      // Kein Ergebnis aus dem Agent-Lauf (Schrittlimit, nur Tool-Fehler): ein Mitglied liefert trotzdem – direkt als Text, ohne Werkzeuge
+      if (out.isEmpty && !_teamStop) {
+        appLog('Team', '${teamShownName(p.name)}: Agent-Lauf ohne Ergebnis – zweiter Versuch als direkte Antwort', error: true);
+        out = await _teamAsk(eng, '${p.systemPrompt.trim()}\n\n$brief\n\n${teamToday(DateTime.now(), english: isEnglish)}',
+            '$sub\n\n${isEnglish ? 'Answer directly as plain text (Markdown allowed), not as JSON.' : 'Antworte direkt als Text (Markdown erlaubt), nicht als JSON.'}',
+            temperature: p.temperature);
+      }
+      return out;
     }
 
     await _exclusive(c.id, () async {
@@ -3212,6 +3220,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         }
         final eng = lead;
         await gate();
+        appLog('Team', '${team.name}: rechnet ${remote == null ? 'am Gerät' : 'bei ${remote.name}'} (Modellwahl: $mode${sm.isEmpty ? '' : ', Teilaufgaben: $sm'}), ${team.chain ? 'aufeinander aufbauend' : 'jedes für sich'}');
         // 1. Leitung verteilt (ein Mitglied: der ganze Auftrag geht an es)
         phase(TeamPhase.plan, isEnglish ? 'Team ${team.name}: assigning …' : 'Team ${team.name}: Leitung verteilt …');
         var plan = <String, String>{};
@@ -3235,6 +3244,17 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
               fullTask[run.seats[i].name] = f.$2;
             }
           }
+        }
+        // Wen die Leitung nicht bedacht hat (oder wessen Zeile nicht lesbar war), arbeitet aus Sicht seiner Zuständigkeit mit –
+        // du hast das Team so zusammengestellt, also soll auch jeder beitragen.
+        final left = [for (var i = 0; i < members.length; i++) if ((plan[run.seats[i].name] ?? '').trim().isEmpty) i];
+        if (left.isNotEmpty && left.length < members.length) {
+          appLog('Team', '${team.name}: Leitung hat ${members.length - left.length} von ${members.length} Mitgliedern etwas zugeteilt – die übrigen arbeiten aus ihrer Sicht mit');
+        }
+        for (final i in left) {
+          final f = teamFallbackTask(task, run.seats[i].name, teamDuty(members[i]));
+          plan[run.seats[i].name] = f.$1;
+          fullTask[run.seats[i].name] = f.$2;
         }
         for (final s in run.seats) {
           s.task = plan[s.name] ?? '';
