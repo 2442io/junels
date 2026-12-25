@@ -7,6 +7,7 @@ import 'package:agent_engine/agent_engine.dart';
 import 'package:flutter/material.dart';
 
 import '../data/models.dart';
+import '../l10n.dart';
 import '../state/app_controller.dart';
 import '../state/app_scope.dart';
 import '../state/cloud_budget.dart';
@@ -90,6 +91,22 @@ class ProvidersSettings extends StatelessWidget {
                 onSelectionChanged: (v) => app.setRouting(hybridFirst: v.first),
               ),
             ]),
+          ),
+        ),
+      if (r == 'hybrid' && app.settings.hybridFirst == 'local')
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Panel(
+            padding: const EdgeInsets.fromLTRB(14, 4, 6, 4),
+            child: SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(tr('Aufwendiges gleich weitergeben')),
+              subtitle: Text(tr('Einfache Fragen beantwortet das Gerät. Erkennt Belvin eine aufwendige Aufgabe (Analyse, Vergleich, Plan, langes Dokument), '
+                  'geht sie ohne Rückfrage an das Ziel unter „Danach“ – der Inhalt dieses Chats geht dann dorthin. Aus: immer erst das Gerät, '
+                  'das Ziel nur als Rückfall. Private Chats und das Gespräch bleiben am Gerät.')),
+              value: app.settings.hybridDirect,
+              onChanged: (v) => app.setRouting(hybridDirect: v),
+            ),
           ),
         ),
       if (r == 'hybrid' && app.settings.hybridFirst == 'local')

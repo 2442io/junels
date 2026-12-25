@@ -642,6 +642,7 @@ class AppSettings {
     this.fastModelId,
     this.strongModelId,
     this.hybridFirst = 'local',
+    this.hybridDirect = true,
     this.mcpServe = false,
     this.mcpServePort = 8765,
     this.mcpServeInternet = false,
@@ -780,7 +781,7 @@ class AppSettings {
   static const deviceKeys = [
     'contextSize', 'contextAuto', 'lastModelId', 'autoLoadLastModel', 'enabledTools', 'darkMode', 'uiStyle', 'designVersion', 'appLanguage', 'guard', 'sttModelId',
     'ttsVoiceId', 'systemVoice', 'sttLanguage', 'autoSpeak', 'sendAfterVoice', 'voiceManualEnd', 'voiceWakeWord',
-    'voiceBargeIn', 'voiceBargeLevel', 'voiceRate', 'routing', 'autoModel', 'hybridFirst', 'hybridTarget', 'voicePauseMs', 'voiceSmartTurn', 'voiceBackchannel', 'voiceModel', 'voiceModelId', 'pocketOffered', 'voiceHintsHidden', 'pocketVoice', 'voiceEnglish', 'voiceNearField',
+    'voiceBargeIn', 'voiceBargeLevel', 'voiceRate', 'routing', 'autoModel', 'hybridFirst', 'hybridDirect', 'hybridTarget', 'voicePauseMs', 'voiceSmartTurn', 'voiceBackchannel', 'voiceModel', 'voiceModelId', 'pocketOffered', 'voiceHintsHidden', 'pocketVoice', 'voiceEnglish', 'voiceNearField',
     'voiceSmartVad', 'activeProfileId', 'allowedApps', 'modelSpeeds', 'heartbeat', 'fastModelId', 'strongModelId', 'subtaskModel', 'automationModel', 'voiceRouting', 'qualityLast', 'magnitudeOffered', 'computeViaMagnitude',
   ];
 
@@ -825,6 +826,9 @@ class AppSettings {
 
   /// Bei hybrid: zuerst „local“ (Gerät) oder „onprem“ (eigener Server)
   String hybridFirst;
+
+  /// Hybrid: als aufwendig erkannte Aufgaben gleich ans Hybrid-Ziel geben (statt erst am Gerät zu versuchen)
+  bool hybridDirect;
 
   /// Belvin als MCP-Server (nur auf diesem Gerät erreichbar, mit Schlüssel)
   bool mcpServe;
@@ -1002,6 +1006,7 @@ class AppSettings {
         if (fastModelId != null) 'fastModelId': fastModelId,
         if (strongModelId != null) 'strongModelId': strongModelId,
         'hybridFirst': hybridFirst,
+        'hybridDirect': hybridDirect,
         'mcpServe': mcpServe,
         'mcpServePort': mcpServePort,
         'mcpServeInternet': mcpServeInternet,
@@ -1124,6 +1129,7 @@ class AppSettings {
         fastModelId: j['fastModelId'] as String?,
         strongModelId: j['strongModelId'] as String?,
         hybridFirst: j['hybridFirst'] as String? ?? 'local',
+        hybridDirect: j['hybridDirect'] as bool? ?? true,
         mcpServe: j['mcpServe'] as bool? ?? false,
         mcpServePort: (j['mcpServePort'] as num?)?.toInt() ?? 8765,
         mcpServeInternet: j['mcpServeInternet'] as bool? ?? false,

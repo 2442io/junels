@@ -14,6 +14,12 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.233.0', [
+    'Team-Briefing: Je Team ein festes Feld mit deinen Eckdaten (Horizont, Budget, Land, Vorlieben). Leitung und jedes Mitglied bekommen es bei jedem Auftrag mit – niemand muss nachfragen oder raten',
+    'Gewünschtes Ergebnis je Team: Du legst einmal fest, wie die Antwort aussehen soll („fünf Titel mit ISIN, Begründung, Risiko, Kosten“). Die Leitung verteilt und schreibt darauf hin, der Prüfer meldet jeden fehlenden Teil als Mangel. Beides steht in der Team-Karte unter „Briefing & Ergebnis“',
+    'Ziele mit Team: Bei einem Ziel wählst du, wer an den Schritten vorarbeitet – Belvin allein oder eines deiner Teams. Mit Team läuft die Vorarbeit über Leitung, Mitglieder und Prüfer und steht auch im Verlauf des Teams',
+    'Hybrid gibt Aufwendiges gleich weiter: Einfache Fragen beantwortet das Gerät, als aufwendig erkannte Aufgaben gehen ohne Rückfrage ans Hybrid-Ziel (Cloud oder eigener Server). Abschaltbar unter Cloud & eigene Server → „Aufwendiges gleich weitergeben“. Private Chats und das Gespräch bleiben am Gerät',
+  ]),
   ('1.232.0', [
     'Neuer Name: Aus Junels wird Belvin – in der App, in den Texten des Agenten, in den Mitteilungen und auf der Webseite. Belvin steht für „Built to Execute Locally: Voice, Intelligence, Navigation“',
     'Die App heißt jetzt auch am Gerät „Belvin“ (bisher „Offline Agent“). Deine Daten, Einstellungen und Anmeldungen bleiben. Am Mac liegt die neue App als „Belvin“ im Programme-Ordner – die alte „Offline Agent“ kannst du löschen',

@@ -363,6 +363,16 @@ class _AgentTeamPageState extends State<AgentTeamPage> {
                 ],
             ];
             final setupPart = <Widget>[
+                // ------------------------------------------------------- Briefing & gewünschtes Ergebnis
+                SectionLabel(tr('Briefing & Ergebnis'), padding: const EdgeInsets.fromLTRB(4, 20, 4, 8)),
+                Panel(
+                  child: _BriefFields(
+                    key: ValueKey('brief-${team.id}'),
+                    team: team,
+                    locked: active,
+                    onSave: () => app.saveTeam(team),
+                  ),
+                ),
                 // ------------------------------------------------------- Verlauf
                 if (team.history.isNotEmpty) ...[
                   SectionLabel('${tr('Verlauf')} (${team.history.length})', padding: const EdgeInsets.fromLTRB(4, 20, 4, 8)),
@@ -659,6 +669,74 @@ class _MemberRowState extends State<_MemberRow> {
           ),
         ]),
       ),
+    );
+  }
+}
+
+/// Briefing (deine Eckdaten) und gewünschtes Ergebnis des Teams – gespeichert, sobald du das Feld verlässt.
+class _BriefFields extends StatefulWidget {
+  const _BriefFields({super.key, required this.team, required this.locked, required this.onSave});
+  final AgentTeam team;
+  final bool locked;
+  final VoidCallback onSave;
+
+  @override
+  State<_BriefFields> createState() => _BriefFieldsState();
+}
+
+class _BriefFieldsState extends State<_BriefFields> {
+  late final _brief = TextEditingController(text: widget.team.briefing);
+  late final _out = TextEditingController(text: widget.team.outcome);
+
+  void _save() {
+    final b = _brief.text.trim(), o = _out.text.trim();
+    if (b == widget.team.briefing && o == widget.team.outcome) return;
+    widget.team
+      ..briefing = b
+      ..outcome = o;
+    widget.onSave();
+  }
+
+  @override
+  void dispose() {
+    _save();
+    _brief.dispose();
+    _out.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    return Focus(
+      onFocusChange: (has) {
+        if (!has) _save();
+      },
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(tr('Briefing'), style: t.titleSmall),
+        const SizedBox(height: 2),
+        Text(tr('Deine Eckdaten, die jeder im Team kennen soll – dann muss niemand nachfragen oder raten.'), style: t.bodySmall),
+        const SizedBox(height: 6),
+        TextField(
+          controller: _brief,
+          enabled: !widget.locked,
+          minLines: 2,
+          maxLines: 8,
+          decoration: InputDecoration(hintText: tr('z. B. Anlagehorizont 15 Jahre, Risiko mittel, 500 € im Monat, Österreich, Depot bei …'), isDense: true),
+        ),
+        const SizedBox(height: 12),
+        Text(tr('Gewünschtes Ergebnis'), style: t.titleSmall),
+        const SizedBox(height: 2),
+        Text(tr('Wie die Antwort am Ende aussehen soll. Leitung und Prüfer messen das Ergebnis daran.'), style: t.bodySmall),
+        const SizedBox(height: 6),
+        TextField(
+          controller: _out,
+          enabled: !widget.locked,
+          minLines: 2,
+          maxLines: 6,
+          decoration: InputDecoration(hintText: tr('z. B. Fünf konkrete Titel mit ISIN, je zwei Sätze Begründung, Risiko und laufende Kosten – zuerst die Empfehlung'), isDense: true),
+        ),
+      ]),
     );
   }
 }

@@ -1896,6 +1896,30 @@ Bewerte, welche Funktionen wegkönnen.
       expect(t.clone('c', 'K').chain, isFalse);
     });
 
+    test('Briefing und gewünschtes Ergebnis je Team; Ziel mit Team (1.233)', () {
+      final t = AgentTeam(id: 't', name: 'Finanzen')
+        ..briefing = 'Horizont 15 Jahre, Österreich'
+        ..outcome = 'Fünf Titel mit ISIN';
+      final back = AgentTeam.fromJson((jsonDecode(jsonEncode(t.toJson())) as Map).cast());
+      expect(back.briefing, 'Horizont 15 Jahre, Österreich');
+      expect(back.outcome, 'Fünf Titel mit ISIN');
+      expect(t.clone('c', 'K').outcome, 'Fünf Titel mit ISIN');
+      expect(AgentTeam.fromJson({'id': 'o', 'name': 'Alt'}).briefing, '');
+      expect(teamBriefing(''), '');
+      expect(teamBriefing(t.briefing), contains('BRIEFING DES NUTZERS'));
+      final frame = teamFrame(t.briefing, t.outcome);
+      expect(frame, contains('Horizont 15 Jahre'));
+      expect(frame, contains('GEWÜNSCHTES ERGEBNIS'));
+      expect(teamFrame('', ''), '');
+      expect(goldfishPrompt('A', 'B', wanted: t.outcome), contains('jeder fehlende Teil ist ein Mangel'));
+      expect(goldfishPrompt('A', 'B'), isNot(contains('GEWÜNSCHTES ERGEBNIS')));
+      final g = Goal(title: 'Vermögen aufbauen', teamId: 't');
+      expect(Goal.fromJson((jsonDecode(jsonEncode(g.toJson())) as Map).cast()).teamId, 't');
+      expect(Goal.fromJson({'id': 'x', 'title': 'Alt'}).teamId, isNull);
+      expect(AppSettings.fromJson({}).hybridDirect, isTrue);
+      expect(AppSettings.fromJson({'hybridDirect': false}).hybridDirect, isFalse);
+    });
+
     test('Befehl im Chat: /team Auftrag', () {
       expect(teamCommandOf('/finanzen Soll ich den Kredit umschulden?'), ('finanzen', 'Soll ich den Kredit umschulden?'));
       expect(teamCommandOf('/finanzen'), ('finanzen', ''));

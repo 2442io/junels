@@ -85,6 +85,7 @@ class Goal {
       this.target = 0,
       List<GoalNote>? log,
       this.chatId,
+      this.teamId,
       this.tip = ''})
       : id = id ?? newId(),
         steps = steps ?? [],
@@ -109,6 +110,9 @@ class Goal {
 
   /// Gespräch zum Ziel (Coaching)
   String? chatId;
+
+  /// Team, das die Vorarbeit an den Schritten übernimmt (null = Belvin allein)
+  String? teamId;
 
   /// Belvin' letzter konkreter Tipp für den nächsten Schritt
   String tip;
@@ -150,6 +154,7 @@ class Goal {
         if (target > 0) 'target': target,
         if (log.isNotEmpty) 'log': [for (final n in log) n.toJson()],
         if (chatId != null) 'chat': chatId,
+        if (teamId != null) 'team': teamId,
         if (tip.isNotEmpty) 'tip': tip,
       };
 
@@ -169,6 +174,7 @@ class Goal {
         target: (j['target'] as num?)?.toDouble() ?? 0,
         log: [for (final n in (j['log'] as List? ?? const [])) GoalNote.fromJson((n as Map).cast())],
         chatId: j['chat'] as String?,
+        teamId: j['team'] as String?,
         tip: '${j['tip'] ?? ''}',
       );
 }

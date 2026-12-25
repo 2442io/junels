@@ -1126,3 +1126,15 @@ Als neue Version beauftragen	Commission again as a new version
 Pausiert – „Weiter“ setzt an derselben Stelle fort	Paused – “Continue” picks up at the same point
 Aufeinander aufbauen	Build on each other
 Die Mitglieder arbeiten der Reihe nach, jedes sieht die Beiträge davor – die Reihenfolge der Mitglieder zählt. Aus: jedes arbeitet für sich (mit Cloud oder eigenem Server gleichzeitig und schneller, aber ohne Bezug aufeinander).	Members work one after another, each sees the contributions before it – the order of members matters. Off: each works alone (with cloud or your own server at the same time and faster, but without reference to each other).
+Aufwendiges gleich weitergeben	Hand off demanding tasks right away
+Einfache Fragen beantwortet das Gerät. Erkennt Belvin eine aufwendige Aufgabe (Analyse, Vergleich, Plan, langes Dokument), geht sie ohne Rückfrage an das Ziel unter „Danach“ – der Inhalt dieses Chats geht dann dorthin. Aus: immer erst das Gerät, das Ziel nur als Rückfall. Private Chats und das Gespräch bleiben am Gerät.	Simple questions are answered on the device. When Belvin detects a demanding task (analysis, comparison, plan, long document) it goes to the target under “Then” without asking – the content of this chat is then sent there. Off: always the device first, the target only as a fallback. Private chats and voice conversations stay on the device.
+Briefing & Ergebnis	Briefing & result
+Briefing	Briefing
+Deine Eckdaten, die jeder im Team kennen soll – dann muss niemand nachfragen oder raten.	Your key facts everyone in the team should know – so nobody has to ask or guess.
+z. B. Anlagehorizont 15 Jahre, Risiko mittel, 500 € im Monat, Österreich, Depot bei …	e.g. horizon 15 years, medium risk, €500 a month, Austria, broker …
+Gewünschtes Ergebnis	Desired result
+Wie die Antwort am Ende aussehen soll. Leitung und Prüfer messen das Ergebnis daran.	What the answer should look like in the end. Lead and reviewer measure the result against it.
+z. B. Fünf konkrete Titel mit ISIN, je zwei Sätze Begründung, Risiko und laufende Kosten – zuerst die Empfehlung	e.g. five specific picks with ISIN, two sentences of reasoning each, risk and running costs – recommendation first
+Wer arbeitet an den Schritten vor	Who does the groundwork on the steps
+Belvin allein	Belvin alone
+hat vorgearbeitet	did the groundwork

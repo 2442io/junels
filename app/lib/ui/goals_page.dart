@@ -379,6 +379,29 @@ class _GoalsPageState extends State<GoalsPage> {
                           TextButton.icon(onPressed: _busy ? null : () => _replan(g), icon: const Icon(Icons.auto_fix_high, size: 18), label: Text(tr('Plan anpassen'))),
                         ],
                         TextButton.icon(onPressed: () => _editStep(g, null), icon: const Icon(Icons.add, size: 18), label: Text(tr('Schritt'))),
+                        // Wer arbeitet vor: Belvin allein oder eines deiner Teams
+                        if (app.teams.teams.isNotEmpty)
+                          PopupMenuButton<String>(
+                            tooltip: tr('Wer arbeitet an den Schritten vor'),
+                            onSelected: (v) async {
+                              g.teamId = v.isEmpty ? null : v;
+                              await app.goals.save();
+                              if (mounted) setState(() {});
+                            },
+                            itemBuilder: (_) => [
+                              CheckedPopupMenuItem(value: '', checked: app.teams.byId(g.teamId ?? '') == null, child: Text(tr('Belvin allein'))),
+                              for (final t in app.teams.teams) CheckedPopupMenuItem(value: t.id, checked: g.teamId == t.id, child: Text('Team ${t.name}')),
+                            ],
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+                              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                Icon(Icons.groups_2_outlined, size: 18, color: c.mint),
+                                const SizedBox(width: 6),
+                                Text(app.teams.byId(g.teamId ?? '') == null ? tr('Belvin allein') : 'Team ${app.teams.byId(g.teamId!)!.name}',
+                                    style: TextStyle(color: c.mint, fontWeight: FontWeight.w600)),
+                              ]),
+                            ),
+                          ),
                         PopupMenuButton<int>(
                           tooltip: tr('Nachfassen'),
                           onSelected: (v) async {

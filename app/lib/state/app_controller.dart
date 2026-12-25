@@ -2889,11 +2889,17 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     conv.title = '${tr('Ziel')}: ${g.title}';
     s.chatId = conv.id;
     await goals.save();
-    await send(goalStepPrompt(g, s, DateTime.now()), target: conv);
+    // Ziel mit Team: die Vorarbeit macht das ganze Team (mit Briefing, Prüfer und Verlauf) statt eines einzelnen Agents
+    final team = g.teamId == null ? null : teams.byId(g.teamId!);
+    if (team != null && team.members.any((m) => profiles.any((p) => p.id == m.profileId))) {
+      await runTeam(team, goalStepPrompt(g, s, DateTime.now()), conv: conv, shown: '${tr('Ziel')} „${g.title}“ – ${s.text}');
+    } else {
+      await send(goalStepPrompt(g, s, DateTime.now()), target: conv);
+    }
     final ans = conv.entries.lastWhere((e) => e.role == 'assistant', orElse: () => ChatEntry(role: 'assistant')).text.trim();
     if (ans.isNotEmpty) {
       s.note = ans.length > 900 ? '${ans.substring(0, 897)}…' : ans;
-      g.log.insert(0, GoalNote('${tr('Belvin hat vorgearbeitet')}: ${s.text}'));
+      g.log.insert(0, GoalNote('${team != null ? 'Team ${team.name} ${tr('hat vorgearbeitet')}' : tr('Belvin hat vorgearbeitet')}: ${s.text}'));
       await goals.save();
     }
     notifyListeners();
@@ -3106,6 +3112,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       _syncInboxSoon();
     }
 
+    // Briefing (deine Eckdaten) und gewünschtes Ergebnis des Teams gelten für Leitung, Mitglieder und Prüfer
+    final frame = teamFrame(team.briefing, team.outcome);
     _teamStop = false;
     var stepNo = 0;
     void log(String thought, String observation, {bool error = false}) {
@@ -3129,7 +3137,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         : switch (mode) {
             'cloud' => cloudProvider,
             'onprem' => onPremProvider,
-            _ => mode.startsWith('hybrid') && deviceOnline ? escalationProvider(c) : null,
+            _ => mode.startsWith('hybrid') && deviceOnline && !c.private ? escalationProvider(c) : null,
           };
     const allowed = {'web_search', 'web_fetch', 'site_search', 'weather', 'news', 'knowledge_search', 'search_history', 'wissensnetz', 'calendar_list', 'calculator', 'datetime'};
     // Entwürfe (Mail, WhatsApp) landen wie im Chat als „Freigeben“ an der Antwort, erstellte Dateien ebenso
@@ -3172,7 +3180,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
                     (p.internet != false || !t.requiresNetwork))
                   t
             ];
-      final brief = teamMemberBrief(team.name, teamShownName(p.name), teamDuty(m), rights: p.useTools ? TeamRight.describe(m.can) : '');
+      final brief = '${teamMemberBrief(team.name, teamShownName(p.name), teamDuty(m), rights: p.useTools ? TeamRight.describe(m.can) : '')}${teamBriefing(team.briefing)}';
       final canLookUp = own.any((t) => t.name == 'web_search' || t.name == 'news');
       final today = teamToday(DateTime.now(), canLookUp: canLookUp, english: isEnglish);
       if (own.isEmpty) return _teamAsk(eng, '${p.systemPrompt.trim()}\n\n$brief\n\n$today', sub, temperature: p.temperature);
@@ -3214,7 +3222,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           final reply = await _teamAsk(
               eng,
               leadSystem,
-              teamPlanPrompt(team.name, [for (final m in members) (teamShownName(profileOf(m).name), teamDuty(m))], leadTask,
+              teamPlanPrompt(team.name, [for (final m in members) (teamShownName(profileOf(m).name), teamDuty(m))], '$leadTask$frame',
                   rights: {for (final m in members) if (profileOf(m).useTools) teamShownName(profileOf(m).name): TeamRight.describe(m.can)}),
               maxTokens: 1400, temperature: 0.2);
           plan = parseTeamPlan(reply, [for (final s in run.seats) s.name]);
@@ -3284,7 +3292,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         if (parts.isEmpty) throw StateError(isEnglish ? 'No member delivered a contribution.' : 'Kein Mitglied hat einen Beitrag geliefert.');
         // 3. Leitung fügt zusammen (ein einziger Beitrag ist schon die Antwort)
         phase(TeamPhase.merge, isEnglish ? 'Team ${team.name}: putting it together …' : 'Team ${team.name}: Leitung fügt zusammen …');
-        var result = parts.length == 1 ? parts.first.$2 : await _teamAsk(eng, leadSystem, teamMergePrompt(leadTask, parts), maxTokens: 1600);
+        var result = parts.length == 1 ? parts.first.$2 : await _teamAsk(eng, leadSystem, teamMergePrompt('$leadTask$frame', parts), maxTokens: 1800);
         await gate();
         if (result.isEmpty) result = [for (final p in parts) '**${p.$1}**\n${p.$2}'].join('\n\n');
         // 4. Prüfer ohne Vorwissen: sieht nur Auftrag und Ergebnis
@@ -3297,14 +3305,14 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
                 '${a['type']} an ${(a['name'] ?? '').isNotEmpty ? a['name'] : a['to'] ?? ''}'
                     '${(a['subject'] ?? '').isEmpty ? '' : ' · Betreff: ${a['subject']}'}\n${a['body'] ?? ''}',
           ].join('\n---\n');
-          final verdict = parseGoldfish(await _teamAsk(eng, '', goldfishPrompt(task, result, drafts: drafts, today: DateTime.now()), maxTokens: 450, temperature: 0.1));
+          final verdict = parseGoldfish(await _teamAsk(eng, '', goldfishPrompt(task, result, drafts: drafts, today: DateTime.now(), wanted: team.outcome), maxTokens: 450, temperature: 0.1));
           await gate();
           run
             ..understood = verdict.understood
             ..issues = verdict.issues;
           if (verdict.issues.isNotEmpty) {
             phase(TeamPhase.revise, isEnglish ? 'Team ${team.name}: revising …' : 'Team ${team.name}: Leitung bessert nach …');
-            final better = await _teamAsk(eng, leadSystem, teamRevisePrompt(task, result, verdict.issues, parts), maxTokens: 1600);
+            final better = await _teamAsk(eng, leadSystem, teamRevisePrompt('$task$frame', result, verdict.issues, parts), maxTokens: 1800);
             await gate();
             if (better.length > 40) {
               result = better;
@@ -7042,8 +7050,9 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
-  Future<void> setRouting({String? routing, String? hybridFirst, String? hybridTarget, String? onPremId, String? cloudId}) async {
+  Future<void> setRouting({String? routing, String? hybridFirst, String? hybridTarget, String? onPremId, String? cloudId, bool? hybridDirect}) async {
     if (routing != null) settings.routing = routing;
+    if (hybridDirect != null) settings.hybridDirect = hybridDirect;
     if (hybridFirst != null) settings.hybridFirst = hybridFirst;
     if (hybridTarget != null) settings.hybridTarget = hybridTarget;
     if (onPremId != null) settings.onPremId = onPremId;
@@ -7440,6 +7449,18 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     // freigegeben ist (die Freigabe spart nur die Rückfrage beim Rückfall)
     if (r == 'cloud') return remote(cloudProvider, true);
     if (r == 'onprem' || (r == 'hybrid' && routing == null && hybridFirstOf(conv) == 'onprem')) return remote(onPremProvider, false);
+    // Hybrid: Aufwendiges geht gleich ans Hybrid-Ziel – das Gerät beantwortet weiter das Einfache.
+    // Nicht im Gespräch (dort zählt der schnelle erste Satz) und nie für private Chats.
+    if (r == 'hybrid' && settings.hybridDirect && deviceOnline && !voice && !conv.private) {
+      final a = assessTask(input, docChars: docChars, previousComplex: _complexConv[conv.id] ?? false);
+      final p = toCloud ? cloudProvider : onPremProvider;
+      if ((forceStrong || a.complex) && p != null) {
+        _complexConv[conv.id] = true;
+        appLog('Modellwahl', 'Hybrid: aufwendig ($a) → ${toCloud ? 'Cloud' : 'On-Prem'} · ${p.name}');
+        _nextSwitchNote ??= 'Mit ${p.name} – aufwendigere Aufgabe (Hybrid)';
+        return remote(p, toCloud);
+      }
+    }
     final (e, v) = await _localFor(conv, input, docChars: docChars, forceStrong: forceStrong, voice: voice);
     return (e, v, false);
   }

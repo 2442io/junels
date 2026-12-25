@@ -77,7 +77,10 @@ class AgentTeam {
         members: [for (final m in members) TeamMember(profileId: m.profileId, duty: m.duty, costume: m.costume, can: [...m.can])],
         review: review,
         leadId: leadId,
-      )..chain = chain;
+      )
+        ..chain = chain
+        ..briefing = briefing
+        ..outcome = outcome;
 
   static const maxMembers = 8;
 
@@ -94,6 +97,12 @@ class AgentTeam {
   /// Aufeinander aufbauen: Die Mitglieder arbeiten der Reihe nach, jedes sieht die Beiträge davor
   /// (der ETF-Analyst kennt dann das Mandat und die Marktlage). Aus: jedes für sich – schneller, aber ohne Bezug.
   bool chain = true;
+
+  /// Briefing: deine Eckdaten, die jeder im Team kennen soll (Horizont, Budget, Land, Vorlieben) – niemand muss nachfragen.
+  String briefing = '';
+
+  /// Gewünschtes Ergebnis: was am Ende herauskommen soll („fünf Titel mit ISIN, Begründung, Risiko, Kosten“).
+  String outcome = '';
   DateTime? lastRun;
   String lastTask;
 
@@ -148,6 +157,8 @@ class AgentTeam {
         'members': [for (final m in members) m.toJson()],
         'review': review,
         'chain': chain,
+        if (briefing.trim().isNotEmpty) 'briefing': briefing.trim(),
+        if (outcome.trim().isNotEmpty) 'outcome': outcome.trim(),
         if (leadId.isNotEmpty) 'lead': leadId,
         // ältere Fassungen der App lesen nur „last“
         if (history.isNotEmpty) 'last': history.first,
@@ -168,6 +179,8 @@ class AgentTeam {
         leadId: '${j['lead'] ?? ''}',
       )
         ..chain = j['chain'] != false
+        ..briefing = '${j['briefing'] ?? ''}'
+        ..outcome = '${j['outcome'] ?? ''}'
         ..history.addAll([
           if (j['history'] is List)
             for (final h in (j['history'] as List).take(maxHistory)) (h as Map).cast<String, dynamic>()
@@ -543,6 +556,18 @@ String teamToday(DateTime now, {bool canLookUp = false, bool english = false}) {
       'Gib nie einen Stand aus einem früheren Jahr als aktuell aus: Stammt eine Angabe nicht aus einer aktuellen Quelle, schreib deutlich dazu, von wann sie ist und dass sie veraltet sein kann.';
 }
 
+/// Briefing für ein Mitglied: die festen Eckdaten des Nutzers.
+String teamBriefing(String briefing) => briefing.trim().isEmpty
+    ? ''
+    : '\n\nBRIEFING DES NUTZERS (gilt für jeden Auftrag an dieses Team – nutze diese Angaben, statt zu fragen oder anderes anzunehmen):\n${briefing.trim()}';
+
+/// Rahmen für die Leitung: Briefing und gewünschtes Ergebnis – hängt am Auftrag.
+String teamFrame(String briefing, String outcome) => [
+      teamBriefing(briefing),
+      if (outcome.trim().isNotEmpty)
+        '\n\nGEWÜNSCHTES ERGEBNIS (so soll die Antwort am Ende aussehen – verteile und schreibe darauf hin; fehlt ein Teil davon, sag offen, welcher und warum):\n${outcome.trim()}',
+    ].join();
+
 /// Hat die Leitung nichts Lesbares verteilt, nimmt jedes Mitglied den ganzen Auftrag aus Sicht seiner Zuständigkeit.
 /// Liefert (Kurzform für die Anzeige, voller Auftrag für das Mitglied).
 (String shown, String full) teamFallbackTask(String task, String name, String duty) {
@@ -583,12 +608,13 @@ String teamMergePrompt(String task, List<(String name, String part)> parts) => [
     ].join('\n');
 
 /// Prüfer ohne Vorwissen: bekommt NUR Auftrag und Ergebnis – nie das Gespräch, den Plan oder die Beiträge.
-String goldfishPrompt(String task, String result, {String drafts = '', DateTime? today}) => [
+String goldfishPrompt(String task, String result, {String drafts = '', DateTime? today, String wanted = ''}) => [
       'Du siehst diesen Auftrag und dieses Ergebnis zum ersten Mal. Du kennst nichts außer dem, was hier steht.',
       if (today != null)
         'Heute ist der ${today.day}.${today.month}.${today.year}. Nennt das Ergebnis einen Stand aus einem früheren Jahr als aktuell '
             '(etwa „Stand Juni ${today.year - 2}“ bei Marktlage, Kursen, Zinsen), ist das ein Mangel.',
       'AUFTRAG: ${task.trim()}',
+      if (wanted.trim().isNotEmpty) 'GEWÜNSCHTES ERGEBNIS (der Nutzer erwartet genau das – jeder fehlende Teil ist ein Mangel):\n${wanted.trim()}',
       '',
       'ERGEBNIS:',
       result.trim(),
