@@ -1920,6 +1920,14 @@ Bewerte, welche Funktionen wegkönnen.
       expect(AppSettings.fromJson({'hybridDirect': false}).hybridDirect, isFalse);
     });
 
+    test('Chat-Spalte nutzt breite Fenster (1.233.1)', () {
+      expect(Ui.chatWidthFor(390), 820); // Handy: begrenzt ohnehin der Bildschirm
+      expect(Ui.chatWidthFor(999), 820);
+      expect(Ui.chatWidthFor(1232), closeTo(933, 1));
+      expect(Ui.chatWidthFor(1600), closeTo(1286, 1));
+      expect(Ui.chatWidthFor(2560), 1400); // sehr breit: Zeilen bleiben lesbar
+    });
+
     test('Befehl im Chat: /team Auftrag', () {
       expect(teamCommandOf('/finanzen Soll ich den Kredit umschulden?'), ('finanzen', 'Soll ich den Kredit umschulden?'));
       expect(teamCommandOf('/finanzen'), ('finanzen', ''));

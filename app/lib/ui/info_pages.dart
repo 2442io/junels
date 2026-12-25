@@ -14,6 +14,9 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.233.1', [
+    'Chat nutzt breite Fenster: Verlauf und Eingabefeld wachsen am Mac mit der Fensterbreite mit (bisher fest 820 breit) – links und rechts bleibt nur ein schmaler Rand. Bei sehr breiten Fenstern ist bei 1400 Schluss, damit Zeilen lesbar bleiben',
+  ]),
   ('1.233.0', [
     'Team-Briefing: Je Team ein festes Feld mit deinen Eckdaten (Horizont, Budget, Land, Vorlieben). Leitung und jedes Mitglied bekommen es bei jedem Auftrag mit – niemand muss nachfragen oder raten',
     'Gewünschtes Ergebnis je Team: Du legst einmal fest, wie die Antwort aussehen soll („fünf Titel mit ISIN, Begründung, Risiko, Kosten“). Die Leitung verteilt und schreibt darauf hin, der Prüfer meldet jeden fehlenden Teil als Mangel. Beides steht in der Team-Karte unter „Briefing & Ergebnis“',

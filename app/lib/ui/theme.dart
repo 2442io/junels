@@ -182,6 +182,14 @@ abstract final class Ui {
   static const rCard = 22.0; // Karten im Design „Begleiter“ (Faden, Unterseiten)
   static const mono = 'JetBrainsMono';
   static const font = 'Inter';
+
+  /// Breite der Chat-Spalte (Verlauf und Eingabe): am Handy und in schmalen Fenstern wie bisher 820,
+  /// in breiten Fenstern wächst sie mit – links und rechts bleibt nur ein schmaler Rand (Seitenleiste abgezogen).
+  static double chatWidth(BuildContext context) => chatWidthFor(MediaQuery.sizeOf(context).width);
+  static double chatWidthFor(double window) {
+    if (window < 1000) return 820;
+    return ((window - 260) * 0.96).clamp(820.0, 1400.0);
+  }
 }
 
 ThemeData buildTheme(Brightness b, {bool warm = false, bool slate = false}) {

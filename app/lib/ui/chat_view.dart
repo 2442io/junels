@@ -165,7 +165,7 @@ class _ChatViewState extends State<ChatView> {
                             if (i == entries.length) {
                               return Center(
                                 child: ConstrainedBox(
-                                    constraints: const BoxConstraints(maxWidth: 820),
+                                    constraints: BoxConstraints(maxWidth: Ui.chatWidth(context)),
                                     child: const Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [_DecisionSlot(), _LiveStatus()])),
                               );
                             }
@@ -187,7 +187,7 @@ class _ChatViewState extends State<ChatView> {
                                   return Center(
                                     key: ObjectKey(e),
                                     child: ConstrainedBox(
-                                      constraints: const BoxConstraints(maxWidth: 820),
+                                      constraints: BoxConstraints(maxWidth: Ui.chatWidth(context)),
                                       child: _RoundRow(no: no, first: e, last: entries[end], onTap: () => setState(() => _openRounds.add(r))),
                                     ),
                                   );
@@ -198,7 +198,7 @@ class _ChatViewState extends State<ChatView> {
                             return Center(
                               key: ObjectKey(e),
                               child: ConstrainedBox(
-                                constraints: const BoxConstraints(maxWidth: 820),
+                                constraints: BoxConstraints(maxWidth: Ui.chatWidth(context)),
                                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                                   if (oldRound > 0)
                                     Align(
@@ -354,7 +354,7 @@ class _FeedViewState extends State<_FeedView> {
       children: [
         Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 820),
+            constraints: BoxConstraints(maxWidth: Ui.chatWidth(context)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rows),
           ),
         ),
@@ -2402,7 +2402,7 @@ class _InputBarState extends State<_InputBar> {
           padding: const EdgeInsets.fromLTRB(14, 6, 14, 14),
           child: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 820),
+              constraints: BoxConstraints(maxWidth: Ui.chatWidth(context)),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
