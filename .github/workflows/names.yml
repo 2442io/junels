@@ -17,5 +17,7 @@ jobs:
           for n in $(cat scripts/names/candidates.txt); do
             code=$(curl -s -o /dev/null -w "%{http_code}" "https://rdap.identitydigital.services/rdap/domain/$n.ai")
             if [ "$code" = "404" ]; then echo "FREI     $n.ai"; elif [ "$code" = "200" ]; then echo "vergeben $n.ai"; else echo "?($code)  $n.ai"; fi
+            c2=$(curl -s -L -o /dev/null -w "%{http_code}" "https://pubapi.registry.google/rdap/domain/$n.app")
+            echo "ERG $n ai=$code app=$c2"
             sleep 1.2
           done
