@@ -369,12 +369,12 @@ const builtInDesigns = <SlideDesign>[
 ];
 
 SlideDesign designById(String id) =>
-    builtInDesigns.firstWhere((d) => d.id == id.toLowerCase().trim(), orElse: () => builtInDesigns.first);
+    builtInDesigns.firstWhere((d) => d.id == (id.toLowerCase().trim() == 'belvin' ? 'junels' : id.toLowerCase().trim()), orElse: () => builtInDesigns.first); // „belvin“ = das Design mit der Kennung junels
 
 final _topics = <String, RegExp>{
   'reise': RegExp(r'reise|urlaub|travel|tour\b|touris|flug|hotel|ausflug|trip|journey|städtetrip|wander|kreuzfahrt|roadtrip|ferien|destination|sightseeing',
       caseSensitive: false),
-  'junels': RegExp(r'junels|freundlich und modern|hell und freundlich', caseSensitive: false),
+  'junels': RegExp(r'belvin|junels|freundlich und modern|hell und freundlich', caseSensitive: false),
   'natur': RegExp(r'natur|umwelt|nachhaltig|klima|wald|garten|pflanz|ökolog|bio\b|landwirtschaft', caseSensitive: false),
   'technik': RegExp(r'\bki\b|künstliche intelligenz|software|technik|technolog|digital|daten|cloud|cyber|\bit\b|app\b|startup', caseSensitive: false),
   'business': RegExp(r'unternehmen|strategie|quartal|umsatz|finanz|business|vertrieb|markt|investor|bilanz|management', caseSensitive: false),

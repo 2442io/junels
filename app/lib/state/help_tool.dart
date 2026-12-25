@@ -11,7 +11,7 @@ String _norm(String t) => t.toLowerCase().replaceAll(RegExp(r'[^a-zäöüß0-9 ]
 
 /// Passende Punkte aus „Was ist neu“ (neueste zuerst).
 String changelogContextFor(String q, {int max = 4}) {
-  const skip = {'junels', 'wie', 'was', 'ich', 'man', 'kann', 'kannst', 'gibt', 'eine', 'einen', 'neu', 'neue', 'neues', 'version', 'bitte', 'diese'};
+  const skip = {'belvin', 'junels', 'wie', 'was', 'ich', 'man', 'kann', 'kannst', 'gibt', 'eine', 'einen', 'neu', 'neue', 'neues', 'version', 'bitte', 'diese'};
   final words = {for (final w in _norm(q).split(' ')) if (w.length >= 4 && !skip.contains(w)) w};
   if (words.isEmpty) return '';
   final hits = <(int, String)>[];
@@ -45,7 +45,7 @@ class JunelsHelpTool extends AgentTool {
   @override
   String get title => 'Belvin-Hilfe';
   @override
-  String get keywords => 'hilfe junels app funktion einstellung wo finde wie geht anleitung neu version zeig bereich öffnen';
+  String get keywords => 'hilfe belvin junels app funktion einstellung wo finde wie geht anleitung neu version zeig bereich öffnen';
   @override
   String get description => 'Wissen über Belvin selbst (Hilfe und „Was ist neu“). aktion=suchen mit frage, wenn der Nutzer fragt, wie etwas in '
       'Belvin geht, wo er etwas findet oder was neu ist – antworte dann aus dem Ergebnis, nicht aus dem Gedächtnis. aktion=zeigen öffnet '

@@ -116,7 +116,7 @@ String? weatherPlaceGuess(String text) {
   const filler = {
     'wird', 'ist', 'war', 'bleibt', 'schön', 'schoen', 'gut', 'schlecht', 'an', 'am', 'zum', 'zu', 'vom', 'von', 'of', 'is', 'will', 'was',
     'aktuelles', 'aktuelle', 'aktuell', 'heutiges', 'heutige', 'morgiges', 'gutes', 'schönes', 'schlechtes', 'kein', 'welches', 'wann',
-    'vorhersage', 'bericht', 'prognose', 'lage', 'app', 'karte', 'radar', 'report', 'forecast', 'update', 'hallo', 'hey', 'junels', 'sag',
+    'vorhersage', 'bericht', 'prognose', 'lage', 'app', 'karte', 'radar', 'report', 'forecast', 'update', 'hallo', 'hey', 'belvin', 'junels', 'sag',
     'zeig', 'zeige', 'gib', 'mir', 'bitte', 'und', 'oder', 'auch', 'noch', 'nur', 'mal', 'doch', 'kurz', 'schnell', 'draußen', 'draussen',
     'hier', 'dort', 'da', 'daheim', 'zuhause', 'unterwegs', 'outside', 'here', 'there', 'tell', 'show', 'give', 'please', 'local', 'lokal',
   };

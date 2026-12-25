@@ -1090,7 +1090,7 @@ Mit „Belvin-Rechner rechnet mit Magnitude“ nutzen Handy und iPad die schnell
 // ------------------------------------------------------------ Hilfe für den Agenten
 
 final _appQuestion = RegExp(
-    r'\b(junels|die app|der app|in der app|deine? (funktion|einstellung)\w*|wie (funktioniert|geht|mache|kann|stelle|richte|finde|aktiviere|schalte|nutze|benutze) (ich|man|die|der|das|den)\b|'
+    r'\b(belvin|junels|die app|der app|in der app|deine? (funktion|einstellung)\w*|wie (funktioniert|geht|mache|kann|stelle|richte|finde|aktiviere|schalte|nutze|benutze) (ich|man|die|der|das|den)\b|'
     r'wo (finde|ist|sind|stelle)|was (kannst du|kann junels|ist (die|der|das))|was macht (die|der|das)|wofür ist|was bedeutet|einstellung\w*|funktion\w*|'
     r'wie (erstelle|baue|lege|teile|lösche|ändere|öffne|starte|stoppe|bekomme|installiere|aktualisiere|bearbeite) (ich|man)\b|'
     r'mini-?apps?|galerie|im blick|was ist neu|neu in (der )?version|geführte tour)',

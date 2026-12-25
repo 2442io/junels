@@ -196,7 +196,7 @@ List<GoalStep> parseGoalSteps(String text, {DateTime? now}) {
         .replaceAll(RegExp(r'\s*[|–—-]\s*(bis\s*)?(\d{4}-\d{2}-\d{2}|\d{1,2}\.\d{1,2}\.(\d{2,4})?)\s*$'), '')
         .replaceAll(RegExp(r'\s*\((bis\s*)?(\d{4}-\d{2}-\d{2}|\d{1,2}\.\d{1,2}\.(\d{2,4})?)\)\s*$'), '')
         .trim();
-    final agent = RegExp(r'^\[(junels|ki|ai)\]\s*', caseSensitive: false).hasMatch(l);
+    final agent = RegExp(r'^\[(belvin|junels|ki|ai)\]\s*', caseSensitive: false).hasMatch(l);
     if (agent) l = l.replaceFirst(RegExp(r'^\[[^\]]+\]\s*'), '');
     if (l.length < 3) continue;
     out.add(GoalStep(l.length > 140 ? '${l.substring(0, 137)}…' : l, due: due, agent: agent));
