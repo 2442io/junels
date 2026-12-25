@@ -1,0 +1,714 @@
+<?php
+/**
+ * Belvin – Webseite (agent.2442.io): alle Funktionen des Agenten. Die API liegt unter /api.
+ * Reines HTML/CSS, Symbole als Inline-SVG (keine externen Dateien, keine Cookies, kein Tracking).
+ */
+declare(strict_types=1);
+
+final class Site
+{
+    const DL_MAC = 'https://github.com/2442io/junels/releases/download/aktuell/Junels.dmg';
+    const DL_ANDROID = 'https://github.com/2442io/junels/releases/download/aktuell/Junels.apk';
+
+    /** Symbole (Pfade im 24er-Raster, Strich) */
+    const ICONS = [
+        'chip' => '<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>',
+        'globe' => '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+        'cursor' => '<path d="M5 3l14 7-6 2-2 6z"/>',
+        'record' => '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4" fill="currentColor"/>',
+        'route' => '<circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h7a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h7"/>',
+        'mic' => '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
+        'doc' => '<path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4M9 13h6M9 17h6"/>',
+        'clock' => '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+        'lock' => '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+        'sync' => '<path d="M20 11a8 8 0 0 0-14-5L4 8M4 13a8 8 0 0 0 14 5l2-2"/><path d="M4 4v4h4M20 20v-4h-4"/>',
+        'spark' => '<path d="M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/>',
+        'eye' => '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+        'inbox' => '<path d="M3 13l3-8h12l3 8v6H3z"/><path d="M3 13h5l1 3h6l1-3h5"/>',
+        'tag' => '<path d="M3 12V3h9l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
+        'shield' => '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
+        'plug' => '<path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0zM12 18v4"/>',
+        'chat' => '<path d="M4 5h16v11H9l-5 4z"/>',
+        'table' => '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/>',
+        'hub' => '<circle cx="12" cy="12" r="2.5"/><circle cx="5" cy="6" r="1.8"/><circle cx="19" cy="6" r="1.8"/><circle cx="6" cy="19" r="1.8"/><circle cx="18" cy="18" r="1.8"/><path d="M6.4 7.2l3.8 3.2M17.6 7.2l-3.8 3.2M7.3 17.8l3-3.8M16.8 16.8l-3-3"/>',
+        'book' => '<path d="M4 4h7a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H4zM20 4h-5a3 3 0 0 0-3 3"/><path d="M20 4v14h-6"/>',
+        'check' => '<path d="M5 12l5 5 9-10"/>',
+        'sun' => '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/>',
+        'scan' => '<path d="M3 7V4h3M18 4h3v3M21 17v3h-3M6 20H3v-3"/><path d="M7 8v8M10 8v8M13 8v8M16 8v8"/>',
+        'user' => '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+        'flag' => '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
+        'server' => '<rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6"/>',
+        'key' => '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/>',
+        'undo' => '<path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>',
+        'learn' => '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3 2 9 2 12 0v-5"/>',
+        'tabs' => '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M3 7l2-3h5l2 3M12 7l2-3h5l2 3"/>',
+        'device' => '<rect x="3" y="4" width="13" height="10" rx="1"/><path d="M1 18h17"/><rect x="18" y="8" width="5" height="11" rx="1"/>',
+    ];
+
+    private static function icon(string $name, int $size = 22): string
+    {
+        return '<svg width="' . $size . '" height="' . $size . '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" '
+            . 'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . (self::ICONS[$name] ?? '') . '</svg>';
+    }
+
+    /** Funktionen nach Bereichen: [id, [de, en] Titel, [de, en] Untertitel, [[Symbol, [de, en] Titel, [de, en] Text, neu?], …]] */
+    private static function features(): array
+    {
+        return [
+            ['verstehen', ['Verstehen & antworten', 'Understand & answer'], ['Ein KI-Agent, der auf deinem Gerät läuft – und nur nach Freigabe ins Internet geht.', 'An AI agent that runs on your device – and only goes online with your permission.'], [
+                ['chip', ['Lokale KI', 'Local AI'], ['Sprachmodelle wie Gemma oder Qwen laufen direkt auf Mac und Android. Ohne Konto, ohne Cloud – auch offline.', 'Language models like Gemma or Qwen run right on your Mac and Android. No account, no cloud – even offline.']],
+                ['chip', ['Hermes 4.3 am Mac', 'Hermes 4.3 on the Mac'], ['Das Modell hinter Hermes Agent von Nous Research läuft lokal auf dem Mac – oder über Nous Portal in der Cloud, zusammen mit Hermes 4 70B und 405B.', 'The model behind Nous Research’s Hermes Agent runs locally on your Mac – or in the cloud via Nous Portal, alongside Hermes 4 70B and 405B.']],
+                ['route', ['Gerät, Cloud oder Hybrid', 'Device, cloud or hybrid'], ['Pro Chat wählbar: alles lokal, eigener On-Prem-Server oder ein Cloud-Modell. Hybrid beantwortet Einfaches am Gerät und gibt Aufwendiges – auch Team-Aufträge – gleich an Cloud oder eigenen Server; private Chats bleiben am Gerät.', 'Per chat: fully local, your own on-prem server or a cloud model. Hybrid answers simple things on the device and hands demanding work – team tasks too – straight to the cloud or your own server; private chats stay on the device.']],
+                ['globe', ['Web-Recherche mit Quellen', 'Web research with sources'], ['Suchen, Seiten lesen, Nachrichten und Wetter – jede Antwort mit Quellen. Internet nur nach deinem Ja.', 'Search, read pages, news and weather – every answer with sources. Internet only after your yes.']],
+                ['sun', ['Wetter als Karte', 'Weather as a card'], ['Wetterfragen beantwortet Belvin sofort – mit animierter Karte, Regenwahrscheinlichkeit und 7-Tage-Leiste, ganz ohne Umweg über das Sprachmodell.', 'Weather questions get an instant answer – with an animated card, chance of rain and a 7-day strip, without a detour through the language model.']],
+                ['scan', ['Code scannen & Zutaten-Check', 'Scan codes & check ingredients'], ['Kamera auf den Barcode – Belvin schlägt das Produkt bei Open Food Facts nach: Zutaten, Allergene, Spuren, Nutri-Score. Steht etwas von deiner Meide-Liste drin (z. B. Magermilchpulver), warnt er sofort und deutlich. QR-Codes liest er ebenso – Links, WLAN, Kontakte, Termine.', 'Point the camera at a barcode – Belvin looks the product up on Open Food Facts: ingredients, allergens, traces, Nutri-Score. If anything from your avoid list is in it (e.g. skimmed milk powder), it warns you right away. It reads QR codes too – links, Wi-Fi, contacts, events.']],
+                ['book', ['Wissensbasis & Gedächtnis', 'Knowledge & memory'], ['Eigene Dokumente durchsuchbar machen; Belvin merkt sich, was du ihm sagst – und reagiert auf reine Infos einfach mit 👍.', 'Make your documents searchable; Belvin remembers what you tell it – and simply reacts with 👍 to plain info.']],
+                ['hub', ['Wissensnetz mit deinen Quellen', 'Knowledge web with your sources'], ['Deine Projekte, Produkte, Funktionen und Ideen als 3D-Sternenhimmel – flüssig auch mit Tausenden Punkten. Anbinden lassen sich GitHub-Repos, ganze Ordner (Unterordner = Projekte), PDFs und Dateien sowie MCP-Server – etwa die Karten deines Kanban-Boards. Belvin rechnet selbst aus, was du doppelt baust, wo Lücken sind und was zusammenpasst; „Alle aktualisieren“ liest die Quellen neu ein.', 'Your projects, products, features and ideas as a 3D starfield – smooth even with thousands of points. Connect GitHub repos, whole folders (subfolders = projects), PDFs and files, and MCP servers – such as the cards on your Kanban board. Belvin works out what you build twice, where the gaps are and what fits together; “Refresh all” re-reads the sources.']],
+                ['chat', ['Fragen ans Wissensnetz', 'Ask your knowledge web'], ['„Welche Funktionen hat Geobob?“, „Wo wird Login genutzt?“, „Was haben Belvin und Mindboard gemeinsam?“ – die Antwort kommt sofort aus den Verbindungen, ohne Sprachmodell, und die passenden Punkte leuchten auf. Im Chat mit /netz.', '“Which features does Geobob have?”, “Where is login used?”, “What do Belvin and Mindboard have in common?” – the answer comes straight from the connections, without the language model, and the matching points light up. In chat with /netz.']],
+                ['check', ['Dubletten zusammenführen', 'Merge duplicates'], ['Belvin erkennt Einträge, die dasselbe meinen – gleicher Name, Mehrzahl, vertauschte Wörter – und führt sie auf Knopfdruck zusammen. Verbindungen und Quellen wandern mit, beim nächsten Einlesen entsteht nichts doppelt.', 'Belvin spots entries that mean the same thing – same name, plural, words swapped – and merges them in one tap. Connections and sources move along; nothing is duplicated on the next import.']],
+                ['learn', ['Was hast du heute gelernt?', 'What did you learn today?'], ['Frag einfach – Belvin zeigt, was er heute, gestern oder diese Woche dazugelernt hat: über dich, im Wissensnetz, auf Websites, aus Quellen und bei deinen Zielen. Sofort, ohne Sprachmodell.', 'Just ask – Belvin shows what it learned today, yesterday or this week: about you, in the knowledge web, on websites, from sources and in your goals. Instantly, without the language model.']],
+            ]],
+            ['team', ['Dein Team', 'Your team'], ['Du sprichst nur mit Belvin – im Hintergrund arbeitet ein kleines Team. Nichts geht raus ohne dein OK.', 'You only talk to Belvin – a small team works in the background. Nothing goes out without your OK.'], [
+                ['shield', ['Kontrolle prüft jedes Ergebnis', 'Review checks every result'], ['Bevor du ein Arbeitsergebnis siehst, prüft die Kontrolle Zahlen, Preise, Fristen und Namen gegen die Quellen, ob der Auftrag erfüllt ist, Ton und Anrede und vergessene Platzhalter. Texte mit Mängeln gehen einmal zurück und werden nachgebessert; bei Entwürfen steht das Urteil gleich daneben.', 'Before you see a result, the review checks numbers, prices, deadlines and names against the sources, whether the task is done, tone and form of address and forgotten placeholders. Texts with flaws go back once and get fixed; for drafts the verdict sits right next to them.']],
+                ['user', ['Fachrollen, die Belvin selbst wählt', 'Specialist roles Belvin picks itself'], ['Büro (Mails, Antwortentwürfe, Protokolle), Finanzen (Rechnungen mit Pflichtangaben, Umsatzsteuer, Fristen), Übersetzung (auch österreichisch ↔ bundesdeutsch), Recherche (jede Angabe mit Quelle) und Texte – je Auftrag mit eigenen Arbeitsregeln. An der Antwort steht klein, wer gearbeitet hat.', 'Office (mails, reply drafts, minutes), finance (invoices with required details, VAT, deadlines), translation (also Austrian ↔ German German), research (every fact with a source) and writing – each with its own working rules. A small label on the answer shows who worked on it.']],
+                ['chat', ['Rückfragen gesammelt', 'Questions in one go'], ['Fehlt etwas, fragt Belvin alles auf einmal statt Stück für Stück – darunter ein kleines Formular. Ausfüllen, „Antworten“; leere Felder entscheidet Belvin selbst. Was in „Meine Daten“ steht, fragt er gar nicht erst.', 'If something is missing, Belvin asks everything at once instead of bit by bit – with a small form underneath. Fill it in, “Answer”; Belvin decides empty fields itself. What’s in “My data” it doesn’t ask at all.']],
+                ['inbox', ['Team & Freigaben', 'Team & approvals'], ['Eine Übersicht: was gerade läuft, was auf dein OK wartet – mit Entwurf, Urteil der Kontrolle und „Freigeben“ – und was in den letzten 7 Tagen fertig wurde.', 'One overview: what’s running, what waits for your OK – with the draft, the review’s verdict and “Approve” – and what got done in the last 7 days.']],
+            ]],
+            ['agentteams', ['Eigene Agent-Teams', 'Your own agent teams'], ['Stell dir aus deinen Agents ein Team zusammen – bis zu acht Fachleute, eine Leitung, ein Prüfer. Ein Auftrag, ein Ergebnis.', 'Build a team from your agents – up to eight specialists, a lead, a reviewer. One task, one result.'], [
+                ['user', ['Team aus deinen Agents', 'A team of your agents'], ['Bis zu acht Agent-Profile je Team, jedes mit eigener Zuständigkeit. Du bestimmst die Leitung, klonst Teams und rufst sie im Chat mit /teamname auf. Die Team-Karte zeigt live, wer gerade arbeitet.', 'Up to eight agent profiles per team, each with its own responsibility. You choose the lead, clone teams and call them in chat with /teamname. The team map shows live who is working.'], true],
+                ['route', ['Aufeinander aufbauen', 'Building on each other'], ['Die Mitglieder arbeiten der Reihe nach und sehen die Beiträge davor – der ETF-Analyst kennt Mandat und Marktlage. Niemand stellt Rückfragen: Fehlt etwas, wird eine Annahme genannt und trotzdem konkret geliefert.', 'Members work one after another and see what came before – the ETF analyst knows the mandate and the market. Nobody asks back: if something is missing, an assumption is stated and a concrete result still delivered.'], true],
+                ['doc', ['Briefing & gewünschtes Ergebnis', 'Briefing & desired result'], ['Je Team hinterlegst du deine Eckdaten und wie die Antwort aussehen soll. Alle im Team kennen das Briefing, die Leitung schreibt auf das Ergebnis hin.', 'Per team you store your key facts and what the answer should look like. Everyone on the team knows the briefing, the lead writes towards the result.'], true],
+                ['shield', ['Prüfer ohne Vorwissen', 'A reviewer with fresh eyes'], ['Am Ende liest ein Prüfer nur Auftrag und Ergebnis – nicht das Gespräch. Versteht er es nicht, fehlt ein Teil des gewünschten Ergebnisses oder ist ein Stand veraltet, bessert die Leitung nach.', 'At the end a reviewer reads only the task and the result – not the conversation. If it is unclear, a part of the desired result is missing or a figure is outdated, the lead revises.'], true],
+                ['inbox', ['Verlauf, Versionen, Pause', 'History, versions, pause'], ['Die letzten Aufträge je Team mit Stand und Gerät. Ein Auftrag lässt sich als v2, v3 neu beauftragen – verknüpft mit dem Vorgänger. Teams laufen im Hintergrund, lassen sich pausieren und melden sich per Mitteilung; bei Stopp oder Abbruch gibt es einen Bericht.', 'The latest tasks per team with status and device. Re-commission a task as v2, v3 – linked to its predecessor. Teams run in the background, can be paused and notify you; on stop or abort you get a report.'], true],
+                ['key', ['Rechte je Mitglied', 'Rights per member'], ['Nachschlagen darf jeder. E-Mail, WhatsApp, Kalender und Dateien schaltest du je Mitglied frei – Nachrichten bleiben Entwürfe, bis du sie freigibst. Kaufen und Bezahlen gibt es im Team nicht.', 'Everyone may look things up. You unlock e-mail, WhatsApp, calendar and files per member – messages stay drafts until you approve them. Teams cannot buy or pay.'], true],
+                ['learn', ['Ziele mit Team', 'Goals with a team'], ['Bei jedem Ziel wählst du, wer an den Schritten vorarbeitet: Belvin allein oder eines deiner Teams – mit Briefing, Prüfer und Verlauf.', 'For each goal you choose who does the groundwork on the steps: Belvin alone or one of your teams – with briefing, reviewer and history.'], true],
+            ]],
+            ['web', ['Im Web erledigen', 'Get things done on the web'], ['Belvin arbeitet selbstständig im eingebauten Browser – plant, führt aus, prüft jeden Schritt.', 'Belvin works on its own in the built-in browser – plans, acts and checks every step.'], [
+                ['cursor', ['Web-Jobs', 'Web jobs'], ['Ein Auftrag in einem Satz („Finde die 5 günstigsten E-Bikes …“): Plan, Ausführung im Browser, Prüfung nach jedem Schritt, Nachweis am Ende.', 'One sentence is enough (“Find the 5 cheapest e-bikes …”): plan, run in the browser, check after each step, proof at the end.']],
+                ['record', ['Vormachen', 'Show me once'], ['Ablauf einmal im Browser zeigen – Belvin zeichnet auf, schreibt die Anleitung und spielt es danach ab. Das Modell springt nur bei Änderungen ein.', 'Show a task once in the browser – Belvin records it, writes the instructions and replays it. The model only steps in when something changes.']],
+                ['shield', ['Begleiten – selbstständig auf jeder Seite', 'Guide – on its own, on any site'], ['Mit /begleiten erledigt Belvin Vorgänge auf Websites selbst: Cookie-Hinweis auf „nur notwendige“, „Termin buchen“ öffnen, den frühesten freien Termin wählen, Formular mit deinen Daten füllen – ohne bei jedem Schritt zu fragen. Im Vollbild schaust du zu.', 'With /begleiten Belvin handles tasks on websites itself: cookie banner set to “necessary only”, open “Book appointment”, pick the earliest free slot, fill the form with your data – without asking at every step. Watch along in full screen.']],
+                ['route', ['Gelernte Wege & Fehlerberichte', 'Learned ways & failure reports'], ['Hat Belvin etwas auf einer Seite geschafft, merkt er sich den Weg (ohne persönliche Angaben) und geht ihn beim nächsten Mal schneller. Ein Kurator räumt Ungenutztes auf; Gescheitertes kommt als Fehlerbericht, den du mit einem stärkeren Modell analysieren lässt.', 'Once Belvin has done something on a site it remembers the way (without personal data) and goes it faster next time. A curator tidies up unused ways; failures become a report you can hand to a stronger model.']],
+                ['key', ['Anmelden mit Fingerabdruck', 'Sign in with your fingerprint'], ['Zugangsdaten je Website liegen verschlüsselt im Tresor. Beim Begleiten meldet Belvin dich selbst an – erst nach Fingerabdruck, Gesicht oder Gerätecode, direkt in die Felder. Das Sprachmodell sieht kein Passwort.', 'Logins per website are stored encrypted in the vault. While guiding, Belvin signs you in itself – only after fingerprint, face or device code, straight into the fields. The language model never sees a password.']],
+                ['check', ['Rückfrage & Bericht', 'Confirmation & report'], ['Vor „Buchen“ oder „Absenden“ zeigt Belvin, was die Seite wirklich bucht – Datum, Uhrzeit, Preis – und wartet auf dein Ja; bist du nicht in der App, kommt die Frage als Mitteilung mit „Ja“ und „Nein“. Danach gibt es einen Bericht: jeder Schritt mit Begründung und Ergebnis.', 'Before “Book” or “Submit” Belvin shows what the page will really book – date, time, price – and waits for your yes; if you’re not in the app, the question arrives as a notification with “Yes” and “No”. Afterwards you get a report: every step with its reason and result.']],
+                ['tag', ['Preis-Scout & Inserate-Wächter', 'Price scout & listing watcher'], ['Preise auf geizhals.at, willhaben und in Shops vergleichen; nur neue Inserate melden; Belege aus Portalen sammeln.', 'Compare prices across shops and marketplaces; get notified only about new listings; collect receipts from portals.']],
+            ]],
+            ['sprechen', ['Sprechen & mitschreiben', 'Talk & transcribe'], ['Freihändig reden – auf dem Gerät erkannt und gesprochen.', 'Hands-free – recognised and spoken on your device.'], [
+                ['mic', ['Gesprächsmodus', 'Conversation mode'], ['Einfach reden, Belvin antwortet mit Stimme – Satz für Satz, sobald die ersten Worte da sind. Unterbrechen per Name oder Tipp verstummt sofort; „Denke nach …“ zeigt, wann er rechnet. Apps per Stimme steuern („Spiel Weihnachtslieder auf Spotify“).', 'Just talk and Belvin answers out loud – sentence by sentence as soon as the first words are ready. Interrupting by name or tap stops it at once; “Thinking …” shows when it’s working. Control apps by voice (“Play Christmas songs on Spotify”).']],
+                ['record', ['Mitschrift', 'Transcription'], ['Meetings und Telefonate mitschreiben (Whisper, auf dem Gerät) – danach Zusammenfassung, Rückfragen und Protokoll als Word.', 'Transcribe meetings and calls (Whisper, on device) – then a summary, follow-up questions and minutes as Word.']],
+            ]],
+            ['erstellen', ['Erstellen', 'Create'], ['Ergebnisse so, wie du sie brauchst.', 'Results the way you need them.'], [
+                ['doc', ['Word, Excel, PDF & PowerPoint', 'Word, Excel, PDF & PowerPoint'], ['Dokumente, Tabellen mit Formeln, Präsentationen und PDFs erstellen – und vorhandene Dateien bearbeiten.', 'Create documents, spreadsheets with formulas, presentations and PDFs – and edit existing files.']],
+                ['spark', ['Gadget-Bauer: Werkzeuge per Satz', 'Gadget builder: tools from a sentence'], ['„Bau mir ein Gadget, das …“ – Belvin plant, schreibt die Seite, testet sie unsichtbar auf Fehler und bessert bis zu dreimal selbst nach. Du bekommst es erst, wenn der Selbsttest bestanden ist. Ändern im Gespräch: „Mach die Linie blau“ ändert nur die betroffene Stelle; klappt es nicht, bleibt die alte Fassung.', '“Build me a gadget that …” – Belvin plans, writes the page, tests it invisibly for errors and fixes it up to three times itself. You only get it once the self-test passes. Change it by talking: “make the line blue” changes just that spot; if it fails, the old version stays.'], true],
+                ['table', ['Gadgets mit Bausteinen', 'Gadgets with building blocks'], ['Kleine Werkzeuge mit eigener Oberfläche – Tracker, Rechner, Listen. Fertige Bausteine machen sie stark: Karte mit OpenStreetMap, Datei einlesen, Diagramm, Tabelle, Links nach außen. Sie laufen offline und ohne Sprachmodell; ins Internet nur nach deiner Freigabe.', 'Small tools with their own interface – trackers, calculators, lists. Ready-made building blocks make them strong: OpenStreetMap map, file import, chart, table, outbound links. They run offline and without the language model; online only after your approval.'], true],
+                ['route', ['Touren-Karte (GPX)', 'Tour map (GPX)'], ['GPX-Datei wählen – die Tour erscheint auf OpenStreetMap mit Kilometern, Höhenmetern bergauf und bergab, Dauer (aufgezeichnet oder Gehzeit nach DIN 33466) und Höhenprofil. Start und Ziel öffnest du in Google Maps, dazu die Anfahrt zum Start. Touren bleiben gespeichert.', 'Pick a GPX file – the tour appears on OpenStreetMap with kilometres, elevation gain and loss, duration (recorded or hiking time per DIN 33466) and an elevation profile. Open start and finish in Google Maps, plus directions to the start. Tours are saved.'], true],
+                ['table', ['Darstellung nach Wahl', 'Your choice of view'], ['Text, Karten-Karussell mit Bildern und Links, Tabelle, Checkliste, Schritte oder Diagramm – je Chat, Skill oder Ablauf.', 'Text, card carousel with images and links, table, checklist, steps or chart – per chat, skill or flow.']],
+                ['spark', ['Bilder & Designs', 'Images & designs'], ['Bilder erzeugen, eigene Designs für Dokumente und Folien.', 'Generate images, use your own designs for documents and slides.']],
+            ]],
+            ['zukunft', ['Zukunftsforschung', 'Futures research'], ['Bewährte Methoden der Zukunftsforschung als Skills – mit Quellen und deinem Wissensnetz.', 'Proven futures-research methods as skills – with sources and your knowledge web.'], [
+                ['sun', ['Szenarien', 'Scenarios'], ['/szenarien: Einflussfaktoren sammeln, die zwei unsichersten als Szenariokreuz, vier Zukunftsbilder mit frühen Signalen und Schritten, die in jedem Fall helfen – als Word-Bericht.', '/szenarien: gather driving forces, turn the two most uncertain into a scenario cross, four futures with early signals and no-regret steps – as a Word report.']],
+                ['eye', ['Trendradar & schwache Signale', 'Trend radar & weak signals'], ['/trendradar ordnet Trends nach Handeln, Vorbereiten, Beobachten; /signale sucht frühe Anzeichen und Wild Cards – jedes mit Quelle. Vierteljährlich eingeplant zeigt Belvin, was sich verschoben hat.', '/trendradar sorts trends into act, prepare, watch; /signale looks for early signs and wild cards – each with a source. Scheduled quarterly, Belvin shows what has shifted.']],
+                ['hub', ['Zukunftsrad, Backcasting, Drei Horizonte', 'Futures wheel, backcasting, three horizons'], ['/zukunftsrad denkt Folgen bis zur dritten Ordnung durch, /backcasting geht vom Zielbild zurück bis zu den nächsten 90 Tagen – auf Wunsch als Ziel mit Plan –, /horizonte verbindet heute, morgen und übermorgen.', '/zukunftsrad works out consequences up to the third order, /backcasting goes back from the target picture to the next 90 days – optionally as a goal with a plan –, /horizonte connects today, tomorrow and the day after.']],
+                ['user', ['Delphi-Runde', 'Delphi round'], ['/delphi lässt fünf Fachperspektiven in zwei Runden schätzen und zeigt, wo Einigkeit und wo Streit herrscht – klar gekennzeichnet als Simulation, kein Ersatz für echte Fachleute.', '/delphi has five expert perspectives estimate in two rounds and shows where they agree and disagree – clearly marked as a simulation, not a substitute for real experts.']],
+            ]],
+            ['automatisieren', ['Automatisieren', 'Automate'], ['Was regelmäßig anfällt, erledigt Belvin von selbst.', 'Whatever comes up regularly, Belvin handles on its own.'], [
+                ['spark', ['Skills mit Eingaben', 'Skills with inputs'], ['Eine Anweisung, die du immer wieder brauchst, einmal einfügen – etwa „Analysiere die Webseite {{Webseite}} auf Usability“. Was sich ändert (Webseite, Text, Zielgruppe), fragt der Skill erst beim Start: ausfüllen, „Los“. Belvin wählt Skills auch selbst, aufrufbar mit /befehl – im offenen Agent-Skills-Standard.', 'Paste an instruction you need again and again once – like “Analyse the website {{Website}} for usability”. What changes (website, text, audience) the skill asks when you start it: fill in, “Go”. Belvin also picks skills itself, callable with /command – in the open Agent Skills standard.']],
+                ['hub', ['Ein Skill für alles', 'One skill for everything'], ['Skills, geplante Aufgaben, Beobachtungen und Abläufe sind dasselbe: ein Skill mit Eingaben, Zeitplan, Beobachten oder als Ablauf. In Extensions filterst du danach.', 'Skills, scheduled tasks, watches and flows are one thing: a skill with inputs, a schedule, watching or as a flow. Filter by kind in Extensions.']],
+                ['clock', ['Geplante Aufgaben', 'Scheduled tasks'], ['Skills mit Zeitplan: täglich, Mo–Fr oder wöchentlich – z. B. die Morgen-Übersicht. Jede Aufgabe schreibt in ihren eigenen, fortlaufenden Chat.', 'Skills on a schedule: daily, weekdays or weekly – e.g. a morning briefing. Each task writes to its own ongoing chat.']],
+                ['route', ['Abläufe', 'Flows'], ['Mehrere Schritte verbinden: suchen → zusammenfassen → als Word speichern → Push. In einem Satz beschreiben, Belvin baut den Ablauf.', 'Chain steps: search → summarise → save as Word → push. Describe it in one sentence, Belvin builds the flow.']],
+                ['eye', ['Beobachten', 'Watch'], ['Preis, Webseite oder Thema im Blick behalten – Belvin meldet sich nur bei Änderungen.', 'Keep an eye on a price, page or topic – Belvin only speaks up when something changes.']],
+                ['flag', ['Ziele mit Plan', 'Goals with a plan'], ['„Mein Ziel: bis März ein neues Auto“ – Belvin macht daraus Schritte mit Fristen, zeigt den Fortschritt und fasst wöchentlich nach. Die Morgen-Übersicht nennt, was ansteht.', '“My goal: a new car by March” – Belvin turns it into steps with due dates, shows progress and checks in weekly. The morning briefing mentions what’s due.']],
+                ['route', ['Modelle zuweisen', 'Assign models'], ['Für jeden Skill das passende Modell: lokal, das stärkste auf dem Gerät, ein bestimmtes Modell, dein Server, der Belvin-Rechner oder ein bestimmter Cloud-Anbieter. Dazu je ein Modell für Teilaufgaben und die Automatik.', 'The right model for each skill: local, the strongest on the device, a specific model, your server, the Belvin computer or a specific cloud provider. Plus a model each for subtasks and automation.']],
+                ['spark', ['Teilaufgaben', 'Subtasks'], ['Für Vergleiche zerlegt Belvin einen Auftrag in mehrere Teile – mit Cloud oder eigenem Rechner gleichzeitig, sonst nacheinander – und fasst zusammen.', 'For comparisons Belvin splits a request into parts – in parallel with the cloud or your own computer, otherwise one after another – and sums up.']],
+                ['inbox', ['Ergebnisse', 'Results'], ['Alles, was von selbst läuft, gesammelt an einem Ort – als Karten mit Herkunft, Fortschritt und Nachfragen.', 'Everything that runs on its own, in one place – as cards with source, progress and follow-ups.']],
+            ]],
+            ['ueberblick', ['Dein Arbeitsplatz', 'Your workspace'], ['Alles im Blick – am Mac wie ein Dashboard, am Handy mit einer Hand.', 'Everything at a glance – a dashboard on the Mac, one-handed on your phone.'], [
+                ['spark', ['Extensions', 'Extensions'], ['Skills, Gadgets und Werkzeuge wie Code scannen an einem Ort – ganz oben im Schnellmenü, am Mac in der Leiste. Eine Suche über alles, Filter nach Art und „Neu“ direkt oben.', 'Skills, gadgets and tools like scanning codes in one place – at the top of the quick menu, in the sidebar on the Mac. One search across everything, filters by kind and “New” right at the top.']],
+                ['tabs', ['Übersicht, Reiter & Ordner', 'Overview, tabs & folders'], ['Startbild als Dashboard: links, was wartet und läuft, rechts Ziele, Wissensnetz und gelernte Wege. Darüber deine letzten Sachen als Reiter, darunter die Ordner – immer erreichbar. Die Suche steht oben.', 'Home as a dashboard: on the left what’s waiting and running, on the right goals, knowledge web and learned ways. Above, your recent things as tabs, below them your folders – always within reach. Search sits at the top.']],
+                ['inbox', ['Verlauf über alles & Glocke', 'History of everything & bell'], ['Ein Verlauf für Chats, Gespräche, Mitschriften, Automatik und Vorschläge – durchsuchbar. Die Glocke oben leuchtet in Belvin’ Farben und sagt, was dahinter steckt.', 'One history for chats, conversations, transcripts, automation and suggestions – searchable. The bell at the top glows in Belvin’ colours and tells you what’s behind it.']],
+                ['user', ['Geführte Tour & Kostüme', 'Guided tour & costumes'], ['Belvin führt dich selbst durch die App – nach Updates auf Wunsch nur durch das Neue. Dazu ein ganzer Faschingskoffer: Professor, Zauberer, Detektiv, Ritter … und passend zur Anfrage zieht er sich selbst um.', 'Belvin guides you through the app itself – after updates only through what’s new, if you like. Plus a whole dress-up box: professor, wizard, detective, knight … and it changes to match your request.']],
+            ]],
+            ['sicher', ['Datenschutz & Geräte', 'Privacy & devices'], ['Deine Daten gehören dir.', 'Your data belongs to you.'], [
+                ['sync', ['Abgleich Mac ↔ Android', 'Sync Mac ↔ Android'], ['Chats, Skills, Wissen zwischen deinen Geräten – Ende-zu-Ende verschlüsselt, über den eigenen Server oder im WLAN.', 'Chats, skills and knowledge across your devices – end-to-end encrypted, via your own server or local Wi-Fi.']],
+                ['lock', ['Datenschutz-Stufen & 2-Faktor', 'Privacy levels & 2FA'], ['Du bestimmst, was das Konto speichert. Zurücksetzen nur mit SSO und Bestätigung per E-Mail.', 'You decide what the account stores. Resets need SSO plus e-mail confirmation.']],
+                ['shield', ['Freigaben je Website', 'Per-site permissions'], ['Ausfüllen und Absenden: frei, mit Rückfrage oder nie. Bezahlen und CAPTCHAs bleiben immer bei dir, Anmelden nur nach deinem Fingerabdruck.', 'Filling and submitting: allowed, ask first or never. Payments and CAPTCHAs always stay with you, signing in only after your fingerprint.']],
+                ['user', ['Meine Daten in Profilen', 'My data in profiles'], ['Name, Adresse & Co. liegen verschlüsselt auf dem Gerät – in mehreren Profilen, etwa „Privat“ und „Firma“. Beim Ausfüllen fragt Belvin, welches Profil gilt; das Sprachmodell sieht die Werte nie.', 'Name, address and the like are stored encrypted on your device – in several profiles such as “Private” and “Work”. When filling in forms Belvin asks which profile to use; the language model never sees the values.']],
+                ['plug', ['MCP in beide Richtungen', 'MCP both ways'], ['Eigene MCP-Server anbinden – und Belvin selbst als MCP-Server freigeben, damit andere Programme deine Skills und Abläufe nutzen. Aktionen warten dabei auf deine Freigabe.', 'Connect your own MCP servers – and offer Belvin itself as an MCP server so other programs can use your skills and flows. Actions still wait for your approval.']],
+                ['server', ['Belvin-Rechner: dein Mac mini rechnet', 'Belvin computer: your Mac mini does the work'], ['Ein zweiter Rechner mit Belvin stellt sein großes Modell Handy und iPad bereit. QR-Code scannen, fertig – im eigenen Netz, jede Nachricht verschlüsselt, kein fremder Dienst. Unterwegs per VPN.', 'A second computer running Belvin offers its large model to your phone and iPad. Scan the QR code, done – in your own network, every message encrypted, no third-party service. On the go via VPN.']],
+                ['undo', ['Rückgängig', 'Undo'], ['Vor jeder Änderung an Dokument, Präsentation oder Tabelle legt Belvin einen Schnappschuss an – unter Aktivität nimmst du sie zurück.', 'Before every change to a document, presentation or spreadsheet Belvin takes a snapshot – undo it under Activity.']],
+                ['device', ['Systemcheck & Geräte-Setups', 'System check & device setups'], ['Der Systemcheck schlägt Sprachmodell, Spracherkennung und Stimme für dein Gerät vor. Du passt den Vorschlag an und speicherst ihn als Standard – jedes Gerät behält sein eigenes Setup.', 'The system check suggests a language model, speech recognition and voice for your device. Adjust the suggestion and save it as the default – each device keeps its own setup.']],
+            ]],
+        ];
+    }
+
+    /** Texte der Seite */
+    private static function texts(string $l): array
+    {
+        $de = [
+            'title' => 'Belvin – dein KI-Begleiter auf dem eigenen Gerät',
+            'desc' => 'Belvin: dein KI-Begleiter für Mac und Android – zeigt, was auf dich wartet und woran er arbeitet, lokal, erledigt Aufgaben selbstständig im Web, mit Gesprächsmodus, Mitschrift, Skills und verschlüsseltem Abgleich.',
+            'nav' => ['Funktionen', "So geht's", 'Fragen', 'Download'], 'account' => 'Mein Konto',
+            'pill' => 'Eigene Agent-Teams mit Leitung und Prüfer', 'new' => 'Neu',
+            'h1a' => 'Dein Begleiter,', 'h1b' => 'der für dich anpackt.',
+            'lead' => 'Kein leeres Chatfenster: Belvin zeigt dir beim Öffnen, was auf dich wartet und woran er gerade arbeitet. Schreib oder sprich – er recherchiert, schreibt Meetings mit und erledigt Aufgaben selbstständig im Web. Direkt auf deinem Mac und Android. Privat und immer mit deinem Okay.',
+            'mac' => 'Für Mac laden', 'and' => 'Für Android laden', 'notes' => ['Kostenlos', 'Kein Konto nötig', 'Läuft offline'],
+            'b1' => '100 % auf dem Gerät', 'b2' => '„Hey Belvin …“', 'b3' => 'Mit Quellen belegt',
+            'prompts' => ['Fass mir dieses PDF in 5 Punkten zusammen', 'Finde die 5 günstigsten E-Bikes unter 2.000 €', 'Schreib das Meeting als Word-Protokoll', 'Jeden Montag 8 Uhr: Wochenübersicht', '/begleiten Buch mir einen Friseurtermin am Montag ab 17 Uhr', 'Füll den Antrag auf wien.gv.at mit mir aus', 'Melde neue Wohnungen auf willhaben', 'Mach daraus eine PowerPoint', 'Wie wird das Wetter am Wochenende?', 'Bau mir einen Skill: Analysiere die Webseite {{Webseite}} …', 'Bau mir ein Gadget, das Wechselkurse als Diagramm zeigt', 'Zeig meine Wandertour aus der GPX-Datei', 'Schreib eine Rechnung an die Firma Maier', 'Spiel Weihnachtslieder auf Spotify', 'Wichtig wäre im /dossier unter Personas …'],
+            'stats' => [['100 %', 'offline nutzbar'], ['%n', 'Funktionen in 10 Bereichen'], ['E2E', 'verschlüsselter Abgleich'], ['0', 'Tracking, Werbung, Datenverkauf']],
+            'fig_e' => 'Ein Gegenüber, kein Eingabefeld', 'fig_h' => 'Belvin zeigt dir, was los ist', 'fig_p' => 'Die kleine Figur ist Belvin. Sie sitzt im Eingabefeld, läuft selbst zur Aufgabe und wechselt die Farbe, wenn sie dich braucht.',
+            'fig' => [['fw', '#b4d9c9', 'Grün', 'Bereit – oder gerade für dich bei der Arbeit.'], ['fi', '#d6c8fa', 'Violett', 'Es gibt etwas Neues: eine Antwort, ein Ergebnis, ein Vorschlag.'], ['fa', '#f2d595', 'Gelb', 'Belvin braucht dich kurz: eine Rückfrage oder Freigabe.'], ['fr', '#ffb4b4', 'Rot', 'Ein Hinweis: Etwas hat nicht geklappt.']],
+            'say' => ['Hallo, ich bin Belvin.', 'Ich suche gerade drei Angebote für dich …', 'Soll ich den Termin am Montag buchen?', 'Fertig – dein Protokoll liegt bereit.'],
+            'wear_h' => 'Und Belvin arbeitet im Team', 'wear_p' => 'Aus deinen Agents wird ein Team: eine Leitung, bis zu acht Fachleute, ein Prüfer. Du gibst einen Auftrag – so arbeiten sie zusammen.',
+            'wear_more' => 'Mehr zu Agent-Teams',
+            'wear' => [
+                ['Leitung verteilt', 'Sie liest Auftrag, Briefing und gewünschtes Ergebnis und gibt jedem Mitglied seinen Teil.'],
+                ['Aufeinander aufbauen', 'Der Reihe nach: Jedes Mitglied sieht die Beiträge davor und liefert konkret – ohne Rückfragen.'],
+                ['Nachschlagen mit Rechten', 'Web-Recherche mit heutigem Stand. E-Mail, Kalender oder Dateien nur, wo du es erlaubst.'],
+                ['Leitung fügt zusammen', 'Ein Ergebnis mit der Empfehlung zuerst – nicht acht Einzelteile.'],
+                ['Prüfer ohne Vorwissen', 'Liest nur Auftrag und Ergebnis. Fehlt etwas, bessert die Leitung nach.'],
+            ],
+            'end_say' => 'Bis gleich!',
+            'gal_e' => 'So sieht Belvin aus', 'gal_h' => 'Echte Bilder aus der App', 'gal_p' => 'Startbild mit deinen Sachen, Schnellmenü, Antworten mit Quellen, Begleiten mit Bericht, Wetterkarte und Skills – auf Mac und Android.',
+            'gal' => ['m_way' => 'Belvin arbeitet: der Weg, Schritt für Schritt', 'm_start' => 'Start: Himmel, Termin, was auf dich wartet', 'm_quick' => 'Schnellmenü: sechs Zeilen, alles drin', 'm_pilot' => 'Begleiten: Termin gebucht', 'm_pilot_report' => 'Bericht: jeder Schritt begründet', 'm_weather' => 'Wetter als Karte', 'm_setup' => 'Systemcheck & Setup', 'm_chat' => 'Antworten mit Quellen', 'm_cards' => 'Karten, Tabelle, Checkliste', 'm_results' => 'Ergebnisse & Web-Jobs', 'm_tasks' => 'Geplante Aufgaben', 'm_flow' => 'Abläufe', 'm_watch' => 'Beobachten', 'm_skills' => 'Skills'],
+            'hl' => [
+                ['Begleiten &amp; Web-Jobs', 'Sag, was erledigt werden soll. Belvin klickt sich durch.', 'Ein Satz genügt: Belvin liest die Seite, entscheidet selbst über den nächsten Schritt und fragt nur, wenn es wirklich nötig ist. Vor dem Buchen oder Absenden siehst du, was passiert – und danach den Bericht mit jedem Schritt.', ['Arbeitet mit dem Sprachmodell statt nach festen Regeln', 'Rückfrage mit Datum, Uhrzeit und Preis vor jedem verbindlichen Klick', 'Bezahlen bleibt immer bei dir, Anmelden nur mit Fingerabdruck']],
+                ['Sprechen &amp; Mitschrift', 'Einfach reden. Belvin hört zu und schreibt mit.', 'Im Gesprächsmodus antwortet Belvin mit Stimme. Die Mitschrift hält Meetings und Telefonate fest – und macht danach eine Zusammenfassung, stellt Rückfragen und legt auf Wunsch ein Word-Protokoll ab.', ['Spracherkennung direkt auf dem Gerät', 'Apps per Stimme steuern', 'Protokoll als Word mit einem Satz']],
+                ['Skills &amp; Team', 'Einmal einrichten. Ein Team erledigt es – geprüft.', 'Ein Skill ist eine Anweisung, die du immer wieder brauchst: mit Eingaben, die er beim Start abfragt, auf Wunsch geplant oder beobachtend. Fachrollen wie Büro, Finanzen oder Recherche arbeiten, die Kontrolle prüft jedes Ergebnis – und nichts geht raus ohne dein OK.', ['Anweisung einfügen, Eingaben wie Webseite oder Text kommen beim Start', 'Kontrolle prüft Fakten, Fristen, Beträge und Ton', 'Rückfragen gesammelt, Freigaben an einem Ort']],
+                ['Datenschutz', 'Deine Daten bleiben bei dir. Punkt.', 'Die KI läuft auf deinem Gerät. Ins Internet geht Belvin nur mit deinem Ja, und der Abgleich zwischen Mac und Android ist Ende-zu-Ende verschlüsselt.', ['„Meine Daten“ verschlüsselt und in Profilen – das Modell sieht die Werte nie', 'Freigaben je Website: frei, mit Rückfrage oder nie', 'Kein Tracking, keine Werbung']],
+            ],
+            'tr' => [['00:12', 'Wir starten den Relaunch im Februar.'], ['00:31', 'Anna übernimmt die Texte, Max das Design.'], ['Belvin', 'Soll ich das Protokoll als Word ablegen?']],
+            'how_e' => "So geht's", 'how_h' => 'In drei Schritten startklar',
+            'steps' => [['Laden &amp; einrichten', 'App installieren – der Systemcheck schlägt Sprachmodell, Spracherkennung und Stimme für dein Gerät vor. Anpassen, als Standard speichern, fertig.'], ['Schreiben, sprechen, beauftragen', 'Unten tippen, rechts lossprechen oder links im Schnellmenü einen Skill wählen. Jede Sache bleibt mit ihrem Stand auf dem Startbild.'], ['Zurücklehnen', 'Aufgaben einplanen und Web-Jobs starten – die Ergebnisse kommen zu dir.']],
+            'faq_e' => 'Fragen', 'faq_h' => 'Gut zu wissen',
+            'faq' => [
+                ['Brauche ich Internet oder ein Konto?', 'Nein. Das Sprachmodell läuft auf deinem Gerät. Internet brauchst du nur für Recherche oder Web-Jobs – und auch dann fragt Belvin vorher.'],
+                ['Was kostet Belvin?', 'Die App ist kostenlos. Wer ein Cloud-Modell nutzen möchte, trägt dafür seinen eigenen Schlüssel ein.'],
+                ['Wie verlässlich ist der Zutaten-Check?', 'Die Produktdaten stammen von Open Food Facts, einer offenen Datenbank, die die Community pflegt. Den Abgleich mit deiner Meide-Liste macht Belvin fest nach Regeln, nicht nach Gefühl des Sprachmodells. Fehlt ein Produkt, liest Belvin die Zutatenliste vom Foto. Im Zweifel gilt immer die Packung.'],
+                ['Kann Belvin in meinem Namen bezahlen oder sich anmelden?', 'Bezahlen und CAPTCHAs nie – das bleibt immer bei dir. Anmelden kann Belvin, wenn du Zugangsdaten im Tresor gespeichert hast, und nur nach deinem Fingerabdruck, Gesicht oder Gerätecode. Die Werte gehen direkt in die Felder; das Sprachmodell sieht sie nie.'],
+                ['Kann ich einen Mac mini als Rechenkraft nutzen?', 'Ja. Belvin auf dem Mac mini installieren, ein großes Modell laden und „Als Rechner bereitstellen“ einschalten. Am Handy den QR-Code scannen – ab dann rechnet der Mac mini. Die Verbindung läuft in deinem Netz, verschlüsselt mit einem Kopplungscode; unterwegs per VPN.'],
+                ['Kann ich festlegen, welches Modell welche Aufgabe macht?', 'Ja. Unter Einstellungen › KI › Modelle zuweisen bekommt jeder Skill sein Modell – z. B. die Zukunftsforschung das stärkste, die Morgen-Übersicht ein schnelles lokales. Ein bestimmtes Gerätemodell wird bei Bedarf geladen und danach wieder gegen das gewohnte getauscht.'],
+                ['Wie lernt Belvin dazu?', 'Er merkt sich, was du ihm über dich sagst, nimmt Projekte und Funktionen ins Wissensnetz auf und speichert die Wege, die auf Websites geklappt haben. Was er gelernt hat, zeigt er dir auf die Frage „Was hast du heute gelernt?“.'],
+                ['Kann ich eigene Gadgets einfach beschreiben?', 'Ja: „Bau mir ein Gadget, das …“. Belvin plant, schreibt und testet es selbst und bessert Fehler nach, bevor du es siehst. Am besten gelingt das mit einem großen Modell am Mac oder in der Cloud; am Handy eher einfache Gadgets. Ändern geht im selben Chat mit einem Satz.'],
+                ['Was ist der Unterschied zwischen Skill und Gadget?', 'Ein Skill ist eine Anweisung für Belvin – mit Eingaben, die er beim Start abfragt, und auf Wunsch mit Zeitplan oder Beobachten. Ein Gadget ist ein kleines Werkzeug mit eigener Oberfläche, etwa ein Trainings-Tracker, das du selbst bedienst – auch ohne Sprachmodell.'],
+                ['Prüft Belvin seine Ergebnisse?', 'Ja. Die Kontrolle schaut sich jedes Arbeitsergebnis an, bevor du es siehst: Zahlen, Fristen und Beträge gegen die Quellen, ob der Auftrag erfüllt ist, Ton und Platzhalter. Mängel in Texten bessert Belvin einmal nach; bei Entwürfen zum Senden steht das Urteil daneben, damit du es vor dem Freigeben siehst. Abschalten lässt sie sich in „Team & Freigaben“.'],
+                ['Bucht Belvin etwas, ohne mich zu fragen?', 'Nein. Vor jedem verbindlichen Klick wie „Buchen“ oder „Absenden“ zeigt Belvin, was die Seite wirklich bucht, und wartet auf dein Ja. Erledigt meldet Belvin erst, wenn die Seite den Erfolg bestätigt.'],
+                ['Was passiert mit meinen persönlichen Daten beim Ausfüllen?', 'Sie liegen verschlüsselt auf deinem Gerät, in so vielen Profilen, wie du möchtest. Belvin fragt, welches Profil gilt, und trägt die Werte selbst ein – das Sprachmodell bekommt sie nicht zu sehen.'],
+                ['Wie kommen meine Chats auf das andere Gerät?', 'Über den Abgleich: Ende-zu-Ende verschlüsselt über deinen eigenen Server oder direkt im WLAN. Der Server sieht nur verschlüsselte Daten.'],
+                ['Auf welchen Geräten läuft Belvin?', 'Auf Mac (Apple Silicon) und Android. Je mehr Arbeitsspeicher, desto größere Modelle sind möglich.'],
+            ],
+            'end_h' => 'Bereit für deinen eigenen Begleiter?', 'end_p' => 'Lade Belvin kostenlos für Mac oder Android – und lass ihn heute noch die erste Aufgabe erledigen.',
+            'foot' => 'KI-Begleiter für Mac und Android · Made in Vienna', 'shots_note' => 'Die App ist derzeit auf Deutsch.',
+        ];
+        if ($l !== 'en') return $de;
+        return [
+            'title' => 'Belvin – your AI companion on your own device',
+            'desc' => 'Belvin: your AI companion for Mac and Android – shows what is waiting for you and what it is working on, local, gets tasks done on the web on its own, with conversation mode, transcription, skills and encrypted sync.',
+            'nav' => ['Features', 'How it works', 'FAQ', 'Download'], 'account' => 'My account',
+            'pill' => 'Your own agent teams with a lead and a reviewer', 'new' => 'New',
+            'h1a' => 'Your companion', 'h1b' => 'that gets things done.',
+            'lead' => 'No empty chat window: when you open Belvin it shows what is waiting for you and what it is working on. Type or talk – it researches, transcribes meetings and gets tasks done on the web on its own. Right on your Mac and Android. Private and always with your okay.',
+            'mac' => 'Download for Mac', 'and' => 'Download for Android', 'notes' => ['Free', 'No account needed', 'Works offline'],
+            'b1' => '100 % on your device', 'b2' => '“Hey Belvin …”', 'b3' => 'Backed by sources',
+            'prompts' => ['Summarise this PDF in 5 bullet points', 'Find the 5 cheapest e-bikes under €2,000', 'Turn the meeting into Word minutes', 'Every Monday 8 am: weekly overview', '/begleiten Book me a haircut on Monday after 5 pm', 'Help me fill in this application form', 'Tell me about new flats on the market', 'Make a PowerPoint out of this', "What's the weather this weekend?", 'Play Christmas songs on Spotify', 'Important for /dossier under personas …'],
+            'stats' => [['100 %', 'usable offline'], ['%n', 'features in 10 areas'], ['E2E', 'encrypted sync'], ['0', 'tracking, ads, data selling']],
+            'fig_e' => 'A companion, not an input box', 'fig_h' => 'Belvin shows you what is going on', 'fig_p' => 'The little figure is Belvin. It sits in the input field, walks to the task itself and changes colour when it needs you.',
+            'fig' => [['fw', '#b4d9c9', 'Green', 'Ready – or busy working for you.'], ['fi', '#d6c8fa', 'Violet', 'Something new: an answer, a result, a suggestion.'], ['fa', '#f2d595', 'Yellow', 'Belvin needs you briefly: a question or an approval.'], ['fr', '#ffb4b4', 'Red', 'A notice: something did not work.']],
+            'say' => ['Hi, I’m Belvin.', 'I’m looking up three offers for you …', 'Shall I book the appointment on Monday?', 'Done – your minutes are ready.'],
+            'wear_h' => 'And Belvin works as a team', 'wear_p' => 'Your agents become a team: a lead, up to eight specialists, a reviewer. You give one task – this is how they work together.',
+            'wear_more' => 'More about agent teams',
+            'wear' => [
+                ['The lead assigns', 'It reads the task, the briefing and the desired result and gives each member its part.'],
+                ['Building on each other', 'One after another: each member sees what came before and delivers concretely – no questions back.'],
+                ['Look-ups with rights', 'Web research with today’s figures. E-mail, calendar or files only where you allow it.'],
+                ['The lead merges', 'One result with the recommendation first – not eight separate pieces.'],
+                ['A reviewer with fresh eyes', 'Reads only the task and the result. If something is missing, the lead revises.'],
+            ],
+            'end_say' => 'See you in a moment!',
+            'gal_e' => 'See it in action', 'gal_h' => 'Real screens from the app', 'gal_p' => 'Start screen with your things, quick menu, answers with sources, guide mode with report, weather card, skills and flows – on Mac and Android.',
+            'gal' => ['m_way' => 'Belvin at work: the way, step by step', 'm_start' => 'Start: sky, appointment, what is waiting', 'm_quick' => 'Quick menu: six rows, everything in it', 'm_pilot' => 'Guide mode: appointment booked', 'm_pilot_report' => 'Report: every step explained', 'm_weather' => 'Weather as a card', 'm_setup' => 'System check & setup', 'm_chat' => 'Answers with sources', 'm_cards' => 'Cards, tables, checklists', 'm_results' => 'Results & web jobs', 'm_tasks' => 'Scheduled tasks', 'm_flow' => 'Flows', 'm_watch' => 'Watch', 'm_skills' => 'Skills'],
+            'hl' => [
+                ['Guide mode &amp; web jobs', 'Say what needs doing. Belvin clicks through.', 'One sentence is enough: Belvin reads the page, decides on the next step itself and only asks when it really has to. Before booking or submitting you see what will happen – and afterwards the report with every step.', ['Works with the language model instead of fixed rules', 'Confirmation with date, time and price before every binding click', 'Payments always stay with you, sign-in only with your fingerprint']],
+                ['Talk &amp; transcribe', 'Just talk. Belvin listens and takes notes.', 'In conversation mode Belvin answers out loud. Transcription captures meetings and calls – then summarises, asks follow-up questions and saves Word minutes if you like.', ['Speech recognition right on your device', 'Control apps by voice', 'Minutes as Word in one sentence']],
+                ['Skills &amp; team', 'Set it up once. A team does it – checked.', 'A skill is an instruction you need again and again: with inputs it asks for at start, scheduled or watching if you like. Specialist roles like office, finance or research do the work, the review checks every result – and nothing goes out without your OK.', ['Paste an instruction, inputs like website or text come at start', 'Review checks facts, deadlines, amounts and tone', 'Questions in one go, approvals in one place']],
+                ['Privacy', 'Your data stays with you. Period.', 'The AI runs on your device. Belvin only goes online after your yes, and sync between Mac and Android is end-to-end encrypted.', ['“My data” encrypted and in profiles – the model never sees the values', 'Per-site permissions: allowed, ask first or never', 'No tracking, no ads']],
+            ],
+            'tr' => [['00:12', "We'll start the relaunch in February."], ['00:31', 'Anna takes the copy, Max the design.'], ['Belvin', 'Shall I save the minutes as Word?']],
+            'how_e' => 'How it works', 'how_h' => 'Ready in three steps',
+            'steps' => [['Download &amp; set up', 'Install the app – the system check suggests a language model, speech recognition and voice for your device. Adjust, save as default, done.'], ['Ask, talk, delegate', 'Type, just talk, or use a skill with /command.'], ['Sit back', 'Schedule tasks and start web jobs – the results come to you.']],
+            'faq_e' => 'FAQ', 'faq_h' => 'Good to know',
+            'faq' => [
+                ['Do I need internet or an account?', 'No. The language model runs on your device. You only need internet for research or web jobs – and even then Belvin asks first.'],
+                ['What does Belvin cost?', 'The app is free. If you want to use a cloud model, you add your own key.'],
+                ['How reliable is the ingredient check?', 'Product data comes from Open Food Facts, an open database maintained by its community. Belvin checks it against your avoid list with fixed rules, not the language model’s judgement. If a product is missing, Belvin reads the ingredient list from a photo. When in doubt, the package always wins.'],
+                ['Can Belvin pay or sign in for me?', 'Payments and CAPTCHAs never – those always stay with you. Belvin can sign you in if you saved a login in the vault, and only after your fingerprint, face or device code. The values go straight into the fields; the language model never sees them.'],
+                ['Can I use a Mac mini as compute?', 'Yes. Install Belvin on the Mac mini, load a large model and turn on “Offer as computer”. Scan the QR code on your phone – from then on the Mac mini does the work. The connection stays in your network, encrypted with a pairing code; on the go via VPN.'],
+                ['Can I choose which model does which task?', 'Yes. Under Settings › AI › Assign models every skill gets its model – e.g. futures research the strongest, the morning briefing a fast local one. A specific on-device model is loaded when needed and swapped back afterwards.'],
+                ['How does Belvin learn?', 'It remembers what you tell it about yourself, adds projects and features to the knowledge web and saves the ways that worked on websites. Ask “What did you learn today?” and it shows you.'],
+                ['Can I just describe my own gadgets?', 'Yes: “Build me a gadget that …”. Belvin plans, writes and tests it itself and fixes errors before you see it. It works best with a large model on the Mac or in the cloud; on the phone, simpler gadgets. Change it in the same chat with one sentence.'],
+                ['What’s the difference between a skill and a gadget?', 'A skill is an instruction for Belvin – with inputs it asks for at start, and optionally a schedule or watching. A gadget is a small tool with its own interface, such as a training tracker, that you use yourself – even without the language model.'],
+                ['Does Belvin check its results?', 'Yes. The review looks at every result before you see it: numbers, deadlines and amounts against the sources, whether the task is done, tone and placeholders. Belvin fixes flawed texts once; for drafts to send the verdict sits next to them so you see it before approving. You can switch it off under “Team & approvals”.'],
+                ['Does Belvin book anything without asking me?', 'No. Before every binding click such as “Book” or “Submit” Belvin shows what the page will really book and waits for your yes. It only reports “done” once the page confirms it.'],
+                ['What happens to my personal data when filling in forms?', 'It is stored encrypted on your device, in as many profiles as you like. Belvin asks which profile to use and enters the values itself – the language model never sees them.'],
+                ['How do my chats get to my other device?', 'Via sync: end-to-end encrypted through your own server or directly over Wi-Fi. The server only sees encrypted data.'],
+                ['Which devices does Belvin run on?', 'Mac (Apple Silicon) and Android. The more memory, the bigger the models you can run.'],
+            ],
+            'end_h' => 'Ready for your own companion?', 'end_p' => 'Download Belvin for free for Mac or Android – and let it handle its first task today.',
+            'foot' => 'AI agent for Mac and Android · Made in Vienna', 'shots_note' => 'The app is currently in German.',
+        ];
+    }
+
+    /** Die Belvin-Figur als SVG – optional mit dem, was sie im Himmel trägt (wie in der App gezeichnet) */
+    private static function fig(string $wear = '', bool $shades = false): string
+    {
+        $k = ['umbrella' => .8, 'bunny' => .84, '' => 1][$wear] ?? .9;
+        $body = '<path class="jh" d="M9 51q-5-1-4-7" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"/><rect x="9" y="19" width="42" height="36" rx="15" fill="currentColor"/>'
+            . '<ellipse cx="22.5" cy="36" rx="3.2" ry="5" fill="#16261F"/><ellipse cx="37.5" cy="36" rx="3.2" ry="5" fill="#16261F"/>';
+        if ($shades) $body .= '<rect x="15.5" y="31" width="13" height="9.5" rx="4" fill="#16261F"/><rect x="31.5" y="31" width="13" height="9.5" rx="4" fill="#16261F"/><path d="M28 34.5h4" stroke="#16261F" stroke-width="2"/>';
+        $body .= match ($wear) {
+            'umbrella' => '<path d="M30 19V4" stroke="#f5f6f8" stroke-width="2.4" stroke-linecap="round"/><path d="M2 8C2-14 58-14 58 8Q48.7 2 39.3 8Q30 2 20.7 8Q11.3 2 2 8Z" fill="#f2d595"/><circle cx="30" cy="-10" r="3.2" fill="currentColor"/>',
+            'hat' => '<path d="M11 25C11 5 49 5 49 25Z" fill="#f5f6f8"/><rect x="8.5" y="20" width="43" height="8" rx="4" fill="#f2d595"/><circle cx="30" cy="8" r="5" fill="currentColor"/>',
+            'santa' => '<path d="M11 23C12 3 34-3 44 7Q52 13 52 21Q48 14 45 15L48 23Z" fill="#d9423b"/><rect x="8" y="19.5" width="44" height="8.5" rx="4.2" fill="#f5f6f8"/><circle cx="52.5" cy="22.5" r="4.4" fill="#f5f6f8"/>',
+            'bunny' => '<g transform="translate(20 21) rotate(-9)"><ellipse cy="-10.5" rx="5" ry="13.5" fill="currentColor"/><ellipse cy="-12" rx="2.3" ry="8" fill="#ffb4b4"/></g><g transform="translate(40 21) rotate(9)"><ellipse cy="-10.5" rx="5" ry="13.5" fill="currentColor"/><ellipse cy="-12" rx="2.3" ry="8" fill="#ffb4b4"/></g>',
+            'straw' => '<rect x="17" y="8" width="26" height="14" rx="7" fill="#f2d595"/><rect x="17" y="15.5" width="26" height="3.4" fill="#e07a5f"/><ellipse cx="30" cy="21" rx="26" ry="4.5" fill="#f2d595"/>',
+            default => '',
+        };
+        $dot = $wear === '' ? '<circle class="jp" cx="42" cy="8" r="4.5" fill="currentColor"/>' : '';
+        $open = $k == 1 ? '' : '<g transform="translate(30 58) scale(' . $k . ') translate(-30 -58)">';
+        return '<svg viewBox="0 0 60 60" aria-hidden="true">' . $open . '<g class="jb">' . $body . '</g>' . $dot . ($k == 1 ? '' : '</g>') . '</svg>';
+    }
+
+    /** Bild aus app/img (falls vorhanden) */
+    private static function img(string $base, string $name, string $alt, string $cls = ''): string
+    {
+        foreach (['webp', 'jpg', 'png'] as $ext) {
+            if (is_file(__DIR__ . "/img/$name.$ext")) {
+                return '<img class="' . $cls . '" src="' . htmlspecialchars("$base/img/$name.$ext") . '" alt="' . htmlspecialchars($alt) . '" loading="lazy" decoding="async">';
+            }
+        }
+        return '';
+    }
+
+    /** Liefert Bilder aus app/img aus (für /img/<name>) */
+    public static function asset(string $file): never
+    {
+        $f = __DIR__ . '/img/' . basename($file);
+        $types = ['webp' => 'image/webp', 'jpg' => 'image/jpeg', 'png' => 'image/png'];
+        $ext = strtolower(pathinfo($f, PATHINFO_EXTENSION));
+        if (!isset($types[$ext]) || !is_file($f)) { http_response_code(404); exit; }
+        header_remove('Cache-Control');
+        header('Content-Type: ' . $types[$ext]);
+        header('Cache-Control: public, max-age=604800');
+        header('Content-Length: ' . filesize($f));
+        readfile($f);
+        exit;
+    }
+
+    public static function home(string $base, string $lang = 'de'): never
+    {
+        $en = $lang === 'en';
+        $L = self::texts($lang);
+        $x = $en ? 1 : 0;
+        $h = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES);
+        $v = (int)JUNELS_API_VERSION;
+        $tones = ['agentteams' => 'vio', 'team' => 'coral', 'verstehen' => 'mint', 'web' => 'sky', 'sprechen' => 'coral', 'erstellen' => 'sun', 'automatisieren' => 'vio', 'ueberblick' => 'sky', 'zukunft' => 'vio', 'sicher' => 'mint'];
+        $nav = ''; $sections = ''; $count = 0; $si = 0;
+        foreach (self::features() as [$id, $title, $sub, $items]) {
+            $si++;
+            $nav .= '<a href="#' . $id . '">' . $h($title[$x]) . '</a>';
+            $cards = '';
+            // Bento: oben die Hauptkarte breit mit einer daneben, darunter Dreierreihen; der Rest füllt die letzte Reihe
+            // Neues zuerst: die neueste Funktion wird zur großen Karte des Abschnitts
+            usort($items, fn($a, $b) => (int)!empty($b[3]) <=> (int)!empty($a[3]));
+            $n = count($items);
+            $rest = max(0, $n - 2); $tail = $rest % 3; $tailStart = $rest - $tail;
+            foreach ($items as $k => $it) {
+                $count++;
+                if ($n < 2) $size = 'b-full';
+                elseif ($k === 0) $size = 'b-hero';
+                elseif ($k === 1) $size = 'b-side';
+                else {
+                    $pos = $k - 2;
+                    $size = $pos < $tailStart ? 'b-third' : ($tail === 1 ? 'b-full' : 'b-half');
+                }
+                $isNew = !empty($it[3]);
+                $vis = class_exists('Vis') ? Vis::for($it[1][0], $en, $base) : '';
+                $cards .= '<article class="card ' . $size . ($isNew ? ' isnew' : '') . ($vis !== '' ? ' hasvis' : '') . ' t-' . $tones[$id] . ' rv">'
+                    . ($vis !== '' ? '<div class="vis-wrap" aria-hidden="true">' . $vis . '</div>' : '')
+                    . '<div class="wm" aria-hidden="true">' . self::icon($it[0], 220) . '</div>'
+                    . '<div class="ctop"><div class="ic">' . self::icon($it[0], $size === 'b-hero' ? 30 : 22) . '</div>'
+                    . ($isNew ? '<span class="new">' . $L['new'] . '</span>' : '<span class="no">' . sprintf('%02d', $k + 1) . '</span>') . '</div>'
+                    . '<h3>' . $h($it[1][$x]) . '</h3><p>' . $h($it[2][$x]) . '</p></article>';
+            }
+            $sections .= '<section id="' . $id . '" class="feat t-' . $tones[$id] . ($si % 2 === 0 ? ' dk' : '') . '">'
+                . '<div class="sh rv"><span class="big">' . sprintf('%02d', $si) . '</span><span class="eyebrow t-' . $tones[$id] . '">' . $h($title[$x]) . '</span>'
+                . '<h2>' . $h($sub[$x]) . '</h2><span class="cnt">' . $n . ' ' . ($en ? 'features' : 'Funktionen') . '<i> · ' . ($en ? 'swipe' : 'wischen') . ' →</i></span></div>'
+                . '<div class="grid">' . $cards . '</div></section>';
+        }
+        $marq = '';
+        foreach (array_merge($L['prompts'], $L['prompts']) as $k => $p) $marq .= '<span class="chip c' . ($k % 5) . '">' . ($en ? '“' : '„') . $h($p) . '“</span>';
+        $stats = '';
+        foreach ($L['stats'] as [$a, $b]) $stats .= '<div class="stat rv"><b>' . str_replace('%n', (string)$count, $a) . '</b><span>' . $h($b) . '</span></div>';
+        $ic = fn($n, $s = 20) => self::icon($n, $s);
+        $ticks = function (array $t) use ($ic) { $o = ''; foreach ($t as $li) $o .= '<li>' . $ic('check', 18) . ' ' . $li . '</li>'; return $o; };
+        $hl = $L['hl'];
+        $hlFig = '<i class="mini">' . self::fig() . '</i>';
+        $hlT = fn($k, $tone, $rev, $vis) => '<section class="hl' . ($rev ? ' rev' : '') . ' t-' . $tone . '"><div class="txt rv"><span class="eyebrow">' . $hlFig . $hl[$k][0] . '</span><h2>' . $hl[$k][1] . '</h2><p>' . $hl[$k][2] . '</p><ul class="ticks">' . $ticks($hl[$k][3]) . '</ul></div>' . $vis . '</section>';
+        // Bilder: echte App-Bilder, sonst gezeichnete Vorschau
+        $shotHero = self::img($base, 'm_start', $L['gal']['m_start'], 'shot');
+        if ($shotHero === '') $shotHero = self::img($base, 'm_chat', $L['gal']['m_chat'], 'shot');
+        $phoneInner = $shotHero !== '' ? $shotHero : '<div class="msgs"></div>';
+        $shotRes = self::img($base, 'm_way', $L['gal']['m_way']);
+        if ($shotRes === '') $shotRes = self::img($base, 'm_pilot', $L['gal']['m_pilot']);
+        if ($shotRes === '') $shotRes = self::img($base, 'm_results', $L['gal']['m_results']);
+        $shotTasks = self::img($base, 'm_tasks', $L['gal']['m_tasks']);
+        $visWeb = $shotRes !== '' ? '<div class="vis shotvis rv"><div class="ph">' . $shotRes . '</div></div>'
+            : '<div class="vis rv"><div class="win"><div class="wbar"><i></i><i></i><i></i><span>geizhals.at</span></div><div class="wbody"><div class="prog"><i></i></div></div></div></div>';
+        $wave = '';
+        foreach ([40, 70, 55, 85, 45, 75, 35, 65, 50, 80, 40] as $k => $hh) $wave .= '<i style="--hh:' . $hh . 'px;animation-delay:' . ($k / 10) . 's"></i>';
+        $lines = '';
+        foreach ($L['tr'] as [$a, $b]) $lines .= '<div class="ln"><small>' . $h($a) . '</small>' . $h($b) . '</div>';
+        $visTalk = '<div class="vis rv"><div class="wave">' . $wave . '</div><div class="lines">' . $lines . '</div></div>';
+        $visSkills = $shotTasks !== '' ? '<div class="vis shotvis rv"><div class="ph">' . $shotTasks . '</div></div>' : '<div class="vis rv"></div>';
+        $visSafe = '<div class="vis rv"><div class="devs"><div class="dev mac">' . $ic('device', 40) . '</div><div class="link"><div class="lock">' . $ic('lock', 26) . '</div></div><div class="dev and">' . $ic('device', 30) . '</div></div></div>';
+        $highlights = $hlT(0, 'sky', false, $visWeb) . $hlT(1, 'coral', true, $visTalk) . $hlT(2, 'vio', false, $visSkills) . $hlT(3, 'mint', true, $visSafe);
+        // Galerie
+        $strip = '';
+        foreach (['m_start', 'm_way', 'm_quick', 'm_pilot_report', 'm_weather', 'm_chat', 'm_cards', 'm_results', 'm_tasks', 'm_flow', 'm_watch', 'm_skills'] as $n) {
+            $im = self::img($base, $n, $L['gal'][$n]);
+            if ($im !== '') $strip .= '<figure class="rv"><div class="fr">' . $im . '</div><figcaption>' . $h($L['gal'][$n]) . '</figcaption></figure>';
+        }
+        $desk = self::img($base, 'm_desktop_start', 'Belvin – Mac');
+        if ($desk === '') $desk = self::img($base, 'm_desktop', 'Belvin – Mac');
+        $figSvg = self::fig();
+        $figs = '';
+        foreach ($L['fig'] as [$cls, $col, $name, $txt]) {
+            $figs .= '<div class="figc ' . $cls . ' rv" style="color:' . $col . '">' . $figSvg . '<b style="color:#f5f6f8">' . $h($name) . '</b><span>' . $h($txt) . '</span></div>';
+        }
+        $wears = '';
+        foreach ($L['wear'] as $i => [$name, $txt]) $wears .= '<div class="wearc rv"><i>' . ($i + 1) . '</i><b>' . $h($name) . '</b><span>' . $h($txt) . '</span></div>';
+        $figures = '<section class="figs"><span class="eyebrow t-mint">' . $h($L['fig_e']) . '</span><h2>' . $h($L['fig_h']) . '</h2><p>' . $h($L['fig_p']) . '</p><div class="figrow">' . $figs . '</div>'
+            . '<h3 class="wearh">' . $h($L['wear_h']) . '</h3><p>' . $h($L['wear_p']) . '</p><div class="wearrow">' . $wears . '</div><p style="margin:22px auto 0"><a href="#agentteams">' . $h($L['wear_more']) . ' →</a></p></section>';
+        $says = '';
+        foreach ($L['say'] as $k => $t) $says .= '<span style="animation-delay:' . ($k * 4) . 's">' . $h($t) . '</span>';
+        $hello = '<div class="hello"><div class="tile">' . $figSvg . '</div><div class="talk" aria-label="' . $h($L['say'][0]) . '">' . $says . '</div></div>';
+        $gallery = $strip === '' ? '' : '<section class="gallery" id="bilder"><span class="eyebrow t-sun">' . $h($L['gal_e']) . '</span><h2>' . $h($L['gal_h']) . '</h2><p>' . $h($L['gal_p']) . '</p>'
+            . ($desk !== '' ? '<div class="mac rv"><div class="wbar"><i></i><i></i><i></i><span>Belvin</span></div>' . $desk . '</div>' : '')
+            . '</div><div class="strip">' . $strip . '</div><div class="wrap">' . ($en ? '<p class="small">' . $h($L['shots_note']) . '</p>' : '');
+        $steps = '';
+        foreach ($L['steps'] as $k => [$a, $b]) $steps .= '<div class="st rv t-' . ['mint', 'sky', 'vio'][$k] . '"><i>' . ($k + 1) . '</i><h3>' . $a . '</h3><p>' . $b . '</p></div>';
+        $faq = '';
+        foreach ($L['faq'] as [$q, $a]) $faq .= '<details><summary>' . $h($q) . '</summary><p>' . $h($a) . '</p></details>';
+        $notes = '';
+        foreach ($L['notes'] as $n) $notes .= '<span>' . $ic('check', 16) . ' ' . $h($n) . '</span>';
+        [$n1, $n2, $n3, $n4] = $L['nav'];
+        $mac = $h(self::DL_MAC); $and = $h(self::DL_ANDROID); $admin = $h($base . '/admin'); $api = $h($base . '/api');
+        $deUrl = $h($base . '/'); $enUrl = $h($base . '/en');
+        $onDe = $en ? '' : ' class="on"'; $onEn = $en ? ' class="on"' : '';
+        $htmlLang = $en ? 'en' : 'de';
+        $icDev = $ic('device'); $icLock = $ic('lock', 18); $icMic = $ic('mic', 18); $icGlobe = $ic('globe', 18);
+        $visCss = class_exists('Vis') ? Vis::css() : '';
+        header('Content-Type: text/html; charset=utf-8');
+        header('Content-Language: ' . $htmlLang);
+        header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'");
+        echo <<<HTML
+<!doctype html><html lang="{$htmlLang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{$h($L['title'])}</title>
+<meta name="description" content="{$h($L['desc'])}">
+<link rel="alternate" hreflang="de" href="{$deUrl}"><link rel="alternate" hreflang="en" href="{$enUrl}">
+<meta name="theme-color" content="#f4f5f7">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 60'%3E%3Crect width='60' height='60' rx='14' fill='%23565d6c'/%3E%3Cg transform='translate(12 12) scale(.6)' fill='%23b4d9c9'%3E%3Cpath d='M9 51q-5-1-4-7' fill='none' stroke='%23b4d9c9' stroke-width='6' stroke-linecap='round'/%3E%3Crect x='9' y='19' width='42' height='36' rx='15'/%3E%3Ccircle cx='42' cy='8' r='4.5'/%3E%3C/g%3E%3Cg transform='translate(12 12) scale(.6)' fill='%2316261f'%3E%3Cellipse cx='22.5' cy='36' rx='3.2' ry='5'/%3E%3Cellipse cx='37.5' cy='36' rx='3.2' ry='5'/%3E%3C/g%3E%3C/svg%3E">
+<style>
+:root{--bg:#f4f5f7;--ink:#2b303b;--mut:#5d6473;--line:#e1e4ea;--card:#fff;--mint:#4f9a80;--mint2:#e3f1ec;--sky:#3b82f6;--sky2:#e6efff;--coral:#ff6b5b;--coral2:#ffe9e5;--sun:#f5a524;--sun2:#fff3dc;--vio:#8b5cf6;--vio2:#f0eaff;--sh:0 1px 2px rgba(29,36,51,.04),0 12px 32px -12px rgba(29,36,51,.14)}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+/* nichts darf die Seite breiter machen als das Fenster (Handy: kein Wischen nach rechts) */
+html{overflow-x:hidden;overflow-x:clip;max-width:100%}.hero,.end{overflow-x:hidden;overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Arial,sans-serif;overflow-x:hidden}
+a{color:inherit}.wrap{max-width:1160px;margin:0 auto;padding:0 22px}
+h1,h2,h3{letter-spacing:-.02em;line-height:1.12}
+.t-mint{--c:var(--mint);--c2:var(--mint2)}.t-sky{--c:var(--sky);--c2:var(--sky2)}.t-coral{--c:var(--coral);--c2:var(--coral2)}.t-sun{--c:#d98a00;--c2:var(--sun2)}.t-vio{--c:var(--vio);--c2:var(--vio2)}
+/* Kopf */
+header.top{position:sticky;top:0;z-index:9;background:rgba(244,245,247,.82);backdrop-filter:saturate(1.4) blur(12px);border-bottom:1px solid transparent}
+header.top .wrap{display:flex;align-items:center;gap:22px;height:66px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:21px;text-decoration:none}
+.logo b{display:grid;place-items:center;width:36px;height:36px;border-radius:11px;background:#565d6c;color:#b4d9c9;box-shadow:0 6px 16px -8px rgba(43,48,59,.6)}.logo b svg{width:26px;height:26px;overflow:visible}
+.jb{transform-box:fill-box;transform-origin:50% 100%;animation:jbr 3.4s ease-in-out infinite}.jp{transform-box:fill-box;animation:jpt 3.4s ease-in-out infinite}@keyframes jbr{50%{transform:scale(1.045,.96)}}@keyframes jpt{50%{transform:translateY(-3px)}}
+.figs{padding:70px 0 10px;text-align:center}.figs h2{font-size:clamp(28px,4vw,40px);margin:10px 0 10px}.figs>p{color:var(--mut);max-width:640px;margin:0 auto 30px}
+.figrow{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;max-width:920px;margin:0 auto}.figc{background:#565d6c;border-radius:24px;padding:26px 14px 20px;color:#f5f6f8;box-shadow:var(--sh)}.figc svg{width:84px;height:84px;overflow:visible;display:block;margin:0 auto 12px}.figc b{display:block;font-size:16px}.figc span{display:block;font-size:13.5px;color:#c9ced8;margin-top:4px;line-height:1.4}
+.figc.fw .jb{animation:jwk .45s ease-in-out infinite alternate}@keyframes jwk{from{transform:translate(-2px,0) rotate(-4deg)}to{transform:translate(2px,-4px) rotate(4deg)}}.figc.fa .jb{animation:jnd 1.2s ease-in-out infinite}@keyframes jnd{50%{transform:rotate(-7deg) translateY(-3px)}}.figc.fa .jp,.figc.fi .jp{animation:jup 1.2s ease-in-out infinite}@keyframes jup{50%{transform:translateY(-6px) scale(1.2)}}.figc.fr .jb{animation:jsh .5s linear infinite}@keyframes jsh{25%{transform:translateX(-2.5px)}75%{transform:translateX(2.5px)}}
+@media(max-width:760px){.figrow{grid-template-columns:repeat(2,1fr)}}@media(prefers-reduced-motion:reduce){.jb,.jp{animation:none!important}}
+/* Die Figur als Ausgangspunkt: groß im Kopf der Seite, sie spricht und wechselt dabei die Farbe */
+.hello{display:flex;align-items:center;gap:18px;margin-bottom:6px}
+.tile{flex:none;width:132px;height:132px;border-radius:38px;background:#565d6c;display:grid;place-items:center;box-shadow:0 30px 60px -28px rgba(43,48,59,.75),inset 0 1px 0 rgba(255,255,255,.12);color:#b4d9c9;animation:mood 16s steps(1) infinite}
+.tile svg{width:96px;height:96px;overflow:visible}
+@keyframes mood{0%{color:#b4d9c9}50%{color:#f2d595}75%{color:#d6c8fa}}
+.talk{position:relative;flex:1;min-height:64px;max-width:330px}
+.talk span{position:absolute;left:0;top:50%;translate:0 -50%;opacity:0;background:#fff;border:1px solid var(--line);border-radius:20px 20px 20px 6px;padding:12px 16px;font-weight:650;font-size:17px;line-height:1.3;box-shadow:var(--sh);animation:say 16s infinite}
+@keyframes say{0%{opacity:0;transform:translateY(8px)}2.5%,22%{opacity:1;transform:none}25%,100%{opacity:0;transform:translateY(-6px)}}
+.pill{margin:0 0 22px}
+.eyebrow .mini{display:inline-block;width:17px;height:17px;vertical-align:-3px;margin-right:7px}.eyebrow .mini svg{width:17px;height:17px;overflow:visible}.eyebrow .mini .jb,.eyebrow .mini .jp{animation:none}
+.wearh{font-size:clamp(22px,3vw,28px);margin:54px 0 8px}
+.wearrow{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;max-width:920px;margin:0 auto}
+.wearc{width:172px;border-radius:24px;padding:18px 14px 18px;text-align:left;color:#b4d9c9;background:linear-gradient(160deg,#3f5468,#566b7e);box-shadow:var(--sh)}.wearc i{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#b4d9c9;color:#16261F;font-style:normal;font-weight:700;font-size:14px;margin-bottom:10px}.wearc b{display:block;color:#f5f6f8;font-size:15px;line-height:1.25}.wearc span{display:block;color:#c9ced8;font-size:13px;line-height:1.4;margin-top:6px}
+.endfig{display:flex;align-items:center;justify-content:center;gap:12px;margin-bottom:18px;color:#b4d9c9}.endfig svg{width:74px;height:74px;overflow:visible}.endfig span{background:#fff;color:var(--ink);font-weight:650;border-radius:18px 18px 18px 6px;padding:9px 14px;font-size:16px}
+@media(max-width:560px){.tile{width:104px;height:104px;border-radius:30px}.tile svg{width:76px;height:76px}.talk span{font-size:15px;padding:10px 13px}.wearc{width:calc(50% - 7px)}}
+@media(prefers-reduced-motion:reduce){.talk span{opacity:0}.talk span:first-child{opacity:1}}
+/* Gesten: Im Kopf winkt Belvin zum „Hallo“ und lässt den Ball blinken, wenn es etwas Neues gibt; beim Arbeiten kreist der Ball */
+.jh,.jp{transform-box:view-box}
+.tile .jh{transform-origin:9px 51px;animation:hi 16s ease-in-out infinite}
+@keyframes hi{0%,.5%{transform:none}2%{transform:translateY(-8px) rotate(-30deg) scale(1.25)}3.5%{transform:translateY(-8px) rotate(20deg) scale(1.25)}5%{transform:translateY(-8px) rotate(-30deg) scale(1.25)}6.5%{transform:translateY(-8px) rotate(20deg) scale(1.25)}8%{transform:translateY(-8px) rotate(-30deg) scale(1.25)}9.5%{transform:translateY(-8px) rotate(20deg) scale(1.25)}12%,100%{transform:none}}
+.tile .jp{transform-origin:30px 34px;animation:ball 16s ease-in-out infinite}
+@keyframes ball{0%,25%{transform:none;opacity:1}47%{transform:rotate(1080deg);opacity:1}50%,75%{transform:rotate(1080deg);opacity:1}77%,81%,85%{opacity:.25}79%,83%,87%,100%{opacity:1;transform:rotate(1080deg)}}
+.figc.fw .jp{transform-origin:30px 34px;animation:orb 1.8s linear infinite}@keyframes orb{to{transform:rotate(360deg)}}
+.figc.fi .jp{animation:jup 1.2s ease-in-out infinite,twk 2.4s steps(1) infinite}@keyframes twk{0%,20%,40%{opacity:.3}10%,30%,50%,100%{opacity:1}}
+.endfig .jh{transform-origin:9px 51px;animation:hi 9s ease-in-out infinite}
+header.top nav{display:flex;gap:22px;margin-left:auto;font-size:15px;font-weight:500}header.top nav a{text-decoration:none;color:var(--mut)}header.top nav a:hover{color:var(--ink)}
+.btn{white-space:nowrap;display:inline-flex;align-items:center;gap:9px;padding:14px 22px;border-radius:14px;font-weight:650;text-decoration:none;border:1px solid var(--line);background:#fff;transition:transform .15s,box-shadow .15s}
+.btn:hover{transform:translateY(-2px);box-shadow:var(--sh)}.btn.p{background:var(--ink);color:#fff;border-color:var(--ink)}.btn.sm{padding:8px 15px;font-size:15px;border-radius:11px}
+/* Hero */
+.hero{position:relative;padding:72px 0 40px}
+.blob{position:absolute;border-radius:50%;filter:blur(60px);opacity:.55;z-index:-1;animation:drift 16s ease-in-out infinite alternate}
+.b1{width:420px;height:420px;background:#cfe6dc;left:-120px;top:-40px}.b2{width:380px;height:380px;background:#dde1ea;right:-80px;top:40px;animation-delay:-5s}.b3{width:300px;height:300px;background:#e6ebe9;left:40%;top:320px;animation-delay:-9s}
+@keyframes drift{to{transform:translate(40px,30px) scale(1.08)}}
+.hgrid{display:grid;grid-template-columns:1.05fr .95fr;gap:48px;align-items:center}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:6px 14px 6px 8px;background:#fff;border:1px solid var(--line);border-radius:999px;font-size:14px;font-weight:600;box-shadow:var(--sh)}
+.pill i{font-style:normal;background:var(--mint);color:#fff;border-radius:999px;padding:2px 9px;font-size:12px}
+.hero h1{font-size:clamp(40px,6vw,70px);margin:20px 0 18px;font-weight:800}
+.grad{background:linear-gradient(90deg,#4f9a80,#565d6c,#4f9a80);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shine 8s linear infinite}
+@keyframes shine{to{background-position:300% 0}}
+.lead{font-size:20px;color:var(--mut);margin:0 0 20px;max-width:560px}
+.cta{display:flex;gap:12px;flex-wrap:wrap}.note{color:var(--mut);font-size:14px;margin-top:14px;display:flex;gap:16px;flex-wrap:wrap}.note span{display:inline-flex;gap:6px;align-items:center}.note svg{color:var(--mint)}
+/* Handy-Mockup */
+.stage{position:relative;height:600px}
+.phone{position:absolute;right:60px;top:0;width:300px;height:590px;border-radius:44px;background:#2b303b;padding:12px;box-shadow:0 40px 80px -30px rgba(29,36,51,.45);animation:float 7s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-12px)}}
+.screen{height:100%;border-radius:34px;background:#565d6c;overflow:hidden;display:flex;flex-direction:column}
+.sbar{display:flex;align-items:center;gap:8px;padding:18px 16px 10px;background:#fff;border-bottom:1px solid #eef0f4;font-weight:700;font-size:14px}.sbar b{width:24px;height:24px;border-radius:8px;background:linear-gradient(135deg,#12b886,#3b82f6);display:inline-block}
+.sbar small{margin-left:auto;font-weight:600;color:var(--mint);font-size:11px;background:var(--mint2);padding:2px 8px;border-radius:99px}
+.msgs{flex:1;padding:14px 12px;display:flex;flex-direction:column;gap:9px;font-size:13px;line-height:1.4}
+.m{opacity:0;transform:translateY(10px);animation:pop .5s cubic-bezier(.2,.8,.2,1.2) forwards}
+@keyframes pop{to{opacity:1;transform:none}}
+.u{align-self:flex-end;background:#1d2433;color:#fff;padding:9px 12px;border-radius:16px 16px 4px 16px;max-width:85%}
+.a{background:#fff;border:1px solid #eef0f4;padding:9px 12px;border-radius:16px 16px 16px 4px;max-width:92%}
+.step{display:flex;gap:7px;align-items:center;color:var(--mut);font-size:12px}.step svg{color:var(--mint);flex:none}
+.cards{display:flex;gap:8px;overflow:hidden}.mc{flex:none;width:118px;background:#fff;border:1px solid #eef0f4;border-radius:12px;overflow:hidden;font-size:11px}
+.mc .im{height:62px}.mc div{padding:6px 8px}.mc strong{display:block;font-size:12px}.mc em{font-style:normal;color:var(--mint);font-weight:700}
+.im1{background:linear-gradient(135deg,#c8f1e2,#7fd8b9)}.im2{background:linear-gradient(135deg,#dbe7ff,#93b4fb)}.im3{background:linear-gradient(135deg,#ffe1d9,#ffa894)}
+.dots{display:inline-flex;gap:4px;padding:10px 12px;background:#fff;border:1px solid #eef0f4;border-radius:14px;align-self:flex-start}
+.dots i{width:6px;height:6px;border-radius:50%;background:#aab;animation:blink 1.2s infinite}.dots i:nth-child(2){animation-delay:.2s}.dots i:nth-child(3){animation-delay:.4s}
+@keyframes blink{50%{opacity:.25;transform:translateY(-2px)}}
+.compose{margin:0 10px 12px;background:#fff;border:1px solid #eef0f4;border-radius:16px;padding:10px 12px;font-size:12px;color:#99a;display:flex;align-items:center;gap:8px}.compose span{margin-left:auto;width:26px;height:26px;border-radius:50%;background:var(--ink);display:grid;place-items:center;color:#fff}
+.badge{position:absolute;background:#fff;border:1px solid var(--line);border-radius:16px;padding:10px 14px;box-shadow:var(--sh);font-size:14px;font-weight:650;display:flex;gap:10px;align-items:center;animation:float 6s ease-in-out infinite}
+.badge .ic{width:34px;height:34px;margin:0;border-radius:10px}
+.bd1{left:0;top:90px;animation-delay:-2s}.bd2{right:0;top:330px;animation-delay:-4s}.bd3{left:30px;bottom:40px}
+/* Lauftext */
+.marquee{margin:36px 0 10px;overflow:hidden;mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent)}
+.track{display:flex;gap:12px;width:max-content;animation:run 60s linear infinite}.marquee:hover .track{animation-play-state:paused}
+@keyframes run{to{transform:translateX(-50%)}}
+.chip{white-space:nowrap;padding:10px 16px;border-radius:999px;background:#fff;border:1px solid var(--line);font-size:15px;color:var(--mut)}
+.chip.c0{background:var(--mint2)}.chip.c1{background:var(--sky2)}.chip.c2{background:var(--coral2)}.chip.c3{background:var(--sun2)}.chip.c4{background:var(--vio2)}
+/* Zahlen */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:44px 0 0}
+.stat{background:#fff;border:1px solid var(--line);border-radius:20px;padding:22px;box-shadow:var(--sh)}.stat b{display:block;font-size:34px;font-weight:800;letter-spacing:-.03em}.stat span{color:var(--mut);font-size:14px}
+/* Highlights */
+.hl{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:center;padding:90px 0 10px}
+.hl.rev .txt{order:2}
+.eyebrow{display:inline-block;font-size:13px;font-weight:750;text-transform:uppercase;letter-spacing:.08em;color:var(--c);background:var(--c2);padding:5px 12px;border-radius:999px}
+.hl h2{font-size:clamp(30px,4vw,44px);margin:16px 0 14px;font-weight:800}.hl p{color:var(--mut);font-size:18px;margin:0 0 18px}
+.ticks{list-style:none;padding:0;margin:0;display:grid;gap:10px}.ticks li{display:flex;gap:10px;align-items:flex-start}.ticks svg{flex:none;color:var(--c);margin-top:3px}
+.vis{position:relative;border-radius:28px;padding:28px;min-height:340px;background:var(--c2);overflow:hidden}
+.win{background:#fff;border-radius:16px;box-shadow:var(--sh);overflow:hidden}
+.wbar{display:flex;gap:6px;align-items:center;padding:10px 12px;border-bottom:1px solid #eef0f4}.wbar i{width:10px;height:10px;border-radius:50%;background:#ffb4a8}.wbar i+i{background:#ffd88a}.wbar i+i+i{background:#9ee6c6}
+.wbar span{margin-left:10px;flex:1;background:#f3f4f7;border-radius:8px;padding:4px 10px;font-size:12px;color:var(--mut)}
+.wbody{padding:16px;display:grid;gap:10px;font-size:14px}
+.row{display:flex;gap:10px;align-items:center;padding:10px 12px;border:1px solid #eef0f4;border-radius:12px}.row b{margin-left:auto;color:var(--sky)}
+.prog{height:8px;border-radius:9px;background:#eef0f4;overflow:hidden}.prog i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--sky),var(--vio));border-radius:9px;animation:fill 4s ease-in-out infinite}
+@keyframes fill{0%{width:5%}70%,100%{width:100%}}
+.cursor{position:absolute;width:26px;height:26px;color:var(--ink);animation:move 6s ease-in-out infinite;left:60%;top:55%}
+@keyframes move{0%,100%{transform:translate(0,0)}30%{transform:translate(-120px,-60px)}60%{transform:translate(-40px,40px)}}
+.wave{display:flex;gap:5px;align-items:center;height:90px;justify-content:center}
+.wave i{width:7px;border-radius:9px;background:var(--coral);animation:wv 1.1s ease-in-out infinite}
+@keyframes wv{0%,100%{height:14px}50%{height:var(--hh,70px)}}
+.lines{display:grid;gap:8px;margin-top:16px}.ln{background:#fff;border-radius:12px;padding:10px 14px;font-size:14px;box-shadow:var(--sh)}.ln small{color:var(--coral);font-weight:700;margin-right:8px}
+.input{background:#fff;border-radius:16px;padding:14px 16px;box-shadow:var(--sh);font-size:15px}.input mark{background:var(--vio2);color:var(--vio);font-weight:700;border-radius:6px;padding:1px 5px}
+.sugg{display:flex;gap:8px;margin:12px 0 18px;flex-wrap:wrap}.sugg span{background:#fff;border:1px solid #e4dcff;border-radius:999px;padding:6px 12px;font-size:13px;color:var(--vio);font-weight:600}
+.sched{display:grid;gap:10px}.sc{background:#fff;border-radius:14px;padding:12px 14px;display:flex;gap:12px;align-items:center;box-shadow:var(--sh);font-size:14px}.sc .ic{margin:0;width:36px;height:36px;border-radius:10px}.sc small{display:block;color:var(--mut)}
+.sc em{margin-left:auto;font-style:normal;font-size:12px;font-weight:700;color:var(--mint);background:var(--mint2);padding:3px 9px;border-radius:99px}
+.devs{display:flex;justify-content:space-between;align-items:center;height:260px;padding:0 10px}
+.dev{background:#fff;border-radius:18px;box-shadow:var(--sh);display:grid;place-items:center;color:var(--mint)}.dev.mac{width:150px;height:100px}.dev.and{width:70px;height:130px;border-radius:16px}
+.link{flex:1;height:4px;margin:0 14px;background:repeating-linear-gradient(90deg,var(--mint) 0 10px,transparent 10px 20px);background-size:40px 4px;animation:dash 1s linear infinite;position:relative}
+@keyframes dash{to{background-position:40px 0}}
+.lock{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:58px;height:58px;border-radius:50%;background:#fff;box-shadow:var(--sh);display:grid;place-items:center;color:var(--mint)}
+/* Funktionsgitter */
+.anchors{position:sticky;top:66px;z-index:8;background:rgba(255,250,243,.9);backdrop-filter:blur(10px);margin-top:90px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.anchors .wrap{display:flex;gap:8px;overflow-x:auto;padding:12px 22px;scrollbar-width:none}.anchors a{white-space:nowrap;text-decoration:none;font-size:14px;font-weight:600;padding:7px 14px;border-radius:999px;color:var(--mut);background:#fff;border:1px solid var(--line)}.anchors a:hover{color:var(--ink)}
+.ic{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;background:var(--c2);color:var(--c);margin-bottom:16px}
+{$visCss}
+/* Funktionen: Bento-Raster, Abschnittskopf links mitlaufend, jeder zweite Abschnitt dunkel über die volle Breite */
+@property --ang{syntax:'<angle>';inherits:false;initial-value:0deg}
+.feat{position:relative;padding:84px 0;scroll-margin-top:120px}
+.feat.dk{--dk:#12161d;background:var(--dk);box-shadow:0 0 0 100vmax var(--dk);clip-path:inset(0 -100vmax);color:#eef1f6}
+.feat.dk::before{content:"";position:absolute;inset:0 -30vw;pointer-events:none;background:radial-gradient(600px 380px at 85% 10%,color-mix(in srgb,var(--c) 22%,transparent),transparent 70%),radial-gradient(500px 360px at 5% 95%,color-mix(in srgb,var(--c) 14%,transparent),transparent 70%)}
+.sh{position:relative;z-index:1;display:grid;grid-template-columns:auto 1fr auto;align-items:end;column-gap:26px;margin-bottom:30px}
+.sh .big{grid-row:span 2;font-size:96px;line-height:.82;font-weight:850;letter-spacing:-.05em;color:transparent;-webkit-text-stroke:1.5px color-mix(in srgb,var(--c) 55%,transparent)}
+.sh .eyebrow{justify-self:start}
+.sh h2{grid-column:2;font-size:clamp(24px,2.8vw,36px);line-height:1.15;letter-spacing:-.02em;margin:12px 0 0;max-width:760px}
+.sh .cnt{grid-column:3;grid-row:1 / span 2;align-self:end;font-size:14px;font-weight:650;color:var(--mut);white-space:nowrap}.sh .cnt i{display:none;font-style:normal}
+.feat.dk .sh .cnt{color:#9aa3b2}
+.grid{position:relative;z-index:1;display:grid;grid-template-columns:repeat(6,1fr);grid-auto-flow:dense;gap:14px}
+.b-hero{grid-column:span 4}.b-side,.b-third{grid-column:span 2}.b-half{grid-column:span 3}.b-full{grid-column:span 6}
+.b-third p,.b-side p{font-size:14.5px}
+.card{position:relative;overflow:hidden;display:flex;flex-direction:column;border-radius:26px;padding:24px;
+  background:linear-gradient(155deg,color-mix(in srgb,var(--c2) 90%,#fff) 0%,#fff 58%);border:1px solid color-mix(in srgb,var(--c) 16%,var(--line));
+  transition:transform .35s cubic-bezier(.2,.7,.2,1),box-shadow .35s,border-color .35s}
+.card:hover{transform:translateY(-6px);border-color:color-mix(in srgb,var(--c) 45%,transparent);box-shadow:0 28px 60px -28px color-mix(in srgb,var(--c) 60%,transparent)}
+.card .wm{position:absolute;right:-48px;bottom:-56px;color:var(--c);opacity:.06;transform:rotate(-12deg);transition:transform .6s cubic-bezier(.2,.7,.2,1),opacity .6s;pointer-events:none}
+.card:hover .wm{transform:rotate(0) scale(1.08);opacity:.12}
+.ctop{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:18px}
+.card .ic{width:48px;height:48px;margin:0;border-radius:15px;display:grid;place-items:center;color:#fff;background:linear-gradient(140deg,var(--c),color-mix(in srgb,var(--c) 60%,#000));box-shadow:0 10px 24px -10px var(--c)}
+.card .no{font:700 12px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.06em;color:color-mix(in srgb,var(--c) 70%,var(--mut));opacity:.8}
+.card h3{position:relative;font-size:19px;line-height:1.25;letter-spacing:-.01em;margin:0 0 8px}
+.card p{position:relative;margin:0;color:var(--mut);font-size:15.5px;line-height:1.55}
+.b-hero{padding:124px 34px 32px;justify-content:flex-end;min-height:320px;
+  background:radial-gradient(420px 300px at 88% 8%,color-mix(in srgb,var(--c) 26%,transparent),transparent 70%),radial-gradient(360px 260px at 0% 100%,var(--c2),transparent 70%),#fff}
+.b-hero .ctop{position:absolute;top:30px;left:34px;right:30px}
+.b-hero .ic{width:68px;height:68px;border-radius:20px}
+.b-hero h3{font-size:clamp(24px,2.4vw,30px);letter-spacing:-.02em;max-width:520px}.b-hero p{font-size:17px;max-width:560px}
+.b-hero .wm{right:-30px;top:-40px;bottom:auto;opacity:.09}
+.b-hero::after{content:"";position:absolute;width:120px;height:120px;right:22%;top:14%;border-radius:50%;border:1.5px dashed color-mix(in srgb,var(--c) 35%,transparent);animation:spin 40s linear infinite;pointer-events:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+.new{font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#fff;border-radius:999px;padding:5px 10px;
+  background:linear-gradient(90deg,var(--coral),var(--sun),var(--vio),var(--coral));background-size:300% 100%;animation:shine 6s linear infinite;box-shadow:0 6px 16px -6px var(--coral)}
+@keyframes shine{to{background-position:300% 0}}
+.card.isnew{border:1.5px solid transparent;
+  background:linear-gradient(155deg,color-mix(in srgb,var(--c2) 90%,#fff) 0%,#fff 58%) padding-box,conic-gradient(from var(--ang),var(--c),var(--coral),var(--sun),var(--c)) border-box;animation:ring 8s linear infinite}
+.b-hero.isnew{background:radial-gradient(420px 300px at 88% 8%,color-mix(in srgb,var(--c) 26%,#fff),#fff 70%) padding-box,conic-gradient(from var(--ang),var(--c),var(--coral),var(--sun),var(--c)) border-box}
+@keyframes ring{to{--ang:360deg}}
+/* dunkle Abschnitte */
+.feat.dk .card{background:linear-gradient(155deg,color-mix(in srgb,var(--c) 16%,#1a1f28) 0%,#171b23 60%);border-color:rgba(255,255,255,.08);color:#eef1f6}
+.feat.dk .card p{color:#a9b1bf}.feat.dk .card .wm{opacity:.1}.feat.dk .card:hover .wm{opacity:.18}
+.feat.dk .b-hero{background:radial-gradient(420px 300px at 88% 8%,color-mix(in srgb,var(--c) 34%,transparent),transparent 70%),radial-gradient(360px 260px at 0% 100%,color-mix(in srgb,var(--c) 14%,transparent),transparent 70%),#171b23}
+.feat.dk .card.isnew{background:linear-gradient(155deg,color-mix(in srgb,var(--c) 16%,#1a1f28) 0%,#171b23 60%) padding-box,conic-gradient(from var(--ang),var(--c),var(--coral),var(--sun),var(--c)) border-box}
+.feat.dk .card:hover{box-shadow:0 30px 70px -30px color-mix(in srgb,var(--c) 70%,transparent)}
+@media(max-width:1060px){.feat{padding:64px 0}.sh .big{font-size:64px}}
+@media(max-width:760px){.sh{grid-template-columns:auto 1fr;column-gap:16px}.sh .big{font-size:52px}.sh .cnt{grid-column:1 / -1;grid-row:auto;margin-top:10px}}
+@media(max-width:760px){
+  .grid{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:12px;margin:0 -22px;padding:6px 22px 20px;scrollbar-width:none}
+  .grid::-webkit-scrollbar{display:none}
+  .card{flex:0 0 84%;scroll-snap-align:center;min-height:300px}.b-hero{min-height:340px;padding:26px}.b-hero .ctop{top:24px;left:26px;right:22px}
+  .sh .cnt i{display:inline}.feat{padding:54px 0}}
+/* So geht's */
+.how{padding:100px 0 0;text-align:center}.how h2{font-size:clamp(30px,4vw,44px);margin:14px 0 36px}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;text-align:left}.st{background:#fff;border:1px solid var(--line);border-radius:22px;padding:26px;position:relative}
+.st i{font-style:normal;display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:var(--c2);color:var(--c);font-weight:800;font-size:18px;margin-bottom:14px}
+.st h3{margin:0 0 8px}.st p{margin:0;color:var(--mut)}
+/* FAQ */
+.faq{max-width:780px;margin:100px auto 0}.faq h2{text-align:center;font-size:clamp(28px,4vw,40px);margin:14px 0 26px}
+details{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px 22px;margin-bottom:10px}summary{cursor:pointer;font-weight:650;list-style:none;display:flex;justify-content:space-between;gap:16px}summary::after{content:"+";color:var(--mint);font-size:22px;line-height:1}details[open] summary::after{content:"–"}
+details p{color:var(--mut);margin:12px 0 0}
+/* Abschluss */
+.end{position:relative;overflow:hidden;margin:100px 0;padding:64px 28px;text-align:center;border-radius:32px;color:#f5f6f8;background:linear-gradient(135deg,#565d6c,#5d6473 55%,#4f7f6f)}
+.end h2{font-size:clamp(30px,4.5vw,48px);margin:0 0 12px}.end p{opacity:.9;margin:0 auto 28px;max-width:560px;font-size:18px}.end .btn{border:0}.end .btn.p{background:#fff;color:var(--ink)}.end .btn:not(.p){background:rgba(255,255,255,.18);color:#fff}
+.end .ring{position:absolute;border:2px solid rgba(255,255,255,.25);border-radius:50%;animation:pulse 6s ease-out infinite}.r1{width:300px;height:300px;left:-80px;top:-80px}.r2{width:420px;height:420px;right:-140px;bottom:-200px;animation-delay:-3s}
+@keyframes pulse{50%{transform:scale(1.1);opacity:.5}}
+footer{padding:10px 0 50px;color:var(--mut);font-size:14px}footer .wrap{display:flex;gap:24px;flex-wrap:wrap;justify-content:space-between}
+/* Einblenden beim Scrollen */
+@supports (animation-timeline: view()){.rv{animation:rise both cubic-bezier(.2,.7,.2,1);animation-timeline:view();animation-range:entry 0% entry 60%}}
+@keyframes rise{from{opacity:0;transform:translateY(28px)}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.m{opacity:1;transform:none}}
+@media(max-width:900px){.hgrid,.hl{grid-template-columns:1fr}.hl.rev .txt{order:0}.stage{height:560px}.phone{left:50%;right:auto;margin-left:-150px}.bd1{left:-6px}.bd2{right:-6px}.stats{grid-template-columns:repeat(2,1fr)}.steps{grid-template-columns:1fr}header.top nav{display:none}header.top .lang{margin-left:auto}header.top .btn.sm{padding:7px 11px;font-size:14px}.hl{padding-top:70px;gap:30px}}
+
+.lang{display:flex;gap:2px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:3px;font-size:13px;font-weight:700}.lang a{text-decoration:none;padding:4px 8px;border-radius:7px;color:var(--mut)}.lang a.on{background:var(--ink);color:#fff}
+.screen img.shot{width:100%;height:100%;object-fit:cover;object-position:top;display:block}
+.vis.shotvis{padding:28px 28px 0;display:flex;justify-content:center;align-items:flex-end}
+.vis .ph{width:280px;border-radius:30px 30px 0 0;border:10px solid #2b303b;border-bottom:0;overflow:hidden;box-shadow:0 30px 60px -30px rgba(29,36,51,.5);background:#565d6c}.vis .ph img{display:block;width:100%;height:440px;object-fit:cover;object-position:top}
+.gallery{padding:100px 0 0;text-align:center}.gallery h2{font-size:clamp(30px,4vw,44px);margin:14px 0 10px}.gallery>p{color:var(--mut);margin:0 auto 32px;max-width:640px;font-size:18px}
+.mac{max-width:1000px;margin:0 auto 34px;border-radius:16px;overflow:hidden;background:#fff;box-shadow:0 40px 80px -40px rgba(29,36,51,.45);border:1px solid var(--line)}.mac img{display:block;width:100%}
+.strip{display:flex;gap:20px;overflow-x:auto;padding:10px 22px 26px;scroll-snap-type:x mandatory;scrollbar-width:thin}
+.strip figure{flex:none;width:230px;margin:0;scroll-snap-align:center}.strip .fr{border-radius:28px;border:8px solid #2b303b;overflow:hidden;background:#565d6c;box-shadow:var(--sh);transition:transform .25s}.strip figure:hover .fr{transform:translateY(-6px) rotate(-1deg)}
+.strip img{display:block;width:100%;height:470px;object-fit:cover;object-position:top}.strip figcaption{margin-top:12px;font-weight:650;font-size:15px}
+.small{color:var(--mut);font-size:13px}
+</style></head><body>
+<header class="top"><div class="wrap">
+<a class="logo" href="{$deUrl}"><b>{$figSvg}</b>Belvin</a>
+<nav><a href="#funktionen">{$n1}</a><a href="#wie">{$n2}</a><a href="#faq">{$n3}</a><a href="#download">{$n4}</a></nav>
+<div class="lang"><a href="{$deUrl}"{$onDe}>DE</a><a href="{$enUrl}"{$onEn}>EN</a></div>
+<a class="btn sm" href="{$admin}">{$L['account']}</a>
+</div></header>
+
+<main>
+<section class="hero"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
+<div class="wrap hgrid">
+<div>
+{$hello}
+<h1>{$L['h1a']}<br><span class="grad">{$L['h1b']}</span></h1>
+<p class="lead">{$L['lead']}</p>
+<p class="note" style="margin:0 0 14px"><b>BELVIN</b> – Built to Execute Locally: Voice, Intelligence, Navigation.</p>
+<span class="pill"><i>{$L['new']}</i> {$L['pill']}</span>
+<div class="cta"><a class="btn p" href="{$mac}">{$icDev} {$L['mac']}</a><a class="btn" href="{$and}">{$icDev} {$L['and']}</a></div>
+<div class="note">{$notes}</div>
+</div>
+<div class="stage">
+<div class="phone"><div class="screen">{$phoneInner}</div></div>
+<div class="badge bd1"><div class="ic t-mint">{$icLock}</div>{$L['b1']}</div>
+<div class="badge bd2"><div class="ic t-coral">{$icMic}</div>{$L['b2']}</div>
+<div class="badge bd3"><div class="ic t-sky">{$icGlobe}</div>{$L['b3']}</div>
+</div>
+</div>
+<div class="marquee"><div class="track">{$marq}</div></div>
+<div class="wrap"><div class="stats">{$stats}</div></div>
+</section>
+
+<div class="wrap" id="funktionen">
+{$figures}
+{$highlights}
+{$gallery}
+</div>
+
+<div class="anchors"><div class="wrap">{$nav}</div></div>
+<div class="wrap">
+{$sections}
+
+<section class="how" id="wie"><span class="eyebrow t-sky">{$L['how_e']}</span><h2>{$L['how_h']}</h2>
+<div class="steps">{$steps}</div></section>
+
+<section class="faq" id="faq"><div style="text-align:center"><span class="eyebrow t-coral">{$L['faq_e']}</span></div><h2>{$L['faq_h']}</h2>
+{$faq}
+</section>
+
+<section class="end" id="download"><div class="ring r1"></div><div class="ring r2"></div><div class="endfig">{$figSvg}<span>{$L['end_say']}</span></div><h2>{$L['end_h']}</h2><p>{$L['end_p']}</p>
+<div class="cta" style="justify-content:center"><a class="btn p" href="{$mac}">{$L['mac']}</a><a class="btn" href="{$and}">{$L['and']}</a></div></section>
+</div>
+</main>
+
+<footer><div class="wrap">
+<div><strong style="color:var(--ink)">Belvin</strong> · {$L['foot']}</div>
+<div><a href="{$deUrl}">Deutsch</a> · <a href="{$enUrl}">English</a> · <a href="{$admin}">{$L['account']}</a> · <a href="{$api}">API</a> · v{$v}</div>
+</div></footer>
+</body></html>
+HTML;
+        exit;
+    }
+
+    /** Übersicht der API im Browser */
+    public static function api(string $base): never
+    {
+        $rows = [
+            ['GET', '/api', 'Info (JSON): Version, SSO an/aus'],
+            ['GET', '/api/login', 'Anmelde-Seite (SSO-Status)'],
+            ['GET', '/api/login/app/<prüfwert>', 'App-Anmeldung per SSO → junels://sso/<code>'],
+            ['POST', '/api/token', 'Einmal-Code + Prüfwert → Zugangs-Token'],
+            ['POST', '/api/sync', 'Abgleich (verschlüsselte Elemente)'],
+            ['POST', '/api/status', 'Konto-Übersicht (JSON)'],
+            ['POST', '/api/whoami', 'Name und E-Mail zum Token'],
+            ['POST', '/api/logout', 'Token ungültig machen'],
+            ['POST', '/api/wipe', 'Zurücksetzen anfordern (Bestätigung per E-Mail)'],
+            ['GET', '/admin', 'Konto im Browser: Geräte, Daten, Anmeldungen, Sync-Passwort zurücksetzen'],
+        ];
+        $b = '<p class="muted">Speicher und Anmeldung für die Belvin-App. Inhalte sind Ende-zu-Ende verschlüsselt. '
+            . 'Die bisherigen Adressen ohne <code>/api</code> funktionieren weiter.</p><table>';
+        foreach ($rows as [$m, $p, $d]) {
+            $b .= '<tr><td><strong>' . $m . '</strong></td><td><code>' . htmlspecialchars($p) . '</code></td><td class="muted">' . htmlspecialchars($d) . '</td></tr>';
+        }
+        $b .= '</table><p><a href="' . htmlspecialchars($base . '/') . '">← Zur Webseite</a></p>';
+        Api::page('Belvin API v' . (int)JUNELS_API_VERSION, $b, true);
+    }
+}
