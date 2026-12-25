@@ -1,5 +1,5 @@
 // Apps öffnen und steuern (z. B. Spotify) – nur Apps aus deiner Freigabeliste.
-// Schutz: Junels tippt nie in fremden Apps, gibt nichts ein und kann dort nichts kaufen.
+// Schutz: Belvin tippt nie in fremden Apps, gibt nichts ein und kann dort nichts kaufen.
 // Erlaubt sind nur: App öffnen, Wiedergabe steuern (Play/Pause/Weiter/Zurück) und – wenn freigegeben –
 // eine Suche bzw. einen Link in der App öffnen. Links mit Kauf-/Zahlungs-/Bestell-Bezug werden immer abgelehnt.
 
@@ -139,11 +139,11 @@ class AppControlTool extends AgentTool {
       if (last != null && DateTime.now().difference(last.$2).inMinutes < 15) query = last.$1;
     }
     if (action == 'suchen' || (action == 'abspielen' && query.trim().isNotEmpty)) {
-      if (app.sensitive) throw ToolException('Bei „${app.name}“ (Bank/Shop/Zahlung) öffnet Junels nur die App – keine Suchen oder Links.');
+      if (app.sensitive) throw ToolException('Bei „${app.name}“ (Bank/Shop/Zahlung) öffnet Belvin nur die App – keine Suchen oder Links.');
       if (!app.links) throw ToolException('Suchen in „${app.name}“ ist nicht freigegeben – nur öffnen und Wiedergabe steuern.');
-      if (touchesMoney(query)) throw ToolException('Abgelehnt: Kaufen, Bestellen, Abos oder Zahlungen macht Junels nie.');
+      if (touchesMoney(query)) throw ToolException('Abgelehnt: Kaufen, Bestellen, Abos oder Zahlungen macht Belvin nie.');
       final link = searchLinkFor(app.id, query, android: android);
-      if (link == null) throw ToolException('Für „${app.name}“ kennt Junels keine Suche – nur öffnen und Wiedergabe steuern.');
+      if (link == null) throw ToolException('Für „${app.name}“ kennt Belvin keine Suche – nur öffnen und Wiedergabe steuern.');
       _lastSearch[app.id] = (query.trim(), DateTime.now());
       return (app, link, query.trim());
     }
@@ -170,7 +170,7 @@ class AppControlTool extends AgentTool {
       case 'suchen':
         await openInApp(app.id, link!);
         if (isMusicApp(app.id)) {
-          return 'Suche in „${app.name}“ geöffnet. Sag „spiel das“, dann spielt Junels das Gesuchte ab.';
+          return 'Suche in „${app.name}“ geöffnet. Sag „spiel das“, dann spielt Belvin das Gesuchte ab.';
         }
         return 'Suche in „${app.name}“ geöffnet. Abspielen musst du dort selbst antippen (oder sag „abspielen“).';
       default:
@@ -197,11 +197,11 @@ class AppControlTool extends AgentTool {
     final action = (args['aktion'] ?? 'oeffnen').toString();
     final query = (args['suche'] ?? '').toString();
     final (app, link, q) = check((args['app'] ?? '').toString(), action, query);
-    // Webbrowser nur öffnen hilft nicht: Aufgaben auf Webseiten erledigt Junels im eigenen Browser
+    // Webbrowser nur öffnen hilft nicht: Aufgaben auf Webseiten erledigt Belvin im eigenen Browser
     if (isWebBrowser(app.id) && action == 'oeffnen' && q.isEmpty) {
       throw ToolException('Nur ${app.name} zu öffnen erledigt nichts. Für Aufgaben auf Webseiten (Termin buchen, Formular, '
           'Bestellung, Suche auf einer Seite) nimm das Werkzeug „browser“ und erledige den Auftrag dort Schritt für Schritt '
-          '(Seite öffnen, Formular ausfüllen; vor dem Absenden fragt Junels nach). Ruf control_app dafür nicht erneut auf.');
+          '(Seite öffnen, Formular ausfüllen; vor dem Absenden fragt Belvin nach). Ruf control_app dafür nicht erneut auf.');
     }
     if (action == 'abspielen' && q.isNotEmpty && !android && isMusicApp(app.id)) {
       await ctx.ensureNetwork('Spotify-Link zu „$q“ suchen');

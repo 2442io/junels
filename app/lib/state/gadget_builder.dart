@@ -4,7 +4,7 @@
 
 import 'mini_apps.dart' show looksLikeApp;
 
-/// Name des „Skills“ an Antworten des Gadget-Bauers (daran erkennt Junels Folge-Änderungen im selben Chat)
+/// Name des „Skills“ an Antworten des Gadget-Bauers (daran erkennt Belvin Folge-Änderungen im selben Chat)
 const gadgetBuilderName = 'Gadget-Bauer';
 
 /// Höchstzahl der Nachbesserungen nach einem fehlgeschlagenen Selbsttest
@@ -58,17 +58,17 @@ bool isGadgetHowToQuestion(String s) {
 /// Antwort auf [isGadgetHowToQuestion]
 String gadgetHowToAnswer(String title, {bool en = false}) => en
     ? 'Open **$title** and tap ✏️ **Edit** at the top:\n'
-        '- **Change** – describe the change in a sentence, Junels rewrites and tests it\n'
+        '- **Change** – describe the change in a sentence, Belvin rewrites and tests it\n'
         '- **Code** – the complete page (HTML/CSS/JavaScript) to view and edit; saving tests it first\n'
         '- **Versions** – every version with date and note; view or restore any of them (nothing gets lost)'
     : 'Öffne **$title** und tippe oben auf ✏️ **Bearbeiten**:\n'
-        '- **Ändern** – Änderung in einem Satz beschreiben, Junels baut und testet sie\n'
+        '- **Ändern** – Änderung in einem Satz beschreiben, Belvin baut und testet sie\n'
         '- **Code** – die ganze Seite (HTML/CSS/JavaScript) ansehen und selbst bearbeiten; beim Speichern wird sie zuerst getestet\n'
         '- **Fassungen** – jede Fassung mit Datum und Notiz; ansehen oder zurückholen (es geht nichts verloren)';
 
 /// Was Gadget-Seiten können – für alle Prompts des Bauers gleich
 const gadgetRules = '''
-Ein Gadget ist EINE vollständige HTML-Seite (<!doctype html> … </html>) in einer abgeschotteten WebView der App Junels.
+Ein Gadget ist EINE vollständige HTML-Seite (<!doctype html> … </html>) in einer abgeschotteten WebView der App Belvin.
 REGELN:
 - Nur eigenes HTML, CSS und JavaScript inline. KEINE externen Skripte, Stylesheets, Schriften oder CDNs (Leaflet, Chart.js … werden blockiert).
 - Kein localStorage, keine Cookies, kein fetch(), keine Formular-Sendungen. Daten speichern: const d = await Junels.load(); … Junels.save(objekt) (JSON, max. 1 MB). Junels.load() liefert null, wenn noch nichts gespeichert ist.
@@ -93,7 +93,7 @@ REGELN:
 - Nimm Wörter in ihrer üblichen Bedeutung und denk an Tippfehler (z. B. „wie mit Kreise“ = „wie mit Kreide“): eine Strichliste zeigt Striche, keine Kreise.''';
 
 /// Schritt 1: kurzer Plan
-String gadgetPlanPrompt(String request) => '''Du planst ein Gadget für die App Junels.
+String gadgetPlanPrompt(String request) => '''Du planst ein Gadget für die App Belvin.
 $gadgetRules
 
 WUNSCH: $request
@@ -108,7 +108,7 @@ SPEICHERT: …
 INTERNET: (Hosts, nur wenn nötig – die Karte braucht tile.openstreetmap.org – sonst „keins“)''';
 
 /// Schritt 2: Seite schreiben
-String gadgetWritePrompt(String request, String plan) => '''Du schreibst ein Gadget für die App Junels.
+String gadgetWritePrompt(String request, String plan) => '''Du schreibst ein Gadget für die App Belvin.
 $gadgetRules
 
 WUNSCH: $request
@@ -119,7 +119,7 @@ $plan
 Antworte NUR mit der vollständigen Seite in einem Block ```html … ```. Danach genau eine Zeile „INTERNET: host1, host2“ oder „INTERNET: keins“.''';
 
 /// Schritt 3: nach fehlgeschlagenem Selbsttest nachbessern
-String gadgetFixPrompt(String request, String html, List<String> errors) => '''Du hast ein Gadget für die App Junels geschrieben. Der Selbsttest hat Fehler gefunden.
+String gadgetFixPrompt(String request, String html, List<String> errors) => '''Du hast ein Gadget für die App Belvin geschrieben. Der Selbsttest hat Fehler gefunden.
 $gadgetRules
 
 WUNSCH: $request
@@ -135,7 +135,7 @@ $html
 Behebe die Fehler. Antworte NUR mit der vollständigen korrigierten Seite in ```html … ```, danach „INTERNET: …“.''';
 
 /// Ändern: nur die betroffenen Stellen (Blöcke SUCHEN/ERSETZEN), bei großen Änderungen die ganze Seite
-String gadgetChangePrompt(String title, String html, String change, {String request = ''}) => '''Ändere das Gadget „$title“ der App Junels.
+String gadgetChangePrompt(String title, String html, String change, {String request = ''}) => '''Ändere das Gadget „$title“ der App Belvin.
 $gadgetRules
 ${request.isEmpty ? '' : '\nURSPRÜNGLICHER WUNSCH: $request\n'}
 ÄNDERUNG: $change
@@ -223,7 +223,7 @@ List<String> gadgetStaticProblems(String html) {
   final l = html.toLowerCase();
   if (!l.contains('<body') && !l.contains('<div')) p.add('Die Seite hat keinen sichtbaren Inhalt (kein <body>/<div>).');
   if (RegExp(r'''<script[^>]+src\s*=\s*["']?https?:''', caseSensitive: false).hasMatch(html)) {
-    p.add('Externe Skripte (<script src="https://…">) werden blockiert – nutze die Bausteine von Junels oder schreib den Code selbst.');
+    p.add('Externe Skripte (<script src="https://…">) werden blockiert – nutze die Bausteine von Belvin oder schreib den Code selbst.');
   }
   if (RegExp(r'''<link[^>]+href\s*=\s*["']?https?:''', caseSensitive: false).hasMatch(html)) {
     p.add('Externe Stylesheets (<link href="https://…">) werden blockiert – Stile inline schreiben.');

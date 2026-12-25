@@ -51,7 +51,7 @@ class _MiniAppPageState extends State<MiniAppPage> {
     super.dispose();
   }
 
-  /// Änderung von außen (Junels hat eingetragen, neue Fassung) → neu laden
+  /// Änderung von außen (Belvin hat eingetragen, neue Fassung) → neu laden
   void _changed() {
     final a = _app;
     if (!mounted) return;
@@ -155,7 +155,7 @@ class _MiniAppPageState extends State<MiniAppPage> {
           builder: (ctx, _) => ListView(shrinkWrap: true, children: [
             ListTile(
               title: Text(tr('Internet-Zugriff')),
-              subtitle: Text(tr('Nur über Junels, nur https, nur diese Adressen. Jeder Abruf steht im Protokoll.')),
+              subtitle: Text(tr('Nur über Belvin, nur https, nur diese Adressen. Jeder Abruf steht im Protokoll.')),
             ),
             for (final h in a.hosts)
               ListTile(
@@ -227,7 +227,7 @@ class _MiniAppPageState extends State<MiniAppPage> {
             backgroundColor: c.panel,
             leading: Icon(Icons.public, color: c.amber),
             content: Text('„${a.title}“ ${tr('möchte Daten abfragen bei')}: ${a.wantedHosts.join(', ')}. '
-                '${tr('Gesendet wird nur, was die App dort abfragt – nicht deine Einträge aus anderen Apps oder Junels-Daten. Andere Adressen bleiben gesperrt.')}'),
+                '${tr('Gesendet wird nur, was die App dort abfragt – nicht deine Einträge aus anderen Apps oder Belvin-Daten. Andere Adressen bleiben gesperrt.')}'),
             actions: [
               TextButton(onPressed: () => _store!.denyHosts(a), child: Text(tr('Nein'))),
               FilledButton(onPressed: () => _store!.allowHosts(a), child: Text(tr('Erlauben'))),

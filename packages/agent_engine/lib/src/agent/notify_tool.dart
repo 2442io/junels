@@ -95,7 +95,7 @@ class NotifyTool extends AgentTool {
     if (at != null && !at.isAfter(now)) at = null;
     final cal = '${args['kalender'] ?? ''}'.trim().toLowerCase() == 'ja';
     if (cal && at == null) throw ToolException('Für einen Kalendertermin braucht es eine Zeit (when).');
-    await send(title.isEmpty ? 'Junels' : title, text, at, (args['art'] ?? '').toString().trim(), cal);
+    await send(title.isEmpty ? 'Belvin' : title, text, at, (args['art'] ?? '').toString().trim(), cal);
     if (at == null) return 'Push-Nachricht gesendet.';
     final hh = at.hour.toString().padLeft(2, '0'), mm = at.minute.toString().padLeft(2, '0');
     final sameDay = at.year == now.year && at.month == now.month && at.day == now.day;

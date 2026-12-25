@@ -1,4 +1,4 @@
-// Begleit-Modus: Junels geht mit dem Nutzer gemeinsam durch eine Webseite (Amtsweg, Tickets, Buchung …).
+// Begleit-Modus: Belvin geht mit dem Nutzer gemeinsam durch eine Webseite (Amtsweg, Tickets, Buchung …).
 // Plan mit Häkchen, jede Browser-Aktion sichtbar, Übergabe bei Anmeldung/Captcha/Zahlung,
 // Warten & melden (Warteschlange), am Ende als Vorlage speicherbar.
 
@@ -7,7 +7,7 @@ import 'package:agent_engine/agent_engine.dart';
 import '../data/models.dart';
 import 'browser_service.dart';
 
-/// Möchte der Nutzer mit Junels etwas auf einer Webseite erledigen?
+/// Möchte der Nutzer mit Belvin etwas auf einer Webseite erledigen?
 bool wantsGuide(String input) {
   final t = input.toLowerCase();
   final url = RegExp(r'https?://\S+|\b[a-z0-9-]+\.(at|de|ch|com|org|net|eu|gv\.at|io)/\S*').hasMatch(t);
@@ -60,7 +60,7 @@ class Guide {
   String url;
   final List<GuideStep> steps;
 
-  /// Verlauf des Web-Piloten (was Junels getan hat, was der Nutzer gesagt hat) – das Gedächtnis über mehrere Nachrichten
+  /// Verlauf des Web-Piloten (was Belvin getan hat, was der Nutzer gesagt hat) – das Gedächtnis über mehrere Nachrichten
   final List<String> history;
 
   /// Protokoll für den Bericht: jeder Schritt mit Begründung und Ergebnis ({n, was, warum, ergebnis, art})
@@ -210,7 +210,7 @@ class GuideTool extends AgentTool {
       '"schritt" (nr = geschaffter Schritt); "uebergabe" (text = was der Nutzer selbst tun soll: Anmeldung/ID Austria, Captcha, '
       'Zahlung) – wartet, bis er „Weiter“ tippt; "warten" (text = Wort, auf das gewartet wird, leer = Warteschlange) beobachtet '
       'die Seite und benachrichtigt; "fertig"; "vorlage" (text = Name) speichert den Ablauf. Die Seite bedienst du mit dem Werkzeug browser. '
-      'Nie Passwörter, Ausweis- oder Zahlungsdaten eintippen; vor dem Absenden fragt Junels nach.';
+      'Nie Passwörter, Ausweis- oder Zahlungsdaten eintippen; vor dem Absenden fragt Belvin nach.';
   @override
   List<ToolParam> get params => const [
         ToolParam('aktion', ParamType.enumeration, 'Was tun',
@@ -306,7 +306,7 @@ class GuideTool extends AgentTool {
       final r = await browser.run({'action': 'autofill', 'target': '', 'text': ''}, ctx);
       if (r.startsWith('„Meine Daten“ sind noch leer')) {
         return 'Hinweis: „Meine Daten“ sind leer – sag dem Nutzer am Ende in einem Satz, dass er sie unter Einstellungen → Meine Daten '
-            'einmal hinterlegen kann, dann füllt Junels das künftig selbst aus.';
+            'einmal hinterlegen kann, dann füllt Belvin das künftig selbst aus.';
       }
       final first = r.split('\n').first;
       return first.startsWith('Aus „Meine Daten“') ? first : '';
@@ -378,7 +378,7 @@ class GuideTool extends AgentTool {
         if (missing.isEmpty && bad.isEmpty && errs.isEmpty) {
           return '$form\n\nALLES AUSGEFÜLLT. Fass für den Nutzer in 2–3 Sätzen zusammen, was eingetragen wurde (ohne 🔒-Angaben), '
               'erinnere an Beilagen/Unterschrift und frag, ob abgeschickt werden soll. Den Absende-Knopf klickst du erst nach seinem Ja '
-              '(Junels fragt zusätzlich nach).';
+              '(Belvin fragt zusätzlich nach).';
         }
         return '$form\n\nNOCH NICHT FERTIG: ${missing.isEmpty ? '' : 'offene Pflichtfelder: ${missing.join(', ')}. '}'
             '${bad.isEmpty ? '' : 'fehlerhaft: ${bad.join(', ')}. '}${errs.isEmpty ? '' : 'Meldungen: ${errs.join(' · ')}. '}'
@@ -413,14 +413,14 @@ class GuideTool extends AgentTool {
               cur.note = '$msg (${DateTime.now().hour}:${DateTime.now().minute.toString().padLeft(2, '0')})';
               await _store(c, cur);
             }
-            await notify('Junels: ${g!.goal.length > 40 ? '${g.goal.substring(0, 40)}…' : g.goal}', msg, convId);
+            await notify('Belvin: ${g!.goal.length > 40 ? '${g.goal.substring(0, 40)}…' : g.goal}', msg, convId);
           },
         );
-        g.note = text.isEmpty ? 'Junels beobachtet die Warteschlange.' : 'Junels wartet auf „$text“.';
+        g.note = text.isEmpty ? 'Belvin beobachtet die Warteschlange.' : 'Belvin wartet auf „$text“.';
         await _store(c, g);
         ctx.answerNow = true;
         return 'Beobachtung läuft (${text.isEmpty ? 'Warteschlange/Änderung' : '„$text“'}). Der Nutzer bekommt eine Benachrichtigung, '
-            'sobald es so weit ist – Junels muss dafür geöffnet bleiben (darf im Hintergrund sein). Sag ihm das kurz.';
+            'sobald es so weit ist – Belvin muss dafür geöffnet bleiben (darf im Hintergrund sein). Sag ihm das kurz.';
       case 'fertig':
         for (final s in g.steps) {
           s.status = 'erledigt';

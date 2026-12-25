@@ -75,7 +75,7 @@ Future<HttpCallResult> httpCall({
   final sw = Stopwatch()..start();
   try {
     final req = await client.openUrl(method.toUpperCase(), url);
-    req.headers.set(HttpHeaders.userAgentHeader, 'Junels/1 (+https://github.com/2442io/junels)');
+    req.headers.set(HttpHeaders.userAgentHeader, 'Belvin/1 (+https://github.com/2442io/junels)');
     req.headers.set(HttpHeaders.acceptHeader, 'application/json, text/plain;q=0.9, */*;q=0.5');
     for (final e in headers.entries) {
       if (e.key.trim().isNotEmpty) req.headers.set(e.key.trim(), e.value);
@@ -246,7 +246,7 @@ class OAuth2 {
         req.response.write('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
             '<body style="font-family:sans-serif;text-align:center;padding:40px">'
             '<h2>${ok ? '✅ Angemeldet' : (q['error'] != null ? '❌ Anmeldung abgebrochen' : '…')}</h2>'
-            '<p>${ok ? 'Du kannst zu Junels zurückkehren.' : (q['error_description'] ?? q['error'] ?? '')}</p></body>');
+            '<p>${ok ? 'Du kannst zu Belvin zurückkehren.' : (q['error_description'] ?? q['error'] ?? '')}</p></body>');
         await req.response.close();
         if (code.isCompleted) return;
         if (ok) {

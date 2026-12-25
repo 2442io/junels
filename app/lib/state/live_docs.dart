@@ -1,5 +1,5 @@
 // Live-Dokumente: ein in einem Chat erstelltes Dokument (Word, PDF, Präsentation, Excel …) „aktuell halten“ –
-// Junels führt den ursprünglichen Auftrag in festem Abstand im Hintergrund neu aus und ersetzt die Datei
+// Belvin führt den ursprünglichen Auftrag in festem Abstand im Hintergrund neu aus und ersetzt die Datei
 // (gleicher Name, gleicher Ort). Das Ergebnis meldet sich in den Benachrichtigungen.
 
 import 'dart:convert';

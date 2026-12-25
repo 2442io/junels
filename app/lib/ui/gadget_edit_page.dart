@@ -17,7 +17,7 @@ import 'theme.dart';
 Future<void> openGadgetEdit(BuildContext context, String id, {int tab = 0}) =>
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => GadgetEditPage(appId: id, initialTab: tab)));
 
-/// Änderung per Satz: Junels baut die neue Fassung in einem eigenen Chat (Gadget-Bauer bzw. Werkzeug mini_app)
+/// Änderung per Satz: Belvin baut die neue Fassung in einem eigenen Chat (Gadget-Bauer bzw. Werkzeug mini_app)
 void requestGadgetChange(BuildContext context, MiniApp a, String text) {
   final app = AppScope.read(context);
   final nav = Navigator.of(context);
@@ -190,8 +190,8 @@ class _GadgetEditPageState extends State<GadgetEditPage> with SingleTickerProvid
       const SizedBox(height: 10),
       Text(
         a.custom
-            ? tr('Junels ändert nur die betroffenen Stellen, testet die neue Fassung und speichert sie nur, wenn der Test besteht. Die bisherige Fassung bleibt unter „Fassungen“.')
-            : tr('Junels passt Felder und Auswertung an. Die bisherige Fassung bleibt unter „Fassungen“.'),
+            ? tr('Belvin ändert nur die betroffenen Stellen, testet die neue Fassung und speichert sie nur, wenn der Test besteht. Die bisherige Fassung bleibt unter „Fassungen“.')
+            : tr('Belvin passt Felder und Auswertung an. Die bisherige Fassung bleibt unter „Fassungen“.'),
         style: TextStyle(color: c.muted, fontSize: 13),
       ),
     ]);
@@ -202,7 +202,7 @@ class _GadgetEditPageState extends State<GadgetEditPage> with SingleTickerProvid
       return Center(
           child: Padding(
               padding: const EdgeInsets.all(24),
-              child: Text(tr('Dieses Gadget entsteht aus der Junels-Vorlage (Felder und Liste) – ändern per Satz unter „Ändern“.'),
+              child: Text(tr('Dieses Gadget entsteht aus der Belvin-Vorlage (Felder und Liste) – ändern per Satz unter „Ändern“.'),
                   textAlign: TextAlign.center, style: TextStyle(color: c.muted))));
     }
     return Column(children: [

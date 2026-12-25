@@ -431,7 +431,7 @@ void main() {
       expect(yesNoQuestion('Wann passt es dir?'), isFalse);
       expect(yesNoQuestion('Ich habe gebucht.'), isFalse);
     });
-    test('Offene Sache: Runden beginnen mit jedem Auftrag; Schritt-Detail und Junels-Satz', () {
+    test('Offene Sache: Runden beginnen mit jedem Auftrag; Schritt-Detail und Belvin-Satz', () {
       ChatEntry u(String t) => ChatEntry(role: 'user', text: t);
       ChatEntry a(String t) => ChatEntry(role: 'assistant', text: t);
       expect(roundStarts([a('Mitschrift'), u('eins'), a('x'), a('y'), u('zwei'), a('z')]), [0, 1, 4]);
@@ -638,7 +638,7 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
       expect(SkillImport.fromText('nur Text ohne Überschrift', available: evalToolSpecs), isNull);
     });
 
-    test('Export entspricht dem Agent-Skills-Standard, Junels-Angaben unter metadata', () {
+    test('Export entspricht dem Agent-Skills-Standard, Belvin-Angaben unter metadata', () {
       final s = Skill(
         id: 'x',
         name: 'Rechnungen: Monat sammeln',
@@ -1083,7 +1083,7 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
       expect(metricFromText('20 Kunden gewinnen'), ('Kunden', 20.0));
       expect(metricFromText('bis März ein neues Auto'), isNull);
       expect(metricFromText('in 3 Monaten fit sein'), isNull);
-      final st = parseGoalSteps('- [Junels] Angebote vergleichen | 2027-01-10\n- Probefahrt machen', now: DateTime(2026, 12, 13));
+      final st = parseGoalSteps('- [Belvin] Angebote vergleichen | 2027-01-10\n- Probefahrt machen', now: DateTime(2026, 12, 13));
       expect(st[0].agent, isTrue);
       expect(st[0].text, 'Angebote vergleichen');
       expect(st[1].agent, isFalse);
@@ -1188,7 +1188,7 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
     expect(notes.length, 3);
   });
 
-  test('Fragen zu Junels mit der Hilfe beantworten', () {
+  test('Fragen zu Belvin mit der Hilfe beantworten', () {
     expect(isAppQuestion('wie funktioniert die selbstsnalyze?'), isTrue);
     expect(isAppQuestion('Wie hoch ist der Großglockner?'), isFalse);
     expect(helpContextFor('wie funktioniert die selbstsnalyze?'), contains('Selbstdiagnose'));
@@ -1196,7 +1196,7 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
     expect(helpContextFor('xyz'), isEmpty);
   });
 
-  test('Nächste Schritte: Junels bietet an, Aufgaben aus der Antwort selbst zu übernehmen', () {
+  test('Nächste Schritte: Belvin bietet an, Aufgaben aus der Antwort selbst zu übernehmen', () {
     const answer = '''- **Preis- und Verfügbarkeitsprüfung:** Beginne mit der Recherche der Immobilienportale.
 
 **Was du selbst noch tun musst (Nächste Schritte)**
@@ -1207,7 +1207,7 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
     expect(items.map((e) => e.title), ['Geografische Eingrenzung', 'Marktanalyse']);
     expect(items.first.detail, contains('ÖPNV'));
     expect(offloadPrompt(items.first), contains('keine Aufgabe für mich'));
-    // ohne Überschrift: nur Punkte, die Junels selbst kann
+    // ohne Überschrift: nur Punkte, die Belvin selbst kann
     final loose = offloadItems('Ideen:\n- Vergleiche drei Anbieter\n- Geh spazieren');
     expect(loose.map((e) => e.title), ['Vergleiche drei Anbieter']);
     expect(offloadItems('Kurze Antwort ohne Liste.'), isEmpty);
@@ -1271,7 +1271,7 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
       final doc = miniAppDocument(a);
       expect(doc, contains("connect-src 'none'"));
       expect(doc.indexOf('Content-Security-Policy'), lessThan(doc.indexOf('<style>')));
-      expect(miniAppDocument(MiniApp(id: 'x', title: 'x', html: '<p>hi</p>')), contains('Junels'));
+      expect(miniAppDocument(MiniApp(id: 'x', title: 'x', html: '<p>hi</p>')), contains('Belvin'));
     });
   });
   group('Galerie', () {
@@ -1354,7 +1354,7 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
     });
   });
   group('Hilfe-Wissen, Tour, Anzeige', () {
-    test('Junels beantwortet App-Fragen aus der Hilfe', () {
+    test('Belvin beantwortet App-Fragen aus der Hilfe', () {
       expect(isAppQuestion('wie erstelle ich Apps?'), isTrue);
       expect(appKnowledgeFor('wie erstelle ich Apps?'), contains('Mini-App'));
       expect(appKnowledgeFor('Was ist die Galerie?'), contains('Galerie'));

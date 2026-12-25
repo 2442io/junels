@@ -1,4 +1,4 @@
-// Ziele: „Bis März ein neues Auto“ → Junels macht daraus einen Plan mit Schritten und Fristen,
+// Ziele: „Bis März ein neues Auto“ → Belvin macht daraus einen Plan mit Schritten und Fristen,
 // zeigt den Fortschritt und fasst regelmäßig nach (Standard: wöchentlich), solange das Ziel offen ist.
 
 import 'dart:convert';
@@ -12,13 +12,13 @@ class GoalStep {
   GoalStep(this.text, {this.due, this.done = false, this.doneAt, this.note = '', this.chatId, this.agent = false});
   String text;
 
-  /// Junels kann hier vorarbeiten (Recherche, Vergleich, Entwurf, Liste)
+  /// Belvin kann hier vorarbeiten (Recherche, Vergleich, Entwurf, Liste)
   bool agent;
   DateTime? due;
   bool done;
   DateTime? doneAt;
 
-  /// Was Junels für diesen Schritt schon vorbereitet hat (Recherche, Entwurf, Vergleich) – und der Chat dazu.
+  /// Was Belvin für diesen Schritt schon vorbereitet hat (Recherche, Entwurf, Vergleich) – und der Chat dazu.
   String note;
   String? chatId;
 
@@ -96,7 +96,7 @@ class Goal {
   DateTime? due;
   final List<GoalStep> steps;
   final DateTime created;
-  int checkDays; // wie oft Junels nachfasst (0 = nie)
+  int checkDays; // wie oft Belvin nachfasst (0 = nie)
   DateTime? lastCheck;
   String state; // offen | erreicht | pausiert
 
@@ -110,7 +110,7 @@ class Goal {
   /// Gespräch zum Ziel (Coaching)
   String? chatId;
 
-  /// Junels' letzter konkreter Tipp für den nächsten Schritt
+  /// Belvin' letzter konkreter Tipp für den nächsten Schritt
   String tip;
 
   bool get measurable => target > 0 && target != start;
@@ -205,7 +205,7 @@ List<GoalStep> parseGoalSteps(String text, {DateTime? now}) {
   return out;
 }
 
-/// Fehlen Fristen, verteilt Junels die Schritte gleichmäßig bis zum Zieldatum.
+/// Fehlen Fristen, verteilt Belvin die Schritte gleichmäßig bis zum Zieldatum.
 void spreadDueDates(Goal g, {DateTime? now}) {
   final start = now ?? DateTime.now();
   if (g.due == null || g.steps.isEmpty) return;
@@ -360,7 +360,7 @@ String goalCoachPrompt(Goal g, DateTime now) => '${goalSummary(g, now)}\n\n'
     'höchstens 30 Minuten erledigen kann und der ihn beim nächsten offenen Schritt weiterbringt. '
     'Höchstens zwei Sätze, Du-Form, keine Einleitung, keine Aufzählung.';
 
-/// Junels arbeitet einen Schritt vor – im Chat sichtbar, mit Werkzeugen.
+/// Belvin arbeitet einen Schritt vor – im Chat sichtbar, mit Werkzeugen.
 String goalStepPrompt(Goal g, GoalStep s, DateTime now) => 'Ich arbeite an meinem Ziel „${g.title}“'
     '${g.due == null ? '' : ' (bis ${g.due!.day}.${g.due!.month}.${g.due!.year})'}${g.why.isEmpty ? '' : ' – warum: ${g.why}'}.\n'
     'Nimm mir diesen Schritt so weit wie möglich ab: „${s.text}“.\n'
@@ -376,7 +376,7 @@ String goalTalkPrompt(Goal g, DateTime now) => 'Lass uns über mein Ziel spreche
     'Hilf mir danach, den nächsten Schritt konkret und machbar zu machen, und biete an, was du davon sofort selbst '
     'übernimmst (recherchieren, vergleichen, Entwürfe schreiben, Termine vorschlagen).';
 
-/// Coaching mitten im Ziel-Chat: Hindernis finden, Mini-Schritt für heute, Junels übernimmt den Rest.
+/// Coaching mitten im Ziel-Chat: Hindernis finden, Mini-Schritt für heute, Belvin übernimmt den Rest.
 String goalCoachChatPrompt(Goal g, DateTime now) => '${goalSummary(g, now)}\n\n'
     'Sei mein Coach: Frag mich in einem Satz, was mich beim nächsten Schritt gerade aufhält. '
     'Schlag dann einen Mini-Schritt vor, den ich heute in 15 Minuten schaffe, und sag, welchen Teil du sofort selbst übernimmst – '
@@ -386,5 +386,5 @@ String goalCoachChatPrompt(Goal g, DateTime now) => '${goalSummary(g, now)}\n\n'
 String goalReplanPrompt(Goal g, DateTime now) => '${goalSummary(g, now)}\n\n'
     'Der Plan passt nicht mehr. Plane die noch offenen Schritte neu: realistisch ab heute bis zum Zieldatum, '
     'berücksichtige das Tagebuch und Überfälliges, erledigte Schritte nicht wiederholen. 3 bis 7 Schritte. '
-    'Schritte, bei denen du als KI vorarbeiten kannst, beginnen mit [Junels]. '
+    'Schritte, bei denen du als KI vorarbeiten kannst, beginnen mit [Belvin]. '
     'Jede Zeile: „- Schritt | JJJJ-MM-TT“. Nur die Liste, keine Einleitung.';

@@ -1,4 +1,4 @@
-// Anruf-Assistent: Auftrag prüfen, wählen, Junels spricht, Ergebnis in den Kalender.
+// Anruf-Assistent: Auftrag prüfen, wählen, Belvin spricht, Ergebnis in den Kalender.
 
 import 'dart:io';
 
@@ -269,14 +269,14 @@ class _CallPageState extends State<CallPage> {
           if (canWait) TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Schließen'))),
           FilledButton(
               onPressed: () => Navigator.pop(ctx, canWait),
-              child: Text(canWait ? tr('Gewählt – Junels wartet aufs Abheben') : tr('Fertig'))),
+              child: Text(canWait ? tr('Gewählt – Belvin wartet aufs Abheben') : tr('Fertig'))),
         ],
       ),
     );
     if (wait == true) call.waitForAnswer();
   }
 
-  /// Gewählt, es läutet: Junels hört mit und beginnt von selbst, sobald sich jemand meldet.
+  /// Gewählt, es läutet: Belvin hört mit und beginnt von selbst, sobald sich jemand meldet.
   Widget _waiting(BuildContext context) {
     final t = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
@@ -285,9 +285,9 @@ class _CallPageState extends State<CallPage> {
       child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
         Icon(Icons.hearing, size: 44, color: scheme.primary),
         const SizedBox(height: 14),
-        Text(tr('Junels wartet aufs Abheben'), style: t.titleLarge, textAlign: TextAlign.center),
+        Text(tr('Belvin wartet aufs Abheben'), style: t.titleLarge, textAlign: TextAlign.center),
         const SizedBox(height: 8),
-        Text(tr('Sobald sich jemand meldet, beginnt Junels von selbst. Freizeichen und Ansagen überhört es. Bitte selbst nichts sagen, bis Junels spricht.'),
+        Text(tr('Sobald sich jemand meldet, beginnt Belvin von selbst. Freizeichen und Ansagen überhört es. Bitte selbst nichts sagen, bis Belvin spricht.'),
             style: t.bodyMedium, textAlign: TextAlign.center),
         const SizedBox(height: 18),
         ValueListenableBuilder<double>(
@@ -299,14 +299,14 @@ class _CallPageState extends State<CallPage> {
           valueListenable: call.waitNote,
           builder: (_, n, __) => Text(n, style: t.bodyMedium, textAlign: TextAlign.center, maxLines: 5, overflow: TextOverflow.ellipsis),
         ),
-        // Läuft ein Band, beginnt Junels nicht von selbst – das steht hier, mit dem Ausweg
+        // Läuft ein Band, beginnt Belvin nicht von selbst – das steht hier, mit dem Ausweg
         ValueListenableBuilder<bool>(
           valueListenable: call.tape,
           builder: (_, on, __) => !on
               ? const SizedBox.shrink()
               : Padding(
                   padding: const EdgeInsets.only(top: 12),
-                  child: Text(tr('Meldet sich ein Mensch, beginnt Junels von selbst. Soll Junels trotzdem sprechen (z. B. auf die Mailbox), tippe „Jetzt sprechen“.'),
+                  child: Text(tr('Meldet sich ein Mensch, beginnt Belvin von selbst. Soll Belvin trotzdem sprechen (z. B. auf die Mailbox), tippe „Jetzt sprechen“.'),
                       style: t.bodySmall, textAlign: TextAlign.center),
                 ),
         ),
@@ -317,7 +317,7 @@ class _CallPageState extends State<CallPage> {
           RoundAction(
             icon: Icons.call,
             label: tr('Jetzt sprechen'),
-            tooltip: tr('Abgehoben – Junels spricht'),
+            tooltip: tr('Abgehoben – Belvin spricht'),
             color: AppColors.of(context).mint,
             onTap: () => call.start(),
           ),
@@ -356,11 +356,11 @@ class _CallPageState extends State<CallPage> {
           onChanged: (v) => setState(() => call.brief.flexible = v),
           title: Text(tr('Flexibel: andere freie Zeiten annehmen')),
           subtitle: Text(DeviceBridge.supported
-              ? tr('Junels schaut in deinen Kalender und nimmt auch Angebote außerhalb der Wunschzeit, wenn du dann frei bist.')
-              : tr('Junels nimmt auch Angebote außerhalb der Wunschzeit an.')),
+              ? tr('Belvin schaut in deinen Kalender und nimmt auch Angebote außerhalb der Wunschzeit, wenn du dann frei bist.')
+              : tr('Belvin nimmt auch Angebote außerhalb der Wunschzeit an.')),
         ),
         _field(_name, tr('In wessen Auftrag? (dein Name)'), hint: tr('z. B. Christoph Huber')),
-        _field(_details, tr('Was darf Junels angeben? (optional)'), hint: tr('z. B. Rückrufnummer, Versicherung, Stammkunde'), lines: 2),
+        _field(_details, tr('Was darf Belvin angeben? (optional)'), hint: tr('z. B. Rückrufnummer, Versicherung, Stammkunde'), lines: 2),
         Card(
           color: scheme.secondaryContainer.withValues(alpha: 0.5),
           child: Padding(
@@ -372,8 +372,8 @@ class _CallPageState extends State<CallPage> {
                 mac
                     ? tr('1. „Mit dem Handy wählen“: QR-Code mit der Handy-Kamera scannen, anrufen, auf Lautsprecher schalten und das Handy neben den Mac legen. Wer ein iPhone hat, kann auch über FaceTime wählen.')
                     : tr('1. Ruf mit einem anderen Telefon an (QR-Code scannen), schalte auf Lautsprecher und leg es neben dieses Gerät.'),
-                tr('2. Nach dem Wählen „Automatisch“ antippen: Junels hört mit und beginnt von selbst, sobald sich jemand meldet. Oder selbst „Junels spricht“ drücken, wenn abgehoben wurde.'),
-                tr('3. Junels stellt sich als KI-Assistent vor, sagt nur Termine in deinen Zeitfenstern zu und meldet das Ergebnis.'),
+                tr('2. Nach dem Wählen „Automatisch“ antippen: Belvin hört mit und beginnt von selbst, sobald sich jemand meldet. Oder selbst „Belvin spricht“ drücken, wenn abgehoben wurde.'),
+                tr('3. Belvin stellt sich als KI-Assistent vor, sagt nur Termine in deinen Zeitfenstern zu und meldet das Ergebnis.'),
                 if (!mac) tr('In ein Telefonat auf demselben Handy kann keine App hineinsprechen.'),
               ])
                 Padding(padding: const EdgeInsets.only(bottom: 4), child: Text(step, style: t.bodySmall)),
@@ -393,7 +393,7 @@ class _CallPageState extends State<CallPage> {
                     _showDialPad(context, canWait: ready);
                   },
           ),
-          // Am Android-Handy selbst zu wählen bringt nichts: in dieses Telefonat kann Junels nicht hineinsprechen
+          // Am Android-Handy selbst zu wählen bringt nichts: in dieses Telefonat kann Belvin nicht hineinsprechen
           if (DeviceBridge.supported && mac) ...[
             const SizedBox(width: 28),
             RoundAction(
@@ -412,7 +412,7 @@ class _CallPageState extends State<CallPage> {
           RoundAction(
             icon: Icons.hearing,
             label: tr('Automatisch'),
-            tooltip: tr('Gewählt – Junels wartet aufs Abheben und beginnt von selbst'),
+            tooltip: tr('Gewählt – Belvin wartet aufs Abheben und beginnt von selbst'),
             onTap: ready
                 ? () {
                     _sync();
@@ -423,8 +423,8 @@ class _CallPageState extends State<CallPage> {
           const SizedBox(width: 28),
           RoundAction(
             icon: Icons.call,
-            label: tr('Junels spricht'),
-            tooltip: tr('Abgehoben – Junels spricht'),
+            label: tr('Belvin spricht'),
+            tooltip: tr('Abgehoben – Belvin spricht'),
             color: AppColors.of(context).mint,
             onTap: ready
                 ? () {
@@ -471,7 +471,7 @@ class _CallPageState extends State<CallPage> {
             ? const SizedBox.shrink()
             : Padding(padding: const EdgeInsets.all(8), child: Text(e, style: t.bodySmall?.copyWith(color: scheme.error))),
       ),
-      // Band oder Ansage ohne Pause: sagen, warum Junels gerade nicht antwortet
+      // Band oder Ansage ohne Pause: sagen, warum Belvin gerade nicht antwortet
       ValueListenableBuilder<bool>(
         valueListenable: call.tape,
         builder: (_, on, __) => !on

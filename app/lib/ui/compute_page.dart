@@ -1,4 +1,4 @@
-// Junels-Rechner: einen zweiten Rechner (z. B. Mac mini) als Rechenkraft für die eigenen Geräte nutzen.
+// Belvin-Rechner: einen zweiten Rechner (z. B. Mac mini) als Rechenkraft für die eigenen Geräte nutzen.
 // Auf dem Rechner: „Als Rechner bereitstellen“ – auf dem Handy: Code scannen oder eintippen, fertig.
 
 import 'dart:async';
@@ -106,7 +106,7 @@ class _ComputePageState extends State<ComputePage> {
     final c = await app.deviceBridge.scanCode();
     final q = c == null ? null : parseComputeQr(c.value);
     if (q == null) {
-      if (c != null && mounted) setState(() => _msg = tr('Das ist kein Junels-Rechner-Code.'));
+      if (c != null && mounted) setState(() => _msg = tr('Das ist kein Belvin-Rechner-Code.'));
       return;
     }
     // die erste erreichbare Adresse nehmen
@@ -147,7 +147,7 @@ class _ComputePageState extends State<ComputePage> {
     final host = app.computeHost;
     final mine = app.providers.where((p) => p.kind == ProviderKind.junels).toList();
     return Scaffold(
-      appBar: JAppBar(title: Text(tr('Junels-Rechner'))),
+      appBar: JAppBar(title: Text(tr('Belvin-Rechner'))),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 40), children: [
         Text(
             tr('Ein zweiter Rechner (z. B. ein Mac mini) rechnet für deine Geräte – mit seinem größeren Modell. Die Verbindung läuft in deinem eigenen Netz, '
@@ -194,7 +194,7 @@ class _ComputePageState extends State<ComputePage> {
                   ),
                 ]),
                 const SizedBox(height: 8),
-                Text(tr('Am Handy: Junels-Rechner › „Code scannen“ – oder Code und Adresse eintippen.'), style: t.bodySmall?.copyWith(color: c.muted)),
+                Text(tr('Am Handy: Belvin-Rechner › „Code scannen“ – oder Code und Adresse eintippen.'), style: t.bodySmall?.copyWith(color: c.muted)),
                 TextButton.icon(
                   icon: const Icon(Icons.refresh, size: 18),
                   label: Text(tr('Neuen Code erzeugen')),

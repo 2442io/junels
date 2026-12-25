@@ -233,7 +233,7 @@ class _GuardrailsPageState extends State<GuardrailsPage> {
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: Text(tr('Sensible Daten in Nachrichten bestätigen')),
-                  subtitle: Text(tr('Enthält eine Mail oder WhatsApp an andere IBAN, Passwörter & Co., fragt Junels vorher.')),
+                  subtitle: Text(tr('Enthält eine Mail oder WhatsApp an andere IBAN, Passwörter & Co., fragt Belvin vorher.')),
                   value: g.piiOutbound,
                   onChanged: (v) {
                     g.piiOutbound = v;
@@ -347,7 +347,7 @@ class _Budget extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.only(bottom: 8),
           child: Text(
-            '${tr('Mit so wenigen Aufrufen bricht Junels die meisten Aufträge ab – schon Suchen, Lesen und Antworten sind drei. Üblich:')} $auto.',
+            '${tr('Mit so wenigen Aufrufen bricht Belvin die meisten Aufträge ab – schon Suchen, Lesen und Antworten sind drei. Üblich:')} $auto.',
             style: TextStyle(fontSize: 12.5, color: AppColors.of(context).amber),
           ),
         ),

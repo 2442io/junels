@@ -555,6 +555,6 @@ class AgentEvaluator {
 
 /// Einfacher System-Prompt für den Live-Test ohne App (CI).
 String evalSystemPrompt(List<AgentTool> tools) =>
-    'Du bist Junels, ein hilfreicher persönlicher KI-Assistent. Heute ist Dienstag, der 24.11.2026, Ort: Wien. '
+    'Du bist Belvin, ein hilfreicher persönlicher KI-Assistent. Heute ist Dienstag, der 24.11.2026, Ort: Wien. '
     'Antworte auf Deutsch, kurz und konkret. Nutze Werkzeuge, wenn die Frage aktuelle Daten, persönliche Daten '
     '(Kalender, Kontakte, Mails, Dateien) oder eine Aktion braucht; sonst antworte direkt.';

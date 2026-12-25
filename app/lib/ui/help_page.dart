@@ -50,12 +50,12 @@ const helpArticles = <HelpArticle>[
     category: 'Chat',
     icon: Icons.groups_outlined,
     title: 'Team: Fachrollen, Kontrolle und Freigaben',
-    summary: 'Du sprichst nur mit Junels – Fachrollen arbeiten, die Kontrolle prüft, du gibst frei.',
+    summary: 'Du sprichst nur mit Belvin – Fachrollen arbeiten, die Kontrolle prüft, du gibst frei.',
     keywords: 'team kontrolle prüfung prüfer fachrolle rolle büro finanzen übersetzung recherche text freigabe freigeben rückfragen fragen cockpit wartet',
     open: 'team',
-    body: '''Du gibst Junels einen Auftrag in normaler Sprache – mehr nicht. Im Hintergrund arbeitet ein kleines Team:
+    body: '''Du gibst Belvin einen Auftrag in normaler Sprache – mehr nicht. Im Hintergrund arbeitet ein kleines Team:
 
-**Fachrollen** – Junels wählt je Auftrag selbst die passende:
+**Fachrollen** – Belvin wählt je Auftrag selbst die passende:
 - **Büro:** Mails, Antwortentwürfe, Nachfassen, Termine, Protokolle – Entwürfe immer zur Freigabe
 - **Finanzen:** Angebote, Rechnungen mit Pflichtangaben, Mahnungen, Fristen, Umsatzsteuer
 - **Übersetzung:** mit Ton und Anrede, österreichisch ↔ bundesdeutsch
@@ -66,7 +66,7 @@ An der Antwort steht klein, welche Rolle gearbeitet hat.
 
 **Kontrolle** – prüft jedes Arbeitsergebnis, bevor du es siehst: Zahlen, Daten und Fristen gegen die Quellen, ob der Auftrag erfüllt ist, Ton und Anrede, vergessene Platzhalter. Bei Mängeln geht ein Text einmal zurück und wird nachgebessert („geprüft · 2 Punkte verbessert“ – antippen zeigt, was). Bei Entwürfen zum Senden und bei Dateien steht das Urteil gleich daneben, damit du es vor dem Freigeben siehst.
 
-**Rückfragen gesammelt** – fehlt etwas, fragt Junels alles auf einmal. Unter der Antwort steht dann ein kleines Formular: ausfüllen, „Antworten“ – leere Felder entscheidet Junels selbst.
+**Rückfragen gesammelt** – fehlt etwas, fragt Belvin alles auf einmal. Unter der Antwort steht dann ein kleines Formular: ausfüllen, „Antworten“ – leere Felder entscheidet Belvin selbst.
 
 **Team & Freigaben** (Schnellmenü → Benachrichtigungen & Verlauf, oder in den Benachrichtigungen bei „Zu tun“): was gerade läuft, was auf dein OK wartet – mit dem Urteil der Kontrolle und dem Knopf **Freigeben** –, und was in den letzten 7 Tagen fertig wurde. Nichts geht raus ohne dein OK.
 
@@ -77,35 +77,35 @@ Kontrolle und Fachrollen lassen sich dort oder unter Einstellungen → KI → Ag
     category: 'Wissen',
     icon: Icons.widgets_outlined,
     title: 'Gadgets (Mini-Apps): kleine Werkzeuge bauen lassen',
-    summary: 'Tracker, Protokolle und Listen, die du selbst bedienst – Junels baut sie auf Zuruf.',
+    summary: 'Tracker, Protokolle und Listen, die du selbst bedienst – Belvin baut sie auf Zuruf.',
     keywords: 'gadget gadgets neues app apps mini-app miniapp erstellen bauen neu anlegen tracker werkzeug tool trainings haushaltsbuch protokoll eintragen eintrag liste',
     open: 'gallery',
-    body: '''Eine **Mini-App** ist ein kleines Werkzeug mit Eingabe, Liste, Überblick (gesamt, Schnitt, letzte 7 Tage) und Verlauf. Du bedienst sie selbst – sofort, ohne dass das Sprachmodell jedes Mal rechnet. Anders als ein **Skill**: Der ist eine Anleitung für Junels; eine Mini-App ist ein fertiges Werkzeug für dich.
+    body: '''Eine **Mini-App** ist ein kleines Werkzeug mit Eingabe, Liste, Überblick (gesamt, Schnitt, letzte 7 Tage) und Verlauf. Du bedienst sie selbst – sofort, ohne dass das Sprachmodell jedes Mal rechnet. Anders als ein **Skill**: Der ist eine Anleitung für Belvin; eine Mini-App ist ein fertiges Werkzeug für dich.
 
 **Fertig dabei:** **Touren-Karte (GPX)** – GPX-Datei wählen, Tour auf OpenStreetMap mit Kilometern, Höhenmetern, Dauer und Höhenprofil; Start und Ziel in Google Maps. Beim ersten Öffnen die Kartenkacheln (tile.openstreetmap.org) freigeben.
 
-**Gadget per Satz bauen:** „Bau mir ein Gadget, das …“ – Junels plant kurz, schreibt die Seite, testet sie unsichtbar und bessert bis zu 3× selbst nach; du bekommst es erst nach bestandenem Selbsttest. Ändern: im selben Chat einfach schreiben („Mach die Linie blau“, auch „Nein, ich wollte …“) oder im Gadget oben ✏️ **Bearbeiten**. Junels ändert nur die betroffenen Stellen; klappt es nicht, bleibt die alte Fassung. Gebaut wird mit einem Design-Kit (Kopfzeile, Karten, große Knöpfe, hell/dunkel) – ein Design-Check bessert eigene Farben und fehlende Kopfzeilen einmal nach. Am besten mit einem großen Modell am Mac oder in der Cloud – am Handy klappen eher einfache Gadgets.
+**Gadget per Satz bauen:** „Bau mir ein Gadget, das …“ – Belvin plant kurz, schreibt die Seite, testet sie unsichtbar und bessert bis zu 3× selbst nach; du bekommst es erst nach bestandenem Selbsttest. Ändern: im selben Chat einfach schreiben („Mach die Linie blau“, auch „Nein, ich wollte …“) oder im Gadget oben ✏️ **Bearbeiten**. Belvin ändert nur die betroffenen Stellen; klappt es nicht, bleibt die alte Fassung. Gebaut wird mit einem Design-Kit (Kopfzeile, Karten, große Knöpfe, hell/dunkel) – ein Design-Check bessert eigene Farben und fehlende Kopfzeilen einmal nach. Am besten mit einem großen Modell am Mac oder in der Cloud – am Handy klappen eher einfache Gadgets.
 
 **Was Gadgets können:** eigene Eingaben und Listen speichern, Dateien einlesen, Links nach außen öffnen (mit Rückfrage), Karten zeigen und – nach deiner Freigabe – bestimmte Adressen im Internet abfragen. Fremde Skripte (CDNs) laden sie nicht.
 
 Eine Anweisung, die beim Start nach Webseite, Text … fragt, ist ein **Skill mit Eingaben** (siehe Hilfe „Skills“) – Gadgets sind Werkzeuge mit eigener Oberfläche.
 
 **So erstellst du eine Mini-App (ein Gadget)**
-1. **Mit dem Knopf:** Schnellmenü → **Extensions** → **Neues Gadget** (oder Extensions → Gadgets → *Meine* → **Neues Gadget**). Beschreib in einem Satz, was es können soll – Junels baut es im Chat.
-2. **Per Satz im Chat:** „Bau mir einen Tracker für mein Training mit Distanz in km, Dauer in Minuten und Gefühl gut/mittel/schwer.“ Junels legt sie an; unter der Antwort erscheint die Karte **Öffnen**.
-3. **Fertig übernehmen:** Schnellmenü → **Extensions** → **Gadgets** → *Von Junels* → z. B. Strichliste, Trainings-Tracker, Haushaltsbuch, Gewicht, Leseliste, Einkaufsliste → **Übernehmen**.
+1. **Mit dem Knopf:** Schnellmenü → **Extensions** → **Neues Gadget** (oder Extensions → Gadgets → *Meine* → **Neues Gadget**). Beschreib in einem Satz, was es können soll – Belvin baut es im Chat.
+2. **Per Satz im Chat:** „Bau mir einen Tracker für mein Training mit Distanz in km, Dauer in Minuten und Gefühl gut/mittel/schwer.“ Belvin legt sie an; unter der Antwort erscheint die Karte **Öffnen**.
+3. **Fertig übernehmen:** Schnellmenü → **Extensions** → **Gadgets** → *Von Belvin* → z. B. Strichliste, Trainings-Tracker, Haushaltsbuch, Gewicht, Leseliste, Einkaufsliste → **Übernehmen**.
 4. **Aus dem Team:** Gadgets → *Vom Team* (mit SSO-Anmeldung und Agent-API v25).
 
 **Benutzen**
 - Öffnen über die Karte im Chat, **Dokumente → Apps** oder Extensions → Gadgets → *Meine*.
-- Eintragen direkt in der App – oder Junels sagen: „Trag 5,5 km und 30 Minuten ein.“ Fragen gehen auch: „Wie viel bin ich diese Woche gelaufen?“
+- Eintragen direkt in der App – oder Belvin sagen: „Trag 5,5 km und 30 Minuten ein.“ Fragen gehen auch: „Wie viel bin ich diese Woche gelaufen?“
 - **Bearbeiten:** im Gadget oben ✏️ (oder ✏️ an der Karte im Chat) – drei Bereiche:
   - **Ändern:** Änderung in einem Satz („Füg Gewicht in kg hinzu“, „Zahlen größer“), dazu Vorschläge zum Antippen; außerdem umbenennen.
   - **Code:** die ganze Seite (HTML/CSS/JavaScript) ansehen, kopieren und selbst bearbeiten – **Vorschau** zeigt sie mit deinen Daten, ohne etwas zu speichern; **Testen & speichern** prüft sie zuerst (Fehler, leere Seite, jeder Knopf einmal angetippt).
   - **Fassungen:** jede Fassung mit Nummer, Datum und wie sie entstand („Erstellt“, „Zahlen größer“, „Code von Hand bearbeitet“). Antippen = ansehen; ⋮ → **Zurückholen** oder Code in den Editor laden. Zurückholen legt eine neue Fassung an – es geht nichts verloren (die letzten 30 bleiben). Deine Einträge bleiben immer.
 - **Teilen:** Gadgets → *Meine* → Teilen-Symbol. Geteilt wird nur der Bauplan, nie deine Einträge.
 
-**Sicherheit:** Mini-Apps laufen abgeschottet und offline – kein Internet, keine Seiten von außen, kein Zugriff auf andere Junels-Daten.''',
+**Sicherheit:** Mini-Apps laufen abgeschottet und offline – kein Internet, keine Seiten von außen, kein Zugriff auf andere Belvin-Daten.''',
   ),
   HelpArticle(
     id: 'gallery',
@@ -115,12 +115,12 @@ Eine Anweisung, die beim Start nach Webseite, Text … fragt, ist ein **Skill mi
     summary: 'Skills, Automatisierung, Gadgets (Mini-Apps) und Code scannen an einem Ort – durchsuchen und filtern.',
     keywords: 'extensions erweiterungen gadgets gadget galerie code scannen skills automatisierung automatik store appstore app-store teilen team bibliothek übernehmen installieren update fassung',
     open: 'gallery',
-    body: '''**Extensions** (Schnellmenü ganz oben, am Mac in der Leiste) sammeln alles, was Junels zusätzlich kann: **Skills**, **Automatisierung** (geplant, beobachtet, Abläufe), **Gadgets** und **Werkzeuge** wie *Code scannen*, *Ziele* oder *Vorlagen*. Oben legst du Neues an, darunter suchst du über alles und filterst nach Art. „Verwalten ›“ führt in die ausführliche Seite.
+    body: '''**Extensions** (Schnellmenü ganz oben, am Mac in der Leiste) sammeln alles, was Belvin zusätzlich kann: **Skills**, **Automatisierung** (geplant, beobachtet, Abläufe), **Gadgets** und **Werkzeuge** wie *Code scannen*, *Ziele* oder *Vorlagen*. Oben legst du Neues an, darunter suchst du über alles und filterst nach Art. „Verwalten ›“ führt in die ausführliche Seite.
 
 Die **Gadgets** (früher „Galerie“) öffnest du über Extensions → Gadgets oder **Dokumente → Gadgets**:
 
-- **Von Junels:** mitgelieferte Mini-Apps zum Sofort-Loslegen.
-- **Vom Team:** was Kolleginnen und Kollegen auf eurem Server geteilt haben – Mini-Apps, Skills und Plugins. Braucht die SSO-Anmeldung (Einstellungen → Konto & Daten) und Agent-API v25. Vor dem Übernehmen zeigt Junels, was eine App darf. Gibt es eine neue Fassung, steht „Neue Fassung verfügbar“ – **Aktualisieren** behält deine Einträge.
+- **Von Belvin:** mitgelieferte Mini-Apps zum Sofort-Loslegen.
+- **Vom Team:** was Kolleginnen und Kollegen auf eurem Server geteilt haben – Mini-Apps, Skills und Plugins. Braucht die SSO-Anmeldung (Einstellungen → Konto & Daten) und Agent-API v25. Vor dem Übernehmen zeigt Belvin, was eine App darf. Gibt es eine neue Fassung, steht „Neue Fassung verfügbar“ – **Aktualisieren** behält deine Einträge.
 - **Meine:** deine Mini-Apps, mit Teilen ins Team.
 
 Die Team-Gadgets sind nicht öffentlich – nur euer Team sieht, was geteilt wurde.''',
@@ -130,13 +130,13 @@ Die Team-Gadgets sind nicht öffentlich – nur euer Team sieht, was geteilt wur
     category: 'Automatik',
     icon: Icons.visibility_outlined,
     title: 'Im Blick behalten (Mac)',
-    summary: 'Junels beobachtet das Fenster einer App und meldet sich, wenn etwas eintritt.',
+    summary: 'Belvin beobachtet das Fenster einer App und meldet sich, wenn etwas eintritt.',
     keywords: 'im blick beobachten fenster bildschirm build fertig download bescheid melden xcode warten',
     open: 'skills',
     body: '''Nur am Mac. Sag z. B. „Sag mir Bescheid, wenn der Build in Xcode fertig ist“ oder „Behalte das Terminal im Blick, bis ‚done‘ erscheint“.
 
 - Die App muss unter **Einstellungen → Verbindungen & Web → Apps steuern** für „Bildschirm bedienen“ freigegeben sein.
-- Junels liest den Fenstertext, ohne das Fenster nach vorne zu holen, und fragt das Modell nur, wenn sich etwas ändert. Text in Anführungszeichen wird direkt verglichen. Ohne lesbaren Text vergleicht Junels ein kleines Vorschaubild.
+- Belvin liest den Fenstertext, ohne das Fenster nach vorne zu holen, und fragt das Modell nur, wenn sich etwas ändert. Text in Anführungszeichen wird direkt verglichen. Ohne lesbaren Text vergleicht Belvin ein kleines Vorschaubild.
 - Gemeldet wird per Benachrichtigung, im Gespräch auch per Stimme. Danach endet die Beobachtung.
 - Übersicht und Stopp: **Skills & Abläufe → Beobachtet → Im Blick**, dort auch „Fenster beobachten“.
 - Aufnahmen werden nicht gespeichert – nur das Foto eines Treffers. Beobachtungen gelten bis zum Neustart der App.''',
@@ -149,7 +149,7 @@ Die Team-Gadgets sind nicht öffentlich – nur euer Team sieht, was geteilt wur
     summary: 'Ein erzeugtes Bild im selben Chat per Satz ändern – mit Fassungen.',
     keywords: 'bild bilder ändern bearbeiten fassung fassungen himmel heller dunkler bild-zu-bild stable diffusion',
     open: 'documents',
-    body: '''Nach einem erzeugten (oder angehängten PNG-)Bild sagst du einfach, was anders sein soll: „Mach den Himmel dunkler“, „etwas bunter“. Junels erzeugt eine neue **Fassung** ausgehend vom letzten Bild.
+    body: '''Nach einem erzeugten (oder angehängten PNG-)Bild sagst du einfach, was anders sein soll: „Mach den Himmel dunkler“, „etwas bunter“. Belvin erzeugt eine neue **Fassung** ausgehend vom letzten Bild.
 
 - Stärke: „leicht“ bleibt nah am Original, „stark“ ändert mehr.
 - Unter der Antwort stehen alle Fassungen als Reihe. **Tippen** wählt die Fassung, von der die nächste Änderung ausgeht; **lange drücken** öffnet sie.
@@ -173,22 +173,22 @@ Das Ergebnis kommt über den Abgleich auf alle Geräte und in die Benachrichtigu
     category: 'Erste Schritte',
     icon: Icons.tour_outlined,
     title: 'Geführte Tour',
-    summary: 'Junels führt dich durch die App und springt dabei in die Bereiche.',
+    summary: 'Belvin führt dich durch die App und springt dabei in die Bereiche.',
     keywords: 'tour führung rundgang neuigkeiten neu version was ist neu zeigen',
-    body: '''Schnellmenü → **Geführte Tour**: die ganze Tour, nur die Neuigkeiten der letzten Version oder alles seit deiner letzten Tour. Junels öffnet dabei die echten Bereiche – du kannst dich dort umsehen, scrollen und antippen, die Sprechblase bleibt stehen. **Weiter** springt zum nächsten Bereich, **Beenden** bringt dich zur Startseite zurück.
+    body: '''Schnellmenü → **Geführte Tour**: die ganze Tour, nur die Neuigkeiten der letzten Version oder alles seit deiner letzten Tour. Belvin öffnet dabei die echten Bereiche – du kannst dich dort umsehen, scrollen und antippen, die Sprechblase bleibt stehen. **Weiter** springt zum nächsten Bereich, **Beenden** bringt dich zur Startseite zurück.
 
-Du kannst Junels auch einfach fragen: „Zeig mir die Gadgets“ oder „Wo finde ich die Dokumente?“ – dann öffnet Junels den Bereich.''',
+Du kannst Belvin auch einfach fragen: „Zeig mir die Gadgets“ oder „Wo finde ich die Dokumente?“ – dann öffnet Belvin den Bereich.''',
   ),
   // ------------------------------------------------------------ Erste Schritte
   HelpArticle(
     id: 'start',
     category: 'Erste Schritte',
     icon: Icons.waving_hand_outlined,
-    title: 'Willkommen bei Junels',
+    title: 'Willkommen bei Belvin',
     summary: 'Ein KI-Agent, der auf deinem Gerät läuft – ins Internet nur mit deiner Freigabe.',
     shot: 'overview',
     keywords: 'einführung überblick start offline lokal datenschutz',
-    body: '''Junels ist ein persönlicher KI-Agent für Mac und Android. Das Sprachmodell läuft **auf deinem Gerät** – deine Fragen, Dateien und Notizen verlassen es nicht.
+    body: '''Belvin ist ein persönlicher KI-Agent für Mac und Android. Das Sprachmodell läuft **auf deinem Gerät** – deine Fragen, Dateien und Notizen verlassen es nicht.
 
 **So ist die App aufgebaut**
 - **Links** die Seitenleiste: Modellstatus, Neuer Chat, Gesprächsmodus, Skills & Abläufe (Skills, Abläufe mit Zeitplan oder Beobachtung, Geplante Aufgaben und ihre Ergebnisse), Wissen & Vorlagen und deine Chats. Ganz unten Einstellungen und Hilfe.
@@ -261,11 +261,11 @@ Bestimmt, wie viel Text das Modell auf einmal sieht. „Auto“ wählt den grö�
     keywords: 'anhang pdf foto kamera bild kassenbon abschreiben vision csv json',
     body: '''Über 📎 hängst du Dateien an: PDF, TXT, MD, CSV, JSON und Bilder. Am Handy kannst du auch direkt ein **Foto aufnehmen**.
 
-Bei Bildern schlägt Junels passende Aufträge vor: **Zusammenfassen**, **Text abschreiben**, **Termin anlegen**, **Kassenbon** auslesen.
+Bei Bildern schlägt Belvin passende Aufträge vor: **Zusammenfassen**, **Text abschreiben**, **Termin anlegen**, **Kassenbon** auslesen.
 
-Damit der Agent Bilder sehen kann, braucht das Modell eine Bild-Erweiterung („Vision“). Fehlt sie, bietet Junels den Download an.
+Damit der Agent Bilder sehen kann, braucht das Modell eine Bild-Erweiterung („Vision“). Fehlt sie, bietet Belvin den Download an.
 
-Aus anderen Apps: **Teilen → Junels** (Android) bzw. Dateien aufs Dock-Symbol ziehen (Mac). Am Mac geht auch: Text oder Link markieren → Rechtsklick → **Dienste → An Junels senden**.''',
+Aus anderen Apps: **Teilen → Belvin** (Android) bzw. Dateien aufs Dock-Symbol ziehen (Mac). Am Mac geht auch: Text oder Link markieren → Rechtsklick → **Dienste → An Belvin senden**.''',
   ),
   HelpArticle(
     id: 'internet',
@@ -294,7 +294,7 @@ Gesendet werden nur Suchbegriffe bzw. Adressen. Das Sprachmodell läuft weiter l
 - Über dem Chat erscheint eine **farbige Leiste** – aufklappen zeigt die Seite live, schließen beendet den Browser für diesen Chat.
 - Treffer (z. B. Produkte mit Bild und Preis) erscheinen als **Karussell**.
 - Bei **Captcha oder Anmeldung** übernimmst du kurz selbst und tippst auf „Weiter“.
-- **Privat anmelden**: Junels liest Eingabefelder nie aus. Passwörter und Zahlungsdaten gibst nur du ein.
+- **Privat anmelden**: Belvin liest Eingabefelder nie aus. Passwörter und Zahlungsdaten gibst nur du ein.
 - Vor Kaufen, Bestellen, Absenden oder Löschen fragt der Agent nach.''',
   ),
   HelpArticle(
@@ -328,25 +328,25 @@ Auf großen Bildschirmen blendest du den Bereich mit dem Symbol oben rechts ein 
     category: 'Chat',
     icon: Icons.auto_awesome,
     title: 'Skills: eigene Fähigkeiten',
-    summary: 'Anleitung + erlaubte Werkzeuge, aufrufbar mit /befehl – selbst entwerfen, aus einem Chat speichern oder von Junels bauen lassen.',
+    summary: 'Anleitung + erlaubte Werkzeuge, aufrufbar mit /befehl – selbst entwerfen, aus einem Chat speichern oder von Belvin bauen lassen.',
     keywords: 'skill skills eingaben prompt anweisung formular automatisierung geplant zeitplan beobachten ablauf gadget fähigkeit befehl slash anleitung werkzeuge vorlage wiederverwenden skill.md claude',
-    body: '''Ein **Skill** sagt Junels, *wann* und *wie* es eine Aufgabe erledigt, und welche Werkzeuge es dafür nutzen darf.
+    body: '''Ein **Skill** sagt Belvin, *wann* und *wie* es eine Aufgabe erledigt, und welche Werkzeuge es dafür nutzen darf.
 
-**Nutzen:** Im Chat „/“ tippen – passende Skills erscheinen über dem Eingabefeld (auch im ⚡-Menü). Beispiel: „/praesentation Peru-Reise, 8 Folien“. Eigene Skills mit „Automatisch erkennen“ nutzt Junels von selbst, wenn deine Nachricht zur Beschreibung passt. Unter der Antwort steht dann „Skill: …“.
+**Nutzen:** Im Chat „/“ tippen – passende Skills erscheinen über dem Eingabefeld (auch im ⚡-Menü). Beispiel: „/praesentation Peru-Reise, 8 Folien“. Eigene Skills mit „Automatisch erkennen“ nutzt Belvin von selbst, wenn deine Nachricht zur Beschreibung passt. Unter der Antwort steht dann „Skill: …“.
 
 **Ein Skill für alles:** Skills, geplante Aufgaben, Beobachtungen und Abläufe sind dasselbe – ein Skill. Er kann **Eingaben** haben (beim Start abgefragt), einen **Zeitplan**, etwas **beobachten** oder ein **Ablauf** sein. In Extensions → Skills filterst du danach.
 
-**Skill mit Eingaben:** Extensions → **Neuer Skill** → Anweisung einfügen (z. B. „Du bist UX-Experte, analysiere die Webseite {{Webseite}} …“). Name und Eingaben schlägt Junels vor. Beim Start (▶) fragt der Skill nach Webseite, Text … – **Los**, und Junels arbeitet im neuen Chat. Im Chat steht dann nur Skill-Name und deine Eingaben. Auch per Satz: „Bau mir einen Skill: <Anweisung>“. Fertig dabei: **Webseiten-Check (UX)** und **Text verbessern**.
+**Skill mit Eingaben:** Extensions → **Neuer Skill** → Anweisung einfügen (z. B. „Du bist UX-Experte, analysiere die Webseite {{Webseite}} …“). Name und Eingaben schlägt Belvin vor. Beim Start (▶) fragt der Skill nach Webseite, Text … – **Los**, und Belvin arbeitet im neuen Chat. Im Chat steht dann nur Skill-Name und deine Eingaben. Auch per Satz: „Bau mir einen Skill: <Anweisung>“. Fertig dabei: **Webseiten-Check (UX)** und **Text verbessern**.
 
 **Entwerfen:** Bereich „Skills“ → „Eigenen Skill entwerfen“: Name, Befehl, Wann nutzen, Anleitung (Schritte), Werkzeuge ankreuzen, optional „Ergebnis muss entstehen mit“ (z. B. Präsentation), Angaben, Wissen & Beispiele. „Testen“ öffnet einen neuen Chat mit dem Befehl.
 
-**Schneller:** „Bau mir einen Skill, der jeden Montag …“ – Junels legt ihn an. Oder unter einer gelungenen Antwort ⋯ → „Als Skill speichern“: Frage, benutzte Werkzeuge und das Ergebnis werden zum Entwurf.
+**Schneller:** „Bau mir einen Skill, der jeden Montag …“ – Belvin legt ihn an. Oder unter einer gelungenen Antwort ⋯ → „Als Skill speichern“: Frage, benutzte Werkzeuge und das Ergebnis werden zum Entwurf.
 
-**Basis-Skills** kommen von Junels (Präsentation, Dokument, Erinnerung, Tagesüberblick, Recherche, Begleiten, Liegengebliebenes, Musik & Apps). Du kannst sie anpassen und jederzeit zurücksetzen.
+**Basis-Skills** kommen von Belvin (Präsentation, Dokument, Erinnerung, Tagesüberblick, Recherche, Begleiten, Liegengebliebenes, Musik & Apps). Du kannst sie anpassen und jederzeit zurücksetzen.
 
 **Warum das hilft:** Ein Skill lädt nur seine Werkzeuge – gerade kleine Modelle am Gerät arbeiten damit viel verlässlicher.
 
-**Ergebnis-Vorlagen:** Im Skill unter „Dateien“ → „Ergebnis-Vorlage schreiben“. Die Vorlage gibt den Aufbau vor (Markdown mit {{Platzhaltern}}); Junels hält sich genau daran und gibt das Ergebnis im Chat, als Word, PDF oder Präsentation aus. Im Skill-Ordner liegen sie unter templates/ (z. B. protokoll.word.md).
+**Ergebnis-Vorlagen:** Im Skill unter „Dateien“ → „Ergebnis-Vorlage schreiben“. Die Vorlage gibt den Aufbau vor (Markdown mit {{Platzhaltern}}); Belvin hält sich genau daran und gibt das Ergebnis im Chat, als Word, PDF oder Präsentation aus. Im Skill-Ordner liegen sie unter templates/ (z. B. protokoll.word.md).
 
 **Teilen:** ⋮ → Als SKILL.md kopieren oder teilen; oben „Importieren“ liest SKILL.md-Dateien (auch Claude-Skills). Skills enthalten nur Text – nichts wird ausgeführt; Zahlen, Passwörter und Bestellungen bleiben bei dir.''',
   ),
@@ -358,7 +358,7 @@ Auf großen Bildschirmen blendest du den Bereich mit dem Symbol oben rechts ein 
     summary: 'Jede Meldung hat eine Art mit Farbe und Symbol – so siehst du sofort, ob du etwas tun musst.',
     keywords: 'benachrichtigung push mitteilung glocke aktion warnung erinnerung ergebnis info ruhezeit kanal ton farbe symbol',
     body: '''**Die Arten**
-- **Aktion** (violett, Hand): Junels wartet auf dich – z. B. Anmeldung, „Du bist dran“, Freigabe. Mit Ton.
+- **Aktion** (violett, Hand): Belvin wartet auf dich – z. B. Anmeldung, „Du bist dran“, Freigabe. Mit Ton.
 - **Warnung** (rot, Dreieck): Fehler oder erreichter Grenzwert. Mit Ton.
 - **Erinnerung** (bernstein, Wecker): ein Zeitpunkt, den du gesetzt hast. Mit Ton, auch in der Ruhezeit.
 - **Ergebnis** (mint, Haken): etwas, das du gestartet hast, ist fertig. Ohne Ton.
@@ -366,7 +366,7 @@ Auf großen Bildschirmen blendest du den Bereich mit dem Symbol oben rechts ein 
 
 **Benachrichtigungen (Glocke oben, Seitenleiste „Übersicht“):** sammelt alles – auch weggewischte Pushes. Oben steht „Zu tun“: offene Freigaben aus allen Chats, laufende Begleitungen, Gedächtnis-Einträge zum Bestätigen, fällige Erinnerungen und Aktionen – jeweils mit Knopf. Darunter Geplant, Heute, Früher. Ein violetter Punkt an der Glocke heißt: etwas wartet auf dich; ein roter: eine Warnung.
 
-**Einstellungen → Benachrichtigungen:** Arten ein/aus, Ruhezeit (Aktionen und Erinnerungen kommen trotzdem), Infos einmal täglich gesammelt. Ton und Vibration je Art stellst du in den Android-Einstellungen bei den Kanälen von Junels ein.
+**Einstellungen → Benachrichtigungen:** Arten ein/aus, Ruhezeit (Aktionen und Erinnerungen kommen trotzdem), Infos einmal täglich gesammelt. Ton und Vibration je Art stellst du in den Android-Einstellungen bei den Kanälen von Belvin ein.
 
 **Erinnerungen:** „Erinnere mich morgen um 9 an den Anruf“ – mit „… und trag es in den Kalender ein“ zusätzlich als Termin. In der Meldung: Schlummern (10 Min, 1 Std) oder Erledigt. Unter Mitteilungen stehen geplante Erinnerungen unter „Geplant“; fällige bleiben unter „Wartet auf dich“, bis du den Regler „Erledigt“ schiebst.
 
@@ -377,19 +377,19 @@ Auf großen Bildschirmen blendest du den Bereich mit dem Symbol oben rechts ein 
     category: 'Chat',
     icon: Icons.explore_outlined,
     title: 'Begleiten: gemeinsam durch Webseiten',
-    summary: 'Link posten – Junels führt dich Schritt für Schritt durch Amtswege, Tickets, Buchungen. Anmelden und Zahlen machst du.',
+    summary: 'Link posten – Belvin führt dich Schritt für Schritt durch Amtswege, Tickets, Buchungen. Anmelden und Zahlen machst du.',
     keywords: 'begleiten amtsweg antrag urkunde formular ticket termin warteschlange buchen kaufen schritt für schritt id austria vorlage',
     body: '''Schreib z. B. „Mach das mit mir: https://www.oesterreich.gv.at/…“ oder „Begleite mich: <Link>“.
 
-**So läuft es:** Junels öffnet die Seite im eingebauten Browser (oben aufklappbar) und legt einen **Plan mit Häkchen** an. Über dem Chat siehst du immer, bei welchem Schritt ihr seid und was Junels gerade tut („klickt [4]“, „füllt Feld aus“ …). Fehlende Angaben fragt Junels nach; vor dem Absenden fragt es dich.
+**So läuft es:** Belvin öffnet die Seite im eingebauten Browser (oben aufklappbar) und legt einen **Plan mit Häkchen** an. Über dem Chat siehst du immer, bei welchem Schritt ihr seid und was Belvin gerade tut („klickt [4]“, „füllt Feld aus“ …). Fehlende Angaben fragt Belvin nach; vor dem Absenden fragt es dich.
 
-**Das machst immer du:** Anmelden (ID Austria, Passkey, Passwörter), Captchas, Unterschriften und **Zahlungen**. Junels übergibt dann mit einem Hinweis – du erledigst es im Browser und tippst auf „Weiter“. Bezahl-Knöpfe drückt Junels nie.
+**Das machst immer du:** Anmelden (ID Austria, Passkey, Passwörter), Captchas, Unterschriften und **Zahlungen**. Belvin übergibt dann mit einem Hinweis – du erledigst es im Browser und tippst auf „Weiter“. Bezahl-Knöpfe drückt Belvin nie.
 
-**Warten & melden:** In Warteschlangen (Tickets, Termine) sag „Sag mir, wenn ich dran bin“ – Junels beobachtet die Seite und schickt eine Benachrichtigung. Junels muss dafür geöffnet bleiben (Hintergrund geht). Telefon-Warteschleifen kann keine App übernehmen.
+**Warten & melden:** In Warteschlangen (Tickets, Termine) sag „Sag mir, wenn ich dran bin“ – Belvin beobachtet die Seite und schickt eine Benachrichtigung. Belvin muss dafür geöffnet bleiben (Hintergrund geht). Telefon-Warteschleifen kann keine App übernehmen.
 
 **Als Vorlage:** Geschafften Ablauf mit „Als Vorlage“ speichern – beim nächsten Mal geht es schneller.
 
-**Modell:** Mit einem Cloud-Modell (Einstellungen → KI-Anbieter) klappt das deutlich zuverlässiger; Junels fragt beim Start, ob es dafür genutzt werden darf. Prozesse laufen ohne dich – für Amtswege daher im Chat begleiten lassen.''',
+**Modell:** Mit einem Cloud-Modell (Einstellungen → KI-Anbieter) klappt das deutlich zuverlässiger; Belvin fragt beim Start, ob es dafür genutzt werden darf. Prozesse laufen ohne dich – für Amtswege daher im Chat begleiten lassen.''',
   ),
   HelpArticle(
     id: 'apps',
@@ -400,9 +400,9 @@ Auf großen Bildschirmen blendest du den Bereich mit dem Symbol oben rechts ein 
     keywords: 'app öffnen spotify musik abspielen pause weiter freigabe whitelist steuern',
     body: '''Unter Einstellungen → Agent → *Apps steuern* gibst du Apps frei. Danach z. B.: „Spiel Musik auf Spotify“, „Pause“, „Nächster Titel“, „Such auf Spotify nach Jazz“, „Spiel Jazz auf Spotify“ (spielt das Gesuchte direkt).
 
-**Was Junels darf:** App öffnen, Wiedergabe steuern (Abspielen, Pause, Weiter, Zurück) und – wenn du es erlaubst – eine Suche in der App öffnen.
+**Was Belvin darf:** App öffnen, Wiedergabe steuern (Abspielen, Pause, Weiter, Zurück) und – wenn du es erlaubst – eine Suche in der App öffnen.
 
-**Was Junels nie macht:** in fremden Apps tippen oder Eingaben machen, kaufen, bestellen, abonnieren oder bezahlen. Suchen mit Kauf- oder Zahlungsbezug werden abgelehnt; Bank-, Bezahl- und Shopping-Apps lassen sich nur öffnen.
+**Was Belvin nie macht:** in fremden Apps tippen oder Eingaben machen, kaufen, bestellen, abonnieren oder bezahlen. Suchen mit Kauf- oder Zahlungsbezug werden abgelehnt; Bank-, Bezahl- und Shopping-Apps lassen sich nur öffnen.
 
 Je App einstellbar: *Vor jeder Aktion fragen* und *Auch in Prozessen & geplanten Aufgaben* (sonst nur, wenn du selbst dabei bist). Am Mac fragt macOS beim ersten Steuern einmal nach (Automation).''',
   ),
@@ -430,7 +430,7 @@ Je App einstellbar: *Vor jeder Aktion fragen* und *Auch in Prozessen & geplanten
 3 · **+ Gedächtnis & Wissen**
 4 · **Alles** – zusätzlich alle Chats.
 
-Gespeichert wird auf **deinem eigenen Server** – immer auf dem Gerät mit deinem Sync-Passwort verschlüsselt, Server und SSO sehen nichts davon. Mit der **Junels Agent-API** (hinter der Weiche, z. B. agent.2442.io) meldest du dich per **SSO** (sso.2442.io) an: nur dein Konto darf speichern, und jede Person hat einen eigenen Bereich. Einmal https://<domain>/login im Browser öffnen und verbinden, dann in Junels die Adresse eintragen und „Mit SSO anmelden“. Ohne SSO geht weiterhin die einzelne Datei junels-sync.php. Senkst du die Stufe, kannst du die Daten auf dem Server mit einem Tipp löschen.''',
+Gespeichert wird auf **deinem eigenen Server** – immer auf dem Gerät mit deinem Sync-Passwort verschlüsselt, Server und SSO sehen nichts davon. Mit der **Belvin Agent-API** (hinter der Weiche, z. B. agent.2442.io) meldest du dich per **SSO** (sso.2442.io) an: nur dein Konto darf speichern, und jede Person hat einen eigenen Bereich. Einmal https://<domain>/login im Browser öffnen und verbinden, dann in Belvin die Adresse eintragen und „Mit SSO anmelden“. Ohne SSO geht weiterhin die einzelne Datei junels-sync.php. Senkst du die Stufe, kannst du die Daten auf dem Server mit einem Tipp löschen.''',
   ),
   HelpArticle(
     id: 'loose-ends',
@@ -439,13 +439,13 @@ Gespeichert wird auf **deinem eigenen Server** – immer auf dem Gerät mit dein
     title: 'Liegengebliebenes aufspüren',
     summary: 'Offene Rückfragen, Vorhaben, Fehler, Termine und Mails auf einen Blick.',
     keywords: 'liegengeblieben offen unerledigt vergessen nachfassen aufgaben mails tickets',
-    body: '''Frag z. B. „Was ist bei mir liegengeblieben?“ oder nutze die Vorlage *Liegengebliebenes*. Junels sammelt:
+    body: '''Frag z. B. „Was ist bei mir liegengeblieben?“ oder nutze die Vorlage *Liegengebliebenes*. Belvin sammelt:
 
 - **Rückfragen**, auf die der Agent noch auf deine Antwort wartet, und **abgebrochene Antworten**
 - **Vorhaben** aus deinen Chats („muss noch …“, „bis Freitag …“)
 - **Fehlgeschlagene Prozesse** und **Beobachtungen** mit Fehlern oder ungelesenen Meldungen
 - **Termine** der nächsten 7 Tage, die Vorbereitung brauchen könnten
-- **Unbeantwortete Mails** aus deinem Posteingang (ohne Newsletter) – dafür im Mail-Konto „Posteingang lesen“ einschalten (Einstellungen → Verbindungen → Tresor & Konten). Junels liest nur Absender, Betreff und Datum und ändert nichts im Postfach.
+- **Unbeantwortete Mails** aus deinem Posteingang (ohne Newsletter) – dafür im Mail-Konto „Posteingang lesen“ einschalten (Einstellungen → Verbindungen → Tresor & Konten). Belvin liest nur Absender, Betreff und Datum und ändert nichts im Postfach.
 - **Aufgaben, Tickets, weitere Postfächer** – wenn ein passendes Werkzeug verbunden ist (MCP-Store, z. B. Gmail, Slack, Jira, Notion)
 
 Am Ende steht eine Liste, das Dringendste zuerst, mit je einem nächsten Schritt. Tipp: Als geplante Aufgabe jeden Freitag laufen lassen.''',
@@ -455,35 +455,35 @@ Am Ende steht eine Liste, das Dringendste zuerst, mit je einem nächsten Schritt
     category: 'Chat',
     icon: Icons.account_balance_outlined,
     title: 'Amtswege & Formulare',
-    summary: 'Junels erklärt Amtswege aus offiziellen Quellen und füllt Formulare gemeinsam mit dir aus.',
+    summary: 'Belvin erklärt Amtswege aus offiziellen Quellen und füllt Formulare gemeinsam mit dir aus.',
     keywords: 'amtsweg behörde formular antrag meldezettel reisepass lebenslage oesterreich.gv.at wien.gv.at begleiten ausfüllen id austria',
     body: '''**/begleiten** – ein Skill für beides (auch /amtsweg funktioniert):
-- **Ohne Link**, z. B. „Ich ziehe um, was muss ich tun?“ (geht auch ohne Befehl): Junels liest die offiziellen Seiten (oesterreich.gv.at, wien.gv.at) und antwortet mit einer Checkliste der Unterlagen, den Schritten, Kosten, Fristen, der zuständigen Stelle und dem Link zum Online-Formular – und bietet an, dich durchs Formular zu begleiten.
+- **Ohne Link**, z. B. „Ich ziehe um, was muss ich tun?“ (geht auch ohne Befehl): Belvin liest die offiziellen Seiten (oesterreich.gv.at, wien.gv.at) und antwortet mit einer Checkliste der Unterlagen, den Schritten, Kosten, Fristen, der zuständigen Stelle und dem Link zum Online-Formular – und bietet an, dich durchs Formular zu begleiten.
 - **Mit Link**, z. B. „/begleiten https://… Meldezettel ausfüllen“:
-- Junels öffnet das Formular im Browser, liest alle Felder und erklärt sie in einfachen Worten – was gemeint ist und wo du die Angabe findest.
+- Belvin öffnet das Formular im Browser, liest alle Felder und erklärt sie in einfachen Worten – was gemeint ist und wo du die Angabe findest.
 - Es fragt höchstens drei Angaben auf einmal und trägt sie ein; du siehst jeden Schritt.
-- 🔒 Sozialversicherungs-, Pass- und Kontonummern, Passwörter: trägst du selbst ein – Junels hebt das Feld violett hervor und liest den Wert nie.
-- Anmeldung mit ID Austria, Unterschrift und Zahlung machst du selbst (Junels übergibt).
-- Vor dem Absenden prüft Junels offene Pflichtfelder und Fehlermeldungen und fragt dich.''',
+- 🔒 Sozialversicherungs-, Pass- und Kontonummern, Passwörter: trägst du selbst ein – Belvin hebt das Feld violett hervor und liest den Wert nie.
+- Anmeldung mit ID Austria, Unterschrift und Zahlung machst du selbst (Belvin übergibt).
+- Vor dem Absenden prüft Belvin offene Pflichtfelder und Fehlermeldungen und fragt dich.''',
   ),
   HelpArticle(
     id: 'web-jobs',
     category: 'Chat',
     icon: Icons.explore_outlined,
     title: 'Web-Jobs & Vormachen',
-    summary: 'Junels erledigt Aufgaben selbstständig im Browser – geplant, geprüft, mit Nachweis.',
+    summary: 'Belvin erledigt Aufgaben selbstständig im Browser – geplant, geprüft, mit Nachweis.',
     keywords: 'web-job job browser selbstständig vormachen aufnahme makro freigabe meine daten ausfüllen sammeln preis inserate belege termin',
     body: '''**Starten:** „/job Finde die 5 günstigsten …“ im Chat, ein Skill mit „Als Web-Job ausführen“ (z. B. /preis, /inserate, /reise, /belege, /termin-suche) oder Skills & Abläufe → Neu → Web-Job jetzt. In Abläufen: Agent-Baustein mit „Als Web-Job im Browser“.
 
-**So arbeitet Junels:** Erst plant es die Schritte (mit dem Cloud-Modell, wenn KI-Modus Cloud/Hybrid → Cloud), dann erledigt es sie einzeln im eingebauten Browser und prüft nach jedem Schritt, ob es geklappt hat – sonst versucht es es anders. Der Fortschritt steht als Karte in „Ergebnisse“: Pause, Fortsetzen, Abbrechen, Zusehen. Am Ende gibt es einen Nachweis (Seite und Uhrzeit).
+**So arbeitet Belvin:** Erst plant es die Schritte (mit dem Cloud-Modell, wenn KI-Modus Cloud/Hybrid → Cloud), dann erledigt es sie einzeln im eingebauten Browser und prüft nach jedem Schritt, ob es geklappt hat – sonst versucht es es anders. Der Fortschritt steht als Karte in „Ergebnisse“: Pause, Fortsetzen, Abbrechen, Zusehen. Am Ende gibt es einen Nachweis (Seite und Uhrzeit).
 
 **Anmelden, CAPTCHA, Bezahlen:** macht immer du. Der Job hält an, schickt eine Push-Nachricht und macht nach „Weiter“ weiter.
 
-**Vormachen:** Im Skill unter „Im Web erledigen“ → Vormachen. Du zeigst den Ablauf einmal im Browser, Junels zeichnet Klicks, Eingaben und Auswahl auf (Passwörter und 🔒-Felder nie). Suchbegriffe und Daten werden zu Platzhaltern – beim Aufruf „/befehl neuer Suchbegriff“. Findet Junels später einen Knopf nicht, springt das Modell für diesen Schritt ein.
+**Vormachen:** Im Skill unter „Im Web erledigen“ → Vormachen. Du zeigst den Ablauf einmal im Browser, Belvin zeichnet Klicks, Eingaben und Auswahl auf (Passwörter und 🔒-Felder nie). Suchbegriffe und Daten werden zu Platzhaltern – beim Aufruf „/befehl neuer Suchbegriff“. Findet Belvin später einen Knopf nicht, springt das Modell für diesen Schritt ein.
 
 **Freigaben je Website** (Einstellungen → Websites & Freigaben): Ausfüllen und Absenden jeweils frei, mit Rückfrage oder nie – Standard: Ausfüllen frei, Absenden mit Rückfrage. Bei einer Rückfrage kannst du „Hier immer“ wählen.
 
-**Meine Daten** (Einstellungen): Name, Adresse, E-Mail, Kundennummern – Junels trägt sie direkt ins Formular ein; das Modell sieht die Werte nicht. Absenden tust du. Mehrere Profile sind möglich (z. B. „Alles“ und „Nur das Nötigste“) – dann fragt Junels vor dem Ausfüllen, welches es nehmen soll. Gespeichert wird verschlüsselt, nur auf dem Gerät.
+**Meine Daten** (Einstellungen): Name, Adresse, E-Mail, Kundennummern – Belvin trägt sie direkt ins Formular ein; das Modell sieht die Werte nicht. Absenden tust du. Mehrere Profile sind möglich (z. B. „Alles“ und „Nur das Nötigste“) – dann fragt Belvin vor dem Ausfüllen, welches es nehmen soll. Gespeichert wird verschlüsselt, nur auf dem Gerät.
 
 Web-Jobs laufen, solange die App offen ist.''',
   ),
@@ -516,7 +516,7 @@ Schreibst du in der Sammlung, startet ein eigener Chat mit dem zuletzt gezeigten
 
 Die Liste hat Filter: Anleitung, Mit Ablauf, Zeitplan, Beobachtet, Probleme (Fehler oder unterbrochen). Überwachung, Fortsetzen nach Unterbrechung und alle Bausteine bleiben wie gewohnt.
 
-**Teilen**: Ein Skill-Paket enthält den Ablauf als assets/junels-flow.json. Beim Import baut Junels ihn wieder auf – pausiert, bis du ihn einschaltest. Andere Agents lesen die Schrittliste als Anleitung.''',
+**Teilen**: Ein Skill-Paket enthält den Ablauf als assets/junels-flow.json. Beim Import baut Belvin ihn wieder auf – pausiert, bis du ihn einschaltest. Andere Agents lesen die Schrittliste als Anleitung.''',
   ),
   HelpArticle(
     id: 'ausgabe',
@@ -528,19 +528,19 @@ Die Liste hat Filter: Anleitung, Mit Ablauf, Zeitplan, Beobachtet, Probleme (Feh
     body: '''**Im Chat**
 - Knopf **Format** über der Eingabe: gilt für den ganzen Chat. Datei-Formate (PDF, Word, Excel, PowerPoint) gelten nur für die nächste Antwort.
 - Oder einfach dazuschreiben: „… **als Tabelle**“, „… **als Checkliste**“, „… **Schritt für Schritt**“, „… **als Karussell**“.
-- Eine fertige Antwort umstellen: ⋯ unter der Antwort → „Als Tabelle zeigen“ usw. Geht es ohne Modell (z. B. Karten → Tabelle), passiert es sofort; sonst fragt Junels die Antwort im neuen Format an.
+- Eine fertige Antwort umstellen: ⋯ unter der Antwort → „Als Tabelle zeigen“ usw. Geht es ohne Modell (z. B. Karten → Tabelle), passiert es sofort; sonst fragt Belvin die Antwort im neuen Format an.
 
 **Formate**
 - **Karussell**: wischbare Karten mit Bild, Preis und Link – ideal für Produkte, Hotels, Nachrichten.
 - **Tabelle**: zum Vergleichen; mit „Als Excel speichern“.
 - **Checkliste**: Punkte zum Abhaken, der Fortschritt bleibt gespeichert.
 - **Ablauf**: Schritte als Zeitleiste.
-- **Diagramm** und **Dateien**: Junels erstellt das Diagramm bzw. die Datei direkt.
+- **Diagramm** und **Dateien**: Belvin erstellt das Diagramm bzw. die Datei direkt.
 
 **In Skills, Abläufen und Beobachtungen**
 Im Skill-Editor, in den Bausteinen Agent und Skill sowie beim Beobachten gibt es das Feld **Ausgabe** bzw. **Darstellung**. Ein Skill wie „Amazon Suche“ liefert dann immer ein Karussell.
 
-Karten und Tabellen baut Junels aus den Suchergebnissen bzw. der Aufzählung in der Antwort – das klappt auch mit kleinen Modellen am Gerät.''',
+Karten und Tabellen baut Belvin aus den Suchergebnissen bzw. der Aufzählung in der Antwort – das klappt auch mit kleinen Modellen am Gerät.''',
   ),
   HelpArticle(
     id: 'word-excel',
@@ -556,9 +556,9 @@ Karten und Tabellen baut Junels aus den Suchergebnissen bzw. der Aufzählung in 
 **Ändern statt neu machen**
 - Excel: „Setz bei Essen 450 statt 400“, „Füg eine Zeile Strom 80 € an“, „Leg ein Blatt Auswertung an“. Formeln wie =SUMME(B2:B9) darfst du deutsch schreiben.
 - Word: „Ersetze überall 31.12. durch 31.01.“, „Schreib den Abschnitt Fazit neu“, „Füg nach der Einleitung einen Absatz ein“.
-- **Angehängte Dateien** ändert Junels als Kopie („… (bearbeitet).docx“) – dein Original bleibt unverändert, Layout und Formatierung der übrigen Stellen auch.
+- **Angehängte Dateien** ändert Belvin als Kopie („… (bearbeitet).docx“) – dein Original bleibt unverändert, Layout und Formatierung der übrigen Stellen auch.
 
-Formeln rechnet Excel beim Öffnen neu; einfache Summen und Mittelwerte rechnet Junels vor, damit auch Vorschauen gleich das Ergebnis zeigen.''',
+Formeln rechnet Excel beim Öffnen neu; einfache Summen und Mittelwerte rechnet Belvin vor, damit auch Vorschauen gleich das Ergebnis zeigen.''',
   ),
   HelpArticle(
     id: 'designs',
@@ -594,7 +594,7 @@ Im Bereich *Artefakte* siehst du die Folien als kleine Bilder. Antippen öffnet 
     keywords: 'email mail whatsapp senden entwurf freigabe karte smtp verwerfen bearbeiten',
     body: '''Bittest du den Agenten, eine E-Mail oder WhatsApp-Nachricht zu schreiben, erscheint eine Karte mit **Senden**, **Bearbeiten** und **Verwerfen**.
 
-- Mit eingerichtetem Mail-Konto (Einstellungen → Tresor & Mail-Konto) sendet Junels direkt.
+- Mit eingerichtetem Mail-Konto (Einstellungen → Tresor & Mail-Konto) sendet Belvin direkt.
 - Sonst öffnet „Senden“ deine Mail- bzw. WhatsApp-App mit dem fertigen Text.
 - Im Gesprächsmodus genügt ein gesprochenes „Ja“.
 
@@ -623,7 +623,7 @@ Auswahl und Optionen unter Einstellungen → Sprache.''',
     id: 'heartbeat',
     category: 'Automatik',
     icon: Icons.monitor_heart_outlined,
-    title: 'Aufpassen (Herzschlag) – Junels schaut von selbst nach',
+    title: 'Aufpassen (Herzschlag) – Belvin schaut von selbst nach',
     summary: 'Ein Ablauf, der regelmäßig eine Prüfliste abarbeitet und sich nur meldet, wenn es etwas gibt.',
     keywords: 'herzschlag heartbeat aufpassen proaktiv von selbst prüfliste regelmäßig melden openclaw',
     body: '''**Prozesse & Beobachtungen → + → Aufpassen (Herzschlag)** legt einen fertigen Ablauf an:
@@ -634,36 +634,36 @@ Auswahl und Optionen unter Einstellungen → Sprache.''',
 
 Gibt es nichts, endet der Ablauf still – keine Nachricht, kein Eintrag unter Ergebnisse. Schon Gemeldetes kommt 24 Stunden nicht noch einmal. Du kannst mehrere solcher Abläufe anlegen (z. B. „Firma“ stündlich, „Privat“ abends) und jeden Agent-Baustein auf „Nur melden, wenn es etwas gibt“ stellen.
 
-Den Ablauf einschalten nicht vergessen. Junels muss laufen – am Mac genügt es im Hintergrund.''',
+Den Ablauf einschalten nicht vergessen. Belvin muss laufen – am Mac genügt es im Hintergrund.''',
   ),
   HelpArticle(
     id: 'computer-use',
     category: 'Verbindungen',
     icon: Icons.mouse_outlined,
     title: 'Mac bedienen lassen (Beta)',
-    summary: 'Junels liest Fenster freigegebener Apps, klickt und tippt – wie ein Assistent am Mac.',
+    summary: 'Belvin liest Fenster freigegebener Apps, klickt und tippt – wie ein Assistent am Mac.',
     keywords: 'computer use bedienen klicken tippen fenster helfer bedienungshilfen bildschirmaufnahme automatisieren',
     body: '''**Einschalten (einmalig)**
 1. Einstellungen → Erweiterungen → **Mac bedienen (Beta)**.
-2. Oben im Kasten „Junels Helfer“ auf **Helfer starten** tippen. macOS fragt nach zwei Freigaben für „Junels Helfer“: **Bedienungshilfen** (klicken und tippen) und **Bildschirmaufnahme** (nur für Bildschirmfotos). In den Systemeinstellungen beide einschalten – die Knöpfe daneben öffnen die richtige Stelle.
+2. Oben im Kasten „Belvin Helfer“ auf **Helfer starten** tippen. macOS fragt nach zwei Freigaben für „Belvin Helfer“: **Bedienungshilfen** (klicken und tippen) und **Bildschirmaufnahme** (nur für Bildschirmfotos). In den Systemeinstellungen beide einschalten – die Knöpfe daneben öffnen die richtige Stelle.
 3. **Aktualisieren** – alle drei Punkte sollten einen Haken haben.
 4. Darunter eine App freigeben (z. B. Notizen) und bei ihr **Bildschirm bedienen (Beta)** einschalten.
 
-Danach startet der Helfer von selbst, sobald Junels eine App bedienen soll – du musst ihn nicht jedes Mal starten. Er endet mit Junels.
+Danach startet der Helfer von selbst, sobald Belvin eine App bedienen soll – du musst ihn nicht jedes Mal starten. Er endet mit Belvin.
 
-**So arbeitet Junels**
+**So arbeitet Belvin**
 - Es liest das Fenster als Liste von Knöpfen und Feldern mit Nummern und wählt dann gezielt „klick 12“ oder „tipp in 7“. Das ist schneller und genauer als Bildschirmfotos.
 - Nur wenn eine App keine solche Liste liefert, macht es ein Bildschirmfoto und lässt es vom Bildmodell beschreiben.
-- Oben am Bildschirm steht „Junels steuert den Mac“. **Esc bricht sofort ab.**
+- Oben am Bildschirm steht „Belvin steuert den Mac“. **Esc bricht sofort ab.**
 
 **Schutz**
 - Nur Apps mit „Bildschirm bedienen“ – Bank-, Bezahl- und Shopping-Apps nie.
-- Passwörter, PINs, TANs, Karten- und Kontonummern tippt Junels nie.
-- Vor Senden, Kaufen, Löschen, Bestätigen und der Eingabetaste fragt Junels nach.
+- Passwörter, PINs, TANs, Karten- und Kontonummern tippt Belvin nie.
+- Vor Senden, Kaufen, Löschen, Bestätigen und der Eingabetaste fragt Belvin nach.
 - Nicht in Prozessen oder geplanten Aufgaben – nur, wenn du selbst dabei bist.
 
 **Warum ein eigener Helfer?**
-Junels selbst bleibt in Apples Sandbox. Klicken und Tippen übernimmt ein kleines Programm ohne Sandbox, das nur Junels benutzen darf und das sich beendet, sobald Junels endet. Die Freigaben kannst du in den Systemeinstellungen jederzeit entziehen.''',
+Belvin selbst bleibt in Apples Sandbox. Klicken und Tippen übernimmt ein kleines Programm ohne Sandbox, das nur Belvin benutzen darf und das sich beendet, sobald Belvin endet. Die Freigaben kannst du in den Systemeinstellungen jederzeit entziehen.''',
   ),
   HelpArticle(
     id: 'private-chats',
@@ -674,7 +674,7 @@ Junels selbst bleibt in Apples Sandbox. Klicken und Tippen übernimmt ein kleine
     keywords: 'privat sperre fingerabdruck touch id passwort schützen geheim',
     body: '''Im Chat-Menü (··· neben dem Chat) „Privat machen“ wählen und bestätigen.
 
-**So schützt Junels private Chats**
+**So schützt Belvin private Chats**
 - Öffnen und Weiterschreiben erst nach Fingerabdruck, Gesicht oder Gerätecode (Mac: Touch ID oder Passwort).
 - Wechselst du in einen anderen Chat oder ist die App länger als 30 Sekunden im Hintergrund, ist der Chat wieder gesperrt.
 - In der Seitenleiste steht nur „Privater Chat“ mit Schloss.
@@ -694,23 +694,23 @@ Junels selbst bleibt in Apples Sandbox. Klicken und Tippen übernimmt ein kleine
     category: 'Sprache',
     icon: Icons.phone_forwarded_outlined,
     title: 'Anruf-Assistent',
-    summary: 'Junels telefoniert für dich und vereinbart einen Termin.',
+    summary: 'Belvin telefoniert für dich und vereinbart einen Termin.',
     keywords: 'anruf anrufen telefonieren termin vereinbaren friseur arzt reservierung telefon',
     body: '''Sag zum Beispiel: „Ruf beim Friseur Haarmonie an und mach mir einen Termin für Dienstag ab 16 Uhr.“ Oder im Gespräch oben auf das Telefon-Symbol tippen.
 
 **Ablauf**
 1. Anliegen, Zeitfenster und deinen Namen prüfen. Die Nummer kommt aus dem Adressbuch oder du trägst sie ein.
 2. Wählen: „Mit dem Handy wählen“ zeigt die Nummer als QR-Code – mit der Handy-Kamera scannen, anrufen, auf Lautsprecher schalten und das Handy neben das Gerät legen. Mit iPhone geht es am Mac auch über FaceTime.
-3. Sobald jemand abhebt: „Abgehoben – Junels spricht“.
-4. Junels stellt sich als KI-Assistent vor, bringt das Anliegen vor und sagt nur Termine in deinen Zeitfenstern zu. Belegte Zeiten aus deinem Kalender lässt es aus.
+3. Sobald jemand abhebt: „Abgehoben – Belvin spricht“.
+4. Belvin stellt sich als KI-Assistent vor, bringt das Anliegen vor und sagt nur Termine in deinen Zeitfenstern zu. Belegte Zeiten aus deinem Kalender lässt es aus.
 5. Danach: Ergebnis und Mitschrift als Chat, Termin mit einem Tipp in den Kalender.
 
 **Vorlagen**
 - „Als Vorlage speichern“ legt die ausgefüllten Angaben unter einem Namen ab. Ein Tipp auf die Vorlage setzt sie wieder ein, ✕ löscht sie.
-- Nennst du beim Wunsch einen Namen, zu dem es eine Vorlage gibt („Ruf beim Friseur an …“), übernimmt Junels Nummer, Name, Zeitfenster und Angaben automatisch.
+- Nennst du beim Wunsch einen Namen, zu dem es eine Vorlage gibt („Ruf beim Friseur an …“), übernimmt Belvin Nummer, Name, Zeitfenster und Angaben automatisch.
 
 **Gut zu wissen**
-- Junels gibt nur weiter, was du unter „Was darf Junels angeben?“ einträgst, und stimmt keinen Kosten oder Verträgen zu.
+- Belvin gibt nur weiter, was du unter „Was darf Belvin angeben?“ einträgst, und stimmt keinen Kosten oder Verträgen zu.
 - „Ich übernehme“ beendet die Ansage sofort – du redest selbst weiter.
 - In ein Telefonat auf demselben Handy kann keine App hineinsprechen (Android und iOS sperren das). Ganz ohne zweites Gerät geht es erst mit Internet-Telefonie (geplant).
 - Alles läuft mit dem Modell am Gerät.''',
@@ -795,14 +795,14 @@ Junels selbst bleibt in Apples Sandbox. Klicken und Tippen übernimmt ein kleine
     keywords: 'watchlist beobachten überwachen webseite thema änderung preis neu benachrichtigung schwellenwert kurs aktie unter über wochenrückblick duplikate gelesen ungelesen',
     body: '''Die Watchlist prüft regelmäßig Webseiten oder Themen und meldet sich, wenn sich etwas ändert. Sie ist Teil der **Prozesse**: Jede Beobachtung ist ein Prozess mit dem Auslöser „Beobachten“, an den du im Canvas weitere Schritte hängen kannst.
 
-- **Webseite** – z. B. eine Produktseite, ein Blog oder eine Stellenausschreibung. Junels vergleicht den Inhalt mit dem letzten Stand.
+- **Webseite** – z. B. eine Produktseite, ein Blog oder eine Stellenausschreibung. Belvin vergleicht den Inhalt mit dem letzten Stand.
 - **Thema als Suchanfrage** – wie bei Google: "genaue Phrase", -ausschließen, site:orf.at, OR. Beispiel: "Wiener Linien" Störung -Wartung
-- **Thema als Beschreibung** – in eigenen Worten („Neue Förderungen für E-Autos in Österreich, nur offizielle Stellen“). Junels macht daraus eine Suche und der Agent prüft jeden neuen Treffer, ob er wirklich passt.
+- **Thema als Beschreibung** – in eigenen Worten („Neue Förderungen für E-Autos in Österreich, nur offizielle Stellen“). Belvin macht daraus eine Suche und der Agent prüft jeden neuen Treffer, ob er wirklich passt.
 - **Nur Aktuelles** – nur Meldungen der letzten 24 Stunden.
-- **Intervall** – von jeder Minute bis wöchentlich. Minütlich prüft Junels, solange die App läuft; im Hintergrund lässt Android oft nur alle paar Minuten zu.
-- **Jetzt testen** zeigt vor dem Speichern, was Junels findet.
+- **Intervall** – von jeder Minute bis wöchentlich. Minütlich prüft Belvin, solange die App läuft; im Hintergrund lässt Android oft nur alle paar Minuten zu.
+- **Jetzt testen** zeigt vor dem Speichern, was Belvin findet.
 - Optional fasst der Agent die Änderung zusammen und schickt eine Push-Nachricht.
-- **Schwellenwert** – „Melden: wenn ein Wert unter/über … liegt“. Bei Themen holt Junels den Börsenkurs (Aktie, ETF, Index, Krypto, Währung), bei Webseiten die Zahl neben einer Beschriftung (z. B. „Preis“). Gemeldet wird nur beim Über- bzw. Unterschreiten, erst wieder nach einer Rückkehr über die Schwelle. Schnell geht's auch per Prompt: „Melde dich, wenn die Nvidia-Aktie unter 120 fällt“.
+- **Schwellenwert** – „Melden: wenn ein Wert unter/über … liegt“. Bei Themen holt Belvin den Börsenkurs (Aktie, ETF, Index, Krypto, Währung), bei Webseiten die Zahl neben einer Beschriftung (z. B. „Preis“). Gemeldet wird nur beim Über- bzw. Unterschreiten, erst wieder nach einer Rückkehr über die Schwelle. Schnell geht's auch per Prompt: „Melde dich, wenn die Nvidia-Aktie unter 120 fällt“.
 - **Wochenrückblick** – sonntags ein Absatz mit den wichtigsten Entwicklungen; wahlweise zusätzlich zu oder statt der Einzelmeldungen.
 - **Doppelte Meldungen** – dieselbe Nachricht aus mehreren Quellen erscheint nur einmal („auch: finanzen.net, …“); schon Gemeldetes kommt nicht nochmal.
 - **Gelesen/Neu** – im Verlauf zeigt „Neu“ nur, was seit deinem letzten Besuch dazukam. Über ⋮ markierst du einzelne Meldungen als ungelesen.
@@ -875,7 +875,7 @@ API-Schlüssel liegen im **Tresor**, nie in den App-Dateien.
 - **Nur lokal** – alles bleibt auf dem Gerät (Standard).
 - **Nur On-Prem** – dein Server antwortet, nichts geht in die Cloud.
 - **Nur Cloud** – der gewählte Cloud-Anbieter antwortet.
-- **Lokal zuerst, Cloud nach Freigabe** – zuerst antwortet das lokale Modell bzw. dein Server. Klappt es nicht oder tippst du auf „Mit Cloud beantworten“, fragt Junels: **Nein / Einmal / Ganzer Chat**.
+- **Lokal zuerst, Cloud nach Freigabe** – zuerst antwortet das lokale Modell bzw. dein Server. Klappt es nicht oder tippst du auf „Mit Cloud beantworten“, fragt Belvin: **Nein / Einmal / Ganzer Chat**.
 
 Welcher Anbieter geantwortet hat, steht unter jeder Antwort.''',
   ),
@@ -887,7 +887,7 @@ Welcher Anbieter geantwortet hat, steht unter jeder Antwort.''',
     summary: 'Schnelles Modell für den Alltag, starkes für komplexe Aufgaben – ohne Speicher zu verschwenden.',
     open: 'settings:models',
     keywords: 'modell wahl automatisch qwen gemma schnell stark komplex wechsel speicher vorladen ram',
-    body: '''Sind zwei Sprachmodelle unterschiedlicher Größe installiert (z. B. **Qwen** klein und **Gemma** groß), wählt Junels je Anfrage:
+    body: '''Sind zwei Sprachmodelle unterschiedlicher Größe installiert (z. B. **Qwen** klein und **Gemma** groß), wählt Belvin je Anfrage:
 
 - **Schnell** – Grüße, Wetter, Fakten, Rechnen, kurze Fragen.
 - **Stark** – Analysen, Vergleiche, Code, Präsentationen und Berichte, lange Texte, angehängte Dokumente, mehrteilige Aufträge. Nachfragen bleiben beim starken Modell.
@@ -897,7 +897,7 @@ Die Einschätzung braucht kein zusätzliches Modell und kostet praktisch nichts.
 
 **Speicher schonen**
 - **Genug Arbeitsspeicher** (meist am Mac): das große Modell wird bei der ersten komplexen Aufgabe dazugeladen (ca. 1 s) und bleibt dann neben dem schnellen geladen. Nach 10 Minuten Pause wird es freigegeben.
-- **Wenig Arbeitsspeicher** (meist am Handy): es ist nur eines geladen. Erkennt Junels schon **beim Tippen** eine komplexe Anfrage, lädt es das große Modell im Voraus – meist ist es fertig, bevor du sendest. Nach ein paar Minuten Pause geht es zurück zum schnellen Modell.
+- **Wenig Arbeitsspeicher** (meist am Handy): es ist nur eines geladen. Erkennt Belvin schon **beim Tippen** eine komplexe Anfrage, lädt es das große Modell im Voraus – meist ist es fertig, bevor du sendest. Nach ein paar Minuten Pause geht es zurück zum schnellen Modell.
 
 Unter jeder Antwort steht, welches Modell geantwortet hat. Einstellen und Modelle selbst festlegen: Einstellungen → Lokale Modelle → Automatische Modellwahl.''',
   ),
@@ -962,7 +962,7 @@ Zu finden unter Einstellungen → Tresor & Mail-Konto.''',
     title: 'Abgleich Mac ↔ Handy',
     summary: 'Chats, Prompts und Notizen zwischen Geräten abgleichen.',
     keywords: 'abgleich sync synchronisieren server wlan verschlüsselt',
-    body: '''Junels gleicht Chats, Prompts, Aufgaben und Notizen zwischen Mac und Android ab – über deinen eigenen Server oder direkt im WLAN, **Ende-zu-Ende verschlüsselt**.
+    body: '''Belvin gleicht Chats, Prompts, Aufgaben und Notizen zwischen Mac und Android ab – über deinen eigenen Server oder direkt im WLAN, **Ende-zu-Ende verschlüsselt**.
 
 Einrichten unter Einstellungen → Konto, Datenschutz & Abgleich.''',
   ),
@@ -977,7 +977,7 @@ Einrichten unter Einstellungen → Konto, Datenschutz & Abgleich.''',
 
 - **Heimatort** für Wetter und Morgen-Übersicht.
 - **Schnellstart**: Knöpfe auf dem Startbildschirm (Android) bzw. im Dock-Menü (Mac).
-- **Widget (Android)**: „Frag Junels …“ öffnet einen neuen Chat, das Mikrofon startet ein Gespräch – lange auf den Startbildschirm drücken → Widgets → Junels.
+- **Widget (Android)**: „Frag Belvin …“ öffnet einen neuen Chat, das Mikrofon startet ein Gespräch – lange auf den Startbildschirm drücken → Widgets → Belvin.
 - **Kurzbefehl (Mac)**: In der Kurzbefehle-App „URL öffnen“ mit `junels://frage?text=…` stellt sofort eine Frage, `junels://sprechen` startet ein Gespräch, `junels://neu` einen neuen Chat. Funktioniert auch aus Raycast, Alfred oder per Tastenkürzel.
 - **Sicherung**: Einstellungen → App → Sicherung – alle Chats, Prozesse und Einstellungen als ZIP exportieren oder wiederherstellen (auch zum Umziehen auf ein anderes Gerät).
 - **Beobachtete Ordner**: neue PDFs landen automatisch in der Wissensbasis.
@@ -993,7 +993,7 @@ Der Agent kann – jeweils mit Rückfrage – **Termine** abfragen und eintragen
     title: 'KI-Kennzeichnung',
     summary: 'Woran du erkennst, was die KI erzeugt hat – nach den EU-Vorgaben.',
     keywords: 'ki kennzeichnung ai generated eu ai act symbol hinweis fehler bild wasserzeichen transparenz',
-    body: '''Junels kennzeichnet KI-Inhalte nach dem **EU AI Act** (Art. 50) mit den offiziellen EU-Symbolen:
+    body: '''Belvin kennzeichnet KI-Inhalte nach dem **EU AI Act** (Art. 50) mit den offiziellen EU-Symbolen:
 
 - **Bilder**, die der Agent erzeugt, tragen klein in der Ecke unten rechts das Symbol **„AI GENERATED“** – fest im Bild, damit es auch beim Teilen oder Herunterladen sichtbar bleibt. Zusätzlich steht die Kennzeichnung maschinenlesbar in der Bilddatei.
 - **Antworten** im Chat und im Gesprächsmodus haben unten das Symbol **„AI“** mit dem Hinweis „Mit KI erzeugt · KI kann Fehler machen“.
@@ -1024,7 +1024,7 @@ Bitte prüfe wichtige Angaben – Zahlen, Termine, Namen, rechtliche oder medizi
     keywords: 'update version installieren protokoll log fehler versionsverlauf',
     body: '''**Updates**: Gibt es eine neue Version, erscheint oben in der Seitenleiste ein Hinweis. Ein Tipp lädt und installiert sie – deine Modelle und Chats bleiben erhalten.
 
-**Am Mac**: „Jetzt aktualisieren“ lädt die neue Version, öffnet das Installationsfenster und beendet Junels – eine geöffnete App kann macOS nicht ersetzen. Dann Junels auf „Programme“ ziehen, „Ersetzen“ wählen und neu starten. Löschen ist nicht nötig.
+**Am Mac**: „Jetzt aktualisieren“ lädt die neue Version, öffnet das Installationsfenster und beendet Belvin – eine geöffnete App kann macOS nicht ersetzen. Dann Belvin auf „Programme“ ziehen, „Ersetzen“ wählen und neu starten. Löschen ist nicht nötig.
 
 **Versionsverlauf**: steht auf derselben Seite unter „Was ist neu“ (Einstellungen → Updates & Neuigkeiten).
 
@@ -1046,8 +1046,8 @@ Der **Fokus-Modus** (Symbol oben rechts im Chat) blendet alle Leisten aus – nu
     id: 'selfcheck',
     category: 'App & Sicherheit',
     icon: Icons.health_and_safety_outlined,
-    title: 'Selbstdiagnose & was Junels lernt',
-    summary: 'Einmal pro Woche prüft Junels Chats und Protokoll, lernt daraus und schlägt Verbesserungen vor.',
+    title: 'Selbstdiagnose & was Belvin lernt',
+    summary: 'Einmal pro Woche prüft Belvin Chats und Protokoll, lernt daraus und schlägt Verbesserungen vor.',
     open: 'analytics',
     keywords: 'selbstdiagnose selbstanalyse analyse qualität qualitätsbericht bericht lernen gelernt erfahrungen verbessern fehler protokoll vorschläge feature',
     body: '''Die **Selbstdiagnose** läuft einmal pro Woche von selbst (oder sofort unter **Auswertung → Qualität der Antworten → Selbstdiagnose jetzt**).
@@ -1058,20 +1058,20 @@ Der **Fokus-Modus** (Symbol oben rechts im Chat) blendet alle Leisten aus – nu
 
 **Was daraus wird**
 - Ein **Bericht** (Markdown) zum Teilen oder per Mail an dich – Passwörter und Kontonummern werden geschwärzt, private Chats bleiben außen vor.
-- **Erfahrungen**: Junels merkt sich, was schiefging (z. B. „zu Grundstücken nicht absagen, sondern suchen“) und beachtet das künftig. Du siehst sie unter „Was Junels gelernt hat“ und kannst jede abschalten oder löschen.
+- **Erfahrungen**: Belvin merkt sich, was schiefging (z. B. „zu Grundstücken nicht absagen, sondern suchen“) und beachtet das künftig. Du siehst sie unter „Was Belvin gelernt hat“ und kannst jede abschalten oder löschen.
 - **Vorschläge**: wiederkehrende Fragen als Skill oder Automation, dazu Ideen für neue Funktionen.''',
   ),
   HelpArticle(
     id: 'magnitude',
     category: 'Modelle & Anbieter',
     icon: Icons.bolt,
-    title: 'Magnitude & Junels-Rechner',
+    title: 'Magnitude & Belvin-Rechner',
     summary: 'Schnelle Engine am Mac, verschlüsselt fürs Handy nutzbar.',
     open: 'settings:providers',
     keywords: 'magnitude rechner mac schneller server verschlüsselt kopplung handy',
-    body: '''Läuft **Magnitude** (magnitude.dev) auf deinem Mac, erkennt Junels es und bindet es auf Wunsch ein (Einstellungen → KI → Anbieter → Magnitude).
+    body: '''Läuft **Magnitude** (magnitude.dev) auf deinem Mac, erkennt Belvin es und bindet es auf Wunsch ein (Einstellungen → KI → Anbieter → Magnitude).
 
-Mit „Junels-Rechner rechnet mit Magnitude“ nutzen Handy und iPad die schnelle Engine über deinen Mac – Ende-zu-Ende verschlüsselt mit dem Kopplungscode, nur im eigenen Netz oder per VPN. Magnitude selbst bleibt auf 127.0.0.1 und ist vom Netz aus nicht erreichbar.''',
+Mit „Belvin-Rechner rechnet mit Magnitude“ nutzen Handy und iPad die schnelle Engine über deinen Mac – Ende-zu-Ende verschlüsselt mit dem Kopplungscode, nur im eigenen Netz oder per VPN. Magnitude selbst bleibt auf 127.0.0.1 und ist vom Netz aus nicht erreichbar.''',
   ),
   HelpArticle(
     id: 'typing',
@@ -1098,7 +1098,7 @@ final _appQuestion = RegExp(
 
 String _norm(String t) => t.toLowerCase().replaceAll(RegExp(r'[^a-zäöüß0-9 ]'), ' ');
 
-/// Fragt der Nutzer nach Junels selbst (Funktionen, Einstellungen, „wie funktioniert …“)?
+/// Fragt der Nutzer nach Belvin selbst (Funktionen, Einstellungen, „wie funktioniert …“)?
 bool isAppQuestion(String q) => q.length < 300 && _appQuestion.hasMatch(q);
 
 /// Passende Hilfe-Artikel als Zusammenhang für die Antwort (leer = nichts Passendes).

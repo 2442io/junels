@@ -356,7 +356,7 @@ const builtInDesigns = <SlideDesign>[
   // wie die Webseite agent.2442.io: warmes Weiß, Mint/Blau/Violett, freundlich
   SlideDesign(
       id: 'junels',
-      name: 'Junels',
+      name: 'Belvin',
       primary: '12B886',
       secondary: '3B82F6',
       accent: '8B5CF6',

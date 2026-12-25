@@ -1,4 +1,4 @@
-// Gelernte Wege (selbst geschriebene Skills): Hat Junels einen Vorgang auf einer Website geschafft, merkt er sich die
+// Gelernte Wege (selbst geschriebene Skills): Hat Belvin einen Vorgang auf einer Website geschafft, merkt er sich die
 // Klicks (über die Beschriftungen, ohne persönliche Angaben). Beim nächsten ähnlichen Auftrag auf derselben Seite geht
 // er den Weg zuerst so – schneller und ohne das Modell bei jedem Schritt zu fragen.
 // Der Kurator räumt auf: lange nicht genutzte oder wiederholt gescheiterte Wege kommen ins Archiv.
@@ -153,7 +153,7 @@ class RecipeStore extends ChangeNotifier {
     return r;
   }
 
-  /// [outcome]: wie der Lauf endete (frage, limit, fehler …), [steps]: was Junels getan hat, [note]: letzte Meldung.
+  /// [outcome]: wie der Lauf endete (frage, limit, fehler …), [steps]: was Belvin getan hat, [note]: letzte Meldung.
   Future<void> used(Recipe r, {required bool ok, String outcome = '', String goal = '', String url = '', List<String> steps = const [], String note = '', int recipeHits = 0}) async {
     r
       ..uses = r.uses + 1
@@ -240,16 +240,16 @@ String failureReport(Recipe r) {
         b.writeln('  - $x');
       }
     }
-    if ('${f['note'] ?? ''}'.isNotEmpty) b.writeln('- Letzte Meldung von Junels: ${f['note']}');
+    if ('${f['note'] ?? ''}'.isNotEmpty) b.writeln('- Letzte Meldung von Belvin: ${f['note']}');
   }
   return b.toString().trim();
 }
 
 /// Auftrag an ein stärkeres Modell: Ursache finden und den Weg reparieren.
-String failureAnalysisPrompt(List<Recipe> list) => 'Junels (ein Agent, der Websites für mich bedient) ist mit diesen gelernten Wegen wiederholt gescheitert. '
+String failureAnalysisPrompt(List<Recipe> list) => 'Belvin (ein Agent, der Websites für mich bedient) ist mit diesen gelernten Wegen wiederholt gescheitert. '
     'Bitte analysiere die Fehlerberichte:\n'
     '1. Was ist jeweils die wahrscheinlichste Ursache (z. B. Seite hat sich geändert, falscher Knopf, Anmeldung/Captcha, fehlende Angabe, Timing)?\n'
     '2. Woran erkennt man das im Ablauf?\n'
     '3. Wie sieht ein korrigierter Weg aus (nummerierte Schritte mit den Beschriftungen der Knöpfe)?\n'
-    '4. Was soll ich an Junels ändern oder ergänzen (Meine Daten, Anmeldung im Tresor, Auftrag genauer formulieren …)?\n\n'
+    '4. Was soll ich an Belvin ändern oder ergänzen (Meine Daten, Anmeldung im Tresor, Auftrag genauer formulieren …)?\n\n'
     '${list.map(failureReport).join('\n\n---\n\n')}';

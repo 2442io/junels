@@ -1,9 +1,9 @@
-// „Behalte das im Blick“ (Mac): Junels beobachtet das Fenster einer freigegebenen App und meldet sich von selbst,
+// „Behalte das im Blick“ (Mac): Belvin beobachtet das Fenster einer freigegebenen App und meldet sich von selbst,
 // wenn eintritt, was du gesagt hast („sag mir, wenn der Build fertig ist“, „wenn sich die Zahl ändert“).
 //
-// Günstig zuerst: In Abständen liest Junels den Fenstertext über die Bedienungshilfen (ohne das Fenster nach vorne
+// Günstig zuerst: In Abständen liest Belvin den Fenstertext über die Bedienungshilfen (ohne das Fenster nach vorne
 // zu holen) und vergleicht ihn mit dem letzten Stand. Erst bei einer Änderung prüft das Sprachmodell die Bedingung.
-// Hat das Fenster keinen lesbaren Text, nimmt Junels ein Bildschirmfoto, vergleicht ein kleines Vorschaubild und
+// Hat das Fenster keinen lesbaren Text, nimmt Belvin ein Bildschirmfoto, vergleicht ein kleines Vorschaubild und
 // fragt nur bei sichtbarer Änderung das Bildmodell. Aufnahmen bleiben nur im Speicher bzw. werden sofort gelöscht –
 // nur das Foto des Treffers bleibt (zum Nachsehen).
 // Beobachtungen gelten für diese Sitzung (nach einem Neustart sind sie weg) und enden spätestens nach der Dauer.

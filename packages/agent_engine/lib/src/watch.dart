@@ -552,7 +552,7 @@ class WatchChecker {
           ok: words > 0,
           message: words == 0
               ? 'Die Seite ist erreichbar, enthält aber keinen lesbaren Text (vermutlich per JavaScript gebaut).'
-              : 'Seite erreichbar: $words Wörter, ${items.length} Einträge/Links erkannt. Junels meldet neue Einträge und Textänderungen.',
+              : 'Seite erreichbar: $words Wörter, ${items.length} Einträge/Links erkannt. Belvin meldet neue Einträge und Textänderungen.',
           hits: [
             for (final i in items.take(8))
               {'title': i.title, 'link': i.link, if (i.image.isNotEmpty) 'image': i.image}
@@ -566,7 +566,7 @@ class WatchChecker {
       return WatchPreview(
         ok: hits.isNotEmpty,
         message: hits.isEmpty
-            ? 'Im Moment keine Treffer – Junels meldet sich, sobald etwas erscheint.'
+            ? 'Im Moment keine Treffer – Belvin meldet sich, sobald etwas erscheint.'
             : '${hits.length} aktuelle Treffer${sq.describe().isEmpty ? '' : ' (${sq.describe()})'}. Gemeldet werden nur neue.',
         hits: hits.take(8).toList(),
       );
@@ -641,7 +641,7 @@ class WatchChecker {
       kind: 'alert',
       title: '$what ${item.alertOp == 'below' ? 'unter' : 'über'} ${formatNumber(limit)}$unit',
       detail: 'Aktueller Wert: **${formatNumber(v)}$unit** (Schwelle: ${item.alertLabel}$unit). '
-          'Junels meldet sich erst wieder, wenn der Wert die Schwelle erneut ${item.alertOp == 'below' ? 'unterschreitet' : 'überschreitet'}.',
+          'Belvin meldet sich erst wieder, wenn der Wert die Schwelle erneut ${item.alertOp == 'below' ? 'unterschreitet' : 'überschreitet'}.',
       links: [
         if (item.kind == WatchKind.page) {'title': item.title, 'link': item.target}
         else if (item.symbol.isNotEmpty) {'title': '${item.symbol} – Kursverlauf', 'link': 'https://finance.yahoo.com/quote/${Uri.encodeComponent(item.symbol)}'},

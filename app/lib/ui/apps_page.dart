@@ -1,4 +1,4 @@
-// Freigabeliste: Welche Apps darf Junels öffnen und steuern?
+// Freigabeliste: Welche Apps darf Belvin öffnen und steuern?
 
 import 'dart:io';
 
@@ -81,7 +81,7 @@ class _AppsPageState extends State<AppsPage> {
     await app.saveAllowedApps([...app.allowedApps, a]);
   }
 
-  /// Junels Helfer starten und die Mac-Freigaben anfragen.
+  /// Belvin Helfer starten und die Mac-Freigaben anfragen.
   Future<void> _setupComputer() async {
     final app = AppScope.read(context);
     final messenger = ScaffoldMessenger.of(context);
@@ -94,18 +94,18 @@ class _AppsPageState extends State<AppsPage> {
           icon: const Icon(Icons.mouse_outlined),
           title: const Text('Bildschirm bedienen einrichten'),
           content: Text(
-            'Das übernimmt der „Junels Helfer“ – ein kleines Programm in Junels. Er braucht in '
+            'Das übernimmt der „Belvin Helfer“ – ein kleines Programm in Belvin. Er braucht in '
             'Systemeinstellungen → Datenschutz & Sicherheit zwei Freigaben:\n\n'
             '${p.accessibility ? '✓' : '○'} Bedienungshilfen (klicken und tippen)\n'
             '${p.screen ? '✓' : '○'} Bildschirmaufnahme (nur für Bildschirmfotos)\n\n'
-            'Beides kannst du dort jederzeit wieder entziehen. Während Junels steuert, siehst du oben einen Hinweis; '
+            'Beides kannst du dort jederzeit wieder entziehen. Während Belvin steuert, siehst du oben einen Hinweis; '
             'Esc bricht sofort ab.',
           ),
           actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
         ),
       );
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('Junels Helfer: $e')));
+      messenger.showSnackBar(SnackBar(content: Text('Belvin Helfer: $e')));
     }
   }
 
@@ -129,7 +129,7 @@ class _AppsPageState extends State<AppsPage> {
               constraints: const BoxConstraints(maxWidth: 680),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Text(
-                  'Junels darf nur Apps aus dieser Liste öffnen. Möglich sind: App öffnen, Wiedergabe steuern '
+                  'Belvin darf nur Apps aus dieser Liste öffnen. Möglich sind: App öffnen, Wiedergabe steuern '
                   '(Abspielen, Pause, nächster/vorheriger Titel) und – wenn erlaubt – eine Suche in der App öffnen. '
                   'Sag z. B. „Spiel Musik auf Spotify“, „Pause“ oder „Such auf Spotify nach Jazz“.',
                   style: t.bodySmall,
@@ -141,7 +141,7 @@ class _AppsPageState extends State<AppsPage> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                        'Immer geschützt: Junels tippt nichts in fremden Apps, kann nichts kaufen, bestellen, abonnieren oder bezahlen. '
+                        'Immer geschützt: Belvin tippt nichts in fremden Apps, kann nichts kaufen, bestellen, abonnieren oder bezahlen. '
                         'Suchen mit Kauf-/Zahlungsbezug werden abgelehnt. Bank-, Bezahl- und Shopping-Apps lassen sich nur öffnen. '
                         'Alles läuft lokal auf diesem Gerät.',
                         style: t.bodySmall,
@@ -199,7 +199,7 @@ class _AppsPageState extends State<AppsPage> {
                             title: const Text('Bildschirm bedienen (Beta)'),
                             subtitle: Text(a.sensitive
                                 ? 'Bei Bank/Shop/Zahlung gesperrt'
-                                : 'Junels liest das Fenster, klickt und tippt – nie Passwörter, Senden/Kaufen/Löschen nur nach Rückfrage'),
+                                : 'Belvin liest das Fenster, klickt und tippt – nie Passwörter, Senden/Kaufen/Löschen nur nach Rückfrage'),
                             value: a.computer && !a.sensitive,
                             onChanged: a.sensitive
                                 ? null
@@ -213,7 +213,7 @@ class _AppsPageState extends State<AppsPage> {
                           dense: true,
                           contentPadding: EdgeInsets.zero,
                           title: const Text('Vor jeder Aktion fragen'),
-                          subtitle: const Text('Junels zeigt eine Karte mit „Ausführen“'),
+                          subtitle: const Text('Belvin zeigt eine Karte mit „Ausführen“'),
                           value: a.confirm,
                           onChanged: (v) {
                             a.confirm = v;
@@ -243,7 +243,7 @@ class _AppsPageState extends State<AppsPage> {
   }
 }
 
-/// Mac: Junels Helfer (für „Bildschirm bedienen“) – Status, starten, Freigaben.
+/// Mac: Belvin Helfer (für „Bildschirm bedienen“) – Status, starten, Freigaben.
 class _HelperPanel extends StatefulWidget {
   const _HelperPanel();
   @override
@@ -313,14 +313,14 @@ class _HelperPanelState extends State<_HelperPanel> {
         Row(children: [
           Icon(Icons.mouse_outlined, color: c.violet),
           const SizedBox(width: 10),
-          Expanded(child: Text('Mac bedienen (Beta) – Junels Helfer', style: t.titleSmall)),
+          Expanded(child: Text('Mac bedienen (Beta) – Belvin Helfer', style: t.titleSmall)),
           if (_running != null)
             StatusChip(running ? 'läuft' : 'aus', color: running ? c.mint : c.muted, soft: running ? c.mintSoft : c.raised, dense: true),
         ]),
         const SizedBox(height: 6),
         Text(
-          'Damit Junels in freigegebenen Apps klicken und tippen kann, braucht es den Junels Helfer. Er startet von selbst, '
-          'sobald Junels eine App bedienen soll, und endet mit Junels. Beim ersten Mal hier starten und die zwei Freigaben erteilen.',
+          'Damit Belvin in freigegebenen Apps klicken und tippen kann, braucht es den Belvin Helfer. Er startet von selbst, '
+          'sobald Belvin eine App bedienen soll, und endet mit Belvin. Beim ersten Mal hier starten und die zwei Freigaben erteilen.',
           style: t.bodySmall,
         ),
         row(running, 'Helfer läuft'),

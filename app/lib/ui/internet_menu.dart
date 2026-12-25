@@ -34,7 +34,7 @@ class InternetMenu extends StatelessWidget {
             InternetMode.allowed => c.amber,
           };
     return PopupMenuButton<InternetMode>(
-      tooltip: offline ? tr('Kein Netz – Junels antwortet mit dem Modell auf dem Gerät') : 'Internet: ${mode.label}',
+      tooltip: offline ? tr('Kein Netz – Belvin antwortet mit dem Modell auf dem Gerät') : 'Internet: ${mode.label}',
       child: Container(
         height: 38,
         width: compact ? 38 : null,

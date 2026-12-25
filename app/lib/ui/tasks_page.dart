@@ -64,7 +64,7 @@ class TasksPage extends StatelessWidget {
                 PageHeader(
                   icon: Icons.schedule,
                   title: tr('Geplante Aufgaben'),
-                  subtitle: (tr('Junels erledigt diese Aufträge zur eingestellten Zeit und meldet sich. ') + tr('Sie laufen auf jedem Gerät, auf dem sie eingeschaltet sind.')),
+                  subtitle: (tr('Belvin erledigt diese Aufträge zur eingestellten Zeit und meldet sich. ') + tr('Sie laufen auf jedem Gerät, auf dem sie eingeschaltet sind.')),
                 ),
                 SectionLabel(tr('Aufgaben'),
                     padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
@@ -410,7 +410,7 @@ class ActivityPage extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 8, 4, 10),
             child: Text(
-              tr('Alles, was Junels für dich getan hat – und wie zuverlässig deine Abläufe laufen. ') +
+              tr('Alles, was Belvin für dich getan hat – und wie zuverlässig deine Abläufe laufen. ') +
                   (app.settings.routing == 'local' ? tr('Es läuft alles auf diesem Gerät.') : 'KI: ${app.routingLabel ?? 'lokal'}.'),
               style: t.bodySmall,
             ),

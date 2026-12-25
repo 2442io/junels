@@ -1,5 +1,5 @@
 // Team-Übersicht: Was gerade läuft, was auf deine Freigabe wartet (mit dem Urteil der Kontrolle) und was fertig ist.
-// Du sprichst nur mit Junels – die Fachrollen und die Kontrolle arbeiten im Hintergrund. Nichts geht raus ohne dein OK.
+// Du sprichst nur mit Belvin – die Fachrollen und die Kontrolle arbeiten im Hintergrund. Nichts geht raus ohne dein OK.
 
 import 'package:agent_engine/agent_engine.dart' show CrewRole, crewById, crewRoles;
 import 'package:flutter/material.dart';
@@ -90,7 +90,7 @@ class ReviewNotes extends StatelessWidget {
         border: Border.all(color: (fixed ? c.mint : c.amber).withValues(alpha: 0.35)),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(fixed ? tr('Die Kontrolle hat das zurückgeschickt – Junels hat nachgebessert:') : tr('Die Kontrolle sagt – bitte vor dem Freigeben ansehen:'),
+        Text(fixed ? tr('Die Kontrolle hat das zurückgeschickt – Belvin hat nachgebessert:') : tr('Die Kontrolle sagt – bitte vor dem Freigeben ansehen:'),
             style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: fixed ? c.mint : c.amber)),
         const SizedBox(height: 4),
         for (final n in notes)
@@ -172,7 +172,7 @@ class TeamPage extends StatelessWidget {
         trailing: trailing == null ? null : Text(trailing, style: t.labelSmall?.copyWith(color: c.violet)));
 
     final body = <Widget>[
-      Text(tr('Du sprichst nur mit Junels. Die Fachrollen arbeiten im Hintergrund, die Kontrolle prüft jedes Arbeitsergebnis – und nichts geht raus ohne dein OK.'),
+      Text(tr('Du sprichst nur mit Belvin. Die Fachrollen arbeiten im Hintergrund, die Kontrolle prüft jedes Arbeitsergebnis – und nichts geht raus ohne dein OK.'),
           style: t.bodyMedium?.copyWith(color: c.muted)),
       label(tr('Wartet auf deine Freigabe'), trailing: approvals.isEmpty ? null : '${approvals.length}'),
       if (approvals.isEmpty) Text(tr('Nichts offen.'), style: t.bodySmall?.copyWith(color: c.faint)),
@@ -218,7 +218,7 @@ class TeamPage extends StatelessWidget {
               icon: crewIcon(role?.id),
               title: conv.title,
               sub: [
-                if (role != null) tr(role.name) else 'Junels',
+                if (role != null) tr(role.name) else 'Belvin',
                 if (id == app.runningConvId && (app.statusMessage ?? '').isNotEmpty) app.statusMessage!,
                 if (last != null && last.steps.isNotEmpty) '${tr('Schritt')} ${last.steps.length}',
               ].join(' · '),
@@ -262,7 +262,7 @@ class TeamPage extends StatelessWidget {
           SwitchListTile(
             secondary: Icon(Icons.groups_outlined, color: c.mint),
             title: Text(tr('Fachrollen')),
-            subtitle: Text(tr('Junels wählt je Auftrag selbst die passende Rolle')),
+            subtitle: Text(tr('Belvin wählt je Auftrag selbst die passende Rolle')),
             value: app.settings.teamRoles,
             onChanged: (v) => app.setTeam(roles: v),
           ),

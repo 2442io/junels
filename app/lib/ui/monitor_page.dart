@@ -140,7 +140,7 @@ class _MonitorPageState extends State<MonitorPage> {
                 if (sums.isEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
-                    child: Text('Sobald Prozesse laufen oder andere Programme Junels über MCP aufrufen, erscheinen hier Dauer, '
+                    child: Text('Sobald Prozesse laufen oder andere Programme Belvin über MCP aufrufen, erscheinen hier Dauer, '
                         'Erfolgsquote und verbrauchte Tokens.', style: t.bodySmall),
                   ),
                 const SizedBox(height: 6),

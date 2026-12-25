@@ -44,7 +44,7 @@ class AgentService : Service() {
         @Suppress("DEPRECATION")
         val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, "agent") else Notification.Builder(this)
         val n = builder
-            .setContentTitle("Junels")
+            .setContentTitle("Belvin")
             .setContentText(text)
             .setSmallIcon(applicationInfo.icon)
             .setOngoing(true)

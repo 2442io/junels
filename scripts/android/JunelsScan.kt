@@ -29,7 +29,7 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
 /**
- * Code-Scanner in Junels selbst: Kamerabild (CameraX) + Erkennung auf dem Gerät (ML Kit, in der App enthalten).
+ * Code-Scanner in Belvin selbst: Kamerabild (CameraX) + Erkennung auf dem Gerät (ML Kit, in der App enthalten).
  * Keine Abhängigkeit von nachzuladenden Modulen der Play-Dienste. Ergebnis: value/format oder error.
  */
 class JunelsScanActivity : Activity(), LifecycleOwner {

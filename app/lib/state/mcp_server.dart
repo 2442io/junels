@@ -13,7 +13,7 @@ import 'run_stats.dart';
 import 'vault.dart';
 import 'voice_service.dart' show appLog;
 
-/// Junels als MCP-Server: andere Programme auf diesem Gerät (Claude Desktop, n8n, Dify,
+/// Belvin als MCP-Server: andere Programme auf diesem Gerät (Claude Desktop, n8n, Dify,
 /// LangGraph …) können deine Skills und Prozesse als Werkzeuge nutzen.
 /// Sicherheit: nur 127.0.0.1, nur mit Schlüssel, Aktionen (Mail senden usw.) werden nur
 /// vorgeschlagen und warten im Chat „Externe Aufrufe“ auf deine Freigabe.
@@ -49,8 +49,8 @@ class JunelsMcpServer {
   late final McpServeCore core = McpServeCore(
     name: 'junels',
     version: appVersion,
-    instructions: 'Junels ist ein lokaler KI-Agent. Die Werkzeuge führen Skills und Prozesse des Nutzers aus. '
-        'Aktionen wie Senden oder Buchen werden nur vorgeschlagen und vom Nutzer in Junels freigegeben.',
+    instructions: 'Belvin ist ein lokaler KI-Agent. Die Werkzeuge führen Skills und Prozesse des Nutzers aus. '
+        'Aktionen wie Senden oder Buchen werden nur vorgeschlagen und vom Nutzer in Belvin freigegeben.',
     tools: _tools,
   );
 
@@ -67,7 +67,7 @@ class JunelsMcpServer {
 
     out.add(ServedTool(
       'junels_fragen',
-      'Stellt Junels eine Frage oder einen Auftrag. Junels nutzt seine Werkzeuge, Gedächtnis und Wissensbasis.',
+      'Stellt Belvin eine Frage oder einen Auftrag. Belvin nutzt seine Werkzeuge, Gedächtnis und Wissensbasis.',
       {
         'type': 'object',
         'properties': {
@@ -76,14 +76,14 @@ class JunelsMcpServer {
         'required': ['frage'],
       },
       (a) => _run('junels_fragen', 'Frage', '${a['frage'] ?? ''}'),
-      title: 'Junels fragen',
+      title: 'Belvin fragen',
     ));
     used.add('junels_fragen');
     for (final s in app.skills.enabled) {
       final name = unique('skill_${McpServeCore.safeName(s.command)}');
       out.add(ServedTool(
         name,
-        '${s.when.isEmpty ? s.name : s.when} (Junels-Skill „${s.name}“)',
+        '${s.when.isEmpty ? s.name : s.when} (Belvin-Skill „${s.name}“)',
         {
           'type': 'object',
           'properties': {
@@ -100,7 +100,7 @@ class JunelsMcpServer {
       final name = unique('prozess_${McpServeCore.safeName(wf.name)}');
       out.add(ServedTool(
         name,
-        'Startet den Junels-Prozess „${wf.name}“ (${wf.nodes.length} Bausteine) und liefert das Ergebnis.',
+        'Startet den Belvin-Prozess „${wf.name}“ (${wf.nodes.length} Bausteine) und liefert das Ergebnis.',
         {
           'type': 'object',
           'properties': {
@@ -138,7 +138,7 @@ class JunelsMcpServer {
           .timeout(const Duration(minutes: 10), onTimeout: () => throw Exception('Zeitüberschreitung nach 10 Minuten'));
       entry.text = answer;
       final pending = entry.actions.length;
-      return pending == 0 ? answer : '$answer\n\n($pending Aktion(en) warten in Junels auf Freigabe durch den Nutzer.)';
+      return pending == 0 ? answer : '$answer\n\n($pending Aktion(en) warten in Belvin auf Freigabe durch den Nutzer.)';
     } catch (e) {
       status = 'error';
       err = '$e'.replaceFirst('Exception: ', '');
@@ -197,7 +197,7 @@ class JunelsMcpServer {
         kind: 'mcp',
         title: 'Externer Aufruf: $label${status == 'ok' ? '' : ' (Fehler)'}',
         detail: '${(ms / 1000).toStringAsFixed(1)} s${err.isEmpty ? '' : ' · $err'}',
-        approval: 'Junels-MCP-Server (von dir eingeschaltet)')));
+        approval: 'Belvin-MCP-Server (von dir eingeschaltet)')));
     app.refreshUi();
   }
 

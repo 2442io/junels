@@ -1,5 +1,5 @@
 // Fragen an das Wissensnetz – direkt beantwortet, ohne Sprachmodell: „Welche Funktionen hat Geobob?“,
-// „Wo wird Login genutzt?“, „Was haben Junels und Mindboard gemeinsam?“, „Welche Projekte haben einen Crawler?“,
+// „Wo wird Login genutzt?“, „Was haben Belvin und Mindboard gemeinsam?“, „Welche Projekte haben einen Crawler?“,
 // „Gibt es Dubletten?“ … Was sich nicht direkt beantworten lässt, bekommt einen kompakten Auszug fürs Sprachmodell.
 
 import '../knowledge_graph.dart';

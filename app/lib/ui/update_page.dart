@@ -77,7 +77,7 @@ class _UpdatePageState extends State<UpdatePage> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Text('Installiert: Junels $appVersion (Build $appBuild)', style: t.titleMedium),
+          Text('Installiert: Belvin $appVersion (Build $appBuild)', style: t.titleMedium),
           const SizedBox(height: 8),
           if (!up.supported)
             const Text('Updates in der App gibt es auf Android und Mac.')
@@ -145,7 +145,7 @@ class _UpdatePageState extends State<UpdatePage> {
               const SizedBox(height: 8),
               Text('GitHub-Token (optional)', style: t.titleSmall),
               const SizedBox(height: 6),
-              const Text('Nur nötig, wenn das Junels-Repository privat ist. Der Token braucht reines Leserecht und '
+              const Text('Nur nötig, wenn das Belvin-Repository privat ist. Der Token braucht reines Leserecht und '
                   'bleibt nur auf diesem Gerät.\n\n'
                   '1. Auf GitHub „Fine-grained token“ erstellen\n'
                   '2. Repository access: Only select repositories → 2442io/junels\n'
@@ -179,17 +179,17 @@ class _UpdatePageState extends State<UpdatePage> {
     );
   }
 
-  /// Mac: Junels muss beendet sein, sonst lässt Finder die App nicht ersetzen.
+  /// Mac: Belvin muss beendet sein, sonst lässt Finder die App nicht ersetzen.
   Future<void> _install(BuildContext context, UpdateService up) async {
     if (Platform.isMacOS) {
       final ok = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
           title: const Text('Update installieren'),
-          content: const Text('Die neue Version wird im Browser heruntergeladen, Junels beendet sich dann selbst.\n\n'
+          content: const Text('Die neue Version wird im Browser heruntergeladen, Belvin beendet sich dann selbst.\n\n'
               '1. Im Ordner „Downloads“ Junels.dmg öffnen.\n'
-              '2. Junels auf „Programme“ ziehen → „Ersetzen“.\n'
-              '3. Beim ersten Start: Rechtsklick auf Junels → „Öffnen“ → „Öffnen“. '
+              '2. Belvin auf „Programme“ ziehen → „Ersetzen“.\n'
+              '3. Beim ersten Start: Rechtsklick auf Belvin → „Öffnen“ → „Öffnen“. '
               '(Falls nötig: Systemeinstellungen → Datenschutz & Sicherheit → „Dennoch öffnen“.)\n\n'
               'Chats, Einstellungen und Modelle bleiben erhalten.'),
           actions: [

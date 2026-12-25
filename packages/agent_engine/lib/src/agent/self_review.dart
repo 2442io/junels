@@ -1,4 +1,4 @@
-/// Selbstdiagnose: Junels prüft Chats und Protokoll, erkennt, was hakt, lernt daraus
+/// Selbstdiagnose: Belvin prüft Chats und Protokoll, erkennt, was hakt, lernt daraus
 /// („Erfahrungen“, die in den System-Prompt gehen) und schlägt neue Funktionen vor.
 library;
 
@@ -45,7 +45,7 @@ class SelfDiagnosis {
   final List<String> findings;
 }
 
-/// Eine Erfahrung, die Junels sich merkt und künftig beachtet.
+/// Eine Erfahrung, die Belvin sich merkt und künftig beachtet.
 class Lesson {
   Lesson(this.text, {DateTime? created, this.source = 'auto', this.active = true, this.key = ''})
       : created = created ?? DateTime.now();
@@ -134,7 +134,7 @@ SelfDiagnosis diagnose(List<QualityTurn> turns, List<String> logLines) {
   return SelfDiagnosis(toolList, modelList, areas, top, f);
 }
 
-/// Erfahrungen ableiten: Themen, bei denen Junels mehrfach versagt hat → künftig zuerst Werkzeuge nutzen;
+/// Erfahrungen ableiten: Themen, bei denen Belvin mehrfach versagt hat → künftig zuerst Werkzeuge nutzen;
 /// Werkzeuge, die oft scheitern → Alternative nehmen.
 List<Lesson> learnLessons(List<QualityIssue> issues, SelfDiagnosis d) {
   final out = <Lesson>[];
@@ -202,7 +202,7 @@ String featureSuggestionPrompt(SelfDiagnosis d, List<QualityIssue> issues, List<
   }
   final top = (topics.entries.toList()..sort((a, b) => b.value.compareTo(a.value))).take(15).map((e) => '${e.key} (${e.value})').join(', ');
   final tools = d.tools.take(10).map((t) => '${t.tool} ${t.calls}× (${t.errors} Fehler)').join(', ');
-  return 'Du bist Produktentwickler der KI-Agenten-App „Junels“ (läuft offline auf Handy/Mac, hat Websuche, Dateien, Kalender, Mail, Skills, '
+  return 'Du bist Produktentwickler der KI-Agenten-App „Belvin“ (läuft offline auf Handy/Mac, hat Websuche, Dateien, Kalender, Mail, Skills, '
       'Automationen, Sprachmodus, Wissensnetz, Ziele).\n'
       'Nutzung der letzten Woche: ${turns.length} Anfragen, ${issues.length} mit Problem.\n'
       'Häufige Themen: $top\n'
@@ -244,7 +244,7 @@ String selfReviewMarkdown(SelfDiagnosis d, List<Lesson> learned, List<String> su
     }
   }
   if (learned.isNotEmpty) {
-    b.writeln('\n## Was Junels daraus gelernt hat\n');
+    b.writeln('\n## Was Belvin daraus gelernt hat\n');
     for (final l in learned) {
       b.writeln('- ${l.text}');
     }

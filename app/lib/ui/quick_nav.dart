@@ -270,7 +270,7 @@ class QuickFabLayer extends StatelessWidget {
             if (ctx != null) showQuickNav(ctx);
           }
 
-          // Design „Begleiter“: EINE Junels-Figur über allem – auf jeder Seite, Handy wie Mac. Sie sitzt im
+          // Design „Begleiter“: EINE Belvin-Figur über allem – auf jeder Seite, Handy wie Mac. Sie sitzt im
           // Eingabefeld (wenn eins zu sehen ist), sonst links unten; ziehen verschiebt sie frei.
           if (companion) {
             final extra = ShellControls.activeActions;

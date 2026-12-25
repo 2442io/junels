@@ -96,7 +96,7 @@ class FlowNode {
         FlowNodeType.http => '${str('method', 'GET')} ${str('url')}'.trim(),
         FlowNodeType.mcp => str('tool').isEmpty ? 'Server und Tool wählen' : '${str('serverName', str('server'))} · ${str('tool')}',
         FlowNodeType.condition => '${config['negate'] == true ? 'enthält nicht' : 'enthält'} „${str('contains')}“',
-        FlowNodeType.notify => str('title', 'Junels'),
+        FlowNodeType.notify => str('title', 'Belvin'),
         FlowNodeType.approval => str('question', 'Weitermachen?'),
         FlowNodeType.save => str('mode', 'memory') == 'document' ? 'als Dokument' : 'ins Gedächtnis',
       };

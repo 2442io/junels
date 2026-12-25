@@ -1,4 +1,4 @@
-// Design-System von Junels: Graphit-Flächen, Mint als Akzent, feine Ränder,
+// Design-System von Belvin: Graphit-Flächen, Mint als Akzent, feine Ränder,
 // Inter für Text, JetBrains Mono für Kennungen und Zahlen.
 
 import 'package:flutter/material.dart';
@@ -121,7 +121,7 @@ class AppColors extends ThemeExtension<AppColors> {
     dots: Color(0xFFDADDE2),
   );
 
-  /// „Junels“: hell und warm wie die Webseite agent.2442.io
+  /// „Belvin“: hell und warm wie die Webseite agent.2442.io
   static const warm = AppColors(
     canvas: Color(0xFFFFFAF3),
     panel: Color(0xFFFFFDF9),
@@ -273,7 +273,7 @@ ThemeData buildTheme(Brightness b, {bool warm = false, bool slate = false}) {
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: false,
-      // Design „Begleiter“: Unterseiten tragen ihren Titel so wie der Start „Junels“
+      // Design „Begleiter“: Unterseiten tragen ihren Titel so wie der Start „Belvin“
       titleTextStyle: slate ? tt.titleMedium?.copyWith(fontSize: 19, fontWeight: FontWeight.w700, letterSpacing: -0.3) : tt.titleMedium?.copyWith(fontSize: 17),
       shape: Border(bottom: borderSide),
     ),

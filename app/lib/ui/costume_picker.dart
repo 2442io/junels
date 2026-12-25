@@ -1,4 +1,4 @@
-// Kostüm für Junels: Tüftler, Astronaut, Koch, DJ, Professor, Pirat, König – oder nach Jahreszeit und Wetter.
+// Kostüm für Belvin: Tüftler, Astronaut, Koch, DJ, Professor, Pirat, König – oder nach Jahreszeit und Wetter.
 
 import 'package:flutter/material.dart';
 
@@ -54,9 +54,9 @@ class _CostumeSheet extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(tr('Kostüm für Junels'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+          Text(tr('Kostüm für Belvin'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
           const SizedBox(height: 4),
-          Text(tr('Gilt überall, wo Junels zu sehen ist. Bei Regen kommt trotzdem der Schirm.'), style: TextStyle(color: c.muted)),
+          Text(tr('Gilt überall, wo Belvin zu sehen ist. Bei Regen kommt trotzdem der Schirm.'), style: TextStyle(color: c.muted)),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             value: app.settings.costumeByTask,

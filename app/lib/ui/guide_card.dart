@@ -119,7 +119,7 @@ class _GuideCardState extends State<GuideCard> {
                   Icon(watch != null ? Icons.visibility_outlined : Icons.notifications_active_outlined, size: 18, color: c.blue),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: Text(watch != null ? 'Junels ${watch.label}' : g.note,
+                    child: Text(watch != null ? 'Belvin ${watch.label}' : g.note,
                         style: t.bodySmall?.copyWith(color: scheme.onSurface)),
                   ),
                   if (watch != null)
@@ -155,7 +155,7 @@ class _GuideCardState extends State<GuideCard> {
                   m.showSnackBar(SnackBar(
                       content: Text(app.settings.browserShowActions
                           ? 'Zusehen: Du siehst Mauszeiger, Klicks und Tippen im Browser.'
-                          : 'Nur Schritte: Junels arbeitet schneller im Hintergrund und meldet sich, wenn du etwas tun musst.')));
+                          : 'Nur Schritte: Belvin arbeitet schneller im Hintergrund und meldet sich, wenn du etwas tun musst.')));
                 },
               ),
               TextButton.icon(

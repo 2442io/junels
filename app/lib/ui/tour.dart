@@ -1,4 +1,4 @@
-// Geführte Tour: Junels selbst führt durch die App – läuft von Station zu Station, erklärt in einer Sprechblase
+// Geführte Tour: Belvin selbst führt durch die App – läuft von Station zu Station, erklärt in einer Sprechblase
 // und zieht sich dafür das passende Kostüm an. Beim ersten Start die ganze Tour; nach Updates auf Wunsch nur das Neue.
 
 import 'dart:async';
@@ -19,7 +19,7 @@ class TourStep {
   const TourStep(this.title, this.text, {this.anchor = TourAnchor.center, this.wear, this.mood = JunelsMood.idle, this.since = '0', this.go});
   final String title, text;
 
-  /// Bereich, in den Junels bei dieser Station springt (siehe appTargets) – null = Startseite
+  /// Bereich, in den Belvin bei dieser Station springt (siehe appTargets) – null = Startseite
   final String? go;
   final TourAnchor anchor;
   final JunelsWear? wear;
@@ -30,7 +30,7 @@ class TourStep {
 enum TourAnchor { center, seat, top, left }
 
 const tourSteps = <TourStep>[
-  TourStep('Hallo, ich bin Junels', 'Ich bin dein Begleiter: Ich denke mit, erledige Dinge selbst und frage nur, wenn ich dich wirklich brauche. Ich zeig dir kurz, wie wir zusammenarbeiten.',
+  TourStep('Hallo, ich bin Belvin', 'Ich bin dein Begleiter: Ich denke mit, erledige Dinge selbst und frage nur, wenn ich dich wirklich brauche. Ich zeig dir kurz, wie wir zusammenarbeiten.',
       wear: JunelsWear.astronaut, mood: JunelsMood.done),
   TourStep('Hier sprichst du mit mir', 'Schreib oder sprich einfach – das Mikrofon rechts nimmt dich auf. Ein Auftrag reicht: „Such mir drei E-Bikes unter 2.000 €“. Darüber wählst du, ob ich nur lokal arbeite oder auch online darf.',
       anchor: TourAnchor.seat, mood: JunelsMood.listening),
@@ -211,7 +211,7 @@ Future<void> maybeStartTour(BuildContext context, AppController app, {bool first
 }
 
 /// Laufende Tour (eine zur Zeit). Sie liegt als eigene Schicht über allen Seiten (TourLayer im App-Gerüst),
-/// damit Junels die echten Bereiche öffnen kann und die Sprechblase dabei stehen bleibt.
+/// damit Belvin die echten Bereiche öffnen kann und die Sprechblase dabei stehen bleibt.
 class TourRun {
   TourRun(this.steps);
   final List<TourStep> steps;
@@ -290,7 +290,7 @@ class _TourViewState extends State<_TourView> {
     super.dispose();
   }
 
-  /// Junels springt in den Bereich der Station (oder zurück zur Startseite)
+  /// Belvin springt in den Bereich der Station (oder zurück zur Startseite)
   void _goto(int i) {
     setState(() => _i = i);
     final go = _steps[i].go;
@@ -352,7 +352,7 @@ class _TourViewState extends State<_TourView> {
             child: AnimatedContainer(duration: const Duration(milliseconds: 300), color: Colors.black.withValues(alpha: inPage ? 0.12 : 0.55)),
           ),
         ),
-        // Junels läuft von Station zu Station
+        // Belvin läuft von Station zu Station
         AnimatedPositioned(
           duration: const Duration(milliseconds: 650),
           curve: Curves.easeInOutCubic,

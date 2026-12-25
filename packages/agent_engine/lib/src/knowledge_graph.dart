@@ -1,5 +1,5 @@
 // Wissensnetz: ein Graph aus Projekten, Produkten, Funktionen, Personen, Ideen … mit Beziehungen.
-// Er wächst mit (Junels trägt ein, was er erfährt; du bestätigst oder löschst) und wird lokal gespeichert.
+// Er wächst mit (Belvin trägt ein, was er erfährt; du bestätigst oder löschst) und wird lokal gespeichert.
 // Jeder Knoten bekommt einen Bedeutungs-Vektor (offline, ohne Modell: gehashte Wörter + Trigramme),
 // daraus entstehen die 3D-Ansicht (ähnliches liegt beieinander) und die Einsichten:
 // doppelt gebaut, Lücken in Produkten, Produkte, die zusammenpassen.
@@ -63,7 +63,7 @@ class GraphNode {
   final DateTime created;
   DateTime updated;
 
-  /// von Junels selbst eingetragen (noch nicht von dir angefasst)
+  /// von Belvin selbst eingetragen (noch nicht von dir angefasst)
   bool byAgent;
 
   Map<String, Object> toJson() => {
@@ -368,7 +368,7 @@ class KnowledgeGraph {
     }
     if (summary != null && summary.trim().isNotEmpty) {
       final s = summary.trim();
-      // Ergänzen statt überschreiben, wenn Junels nachträgt
+      // Ergänzen statt überschreiben, wenn Belvin nachträgt
       n.summary = n.summary.isEmpty || !byAgent ? s : (n.summary.contains(s) ? n.summary : '${n.summary} $s');
       if (n.summary.length > 1200) n.summary = n.summary.substring(0, 1200);
     }

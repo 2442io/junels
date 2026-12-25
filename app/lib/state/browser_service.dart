@@ -80,7 +80,7 @@ class BrowserService extends ChangeNotifier implements BrowserDriver {
   String recordStart = '';
   final List<Map<String, dynamic>> recorded = [];
 
-  /// Aufnahme starten: Seite öffnen, Junels merkt sich Klicks, Eingaben und Auswahl
+  /// Aufnahme starten: Seite öffnen, Belvin merkt sich Klicks, Eingaben und Auswahl
   Future<void> startRecording(Uri start, {required String conversation}) async {
     recorded.clear();
     // Erst den Browser erzeugen, dann melden – sonst hängt die Ansicht nicht im Fenster und lädt nichts
@@ -368,7 +368,7 @@ return JSON.stringify({state:'ok',type:d.type,disp:d.disp,len:d.data.length});})
     notifyListeners();
   }
 
-  /// Vollbild: die Seite nimmt den ganzen Chat-Bereich ein – zum Mitverfolgen, was Junels tut.
+  /// Vollbild: die Seite nimmt den ganzen Chat-Bereich ein – zum Mitverfolgen, was Belvin tut.
   bool full = false;
 
   void toggleFull() {
@@ -536,7 +536,7 @@ return JSON.stringify({state:'ok',type:d.type,disp:d.disp,len:d.data.length});})
 
     _watchTimer = Timer.periodic(Duration(seconds: everySeconds.clamp(15, 900)), (_) => tick());
     // App im Hintergrund am Leben halten, solange beobachtet wird
-    unawaited(BackgroundWork.begin('watch', 'Junels beobachtet eine Webseite …').catchError((Object _) {}));
+    unawaited(BackgroundWork.begin('watch', 'Belvin beobachtet eine Webseite …').catchError((Object _) {}));
     unawaited(tick());
     notifyListeners();
   }

@@ -111,7 +111,7 @@ class _ProfileDialogState extends State<_ProfileDialog> {
                     icon: _improving
                         ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
                         : const Icon(Icons.auto_fix_high, size: 18),
-                    label: Text(_improving ? tr('Junels verbessert …') : tr('Mit KI verbessern')),
+                    label: Text(_improving ? tr('Belvin verbessert …') : tr('Mit KI verbessern')),
                   ),
                   if (_beforeImprove != null && !_improving)
                     TextButton.icon(

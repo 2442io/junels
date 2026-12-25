@@ -18,7 +18,7 @@ const _overlay = r'''
     (document.body||document.documentElement).appendChild(root);
   }
   var cur=document.getElementById('__jcur'),pill=document.getElementById('__jpill');
-  var say=function(t){if(!t)return;pill.textContent='Junels · '+t;pill.style.opacity='1';clearTimeout(window.__jpillT);
+  var say=function(t){if(!t)return;pill.textContent='Belvin · '+t;pill.style.opacity='1';clearTimeout(window.__jpillT);
     window.__jpillT=setTimeout(function(){pill.style.opacity='0';},2600);};
 ''';
 

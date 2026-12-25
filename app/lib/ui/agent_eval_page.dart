@@ -64,7 +64,7 @@ class _AgentEvalPageState extends State<AgentEvalPage> {
           body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 40), children: [
             Text(
                 '${casesForLevel(level).length} typische Aufträge – Wetter, Kalender, Mail, Spotify, Präsentation, Rechnen … '
-                'Junels löst sie mit deinem eingestellten Modell. Die Werkzeuge sind Attrappen: Es wird nichts gesendet, '
+                'Belvin löst sie mit deinem eingestellten Modell. Die Werkzeuge sind Attrappen: Es wird nichts gesendet, '
                 'gebucht oder gespeichert. Geprüft wird, ob das richtige Werkzeug benutzt wird und das Ergebnis in der Antwort steht.',
                 style: t.bodySmall?.copyWith(color: c.muted)),
             const SizedBox(height: 12),
@@ -130,7 +130,7 @@ class _AgentEvalPageState extends State<AgentEvalPage> {
                   LinearProgressIndicator(value: ev.total == 0 ? null : ev.done / ev.total),
                   const SizedBox(height: 6),
                   Text('Dauert mit einem lokalen Modell ca. ${(ev.total * 10 / 60).round()}–${(ev.total * 30 / 60).round()} Minuten. '
-                      'Junels kann währenddessen nicht chatten.',
+                      'Belvin kann währenddessen nicht chatten.',
                       style: t.bodySmall),
                 ],
                 if (ev.error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(ev.error!, style: t.bodySmall?.copyWith(color: c.red))),

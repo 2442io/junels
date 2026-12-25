@@ -78,7 +78,7 @@ class BackgroundWork {
         'kind': kind,
         'id': stableId(id ?? '${conversationId ?? title}${at?.millisecondsSinceEpoch ?? ''}'),
         if (at != null) 'at': at.millisecondsSinceEpoch,
-        // Knöpfe in der Mitteilung (Android): Beschriftung und Aktion, die Junels beim Tippen ausführt
+        // Knöpfe in der Mitteilung (Android): Beschriftung und Aktion, die Belvin beim Tippen ausführt
         if (actions.isNotEmpty) 'actions': [for (final a in actions) {'label': a.$1, 'id': a.$2}],
       };
       if (Platform.isAndroid) {

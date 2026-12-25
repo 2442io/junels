@@ -121,7 +121,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   int navTick = 0;
 
   /// Zurück zur Startseite („Heute“): kein Chat offen. Eine laufende Antwort läuft in ihrem Chat weiter.
-  /// Einen Vorschlag von Junels ablehnen – er kommt nicht wieder.
+  /// Einen Vorschlag von Belvin ablehnen – er kommt nicht wieder.
   void dismissTip(String key) {
     final all = settings.tipsDismissed.split(',').where((k) => k.isNotEmpty).toSet()..add(key);
     settings.tipsDismissed = all.join(',');
@@ -307,7 +307,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Die ersten Schritte am Startbild: (Kennung, erledigt). Leer, sobald alles erledigt oder weggeklickt ist.
   List<(String, bool)> get firstSteps {
-    // Ohne Modell kann Junels nicht arbeiten: dieser Schritt bleibt, auch wenn die Karte weggeklickt wurde
+    // Ohne Modell kann Belvin nicht arbeiten: dieser Schritt bleibt, auch wenn die Karte weggeklickt wurde
     if (settings.tipsDismissed.split(',').contains('start')) return canChat ? const [] : const [('model', false)];
     final steps = [
       ('model', canChat),
@@ -317,7 +317,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     return steps.every((s) => s.$2) ? const [] : steps;
   }
 
-  /// Sehr knappes Werkzeug-Budget (1–4 Aufrufe je Auftrag): damit bricht Junels die meisten Aufträge ab.
+  /// Sehr knappes Werkzeug-Budget (1–4 Aufrufe je Auftrag): damit bricht Belvin die meisten Aufträge ab.
   int? get tightBudget {
     final n = guard.maxToolCalls;
     return n > 0 && n < 5 && !settings.tipsDismissed.split(',').contains('budget') ? n : null;
@@ -330,10 +330,10 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   /// Kostenlimit und Verbrauch der Cloud-Modelle (je Monat).
   final CloudBudget budget = CloudBudget();
 
-  /// Dokumente, die Junels von selbst aktuell hält.
+  /// Dokumente, die Belvin von selbst aktuell hält.
   final LiveDocStore liveDocs = LiveDocStore();
 
-  /// Mini-Apps: kleine Werkzeuge, die Junels baut (Tracker, Protokolle …)
+  /// Mini-Apps: kleine Werkzeuge, die Belvin baut (Tracker, Protokolle …)
   final MiniAppStore miniApps = MiniAppStore();
 
   /// Fassungen erzeugter Bilder (Weiterbearbeiten im selben Chat)
@@ -466,7 +466,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     if (kind == 'fill' && _siteOk.contains(host)) return true;
     final what = kind == 'fill' ? 'Formular auf $host ausfüllen?' : 'Auf $host „$label“ drücken?';
     final detail = kind == 'fill'
-        ? 'Junels möchte auf $host Felder ausfüllen. Absenden fragt Junels extra.'
+        ? 'Belvin möchte auf $host Felder ausfüllen. Absenden fragt Belvin extra.'
         : 'Das sendet etwas ab (z. B. Formular, Bestellung ohne Zahlung, Nachricht). Bezahlen machst du immer selbst.';
     final h = choiceHandler;
     final answer = h == null ? ((await deviceBridge.confirm(what, detail)) ? 'once' : 'no') : await h(what, detail);
@@ -481,7 +481,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   /// Schnellstart-Aktion (Startbildschirm-Knopf, Dock-Menü): "conversation", "newchat", "prompt:<id>"
   final pendingLaunch = ValueNotifier<String?>(null);
 
-  /// Text für das Eingabefeld (z. B. aus „Teilen an Junels“)
+  /// Text für das Eingabefeld (z. B. aus „Teilen an Belvin“)
   final pendingInput = ValueNotifier<String?>(null);
   Timer? _watchTimer;
   late final SyncService sync = SyncService(this);
@@ -658,8 +658,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
               NotifyKind.warnung,
               isEnglish ? 'Cloud cost: 80 % of your monthly limit' : 'Cloud-Kosten: 80 % des Monatslimits',
               isEnglish
-                  ? '${CloudBudget.eur(budget.spentEur)} of ${CloudBudget.eur(budget.limitEur)} used this month. At the limit Junels stops using cloud models.'
-                  : 'Diesen Monat ${CloudBudget.eur(budget.spentEur)} von ${CloudBudget.eur(budget.limitEur)} verbraucht. Beim Limit nutzt Junels keine Cloud-Modelle mehr.',
+                  ? '${CloudBudget.eur(budget.spentEur)} of ${CloudBudget.eur(budget.limitEur)} used this month. At the limit Belvin stops using cloud models.'
+                  : 'Diesen Monat ${CloudBudget.eur(budget.spentEur)} von ${CloudBudget.eur(budget.limitEur)} verbraucht. Beim Limit nutzt Belvin keine Cloud-Modelle mehr.',
               source: 'cloud-budget'));
         }
       };
@@ -667,7 +667,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       await recipes.load();
       graph = KnowledgeGraph(File('${storage.root.path}/graph.json'));
       await graph.load();
-      // leeres Netz: gleich mit dem füllen, was Junels schon weiß (Gedächtnis, Wissensquellen)
+      // leeres Netz: gleich mit dem füllen, was Belvin schon weiß (Gedächtnis, Wissensquellen)
       if (graph.nodes.isEmpty) unawaited(importIntoGraph().catchError((Object _) => 0));
       outputsDir = Directory('${storage.documentsDir.path}/Ausgaben')..createSync(recursive: true);
       attachmentsDir = Directory('${storage.documentsDir.path}/Anhänge')..createSync(recursive: true);
@@ -860,8 +860,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       }
       models = await storage.loadModels();
       // Modell sofort laden – parallel zum restlichen Start, nicht erst danach (spart beim Öffnen die Wartezeit)
-      // Fehlt das zuletzt genutzte (gelöscht, Absturz beim Wechsel), lädt Junels ein anderes vorhandenes –
-      // ohne Modell kann Junels nicht arbeiten, also nicht still „Modell wählen“ stehen lassen.
+      // Fehlt das zuletzt genutzte (gelöscht, Absturz beim Wechsel), lädt Belvin ein anderes vorhandenes –
+      // ohne Modell kann Belvin nicht arbeiten, also nicht still „Modell wählen“ stehen lassen.
       if (!headless && settings.autoLoadLastModel) {
         final m = suggestedModel;
         if (m != null) {
@@ -896,7 +896,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         skills.syncFlow(wf.id, wf.name, wf.description, enabled: wf.enabled);
       }
       await connections.load();
-      // Start: im neuen Design immer das Startbild (Junels, Karten, Suche). Sonst nach längerer Pause neuer Chat,
+      // Start: im neuen Design immer das Startbild (Belvin, Karten, Suche). Sonst nach längerer Pause neuer Chat,
       // davor im letzten eigenen Chat weiter – nie in „Ergebnisse“ oder einem Routinen-Chat (die ändern sich von selbst).
       if (settings.uiStyle == 'begleiter') {
         current = null;
@@ -1011,7 +1011,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  // Android: Ein geladenes Modell belegt Gigabytes. Liegt Junels damit im Hintergrund, beendet das System die App
+  // Android: Ein geladenes Modell belegt Gigabytes. Liegt Belvin damit im Hintergrund, beendet das System die App
   // als Erstes („zu wenig Arbeitsspeicher“) – beim Zurückkommen startet sie dann ganz neu. Deshalb nach ein paar
   // Minuten im Hintergrund das Modell freigeben, wenn gerade nichts läuft, und beim Zurückkommen von selbst wieder laden.
   static const backgroundRelease = Duration(minutes: 2);
@@ -1022,7 +1022,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Zurück im Vordergrund: das im Hintergrund freigegebene Modell wieder laden. Kommt man genau dann zurück,
   /// wenn die Freigabe noch läuft oder gerade etwas rechnet, wird gewartet statt aufgegeben – sonst blieb
-  /// Junels ohne Modell stehen („Jetzt laden“).
+  /// Belvin ohne Modell stehen („Jetzt laden“).
   Future<void> _reloadAfterRelease() async {
     try {
       await _bgReleaseJob;
@@ -1060,7 +1060,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       }
       final m = loadedModel;
       if (engine == null && strongEngine == null && voiceEngine == null) return;
-      appLog('Speicher', 'Im Hintergrund: Modelle freigegeben, damit Android Junels nicht beendet');
+      appLog('Speicher', 'Im Hintergrund: Modelle freigegeben, damit Android Belvin nicht beendet');
       if (strongEngine != null) await _disposeStrong();
       if (voiceEngine != null) await _disposeVoiceModel();
       if (m != null) {
@@ -1169,7 +1169,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         ]
       : const [];
 
-  /// Ist Junels beim letzten Mal abgestürzt? Ins Protokoll und als Meldung oben.
+  /// Ist Belvin beim letzten Mal abgestürzt? Ins Protokoll und als Meldung oben.
   final lastCrash = ValueNotifier<String?>(null);
   Future<void> _reportLastCrash() async {
     if (!DeviceBridge.supported) return;
@@ -1177,7 +1177,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     if (t == null || t.trim().isEmpty) return;
     // Von Android im Hintergrund beendet (Speicher knapp) – kein Absturz, nur ins Protokoll
     if (t.startsWith('[leise] ') && !t.contains('\n')) {
-      appLog('Speicher', 'Android hat Junels im Hintergrund beendet: ${t.substring(8)}');
+      appLog('Speicher', 'Android hat Belvin im Hintergrund beendet: ${t.substring(8)}');
       return;
     }
     appLog('Absturz', t, error: true);
@@ -1378,7 +1378,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
-  /// Junels passend zur Anfrage anziehen (an/aus).
+  /// Belvin passend zur Anfrage anziehen (an/aus).
   void setCostumeByTask(bool on) {
     settings.costumeByTask = on;
     if (!on) junelsTaskCostume.value = null;
@@ -1437,7 +1437,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     if (RegExp(r'/(mcp|sse)$').hasMatch(u.path.replaceFirst(RegExp(r'/+$'), ''))) {
       return 'Diese Adresse ist eine MCP-Schnittstelle, keine Webseite (im Browser käme nur ein Fehler wie 405). Sag dem Nutzer: '
           'unter Einstellungen → MCP-Store & Server als Server hinzufügen (Adresse und ggf. Kopfzeile „Authorization: Bearer …“), '
-          'dann kann Junels die Werkzeuge dieses Servers nutzen.';
+          'dann kann Belvin die Werkzeuge dieses Servers nutzen.';
     }
     return null;
   }
@@ -1703,7 +1703,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
-  /// Modell, das Junels ohne Nachfrage laden würde: das zuletzt genutzte, sonst das schnelle oder starke aus der
+  /// Modell, das Belvin ohne Nachfrage laden würde: das zuletzt genutzte, sonst das schnelle oder starke aus der
   /// Modellwahl, sonst das zuletzt hinzugefügte Sprachmodell (nicht das Gesprächsmodell Omni).
   StoredModel? get suggestedModel {
     bool ok(StoredModel m) => File(m.path).existsSync();
@@ -2741,7 +2741,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
 
   // ------------------------------------------------------------ Ziele
 
-  /// Ziel anlegen: Junels macht daraus einen Plan mit 4–8 Schritten und Fristen.
+  /// Ziel anlegen: Belvin macht daraus einen Plan mit 4–8 Schritten und Fristen.
   Future<Goal> createGoal(String text, {String why = ''}) async {
     final due = dueFromText(text);
     final g = Goal(title: text.trim().replaceFirst(RegExp(r'[.!]+$'), ''), why: why, due: due);
@@ -2758,7 +2758,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
             '${due == null ? '' : ' Zieldatum: ${due.year}-${two(due.month)}-${two(due.day)}.'}\n\n'
             'Zerlege das Ziel in 4 bis 8 konkrete, machbare Schritte in sinnvoller Reihenfolge. '
             'Schritte, bei denen du als KI vorarbeiten kannst (recherchieren, vergleichen, Liste oder Entwurf schreiben, rechnen), '
-            'beginnen mit [Junels]. '
+            'beginnen mit [Belvin]. '
             'Jede Zeile: „- Schritt | JJJJ-MM-TT“ (Frist). Nur die Liste, keine Einleitung.',
             maxTokens: 500)
         : '';
@@ -2820,7 +2820,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         if (next != null) '${isEnglish ? 'Next' : 'Nächster'}: ${next.text}${next.due == null ? '' : ' (${isEnglish ? 'by' : 'bis'} ${d(next.due!)})'}',
         if (overdueSteps.isNotEmpty) '⚠ ${overdueSteps.length} ${isEnglish ? 'overdue' : 'überfällig'}',
       ].join(' · ');
-      // Nicht nur erinnern: ein konkreter Mini-Schritt für heute, und Junels bietet an, selbst vorzuarbeiten
+      // Nicht nur erinnern: ein konkreter Mini-Schritt für heute, und Belvin bietet an, selbst vorzuarbeiten
       if (canChat && next != null) {
         try {
           final tip = await automationText(goalCoachPrompt(g, now), maxTokens: 140);
@@ -2832,7 +2832,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       await notifyUser(NotifyKind.erinnerung, '${isEnglish ? 'Goal' : 'Ziel'}: ${g.title}', g.tip.isEmpty ? body : '$body\n${g.tip}',
           source: 'goal:${g.id}',
           actions: [
-            if (behind) (tr('Plan anpassen'), 'goalplan:${g.id}') else if (next != null) (tr('Junels arbeitet vor'), 'goalwork:${g.id}'),
+            if (behind) (tr('Plan anpassen'), 'goalplan:${g.id}') else if (next != null) (tr('Belvin arbeitet vor'), 'goalwork:${g.id}'),
             (tr('Besprechen'), 'goaltalk:${g.id}'),
           ]);
       g.lastCheck = now;
@@ -2881,7 +2881,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     return 'Abgehakt: ${st.text}. ${g.done}/${g.steps.length} erledigt${g.state == 'erreicht' ? ' – Ziel erreicht!' : ''}.';
   }
 
-  /// Junels arbeitet einen Schritt vor: in einem eigenen Chat recherchieren, vergleichen, entwerfen –
+  /// Belvin arbeitet einen Schritt vor: in einem eigenen Chat recherchieren, vergleichen, entwerfen –
   /// das Ergebnis hängt danach am Schritt (Kurzfassung + Chat).
   Future<void> workOnStep(Goal g, GoalStep s) async {
     newConversation();
@@ -2893,7 +2893,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     final ans = conv.entries.lastWhere((e) => e.role == 'assistant', orElse: () => ChatEntry(role: 'assistant')).text.trim();
     if (ans.isNotEmpty) {
       s.note = ans.length > 900 ? '${ans.substring(0, 897)}…' : ans;
-      g.log.insert(0, GoalNote('${tr('Junels hat vorgearbeitet')}: ${s.text}'));
+      g.log.insert(0, GoalNote('${tr('Belvin hat vorgearbeitet')}: ${s.text}'));
       await goals.save();
     }
     notifyListeners();
@@ -2914,7 +2914,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     await send(goalTalkPrompt(g, DateTime.now()), target: conv);
   }
 
-  /// Plan anpassen: erledigte Schritte bleiben, die offenen plant Junels neu – mit dem, was bisher passiert ist.
+  /// Plan anpassen: erledigte Schritte bleiben, die offenen plant Belvin neu – mit dem, was bisher passiert ist.
   Future<int> replanGoal(Goal g) async {
     if (!canChat) return 0;
     final now = DateTime.now();
@@ -2933,7 +2933,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     return fresh.length;
   }
 
-  /// Kurzfassung der offenen Ziele für den System-Prompt – Junels hat sie in jedem Gespräch im Blick.
+  /// Kurzfassung der offenen Ziele für den System-Prompt – Belvin hat sie in jedem Gespräch im Blick.
   String goalsPromptBlock() {
     final open = goals.open.take(3).toList();
     if (open.isEmpty) return '';
@@ -3064,7 +3064,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           ? 'Team “${team.name}” has no members yet. Tap “Agent” above the input › Teams to add agent profiles.'
           : 'Das Team „${team.name}“ hat noch keine Mitglieder. Tippe über der Eingabe auf „Agent“ › Teams und füge Agent-Profile hinzu.');
     }
-    // Leitung: ein gewähltes Agent-Profil (sein System-Prompt gilt beim Verteilen, Zusammenfügen, Nachbessern) – sonst Junels
+    // Leitung: ein gewähltes Agent-Profil (sein System-Prompt gilt beim Verteilen, Zusammenfügen, Nachbessern) – sonst Belvin
     final leadProfile = profiles.where((p) => p.id == team.leadId).firstOrNull;
     // Alle im Team kennen das heutige Datum – sonst gilt dem Modell der Stand seines Trainings als „aktuell“
     final leadSystem = '${leadProfile == null ? '' : '${leadProfile.systemPrompt.trim()}\n\n'}${teamToday(DateTime.now(), english: isEnglish)}';
@@ -3408,7 +3408,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   /// Fehlerberichte an ein stärkeres Modell geben: neuer Chat, Bericht als Auftrag.
-  /// [how]: strong (starkes Modell auf dem Gerät) | cloud | onprem (Junels-Rechner/eigener Server)
+  /// [how]: strong (starkes Modell auf dem Gerät) | cloud | onprem (Belvin-Rechner/eigener Server)
   Future<void> analyzeFailures(List<Recipe> list, String how) async {
     if (list.isEmpty) return;
     newConversation();
@@ -3460,7 +3460,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     return true;
   }
 
-  // ------------------------------------------------------------ Was hat Junels gelernt?
+  // ------------------------------------------------------------ Was hat Belvin gelernt?
 
   /// Zeitraum aus der Frage: heute (Standard), gestern, diese Woche, diesen Monat.
   static (DateTime, DateTime, String) learnedRange(String text, [DateTime? now]) {
@@ -3473,7 +3473,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     return (today, today.add(const Duration(days: 1)), 'heute');
   }
 
-  /// Was Junels in einem Zeitraum dazugelernt hat – Gedächtnis, Wissensnetz, gelernte Wege, Wissensquellen, Ziele.
+  /// Was Belvin in einem Zeitraum dazugelernt hat – Gedächtnis, Wissensnetz, gelernte Wege, Wissensquellen, Ziele.
   String learnedReport(DateTime from, DateTime to, String label) {
     bool inRange(DateTime? d) => d != null && !d.isBefore(from) && d.isBefore(to);
     String hm(DateTime d) => '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
@@ -4112,7 +4112,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   /// Oberfläche: fragt, welches Daten-Profil verwendet werden soll → Profil-Id, '' = keins, null = abgebrochen
   Future<String?> Function(String purpose, List<DataProfile> profiles)? dataChoiceHandler;
 
-  /// Nach welcher persönlichen Angabe Junels in einem Chat zuletzt gefragt hat (Chat → Eintrag von „Meine Daten“)
+  /// Nach welcher persönlichen Angabe Belvin in einem Chat zuletzt gefragt hat (Chat → Eintrag von „Meine Daten“)
   final Map<String, String> _dataAsk = {};
 
   /// Legt die Antwort auf eine solche Frage in „Meine Daten“ ab – nur in noch leere Einträge, nie Sensibles.
@@ -4177,7 +4177,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
-  /// Welche Daten darf Junels hier eintragen? Bei mehreren Profilen fragt Junels einmal je Chat.
+  /// Welche Daten darf Belvin hier eintragen? Bei mehreren Profilen fragt Belvin einmal je Chat.
   Future<Map<String, String>?> _pickData(String purpose) async {
     final filled = [for (final p in dataProfiles) if (!p.isEmpty) p];
     if (filled.isEmpty) return const {};
@@ -4280,7 +4280,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
 
   final computerHelper = ComputerHelper();
 
-  /// Freigegebene Mac-Apps, deren Fenster Junels lesen darf (Name, Bundle-ID)
+  /// Freigegebene Mac-Apps, deren Fenster Belvin lesen darf (Name, Bundle-ID)
   List<(String, String)> get screenApps => [for (final a in allowedApps) if (a.computer && !a.sensitive) (a.name, a.id)];
 
   /// „Behalte das im Blick“ (Mac): Fenster beobachten und von selbst melden
@@ -4445,7 +4445,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
 
   // ---------------------------------------------------------------- Online/Offline
 
-  /// Laut Betriebssystem mit dem Netz verbunden? (Junels prüft das ohne eigene Anfragen.)
+  /// Laut Betriebssystem mit dem Netz verbunden? (Belvin prüft das ohne eigene Anfragen.)
   bool deviceOnline = true;
 
   void _setOnline(bool online) {
@@ -4614,9 +4614,9 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     final dir = Directory('${storage.root.path}/tmp/teilen')..createSync(recursive: true);
     final now = DateTime.now();
     final stamp = '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
-    final f = File('${dir.path}/Junels-Feedback $stamp.${markdown ? 'md' : 'csv'}');
+    final f = File('${dir.path}/Belvin-Feedback $stamp.${markdown ? 'md' : 'csv'}');
     if (markdown) {
-      final b = StringBuffer('# Junels – Feedback ($stamp)\n\n${items.length} Bewertungen · Version $appVersion\n');
+      final b = StringBuffer('# Belvin – Feedback ($stamp)\n\n${items.length} Bewertungen · Version $appVersion\n');
       for (final it in items) {
         b.writeln('\n## ${it['wertung'] == 'gut' ? '👍' : '👎'} ${it['chat']} – ${it['datum']}');
         if (it['gruende']!.isNotEmpty) b.writeln('- **Gründe:** ${it['gruende']}');
@@ -4707,7 +4707,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   List<Lesson>? _lessons;
   File get _lessonsFile => File('${storage.root.path}/lessons.json');
 
-  /// Was Junels aus der Selbstdiagnose gelernt hat (aktive gehen in den System-Prompt).
+  /// Was Belvin aus der Selbstdiagnose gelernt hat (aktive gehen in den System-Prompt).
   List<Lesson> get lessons {
     if (_lessons != null) return _lessons!;
     try {
@@ -4797,7 +4797,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     final md = RemoteBackend.outboundFilter?.call(raw) ?? raw;
     final dir = Directory('${storage.root.path}/berichte')..createSync(recursive: true);
     final stamp = '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
-    final f = File('${dir.path}/Junels-Qualitaetsbericht $stamp.md');
+    final f = File('${dir.path}/Belvin-Qualitaetsbericht $stamp.md');
     await f.writeAsString(md);
     appLog('Qualität', 'Bericht: ${turns.length} Runden, ${issues.length} mit Problem → ${f.path}');
     return f;
@@ -4808,7 +4808,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     final acc = await smtpAccount();
     if (acc == null) return tr('Kein Mail-Konto eingerichtet (Einstellungen → Verbindungen → Tresor & Mail-Konto).');
     try {
-      await sendMail(acc, to: acc.from, subject: 'Junels – ${f.uri.pathSegments.last.replaceAll('.md', '')}', body: await f.readAsString());
+      await sendMail(acc, to: acc.from, subject: 'Belvin – ${f.uri.pathSegments.last.replaceAll('.md', '')}', body: await f.readAsString());
       appLog('Qualität', 'Bericht an ${acc.from} geschickt');
       return null;
     } catch (e) {
@@ -4858,7 +4858,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   String conversationMarkdown(Conversation c) {
     final b = StringBuffer('# ${c.title.trim().isEmpty ? 'Chat' : c.title.trim()}\n\n');
     final d = c.updated;
-    b.writeln('_Aus Junels · ${d.day}.${d.month}.${d.year}_\n');
+    b.writeln('_Aus Belvin · ${d.day}.${d.month}.${d.year}_\n');
     for (final e in c.entries) {
       final text = e.text.trim();
       if (e.role == 'user') {
@@ -4868,7 +4868,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       }
       final cards = e.cards;
       if (text.isEmpty && cards.isEmpty) continue;
-      b.writeln('**Junels:**\n');
+      b.writeln('**Belvin:**\n');
       if (text.isNotEmpty) b.writeln('$text\n');
       for (final k in cards) {
         final title = '${k['title'] ?? ''}'.trim(), link = '${k['link'] ?? ''}'.trim(), note = '${k['note'] ?? ''}'.trim();
@@ -5773,13 +5773,13 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   /// Vollständiger Text, den das Modell bekommt (für die Vorschau) – ohne Werkzeugbeschreibungen.
   String systemPromptPreview({bool voice = false}) => _systemText(voice: voice);
 
-  /// Wer Junels ist und was es kann – gegen „Ich bin Gemma, ein Sprachmodell ohne Internetzugang“.
+  /// Wer Belvin ist und was es kann – gegen „Ich bin Gemma, ein Sprachmodell ohne Internetzugang“.
   String agentIdentity({bool online = true}) => isEnglish
-      ? 'You are Junels, an AI agent inside an app – not a bare language model. The app runs tools for you'
+      ? 'You are Belvin, an AI agent inside an app – not a bare language model. The app runs tools for you'
           '${online ? ' (web search, reading web pages, files, calendar, documents …)' : ''}. Never say you are just a language model, '
           'cannot search or have no internet access, and never name the underlying model or its maker. If a tool would help, use it. '
           'Answer directly and personally, like a helpful person – never talk about the question, "the user" or your approach.'
-      : 'Du bist Junels, ein KI-Agent in einer App – kein reines Sprachmodell. Die App führt Werkzeuge für dich aus'
+      : 'Du bist Belvin, ein KI-Agent in einer App – kein reines Sprachmodell. Die App führt Werkzeuge für dich aus'
           '${online ? ' (Websuche, Webseiten lesen, Dateien, Kalender, Dokumente …)' : ''}. Sag nie, du seist nur ein Sprachmodell, '
           'könntest nicht suchen oder hättest keinen Internetzugang, und nenne nie das zugrunde liegende Modell oder seinen Hersteller. '
           'Hilft ein Werkzeug, nutze es. Antworte direkt und persönlich in Du-Form, wie ein hilfsbereiter Mensch – '
@@ -5843,7 +5843,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       {List<AgentTool>? tools, String? requiredTool, Conversation? conv, bool interactive = false}) {
     final profile = activeProfile;
     final gLevel = guardLevelFor(conv ?? current);
-    // Leitplanken aus: trotzdem gelten die Regeln aus „Was Junels darf“ (Geld ausgeben fragt immer)
+    // Leitplanken aus: trotzdem gelten die Regeln aus „Was Belvin darf“ (Geld ausgeben fragt immer)
     final gs = GuardSession(level: gLevel == 'off' ? 'perms' : gLevel, config: guard, interactive: interactive && !headless);
     if (gLevel != 'off') system = '$system${Guard.systemText(guard, gLevel)}';
     final browsing = (tools ?? activeTools).any((t) => t.name == 'browser' || t.name == 'computer');
@@ -5927,7 +5927,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     return out;
   }
 
-  /// Nennt [text] eine App, die Junels bedienen darf (Name oder letzter Teil der Bundle-ID)?
+  /// Nennt [text] eine App, die Belvin bedienen darf (Name oder letzter Teil der Bundle-ID)?
   bool mentionsComputerApp(String text) {
     final t = text.toLowerCase();
     for (final a in allowedApps) {
@@ -6519,7 +6519,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       return false;
     }
     final t = cleanModelText(buf.toString()).trim();
-    // „Ich kann nicht im Internet suchen“ ist keine Antwort – dann sucht Junels selbst
+    // „Ich kann nicht im Internet suchen“ ist keine Antwort – dann sucht Belvin selbst
     if (t.length < 3 || _unsure.hasMatch(t) || deniesCapability(t) || isMetaAnswer(t)) {
       answer.text = '';
       onAnswer?.call('', false);
@@ -6530,7 +6530,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     return true;
   }
 
-  /// Das Modell hat abgesagt („kann nicht suchen“): Junels sucht selbst und lässt das Modell nur noch
+  /// Das Modell hat abgesagt („kann nicht suchen“): Belvin sucht selbst und lässt das Modell nur noch
   /// aus den Treffern antworten. Klappt auch das nicht, bleibt eine ehrliche Antwort statt der Absage.
   Future<void> _answerFromSearch(AgentBackend eng, List<ChatMessage> history, String input, ChatEntry answer,
       void Function(String, bool)? onAnswer, AgentTool search, ToolContext ctx) async {
@@ -6735,7 +6735,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     if (eng == null || m == null || running || (warming && on == null)) return;
     // Im Hintergrund nicht auf Vorrat rechnen (Android beendet die App sonst wegen Rechenzeit)
     if (_backgroundSince != null && on == null) return;
-    unawaited(BackgroundWork.begin('warm', isEnglish ? 'Junels is getting ready …' : 'Junels macht sich bereit …'));
+    unawaited(BackgroundWork.begin('warm', isEnglish ? 'Belvin is getting ready …' : 'Belvin macht sich bereit …'));
     try {
       await _warmUp(voice: voice, on: on, model: model, eng: eng, m: m);
     } finally {
@@ -6879,7 +6879,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
 
   // ------------------------------------------------------------ Magnitude (schnelle Engine auf diesem Rechner)
 
-  /// Magnitude-Anbieter, über den der Junels-Rechner seine Geräte bedient (null = eigenes geladenes Modell).
+  /// Magnitude-Anbieter, über den der Belvin-Rechner seine Geräte bedient (null = eigenes geladenes Modell).
   RemoteBackend? _magnitudeHost;
 
   ProviderConfig? get magnitudeProvider => providers.where((p) => p.kind == ProviderKind.magnitude && p.enabled).firstOrNull;
@@ -6898,7 +6898,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     settings.magnitudeOffered = true;
     await saveSettingsNow();
     await notifyUser(NotifyKind.info, tr('Magnitude gefunden'),
-        tr('Auf diesem Rechner läuft Magnitude. Einbinden? Junels nutzt es dann als schnellen Rechner – auch für deine anderen Geräte, verschlüsselt.'),
+        tr('Auf diesem Rechner läuft Magnitude. Einbinden? Belvin nutzt es dann als schnellen Rechner – auch für deine anderen Geräte, verschlüsselt.'),
         source: 'magnitude', actions: [(tr('Einbinden'), 'magnitude:add')]);
   }
 
@@ -6937,7 +6937,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         : null;
   }
 
-  // ------------------------------------------------------------ Junels-Rechner (z. B. Mac mini)
+  // ------------------------------------------------------------ Belvin-Rechner (z. B. Mac mini)
 
   ComputeHost? computeHost;
   String? computeHostError;
@@ -6960,7 +6960,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         code: code,
         name: Platform.localHostname.replaceAll('.local', ''),
         // Mit Magnitude auf diesem Rechner rechnet Magnitude (schneller) – Magnitude selbst bleibt auf 127.0.0.1,
-        // die Geräte kommen nur verschlüsselt über den Junels-Rechner dran
+        // die Geräte kommen nur verschlüsselt über den Belvin-Rechner dran
         engine: () => _magnitudeHost ?? engine,
         modelName: () => _magnitudeHost != null ? 'Magnitude · ${_magnitudeHost!.config.model}' : loadedModel?.displayName ?? '',
         onLog: (t, {error = false}) => appLog('Rechner', t, error: error),
@@ -6969,7 +6969,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       computeHost = h;
       computeHostError = null;
       // solange er bereitsteht, im Hintergrund wach bleiben
-      unawaited(BackgroundWork.begin('rechner', 'Junels-Rechner ist bereit'));
+      unawaited(BackgroundWork.begin('rechner', 'Belvin-Rechner ist bereit'));
     } catch (e) {
       computeHostError = '$e';
       appLog('Rechner', 'Start fehlgeschlagen: $e', error: true);
@@ -7000,7 +7000,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
-  /// Mit einem Junels-Rechner koppeln: Verbindung prüfen, als eigenen Server eintragen und für Chats nutzen.
+  /// Mit einem Belvin-Rechner koppeln: Verbindung prüfen, als eigenen Server eintragen und für Chats nutzen.
   /// Gibt null zurück oder eine Fehlermeldung.
   Future<String?> connectCompute(String address, String code, {bool useNow = true}) async {
     try {
@@ -7027,7 +7027,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       appLog('Rechner', 'Koppeln mit $address: $e', error: true);
       return '$e'.contains('403') || '$e'.contains('Kopplungscode')
           ? 'Der Kopplungscode passt nicht zu diesem Rechner.'
-          : 'Rechner nicht erreichbar ($address). Läuft dort Junels mit „Als Rechner bereitstellen“ und seid ihr im selben Netz?';
+          : 'Rechner nicht erreichbar ($address). Läuft dort Belvin mit „Als Rechner bereitstellen“ und seid ihr im selben Netz?';
     }
   }
 
@@ -7378,7 +7378,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   /// Anzeige einer Modell-Vorgabe.
   String modelChoiceLabel(String v) => modelChoices(current: v).firstWhere((x) => x.$1 == v, orElse: () => (v, v)).$2;
 
-  /// Ein bestimmtes Modell holen: 'p:<Anbieter>' (Cloud, eigener Server, Junels-Rechner) oder 'm:<lokales Modell>' (wird geladen,
+  /// Ein bestimmtes Modell holen: 'p:<Anbieter>' (Cloud, eigener Server, Belvin-Rechner) oder 'm:<lokales Modell>' (wird geladen,
   /// später geht es zurück zum gewohnten). null = gibt es nicht oder gerade nicht erreichbar.
   Future<(AgentBackend?, String?, bool)?> pinnedBackend(String spec) async {
     if (spec.startsWith('p:')) {
@@ -8107,7 +8107,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     unawaited(Future<void>.delayed(const Duration(minutes: 2), curateSkills));
   }
 
-  /// „Teilen an Junels“ / Dateien aufs Dock-Symbol: als Anhang bzw. Text ins Eingabefeld.
+  /// „Teilen an Belvin“ / Dateien aufs Dock-Symbol: als Anhang bzw. Text ins Eingabefeld.
   Future<void> receiveShared(SharedContent c) async {
     final errors = <String>[];
     for (final (path, name) in c.files) {
@@ -8119,7 +8119,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       // darum erst zeigen, was gefragt wird, und nur nach Bestätigung abschicken.
       final shown = c.text.length > 600 ? '${c.text.substring(0, 600)} …' : c.text;
       final ok = await deviceBridge.confirm('Frage aus einem Link ausführen?',
-          'Ein Link oder Kurzbefehl möchte Junels diesen Auftrag geben:\n\n$shown\n\nNur bestätigen, wenn du das selbst ausgelöst hast.');
+          'Ein Link oder Kurzbefehl möchte Belvin diesen Auftrag geben:\n\n$shown\n\nNur bestätigen, wenn du das selbst ausgelöst hast.');
       if (ok && !running) {
         newConversation();
         unawaited(send(c.text));
@@ -8193,7 +8193,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Mac: Ordner für die Dateihilfe freigeben.
   Future<void> addGrantedFolder() async {
-    final f = await deviceBridge.pickFolder(message: 'Ordner freigeben: Junels darf hier Dateien suchen, umbenennen und verschieben');
+    final f = await deviceBridge.pickFolder(message: 'Ordner freigeben: Belvin darf hier Dateien suchen, umbenennen und verschieben');
     if (f == null) return;
     settings.grantedFolders.add({'id': f['id']!, 'name': f['name'] ?? '', 'path': f['path'] ?? ''});
     await storage.saveSettings(settings);
@@ -8822,7 +8822,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           'Magnitude',
           p == null
               ? tr('Magnitude antwortet nicht – läuft die App bzw. „magnitude serve“?')
-              : '${tr('Eingebunden')}: ${p.model}. ${tr('Deine anderen Geräte nutzen es verschlüsselt über den Junels-Rechner.')}',
+              : '${tr('Eingebunden')}: ${p.model}. ${tr('Deine anderen Geräte nutzen es verschlüsselt über den Belvin-Rechner.')}',
           source: 'magnitude')));
       return true;
     }
@@ -9396,7 +9396,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       final raw = onAnswer;
       onAnswer = (t, done) => raw(cleanSpokenAnswer(t, userInput: input, hidden: [voiceTurnHint(), _voiceHidden ?? '']), done);
     }
-    // Junels zieht sich passend zur Anfrage an – und nach der Antwort eine Weile später wieder um
+    // Belvin zieht sich passend zur Anfrage an – und nach der Antwort eine Weile später wieder um
     final wear = settings.costumeByTask && !noHistory ? costumeForRequest(input) : null;
     if (wear != null) {
       _costumeTimer?.cancel();
@@ -9623,7 +9623,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         onAnswer?.call('', true);
         return;
       }
-      // Eine Anweisung (Prompt) wird ein Skill – beschreibt sie aber ein Werkzeug mit Oberfläche, baut Junels ein Gadget
+      // Eine Anweisung (Prompt) wird ein Skill – beschreibt sie aber ein Werkzeug mit Oberfläche, baut Belvin ein Gadget
       if (body != null && looksLikePrompt(body) && (kind == 'skill' || !looksLikeApp(body))) {
         final sk = skillFromPrompt(body);
         final names = sk.inputNames;
@@ -9980,10 +9980,10 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         ? const <KnowledgeHit>[]
         : knowledge.search(turnInput, only: kOnly).where((h) => rag.contains(h.chunk.url)).toList();
     if (rag.isNotEmpty) turnInput = '$rag\n\nFrage des Nutzers: $turnInput';
-    // Fragen zu Junels selbst („wie funktioniert die Selbstanalyse?“): mit der eingebauten Hilfe beantworten
+    // Fragen zu Belvin selbst („wie funktioniert die Selbstanalyse?“): mit der eingebauten Hilfe beantworten
     final helpCtx = calc == null && skill == null && isAppQuestion(input) ? appKnowledgeFor(input) : '';
     if (helpCtx.isNotEmpty) {
-      turnInput = 'Aus der Junels-Hilfe (so funktioniert die App, in der du läufst – erkläre es dem Nutzer kurz in eigenen Worten, '
+      turnInput = 'Aus der Belvin-Hilfe (so funktioniert die App, in der du läufst – erkläre es dem Nutzer kurz in eigenen Worten, '
           'Du-Form, mit dem Weg in der App):\n$helpCtx\n\nFrage des Nutzers: $turnInput';
       appLog('Agent', 'Frage zur App – Hilfe-Artikel als Zusammenhang');
     }
@@ -10542,7 +10542,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       final acts = answer.error == null ? noticeActions(conv, answer) : const <(String, String)>[];
       final waits = acts.isNotEmpty;
       unawaited(notifyUser(answer.error != null ? NotifyKind.warnung : (waits ? NotifyKind.aktion : NotifyKind.ergebnis),
-          answer.error != null ? 'Fehler in „${conv.title}“' : (waits ? 'Junels wartet auf dich: ${conv.title}' : 'Antwort ist fertig: ${conv.title}'),
+          answer.error != null ? 'Fehler in „${conv.title}“' : (waits ? 'Belvin wartet auf dich: ${conv.title}' : 'Antwort ist fertig: ${conv.title}'),
           body.length > 200 ? '${body.substring(0, 200)}…' : body,
           target: conv.id, source: 'chat:${conv.id}', actions: acts));
     }
@@ -11197,11 +11197,11 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         handOver: (m) => browser.handOver('🙋 $m'),
         isStopped: () => _pilotStop,
         confirmSubmit: (button, summary) async {
-          // Bist du gerade nicht in der App, kommt die Frage als Mitteilung mit „Ja“/„Nein“ – Junels wartet im Hintergrund
+          // Bist du gerade nicht in der App, kommt die Frage als Mitteilung mit „Ja“/„Nein“ – Belvin wartet im Hintergrund
           final away = WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed;
           final viaNotice = _pilotConfirm = Completer<bool>();
           if (!settings.browserShowActions || away) {
-            unawaited(notifyUser(NotifyKind.aktion, 'Junels braucht deine Bestätigung', 'Soll ich „$button“ klicken?\n\n${summary.length > 300 ? '${summary.substring(0, 300)}…' : summary}',
+            unawaited(notifyUser(NotifyKind.aktion, 'Belvin braucht deine Bestätigung', 'Soll ich „$button“ klicken?\n\n${summary.length > 300 ? '${summary.substring(0, 300)}…' : summary}',
                 target: conv.id, source: 'confirm:${conv.id}', actions: [('Ja, „$button“', 'pilotyes:${conv.id}'), ('Nein', 'pilotno:${conv.id}')]));
           }
           final ok = await Future.any([browser.confirm('Jetzt „$button“ klicken?', 'Das löst den Vorgang verbindlich aus.\n\n$summary'), viaNotice.future]);

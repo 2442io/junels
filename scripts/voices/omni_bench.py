@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Hört Qwen3-Omni deutsche Sprache so gut wie Parakeet?
-Echte Sprachaufnahmen (FLEURS de_de) + gesprochene Junels-Fragen (Kokoro).
+Echte Sprachaufnahmen (FLEURS de_de) + gesprochene Belvin-Fragen (Kokoro).
 1) Wörtliche Abschrift: Wortfehlerrate (WER) Parakeet vs. Qwen3-Omni
 2) Direkt hören: Qwen3-Omni beantwortet gesprochene Fragen (zum Ansehen)"""
 import csv, io, os, re, subprocess, sys, tarfile, time, urllib.request, wave
@@ -51,7 +51,7 @@ with tarfile.open(tar) as t:
             items.append((p, want[name]))
 print(f"{len(items)} echte Aufnahmen", flush=True)
 
-# ---- Parakeet (wie in Junels)
+# ---- Parakeet (wie in Belvin)
 pk = "sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8"
 if not os.path.isdir(pk):
     dl("https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/" + pk + ".tar.bz2", pk + ".tar.bz2")
@@ -119,6 +119,6 @@ for q in QUESTIONS:
     m = int(len(x) * 16000 / a.sample_rate)
     x16 = np.interp(np.linspace(0, len(x) - 1, m), np.arange(len(x)), x).astype(np.float32)
     p = f"clips/q{QUESTIONS.index(q)}.wav"; save_wav(p, x16)
-    ans, dt = omni(p, "Du bist Junels, ein hilfreicher Sprachassistent. Antworte kurz auf Deutsch auf das, was der Nutzer gesagt hat. "
+    ans, dt = omni(p, "Du bist Belvin, ein hilfreicher Sprachassistent. Antworte kurz auf Deutsch auf das, was der Nutzer gesagt hat. "
                       "Wenn er etwas tun lassen will (Erinnerung, Nachricht), sag in einem Satz, was du tun würdest.", n=120)
     print(f"\n  Gesagt:  {q}\n  Antwort: {ans}  ({dt:.0f} s)", flush=True)

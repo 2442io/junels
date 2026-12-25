@@ -1,5 +1,5 @@
 // Benachrichtigungen: sechs Arten (Aktion, Warnung, Erinnerung, Ergebnis, Info, Ruhig) mit Farbe, Symbol und
-// Lautstärke, ein Postfach in der App, Ruhezeiten und Bündeln. Konzept: „Junels – Konzept Benachrichtigungen“.
+// Lautstärke, ein Postfach in der App, Ruhezeiten und Bündeln. Konzept: „Belvin – Konzept Benachrichtigungen“.
 
 import 'dart:async';
 import 'dart:convert';
@@ -212,7 +212,7 @@ class Notifier extends ChangeNotifier {
   /// Meldung ins Postfach legen und – je nach Art und Einstellungen – als Push zustellen.
   Future<void> send(NotifyKind kind, String title, String body,
       {String? target, String source = '', DateTime? at, bool inboxOnly = false, List<(String, String)> actions = const []}) async {
-    title = title.trim().isEmpty ? 'Junels' : title.trim();
+    title = title.trim().isEmpty ? 'Belvin' : title.trim();
     body = body.trim();
     final now = DateTime.now();
     // Kam dieselbe Meldung schon über den Abgleich vom anderen Gerät, nicht noch einmal anlegen

@@ -237,7 +237,7 @@ class _AgentTeamPageState extends State<AgentTeamPage> {
                           icon: _improving
                               ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
                               : const Icon(Icons.auto_fix_high, size: 18),
-                          label: Text(_improving ? tr('Junels verbessert …') : tr('Mit KI verbessern')),
+                          label: Text(_improving ? tr('Belvin verbessert …') : tr('Mit KI verbessern')),
                         ),
                         if (_beforeImprove != null && !_improving)
                           TextButton.icon(
@@ -437,7 +437,7 @@ class _AgentTeamPageState extends State<AgentTeamPage> {
                           Text(tr('Leitung'), style: const TextStyle(fontWeight: FontWeight.w600)),
                           Text(
                             team.leadId.isEmpty || !app.profiles.any((p) => p.id == team.leadId)
-                                ? tr('Junels selbst – verteilt den Auftrag, fügt zusammen, bessert nach')
+                                ? tr('Belvin selbst – verteilt den Auftrag, fügt zusammen, bessert nach')
                                 : '${app.profiles.firstWhere((p) => p.id == team.leadId).name} – ${tr('leitet mit seinem System-Prompt')}',
                             style: t.bodySmall?.copyWith(color: c.muted),
                           ),
@@ -451,7 +451,7 @@ class _AgentTeamPageState extends State<AgentTeamPage> {
                           app.saveTeam(team);
                         },
                         itemBuilder: (_) => [
-                          CheckedPopupMenuItem(value: '__junels__', checked: team.leadId.isEmpty, child: Text(tr('Junels selbst (Standard)'))),
+                          CheckedPopupMenuItem(value: '__junels__', checked: team.leadId.isEmpty, child: Text(tr('Belvin selbst (Standard)'))),
                           const PopupMenuDivider(),
                           for (final p in app.profiles) CheckedPopupMenuItem(value: p.id, checked: team.leadId == p.id, child: Text(p.name)),
                         ],
@@ -523,7 +523,7 @@ class _AgentTeamPageState extends State<AgentTeamPage> {
                     tr('Jedes Mitglied darf nachschlagen (Web, Wissensbasis, Kalender lesen, rechnen). Mit „Darf“ schaltest du je Mitglied frei: E-Mail und WhatsApp '
                         '(als Entwurf – raus geht es erst mit deiner Freigabe im Chat), Termine eintragen, Dateien erstellen. Kaufen und Bezahlen gibt es im Team nicht. '
                         'Im Modus Hybrid rechnet das Team am Hybrid-Ziel (Cloud oder eigener Server), sonst dort, wo auch der Chat rechnet. '
-                        'Internet: Agents, deren Profil das Internet erlaubt, schlagen ohne Rückfrage nach – sonst fragt Junels einmal vor dem Start.'),
+                        'Internet: Agents, deren Profil das Internet erlaubt, schlagen ohne Rückfrage nach – sonst fragt Belvin einmal vor dem Start.'),
                     style: t.bodySmall,
                   ),
                 ),
@@ -565,7 +565,7 @@ class _MemberRow extends StatefulWidget {
       required this.onEdit,
       this.suggested = ''});
 
-  /// Zuständigkeit, die Junels aus dem System-Prompt dieses Agents ableitet – gilt, solange das Feld leer ist.
+  /// Zuständigkeit, die Belvin aus dem System-Prompt dieses Agents ableitet – gilt, solange das Feld leer ist.
   final String suggested;
   final VoidCallback onEdit;
   final TeamMember member;
@@ -739,7 +739,7 @@ String _no(int i) => (i + 1).toString().padLeft(2, '0');
 class TeamMap extends StatelessWidget {
   const TeamMap({super.key, required this.members, this.run, this.review = true, this.command = '', this.lead = ''});
 
-  /// Name des leitenden Agents; leer = Junels selbst
+  /// Name des leitenden Agents; leer = Belvin selbst
   final String lead;
 
   /// (Name, Zuständigkeit)

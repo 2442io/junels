@@ -107,7 +107,7 @@ class _KnowledgeClustersViewState extends State<KnowledgeClustersView> {
               ),
             ]),
             Text(
-                tr('Junels vergleicht die Wörter aller Quellen (ohne KI-Modell, am Gerät) und gruppiert ähnliche. '
+                tr('Belvin vergleicht die Wörter aller Quellen (ohne KI-Modell, am Gerät) und gruppiert ähnliche. '
                     'Ein Thema als Cluster speichern hält die Auswahl fest.'),
                 style: t.bodySmall),
             const SizedBox(height: 8),
@@ -185,7 +185,7 @@ Future<void> editCluster(BuildContext context, KnowledgeCluster? existing, {bool
           const SizedBox(height: 10),
           TextField(
             controller: name,
-            decoration: InputDecoration(labelText: tr('Name'), hintText: tr('z. B. Steuern, Projekt Junels, Gesundheit')),
+            decoration: InputDecoration(labelText: tr('Name'), hintText: tr('z. B. Steuern, Projekt Belvin, Gesundheit')),
             onChanged: (_) => set(() {}),
           ),
           const SizedBox(height: 14),

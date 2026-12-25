@@ -512,7 +512,7 @@ class _QualityState extends State<_Quality> {
       SwitchListTile(
         contentPadding: EdgeInsets.zero,
         title: Text(tr('Wöchentlicher Qualitätsbericht')),
-        subtitle: Text(tr('Junels prüft einmal pro Woche Chats und Protokoll: was nicht beantwortet werden konnte, welche Modelle und Werkzeuge haken. Daraus lernt Junels Erfahrungen (unten, abschaltbar) und schlägt neue Funktionen vor. Private Chats bleiben außen vor, Passwörter und Kontonummern werden geschwärzt.')),
+        subtitle: Text(tr('Belvin prüft einmal pro Woche Chats und Protokoll: was nicht beantwortet werden konnte, welche Modelle und Werkzeuge haken. Daraus lernt Belvin Erfahrungen (unten, abschaltbar) und schlägt neue Funktionen vor. Private Chats bleiben außen vor, Passwörter und Kontonummern werden geschwärzt.')),
         value: app.settings.qualityWeekly,
         onChanged: (v) async {
           app.settings.qualityWeekly = v;
@@ -540,14 +540,14 @@ class _QualityState extends State<_Quality> {
           OutlinedButton.icon(
             onPressed: () => NativeFiles.share(f.path),
             icon: const Icon(Icons.ios_share, size: 16),
-            label: Text(f.uri.pathSegments.last.replaceAll('Junels-Qualitaetsbericht ', '').replaceAll('.md', '')),
+            label: Text(f.uri.pathSegments.last.replaceAll('Belvin-Qualitaetsbericht ', '').replaceAll('.md', '')),
           ),
       ]),
       const SizedBox(height: 14),
-      Text(tr('Was Junels gelernt hat'), style: t.titleSmall),
+      Text(tr('Was Belvin gelernt hat'), style: t.titleSmall),
       const SizedBox(height: 4),
       if (app.lessons.isEmpty)
-        Text(tr('Noch nichts – nach der ersten Selbstdiagnose stehen hier Erfahrungen, die Junels künftig beachtet.'), style: t.bodySmall)
+        Text(tr('Noch nichts – nach der ersten Selbstdiagnose stehen hier Erfahrungen, die Belvin künftig beachtet.'), style: t.bodySmall)
       else
         for (final l in app.lessons)
           Row(children: [

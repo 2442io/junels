@@ -390,7 +390,7 @@ class _GraphPageState extends State<GraphPage> with SingleTickerProviderStateMix
             Text(tr('Dein Wissensnetz ist noch leer'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
             Text(
-              tr('Erzähl Junels von deinen Projekten und Produkten – er trägt sie ein und verbindet sie. Oder lies deine GitHub-Repos ein – das geht ganz ohne Sprachmodell. '
+              tr('Erzähl Belvin von deinen Projekten und Produkten – er trägt sie ein und verbindet sie. Oder lies deine GitHub-Repos ein – das geht ganz ohne Sprachmodell. '
                   'Dann zeigt er dir, was doppelt gebaut ist, wo Lücken sind und was zusammenpasst.'),
               textAlign: TextAlign.center,
               style: const TextStyle(color: Colors.white70),
@@ -453,12 +453,12 @@ class _GraphPageState extends State<GraphPage> with SingleTickerProviderStateMix
               if (n.sources.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
-                  child: Text('${tr('Quelle')}: ${n.sources.take(3).join(', ')}${n.byAgent ? ' · ${tr('von Junels eingetragen')}' : ''}',
+                  child: Text('${tr('Quelle')}: ${n.sources.take(3).join(', ')}${n.byAgent ? ' · ${tr('von Belvin eingetragen')}' : ''}',
                       style: const TextStyle(fontSize: 11.5, color: Colors.white54)),
                 ),
               const SizedBox(height: 6),
               Wrap(spacing: 4, children: [
-                TextButton.icon(icon: const Icon(Icons.chat_bubble_outline, size: 18), label: Text(tr('Junels fragen')), onPressed: () => _ask(app, n)),
+                TextButton.icon(icon: const Icon(Icons.chat_bubble_outline, size: 18), label: Text(tr('Belvin fragen')), onPressed: () => _ask(app, n)),
                 TextButton.icon(icon: const Icon(Icons.edit_outlined, size: 18), label: Text(tr('Bearbeiten')), onPressed: () => _edit(app, n)),
                 TextButton.icon(icon: const Icon(Icons.link, size: 18), label: Text(tr('Verbinden')), onPressed: () => _link(app, n)),
                 TextButton.icon(
@@ -522,7 +522,7 @@ class _GraphPageState extends State<GraphPage> with SingleTickerProviderStateMix
             },
           ),
           const SizedBox(height: 8),
-          Text(tr('Aufzählungen in den Dateien werden zu Funktionen – daraus erkennt Junels Doppeltes und Lücken.'), style: const TextStyle(fontSize: 12.5, color: Colors.white60)),
+          Text(tr('Aufzählungen in den Dateien werden zu Funktionen – daraus erkennt Belvin Doppeltes und Lücken.'), style: const TextStyle(fontSize: 12.5, color: Colors.white60)),
         ]),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c), child: Text(tr('Abbrechen'))),
@@ -637,7 +637,7 @@ class _GraphPageState extends State<GraphPage> with SingleTickerProviderStateMix
                 child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   Text(tr('Quellen des Wissensnetzes'), style: Theme.of(c).textTheme.titleLarge),
                   const SizedBox(height: 4),
-                  Text(tr('Angebundene Quellen liest Junels beim Aktualisieren neu ein – neue Projekte, Funktionen und Einträge kommen dazu.'),
+                  Text(tr('Angebundene Quellen liest Belvin beim Aktualisieren neu ein – neue Projekte, Funktionen und Einträge kommen dazu.'),
                       style: const TextStyle(fontSize: 13, color: Colors.white60)),
                   const SizedBox(height: 10),
                   for (final s in list)
@@ -696,7 +696,7 @@ class _GraphPageState extends State<GraphPage> with SingleTickerProviderStateMix
           decoration: InputDecoration(
               labelText: tr('Konto, Organisation oder Repo'),
               helperMaxLines: 3,
-              helperText: tr('z. B. github.com/2442io – Junels trägt alle öffentlichen Repos mit Funktionen (aus der README) und Technik ein. Geht ohne Sprachmodell.')),
+              helperText: tr('z. B. github.com/2442io – Belvin trägt alle öffentlichen Repos mit Funktionen (aus der README) und Technik ein. Geht ohne Sprachmodell.')),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c), child: Text(tr('Abbrechen'))),
@@ -744,7 +744,7 @@ class _GraphPageState extends State<GraphPage> with SingleTickerProviderStateMix
               TextField(controller: summary, maxLines: 3, minLines: 1, decoration: InputDecoration(labelText: tr('Was ist es?'))),
               TextField(controller: tags, decoration: InputDecoration(labelText: tr('Schlagwörter / Zielgruppe'), helperText: tr('mit Komma'))),
               if (type == 'produkt' || type == 'projekt')
-                TextField(controller: features, maxLines: 3, minLines: 1, decoration: InputDecoration(labelText: tr('Funktionen'), helperText: tr('mit Komma – daraus erkennt Junels Doppeltes und Lücken'))),
+                TextField(controller: features, maxLines: 3, minLines: 1, decoration: InputDecoration(labelText: tr('Funktionen'), helperText: tr('mit Komma – daraus erkennt Belvin Doppeltes und Lücken'))),
               if (type == 'funktion' || type == 'technik')
                 TextField(controller: partOf, decoration: InputDecoration(labelText: tr('Gehört zu (Produkt/Projekt)'), helperText: tr('mit Komma'))),
             ]),
@@ -918,7 +918,7 @@ class _GraphPageState extends State<GraphPage> with SingleTickerProviderStateMix
                       ),
                     FilledButton.tonalIcon(
                       icon: const Icon(Icons.auto_awesome),
-                      label: Text(tr('Mit Junels vertiefen')),
+                      label: Text(tr('Mit Belvin vertiefen')),
                       onPressed: () async {
                         Navigator.pop(c);
                         Navigator.of(context).popUntil((r) => r.isFirst);
@@ -1032,7 +1032,7 @@ class _GraphPageState extends State<GraphPage> with SingleTickerProviderStateMix
               const SizedBox(height: 12),
               OutlinedButton.icon(
                 icon: const Icon(Icons.auto_awesome),
-                label: Text(tr('Junels ausführlich bewerten lassen')),
+                label: Text(tr('Belvin ausführlich bewerten lassen')),
                 onPressed: () async {
                   Navigator.pop(c);
                   Navigator.of(context).popUntil((r) => r.isFirst);

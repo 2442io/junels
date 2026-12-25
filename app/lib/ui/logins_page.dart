@@ -1,4 +1,4 @@
-// Anmeldungen im Tresor: Junels meldet dich beim Begleiten selbst an – nach Fingerabdruck, ohne dass die KI das Passwort sieht.
+// Anmeldungen im Tresor: Belvin meldet dich beim Begleiten selbst an – nach Fingerabdruck, ohne dass die KI das Passwort sieht.
 
 import 'package:flutter/material.dart';
 
@@ -81,9 +81,9 @@ class _LoginsPageState extends State<LoginsPage> {
       floatingActionButton: FloatingActionButton.extended(onPressed: () => _edit(), icon: const Icon(Icons.add), label: Text(tr('Anmeldung'))),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 100), children: [
         Text(
-            tr('Beim Begleiten meldet Junels dich auf diesen Websites selbst an. Vorher bestätigst du mit Fingerabdruck, Gesicht oder Gerätecode. '
+            tr('Beim Begleiten meldet Belvin dich auf diesen Websites selbst an. Vorher bestätigst du mit Fingerabdruck, Gesicht oder Gerätecode. '
                 'Die Zugangsdaten liegen verschlüsselt im Tresor des Geräts und gehen direkt in die Felder – die KI sieht sie nie, auch nicht in der Cloud. '
-                'Zahlungen gibt Junels immer an dich ab.'),
+                'Zahlungen gibt Belvin immer an dich ab.'),
             style: t.bodySmall?.copyWith(color: c.muted)),
         const SizedBox(height: 12),
         if (_list.isEmpty)

@@ -1,6 +1,6 @@
 // Excel-Datei (.xlsx) erzeugen und bestehende Mappen gezielt ändern – ohne Abhängigkeiten.
 // Zahlen, Datum, Prozent und Euro werden als echte Werte gespeichert, Formeln als Formeln
-// (deutsche Funktionsnamen wie SUMME werden übersetzt). Einfache Formeln rechnet Junels selbst vor,
+// (deutsche Funktionsnamen wie SUMME werden übersetzt). Einfache Formeln rechnet Belvin selbst vor,
 // damit auch Programme ohne Neuberechnung (Vorschau, Numbers) gleich das Ergebnis zeigen.
 
 import 'dart:convert';
@@ -537,10 +537,10 @@ Uint8List buildXlsx(List<SheetSpec> sheets, {String title = '', SlideDesign? des
     ..addString('docProps/core.xml',
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" '
         'xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">'
-        '<dc:title>${xmlEscape(title)}</dc:title><dc:creator>Junels (KI)</dc:creator><dc:description>Mit KI erzeugt (Junels) – bitte prüfen.</dc:description>'
+        '<dc:title>${xmlEscape(title)}</dc:title><dc:creator>Belvin (KI)</dc:creator><dc:description>Mit KI erzeugt (Belvin) – bitte prüfen.</dc:description>'
         '<dcterms:created xsi:type="dcterms:W3CDTF">${now}Z</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">${now}Z</dcterms:modified></cp:coreProperties>')
     ..addString('docProps/app.xml',
-        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>Junels</Application></Properties>')
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>Belvin</Application></Properties>')
     ..addString('xl/workbook.xml',
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
         'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView/></bookViews><sheets>'
@@ -774,7 +774,7 @@ class XlsxBook {
   }
 
   /// Ergebnisse ALLER Formeln im Blatt neu vorrechnen (sonst zeigen Vorschau-Programme alte Summen);
-  /// was Junels nicht rechnen kann, verliert seinen alten Wert und wird beim Öffnen berechnet.
+  /// was Belvin nicht rechnen kann, verliert seinen alten Wert und wird beim Öffnen berechnet.
   void _refreshCached(String path) {
     final (values, formulas) = cells(path);
     if (formulas.isEmpty) return;

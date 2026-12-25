@@ -99,7 +99,7 @@ enum JunelsFiles {
         center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
           guard granted else { return }
           let content = UNMutableNotificationContent()
-          content.title = args["title"] as? String ?? "Junels"
+          content.title = args["title"] as? String ?? "Belvin"
           content.body = args["body"] as? String ?? ""
           // Art der Meldung: Untertitel, Ton, Unterbrechung, farbiges Symbol (Konzept „Benachrichtigungen“)
           let kind = args["kind"] as? String ?? "info"

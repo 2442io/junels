@@ -1,5 +1,5 @@
 // Werkzeuge fürs Gerät: E-Mail, WhatsApp, Anrufen, Kalender, Kontakte und (Mac)
-// Dateien. Junels bereitet nur vor – senden, anrufen und speichern bestätigt der
+// Dateien. Belvin bereitet nur vor – senden, anrufen und speichern bestätigt der
 // Nutzer in der jeweiligen App bzw. per Rückfrage.
 
 import 'notify_tool.dart' show parseWhen;

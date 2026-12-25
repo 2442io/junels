@@ -14,7 +14,7 @@ class DeviceAuth {
 
   static Future<DeviceAuthResult> confirm(String reason) async {
     try {
-      final r = await _ch.invokeMethod<String>('authenticate', {'reason': reason, 'title': 'Junels'});
+      final r = await _ch.invokeMethod<String>('authenticate', {'reason': reason, 'title': 'Belvin'});
       return switch (r) {
         'ok' => DeviceAuthResult.ok,
         'nolock' => DeviceAuthResult.noLock,

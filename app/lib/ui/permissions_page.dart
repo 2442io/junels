@@ -1,4 +1,4 @@
-// „Was Junels darf“: eine Seite, je Fähigkeit nur Darf / Fragt / Nie.
+// „Was Belvin darf“: eine Seite, je Fähigkeit nur Darf / Fragt / Nie.
 // Gilt immer – auch wenn die Leitplanken (Guardrails) aus sind. Geld ausgeben fragt immer vorher.
 // Die feinen Einstellungen (Budgets, Themen, Schwärzen, eigene Regeln) liegen unter „Erweitert“.
 
@@ -48,7 +48,7 @@ class _PermissionsPageState extends State<PermissionsPage> {
     }
 
     return Scaffold(
-      appBar: AppBar(title: Text(tr('Was Junels darf'))),
+      appBar: AppBar(title: Text(tr('Was Belvin darf'))),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [

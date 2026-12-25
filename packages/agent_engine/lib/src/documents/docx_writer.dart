@@ -195,7 +195,7 @@ String _styles(SlideDesign d) {
       '<w:style w:type="paragraph" w:styleId="Caption"><w:name w:val="caption"/><w:basedOn w:val="Normal"/><w:qFormat/>'
       '<w:pPr><w:jc w:val="center"/></w:pPr><w:rPr><w:i/><w:color w:val="${d.muted}"/><w:sz w:val="18"/></w:rPr></w:style>'
       '<w:style w:type="paragraph" w:styleId="Footer"><w:name w:val="footer"/><w:basedOn w:val="Normal"/><w:rPr><w:color w:val="${d.muted}"/><w:sz w:val="16"/></w:rPr></w:style>'
-      '<w:style w:type="table" w:styleId="JunelsTabelle"><w:name w:val="Junels Tabelle"/><w:tblPr><w:tblBorders>'
+      '<w:style w:type="table" w:styleId="JunelsTabelle"><w:name w:val="Belvin Tabelle"/><w:tblPr><w:tblBorders>'
       '<w:top w:val="single" w:sz="4" w:color="BFBFBF"/><w:bottom w:val="single" w:sz="4" w:color="BFBFBF"/>'
       '<w:insideH w:val="single" w:sz="4" w:color="D9D9D9"/></w:tblBorders><w:tblCellMar><w:left w:w="100" w:type="dxa"/><w:right w:w="100" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style>'
       '</w:styles>';
@@ -264,10 +264,10 @@ Uint8List buildDocx({required String title, required String markdown, ImageResol
     ..addString('docProps/core.xml',
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" '
         'xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">'
-        '<dc:title>${xmlEscape(title)}</dc:title><dc:creator>Junels (KI)</dc:creator><dc:description>${xmlEscape(aiDisclaimer)}</dc:description>'
+        '<dc:title>${xmlEscape(title)}</dc:title><dc:creator>Belvin (KI)</dc:creator><dc:description>${xmlEscape(aiDisclaimer)}</dc:description>'
         '<dcterms:created xsi:type="dcterms:W3CDTF">${now}Z</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">${now}Z</dcterms:modified></cp:coreProperties>')
     ..addString('docProps/app.xml',
-        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>Junels</Application></Properties>')
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>Belvin</Application></Properties>')
     ..addString('word/document.xml', doc)
     ..addString('word/styles.xml', _styles(d))
     ..addString('word/numbering.xml', docxNumbering(body.orderedNums))

@@ -405,7 +405,7 @@ class CreatePresentationTool extends AgentTool {
       '![kurze Bildbeschreibung auf Englisch](auto) – es wird automatisch erzeugt (Bildmodell), oder ![](name.png) für ein vorhandenes Bild. '
       'Vorher mit generate_image erzeugte Bilder kommen automatisch auf Folien ohne Bild. '
       'Baue einen roten Faden: Einstieg → Etappen → Abschluss, Folientitel als Stationen. '
-      'design: passender Stil (reise, reise-landschaft, reise-vintage, reise-nacht, natur, business, technik, warm, elegant, bildung, gesundheit, junels = hell, freundlich, modern wie die Junels-Webseite) oder auto. '
+      'design: passender Stil (reise, reise-landschaft, reise-vintage, reise-nacht, natur, business, technik, warm, elegant, bildung, gesundheit, junels = hell, freundlich, modern wie die Belvin-Webseite) oder auto. '
       'vorlage: Links oder Dateinamen von Beispielbildern oder PowerPoint/Word/Excel-Vorlagen des Nutzers – Farben, Schriften und Folienmaster werden übernommen.'
       '${DesignLibrary.describe}';
   @override
@@ -713,7 +713,7 @@ class FileSource {
 }
 
 /// Einzelne Folien, Abschnitte oder Zellen einer Datei ändern, statt alles neu zu machen.
-/// Präsentationen, PDF- und Word-Dokumente von Junels über ihren Markdown; fremde Word-/Excel-Dateien
+/// Präsentationen, PDF- und Word-Dokumente von Belvin über ihren Markdown; fremde Word-/Excel-Dateien
 /// (Anhänge) direkt im Dateiformat – deren Layout bleibt erhalten, geändert wird eine Kopie.
 class EditFileTool extends AgentTool {
   EditFileTool(this.out, {this.onSnapshot});
@@ -746,7 +746,7 @@ class EditFileTool extends AgentTool {
     return a == 'einfuegen' ? 'Inhalt angehängt' : 'Inhalt $verb';
   }
 
-  /// Kopie von Datei + Junels-Quelle in einen eigenen Ordner; gibt ihn zurück.
+  /// Kopie von Datei + Belvin-Quelle in einen eigenen Ordner; gibt ihn zurück.
   static Future<String?> snapshot(File f, Directory base) async {
     try {
       final dir = Directory('${base.path}/.schnappschuesse/${DateTime.now().millisecondsSinceEpoch}');
@@ -858,7 +858,7 @@ class EditFileTool extends AgentTool {
       case 'raw-docx':
         return _word(f, name, action, abschnitt, inhalt, suchen, ctx);
     }
-    // Text ersetzen in Junels-Dokumenten
+    // Text ersetzen in Belvin-Dokumenten
     if (suchen.isNotEmpty) {
       if (!src.content.contains(suchen)) throw ToolException('„$suchen“ kommt in $name nicht vor.');
       final n = suchen.allMatches(src.content).length;
@@ -944,7 +944,7 @@ class EditFileTool extends AgentTool {
     return '$name: $done. Design und übrige ${deck ? 'Folien' : 'Abschnitte'} unverändert.${made > 0 ? ' $made Bild(er) neu erzeugt.' : ''}';
   }
 
-  /// Junels-Datei aus geändertem Markdown neu erzeugen → Anzahl neuer Bilder
+  /// Belvin-Datei aus geändertem Markdown neu erzeugen → Anzahl neuer Bilder
   Future<int> _rebuild(File f, FileSource src, String newTitle, String content0, ToolContext ctx) async {
     final (content, made) = await autoImages(out, content0, ctx);
     switch (src.type) {

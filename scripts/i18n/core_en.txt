@@ -131,7 +131,7 @@
 133|Good morning
 134|Hello
 135|Good evening
-136|Welcome to Junels
+136|Welcome to Belvin
 137|Your AI agent runs on this device. The system check examines your device and loads the right model –
 138|or connect your own server or a cloud provider.
 140|Choose a model to get started.
@@ -179,7 +179,7 @@
 184|Load a model or set up a provider first
 185|Add a comment – the agent takes it into account right away …
 186|Preparing model … (you can already type)
-187|Ask Junels or give it a task …
+187|Ask Belvin or give it a task …
 188|Stop
 189|Comment on the running task
 190|Recipient missing
@@ -193,14 +193,14 @@
 198|Open in WhatsApp
 199|Edit
 200|Discard
-201|Set up sending directly from Junels
+201|Set up sending directly from Belvin
 202|Edit e-mail
 203|To (e-mail address)
 204|To (number)
 205|Subject
 206|Apply
 207|Mail account
-208|With your mail account, Junels sends approved e-mails itself – only after you tap “Send” –
+208|With your mail account, Belvin sends approved e-mails itself – only after you tap “Send” –
 209|and can look at your inbox on request.
 210|Your e-mail address
 211|Password or app password
@@ -209,7 +209,7 @@
 214|Outgoing (SMTP)
 216|Read inbox
 217|Only sender, subject, date and status – for “What's been left undone?” and questions about mails.
-218|Junels changes nothing in your mailbox.
+218|Belvin changes nothing in your mailbox.
 219|Incoming (IMAP)
 220|The agent cannot read it.
 221|There is no vault on this system – the password only lasts until you quit.
@@ -229,7 +229,7 @@
 243|Back
 244|Next
 245|Image missing
-246|No network – Junels answers with the model on the device
+246|No network – Belvin answers with the model on the device
 247|No network
 249|Ask
 251|Allow internet for this chat?
@@ -270,10 +270,10 @@
 289|End
 290|Device voice active
 291|The selected voice was slower than real time on this device (long pauses between sentences).
-292|That's why Junels speaks with the device voice.
+292|That's why Belvin speaks with the device voice.
 293|Use the selected voice anyway
 294|Agent name
-295|e.g. Junels
+295|e.g. Belvin
 296|Only listen to the name
 297|Shortly after an answer, a follow-up works without the name. Interrupt: say the name or tap the circle.
 298|Talking interrupts
@@ -311,7 +311,7 @@
 340|Voice
 342|Connections
 343|Extensions
-344|MCP servers, Junels for other programs, web access, control apps
+344|MCP servers, Belvin for other programs, web access, control apps
 346|MCP servers
 349|Access
 353|Calendar, device & folders
@@ -337,7 +337,7 @@
 375|Address
 376|Customer number
 378|Websites & permissions
-379|What Junels may do in the browser: fill in, submit, never pay
+379|What Belvin may do in the browser: fill in, submit, never pay
 381|Permission
 382|Submit
 383|Ask first
@@ -368,7 +368,7 @@
 420|Changelog
 421|Update
 422|Self-test
-423|Junels checks itself – report to share
+423|Belvin checks itself – report to share
 425|Diagnosis
 426|doesn't work
 427|Log
@@ -381,7 +381,7 @@
 436|Answers are ready immediately, but it uses memory
 437|MCP store & servers
 438|Connect more tools (Slack, Gmail, Notion, GitHub …)
-439|Junels for other programs
+439|Belvin for other programs
 440|Off · let Claude Desktop, n8n, Dify … use your skills and processes
 441|Web access
 442|Sign-ins for web APIs and platforms (API keys, Google, SSO)
@@ -402,7 +402,7 @@
 459|Load own file
 460|No new .gguf files found in the app folder.
 461|Take over from app folder
-462|Put the .gguf file into the “Offline Agent” folder via Finder (USB) and take it over – without a copy.
+462|Put the .gguf file into the “Belvin” folder via Finder (USB) and take it over – without a copy.
 463|Or choose it from the Files app via “Load model”.
 464|Copy the .gguf file to the device via USB, AirDrop or a file manager, then choose it here.
 465|Remove model?
@@ -467,8 +467,8 @@
 533|Run by themselves at the set time. You'll find the results collected under “Results”.
 534|Instructions for recurring tasks – call them in chat with /command or let them be recognized automatically.
 535|Several steps in a row (e.g. search → summarize → save as Word → push).
-536|Junels notifies you when something changes on a web page or about a topic.
-537|Everything Junels can do for you and handles on its own – in one place.
+536|Belvin notifies you when something changes on a web page or about a topic.
+537|Everything Belvin can do for you and handles on its own – in one place.
 538|Only entries with problems – tap for all
 540|Nothing scheduled yet
 541|A scheduled task is a skill with a time – e.g. the most important news as a table every morning.
@@ -478,10 +478,10 @@
 545|Draft a skill
 546|My skills
 547|No flows yet
-548|Describe in one sentence what should happen in sequence – Junels builds the steps.
+548|Describe in one sentence what should happen in sequence – Belvin builds the steps.
 549|Describe flow
 550|No watches yet
-551|Price, date, web page or topic – Junels checks regularly and notifies you about changes.
+551|Price, date, web page or topic – Belvin checks regularly and notifies you about changes.
 552|Watch something
 553|Where shall we start?
 554|Do something regularly
@@ -490,7 +490,7 @@
 557|Write the instructions once, then /command in chat
 558|Notify when a price, page or topic changes
 559|Connect several steps
-560|Describe a flow – Junels builds it
+560|Describe a flow – Belvin builds it
 561|Appointments, weather and news every morning.
 562|Prepare appointments
 563|Mon–Fri 7:30: a note per appointment with company, website, questions and goals.
@@ -506,19 +506,19 @@
 574|Push notification as soon as an appointment is over – one tap opens the draft.
 575|Create new
 576|Get it done on the web once
-577|Task in one sentence – Junels does it now in the browser (without creating a skill)
+577|Task in one sentence – Belvin does it now in the browser (without creating a skill)
 578|Scheduled task
 579|Runs by itself at a set time – result under “Results”
 581|Instructions for a recurring task, called via /command
-582|Several steps – describe it, Junels builds it
+582|Several steps – describe it, Belvin builds it
 583|Notify when something changes
 584|Empty flow
 585|Build it yourself from blocks
 586|SKILL.md, ZIP or link
-587|What should Junels get done on the web?
+587|What should Belvin get done on the web?
 588|e.g. Find the 5 cheapest e-bikes under €2,000 on geizhals.at and make a table
-589|Junels plans the steps, works in the built-in browser and checks every step.
-590|You do sign-ins, CAPTCHAs and payments yourself – Junels waits.
+589|Belvin plans the steps, works in the built-in browser and checks every step.
+590|You do sign-ins, CAPTCHAs and payments yourself – Belvin waits.
 591|Start
 592|Running
 593|Paused
@@ -536,17 +536,17 @@
 606|Paste text
 608|Flow taken over – paused until you turn it on
 609|Recorded flow
-610|Fill in name and “What should Junels do?” – or show it
+610|Fill in name and “What should Belvin do?” – or show it
 611|Run as web job
-612|Junels plans, does it on its own in the browser and checks every step.
+612|Belvin plans, does it on its own in the browser and checks every step.
 613|Keeps running in the background – progress in “Results”.
 614|Show me
-615|Show it once in the browser yourself – Junels writes the instructions from it and replays it afterwards.
+615|Show it once in the browser yourself – Belvin writes the instructions from it and replays it afterwards.
 616|Replayed exactly like this.
 618|Record again
 619|Steps
 621|Where does it start?
-622|Junels opens the page in the built-in browser. Just show the flow – search, filter, fill in.
+622|Belvin opens the page in the built-in browser. Just show the flow – search, filter, fill in.
 623|Save it with “Done” at the top of the browser. Passwords and other 🔒 fields are never recorded.
 624|Start page
 625|e.g. geizhals.at
@@ -572,8 +572,8 @@
 645|Icon
 646|Name
 647|e.g. Collect invoices
-648|What should Junels do?
-649|In your own words – or show it below under “Get it done on the web”, then Junels writes this
+648|What should Belvin do?
+649|In your own words – or show it below under “Get it done on the web”, then Belvin writes this
 651|When
 652|The result should look like this
 653|Get it done on the web
@@ -583,7 +583,7 @@
 657|When to use
 658|e.g. When I want to compile my invoices for the month
 659|Recognize automatically
-660|Junels uses the skill when your message matches the description – otherwise only via /command
+660|Belvin uses the skill when your message matches the description – otherwise only via /command
 661|Details that are asked for
 662|e.g. month, account
 663|Tools, internet & model
@@ -602,17 +602,17 @@
 677|Remove flow
 678|Knowledge & examples (optional)
 679|Facts, phrasing, an example result – included every time it's used
-680|references/, scripts/, assets/ – Junels only reads them when needed
+680|references/, scripts/, assets/ – Belvin only reads them when needed
 681|Add file
 682|Test
-684|This is how Junels replays the flow. Inputs in {curly braces} are placeholders –
-685|If Junels can't find a button anymore, the model steps in for this step.
+684|This is how Belvin replays the flow. Inputs in {curly braces} are placeholders –
+685|If Belvin can't find a button anymore, the model steps in for this step.
 686|Value
 687|e.g. {searchterm} for a placeholder
 688|Remove step
 689|Placeholders (defaults)
 690|New task
-691|Junels does these tasks at the set time and notifies you.
+691|Belvin does these tasks at the set time and notifies you.
 692|They run on every device where they're turned on.
 693|Tasks
 694|No scheduled tasks yet
@@ -626,7 +626,7 @@
 702|No templates yet
 703|In chat via ⚡ → “Save input as prompt” or here with “New template”.
 704|Clear history
-705|Everything Junels did for you – and how reliably your flows run.
+705|Everything Belvin did for you – and how reliably your flows run.
 706|Duration, success rate and tokens of your processes and external calls
 707|What the agent did
 708|No actions yet. Here you'll see e.g. “E-mail sent to Sara – you tapped ‘Send’”.
@@ -647,7 +647,7 @@
 725|All read
 726|No notifications
 727|Archived messages stay for 180 days and can be restored.
-728|Everything Junels reports to you lands here – even if you swiped the push away. Nothing disappears by itself.
+728|Everything Belvin reports to you lands here – even if you swiped the push away. Nothing disappears by itself.
 729|Waiting for you
 730|Older
 731|Earlier
@@ -666,7 +666,7 @@
 744|Done – postpone
 745|View
 746|Continue
-748|Junels only remembers this once you confirm it
+748|Belvin only remembers this once you confirm it
 749|Check
 751|Not viewed yet
 752|To do

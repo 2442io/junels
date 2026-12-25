@@ -1,5 +1,5 @@
 // Verlauf: alles an einem Ort, durchsuchbar – Chats, Gespräche (Voice), Mitschriften, was automatisch lief,
-// was Junels selbst erledigt hat, was ihm aufgefallen ist, Vorschläge und was er sich gemerkt hat.
+// was Belvin selbst erledigt hat, was ihm aufgefallen ist, Vorschläge und was er sich gemerkt hat.
 
 import 'package:flutter/material.dart';
 import 'inbox_page.dart' show InboxHub, HubTabs;
@@ -79,7 +79,7 @@ List<HistoryItem> collectHistory(AppController app) {
       c.getInheritedWidgetOfExactType<ShellNav>()?.go(AppSection.chat);
     }));
   }
-  // Was Junels selbst erledigt hat
+  // Was Belvin selbst erledigt hat
   for (final a in app.activity.items) {
     out.add(HistoryItem('erledigt', a.title, _snip([a.detail, a.approval].where((s) => s.isNotEmpty).join(' · ')), a.time,
         '${a.title} ${a.detail} ${a.approval}'.toLowerCase(), (c) {

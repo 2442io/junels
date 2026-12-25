@@ -1,4 +1,4 @@
-// „Meine Daten“ (zum Ausfüllen von Formularen) und „Websites & Freigaben“ (wie frei Junels im Web handeln darf).
+// „Meine Daten“ (zum Ausfüllen von Formularen) und „Websites & Freigaben“ (wie frei Belvin im Web handeln darf).
 
 import 'dart:async';
 import 'dart:io';
@@ -18,7 +18,7 @@ Future<void> openMyData(BuildContext context) =>
 Future<void> openSitePolicy(BuildContext context) =>
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SitePolicyPage()));
 
-/// Fragt, welches Daten-Profil Junels verwenden soll. Rückgabe: Profil-Id, '' = keine gespeicherten Daten, null = abgebrochen.
+/// Fragt, welches Daten-Profil Belvin verwenden soll. Rückgabe: Profil-Id, '' = keine gespeicherten Daten, null = abgebrochen.
 Future<String?> chooseDataProfile(BuildContext context, String purpose, List<DataProfile> profiles) {
   String label(String k) => k.startsWith('kunde:') ? 'Nr. ${k.substring(6)}' : (myDataFields.where((f) => f.$1 == k).firstOrNull?.$2 ?? k);
   return showDialog<String>(
@@ -45,7 +45,7 @@ Future<String?> chooseDataProfile(BuildContext context, String purpose, List<Dat
                     onTap: () => Navigator.pop(ctx, p.id),
                   ),
                 ),
-              Text('Die Wahl gilt für diesen Chat. Junels trägt nur ein, was im gewählten Profil steht.', style: t.bodySmall?.copyWith(color: c.muted)),
+              Text('Die Wahl gilt für diesen Chat. Belvin trägt nur ein, was im gewählten Profil steht.', style: t.bodySmall?.copyWith(color: c.muted)),
             ]),
           ),
         ),
@@ -153,7 +153,7 @@ class _MyDataPageState extends State<MyDataPage> {
             color: c.amberSoft,
             child: Text(
                 'Deine Daten sind verschlüsselt gespeichert, aber der Schlüssel im ${Platform.isMacOS ? 'Schlüsselbund' : 'Geräte-Tresor'} '
-                'war gerade nicht lesbar. Es wurde nichts gelöscht. Bitte Junels neu starten und den Zugriff auf den Schlüsselbund erlauben.',
+                'war gerade nicht lesbar. Es wurde nichts gelöscht. Bitte Belvin neu starten und den Zugriff auf den Schlüsselbund erlauben.',
                 style: t.bodyMedium),
           ),
         ),
@@ -168,9 +168,9 @@ class _MyDataPageState extends State<MyDataPage> {
         Panel(
           color: c.mintSoft,
           child: Text(
-              'Junels füllt Formulare damit aus. Die Werte trägt Junels direkt ins Formular ein – das KI-Modell sieht sie nicht, '
+              'Belvin füllt Formulare damit aus. Die Werte trägt Belvin direkt ins Formular ein – das KI-Modell sieht sie nicht, '
               'nur welche Felder gefüllt wurden. ${app.dataEncrypted ? 'Gespeichert wird verschlüsselt, nur auf diesem Gerät. ' : 'Gespeichert wird nur auf diesem Gerät. '}'
-              'Du kannst mehrere Profile anlegen (z. B. „Alles“ und „Nur das Nötigste“) – gibt es mehr als eines, fragt Junels vor dem Ausfüllen, welches es nehmen soll. '
+              'Du kannst mehrere Profile anlegen (z. B. „Alles“ und „Nur das Nötigste“) – gibt es mehr als eines, fragt Belvin vor dem Ausfüllen, welches es nehmen soll. '
               'Sozialversicherungsnummer, IBAN, Ausweis und Passwörter gehören nicht hierher.',
               style: t.bodySmall),
         ),
@@ -284,7 +284,7 @@ class _MyDataPageState extends State<MyDataPage> {
               if (n.isEmpty || v.isEmpty) return;
               if (sensitiveField.hasMatch(n)) {
                 ScaffoldMessenger.of(context)
-                    .showSnackBar(const SnackBar(content: Text('Kontonummern, IBAN, Ausweis- oder SV-Nummern speichert Junels hier nicht.')));
+                    .showSnackBar(const SnackBar(content: Text('Kontonummern, IBAN, Ausweis- oder SV-Nummern speichert Belvin hier nicht.')));
                 return;
               }
               setState(() {
@@ -364,7 +364,7 @@ class _SitePolicyPageState extends State<SitePolicyPage> {
     return Scaffold(
       appBar: JAppBar(title: const Text('Websites & Freigaben')),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 60), children: [
-        Text('So frei darf Junels im Browser handeln. Fragt Junels nach, kannst du mit „Hier immer“ eine Website freigeben.',
+        Text('So frei darf Belvin im Browser handeln. Fragt Belvin nach, kannst du mit „Hier immer“ eine Website freigeben.',
             style: t.bodySmall?.copyWith(color: c.muted)),
         const SizedBox(height: 14),
         Panel(
@@ -379,7 +379,7 @@ class _SitePolicyPageState extends State<SitePolicyPage> {
               _save();
             })),
             row('Zahlen', 'Kaufen, bezahlen, Karte oder Konto eingeben', Text('nie – das machst immer du', style: t.bodyMedium?.copyWith(color: c.red))),
-            row('Anmelden', 'Passwort, ID Austria, Passkey, CAPTCHA', Text('machst immer du – Junels wartet und macht danach weiter', style: t.bodyMedium)),
+            row('Anmelden', 'Passwort, ID Austria, Passkey, CAPTCHA', Text('machst immer du – Belvin wartet und macht danach weiter', style: t.bodyMedium)),
           ]),
         ),
         const SizedBox(height: 18),

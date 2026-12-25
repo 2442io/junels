@@ -66,7 +66,7 @@ class JobPanel extends StatelessWidget {
           ],
           const SizedBox(height: 8),
           for (var i = 0; i < j.steps.length; i++) _step(context, j, i),
-          // Seite, auf der Junels gerade arbeitet
+          // Seite, auf der Belvin gerade arbeitet
           if (j.active && host.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 4),

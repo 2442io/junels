@@ -96,7 +96,7 @@ Future<void> startFlow(BuildContext context, Workflow wf, {String? startAt, Valu
   unawaited(app.flows.run(wf, startAt: startAt));
 }
 
-/// Neuen Ablauf in eigenen Worten beschreiben – Junels baut ihn und öffnet den Editor.
+/// Neuen Ablauf in eigenen Worten beschreiben – Belvin baut ihn und öffnet den Editor.
 Future<void> describeNewFlow(BuildContext context) async {
   final app = AppScope.read(context);
   final nav = Navigator.of(context);
@@ -133,7 +133,7 @@ Future<void> describeNewFlow(BuildContext context) async {
   );
   ctrl.dispose();
   if (text == null || text.isEmpty) return;
-  m.showSnackBar(const SnackBar(content: Text('Junels baut den Ablauf …')));
+  m.showSnackBar(const SnackBar(content: Text('Belvin baut den Ablauf …')));
   final wf = await app.flows.generate(text);
   await app.flows.upsert(wf);
   nav.push(MaterialPageRoute(builder: (_) => FlowEditor(id: wf.id)));
@@ -196,7 +196,7 @@ class _FlowsPageState extends State<FlowsPage> {
     }
   }
 
-  /// Ablauf in eigenen Worten beschreiben – Junels baut daraus den Prozess.
+  /// Ablauf in eigenen Worten beschreiben – Belvin baut daraus den Prozess.
   Future<void> _describe() async {
     final ctrl = TextEditingController();
     final text = await showSheet<String>(
@@ -319,7 +319,7 @@ class _FlowsPageState extends State<FlowsPage> {
                 child: ListTile(leading: Icon(Icons.dashboard_customize_outlined), title: Text('Aus Vorlage'), subtitle: Text('Fertige Abläufe für den Alltag'))),
             PopupMenuItem(
                 value: 'describe',
-                child: ListTile(leading: Icon(Icons.auto_awesome), title: Text('Ablauf beschreiben'), subtitle: Text('Junels baut den Prozess'))),
+                child: ListTile(leading: Icon(Icons.auto_awesome), title: Text('Ablauf beschreiben'), subtitle: Text('Belvin baut den Prozess'))),
             PopupMenuItem(
                 value: 'watch',
                 child: ListTile(leading: Icon(Icons.radar), title: Text('Webseite oder Thema beobachten'), subtitle: Text('Melden, wenn sich etwas ändert'))),
@@ -350,7 +350,7 @@ class _FlowsPageState extends State<FlowsPage> {
                 const PageHeader(
                   icon: Icons.account_tree_outlined,
                   title: 'Prozesse & Beobachtungen',
-                  subtitle: 'Abläufe, die Junels selbständig ausführt – nach Zeitplan, wenn sich etwas ändert oder per Klick.',
+                  subtitle: 'Abläufe, die Belvin selbständig ausführt – nach Zeitplan, wenn sich etwas ändert oder per Klick.',
                 ),
                 // ---- Erzeugen per Prompt (nur solange es noch nichts gibt – sonst über „+“)
                 if (flows.isEmpty && app.watchlist.items.isEmpty) Panel(
@@ -2568,11 +2568,11 @@ class _NodeInspectorState extends State<_NodeInspector> {
           const SizedBox(height: 4),
           Text(
               switch (plat) {
-                AgentPlatform.n8n => 'In n8n einen „Webhook“-Knoten (POST) anlegen und dessen Production-URL hier eintragen. Junels schickt {"eingabe": …, "prozess": …}. Antwort mit „Respond to Webhook“ – Feld output/text wird übernommen.',
+                AgentPlatform.n8n => 'In n8n einen „Webhook“-Knoten (POST) anlegen und dessen Production-URL hier eintragen. Belvin schickt {"eingabe": …, "prozess": …}. Antwort mit „Respond to Webhook“ – Feld output/text wird übernommen.',
                 AgentPlatform.dify => 'Workflow-App: …/v1/workflows/run, Chat-App: …/v1/chat-messages. Zugang: „Bearer“ mit dem App-API-Schlüssel.',
                 AgentPlatform.flowise => 'Adresse des Chatflows: …/api/v1/prediction/<id>. Zugang nur, wenn der Flow geschützt ist (Bearer).',
                 AgentPlatform.langflow => 'Adresse: …/api/v1/run/<flow-id>. Zugang: API-Schlüssel im Header „x-api-key“.',
-                AgentPlatform.webhook => 'Junels schickt {"text": …} per POST. Antwortfelder output/text/result werden übernommen, sonst die ganze Antwort.',
+                AgentPlatform.webhook => 'Belvin schickt {"text": …} per POST. Antwortfelder output/text/result werden übernommen, sonst die ganze Antwort.',
               },
               style: t.bodySmall),
           const SizedBox(height: 12),
@@ -2658,7 +2658,7 @@ class _NodeInspectorState extends State<_NodeInspector> {
         children.add(SwitchListTile(
           contentPadding: EdgeInsets.zero,
           title: const Text('Als Web-Job im Browser'),
-          subtitle: const Text('Junels plant, erledigt es selbstständig im eingebauten Browser und prüft jeden Schritt. '
+          subtitle: const Text('Belvin plant, erledigt es selbstständig im eingebauten Browser und prüft jeden Schritt. '
               'Fortschritt in „Ergebnisse“. Nur solange die App offen ist.'),
           value: n.config['job'] == true,
           onChanged: (v) => setState(() => _set('job', v)),

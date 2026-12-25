@@ -1,8 +1,8 @@
-// Anruf-Assistent: Junels führt ein Telefonat (z. B. Termin vereinbaren).
+// Anruf-Assistent: Belvin führt ein Telefonat (z. B. Termin vereinbaren).
 //
 // Stufe 1 (ohne Telefon-Anbieter): Das Telefonat läuft auf einem Telefon im Lautsprecher-Modus
-// bzw. am Mac über das iPhone (FaceTime). Junels hört über das Mikrofon zu und spricht über den
-// Lautsprecher. Abwechselnd sprechen: Während Junels spricht, wird nicht zugehört (sonst hört
+// bzw. am Mac über das iPhone (FaceTime). Belvin hört über das Mikrofon zu und spricht über den
+// Lautsprecher. Abwechselnd sprechen: Während Belvin spricht, wird nicht zugehört (sonst hört
 // es seine eigene Stimme über das Telefon).
 //
 //  abgehoben → Begrüßung („KI-Assistent im Auftrag von …“) → Anliegen → zuhören → antworten … → Ergebnis
@@ -133,7 +133,7 @@ class CallSession {
   bool get live => phase.value == CallPhase.live;
   bool get waiting => phase.value == CallPhase.waiting;
 
-  /// Was Junels beim Warten aufs Abheben gerade hört (Freizeichen, Ansage …).
+  /// Was Belvin beim Warten aufs Abheben gerade hört (Freizeichen, Ansage …).
   final waitNote = ValueNotifier<String>('');
   Future<void>? _prepared;
   Timer? _waitTimer;
@@ -162,7 +162,7 @@ class CallSession {
         await out.warmUp();
       }();
 
-  /// Gewählt: Junels hört mit und beginnt von selbst, sobald sich jemand meldet.
+  /// Gewählt: Belvin hört mit und beginnt von selbst, sobald sich jemand meldet.
   /// Freizeichen, Stille und Ansagen (Mailbox, Warteschleife) lösen nichts aus.
   Future<void> waitForAnswer() async {
     if (phase.value != CallPhase.setup) return;
@@ -171,7 +171,7 @@ class CallSession {
       error.value = tr('Für den Anruf-Assistenten wird eine Spracherkennung gebraucht (Einstellungen → Sprache).');
       return;
     }
-    waitNote.value = tr('Junels hört zu …');
+    waitNote.value = tr('Belvin hört zu …');
     tape.value = false;
     _waitVad.reset();
     phase.value = CallPhase.waiting;
@@ -202,7 +202,7 @@ class CallSession {
   }
 
   /// Beim Warten etwas gehört: Hat sich ein Mensch gemeldet?
-  /// Die Warte-Ansicht zeigt immer, was gehört wurde – auch wenn Junels noch nicht beginnt.
+  /// Die Warte-Ansicht zeigt immer, was gehört wurde – auch wenn Belvin noch nicht beginnt.
   Future<void> _maybeAnswered(Float32List pcm) async {
     if (isRingTone(pcm)) {
       waitNote.value = tr('Es läutet …');
@@ -227,7 +227,7 @@ class CallSession {
       // Musik oder Geräusch ohne Worte (Warteschleife)
       if (pcm.length >= 16000 * 4) {
         tape.value = true;
-        waitNote.value = tr('Musik oder Geräusche ohne Worte – Junels wartet auf einen Menschen.');
+        waitNote.value = tr('Musik oder Geräusche ohne Worte – Belvin wartet auf einen Menschen.');
       }
       return;
     }
@@ -235,7 +235,7 @@ class CallSession {
     final nonstop = pcm.length >= 16000 * 5.6;
     if (isAnnouncement(text) || nonstop) {
       tape.value = true;
-      waitNote.value = '${tr('Es läuft ein Band – Junels wartet auf einen Menschen. Gehört')}: „$text“';
+      waitNote.value = '${tr('Es läuft ein Band – Belvin wartet auf einen Menschen. Gehört')}: „$text“';
       voiceLog('Anruf: Band/Ansage – $text');
       return;
     }
@@ -314,12 +314,12 @@ class CallSession {
     }
     if (!live) return;
     final t = turn.value;
-    // Während Junels spricht nicht zuhören (sonst hört es seine eigene Stimme übers Telefon)
+    // Während Belvin spricht nicht zuhören (sonst hört es seine eigene Stimme übers Telefon)
     if (t == CallTurn.speaking || DateTime.now().isBefore(_deafUntil)) return;
     final ev = _vad.add(frame);
     if (ev == VadEvent.speechStart) {
       _speechAt = DateTime.now();
-      // Gegenüber redet weiter, während Junels noch überlegt → nicht dazwischenreden: Antwort verwerfen, weiter zuhören
+      // Gegenüber redet weiter, während Belvin noch überlegt → nicht dazwischenreden: Antwort verwerfen, weiter zuhören
       if (t == CallTurn.thinking || t == CallTurn.transcribing) _yield();
       turn.value = CallTurn.hearing;
     }
@@ -356,7 +356,7 @@ class CallSession {
     _parts++;
     if (junk) {
       tape.value = true;
-      waitNote.value = tr('Musik oder Geräusche ohne Worte – Junels wartet auf einen Menschen.');
+      waitNote.value = tr('Musik oder Geräusche ohne Worte – Belvin wartet auf einen Menschen.');
       return;
     }
     _addLine(false, text);
@@ -365,7 +365,7 @@ class CallSession {
     _carry = _carry.isEmpty ? text : '$_carry $text';
     if (isAnnouncement(text) || _parts >= 2) {
       tape.value = true;
-      waitNote.value = tr('Es läuft ein Band – Junels antwortet, sobald es eine Pause macht.');
+      waitNote.value = tr('Es läuft ein Band – Belvin antwortet, sobald es eine Pause macht.');
     }
     // Hört das Reden genau am Schnitt auf, käme kein weiteres Stück: dann jetzt antworten
     final full = _carry;
@@ -539,7 +539,7 @@ class CallSession {
     turn.value = CallTurn.listening;
   }
 
-  /// Nutzer übernimmt selbst: Junels verstummt sofort.
+  /// Nutzer übernimmt selbst: Belvin verstummt sofort.
   Future<void> takeOver() => end(reason: tr('Du hast übernommen'));
 
   Future<void> end({String reason = ''}) async {
@@ -590,7 +590,7 @@ class CallSession {
             : '**${tr('Kein Termin')}:** ${o.failure.isEmpty ? endReason : o.failure}';
     final b = StringBuffer('$head\n\n_${tr('Dauer')}: ${secs ~/ 60}:${(secs % 60).toString().padLeft(2, '0')} min_\n\n**${tr('Mitschrift')}**\n');
     for (final l in lines.value) {
-      b.writeln('- ${l.agent ? 'Junels' : (brief.who.trim().isEmpty ? tr('Gegenüber') : brief.who.trim())}: ${l.text}');
+      b.writeln('- ${l.agent ? 'Belvin' : (brief.who.trim().isEmpty ? tr('Gegenüber') : brief.who.trim())}: ${l.text}');
     }
     c.entries.add(ChatEntry(role: 'assistant', text: b.toString().trim()));
     app.conversations.insert(0, c);

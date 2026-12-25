@@ -201,7 +201,7 @@ class _MacSidebarState extends State<MacSidebar> {
             child: SafeArea(
               right: false,
               child: Column(children: [
-                // Kopf: Junels und Einklappen
+                // Kopf: Belvin und Einklappen
                 SizedBox(
                   height: 60,
                   child: Row(children: [
@@ -209,7 +209,7 @@ class _MacSidebarState extends State<MacSidebar> {
                     if (!small) ...[
                       const SizedBox(width: 30, height: 30, child: JunelsFigure(mood: JunelsMood.idle, size: 30)),
                       const SizedBox(width: 10),
-                      const Expanded(child: Text('Junels', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700))),
+                      const Expanded(child: Text('Belvin', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700))),
                     ],
                     IconButton(
                       tooltip: small ? tr('Leiste aufklappen') : tr('Leiste einklappen'),

@@ -68,7 +68,7 @@ class OfflineAgentApp extends StatelessWidget {
             valueListenable: controller.language,
             builder: (context, lang, _) => MaterialApp(
               key: ValueKey('app-$lang'),
-              title: 'Junels',
+              title: 'Belvin',
               debugShowCheckedModeBanner: false,
               // „Begleiter“ hat einen festen mittleren Ton – unabhängig von Hell/Dunkel
               theme: style == 'begleiter' ? buildTheme(Brightness.dark, slate: true) : buildTheme(Brightness.light, warm: style == 'junels'),

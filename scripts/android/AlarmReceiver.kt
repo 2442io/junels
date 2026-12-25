@@ -12,12 +12,12 @@ class AlarmReceiver : BroadcastReceiver() {
             Intent.ACTION_BOOT_COMPLETED, "android.intent.action.MY_PACKAGE_REPLACED" -> JunelsNative.applySchedule(ctx)
             "junels.NOTIFY" -> {
                 val id = intent.getIntExtra("nid", 7)
-                JunelsNative.notify(ctx, intent.getStringExtra("title") ?: "Junels", intent.getStringExtra("body") ?: "", null, id, intent.getStringExtra("kind"))
+                JunelsNative.notify(ctx, intent.getStringExtra("title") ?: "Belvin", intent.getStringExtra("body") ?: "", null, id, intent.getStringExtra("kind"))
                 JunelsNative.noteFired(ctx, id)
             }
             "junels.SNOOZE", "junels.SNOOZE_1H" -> {
                 val id = intent.getIntExtra("nid", 7)
-                JunelsNative.snooze(ctx, id, intent.getStringExtra("title") ?: "Junels", intent.getStringExtra("body") ?: "",
+                JunelsNative.snooze(ctx, id, intent.getStringExtra("title") ?: "Belvin", intent.getStringExtra("body") ?: "",
                     intent.getStringExtra("kind") ?: "erinnerung", if (intent.action == "junels.SNOOZE_1H") 60 else 10)
             }
             "junels.DONE" -> {

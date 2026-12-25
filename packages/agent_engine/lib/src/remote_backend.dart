@@ -25,10 +25,10 @@ enum ProviderKind {
   ollama('Ollama (On-Prem)', 'http://192.168.1.10:11434/v1', 'qwen3:8b', true),
   compatible('OpenAI-kompatibler Server (On-Prem)', 'http://192.168.1.10:8000/v1', '', true),
   /// Magnitude (magnitude.dev): schnelle lokale Engine auf diesem Rechner. Nur über 127.0.0.1 – andere Geräte
-  /// kommen verschlüsselt über den Junels-Rechner dran, Magnitude selbst bleibt vom Netz getrennt.
+  /// kommen verschlüsselt über den Belvin-Rechner dran, Magnitude selbst bleibt vom Netz getrennt.
   magnitude('Magnitude (dieser Rechner)', 'http://127.0.0.1:10100/v1', '', true),
-  /// Eigener Rechner mit Junels (z. B. Mac mini): verschlüsselt im eigenen Netz, „Schlüssel“ = Kopplungscode.
-  junels('Junels-Rechner (eigener Mac)', '192.168.1.20', '', true);
+  /// Eigener Rechner mit Belvin (z. B. Mac mini): verschlüsselt im eigenen Netz, „Schlüssel“ = Kopplungscode.
+  junels('Belvin-Rechner (eigener Mac)', '192.168.1.20', '', true);
 
   const ProviderKind(this.label, this.defaultUrl, this.defaultModel, this.onPrem);
   final String label;
@@ -178,7 +178,7 @@ class RemoteBackend implements AgentBackend {
         ProviderKind.openrouter => {
             if (apiKey?.isNotEmpty ?? false) 'authorization': 'Bearer $apiKey',
             'http-referer': 'https://github.com/2442io/junels',
-            'x-title': 'Junels',
+            'x-title': 'Belvin',
           },
         ProviderKind.api2442 => {if (apiKey?.isNotEmpty ?? false) 'x-api-key': apiKey!},
         _ => {if (apiKey?.isNotEmpty ?? false) 'authorization': 'Bearer $apiKey'},
@@ -307,7 +307,7 @@ class RemoteBackend implements AgentBackend {
   Stream<GenerationEvent> generate(String prompt,
       {String? grammar, SamplingParams sampling = const SamplingParams(), int maxTokens = 1024}) {
     _stop = false;
-    // eigener Junels-Rechner: Grammatik und Format übernimmt sein lokales Modell
+    // eigener Belvin-Rechner: Grammatik und Format übernimmt sein lokales Modell
     if (config.kind == ProviderKind.junels) {
       return computeGenerate(config.baseUrl, apiKey ?? '', decode(prompt),
           grammar: grammar, sampling: sampling, maxTokens: maxTokens, from: Platform.localHostname, onRequest: (r) => _req = r);
@@ -672,13 +672,13 @@ bool isOwnNetworkHost(String host) {
 String? transportProblem(Uri u, {ProviderKind? kind}) {
   if (kind == ProviderKind.junels) return null; // eigener Schlüssel: Ende-zu-Ende verschlüsselt (compute_link)
   if (kind == ProviderKind.magnitude && !isLoopbackHost(u.host)) {
-    return 'Magnitude nur auf diesem Rechner (127.0.0.1) – andere Geräte verbinden sich verschlüsselt über „Junels-Rechner“.';
+    return 'Magnitude nur auf diesem Rechner (127.0.0.1) – andere Geräte verbinden sich verschlüsselt über „Belvin-Rechner“.';
   }
   if (u.scheme == 'https') return null;
   if (u.scheme != 'http') return 'Adresse muss mit https:// beginnen.';
   if (isOwnNetworkHost(u.host)) return null;
   return 'Unverschlüsselte Verbindung (http) ins Internet blockiert – Schlüssel und Chats wären mitlesbar. Bitte https:// verwenden '
-      'oder den Server über VPN bzw. den Junels-Rechner anbinden.';
+      'oder den Server über VPN bzw. den Belvin-Rechner anbinden.';
 }
 
 /// Unverschlüsselt im eigenen Netz? (für einen Hinweis in den Einstellungen)

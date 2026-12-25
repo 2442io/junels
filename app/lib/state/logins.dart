@@ -1,4 +1,4 @@
-// Anmeldungen im Tresor: Benutzername + Passwort je Website. Junels trägt sie beim Begleiten selbst ein –
+// Anmeldungen im Tresor: Benutzername + Passwort je Website. Belvin trägt sie beim Begleiten selbst ein –
 // erst nach Fingerabdruck/Gesicht/Gerätecode, direkt in die Felder. Das Sprachmodell sieht die Werte nie.
 
 import 'dart:convert';
@@ -60,10 +60,10 @@ class Logins {
   static Future<(String, String)?> use(String host, {Future<bool> Function(String text)? confirmFallback}) async {
     final key = await _keyFor(host);
     if (key == null) return null;
-    final r = await DeviceAuth.confirm('Junels meldet dich bei $key an');
+    final r = await DeviceAuth.confirm('Belvin meldet dich bei $key an');
     if (r == DeviceAuthResult.cancelled) return null;
     if (r != DeviceAuthResult.ok) {
-      final ok = await confirmFallback?.call('Junels meldet dich mit deinen gespeicherten Zugangsdaten bei $key an. Einverstanden?') ?? false;
+      final ok = await confirmFallback?.call('Belvin meldet dich mit deinen gespeicherten Zugangsdaten bei $key an. Einverstanden?') ?? false;
       if (!ok) return null;
     }
     final raw = await Vault.read('login:$key');

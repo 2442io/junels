@@ -12,7 +12,7 @@ import '../state/native_files.dart';
 
 final _imageInLine = RegExp(r'!\[([^\]]*)\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)');
 
-/// Externen Link öffnen – erst nach Hinweis, dass man Junels verlässt.
+/// Externen Link öffnen – erst nach Hinweis, dass man Belvin verlässt.
 Future<void> openExternalLink(BuildContext context, String url) async {
   final uri = Uri.tryParse(url);
   if (uri == null || !(uri.scheme == 'http' || uri.scheme == 'https')) return;
@@ -22,7 +22,7 @@ Future<void> openExternalLink(BuildContext context, String url) async {
       icon: const Icon(Icons.open_in_new),
       title: const Text('Externe Seite öffnen?'),
       content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Du verlässt Junels und öffnest im Browser:', style: Theme.of(ctx).textTheme.bodyMedium),
+        Text('Du verlässt Belvin und öffnest im Browser:', style: Theme.of(ctx).textTheme.bodyMedium),
         const SizedBox(height: 8),
         Text(uri.host, style: Theme.of(ctx).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
         const SizedBox(height: 4),

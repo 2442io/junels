@@ -244,8 +244,8 @@ class _SkillsPageState extends State<SkillsPage> {
       'schedule' => tr('Laufen von selbst zur eingestellten Zeit. Die Ergebnisse findest du gesammelt unter „Ergebnisse“.'),
       'skill' => tr('Anleitungen für wiederkehrende Aufgaben – im Chat mit /befehl aufrufen oder automatisch erkennen lassen.'),
       'flow' => tr('Mehrere Schritte hintereinander (z. B. suchen → zusammenfassen → als Word speichern → Push).'),
-      'watch' => tr('Junels meldet sich, wenn sich auf einer Webseite oder zu einem Thema etwas ändert.'),
-      _ => tr('Alles, was Junels für dich kann und von selbst erledigt – an einem Ort.'),
+      'watch' => tr('Belvin meldet sich, wenn sich auf einer Webseite oder zu einem Thema etwas ändert.'),
+      _ => tr('Alles, was Belvin für dich kann und von selbst erledigt – an einem Ort.'),
     };
     Widget section(String title, List<Widget> children, {Widget? trailing}) => children.isEmpty
         ? const SizedBox.shrink()
@@ -364,7 +364,7 @@ class _SkillsPageState extends State<SkillsPage> {
               child: EmptyHint(
                 icon: Icons.account_tree_outlined,
                 title: tr('Noch keine Abläufe'),
-                text: tr('Beschreib in einem Satz, was nacheinander passieren soll – Junels baut die Schritte.'),
+                text: tr('Beschreib in einem Satz, was nacheinander passieren soll – Belvin baut die Schritte.'),
                 action: FilledButton.icon(
                     icon: const Icon(Icons.auto_fix_high),
                     label: Text(tr('Ablauf beschreiben')),
@@ -383,7 +383,7 @@ class _SkillsPageState extends State<SkillsPage> {
               child: EmptyHint(
                 icon: Icons.radar,
                 title: tr('Noch keine Beobachtungen'),
-                text: tr('Preis, Termin, Webseite oder Thema – Junels schaut regelmäßig nach und meldet sich bei Änderungen.'),
+                text: tr('Preis, Termin, Webseite oder Thema – Belvin schaut regelmäßig nach und meldet sich bei Änderungen.'),
                 action: FilledButton.icon(
                     icon: const Icon(Icons.add), label: Text(tr('Etwas beobachten')), onPressed: () => showWatchDialog(context)),
               ),
@@ -436,7 +436,7 @@ class _SkillsPageState extends State<SkillsPage> {
         option(Icons.auto_awesome, tr('Eine Aufgabe beibringen'), tr('Anweisung einmal einfügen – beim Start fragt der Skill nach Webseite, Text …'),
             () => createSkillQuick(context)),
         option(Icons.radar, tr('Etwas beobachten'), tr('Melden, wenn sich Preis, Seite oder Thema ändert'), () => showWatchDialog(context)),
-        option(Icons.account_tree_outlined, tr('Mehrere Schritte verbinden'), tr('Ablauf beschreiben – Junels baut ihn'),
+        option(Icons.account_tree_outlined, tr('Mehrere Schritte verbinden'), tr('Ablauf beschreiben – Belvin baut ihn'),
             () => describeNewFlow(context)),
       ]),
     );
@@ -527,10 +527,10 @@ Future<void> showCreateSheet(BuildContext context, {String preferred = 'all'}) a
         padding: const EdgeInsets.fromLTRB(8, 0, 8, 16),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           option('job', Icons.explore_outlined, tr('Einmal im Web erledigen'),
-              tr('Auftrag in einem Satz – Junels macht es jetzt selbst im Browser (ohne Skill anzulegen)')),
+              tr('Auftrag in einem Satz – Belvin macht es jetzt selbst im Browser (ohne Skill anzulegen)')),
           option('schedule', Icons.schedule, tr('Geplante Aufgabe'), tr('Läuft von selbst zu einer Uhrzeit – Ergebnis unter „Ergebnisse“')),
           option('skill', Icons.auto_awesome, 'Skill', tr('Anleitung für eine wiederkehrende Aufgabe, Aufruf per /befehl')),
-          option('flow', Icons.account_tree_outlined, tr('Ablauf'), tr('Mehrere Schritte – beschreiben, Junels baut ihn')),
+          option('flow', Icons.account_tree_outlined, tr('Ablauf'), tr('Mehrere Schritte – beschreiben, Belvin baut ihn')),
           option('watch', Icons.radar, tr('Beobachtung'), tr('Melden, wenn sich etwas ändert')),
           option('empty', Icons.add_box_outlined, tr('Leerer Ablauf'), tr('Selbst aus Bausteinen bauen')),
           option('import', Icons.download_outlined, tr('Importieren'), tr('SKILL.md, ZIP oder Link')),
@@ -564,7 +564,7 @@ Future<void> startJobDialog(BuildContext context) async {
     context: context,
     builder: (ctx) => AlertDialog(
       icon: const Icon(Icons.explore_outlined),
-      title: Text(tr('Was soll Junels im Web erledigen?')),
+      title: Text(tr('Was soll Belvin im Web erledigen?')),
       content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         TextField(
           controller: ctl,
@@ -574,7 +574,7 @@ Future<void> startJobDialog(BuildContext context) async {
           decoration: InputDecoration(hintText: tr('z. B. Finde die 5 günstigsten E-Bikes unter 2.000 € auf geizhals.at und mach eine Tabelle')),
         ),
         const SizedBox(height: 8),
-        Text((tr('Junels plant die Schritte, arbeitet im eingebauten Browser und prüft jeden Schritt. ') + tr('Anmelden, CAPTCHA und Bezahlen machst du selbst – Junels wartet dann.')),
+        Text((tr('Belvin plant die Schritte, arbeitet im eingebauten Browser und prüft jeden Schritt. ') + tr('Anmelden, CAPTCHA und Bezahlen machst du selbst – Belvin wartet dann.')),
             style: Theme.of(ctx).textTheme.bodySmall),
       ]),
       actions: [
@@ -923,7 +923,7 @@ Future<void> showSkillImport(BuildContext context, {bool team = false, Uint8List
             ],
             if (plug.skipped.isNotEmpty) ...[
               const SizedBox(height: 10),
-              Text('${tr('Nicht übernommen (lokale Programme laufen in Junels nicht)')}: ${plug.skipped.join(', ')}',
+              Text('${tr('Nicht übernommen (lokale Programme laufen in Belvin nicht)')}: ${plug.skipped.join(', ')}',
                   style: Theme.of(ctx).textTheme.bodySmall),
             ],
           ]),
@@ -949,7 +949,7 @@ Future<void> showSkillImport(BuildContext context, {bool team = false, Uint8List
       s.slug = '$base-$i';
     }
   }
-  // Mitgelieferte Abläufe (aus Junels exportiert) wieder aufbauen – pausiert, bis du sie geprüft hast
+  // Mitgelieferte Abläufe (aus Belvin exportiert) wieder aufbauen – pausiert, bis du sie geprüft hast
   final withFlow = <Skill>{};
   for (final s in result) {
     final wf = SkillImport.flowFromSkill(s, newId());
@@ -1059,7 +1059,7 @@ class _SkillEditorState extends State<SkillEditor> {
     }
     // Anleitung oder vorgemachter Ablauf – eins von beiden reicht (aus dem Vormachen wird die Anleitung geschrieben)
     if (s.name.isEmpty || (s.instructions.isEmpty && s.macro.isEmpty && !forRecording)) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Name und „Was soll Junels tun?“ ausfüllen – oder vormachen'))));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Name und „Was soll Belvin tun?“ ausfüllen – oder vormachen'))));
       return false;
     }
     final clash = AppScope.read(context).skills.all.where((o) => o.id != s.id && o.command == s.command).firstOrNull;
@@ -1094,7 +1094,7 @@ class _SkillEditorState extends State<SkillEditor> {
           contentPadding: EdgeInsets.zero,
           secondary: Icon(Icons.explore_outlined, color: s.job ? c.violet : c.muted),
           title: Text(tr('Als Web-Job ausführen')),
-          subtitle: Text((tr('Junels plant, erledigt es selbstständig im Browser und prüft jeden Schritt. ') + tr('Läuft im Hintergrund weiter – Fortschritt in „Ergebnisse“.'))),
+          subtitle: Text((tr('Belvin plant, erledigt es selbstständig im Browser und prüft jeden Schritt. ') + tr('Läuft im Hintergrund weiter – Fortschritt in „Ergebnisse“.'))),
           value: s.job || s.macro.isNotEmpty,
           onChanged: (v) => setState(() => s.job = v),
         ),
@@ -1107,7 +1107,7 @@ class _SkillEditorState extends State<SkillEditor> {
               Text(s.macro.isEmpty ? tr('Vormachen') : '${s.macro.length} Schritte vorgemacht', style: t.titleSmall),
               Text(
                   s.macro.isEmpty
-                      ? tr('Einmal selbst im Browser zeigen – Junels schreibt daraus die Anleitung und spielt es danach ab.')
+                      ? tr('Einmal selbst im Browser zeigen – Belvin schreibt daraus die Anleitung und spielt es danach ab.')
                       : params.isEmpty
                           ? tr('Wird genauso abgespielt.')
                           : 'Platzhalter: ${params.map((p) => '{$p}').join(', ')} – z. B. /${s.command} ${s.macroParams[params.first]}',
@@ -1153,7 +1153,7 @@ class _SkillEditorState extends State<SkillEditor> {
       builder: (ctx) => AlertDialog(
         title: Text(tr('Wo fängt es an?')),
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text((tr('Junels öffnet die Seite im eingebauten Browser. Mach den Ablauf einfach vor – suchen, filtern, ausfüllen. ') + tr('Mit „Fertig“ oben im Browser speicherst du ihn. Passwörter und andere 🔒-Felder werden nie aufgezeichnet.'))),
+          Text((tr('Belvin öffnet die Seite im eingebauten Browser. Mach den Ablauf einfach vor – suchen, filtern, ausfüllen. ') + tr('Mit „Fertig“ oben im Browser speicherst du ihn. Passwörter und andere 🔒-Felder werden nie aufgezeichnet.'))),
           const SizedBox(height: 12),
           TextField(
             controller: ctl,
@@ -1374,8 +1374,8 @@ class _SkillEditorState extends State<SkillEditor> {
           minLines: 5,
           maxLines: 14,
           decoration: InputDecoration(
-            labelText: tr('Was soll Junels tun?'),
-            helperText: tr('In eigenen Worten – oder unten bei „Im Web erledigen“ vormachen, dann schreibt Junels das hier'),
+            labelText: tr('Was soll Belvin tun?'),
+            helperText: tr('In eigenen Worten – oder unten bei „Im Web erledigen“ vormachen, dann schreibt Belvin das hier'),
             helperMaxLines: 2,
             alignLabelWithHint: true,
             hintText: '1. Suche im Postfach nach Rechnungen dieses Monats\n2. Liste Betrag, Absender, Datum\n3. Erstelle ein Dokument „Rechnungen <Monat>“',
@@ -1432,7 +1432,7 @@ class _SkillEditorState extends State<SkillEditor> {
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           title: Text(tr('Automatisch erkennen')),
-          subtitle: Text(tr('Junels nutzt den Skill, wenn deine Nachricht zur Beschreibung passt – sonst nur per /befehl')),
+          subtitle: Text(tr('Belvin nutzt den Skill, wenn deine Nachricht zur Beschreibung passt – sonst nur per /befehl')),
           value: s.auto,
           onChanged: (v) => setState(() => s.auto = v),
         ),
@@ -1477,7 +1477,7 @@ class _SkillEditorState extends State<SkillEditor> {
         if (s.unmapped.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 6),
-            child: Text('Aus dem Original nicht übertragbar: ${s.unmapped.join(', ')} – dafür hat Junels kein Werkzeug.',
+            child: Text('Aus dem Original nicht übertragbar: ${s.unmapped.join(', ')} – dafür hat Belvin kein Werkzeug.',
                 style: t.bodySmall?.copyWith(color: c.muted)),
           ),
         const SizedBox(height: 14),
@@ -1595,7 +1595,7 @@ class _SkillEditorState extends State<SkillEditor> {
         ExpansionTile(
           tilePadding: EdgeInsets.zero,
           title: Text('Dateien (${s.files.length})'),
-          subtitle: Text(tr('templates/ = Vorlagen für das Ergebnis (verbindlich) · references/, scripts/, assets/ liest Junels nur bei Bedarf')),
+          subtitle: Text(tr('templates/ = Vorlagen für das Ergebnis (verbindlich) · references/, scripts/, assets/ liest Belvin nur bei Bedarf')),
           children: [
             for (final f in s.files.keys.toList()..sort())
               ListTile(
@@ -1737,11 +1737,11 @@ class _MacroReviewPageState extends State<MacroReviewPage> {
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 60), children: [
         Text(
             isEnglish
-                ? 'This is how Junels replays the flow. Inputs in {curly braces} are placeholders – you fill them when calling it, '
-                    'e.g. “/${s.command} ${s.macroParams.values.firstOrNull ?? 'value'}”. If Junels can\'t find a button anymore, the model steps in for this step.'
-                : 'So spielt Junels den Ablauf ab. Eingaben in {geschweiften Klammern} sind Platzhalter – '
+                ? 'This is how Belvin replays the flow. Inputs in {curly braces} are placeholders – you fill them when calling it, '
+                    'e.g. “/${s.command} ${s.macroParams.values.firstOrNull ?? 'value'}”. If Belvin can\'t find a button anymore, the model steps in for this step.'
+                : 'So spielt Belvin den Ablauf ab. Eingaben in {geschweiften Klammern} sind Platzhalter – '
                     'die füllst du beim Aufruf, z. B. „/${s.command} ${s.macroParams.values.firstOrNull ?? 'Wert'}“. '
-                    'Findet Junels einen Knopf nicht mehr, springt das Modell für diesen Schritt ein.',
+                    'Findet Belvin einen Knopf nicht mehr, springt das Modell für diesen Schritt ein.',
             style: t.bodySmall?.copyWith(color: c.muted)),
         const SizedBox(height: 12),
         for (var i = 0; i < s.macro.length; i++)
@@ -1826,7 +1826,7 @@ Future<void> _editTemplate(BuildContext context, Skill s, String? path) async {
           width: 620,
           child: SingleChildScrollView(
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text(tr('Junels hält sich beim Ergebnis genau an diesen Aufbau und ersetzt jeden {{Platzhalter}}. Geschrieben wird in Markdown (# Überschrift, - Liste, | Tabelle |).'),
+              Text(tr('Belvin hält sich beim Ergebnis genau an diesen Aufbau und ersetzt jeden {{Platzhalter}}. Geschrieben wird in Markdown (# Überschrift, - Liste, | Tabelle |).'),
                   style: Theme.of(ctx).textTheme.bodySmall),
               const SizedBox(height: 12),
               TextField(controller: name, decoration: InputDecoration(labelText: tr('Name der Vorlage'), border: const OutlineInputBorder(), isDense: true)),

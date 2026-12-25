@@ -1,6 +1,6 @@
-// Nächste Schritte unter einer Antwort: Was kann Junels davon selbst übernehmen?
+// Nächste Schritte unter einer Antwort: Was kann Belvin davon selbst übernehmen?
 // Listet eine Antwort Aufgaben für dich auf („Was du noch tun musst“, „Nächste Schritte“), werden daraus
-// Angebote „Übernimm: …“ – Junels erledigt sie mit seinen Werkzeugen, statt sie dir zurückzugeben.
+// Angebote „Übernimm: …“ – Belvin erledigt sie mit seinen Werkzeugen, statt sie dir zurückzugeben.
 
 /// Eine Aufgabe aus der Antwort: kurzer Titel für den Knopf und der ganze Punkt für den Auftrag.
 class OffloadItem {
@@ -21,7 +21,7 @@ final _agentVerb = RegExp(
 
 String _clean(String s) => s.replaceAll(RegExp(r'\*\*|__|`'), '').replaceAll(RegExp(r'\s+'), ' ').trim();
 
-/// Aufgaben aus der Antwort, die Junels übernehmen könnte (höchstens [max]).
+/// Aufgaben aus der Antwort, die Belvin übernehmen könnte (höchstens [max]).
 List<OffloadItem> offloadItems(String text, {int max = 2}) {
   final lines = text.split('\n');
   final out = <OffloadItem>[];
@@ -59,7 +59,7 @@ List<OffloadItem> offloadItems(String text, {int max = 2}) {
     }
   }
   if (out.isNotEmpty) return out;
-  // 2) Sonst: Listenpunkte, die mit einer Tätigkeit beginnen, die Junels selbst kann
+  // 2) Sonst: Listenpunkte, die mit einer Tätigkeit beginnen, die Belvin selbst kann
   for (final l in lines) {
     if (out.length >= max) break;
     final m = _item.firstMatch(l);

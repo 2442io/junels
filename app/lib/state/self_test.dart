@@ -1,4 +1,4 @@
-// Selbsttest: Junels prüft sich selbst auf dem Gerät – Speicher, Modell, Internet, Kalender, Zeitpläne,
+// Selbsttest: Belvin prüft sich selbst auf dem Gerät – Speicher, Modell, Internet, Kalender, Zeitpläne,
 // Werkzeuge, Skills, Watchlist, Prozesse, Sync. Läuft nach jedem Update automatisch und meldet Probleme.
 
 import 'dart:async';
@@ -120,7 +120,7 @@ class SelfTest {
       final list = sched.map((p) => '${p.title} (${p.scheduleLabel})').join(', ');
       return late.isEmpty
           ? (CheckState.ok, '${sched.length}: $list')
-          : (CheckState.warn, 'Überfällig, nicht gelaufen: ${late.join(', ')} – Akku-Optimierung für Junels ausschalten');
+          : (CheckState.warn, 'Überfällig, nicht gelaufen: ${late.join(', ')} – Akku-Optimierung für Belvin ausschalten');
     });
     await _check('Zeitpläne', 'Prozesse', () async {
       final failed = [for (final f in app.flows.flows) if (f.lastStatus == 'Fehler') f.name];
@@ -164,7 +164,7 @@ class SelfTest {
       final r = await app.sync.serverHasSso();
       return r == null ? (CheckState.fail, '$url nicht erreichbar') : (CheckState.ok, '$url${r ? ' · SSO' : ''}');
     });
-    await _check('Sync', 'Junels als MCP-Server', () async {
+    await _check('Sync', 'Belvin als MCP-Server', () async {
       if (!app.settings.mcpServe) return (CheckState.skip, 'ausgeschaltet');
       if (!app.mcpServe.running) return (CheckState.fail, app.mcpServe.error ?? 'läuft nicht');
       final r = await httpCall(
@@ -190,7 +190,7 @@ class SelfTest {
 
   /// Bericht zum Kopieren/Teilen.
   String report() {
-    final b = StringBuffer('Junels $appVersion · Selbsttest ${DateTime.now().toString().substring(0, 16)} · ${Platform.operatingSystem}\n');
+    final b = StringBuffer('Belvin $appVersion · Selbsttest ${DateTime.now().toString().substring(0, 16)} · ${Platform.operatingSystem}\n');
     String? area;
     for (final r in results) {
       if (r.area != area) {

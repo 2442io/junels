@@ -224,7 +224,7 @@ Uint8List buildPptx({
   String? subtitle,
   required List<SlideSpec> slides,
   ImageResolver? resolveImage,
-  String author = 'Junels',
+  String author = 'Belvin',
   SlideDesign design = const SlideDesign(id: 'standard', name: 'Standard', primary: '0E6B66', secondary: 'E07A2E', motif: DesignMotif.lines),
   PptxTemplate? template,
   bool agenda = false,
@@ -474,7 +474,7 @@ Uint8List buildPptx({
   zip.addString('docProps/app.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
       '<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties" '
       'xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes">'
-      '<Application>Junels</Application><Slides>$n</Slides><PresentationFormat>Breitbild</PresentationFormat></Properties>');
+      '<Application>Belvin</Application><Slides>$n</Slides><PresentationFormat>Breitbild</PresentationFormat></Properties>');
 
   final sldIds = StringBuffer();
   final presRels = StringBuffer('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'

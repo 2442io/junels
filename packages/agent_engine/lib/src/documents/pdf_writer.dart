@@ -70,7 +70,7 @@ String _pdfString(String s) {
 String _n(double v) => v.toStringAsFixed(2).replaceAll(RegExp(r'\.?0+$'), '');
 
 /// Fußzeile in allen erzeugten Dokumenten und Folien.
-const aiDisclaimer = 'Mit KI erzeugt (Junels) – KI kann Fehler machen, Inhalte bitte prüfen.';
+const aiDisclaimer = 'Mit KI erzeugt (Belvin) – KI kann Fehler machen, Inhalte bitte prüfen.';
 
 /// Niedrige Ebene: Objekte, Seiten, Bilder, Schriften.
 class _PdfCore {
@@ -166,7 +166,7 @@ class _PdfCore {
           '/Contents ${p.contentObj} 0 R >>'));
     }
     set(pagesObj, '<< /Type /Pages /Kids [${kids.map((k) => '$k 0 R').join(' ')}] /Count ${kids.length} >>');
-    final info = add('<< /Title ${_pdfString(title)} /Producer (Junels) /Creator (Junels Offline-Agent) >>');
+    final info = add('<< /Title ${_pdfString(title)} /Producer (Belvin) /Creator (Belvin Offline-Agent) >>');
     final catalog = add('<< /Type /Catalog /Pages $pagesObj 0 R >>');
 
     final out = BytesBuilder(copy: false);

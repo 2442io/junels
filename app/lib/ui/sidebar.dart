@@ -144,7 +144,7 @@ class _SidebarState extends State<Sidebar> {
                 child: Row(children: [
                   const BrandMark(size: 30),
                   const SizedBox(width: 10),
-                  Text('Junels', style: t.titleMedium?.copyWith(fontSize: 18, letterSpacing: -0.4)),
+                  Text('Belvin', style: t.titleMedium?.copyWith(fontSize: 18, letterSpacing: -0.4)),
                   const SizedBox(width: 8),
                   // Tippen auf die Version: Versionsübersicht und Update
                   Tooltip(
@@ -1135,7 +1135,7 @@ Future<void> _shareToWeb(BuildContext context, AppController app, Conversation c
         content: SizedBox(
           width: 460,
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(tr('Junels verschlüsselt den Chat auf diesem Gerät und legt ihn auf deinen Server. Lesen kann ihn nur, wer den Link UND den Code hat – der Server selbst nicht.'),
+            Text(tr('Belvin verschlüsselt den Chat auf diesem Gerät und legt ihn auf deinen Server. Lesen kann ihn nur, wer den Link UND den Code hat – der Server selbst nicht.'),
                 style: Theme.of(ctx).textTheme.bodySmall),
             const SizedBox(height: 14),
             Text(tr('Link gilt'), style: Theme.of(ctx).textTheme.labelLarge),

@@ -129,14 +129,14 @@ List<SettingsEntry> settingsParts(AppController app) => [
           app.engine == null ? tr('Kein Modell geladen · Systemcheck, Modelle laden') : tr('Systemcheck, Modell laden, automatische Modellwahl'),
           keywords: [tr('Systemcheck'), 'Context', 'GGUF', tr('schnelles Modell'), tr('starkes Modell'), 'Download', 'lokal']),
       SettingsEntry('logins', tr('Verbindungen'), Icons.key_outlined, tr('Anmeldungen'),
-          tr('Junels meldet dich beim Begleiten selbst an – nach Fingerabdruck, die KI sieht kein Passwort'),
+          tr('Belvin meldet dich beim Begleiten selbst an – nach Fingerabdruck, die KI sieht kein Passwort'),
           keywords: [tr('Passwort'), 'Login', tr('Anmelden'), tr('Tresor'), tr('Zugangsdaten')],
           open: openLogins),
       SettingsEntry('zuweisen', 'KI', Icons.alt_route, tr('Modelle & Wissen zuweisen'),
           tr('Welches Modell und welches Wissen für welchen Skill, das Gespräch, Teilaufgaben und die Automatik'),
           keywords: [tr('Modell'), 'Skill', 'Agent', tr('Teilaufgaben'), tr('Automatik'), tr('stärkstes Modell'), tr('Wissen'), tr('Wissensnetz'), 'Voice'],
           open: openModelAssign),
-      SettingsEntry('rechner', 'KI', Icons.dns_outlined, tr('Junels-Rechner'),
+      SettingsEntry('rechner', 'KI', Icons.dns_outlined, tr('Belvin-Rechner'),
           app.settings.computeHost
               ? tr('Dieses Gerät rechnet für deine anderen Geräte')
               : app.providers.any((p) => p.kind == ProviderKind.junels)
@@ -164,7 +164,7 @@ List<SettingsEntry> settingsParts(AppController app) => [
       SettingsEntry('voice', 'KI', Icons.graphic_eq, tr('Sprache & Stimme'), tr('Spracheingabe, Stimme, Vorlesen'),
           keywords: ['Whisper', tr('Mikrofon'), tr('Vorlesen'), tr('Stimme'), 'Wake-Word', tr('Gesprächsmodus')]),
       SettingsEntry('ext', tr('Verbindungen'), Icons.extension_outlined, tr('Erweiterungen'),
-          tr('MCP-Server, Junels für andere Programme, Web-Zugänge, Apps steuern'),
+          tr('MCP-Server, Belvin für andere Programme, Web-Zugänge, Apps steuern'),
           keywords: ['MCP', 'MCP-Store', tr('MCP-Server'), 'Claude Desktop', 'n8n', 'Dify', tr('Zugänge'), 'OAuth', 'API', 'Spotify', 'Apps']),
       SettingsEntry('device', tr('Verbindungen'), Icons.event_outlined, tr('Kalender, Gerät & Ordner'),
           app.settings.homeCity.isEmpty ? tr('Kalender-Abo, Heimatort, Schnellstart, beobachtete Ordner') : 'Heimatort ${app.settings.homeCity} · Kalender-Abo · Ordner',
@@ -178,7 +178,7 @@ List<SettingsEntry> settingsParts(AppController app) => [
           keywords: [tr('Formular'), tr('Ausfüllen'), tr('Adresse'), tr('Kundennummer'), 'Autofill'], open: openMyData),
       SettingsEntry('avoid', tr('Alltag'), Icons.no_food_outlined, tr('Meide-Liste'),
           app.settings.avoidIngredients.isEmpty
-              ? tr('Zutaten, vor denen Junels beim Scannen warnt')
+              ? tr('Zutaten, vor denen Belvin beim Scannen warnt')
               : '${app.settings.avoidIngredients.take(4).join(', ')}${app.settings.avoidIngredients.length > 4 ? ' …' : ''}',
           keywords: [tr('Zutaten'), tr('Inhaltsstoffe'), tr('Allergie'), tr('Barcode'), tr('Scannen'), 'QR', tr('Kamera'), tr('Unverträglichkeit')],
           open: openAvoidList),
@@ -188,11 +188,11 @@ List<SettingsEntry> settingsParts(AppController app) => [
           keywords: ['Browser', 'Cookie', 'Cookies', tr('Ablehnen'), tr('Recherche'), tr('Seiten'), tr('sichtbar'), tr('Mauszeiger')],
           open: openBrowserSettings),
       SettingsEntry('sites', tr('Verbindungen'), Icons.verified_user_outlined, tr('Websites & Freigaben'),
-          tr('Was Junels im Browser frei darf: ausfüllen, absenden, nie zahlen'),
+          tr('Was Belvin im Browser frei darf: ausfüllen, absenden, nie zahlen'),
           keywords: ['Browser', tr('Web-Job'), tr('Freigabe'), tr('Absenden'), tr('Rückfrage'), 'Website'], open: openSitePolicy),
       SettingsEntry('notify', tr('Alltag'), Icons.notifications_outlined, tr('Benachrichtigungen'), tr('Arten an/aus, Ruhezeit, Infos gesammelt'),
           keywords: ['Push', tr('Ruhezeit'), tr('Erinnerung'), tr('Warnung'), tr('Ton')], open: openNotifySettings),
-      SettingsEntry('costume', tr('Alltag'), Icons.face_retouching_natural_outlined, tr('Kostüm für Junels'),
+      SettingsEntry('costume', tr('Alltag'), Icons.face_retouching_natural_outlined, tr('Kostüm für Belvin'),
           app.settings.junelsCostume.isEmpty ? tr('Nach Jahreszeit und Wetter') : tr(junelsCostumes[app.settings.junelsCostume]?.$1 ?? ''),
           keywords: [tr('Figur'), tr('Icon'), tr('Aussehen'), tr('Kostüm'), 'Avatar'],
           open: openCostumePicker),
@@ -209,7 +209,7 @@ List<SettingsEntry> settingsParts(AppController app) => [
       SettingsEntry('updates', tr('Hilfe & Wartung'), Icons.system_update_outlined, tr('Updates & Neuigkeiten'),
           app.updates.available.value != null ? 'Neue Version ${app.updates.available.value!.version} verfügbar' : 'Installiert: $appVersion · Was ist neu?',
           keywords: ['Version', tr('Changelog'), tr('Aktualisieren')], open: openUpdates),
-      SettingsEntry('selftest', tr('Hilfe & Wartung'), Icons.health_and_safety_outlined, tr('Selbsttest'), tr('Junels prüft sich selbst – Bericht zum Teilen'),
+      SettingsEntry('selftest', tr('Hilfe & Wartung'), Icons.health_and_safety_outlined, tr('Selbsttest'), tr('Belvin prüft sich selbst – Bericht zum Teilen'),
           keywords: [tr('Fehler'), 'Test', tr('Diagnose'), tr('funktioniert nicht')], open: openSelfTest),
       SettingsEntry('log', tr('Hilfe & Wartung'), Icons.receipt_long_outlined, tr('Protokoll'), tr('Technische Fehler und Zeiten'),
           keywords: ['Log', tr('Fehler'), 'Debug'], open: openLog),
@@ -319,7 +319,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   ),
                 ],
               const SizedBox(height: 16),
-              Center(child: MonoText('Junels $appVersion · Build $appBuild')),
+              Center(child: MonoText('Belvin $appVersion · Build $appBuild')),
             ],
           ),
         );
@@ -369,7 +369,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     ),
                 ],
               const SizedBox(height: 16),
-              Center(child: MonoText('Junels $appVersion · Build $appBuild', size: 10.5)),
+              Center(child: MonoText('Belvin $appVersion · Build $appBuild', size: 10.5)),
             ]),
           ),
           Expanded(
@@ -506,7 +506,7 @@ class SettingsBody extends StatelessWidget {
             SwitchListTile(
               contentPadding: const EdgeInsets.symmetric(horizontal: 4),
               title: Text(tr('Fachrollen')),
-              subtitle: Text(tr('Büro, Finanzen, Übersetzung, Recherche, Texte – Junels wählt selbst')),
+              subtitle: Text(tr('Büro, Finanzen, Übersetzung, Recherche, Texte – Belvin wählt selbst')),
               value: app.settings.teamRoles,
               onChanged: (v) => app.setTeam(roles: v),
             ),
@@ -534,7 +534,7 @@ class SettingsBody extends StatelessWidget {
           ),
           _NavTile(
             icon: Icons.cable_outlined,
-            title: tr('Junels für andere Programme'),
+            title: tr('Belvin für andere Programme'),
             subtitle: app.mcpServe.running
                 ? 'An · ${app.mcpServe.url}'
                 : tr('Aus · Claude Desktop, n8n, Dify … deine Skills und Prozesse nutzen lassen'),
@@ -569,7 +569,7 @@ class SettingsBody extends StatelessWidget {
             _NavTile(
               icon: Icons.mouse_outlined,
               title: tr('Mac bedienen (Beta)'),
-              subtitle: tr('Junels Helfer starten, Freigaben erteilen – dann klickt und tippt Junels in freigegebenen Apps'),
+              subtitle: tr('Belvin Helfer starten, Freigaben erteilen – dann klickt und tippt Belvin in freigegebenen Apps'),
               onTap: () => openAppsPage(context),
             ),
           _NavTile(
@@ -735,7 +735,7 @@ class _ModelSection extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                     Platform.isIOS
-                        ? (tr('.gguf-Datei per Finder (USB) in den Ordner „Offline Agent“ legen und übernehmen – ohne Kopie. ') + tr('Oder über „Modell laden“ aus der Dateien-App wählen.'))
+                        ? (tr('.gguf-Datei per Finder (USB) in den Ordner „Belvin“ legen und übernehmen – ohne Kopie. ') + tr('Oder über „Modell laden“ aus der Dateien-App wählen.'))
                         : tr('.gguf-Datei per USB, AirDrop oder Dateimanager aufs Gerät kopieren, dann hier wählen.'),
                     style: t.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
               ],
@@ -1336,8 +1336,8 @@ class _SettingsSection extends StatelessWidget {
           padding: const EdgeInsets.only(top: 6),
           child: Text(
               app.settings.uiStyle == 'begleiter'
-                  ? tr('Begleiter: Junels als Figur, Start mit deinen Sachen als Karten, Sachen als Auftrag – Weg – Ergebnis. Hell/Dunkel gilt hier nicht.')
-                  : tr('Klassisch und Junels · warm folgen der Einstellung Hell/Dunkel; „warm“ gilt für das helle Erscheinungsbild.'),
+                  ? tr('Begleiter: Belvin als Figur, Start mit deinen Sachen als Karten, Sachen als Auftrag – Weg – Ergebnis. Hell/Dunkel gilt hier nicht.')
+                  : tr('Klassisch und Belvin · warm folgen der Einstellung Hell/Dunkel; „warm“ gilt für das helle Erscheinungsbild.'),
               style: Theme.of(context).textTheme.bodySmall),
         ),
         const SizedBox(height: 6),
@@ -1354,7 +1354,7 @@ class _SettingsSection extends StatelessWidget {
         ),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
-          title: Text(tr('Junels macht von sich aus Vorschläge')),
+          title: Text(tr('Belvin macht von sich aus Vorschläge')),
           subtitle: Text(tr('Höchstens ein Vorschlag auf dem Startbild: ein neues Ergebnis aus Beobachtungen oder ein Auftrag, den du oft gibst. Alles wird nur auf diesem Gerät erkannt.')),
           value: app.settings.tips,
           onChanged: (v) => app.setTips(v),
@@ -1499,7 +1499,7 @@ Future<void> _editPronunciations(BuildContext context) async {
           Text(tr('Eine Zeile pro Wort: so geschrieben = so gesprochen. Schreib es so, wie man es auf Deutsch lesen würde.'),
               style: Theme.of(ctx).textTheme.bodySmall),
           const SizedBox(height: 4),
-          Text('Manhunt = Männhant\nrtb.li = Er Te Be Punkt Ell I\nJunels = Juhnels', style: Theme.of(ctx).textTheme.bodySmall?.copyWith(fontFamily: 'monospace')),
+          Text('Manhunt = Männhant\nrtb.li = Er Te Be Punkt Ell I\nGeobob = Geo-Bob', style: Theme.of(ctx).textTheme.bodySmall?.copyWith(fontFamily: 'monospace')),
           const SizedBox(height: 10),
           TextField(controller: ctrl, minLines: 6, maxLines: 14, decoration: const InputDecoration(border: OutlineInputBorder())),
         ]),
@@ -1615,7 +1615,7 @@ class _AiSettingsState extends State<_AiSettings> {
             ),
             _NavTile(
               icon: Icons.verified_user_outlined,
-              title: tr('Was Junels darf'),
+              title: tr('Was Belvin darf'),
               subtitle: tr('Je Fähigkeit Darf / Fragt / Nie – Geld ausgeben fragt immer'),
               onTap: () => openPermissions(context),
             ),
@@ -1638,7 +1638,7 @@ class _AiSettingsState extends State<_AiSettings> {
             ),
             _NavTile(
               icon: Icons.dns_outlined,
-              title: tr('Junels-Rechner'),
+              title: tr('Belvin-Rechner'),
               subtitle: app.settings.computeHost
                   ? tr('Dieses Gerät rechnet für deine anderen Geräte')
                   : app.providers.any((p) => p.kind == ProviderKind.junels)

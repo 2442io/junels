@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""App-Icon aus der Junels-Figur (Kissen mit Augen, Haken und schwebendem Punkt) erzeugen.
+"""App-Icon aus der Belvin-Figur (Kissen mit Augen, Haken und schwebendem Punkt) erzeugen.
 
 Einmal lokal ausführen (braucht Pillow); die PNGs liegen danach in scripts/icons/ und werden von
 patch_platforms.py in die Plattform-Projekte kopiert:  python3 scripts/make_icons.py

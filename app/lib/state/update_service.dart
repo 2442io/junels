@@ -97,7 +97,7 @@ class UpdateService {
     if (hops > 5) throw Exception('Zu viele Weiterleitungen');
     final req = await c.getUrl(url);
     req.followRedirects = false;
-    req.headers.set('User-Agent', 'Junels/$appVersion');
+    req.headers.set('User-Agent', 'Belvin/$appVersion');
     if (from > 0) req.headers.set('Range', 'bytes=$from-');
     if (auth && hasToken) req.headers.set('Authorization', 'Bearer $_token');
     req.headers.set('Accept', binary ? 'application/octet-stream' : 'application/vnd.github+json');
@@ -138,7 +138,7 @@ class UpdateService {
             appLog('Update', status.value);
           } else {
             available.value = null;
-            status.value = 'Junels ist aktuell ($appVersion)';
+            status.value = 'Belvin ist aktuell ($appVersion)';
           }
           return;
         }
@@ -173,7 +173,7 @@ class UpdateService {
         appLog('Update', status.value);
       } else {
         available.value = null;
-        status.value = 'Junels ist aktuell ($appVersion)';
+        status.value = 'Belvin ist aktuell ($appVersion)';
       }
     } catch (e) {
       if (!quiet) error.value = '$e'.replaceFirst('Exception: ', '');
@@ -197,7 +197,7 @@ class UpdateService {
       const fallback = 'https://github.com/$_repo/releases/download/aktuell/Junels.dmg';
       final url = info.browserUrl.startsWith('https://github.com/$_repo/') ? info.browserUrl : fallback;
       await NativeFiles.openUrl(url);
-      status.value = 'Download läuft im Browser – danach die Datei öffnen und Junels auf „Programme“ ziehen.';
+      status.value = 'Download läuft im Browser – danach die Datei öffnen und Belvin auf „Programme“ ziehen.';
       appLog('Update', '${info.version}: Download im Browser gestartet');
       if (quitAfterOpen) {
         await Future<void>.delayed(const Duration(seconds: 3));
@@ -286,7 +286,7 @@ class UpdateService {
       part.renameSync(file.path);
       status.value = Platform.isAndroid
           ? 'Download fertig – bitte die Installation bestätigen.'
-          : 'Download fertig – Junels beendet sich jetzt. Im geöffneten Fenster Junels auf „Programme“ ziehen und „Ersetzen“ wählen.';
+          : 'Download fertig – Belvin beendet sich jetzt. Im geöffneten Fenster Belvin auf „Programme“ ziehen und „Ersetzen“ wählen.';
       appLog('Update', '${info.version} heruntergeladen (${(got / 1e6).toStringAsFixed(0)} MB)');
       if (Platform.isAndroid) {
         await NativeFiles.installApk(file.path);

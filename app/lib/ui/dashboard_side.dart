@@ -56,7 +56,7 @@ class DashboardSide extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       card(Icons.flag_outlined, tr('Ziele'), action: goals.isEmpty ? tr('Ziel setzen') : tr('Alle'), onTap: () => open(tr('Ziele'), openGoals), children: [
         if (goals.isEmpty)
-          Text(tr('Sag z. B. „Mein Ziel: bis März ein neues Auto“ – Junels macht einen Plan.'), style: t.bodySmall?.copyWith(color: c.muted))
+          Text(tr('Sag z. B. „Mein Ziel: bis März ein neues Auto“ – Belvin macht einen Plan.'), style: t.bodySmall?.copyWith(color: c.muted))
         else
           for (final g in goals)
             Padding(
@@ -95,7 +95,7 @@ class DashboardSide extends StatelessWidget {
           ),
       ]),
       if (rechner != null || app.settings.computeHost)
-        card(Icons.dns_outlined, tr('Junels-Rechner'), onTap: () => open(tr('Junels-Rechner'), openComputePage), children: [
+        card(Icons.dns_outlined, tr('Belvin-Rechner'), onTap: () => open(tr('Belvin-Rechner'), openComputePage), children: [
           Text(
               app.settings.computeHost
                   ? '${tr('Dieses Gerät rechnet für deine anderen Geräte')}${app.computeHost == null ? '' : ' · ${app.computeHost!.requests} ${tr('Anfragen')}'}'
@@ -106,10 +106,10 @@ class DashboardSide extends StatelessWidget {
         app.newConversation();
         app.send(tr('Was hast du heute gelernt?'));
       }, children: [
-        Text(tr('Was Junels heute dazugelernt hat – über dich, im Wissensnetz, auf Websites.'), style: t.bodySmall?.copyWith(color: c.muted)),
+        Text(tr('Was Belvin heute dazugelernt hat – über dich, im Wissensnetz, auf Websites.'), style: t.bodySmall?.copyWith(color: c.muted)),
       ]),
       card(Icons.lightbulb_outline, tr('Ideen zum Ausprobieren'), action: tr('Öffnen'), onTap: () => open(tr('Ideen zum Ausprobieren'), (ctx) async => openIdeas(ctx)), children: [
-        Text(tr('Was Junels alles kann – ein Tipp setzt die Idee ins Eingabefeld.'), style: t.bodySmall?.copyWith(color: c.muted)),
+        Text(tr('Was Belvin alles kann – ein Tipp setzt die Idee ins Eingabefeld.'), style: t.bodySmall?.copyWith(color: c.muted)),
       ]),
     ]);
   }

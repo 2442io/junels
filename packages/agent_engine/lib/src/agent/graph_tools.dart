@@ -1,4 +1,4 @@
-// Werkzeug „Wissensnetz“: Junels trägt Projekte, Produkte, Funktionen, Personen … ein, verbindet sie
+// Werkzeug „Wissensnetz“: Belvin trägt Projekte, Produkte, Funktionen, Personen … ein, verbindet sie
 // und fragt das Netz ab – auch die Einsichten (doppelt gebaut, Lücken, was zusammenpasst).
 
 import 'dart:convert';
@@ -72,7 +72,7 @@ class KnowledgeGraphTool extends AgentTool {
   String _describe(KnowledgeGraph g, GraphNode n) {
     final nb = g.neighbors(n.id);
     return [
-      '${n.name} (${graphTypes[n.type] ?? n.type})${n.byAgent ? ' – von Junels eingetragen' : ''}',
+      '${n.name} (${graphTypes[n.type] ?? n.type})${n.byAgent ? ' – von Belvin eingetragen' : ''}',
       if (n.summary.isNotEmpty) '  ${n.summary}',
       if (n.tags.isNotEmpty) '  Schlagwörter: ${n.tags.join(', ')}',
       for (final (e, o) in nb.take(12)) '  ${e.from == n.id ? '→ ${graphRelations[e.type]} ${o.name}' : '← ${o.name} ${graphRelations[e.type]}'}',

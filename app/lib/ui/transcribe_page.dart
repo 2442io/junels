@@ -260,7 +260,7 @@ class _ModelsCard extends StatelessWidget {
 }
 
 
-/// Tonwelle wie ein Sprachmemo: runde Balken, in der Mitte höher – freundlich in den Junels-Farben
+/// Tonwelle wie ein Sprachmemo: runde Balken, in der Mitte höher – freundlich in den Belvin-Farben
 /// (Mint → Blau → Violett). Bewegen sich weich mit der Stimme; in der Pause atmen sie ruhig.
 class LevelWave extends StatefulWidget {
   const LevelWave({super.key, required this.level, this.live = true, this.height = 104});

@@ -382,7 +382,7 @@ class SyncService implements SyncSource {
   }
 
   /// Unterstützt der Server SSO? (GET liefert {"sso": true})
-  /// Prüft eine Adresse: Läuft dort die Junels Agent-API (mit SSO)? null = nicht erreichbar / keine Agent-API.
+  /// Prüft eine Adresse: Läuft dort die Belvin Agent-API (mit SSO)? null = nicht erreichbar / keine Agent-API.
   static Future<bool?> probeAgentApi(String base) async {
     var u = base.trim();
     if (u.isEmpty) return null;
@@ -423,7 +423,7 @@ class SyncService implements SyncSource {
     }
     throw SyncException(host.isEmpty
         ? 'Bitte zuerst die Adresse deiner Agent-API eintragen, z. B. https://agent.2442.io/api'
-        : 'Unter $host läuft keine Junels Agent-API. Trag die Adresse deiner Agent-API ein '
+        : 'Unter $host läuft keine Belvin Agent-API. Trag die Adresse deiner Agent-API ein '
             '(z. B. https://agent.2442.io/api) – nicht die Adresse des SSO.');
   }
 
@@ -474,7 +474,7 @@ class SyncService implements SyncSource {
     final pending = _ssoPending;
     try {
       final verifier = await Vault.read('sso:verifier');
-      if (verifier == null) throw SyncException('Anmeldung nicht gestartet – bitte in Junels „Mit SSO anmelden“ tippen.');
+      if (verifier == null) throw SyncException('Anmeldung nicht gestartet – bitte in Belvin „Mit SSO anmelden“ tippen.');
       final r = await syncHttpPost(_api('token'), {'code': seg[1], 'verifier': verifier});
       final token = '${r['token'] ?? ''}';
       if (token.length < 32) throw SyncException('Anmeldung fehlgeschlagen.');

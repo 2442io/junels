@@ -27,7 +27,7 @@ import java.io.File
 
 // Kanal "junels/device": E-Mail, WhatsApp, Telefon, Kalender, Kontakte, Kamera,
 // Ordner überwachen, Schnellstart-Knöpfe. Senden/Anrufen/Speichern bestätigt immer
-// der Nutzer in der jeweiligen App – Junels bereitet nur vor.
+// der Nutzer in der jeweiligen App – Belvin bereitet nur vor.
 object JunelsDevice {
     private var netCallback: android.net.ConnectivityManager.NetworkCallback? = null
 
@@ -75,7 +75,7 @@ object JunelsDevice {
         androidx.core.content.ContextCompat.checkSelfPermission(ctx, perm) == PackageManager.PERMISSION_GRANTED
 
     /** Berechtigung anfragen (nur mit sichtbarer App) und danach [then] ausführen. */
-    /** Code im Foto suchen; stürzte das schon einmal ab, geht nur noch das Foto zurück (Junels liest es dann mit dem Modell). */
+    /** Code im Foto suchen; stürzte das schon einmal ab, geht nur noch das Foto zurück (Belvin liest es dann mit dem Modell). */
     private fun decodePhoto(ctx: Context, path: String, r: MethodChannel.Result?) {
         val prefs = ctx.getSharedPreferences("junels_scan", Context.MODE_PRIVATE)
         val flag = File(ctx.filesDir, "decode_running")
@@ -100,7 +100,7 @@ object JunelsDevice {
 
     private var crashInstalled = false
 
-    /** Schreibt Java/Kotlin-Abstürze mit, damit Junels beim nächsten Start sagen kann, was passiert ist. */
+    /** Schreibt Java/Kotlin-Abstürze mit, damit Belvin beim nächsten Start sagen kann, was passiert ist. */
     fun installCrashLog(ctx: Context) {
         if (crashInstalled) return
         crashInstalled = true
@@ -152,7 +152,7 @@ object JunelsDevice {
                             else -> "im Hintergrund"
                         }
                         val line = "System: $why · $where · ${java.util.Date(info.timestamp)} · PSS ${info.pss / 1024} MB · ${info.description ?: ""}"
-                        // Speicher knapp, während Junels im Hintergrund lag: das ist kein Absturz, sondern Android räumt auf
+                        // Speicher knapp, während Belvin im Hintergrund lag: das ist kein Absturz, sondern Android räumt auf
                         // (passiert jeder App). Nur ins Protokoll, keine Absturz-Meldung.
                         val quiet = info.reason == android.app.ApplicationExitInfo.REASON_LOW_MEMORY &&
                             imp > android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_PERCEPTIBLE
@@ -386,7 +386,7 @@ object JunelsDevice {
                 "location" -> {
                     val perm = Manifest.permission.ACCESS_COARSE_LOCATION
                     if (call.argument<Boolean>("ask") != true && !granted(ctx, perm)) {
-                        result.error("permission", "Standort ist für Junels noch nicht erlaubt", null)
+                        result.error("permission", "Standort ist für Belvin noch nicht erlaubt", null)
                     } else withPermission(ctx, activity, perm, result) {
                         try {
                             val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as android.location.LocationManager
@@ -562,7 +562,7 @@ object JunelsDevice {
                     }.start()
                 }
                 "calendarInfo" -> withPermission(ctx, activity, Manifest.permission.READ_CALENDAR, result) {
-                    // Welche Kalender sieht Junels? (Fehlersuche, wenn keine Termine kommen)
+                    // Welche Kalender sieht Belvin? (Fehlersuche, wenn keine Termine kommen)
                     Thread {
                         try {
                             val cals = ArrayList<Map<String, Any?>>()
@@ -632,7 +632,7 @@ object JunelsDevice {
                     }.start()
                 }
                 // Barcode/QR-Code: eigener Scanner (CameraX + ML Kit in der App) – vorher Kamera-Berechtigung.
-                // Stürzte die App beim letzten Scannen ab (Merker blieb liegen), nimmt Junels ab dann
+                // Stürzte die App beim letzten Scannen ab (Merker blieb liegen), nimmt Belvin ab dann
                 // „Foto aufnehmen + Code lesen“ über die Kamera-App.
                 "scanCode" -> {
                     if (activity == null) return result.error("scan", "App nicht sichtbar", null)
@@ -728,7 +728,7 @@ object JunelsDevice {
                     val km = ctx.getSystemService(Context.KEYGUARD_SERVICE) as android.app.KeyguardManager
                     if (!km.isDeviceSecure) return result.success("nolock")
                     @Suppress("DEPRECATION")
-                    val i = km.createConfirmDeviceCredentialIntent(call.argument<String>("title") ?: "Junels", call.argument<String>("reason") ?: "")
+                    val i = km.createConfirmDeviceCredentialIntent(call.argument<String>("title") ?: "Belvin", call.argument<String>("reason") ?: "")
                         ?: return result.success("nolock")
                     pending = result
                     @Suppress("DEPRECATION")

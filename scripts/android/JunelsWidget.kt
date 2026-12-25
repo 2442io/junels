@@ -7,7 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.widget.RemoteViews
 
-/** Startbildschirm-Widget: „Frag Junels …“ öffnet einen neuen Chat, das Mikrofon startet ein Gespräch. */
+/** Startbildschirm-Widget: „Frag Belvin …“ öffnet einen neuen Chat, das Mikrofon startet ein Gespräch. */
 class JunelsWidget : AppWidgetProvider() {
     override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) {
         for (id in ids) {

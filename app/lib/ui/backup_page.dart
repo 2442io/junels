@@ -58,7 +58,7 @@ class _BackupPageState extends State<BackupPage> {
     if (bytes == null) return;
     final info = Backup.inspect(bytes);
     if (info == null) {
-      setState(() => _status = 'Fehler: Das ist keine Junels-Sicherung.');
+      setState(() => _status = 'Fehler: Das ist keine Belvin-Sicherung.');
       return;
     }
     final created = DateTime.tryParse(info['created'] as String? ?? '');
@@ -68,10 +68,10 @@ class _BackupPageState extends State<BackupPage> {
         title: const Text('Sicherung wiederherstellen?'),
         content: Text(
           'Sicherung vom ${created == null ? '?' : '${created.day}.${created.month}.${created.year} ${created.hour}:${created.minute.toString().padLeft(2, '0')}'}'
-          ' (Junels ${info['version']}, ${info['chats']} Chats).\n\n'
+          ' (Belvin ${info['version']}, ${info['chats']} Chats).\n\n'
           'Deine aktuellen Chats, Prozesse, Beobachtungen, Einstellungen und das Gedächtnis werden dadurch ersetzt. '
           'Der jetzige Stand wird vorher als Sicherung in „Ausgaben“ abgelegt. Modelle bleiben erhalten.\n\n'
-          'Danach beendet sich Junels – bitte neu öffnen.',
+          'Danach beendet sich Belvin – bitte neu öffnen.',
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Abbrechen')),
@@ -89,7 +89,7 @@ class _BackupPageState extends State<BackupPage> {
         barrierDismissible: false,
         builder: (ctx) => AlertDialog(
           title: const Text('Fertig'),
-          content: Text('$msg\n\nJunels beendet sich jetzt. Bitte danach neu öffnen.'),
+          content: Text('$msg\n\nBelvin beendet sich jetzt. Bitte danach neu öffnen.'),
           actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Beenden'))],
         ),
       );

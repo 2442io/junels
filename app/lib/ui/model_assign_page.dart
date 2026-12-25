@@ -186,12 +186,12 @@ class _ModelAssignPageState extends State<ModelAssignPage> {
             _row(context,
                 icon: Icons.call_split,
                 title: tr('Teilaufgaben (Sub-Agenten)'),
-                subtitle: tr('Mit Cloud, eigenem Server oder Junels-Rechner laufen sie gleichzeitig, auf dem Gerät nacheinander.'),
+                subtitle: tr('Mit Cloud, eigenem Server oder Belvin-Rechner laufen sie gleichzeitig, auf dem Gerät nacheinander.'),
                 picker: _picker(app, app.settings.subtaskModel, (v) => app.setRoleModels(subtasks: v), remoteOnly: true)),
             _row(context,
                 icon: Icons.record_voice_over_outlined,
                 title: tr('Gespräch (Voice)'),
-                subtitle: tr('Antworten im Gesprächsmodus – für schnelle erste Sätze z. B. lokal oder dein Junels-Rechner. '
+                subtitle: tr('Antworten im Gesprächsmodus – für schnelle erste Sätze z. B. lokal oder dein Belvin-Rechner. '
                     'Bei „Wie eingestellt“ und „Lokal“ beantwortet ein eigenes Gesprächsmodell einfache Fragen zuerst.'),
                 picker: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   _picker(app, app.settings.voiceRouting, (v) => app.setRoleModels(voice: v)),

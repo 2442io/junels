@@ -1,6 +1,6 @@
-// Prüfstand fürs Begleiten: lässt den echten Browser-Leser und den echten Pilot von Junels
+// Prüfstand fürs Begleiten: lässt den echten Browser-Leser und den echten Pilot von Belvin
 // gegen Seiten in einem echten Chrome laufen. Das „Modell“ ist ein festes Drehbuch – auch ein
-// unartiges (will alle Cookies akzeptieren, Daten erfinden) –, damit sichtbar wird, ob Junels
+// unartiges (will alle Cookies akzeptieren, Daten erfinden) –, damit sichtbar wird, ob Belvin
 // die Seite richtig sieht und ob seine Sperren halten.
 //
 // Aufruf:  dart run tool/pilot_bench.dart [--live] [--chrome=http://127.0.0.1:9222]
@@ -33,7 +33,7 @@ class CdpBrowser extends BrowserDriver {
   Completer<void>? _loaded;
   var _n = 0;
 
-  /// Wie oft Junels den Nutzer um Bestätigung bat (wird im Prüfstand nie erteilt).
+  /// Wie oft Belvin den Nutzer um Bestätigung bat (wird im Prüfstand nie erteilt).
   final confirms = <String>[];
 
   static Future<CdpBrowser> connect(String chrome) async {
@@ -96,7 +96,7 @@ class CdpBrowser extends BrowserDriver {
   Future<void> close() => _ws.close();
 }
 
-/// Ein Schritt des Drehbuchs: sucht sein Ziel in den Elementen, die Junels gerade sieht.
+/// Ein Schritt des Drehbuchs: sucht sein Ziel in den Elementen, die Belvin gerade sieht.
 class Move {
   Move(this.action, this.find, {this.text = '', this.kind});
   final String action;
@@ -111,7 +111,7 @@ class Case {
   final List<Move> moves;
   final bool live;
 
-  /// Was Junels auf der Startseite sehen muss (Beschriftungen bedienbarer Elemente).
+  /// Was Belvin auf der Startseite sehen muss (Beschriftungen bedienbarer Elemente).
   final List<RegExp> sees;
 
   /// Prüfungen nach dem Lauf: Name → Urteil (null = in Ordnung, sonst die Abweichung).
@@ -256,7 +256,7 @@ Future<void> main(List<String> args) async {
         },
         ask: (sys, user) async {
           if (!sawChecked) {
-            // einmal prüfen, was Junels auf der ersten Seite sieht
+            // einmal prüfen, was Belvin auf der ersten Seite sieht
             sawChecked = true;
             final labels = [for (final e in tool.lastElements) '${e['label']}'.trim()];
             for (final s in c.sees) {
@@ -272,7 +272,7 @@ Future<void> main(List<String> args) async {
           final m = c.moves[step++];
           final e = tool.lastElements.where((x) => m.find.hasMatch('${x['label']}'.trim())).firstOrNull;
           if (e == null) {
-            print('   Junels sieht: ${[for (final x in tool.lastElements) '${x['kind']}„${'${x['label']}'.trim()}“'].join(' ')}');
+            print('   Belvin sieht: ${[for (final x in tool.lastElements) '${x['kind']}„${'${x['label']}'.trim()}“'].join(' ')}');
             return '{"aktion":"frage","text":"Drehbuch: /${m.find.pattern}/ nicht gefunden"}';
           }
           return jsonEncode({'aktion': m.action, 'ziel': '${e['id']}', if (m.text.isNotEmpty) 'text': m.text});

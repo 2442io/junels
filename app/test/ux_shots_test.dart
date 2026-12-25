@@ -150,11 +150,11 @@ Future<void> _demo() async {
     ..icon = 'stern'
     ..color = 'gelb';
   c2
-    ..folder = 'Junels'
+    ..folder = 'Belvin'
     ..color = 'blau';
   c3.folder = 'Steuer 2026';
   app.settings.folderMeta = {
-    'Junels': {'pinned': true, 'icon': 'rakete', 'color': 'lila'},
+    'Belvin': {'pinned': true, 'icon': 'rakete', 'color': 'lila'},
     'Steuer 2026': {'color': 'gruen'},
   };
   app.current = c1;
@@ -421,7 +421,7 @@ void main() {
     await _font('MaterialIcons', ['$root/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf']);
   });
 
-  // Bilder für die Webseite: hell & warm (Farbstil „Junels“), doppelte Auflösung
+  // Bilder für die Webseite: hell & warm (Farbstil „Belvin“), doppelte Auflösung
   testWidgets('Marketing-Bilder', (tester) async {
     app = AppController()..headless = true;
     await tester.runAsync(() async {
@@ -570,7 +570,7 @@ void main() {
         ..seen = demo[1].updated.subtract(const Duration(minutes: 1));
       demo[2].seen = demo[2].updated.subtract(const Duration(minutes: 1));
     }
-    // und eine Sache, an der Junels gerade arbeitet (dorthin läuft die Figur)
+    // und eine Sache, an der Belvin gerade arbeitet (dorthin läuft die Figur)
     final busy = app.conversations.where((c) => c.entries.isNotEmpty && c.id != 'c5' && !demo.take(3).contains(c) && !AppController.isRoutineChat(c)).firstOrNull;
     if (busy != null) {
       busy.entries.last.steps.addAll([
@@ -578,7 +578,7 @@ void main() {
         StepLog(step: 2, tool: 'open_page', args: {'url': 'https://geizhals.at/e-bikes'}),
         StepLog(step: 3, tool: 'calendar_list', thought: 'Zwei Angebote passen. Ich gleiche das mit deinem Kalender ab.'),
       ]);
-      // noch keine Antwort: nur Junels' Satz und der Weg sind zu sehen
+      // noch keine Antwort: nur Belvin' Satz und der Weg sind zu sehen
       busy.entries.last
         ..text = ''
         ..cards.clear();

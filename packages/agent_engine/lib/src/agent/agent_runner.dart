@@ -900,7 +900,7 @@ String stepDigest(String assistant, String? observation) {
 
 
 /// Den längsten entbehrlichen Absatz aus dem System-Prompt entfernen, damit er in einen kleinen Context passt.
-/// Bleiben immer: der erste Absatz (wer Junels ist), Antwortformat (JSON), Werkzeugliste und Regeln.
+/// Bleiben immer: der erste Absatz (wer Belvin ist), Antwortformat (JSON), Werkzeugliste und Regeln.
 /// null = nichts mehr zu kürzen.
 String? shrinkSystemPrompt(String system) {
   final paras = system.split(RegExp(r'\n\s*\n'));

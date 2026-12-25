@@ -29,9 +29,9 @@ bool deniesCapability(String text) {
 final _selfId = RegExp(
     r'(ich bin|i am|i\x27m)\s+(\*\*)?(gemma|qwen|llama|mistral|phi|deepseek|granite|smollm|hermes|olmo|ministral|gpt|claude|gemini)\b[^.!\n]*[.!]?',
     caseSensitive: false);
-/// „Ich bin Gemma 4, ein großes Sprachmodell von Google DeepMind.“ → „Ich bin Junels, dein KI-Agent.“
-/// (Nur die Selbstauskunft – über Modelle reden darf Junels weiterhin.)
-String fixSelfIdentity(String text, {String name = 'Junels', bool english = false}) {
+/// „Ich bin Gemma 4, ein großes Sprachmodell von Google DeepMind.“ → „Ich bin Belvin, dein KI-Agent.“
+/// (Nur die Selbstauskunft – über Modelle reden darf Belvin weiterhin.)
+String fixSelfIdentity(String text, {String name = 'Belvin', bool english = false}) {
   if (!_selfId.hasMatch(text)) return text;
   return text
       .replaceAllMapped(_selfId, (_) => english ? "I'm $name, your AI agent." : 'Ich bin $name, dein KI-Agent.')
@@ -71,7 +71,7 @@ final _localPlace = RegExp(
     r'kontakt\w*|nachricht\w*|downloads?|festplatte|auf (dem|meinem) (gerät|mac|handy)|in meine\w*|files?|folder)\b',
     caseSensitive: false);
 
-/// Will der Nutzer, dass Junels im Web sucht? („such mir …“, „recherchier das“, „du suchst sonst auch“)
+/// Will der Nutzer, dass Belvin im Web sucht? („such mir …“, „recherchier das“, „du suchst sonst auch“)
 bool wantsWebSearch(String text) {
   final t = text.trim();
   if (t.isEmpty || t.length > 400) return false;
@@ -212,7 +212,7 @@ String qualityReportMarkdown({
   String device = '',
   List<String> models = const [],
 }) {
-  final b = StringBuffer('# Junels – Qualitätsbericht\n\n');
+  final b = StringBuffer('# Belvin – Qualitätsbericht\n\n');
   b.writeln('Zeitraum: ${_d(from)} – ${_d(to)}  ');
   if (version.isNotEmpty) b.writeln('Version: $version  ');
   if (device.isNotEmpty) b.writeln('Gerät: $device  ');

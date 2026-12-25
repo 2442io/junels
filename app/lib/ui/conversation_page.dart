@@ -176,7 +176,7 @@ class _ConversationPageState extends State<ConversationPage> {
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.phone_forwarded_outlined),
                   title: Text(tr('Anruf-Assistent')),
-                  subtitle: Text(tr('Junels telefoniert für dich')),
+                  subtitle: Text(tr('Belvin telefoniert für dich')),
                 ),
               ),
             ],
@@ -333,7 +333,7 @@ class _StatusHeader extends StatelessWidget {
     final label = Row(mainAxisSize: MainAxisSize.min, children: [
       voiced,
       const SizedBox(width: 8),
-      // Während „Okay, Moment.“ läuft, denkt Junels noch – dann nicht „Ich spreche …“ zeigen
+      // Während „Okay, Moment.“ läuft, denkt Belvin noch – dann nicht „Ich spreche …“ zeigen
       Flexible(
         child: ValueListenableBuilder<bool>(
           valueListenable: conv.waiting,
@@ -407,7 +407,7 @@ class _EmptyDialog extends StatelessWidget {
   }
 }
 
-/// Der Dialog wie im Chat: deine Sätze rechts, Junels links – nachlesen, scrollen, markieren.
+/// Der Dialog wie im Chat: deine Sätze rechts, Belvin links – nachlesen, scrollen, markieren.
 class _Dialog extends StatelessWidget {
   const _Dialog({required this.conv, required this.turns, required this.state, required this.controller});
   final ConversationMode conv;
@@ -881,7 +881,7 @@ class ConversationOptions extends StatelessWidget {
                 Text(tr('Gerätestimme aktiv'), style: t.titleMedium),
                 const SizedBox(height: 4),
                 Text(
-                  (tr('Die gewählte Stimme war auf diesem Gerät langsamer als Echtzeit (lange Pausen zwischen den Sätzen). ') + tr('Junels spricht deshalb mit der Stimme des Geräts.')),
+                  (tr('Die gewählte Stimme war auf diesem Gerät langsamer als Echtzeit (lange Pausen zwischen den Sätzen). ') + tr('Belvin spricht deshalb mit der Stimme des Geräts.')),
                   style: t.bodySmall,
                 ),
                 TextButton(onPressed: () => app.markVoiceSlow(false), child: Text(tr('Gewählte Stimme trotzdem verwenden'))),
@@ -900,7 +900,7 @@ class ConversationOptions extends StatelessWidget {
                 decoration: InputDecoration(
                   border: OutlineInputBorder(),
                   isDense: true,
-                  hintText: tr('z. B. Junels'),
+                  hintText: tr('z. B. Belvin'),
                 ),
                 textCapitalization: TextCapitalization.words,
                 onFieldSubmitted: (v) => app.setVoiceOptions(agentName: v),
@@ -918,12 +918,12 @@ class ConversationOptions extends StatelessWidget {
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text(tr('Reinreden unterbricht')),
-                subtitle: Text(tr('Ein: Sprichst du länger als einen Moment, hört Junels sofort auf. Aus: Junels spricht zu Ende – unterbrechen mit „Stopp“, „Warte“, dem Namen oder einem Tipp auf den Kreis.')),
+                subtitle: Text(tr('Ein: Sprichst du länger als einen Moment, hört Belvin sofort auf. Aus: Belvin spricht zu Ende – unterbrechen mit „Stopp“, „Warte“, dem Namen oder einem Tipp auf den Kreis.')),
                 value: st.voiceBargeIn,
                 onChanged: st.voiceWakeWord ? null : (v) => app.setVoiceOptions(bargeIn: v),
               ),
               if (st.voiceBargeIn && !st.voiceWakeWord) ...[
-                Text(tr('Wie leicht unterbreche ich Junels?'), style: t.titleSmall),
+                Text(tr('Wie leicht unterbreche ich Belvin?'), style: t.titleSmall),
                 const SizedBox(height: 6),
                 SegmentedButton<String>(
                   segments: [
@@ -938,7 +938,7 @@ class ConversationOptions extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                   switch (st.voiceBargeLevel) {
-                    'leicht' => tr('Schon ein kurzes Wort hält Junels an – für ruhige Umgebungen.'),
+                    'leicht' => tr('Schon ein kurzes Wort hält Belvin an – für ruhige Umgebungen.'),
                     'deutlich' => tr('Nur klares, längeres Reden unterbricht – gegen Geräusche, Musik und Echo der eigenen Stimme.'),
                     _ => tr('Gut eine halbe Sekunde Reden unterbricht.'),
                   },
@@ -1219,7 +1219,7 @@ class _RoundButton extends StatelessWidget {
   }
 }
 
-/// Design „Begleiter“: Im Gespräch steht dir Junels selbst gegenüber – die Figur statt eines Kreises.
+/// Design „Begleiter“: Im Gespräch steht dir Belvin selbst gegenüber – die Figur statt eines Kreises.
 /// Der Ring zeigt deinen echten Pegel, die Farbe den Zustand (grün hört/spricht, gelb versteht und denkt).
 class _FigureOrb extends StatelessWidget {
   const _FigureOrb({required this.state, required this.level});

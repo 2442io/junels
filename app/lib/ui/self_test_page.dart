@@ -1,4 +1,4 @@
-// Selbsttest: Junels prüft sich auf diesem Gerät und erstellt einen Bericht zum Teilen.
+// Selbsttest: Belvin prüft sich auf diesem Gerät und erstellt einen Bericht zum Teilen.
 
 import 'dart:io';
 

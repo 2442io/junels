@@ -91,7 +91,7 @@ class MainActivity : FlutterActivity() {
         // Kanal "junels/device": E-Mail, WhatsApp, Kalender, Kontakte, Kamera, Teilen, Schnellstart
         val dev = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "junels/device")
         device = dev
-        // Netzwerkstatus des Systems beobachten (online/offline) – Junels sendet dafür selbst nichts
+        // Netzwerkstatus des Systems beobachten (online/offline) – Belvin sendet dafür selbst nichts
         JunelsDevice.watchNetwork(applicationContext) { online -> runOnUiThread { device?.invokeMethod("network", mapOf("online" to online)) } }
         dev.setMethodCallHandler { call, result ->
             when (call.method) {
@@ -168,7 +168,7 @@ class MainActivity : FlutterActivity() {
                         try {
                             val src = File(path)
                             val dir = File(cacheDir, "shared").apply { mkdirs() }
-                            val f = File(dir, "Junels-update.apk")
+                            val f = File(dir, "Belvin-update.apk")
                             if (src.absolutePath != f.absolutePath) src.copyTo(f, overwrite = true)
                             val uri = FileProvider.getUriForFile(this, "$packageName.files", f)
                             val intent = Intent(Intent.ACTION_VIEW)

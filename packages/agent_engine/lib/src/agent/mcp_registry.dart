@@ -1,5 +1,5 @@
 // MCP-Store: empfohlene Server bekannter Anbieter und Suche im offiziellen
-// MCP Registry (registry.modelcontextprotocol.io). Junels nutzt nur Remote-Server
+// MCP Registry (registry.modelcontextprotocol.io). Belvin nutzt nur Remote-Server
 // (HTTP); lokale Pakete (npx/uvx/Docker) werden ausgeblendet.
 
 import 'dart:convert';

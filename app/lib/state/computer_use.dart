@@ -1,5 +1,5 @@
-// Computer bedienen (Mac, Beta): Junels liest Fenster freigegebener Apps, klickt und tippt –
-// über den „Junels Helfer“, ein kleines Programm ohne Sandbox in der App (Junels selbst bleibt in der Sandbox).
+// Computer bedienen (Mac, Beta): Belvin liest Fenster freigegebener Apps, klickt und tippt –
+// über den „Belvin Helfer“, ein kleines Programm ohne Sandbox in der App (Belvin selbst bleibt in der Sandbox).
 // Schutz: nur Apps mit „Bildschirm bedienen“ in der Freigabeliste, nie Bank/Shop/Zahlung, nie Passwörter,
 // vor Senden/Kaufen/Löschen immer nachfragen, Esc bricht sofort ab.
 
@@ -13,7 +13,7 @@ import 'package:flutter/services.dart';
 
 import 'app_control.dart';
 
-/// Verbindung zum Junels Helfer (127.0.0.1, geheimer Schlüssel).
+/// Verbindung zum Belvin Helfer (127.0.0.1, geheimer Schlüssel).
 class ComputerHelper {
   static const _ch = MethodChannel('junels/device');
   int _port = 0;
@@ -36,7 +36,7 @@ class ComputerHelper {
     try {
       await _ch.invokeMethod('helperStart', {'port': _port, 'token': _token});
     } on PlatformException catch (e) {
-      throw ToolException('Junels Helfer ließ sich nicht starten: ${e.message}');
+      throw ToolException('Belvin Helfer ließ sich nicht starten: ${e.message}');
     }
     for (var i = 0; i < 30; i++) {
       await Future<void>.delayed(const Duration(milliseconds: 200));
@@ -45,7 +45,7 @@ class ComputerHelper {
         return;
       }
     }
-    throw ToolException('Junels Helfer antwortet nicht. Bitte Junels neu starten und erneut versuchen.');
+    throw ToolException('Belvin Helfer antwortet nicht. Bitte Belvin neu starten und erneut versuchen.');
   }
 
   Future<bool> _ping() async {
@@ -73,7 +73,7 @@ class ComputerHelper {
   Future<Map<String, dynamic>> call(String cmd, [Map<String, Object?> args = const {}]) async {
     await _ensure();
     final r = await _send({'cmd': cmd, ...args});
-    if (r['ok'] != true) throw ToolException('${r['error'] ?? 'Fehler im Junels Helfer'}');
+    if (r['ok'] != true) throw ToolException('${r['error'] ?? 'Fehler im Belvin Helfer'}');
     return r;
   }
 
@@ -131,7 +131,7 @@ class ComputerTool extends AgentTool {
       '(text in Feld nr, ersetzt den Inhalt), taste (text = z. B. "return", "tab", "cmd+s", "esc"), scrollen (text = runter/hoch), '
       'bild (Bildschirmfoto beschreiben, wenn lesen nichts Brauchbares zeigt), fertig (am Ende). '
       'Freigegeben: ${_apps.isEmpty ? '(keine)' : _apps.map((a) => a.name).join(', ')}. '
-      'Nie Passwörter eintippen; Senden, Kaufen und Löschen fragt Junels vorher nach.';
+      'Nie Passwörter eintippen; Senden, Kaufen und Löschen fragt Belvin vorher nach.';
 
   @override
   List<ToolParam> get params => const [
@@ -156,7 +156,7 @@ class ComputerTool extends AgentTool {
   }
 
   ToolException _notAllowed(String name) => ToolException(
-      '„$name“ darf Junels nicht bedienen. Freigegeben: ${_apps.isEmpty ? 'keine' : _apps.map((a) => a.name).join(', ')}. '
+      '„$name“ darf Belvin nicht bedienen. Freigegeben: ${_apps.isEmpty ? 'keine' : _apps.map((a) => a.name).join(', ')}. '
       'Hinweis für den Nutzer: Einstellungen → Erweiterungen → Apps steuern → „Bildschirm bedienen“ einschalten.');
 
   static final _risky = RegExp(
@@ -197,7 +197,7 @@ class ComputerTool extends AgentTool {
     final appId = _app;
     if (appId == null) throw ToolException('Erst eine App lesen: aktion lesen mit app.');
     final app = _apps.where((a) => a.id == appId).firstOrNull ?? (throw _notAllowed(appName));
-    if (app.confirm && action != 'lesen' && action != 'bild' && !await confirm('Junels möchte in „${app.name}“: $action ${nr > 0 ? '[$nr] ${_labels[nr] ?? ''}' : ''} $text'.trim())) {
+    if (app.confirm && action != 'lesen' && action != 'bild' && !await confirm('Belvin möchte in „${app.name}“: $action ${nr > 0 ? '[$nr] ${_labels[nr] ?? ''}' : ''} $text'.trim())) {
       throw ToolException('Der Nutzer hat die Aktion abgelehnt.');
     }
 
@@ -227,7 +227,7 @@ class ComputerTool extends AgentTool {
       case 'doppelklick':
         final label = _labels[nr] ?? '';
         if (label.isEmpty) throw ToolException('Element [$nr] kenne ich nicht – erst aktion lesen.');
-        if (_risky.hasMatch(label) && !await confirm('Junels möchte in „${app.name}“ auf $label klicken. Ausführen?')) {
+        if (_risky.hasMatch(label) && !await confirm('Belvin möchte in „${app.name}“ auf $label klicken. Ausführen?')) {
           throw ToolException('Der Nutzer hat den Klick auf $label abgelehnt. Nicht erneut versuchen.');
         }
         await helper.call(action == 'klicken' ? 'click' : 'doubleclick', {'nr': nr});
@@ -236,18 +236,18 @@ class ComputerTool extends AgentTool {
         final label = _labels[nr] ?? '';
         if (label.isEmpty) throw ToolException('Feld [$nr] kenne ich nicht – erst aktion lesen.');
         if (label.startsWith('Passwortfeld') || _secret.hasMatch(text) || _secret.hasMatch(label)) {
-          throw ToolException('Passwörter, PINs, TANs, Karten- oder Kontonummern tippt Junels nie – das macht der Nutzer selbst.');
+          throw ToolException('Passwörter, PINs, TANs, Karten- oder Kontonummern tippt Belvin nie – das macht der Nutzer selbst.');
         }
         await helper.call('type', {'nr': nr, 'text': text});
         return 'Getippt in [$nr] $label: „$text“\n${await _read(activate: false)}';
       case 'taste':
         final k = text.trim().toLowerCase();
         if (k.isEmpty) throw ToolException('Welche Taste? text z. B. "return" oder "cmd+s".');
-        if (RegExp(r'^(return|enter|eingabe)$').hasMatch(k) && !await confirm('Junels möchte in „${app.name}“ Eingabe drücken (kann absenden). Ausführen?')) {
+        if (RegExp(r'^(return|enter|eingabe)$').hasMatch(k) && !await confirm('Belvin möchte in „${app.name}“ Eingabe drücken (kann absenden). Ausführen?')) {
           throw ToolException('Der Nutzer hat Eingabe abgelehnt.');
         }
         if (RegExp(r'(cmd|command|befehl)\+(q|w|delete|backspace)').hasMatch(k)) {
-          throw ToolException('Fenster schließen, Programme beenden oder Löschen per Tastenkürzel macht Junels nicht.');
+          throw ToolException('Fenster schließen, Programme beenden oder Löschen per Tastenkürzel macht Belvin nicht.');
         }
         await helper.call('key', {'keys': k});
         return 'Taste $k gedrückt.\n${await _read(activate: false)}';

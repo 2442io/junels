@@ -1,4 +1,4 @@
-// Dokumente: alles, was Junels in Chats erstellt hat – Word, PDF, Präsentationen, Tabellen, Bilder, Texte und Code –
+// Dokumente: alles, was Belvin in Chats erstellt hat – Word, PDF, Präsentationen, Tabellen, Bilder, Texte und Code –
 // an einem Ort. Zu jedem steht, in welchem Chat es entstanden ist; ein Tipp öffnet es, „Zum Chat“ springt hinein.
 
 import 'dart:io';
@@ -24,7 +24,7 @@ Future<void> openDocuments(BuildContext context) =>
 class DocItem {
   DocItem({required this.title, required this.group, required this.time, required this.conv, this.path, this.text, this.textKind, this.prompt, this.appId, this.appInfo});
 
-  /// Mini-App (öffnet sich in Junels)
+  /// Mini-App (öffnet sich in Belvin)
   final String? appId;
   final String? appInfo;
 
@@ -247,7 +247,7 @@ class _DocumentsPageState extends State<DocumentsPage> {
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
             child: Text(
-                tr('Junels führt den ursprünglichen Auftrag regelmäßig neu aus und ersetzt die Datei (Name und Ort bleiben). Das Ergebnis kommt in die Benachrichtigungen; die alte Fassung lässt sich unter Aktivität zurückholen.'),
+                tr('Belvin führt den ursprünglichen Auftrag regelmäßig neu aus und ersetzt die Datei (Name und Ort bleiben). Das Ergebnis kommt in die Benachrichtigungen; die alte Fassung lässt sich unter Aktivität zurückholen.'),
                 style: Theme.of(ctx).textTheme.bodySmall),
           ),
           for (final (h, label) in [(1, tr('stündlich')), (24, tr('täglich')), (168, tr('wöchentlich'))])
@@ -350,7 +350,7 @@ class _DocumentsPageState extends State<DocumentsPage> {
                     padding: const EdgeInsets.all(32),
                     child: Text(
                       all.isEmpty
-                          ? tr('Noch keine Dokumente. Bitte Junels z. B. um eine Präsentation, ein Word-Dokument oder eine Tabelle – sie erscheinen dann hier, mit dem Chat, in dem sie entstanden sind.')
+                          ? tr('Noch keine Dokumente. Bitte Belvin z. B. um eine Präsentation, ein Word-Dokument oder eine Tabelle – sie erscheinen dann hier, mit dem Chat, in dem sie entstanden sind.')
                           : tr('Nichts gefunden.'),
                       textAlign: TextAlign.center,
                       style: TextStyle(color: c.muted),

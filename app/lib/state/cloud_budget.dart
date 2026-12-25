@@ -1,5 +1,5 @@
 // Kostenlimit für Cloud-Modelle: zählt Tokens je Anbieter und Monat, schätzt die Kosten (Preise je 1 Mio. Tokens,
-// anpassbar) und hält an, bevor das Monatslimit überschritten wird. On-Prem, eigener Junels-Rechner und die eigene
+// anpassbar) und hält an, bevor das Monatslimit überschritten wird. On-Prem, eigener Belvin-Rechner und die eigene
 // 2442-API kosten nichts und werden nur mitgezählt.
 
 import 'dart:convert';

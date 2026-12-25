@@ -59,7 +59,7 @@ class McpPage extends StatelessWidget {
               Card(
                 child: ListTile(
                   leading: const Icon(Icons.cable_outlined),
-                  title: const Text('Junels für andere Programme'),
+                  title: const Text('Belvin für andere Programme'),
                   subtitle: Text(app.mcpServe.running
                       ? 'An · ${app.mcpServe.url} – andere Programme nutzen deine Skills'
                       : 'Aus · Claude Desktop, n8n, Dify … deine Skills und Prozesse nutzen lassen'),

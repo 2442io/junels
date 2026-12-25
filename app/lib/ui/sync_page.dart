@@ -521,7 +521,7 @@ class _SyncPageState extends State<SyncPage> {
                   children: [
                     Text(
                       'Mit Konto (SSO), empfohlen:\n'
-                      '1. Paket „Junels Agent-API“ (Weiche) auf den Webspace laden, eine Domain darauf zeigen lassen (z. B. agent.2442.io).\n'
+                      '1. Paket „Belvin Agent-API“ (Weiche) auf den Webspace laden, eine Domain darauf zeigen lassen (z. B. agent.2442.io).\n'
                       '2. /control öffnen, einrichten, junels-api_v2.zip hochladen und zuweisen.\n'
                       '3. https://<domain>/login öffnen und „Mit SSO verbinden“.\n'
                       '4. Hier die Adresse eintragen und „Mit SSO anmelden“.\n\n'
@@ -707,7 +707,7 @@ class _ServerOverviewState extends State<_ServerOverview> {
                       _ => Icons.laptop_mac,
                     }),
                     title: Text('${d['name']}${d['id'] == widget.sync.config.deviceId ? ' (dieses Gerät)' : ''}'),
-                    subtitle: Text('Letzter Abgleich ${_when((d['last'] as num?)?.toInt() ?? 0)} · Junels ${d['app'] ?? '?'}'),
+                    subtitle: Text('Letzter Abgleich ${_when((d['last'] as num?)?.toInt() ?? 0)} · Belvin ${d['app'] ?? '?'}'),
                   ),
                 const SizedBox(height: 6),
                 Text('Daten (verschlüsselt)', style: t.labelLarge),

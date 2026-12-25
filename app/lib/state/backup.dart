@@ -51,7 +51,7 @@ class Backup {
     zip.addString(
         'junels-sicherung.json',
         jsonEncode({
-          'app': 'Junels',
+          'app': 'Belvin',
           'version': appVersion,
           'build': appBuild,
           'created': DateTime.now().toIso8601String(),
@@ -60,7 +60,7 @@ class Backup {
         }));
     final now = DateTime.now();
     String two(int v) => v.toString().padLeft(2, '0');
-    return (zip.build(), 'Junels-Sicherung ${now.year}-${two(now.month)}-${two(now.day)} ${two(now.hour)}-${two(now.minute)}.zip');
+    return (zip.build(), 'Belvin-Sicherung ${now.year}-${two(now.month)}-${two(now.day)} ${two(now.hour)}-${two(now.minute)}.zip');
   }
 
   /// Prüft eine Sicherung und liefert ihre Kennzahlen (oder null, wenn es keine ist).
@@ -81,7 +81,7 @@ class Backup {
   /// als Sicherung in „Ausgaben“ abgelegt. Danach muss die App neu starten.
   Future<String> restore(Uint8List bytes) async {
     final z = readZip(bytes);
-    if (!z.containsKey('junels-sicherung.json')) throw Exception('Das ist keine Junels-Sicherung.');
+    if (!z.containsKey('junels-sicherung.json')) throw Exception('Das ist keine Belvin-Sicherung.');
     // Sicherheitskopie des aktuellen Stands
     final (before, name) = await create(withFiles: false);
     final safety = File('${outputs.path}/Vor Wiederherstellung – $name');

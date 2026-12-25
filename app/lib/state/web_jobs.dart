@@ -1,4 +1,4 @@
-// Web-Jobs: Junels erledigt einen Auftrag selbstständig im eingebauten Browser –
+// Web-Jobs: Belvin erledigt einen Auftrag selbstständig im eingebauten Browser –
 // planen (oder vorgemachten Ablauf abspielen) → Schritt für Schritt ausführen → prüfen → Nachweis.
 // Fortschritt als Karte in „Ergebnisse“; Pause, Fortsetzen, Übernehmen.
 
@@ -42,14 +42,14 @@ class WebJobs extends ChangeNotifier {
     } catch (e) {
       appLog('Jobs', 'Laden: $e', error: true);
     }
-    // Wenn Junels übernehmen lässt: Status „wartet“ (und Push, wenn der Nutzer gerade woanders ist)
+    // Wenn Belvin übernehmen lässt: Status „wartet“ (und Push, wenn der Nutzer gerade woanders ist)
     app.browser.onHandOver = (msg) {
       final j = running;
       if (j == null) {
         // Chat/Begleitung im „Nur Schritte“-Modus: Bescheid geben, sobald der Nutzer etwas tun muss
         final id = app.browser.conversationId;
         if (msg != null && !app.settings.browserShowActions && id != null) {
-          unawaited(app.notifyUser(NotifyKind.aktion, 'Junels braucht dich kurz', msg.replaceFirst(RegExp(r'^\S+\s'), ''),
+          unawaited(app.notifyUser(NotifyKind.aktion, 'Belvin braucht dich kurz', msg.replaceFirst(RegExp(r'^\S+\s'), ''),
               target: id, source: 'handover:$id'));
         }
         return;
@@ -57,7 +57,7 @@ class WebJobs extends ChangeNotifier {
       j.status = msg == null ? 'läuft' : 'wartet';
       _touch(j);
       if (msg != null) {
-        unawaited(app.notifyUser(NotifyKind.aktion, 'Junels braucht dich kurz', '${j.title}: $msg',
+        unawaited(app.notifyUser(NotifyKind.aktion, 'Belvin braucht dich kurz', '${j.title}: $msg',
             target: AppController.feedId, source: 'job:${j.id}'));
       }
     };

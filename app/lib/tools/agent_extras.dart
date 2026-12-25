@@ -18,7 +18,7 @@ class GoalsTool extends AgentTool {
   String get keywords => 'ziel ziele plan vorhaben vornehmen erreichen fortschritt schritt abhaken erledigt bis märz monat jahr';
   @override
   String get description => 'Die Ziele des Nutzers mit Plan: anzeigen (liste – Fortschritt, nächste Schritte, Überfälliges), '
-      'neu anlegen (neu – Junels macht einen Plan mit Schritten und Fristen), einen Schritt abhaken (erledigt), '
+      'neu anlegen (neu – Belvin macht einen Plan mit Schritten und Fristen), einen Schritt abhaken (erledigt), '
       'Fortschritt notieren (notiz – was passiert ist, was hakt, optional neuer Messwert wie „1200 € gespart“) '
       'oder den Plan neu machen (plan – wenn der Nutzer hinterherhinkt oder sich etwas geändert hat).';
   @override
@@ -51,7 +51,7 @@ class GoalsTool extends AgentTool {
 }
 
 /// Unteragenten: zerlegt einen Auftrag in Teilaufgaben, die jede für sich mit Recherche-Werkzeugen erledigt wird –
-/// mit Cloud oder Junels-Rechner gleichzeitig, sonst nacheinander auf dem Gerät.
+/// mit Cloud oder Belvin-Rechner gleichzeitig, sonst nacheinander auf dem Gerät.
 class SubtasksTool extends AgentTool {
   SubtasksTool(this.runAll);
   final Future<String> Function(List<String> tasks, ToolContext ctx) runAll;
@@ -86,7 +86,7 @@ class SubtasksTool extends AgentTool {
 }
 
 
-/// Was Junels in einem Zeitraum gelernt hat (Gedächtnis, Wissensnetz, gelernte Wege, Quellen, Ziele).
+/// Was Belvin in einem Zeitraum gelernt hat (Gedächtnis, Wissensnetz, gelernte Wege, Quellen, Ziele).
 class LearnedTool extends AgentTool {
   LearnedTool(this.report);
   final String Function(String period) report;
@@ -94,11 +94,11 @@ class LearnedTool extends AgentTool {
   @override
   String get name => 'gelernt';
   @override
-  String get title => 'Was Junels gelernt hat';
+  String get title => 'Was Belvin gelernt hat';
   @override
   String get keywords => 'gelernt dazugelernt gemerkt neu heute gestern woche lernen wissen';
   @override
-  String get description => 'Was Junels in einem Zeitraum dazugelernt hat: über den Nutzer Gemerktes, neue Punkte im Wissensnetz, '
+  String get description => 'Was Belvin in einem Zeitraum dazugelernt hat: über den Nutzer Gemerktes, neue Punkte im Wissensnetz, '
       'gelernte und gescheiterte Wege auf Websites, gelesene Wissensquellen, Ziele.';
   @override
   List<ToolParam> get params => const [ToolParam('zeitraum', ParamType.string, 'heute, gestern, woche oder monat')];

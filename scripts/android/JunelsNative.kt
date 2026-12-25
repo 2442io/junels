@@ -54,7 +54,7 @@ object JunelsNative {
                 result.success(out)
             }
             "notify" -> {
-                val title = call.argument<String>("title") ?: "Junels"
+                val title = call.argument<String>("title") ?: "Belvin"
                 val body = call.argument<String>("body") ?: ""
                 val id = call.argument<Int>("id") ?: 7
                 val at = (call.argument<Any>("at") as? Number)?.toLong() ?: 0L
@@ -183,7 +183,7 @@ object JunelsNative {
     private data class Kind(val channel: String, val name: String, val importance: Int, val color: Int, val label: String)
 
     private fun kindOf(k: String?): Kind = when (k) {
-        "aktion" -> Kind("k_aktion", "Aktionen – Junels wartet auf dich", NotificationManager.IMPORTANCE_HIGH, 0xFF7C4FE0.toInt(), "Aktion")
+        "aktion" -> Kind("k_aktion", "Aktionen – Belvin wartet auf dich", NotificationManager.IMPORTANCE_HIGH, 0xFF7C4FE0.toInt(), "Aktion")
         "warnung" -> Kind("k_warnung", "Warnungen – Fehler und Grenzwerte", NotificationManager.IMPORTANCE_HIGH, 0xFFD14545.toInt(), "Warnung")
         "erinnerung" -> Kind("k_erinnerung", "Erinnerungen", NotificationManager.IMPORTANCE_HIGH, 0xFFB7860B.toInt(), "Erinnerung")
         "ergebnis" -> Kind("k_ergebnis", "Ergebnisse – etwas ist fertig", NotificationManager.IMPORTANCE_DEFAULT, 0xFF119A67.toInt(), "Fertig")
@@ -255,7 +255,7 @@ object JunelsNative {
             b.addAction(action("junels.SNOOZE_1H", "1 Std", 2))
             b.addAction(action("junels.DONE", "Erledigt", 3))
         }
-        // Knöpfe wie „Freigeben“, „Ja“, „Nein“: öffnen Junels, das die Aktion sofort ausführt
+        // Knöpfe wie „Freigeben“, „Ja“, „Nein“: öffnen Belvin, das die Aktion sofort ausführt
         for ((i, a) in actions.take(3).withIndex()) {
             val go = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)!!
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)

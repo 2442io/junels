@@ -5,7 +5,7 @@ import '../state/app_scope.dart';
 import 'monitor_page.dart';
 import 'quick_nav.dart';
 
-/// Junels als MCP-Server für andere Programme auf diesem Gerät.
+/// Belvin als MCP-Server für andere Programme auf diesem Gerät.
 class McpServePage extends StatefulWidget {
   const McpServePage({super.key});
 
@@ -58,7 +58,7 @@ class _McpServePageState extends State<McpServePage> {
     final scheme = Theme.of(context).colorScheme;
     final tools = srv.core.tools();
     return Scaffold(
-      appBar: JAppBar(title: const Text('Junels für andere Programme')),
+      appBar: JAppBar(title: const Text('Belvin für andere Programme')),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 820),

@@ -204,7 +204,7 @@ class _HomeShellState extends State<HomeShell> {
   @override
   void initState() {
     super.initState();
-    // Junels war beim letzten Mal abgestürzt: oben melden, Details zum Kopieren
+    // Belvin war beim letzten Mal abgestürzt: oben melden, Details zum Kopieren
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final app = AppScope.read(context);
@@ -287,7 +287,7 @@ class _HomeShellState extends State<HomeShell> {
       WidgetsBinding.instance.addPostFrameCallback((_) async {
         if (!mounted) return;
         await openSystemCheck(context);
-        // erster Start: danach führt Junels durch die App
+        // erster Start: danach führt Belvin durch die App
         if (mounted) await maybeStartTour(context, app, firstRun: true);
       });
     } else {
@@ -672,7 +672,7 @@ class _TitleBar extends StatelessWidget {
       EngineStatus.none => (c.faint, tr('Kein Modell geladen')),
     };
     final route = app.routingLabel;
-    // Startbild (Begleiter): oben steht die Suche über alle Sachen statt „Junels“
+    // Startbild (Begleiter): oben steht die Suche über alle Sachen statt „Belvin“
     final atHome = app.settings.uiStyle == 'begleiter' && (app.current == null || (app.current!.entries.isEmpty && !app.current!.private));
     if (atHome && app.canChat && app.status != EngineStatus.loading && app.status != EngineStatus.error) return const HomeSearchField();
     return InkWell(
@@ -682,11 +682,11 @@ class _TitleBar extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Design „Begleiter“: Solange keine Sache offen ist, steht hier Junels selbst
+          // Design „Begleiter“: Solange keine Sache offen ist, steht hier Belvin selbst
           Builder(builder: (context) {
             final home = app.settings.uiStyle == 'begleiter' && (app.current == null || (app.current!.entries.isEmpty && !app.current!.private));
             final conv = app.current;
-            final title = Text(home ? 'Junels' : app.isLocked(conv) ? tr('Privater Chat') : tr(conv?.title ?? 'Neuer Chat'),
+            final title = Text(home ? 'Belvin' : app.isLocked(conv) ? tr('Privater Chat') : tr(conv?.title ?? 'Neuer Chat'),
                 style: t.titleMedium?.copyWith(fontSize: 16.5), overflow: TextOverflow.ellipsis);
             if (home || conv == null || app.isLocked(conv) || conv.id == AppController.feedId) return title;
             // Titel antippen = umbenennen

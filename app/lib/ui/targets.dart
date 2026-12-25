@@ -1,4 +1,4 @@
-// Bereiche der App mit Namen – zum Hinspringen aus der Tour, aus der Hilfe („Öffnen“) und für Junels selbst
+// Bereiche der App mit Namen – zum Hinspringen aus der Tour, aus der Hilfe („Öffnen“) und für Belvin selbst
 // („Zeig mir die Gadgets“). Ein Ziel öffnet immer von der Startseite aus, damit sich keine Seiten stapeln.
 
 import 'package:flutter/material.dart';
@@ -25,11 +25,11 @@ const appTargets = <String, (String, String)>{
   'graph': ('Wissensnetz', 'Projekte und Zusammenhänge'),
   'documents': ('Dokumente', 'alles, was in Chats entstanden ist, auch Mini-Apps und Bild-Fassungen'),
   'team': ('Team & Freigaben', 'was gerade läuft, was auf deine Freigabe wartet (mit Urteil der Kontrolle), was fertig ist; Fachrollen und Kontrolle an/aus'),
-  'gallery': ('Gadgets', 'Mini-Apps (Gadgets) und Skills von Junels, vom Team, eigene – neues Gadget bauen'),
+  'gallery': ('Gadgets', 'Mini-Apps (Gadgets) und Skills von Belvin, vom Team, eigene – neues Gadget bauen'),
   'history': ('Verlauf', 'Suche über alles'),
   'goals': ('Ziele', 'Ziele mit Coaching'),
-  'recipes': ('Gelernte Wege', 'wie Junels Aufgaben gelöst hat'),
-  'activity': ('Aktivität & Überwachung', 'was Junels getan hat'),
+  'recipes': ('Gelernte Wege', 'wie Belvin Aufgaben gelöst hat'),
+  'activity': ('Aktivität & Überwachung', 'was Belvin getan hat'),
   'help': ('Hilfe', 'alle Funktionen erklärt'),
   'systemcheck': ('Systemcheck', 'Modelle laden, Gerät prüfen'),
   'settings': ('Einstellungen', 'alle Einstellungen'),

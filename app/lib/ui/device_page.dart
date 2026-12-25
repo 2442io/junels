@@ -104,7 +104,7 @@ class _DevicePageState extends State<DevicePage> {
         b
           ..writeln()
           ..writeln('Kein Google-Kalender mit Terminen sichtbar. Prüfe: Einstellungen → Konten → Google → Kontosynchronisierung → '
-              '„Google Kalender“ an, dann in der Google-Kalender-App ⋮ → Aktualisieren. Termine aus einem Arbeitsprofil kann Junels nicht lesen. '
+              '„Google Kalender“ an, dann in der Google-Kalender-App ⋮ → Aktualisieren. Termine aus einem Arbeitsprofil kann Belvin nicht lesen. '
               'Sicherer Weg: oben ein Kalender-Abo mit der iCal-Adresse eintragen.');
       }
       text = b.toString().trim();
@@ -182,7 +182,7 @@ class _DevicePageState extends State<DevicePage> {
             ),
           ]),
           card('Kalender', Icons.event_outlined, [
-            Text('Junels liest die Kalender dieses Geräts (nur nach Freigabe). Fehlen Termine, zuerst hier prüfen.', style: t.bodySmall),
+            Text('Belvin liest die Kalender dieses Geräts (nur nach Freigabe). Fehlen Termine, zuerst hier prüfen.', style: t.bodySmall),
             const SizedBox(height: 8),
             OutlinedButton.icon(
               icon: const Icon(Icons.search),
@@ -195,7 +195,7 @@ class _DevicePageState extends State<DevicePage> {
               title: const Text('Termine fehlen? Kalender-Abo (iCal) hinzufügen'),
               children: [
                 Text('Google: calendar.google.com am Computer → Einstellungen → links deinen Kalender → '
-                    '„Privatadresse im iCal-Format“ kopieren und hier einfügen. Junels lädt sie alle 10 Minuten (nur lesen).',
+                    '„Privatadresse im iCal-Format“ kopieren und hier einfügen. Belvin lädt sie alle 10 Minuten (nur lesen).',
                     style: t.bodySmall),
                 const SizedBox(height: 8),
                 const _IcsEditor(),
@@ -255,9 +255,9 @@ class _DevicePageState extends State<DevicePage> {
           if (DeviceBridge.supported)
             card('Schnellstart', Icons.touch_app_outlined, [
               Text(Platform.isAndroid
-                  ? 'Lange auf das Junels-Symbol drücken zeigt: Gespräch starten, Neuer Chat und deine ersten 3 Prompts. '
+                  ? 'Lange auf das Belvin-Symbol drücken zeigt: Gespräch starten, Neuer Chat und deine ersten 3 Prompts. '
                       'Oder einen Knopf direkt auf den Startbildschirm legen:'
-                  : 'Rechtsklick auf das Junels-Symbol im Dock: Gespräch starten, Neuer Chat und deine ersten 3 Prompts. '
+                  : 'Rechtsklick auf das Belvin-Symbol im Dock: Gespräch starten, Neuer Chat und deine ersten 3 Prompts. '
                       'PDFs, Bilder und Texte kannst du aufs Dock-Symbol ziehen – sie landen als Anhang im Chat.'),
               if (Platform.isAndroid) ...[
                 const SizedBox(height: 8),
@@ -282,8 +282,8 @@ class _DevicePageState extends State<DevicePage> {
               ],
             ]),
           if (Platform.isAndroid)
-            card('Teilen an Junels', Icons.share_outlined, [
-              const Text('In jeder App „Teilen“ → Junels: Text und Links landen im Eingabefeld, Fotos und PDFs als Anhang. '
+            card('Teilen an Belvin', Icons.share_outlined, [
+              const Text('In jeder App „Teilen“ → Belvin: Text und Links landen im Eingabefeld, Fotos und PDFs als Anhang. '
                   'Dann einfach fragen, z. B. „Fass das zusammen“.'),
             ]),
         ],

@@ -138,7 +138,7 @@ class GuardAction {
           caseSensitive: false)
       .hasMatch(text);
 
-  /// Vorgabe je Stufe. „perms“ = Leitplanken aus, nur „Was Junels darf“ gilt. Geld ausgeben fragt immer.
+  /// Vorgabe je Stufe. „perms“ = Leitplanken aus, nur „Was Belvin darf“ gilt. Geld ausgeben fragt immer.
   static String byLevel(String level, String id) => id == 'pay' ? 'ask' : switch (level) {
         'strict' => switch (id) {
             'files' => 'block',
@@ -153,7 +153,7 @@ class GuardAction {
       };
 }
 
-/// Themen, zu denen Junels nur allgemein (oder gar nicht) antwortet
+/// Themen, zu denen Belvin nur allgemein (oder gar nicht) antwortet
 class GuardTopic {
   const GuardTopic(this.id, this.label, this.pattern);
   final String id;
@@ -331,7 +331,7 @@ class GuardSession {
   int webActions = 0;
   final Set<String> approved = {}; // Arten, die in diesem Auftrag schon bestätigt wurden
 
-  // „perms“ (Leitplanken aus): keine Budgets, nur die Regeln aus „Was Junels darf“
+  // „perms“ (Leitplanken aus): keine Budgets, nur die Regeln aus „Was Belvin darf“
   int get maxToolCalls => level == 'perms' ? 999 : (config.maxToolCalls > 0 ? config.maxToolCalls : (level == 'strict' ? 10 : 25));
   int get maxSends => level == 'perms' ? 999 : (config.maxSends > 0 ? config.maxSends : (level == 'strict' ? 1 : 5));
   int get maxWebActions => level == 'perms' ? 999 : (config.maxWebActions > 0 ? config.maxWebActions : (level == 'strict' ? 8 : 30));

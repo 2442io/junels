@@ -387,7 +387,7 @@ class _ProviderEditorState extends State<_ProviderEditor> {
                     helperText: _kind == ProviderKind.magnitude
                         ? 'Nur http://127.0.0.1:10100/v1 – Magnitude bleibt vom Netz getrennt'
                         : isPlainLan(_url.text)
-                            ? '⚠ Unverschlüsselt im eigenen Netz – nur in vertrauenswürdigen Netzen, sonst https oder Junels-Rechner'
+                            ? '⚠ Unverschlüsselt im eigenen Netz – nur in vertrauenswürdigen Netzen, sonst https oder Belvin-Rechner'
                             : _kind.onPrem
                         ? 'z. B. http://192.168.1.10:11434/v1 (Ollama) oder http://server:1234/v1 (LM Studio)'
                         : (_kind == ProviderKind.api2442 ? 'Schlüssel erzeugen: api.2442.io/keys (beginnt mit ai2442_)' : null),
@@ -487,7 +487,7 @@ class _ProviderEditorState extends State<_ProviderEditor> {
 }
 
 
-/// Magnitude auf diesem Rechner: erkennen, einbinden, als Quelle für den Junels-Rechner nutzen.
+/// Magnitude auf diesem Rechner: erkennen, einbinden, als Quelle für den Belvin-Rechner nutzen.
 class _MagnitudeCard extends StatefulWidget {
   const _MagnitudeCard();
 
@@ -533,8 +533,8 @@ class _MagnitudeCardState extends State<_MagnitudeCard> {
           ]),
           const SizedBox(height: 6),
           Text(
-              'Schnelle lokale Engine (magnitude.dev) auf diesem Rechner. Junels spricht nur über 127.0.0.1 mit ihr; '
-              'Handy und iPad nutzen sie über den Junels-Rechner – Ende-zu-Ende verschlüsselt mit dem Kopplungscode, nur im eigenen Netz oder per VPN.',
+              'Schnelle lokale Engine (magnitude.dev) auf diesem Rechner. Belvin spricht nur über 127.0.0.1 mit ihr; '
+              'Handy und iPad nutzen sie über den Belvin-Rechner – Ende-zu-Ende verschlüsselt mit dem Kopplungscode, nur im eigenen Netz oder per VPN.',
               style: t.bodySmall),
           if (needsKey || (p == null && running)) ...[
             const SizedBox(height: 8),
@@ -568,7 +568,7 @@ class _MagnitudeCardState extends State<_MagnitudeCard> {
             ),
             if (p != null)
               FilterChip(
-                label: const Text('Junels-Rechner rechnet mit Magnitude'),
+                label: const Text('Belvin-Rechner rechnet mit Magnitude'),
                 selected: app.settings.computeViaMagnitude,
                 onSelected: (v) => app.setComputeViaMagnitude(v),
               ),
@@ -596,7 +596,7 @@ class _BudgetPanel extends StatelessWidget {
       builder: (ctx) => AlertDialog(
         title: const Text('Monatslimit für Cloud-Modelle'),
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Bei 80 % kommt eine Warnung, beim Limit nutzt Junels bis Monatsende keine Cloud-Modelle mehr. Leer = kein Limit.'),
+          const Text('Bei 80 % kommt eine Warnung, beim Limit nutzt Belvin bis Monatsende keine Cloud-Modelle mehr. Leer = kein Limit.'),
           const SizedBox(height: 12),
           TextField(
             controller: ctl,

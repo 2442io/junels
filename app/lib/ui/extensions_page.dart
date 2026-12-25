@@ -1,4 +1,4 @@
-// Extensions: alles, was Junels zusätzlich kann, an EINEM Ort – Skills, Automatisierung (geplant, beobachtet,
+// Extensions: alles, was Belvin zusätzlich kann, an EINEM Ort – Skills, Automatisierung (geplant, beobachtet,
 // Abläufe), Gadgets (Mini-Apps) und Werkzeuge wie „Code scannen“. Eine Suche und Filter über alles;
 // „Verwalten ›“ führt in die ausführliche Seite des Bereichs.
 
@@ -59,9 +59,9 @@ class _ExtensionsPageState extends State<ExtensionsPage> {
           _Tool(Icons.qr_code_scanner, tr('Code scannen'), tr('Barcode oder QR-Code – Produkt nachschlagen, vor Zutaten warnen'),
               (c) => scanCodeAndAsk(c)),
         _Tool(Icons.flag_outlined, tr('Ziele'), tr('Ziele mit Coaching und Schritten'), openGoals),
-        _Tool(Icons.route_outlined, tr('Gelernte Wege'), tr('Wie Junels Aufgaben schon gelöst hat'), openRecipes),
+        _Tool(Icons.route_outlined, tr('Gelernte Wege'), tr('Wie Belvin Aufgaben schon gelöst hat'), openRecipes),
         _Tool(AppSection.prompts.icon, tr('Vorlagen'), tr('Fertige Aufträge zum Antippen'), (c) => openSection(c, AppSection.prompts)),
-        _Tool(Icons.lightbulb_outline, tr('Ideen zum Ausprobieren'), tr('Was Junels alles kann – zum Ausprobieren'), openIdeas),
+        _Tool(Icons.lightbulb_outline, tr('Ideen zum Ausprobieren'), tr('Was Belvin alles kann – zum Ausprobieren'), openIdeas),
       ];
 
   @override
@@ -285,7 +285,7 @@ class _ExtensionsPageState extends State<ExtensionsPage> {
           ListTile(
             leading: const Icon(Icons.widgets_outlined),
             title: Text(tr('Gadget')),
-            subtitle: Text(tr('Eigene Oberfläche wie ein Trainings-Tracker – Junels baut es')),
+            subtitle: Text(tr('Eigene Oberfläche wie ein Trainings-Tracker – Belvin baut es')),
             onTap: () => Navigator.pop(ctx, 'gadget'),
           ),
         ]),

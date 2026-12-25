@@ -92,7 +92,7 @@ class DeviceBridge implements DeviceActions, CodeScanner {
     });
   }
 
-  /// Start über Schnellstart-Knopf oder „Teilen an Junels“?
+  /// Start über Schnellstart-Knopf oder „Teilen an Belvin“?
   Future<(String?, SharedContent?)> takeLaunch() async {
     if (!supported) return (null, null);
     try {
@@ -264,7 +264,7 @@ class DeviceBridge implements DeviceActions, CodeScanner {
     return out;
   }
 
-  /// Rohdaten: welche Kalender Android Junels zeigt (Name, Konto, Typ, Termine, sichtbar, Sync).
+  /// Rohdaten: welche Kalender Android Belvin zeigt (Name, Konto, Typ, Termine, sichtbar, Sync).
   Future<List<Map>> calendarCalendars() async {
     if (!Platform.isAndroid) return const [];
     return (await _call<List>('calendarInfo') ?? const []).cast<Map>();
@@ -277,8 +277,8 @@ class DeviceBridge implements DeviceActions, CodeScanner {
     final cals = r.cast<Map>();
     appLog('Gerät', 'Kalender: ${cals.map((c) => '${c['name']} (${c['account']}, ${c['events']} Termine, sichtbar ${c['visible']}, Sync ${c['sync']})').join('; ')}');
     if (cals.isEmpty) {
-      return 'HINWEIS: Junels sieht auf diesem Gerät keinen einzigen Kalender. Sag dem Nutzer: In Android Einstellungen → Konten → '
-          'Google → Kontosynchronisierung „Kalender“ einschalten (Termine aus einem Arbeitsprofil kann Junels nicht lesen).';
+      return 'HINWEIS: Belvin sieht auf diesem Gerät keinen einzigen Kalender. Sag dem Nutzer: In Android Einstellungen → Konten → '
+          'Google → Kontosynchronisierung „Kalender“ einschalten (Termine aus einem Arbeitsprofil kann Belvin nicht lesen).';
     }
     final total = cals.fold<int>(0, (a, c) => a + ((c['events'] as num?)?.toInt() ?? 0));
     final names = cals.map((c) => '${c['name']} (${c['account']}: ${c['events']} Termine${c['sync'] == true ? '' : ', Sync aus'})').join(', ');
@@ -291,7 +291,7 @@ class DeviceBridge implements DeviceActions, CodeScanner {
     return 'Gelesene Kalender: $names. HINWEIS FÜR DEN NUTZER: '
         '${total == 0 ? 'In keinem Kalender liegen Termine auf dem Gerät' : googleEmpty ? 'Die Google-Kalender auf dem Gerät sind leer (nur Geburtstage/Feiertage sichtbar)' : 'Bei einigen Kalendern ist die Synchronisierung aus'} – '
         'vermutlich ist die Kalender-Synchronisierung aus (Android Einstellungen → Konten → Google → Kontosynchronisierung → Kalender) '
-        'oder die Termine liegen in einem Arbeitsprofil. Alternative: Junels-Einstellungen → Kalender, Gerät & Ordner → Kalender-Abo (iCal-Adresse von Google). '
+        'oder die Termine liegen in einem Arbeitsprofil. Alternative: Belvin-Einstellungen → Kalender, Gerät & Ordner → Kalender-Abo (iCal-Adresse von Google). '
         'Sag das dem Nutzer kurz, damit er weiß, warum Termine fehlen können.';
   }
 
@@ -337,7 +337,7 @@ class DeviceBridge implements DeviceActions, CodeScanner {
     return ScannedCode('${m['value']}', '${m['format'] ?? ''}', photo: photo);
   }
 
-  /// Live-Scanner wieder erlauben (nach einem Absturz nutzt Junels sonst den Foto-Weg).
+  /// Live-Scanner wieder erlauben (nach einem Absturz nutzt Belvin sonst den Foto-Weg).
   Future<void> scanReset() async => _call<bool>('scanReset');
 
   /// Was beim letzten Absturz passiert ist (einmal abholen), sonst null.

@@ -7,7 +7,7 @@
 #   bash scripts/voxtral_bench.sh            # alles in ~/voxtral-bench
 #   WORK=/pfad bash scripts/voxtral_bench.sh
 #
-# Braucht: Xcode-Kommandozeilenwerkzeuge, Homebrew (für cmake, ninja, whisper-cpp). Nichts wird an Junels geändert.
+# Braucht: Xcode-Kommandozeilenwerkzeuge, Homebrew (für cmake, ninja, whisper-cpp). Nichts wird an Belvin geändert.
 
 set -euo pipefail
 WORK="${WORK:-$HOME/voxtral-bench}"

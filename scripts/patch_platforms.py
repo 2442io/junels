@@ -13,7 +13,7 @@ from pathlib import Path
 
 APP = Path(sys.argv[1] if len(sys.argv) > 1 else "app").resolve()
 ROOT = APP.parent
-DISPLAY_NAME = "Offline Agent"
+DISPLAY_NAME = "Belvin"
 IOS_MIN = "16.0"
 MAC_MIN = "12.0"
 
@@ -98,7 +98,7 @@ def _widget_resources(res: Path):
         android:gravity="center_vertical"
         android:paddingStart="16dp"
         android:paddingEnd="8dp"
-        android:text="Frag Junels …"
+        android:text="Frag Belvin …"
         android:textColor="#CCFFFFFF"
         android:textSize="16sp" />
     <ImageView
@@ -133,7 +133,7 @@ def _widget_resources(res: Path):
 
 
 def copy_icons(kind: str, dest: Path):
-    """App-Icon mit der Junels-Figur (erzeugt von scripts/make_icons.py) in das Plattform-Projekt kopieren."""
+    """App-Icon mit der Belvin-Figur (erzeugt von scripts/make_icons.py) in das Plattform-Projekt kopieren."""
     src = Path(__file__).resolve().parent / "icons" / kind
     if not src.exists() or not dest.exists():
         return
@@ -212,7 +212,7 @@ def patch_android():
                           '            </intent-filter>\n'
                           '        </receiver>\n    </application>', 1)
         if "android.intent.action.SEND" not in s:
-            # Teilen an Junels: Text, Links, Fotos, PDFs aus anderen Apps
+            # Teilen an Belvin: Text, Links, Fotos, PDFs aus anderen Apps
             share = ('''
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
@@ -255,7 +255,7 @@ def patch_android():
                 s = s.replace("<application", "<queries>\n" + ours + "    </queries>\n    <application", 1)
         if ".JunelsWidget" not in s:
             s = s.replace("</application>",
-                          '    <receiver android:name=".JunelsWidget" android:exported="false" android:label="Frag Junels">\n'
+                          '    <receiver android:name=".JunelsWidget" android:exported="false" android:label="Frag Belvin">\n'
                           '            <intent-filter>\n'
                           '                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />\n'
                           '            </intent-filter>\n'
@@ -477,7 +477,7 @@ def patch_macos():
       NSAppleEventManager.shared().setEventHandler(
         JunelsServices.shared, andSelector: #selector(JunelsServices.handleURL(_:withReplyEvent:)),
         forEventClass: AEEventClass(0x4755_524C), andEventID: AEEventID(0x4755_524C))  // 'GURL' / 'GURL'
-      // Dienste-Menü: markierten Text oder Links an Junels senden
+      // Dienste-Menü: markierten Text oder Links an Belvin senden
       NSApp.servicesProvider = JunelsServices.shared
       NSUpdateDynamicServices()
     }
@@ -533,23 +533,23 @@ def patch_macos():
         d["NSCameraUsageDescription"] = "Zum Scannen von Barcodes und QR-Codes. Das Bild bleibt auf dem Mac."
         d["NSLocalNetworkUsageDescription"] = "Für den Abgleich von Chats und Gedächtnis mit deinem Handy im WLAN."
         d["NSCalendarsUsageDescription"] = "Damit der Agent dir sagen kann, welche Termine du hast."
-        d["NSLocationUsageDescription"] = "Damit Junels dir am Startbild das Wetter für deinen Standort zeigt."
-        d["NSLocationWhenInUseUsageDescription"] = "Damit Junels dir am Startbild das Wetter für deinen Standort zeigt."
-        d["NSAppleEventsUsageDescription"] = "Damit Junels freigegebene Apps wie Spotify steuern kann (Wiedergabe, Pause, nächster Titel) – nur Apps, die du erlaubt hast."
+        d["NSLocationUsageDescription"] = "Damit Belvin dir am Startbild das Wetter für deinen Standort zeigt."
+        d["NSLocationWhenInUseUsageDescription"] = "Damit Belvin dir am Startbild das Wetter für deinen Standort zeigt."
+        d["NSAppleEventsUsageDescription"] = "Damit Belvin freigegebene Apps wie Spotify steuern kann (Wiedergabe, Pause, nächster Titel) – nur Apps, die du erlaubt hast."
         d["NSCalendarsFullAccessUsageDescription"] = "Damit der Agent dir sagen kann, welche Termine du hast."
         d["NSContactsUsageDescription"] = "Damit der Agent Empfänger für E-Mails, WhatsApp und Anrufe findet."
         # Dateien aufs Dock-Symbol ziehen
         d["CFBundleDocumentTypes"] = [{
-            "CFBundleTypeName": "Dokumente für Junels",
+            "CFBundleTypeName": "Dokumente für Belvin",
             "CFBundleTypeRole": "Viewer",
             "LSHandlerRank": "Alternate",
             "LSItemContentTypes": ["com.adobe.pdf", "public.image", "public.plain-text", "net.daringfireball.markdown"],
         }]
         # Links junels://frage?text=… (Kurzbefehle-App, Raycast, Alfred …)
         d["CFBundleURLTypes"] = [{"CFBundleURLName": "io.junels.link", "CFBundleURLSchemes": ["junels"]}]
-        # Dienste-Menü: markierten Text/Links aus jeder App an Junels senden
+        # Dienste-Menü: markierten Text/Links aus jeder App an Belvin senden
         d["NSServices"] = [{
-            "NSMenuItem": {"default": "An Junels senden"},
+            "NSMenuItem": {"default": "An Belvin senden"},
             "NSMessage": "sendToJunels",
             "NSPortName": DISPLAY_NAME,
             "NSSendTypes": ["public.utf8-plain-text", "public.plain-text", "public.url", "public.file-url", "NSStringPboardType"],

@@ -13,7 +13,7 @@ import 'skills.dart';
 class SkillImport {
   SkillImport._();
 
-  /// Werkzeug-Namen aus Claude-Skills („allowed-tools“) auf Junels übertragen
+  /// Werkzeug-Namen aus Claude-Skills („allowed-tools“) auf Belvin übertragen
   /// (Claude Code, Codex, Gemini CLI, OpenCode, Cursor – der Standard legt keine Werkzeugnamen fest)
   static const toolMap = {
     'webfetch': 'web_fetch',
@@ -215,7 +215,7 @@ class SkillImport {
   }
 
   /// Export als Standard-Paket: <name>/SKILL.md + Dateien – importierbar in Claude, Codex, Cursor & Co.
-  /// Ablauf eines Skills liegt als assets/junels-flow.json bei (Junels baut ihn beim Import wieder auf);
+  /// Ablauf eines Skills liegt als assets/junels-flow.json bei (Belvin baut ihn beim Import wieder auf);
   /// reine Ablauf-Skills bekommen dazu eine lesbare Schrittliste als Anleitung – für andere Agents.
   static Uint8List toZip(List<Skill> skills, {List<Workflow> flows = const []}) {
     final arc = Archive();
@@ -380,7 +380,7 @@ class PluginInfo {
   /// MCP-Verbindungen über das Netz (https) – werden nach Bestätigung angelegt
   final List<McpServerConfig> servers;
 
-  /// lokale MCP-Programme (command/stdio) – laufen in Junels nicht
+  /// lokale MCP-Programme (command/stdio) – laufen in Belvin nicht
   final List<String> skipped;
 
   /// commands/*.md als Skills

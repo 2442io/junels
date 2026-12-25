@@ -54,7 +54,7 @@ class BrowserDock extends StatelessWidget {
   }
 }
 
-/// Leiste im Vollbild: was Junels gerade tut, Übergabe/Weiter, zurück zum Chat.
+/// Leiste im Vollbild: was Belvin gerade tut, Übergabe/Weiter, zurück zum Chat.
 class _FullBar extends StatelessWidget {
   const _FullBar({required this.browser});
   final BrowserService browser;
@@ -79,7 +79,7 @@ class _FullBar extends StatelessWidget {
             const SizedBox(width: 10),
             Expanded(
               child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(hand ?? (browser.activity.isNotEmpty ? 'Junels ${browser.activity}' : (browser.loading ? 'Seite lädt …' : 'Junels schaut sich die Seite an')),
+                Text(hand ?? (browser.activity.isNotEmpty ? 'Belvin ${browser.activity}' : (browser.loading ? 'Seite lädt …' : 'Belvin schaut sich die Seite an')),
                     maxLines: 1, overflow: TextOverflow.ellipsis, style: t.bodyMedium?.copyWith(color: scheme.onSecondaryContainer, fontWeight: FontWeight.w600)),
                 Text(host, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.labelSmall?.copyWith(color: scheme.onSecondaryContainer.withValues(alpha: 0.75))),
               ]),
@@ -139,7 +139,7 @@ class _Bar extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(browser.activity.isNotEmpty ? 'Junels ${browser.activity}' : (browser.loading ? 'Browser lädt …' : 'Browser'),
+                        Text(browser.activity.isNotEmpty ? 'Belvin ${browser.activity}' : (browser.loading ? 'Browser lädt …' : 'Browser'),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: t.labelSmall?.copyWith(color: scheme.onSecondaryContainer.withValues(alpha: 0.8))),
@@ -164,7 +164,7 @@ class _Bar extends StatelessWidget {
                     ),
                   ],
                   IconButton(
-                    tooltip: 'Vollbild – Junels zuschauen',
+                    tooltip: 'Vollbild – Belvin zuschauen',
                     visualDensity: VisualDensity.compact,
                     icon: Icon(Icons.fullscreen, color: scheme.onSecondaryContainer),
                     onPressed: browser.toggleFull,
@@ -194,7 +194,7 @@ class _Bar extends StatelessWidget {
                 Icon(Icons.visibility_outlined, size: 18, color: scheme.onPrimaryContainer),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Text('Junels ${browser.watch!.label} – du bekommst eine Benachrichtigung',
+                  child: Text('Belvin ${browser.watch!.label} – du bekommst eine Benachrichtigung',
                       style: t.bodySmall?.copyWith(color: scheme.onPrimaryContainer)),
                 ),
                 TextButton(onPressed: browser.stopWatch, child: const Text('Stopp')),
@@ -223,7 +223,7 @@ class _Bar extends StatelessWidget {
   }
 }
 
-/// Vormachen: eigene Seite mit dem Browser – du zeigst den Ablauf, Junels zeichnet auf.
+/// Vormachen: eigene Seite mit dem Browser – du zeigst den Ablauf, Belvin zeichnet auf.
 class RecordPage extends StatelessWidget {
   const RecordPage({super.key, required this.skillName});
   final String skillName;

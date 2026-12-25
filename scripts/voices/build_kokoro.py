@@ -143,7 +143,7 @@ def main():
         "n_speakers": len(names),
         "speaker_names": ",".join(names),
         "model_url": "https://huggingface.co/" + REPO,
-        "comment": f"Kokoro-82M German fine-tune '{VOICE}' (Apache-2.0), packaged for sherpa-onnx by Junels",
+        "comment": f"Kokoro-82M German fine-tune '{VOICE}' (Apache-2.0), packaged for sherpa-onnx by Belvin",
     }
     while len(model.metadata_props):
         model.metadata_props.pop()

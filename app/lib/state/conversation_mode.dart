@@ -54,7 +54,7 @@ class ConversationMode {
   }
   final AppController app;
 
-  /// Verlauf dieses Gesprächs: was du gesagt hast und was Junels geantwortet hat – zum Nachlesen und Scrollen.
+  /// Verlauf dieses Gesprächs: was du gesagt hast und was Belvin geantwortet hat – zum Nachlesen und Scrollen.
   final turns = ValueNotifier<List<VoiceTurn>>(const []);
   int? _agentIdx; // Antwort der laufenden Runde im Verlauf
 
@@ -262,7 +262,7 @@ class ConversationMode {
   DateTime _followUntil = DateTime.fromMillisecondsSinceEpoch(0);
   bool _nameCheckBusy = false;
   DateTime? _bargeSince; // Stimme während der Antwort seit … (unterbricht, wenn sie anhält)
-  DateTime _speakingUntil = DateTime(2000); // zuletzt lief Junels' Stimme
+  DateTime _speakingUntil = DateTime(2000); // zuletzt lief Belvin' Stimme
 
   /// Anzeige: Der Agent wartet auf seinen Namen.
   final needsName = ValueNotifier<bool>(false);
@@ -552,7 +552,7 @@ class ConversationMode {
   }
 
   /// Tippen auf den Kreis oder „Unterbrechen“: Agent sofort anhalten und zuhören.
-  /// Wirkt, solange Junels spricht, nachdenkt, erkennt oder noch Ton abspielt. Liefert false, wenn es nichts gab.
+  /// Wirkt, solange Belvin spricht, nachdenkt, erkennt oder noch Ton abspielt. Liefert false, wenn es nichts gab.
   bool interrupt() {
     final s = state.value;
     if (!(s == ConvState.speaking || s == ConvState.thinking || s == ConvState.transcribing || canInterrupt)) return false;
@@ -565,7 +565,7 @@ class ConversationMode {
     _pending.clear();
     _pendingGen++;
     _live.clear();
-    // Getippt = eindeutig an Junels gerichtet: die nächste Frage geht ohne Namen
+    // Getippt = eindeutig an Belvin gerichtet: die nächste Frage geht ohne Namen
     _followUntil = DateTime.now().add(const Duration(seconds: 20));
     _startListening();
     return true;
@@ -634,7 +634,7 @@ class ConversationMode {
     // Während der Agent spricht, höhere Schwelle (Rest-Echo der eigenen Stimme).
     // Mit Echo-Unterdrückung reicht wenig, ohne (Mac-Ersatzweg) braucht es viel
     final aec = app.voice.mic.echoCancelling;
-    // Stufe „Wie leicht unterbreche ich Junels“: leicht / normal / nur deutlich
+    // Stufe „Wie leicht unterbreche ich Belvin“: leicht / normal / nur deutlich
     final lvl = app.settings.voiceBargeLevel;
     final margin = aec ? 8 : (Platform.isMacOS ? 18 : 12);
     _vad.extraMarginDb = s == ConvState.speaking ? margin + (lvl == 'leicht' ? -3 : (lvl == 'deutlich' ? 6 : 0)) : 0;
@@ -795,7 +795,7 @@ class ConversationMode {
         .replaceAllMapped(RegExp(r'\s*([?!.])(?:\s*[?!.])+'), (m) => m.group(1)!)
         .replaceAllMapped(RegExp(r'\s+([?!.,])'), (m) => m.group(1)!);
     // Eigene Stimme über den Lautsprecher mitgehört → nicht darauf antworten (sonst Endlosschleife mit sich selbst).
-    // Nur prüfen, wenn du gesprochen hast, während (oder kurz nachdem) Junels sprach – wer später ähnliche Wörter
+    // Nur prüfen, wenn du gesprochen hast, während (oder kurz nachdem) Belvin sprach – wer später ähnliche Wörter
     // sagt („Ich meinte das Bundesrechenzentrum in Wien“), ist kein Echo.
     final startedAt = DateTime.now().subtract(Duration(milliseconds: audioMs + sttMs + 300));
     final overlap = _speakingUntil.isAfter(startedAt.subtract(const Duration(milliseconds: 1200)));
@@ -828,7 +828,7 @@ class ConversationMode {
     await _startTurn(text, myTurn, sttMs, audioMs);
   }
 
-  /// „Stopp“, „Junels stopp“, „hör auf“ … – reiner Halt-Befehl, keine Frage ans Modell.
+  /// „Stopp“, „Belvin stopp“, „hör auf“ … – reiner Halt-Befehl, keine Frage ans Modell.
   static bool isStopCommand(String text, String name) {
     final rest = stripWakeName(text, name) ?? text;
     return RegExp(
@@ -856,7 +856,7 @@ class ConversationMode {
     await _turnFuture;
   }
 
-  /// Namens-Modus: Während der Agent spricht, unterbricht nur der Name („Junels, stopp“).
+  /// Namens-Modus: Während der Agent spricht, unterbricht nur der Name („Belvin, stopp“).
   Future<void> _checkInterruptByName(Float32List pcm) async {
     if (_nameCheckBusy || pcm.length < 16000 * 0.3) return;
     _nameCheckBusy = true;
@@ -1036,7 +1036,7 @@ class ConversationMode {
       if (_sttSlow) 'Spracherkennung langsam → im Systemcheck „Canary“ laden (viel schneller)',
       if (firstMs > 6000) 'Antwort langsam → kleineres Sprachmodell (z. B. Gemma 4 E2B)',
       if (out.slowSynth > 0 && out.voiceDir != null)
-        'die Stimme rechnet hier langsamer als Echtzeit → Junels puffert kurz vor dem Sprechen',
+        'die Stimme rechnet hier langsamer als Echtzeit → Belvin puffert kurz vor dem Sprechen',
     ];
     if (tips.isNotEmpty) timing.value = '${timing.value}\nTipp: ${tips.join(' · ')}';
     if (myTurn != _turn) return;

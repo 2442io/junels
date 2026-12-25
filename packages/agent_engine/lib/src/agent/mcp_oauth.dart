@@ -105,7 +105,7 @@ class McpOAuth {
     required Future<void> Function(Uri url) openBrowser,
     String? wwwAuthenticate,
     Duration timeout = const Duration(minutes: 5),
-    String clientName = 'Junels',
+    String clientName = 'Belvin',
   }) async {
     final c = HttpClient()..connectionTimeout = const Duration(seconds: 15);
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -165,7 +165,7 @@ class McpOAuth {
         req.response.write('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
             '<body style="font-family:sans-serif;text-align:center;padding:40px">'
             '<h2>${ok ? '✅ Angemeldet' : '❌ Anmeldung nicht abgeschlossen'}</h2>'
-            '<p>${ok ? 'Du kannst zu Junels zurückkehren.' : (q['error_description'] ?? q['error'] ?? '')}</p></body>');
+            '<p>${ok ? 'Du kannst zu Belvin zurückkehren.' : (q['error_description'] ?? q['error'] ?? '')}</p></body>');
         await req.response.close();
         if (code.isCompleted || req.uri.path != '/callback') return;
         if (ok) {

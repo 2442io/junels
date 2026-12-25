@@ -35,7 +35,7 @@ class OutputView {
   };
 
   static const hints = {
-    auto: 'Junels wählt passend zur Antwort',
+    auto: 'Belvin wählt passend zur Antwort',
     text: 'Fließtext ohne Listen',
     cards: 'Wischbare Karten mit Bild, Preis, Link',
     table: 'Spalten und Zeilen zum Vergleichen',

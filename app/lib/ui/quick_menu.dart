@@ -71,7 +71,7 @@ List<MenuGroup> menuGroups(AppController app) {
           hint: tr('Alles durchsuchen und filtern')),
       MenuTarget(Icons.auto_awesome_outlined, tr('Skills'), (c) => openSkillsManager(c),
           hint: tr('Anweisungen mit Eingaben, Zeitplan, Beobachten, Abläufe')),
-      MenuTarget(Icons.widgets_outlined, tr('Gadgets'), openGallery, hint: tr('Mini-Apps – von Junels, vom Team, deine eigenen; neue bauen')),
+      MenuTarget(Icons.widgets_outlined, tr('Gadgets'), openGallery, hint: tr('Mini-Apps – von Belvin, vom Team, deine eigenen; neue bauen')),
       if (canScanCodes) MenuTarget(Icons.qr_code_scanner, tr('Code scannen'), (c) => scanCodeAndAsk(c)),
       MenuTarget(Icons.flag_outlined, tr('Ziele'), openGoals,
           badge: app.goals.overdueCount() > 0 ? '${app.goals.overdueCount()}' : null,
@@ -86,7 +86,7 @@ List<MenuGroup> menuGroups(AppController app) {
       MenuTarget(Icons.mic_none, tr('Mitschrift'), openTranscriber),
     ]),
     // Wissen, Gedächtnis und Wissensnetz auf einer Seite (das Netz steht oben als eigene Karte)
-    MenuGroup(AppSection.knowledge.icon, tr('Wissen'), tr('Was Junels weiß – Dokumente, Gedächtnis, Quellen, Wissensnetz'), [
+    MenuGroup(AppSection.knowledge.icon, tr('Wissen'), tr('Was Belvin weiß – Dokumente, Gedächtnis, Quellen, Wissensnetz'), [
       MenuTarget(AppSection.knowledge.icon, tr('Wissen & Wissensnetz'), (c) => openSection(c, AppSection.knowledge),
           badge: pending > 0 ? '$pending' : null, hint: pending > 0 ? tr('Erinnerungen warten auf deine Bestätigung') : null),
       MenuTarget(Icons.folder_copy_outlined, tr('Dokumente'), openDocuments, hint: tr('Alles, was in Chats entstanden ist – mit Sprung in den Chat')),
@@ -97,7 +97,7 @@ List<MenuGroup> menuGroups(AppController app) {
       }),
     ]),
     // Benachrichtigungen und Verlauf: eine Seite mit zwei Reitern unter der Glocke (im Schnellmenü oben als Glocke)
-    MenuGroup(Icons.notifications_none, tr('Benachrichtigungen & Verlauf'), tr('Was auf dich wartet, was Junels erledigt hat – und alles davor'), [
+    MenuGroup(Icons.notifications_none, tr('Benachrichtigungen & Verlauf'), tr('Was auf dich wartet, was Belvin erledigt hat – und alles davor'), [
       MenuTarget(Icons.notifications_none, tr('Benachrichtigungen'), (c) => openSection(c, AppSection.inbox),
           badge: todo + results > 0 ? '${todo + results}' : null,
           hint: [if (todo > 0) '$todo ${tr('warten auf dich')}', if (results > 0) '$results ${tr('neue Ergebnisse')}'].join(' · ')),
@@ -165,7 +165,7 @@ List<MoodReason> moodReasons(AppController app, AppColors c) {
       case ChatHint.action:
         ask.add(MoodReason(c.amber, Icons.touch_app_outlined, title, tr('wartet auf deine Freigabe'), (ctx) => openConv(ctx, x)));
       case ChatHint.question:
-        ask.add(MoodReason(c.amber, Icons.help_outline, title, tr('Junels hat eine Rückfrage'), (ctx) => openConv(ctx, x)));
+        ask.add(MoodReason(c.amber, Icons.help_outline, title, tr('Belvin hat eine Rückfrage'), (ctx) => openConv(ctx, x)));
       case ChatHint.answer:
         info.add(MoodReason(c.violet, Icons.mark_chat_unread_outlined, title, tr('neue Antwort'), (ctx) => openConv(ctx, x)));
       default:
@@ -289,7 +289,7 @@ Future<void> showQuickMenu(BuildContext context) async {
                     onTap: () => Navigator.pop(ctx, 'history'),
                   ),
                 ] else ...[
-                // Die Wege zu Junels – schreiben, Agent/Team wählen, sprechen, Code scannen
+                // Die Wege zu Belvin – schreiben, Agent/Team wählen, sprechen, Code scannen
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
                   child: Row(children: [
@@ -392,7 +392,7 @@ Future<void> showQuickMenu(BuildContext context) async {
                     ),
                   const SizedBox(height: 6),
                 ],
-                // Warum Junels gerade rot, gelb oder violett ist – und was zu tun ist
+                // Warum Belvin gerade rot, gelb oder violett ist – und was zu tun ist
                 if (reasons.isNotEmpty) ...[
                   Padding(
                     padding: const EdgeInsets.fromLTRB(6, 0, 6, 8),

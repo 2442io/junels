@@ -312,7 +312,7 @@ String? budgetFallbackAnswer(List<(String, String)> results) {
     // Hinweise ans Modell und Innenleben weglassen („Beantworte die Frage …“, „Gelesene Kalender: …“)
     var lines = [
       for (final l in out.trim().split('\n'))
-        if (!RegExp(r'^\s*(Beantworte|Antworte|Heute ist \w+tag|Gelesene Kalender|\(Quelle: Junels|Hinweis an dich)', caseSensitive: false).hasMatch(l)) l,
+        if (!RegExp(r'^\s*(Beantworte|Antworte|Heute ist \w+tag|Gelesene Kalender|\(Quelle: Belvin|Hinweis an dich)', caseSensitive: false).hasMatch(l)) l,
     ];
     // Wetter: die Karte zeigt den Rest – hier nur jetzt, heute, morgen
     if (tool == 'weather' && lines.length > 4) lines = lines.take(4).toList();

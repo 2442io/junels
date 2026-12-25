@@ -181,7 +181,7 @@ class _InboxPageState extends State<InboxPage> {
                 child: ListTile(
                   leading: Icon(Icons.inbox_outlined, color: app.feedUnread > 0 ? c.violet : c.muted),
                   title: Text(tr('Ergebnisse'), style: const TextStyle(fontWeight: FontWeight.w600)),
-                  subtitle: Text(app.feedUnread > 0 ? '${app.feedUnread} ${tr('neue Ergebnisse')}' : tr('Was Junels von selbst erledigt hat')),
+                  subtitle: Text(app.feedUnread > 0 ? '${app.feedUnread} ${tr('neue Ergebnisse')}' : tr('Was Belvin von selbst erledigt hat')),
                   trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                     if (app.feedUnread > 0)
                       Container(
@@ -222,7 +222,7 @@ class _InboxPageState extends State<InboxPage> {
                   Text(
                       _archive
                           ? tr('Archivierte Meldungen bleiben 180 Tage und lassen sich wiederherstellen.')
-                          : tr('Hier landet alles, was Junels dir meldet – auch wenn du den Push weggewischt hast. Nichts verschwindet von selbst.'),
+                          : tr('Hier landet alles, was Belvin dir meldet – auch wenn du den Push weggewischt hast. Nichts verschwindet von selbst.'),
                       textAlign: TextAlign.center,
                       style: t.bodySmall?.copyWith(color: c.muted)),
                 ]),
@@ -482,7 +482,7 @@ class _TodoSection extends StatelessWidget {
           kind: NotifyKind.aktion,
           icon: Icons.psychology_outlined,
           title: '$mem ${mem == 1 ? 'Gedächtnis-Eintrag' : 'Gedächtnis-Einträge'} bestätigen',
-          detail: tr('Junels merkt sich das erst, wenn du es bestätigst'),
+          detail: tr('Belvin merkt sich das erst, wenn du es bestätigst'),
           primary: (tr('Prüfen'), () => openSection(context, AppSection.knowledge)),
         ),
       for (final i in waiting) _ItemTile(item: i),

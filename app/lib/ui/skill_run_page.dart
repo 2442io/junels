@@ -1,5 +1,5 @@
 // Skill mit Eingaben starten: Was sich jedes Mal ändert (Webseite, Text, Zielgruppe …), fragt der Skill erst jetzt ab.
-// „Los“ startet einen neuen Chat; dort stehen nur Skill-Name und Eingaben, Junels bekommt Skill und Angaben.
+// „Los“ startet einen neuen Chat; dort stehen nur Skill-Name und Eingaben, Belvin bekommt Skill und Angaben.
 // Auch: Schnell-Anlegen eines Skills aus einer eingefügten Anweisung (Prompt).
 
 import 'dart:async';
@@ -101,7 +101,7 @@ class _SkillRunPageState extends State<SkillRunPage> {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     if (s.when.isNotEmpty) Text(s.when, style: t.bodyMedium?.copyWith(color: c.muted)),
                     const SizedBox(height: 4),
-                    Text('${tr('Gib an, womit Junels diesmal arbeiten soll – dann „Los“.')}  /${s.command}',
+                    Text('${tr('Gib an, womit Belvin diesmal arbeiten soll – dann „Los“.')}  /${s.command}',
                         style: t.bodySmall?.copyWith(color: c.faint)),
                     const SizedBox(height: 14),
                     for (final f in fields)

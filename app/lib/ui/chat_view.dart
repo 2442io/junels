@@ -144,7 +144,7 @@ class _ChatViewState extends State<ChatView> {
         _FeedFilterBar(app: app),
         Expanded(child: _FeedView(key: ValueKey(app.feedFilter.value), app: app)),
       ]);
-      return feed; // Junels schwebt global darüber (siehe QuickFabLayer)
+      return feed; // Belvin schwebt global darüber (siehe QuickFabLayer)
     }
 
     return Column(
@@ -1407,7 +1407,7 @@ class _AssistantMessage extends StatelessWidget {
     );
     if (!companion) return inner;
 
-    // Design „Begleiter“: Junels sagt, was es tut – darunter der Weg – am Ende bleibt das Ergebnis als Karte
+    // Design „Begleiter“: Belvin sagt, was es tut – darunter der Weg – am Ende bleibt das Ergebnis als Karte
     final c = AppColors.of(context);
     final hasWay = entry.steps.isNotEmpty && entry.report == null;
     final pending = entry.actions.any((a) => a['status'] == 'pending');
@@ -1586,7 +1586,7 @@ class _QuestionsFormState extends State<_QuestionsForm> {
               decoration: InputDecoration(
                 isDense: true,
                 labelText: widget.questions[i].$1,
-                hintText: widget.questions[i].$2.isEmpty ? tr('leer lassen = Junels entscheidet') : widget.questions[i].$2,
+                hintText: widget.questions[i].$2.isEmpty ? tr('leer lassen = Belvin entscheidet') : widget.questions[i].$2,
                 border: const OutlineInputBorder(),
               ),
             ),
@@ -1735,7 +1735,7 @@ class _RunReport extends StatelessWidget {
             tilePadding: const EdgeInsets.symmetric(horizontal: 12),
             childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
             leading: Icon(Icons.fact_check_outlined, color: Theme.of(context).colorScheme.primary, size: 20),
-            title: Text('Bericht: was Junels getan und entschieden hat', style: t.bodyMedium),
+            title: Text('Bericht: was Belvin getan und entschieden hat', style: t.bodyMedium),
             subtitle: Text(
                 '$steps Schritte · $choices selbst gewählt · $yours mit dir abgestimmt${errors > 0 ? ' · $errors ohne Erfolg' : ''}',
                 style: t.bodySmall?.copyWith(color: c.muted)),
@@ -2120,7 +2120,7 @@ class _InputBarState extends State<_InputBar> {
               border: Border.all(color: scheme.onSurface.withValues(alpha: 0.18)),
             ),
             child: Row(children: [
-              // links: Junels selbst – zeigt den Stand, Antippen öffnet das Schnellmenü
+              // links: Belvin selbst – zeigt den Stand, Antippen öffnet das Schnellmenü
               JunelsButton(app: app, seat: true, tooltip: tr('Schnellmenü'), onTap: () => showQuickMenu(context)),
               const SizedBox(width: 2),
               Expanded(
@@ -2177,7 +2177,7 @@ class _InputBarState extends State<_InputBar> {
     }
   }
 
-  /// Text aus „Teilen an Junels“ ins Eingabefeld übernehmen.
+  /// Text aus „Teilen an Belvin“ ins Eingabefeld übernehmen.
   void _takePending() {
     final t = _pending?.value;
     if (t == null || !mounted) return;
@@ -2532,7 +2532,7 @@ class _InputBarState extends State<_InputBar> {
                           ]),
                         ),
                       ),
-                      // Design „Begleiter“: Junels sitzt immer links unten im Feld (am Mac steht das Schnellmenü als Leiste am Rand)
+                      // Design „Begleiter“: Belvin sitzt immer links unten im Feld (am Mac steht das Schnellmenü als Leiste am Rand)
                       if (app.settings.uiStyle != 'begleiter') ...[
                         const SizedBox(width: 6),
                         PillIconButton(icon: Icons.apps_rounded, tooltip: tr('Schnellmenü'), onPressed: () => showQuickNav(context)),
@@ -2667,7 +2667,7 @@ class _InputBarState extends State<_InputBar> {
                                 ? (app.sideHere ? tr('Nächste Frage – wird nach dieser Antwort beantwortet …') : tr('Kommentar ergänzen – der Agent berücksichtigt ihn sofort …'))
                                 : (!app.canChat || app.warming
                                     ? tr('Modell lädt … du kannst schon schreiben und senden')
-                                    : tr('Frag Junels oder gib einen Auftrag …')),
+                                    : tr('Frag Belvin oder gib einen Auftrag …')),
                         filled: false,
                         border: InputBorder.none,
                         enabledBorder: InputBorder.none,
@@ -2875,7 +2875,7 @@ class _ActionCardState extends State<ActionCard> {
               TextButton(
                 style: TextButton.styleFrom(padding: EdgeInsets.zero, visualDensity: VisualDensity.compact),
                 onPressed: () => showMailAccountDialog(context),
-                child: Text(tr('Direkt aus Junels senden einrichten')),
+                child: Text(tr('Direkt aus Belvin senden einrichten')),
               ),
           ],
         ],
@@ -2952,7 +2952,7 @@ Future<void> showMailAccountDialog(BuildContext context) async {
           width: 480,
           child: SingleChildScrollView(
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text((tr('Mit deinem Mail-Konto schickt Junels freigegebene E-Mails selbst ab – nur nach deinem Tipp auf „Senden“ – ') + tr('und kann auf Wunsch deinen Posteingang ansehen.'))),
+              Text((tr('Mit deinem Mail-Konto schickt Belvin freigegebene E-Mails selbst ab – nur nach deinem Tipp auf „Senden“ – ') + tr('und kann auf Wunsch deinen Posteingang ansehen.'))),
               const SizedBox(height: 8),
               TextField(controller: user, decoration: InputDecoration(labelText: tr('Deine E-Mail-Adresse')), onChanged: guess),
               TextField(
@@ -2973,7 +2973,7 @@ Future<void> showMailAccountDialog(BuildContext context) async {
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text(tr('Posteingang lesen')),
-                subtitle: Text((tr('Nur Absender, Betreff, Datum und Status – für „Was ist liegengeblieben?“ und Fragen zu Mails. ') + tr('Junels ändert nichts im Postfach.'))),
+                subtitle: Text((tr('Nur Absender, Betreff, Datum und Status – für „Was ist liegengeblieben?“ und Fragen zu Mails. ') + tr('Belvin ändert nichts im Postfach.'))),
                 value: imapOn,
                 onChanged: (v) => setS(() {
                   imapOn = v;
@@ -3097,7 +3097,7 @@ class _DecisionSlot extends StatelessWidget {
               const SizedBox(width: 12),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(cloud ? tr('Cloud-Anbieter verwenden?') : tr('Darf Junels ins Internet?'), style: t.titleMedium),
+                  Text(cloud ? tr('Cloud-Anbieter verwenden?') : tr('Darf Belvin ins Internet?'), style: t.titleMedium),
                   const SizedBox(height: 3),
                   Text(d.text, style: t.bodyMedium?.copyWith(color: c.muted)),
                   const SizedBox(height: 3),
@@ -3129,7 +3129,7 @@ class _DecisionSlot extends StatelessWidget {
   }
 }
 
-/// Nächste Schritte unter der letzten Antwort. Zuerst, was Junels selbst übernehmen kann („Übernimm: …“ – startet
+/// Nächste Schritte unter der letzten Antwort. Zuerst, was Belvin selbst übernehmen kann („Übernimm: …“ – startet
 /// sofort), bei Zielen das Coaching (Schritt abhaken, nächsten vorarbeiten), danach Vorschläge fürs Eingabefeld.
 class _FollowUps extends StatelessWidget {
   const _FollowUps({required this.entry});
@@ -3184,7 +3184,7 @@ class _FollowUps extends StatelessWidget {
       }
     }
 
-    // Aktionen: Junels tut etwas (gelb umrandet, mit Funken)
+    // Aktionen: Belvin tut etwas (gelb umrandet, mit Funken)
     final actions = <(String, IconData, VoidCallback)>[];
     for (final it in offloadItems(entry.text)) {
       actions.add(('${tr('Übernimm')}: ${it.title}', Icons.auto_awesome, () => run(offloadPrompt(it, english: isEnglish))));
@@ -3207,7 +3207,7 @@ class _FollowUps extends StatelessWidget {
       }
       final next = goal.steps.where((s) => !s.done && s != here && s.chatId == null).firstOrNull;
       if (next != null && actions.length < 4) {
-        final t = next.text.replaceFirst(RegExp(r'^\[Junels\]\s*'), '');
+        final t = next.text.replaceFirst(RegExp(r'^\[Belvin\]\s*'), '');
         actions.add(('${tr('Nächsten vorarbeiten')}: ${t.length > 40 ? '${t.substring(0, 38)}…' : t}', Icons.fast_forward_rounded,
             () => app.workOnStep(goal, next)));
       }
@@ -3224,7 +3224,7 @@ class _FollowUps extends StatelessWidget {
             avatar: Icon(icon, size: 16, color: c.amber),
             side: BorderSide(color: c.amber.withValues(alpha: 0.6)),
             label: Text(label),
-            tooltip: tr('Junels erledigt das jetzt'),
+            tooltip: tr('Belvin erledigt das jetzt'),
             onPressed: onTap,
           ),
         for (final f in items)
@@ -3584,7 +3584,7 @@ class _RoundRow extends StatelessWidget {
 }
 
 /// Der Weg von oben nach unten: erledigte Schritte mit dem, was dabei herauskam; der aktuelle pulsiert –
-/// dort steht die Figur, solange Junels arbeitet.
+/// dort steht die Figur, solange Belvin arbeitet.
 class StepWay extends StatelessWidget {
   const StepWay({super.key, required this.steps, required this.tone, this.done = false, this.bare = false});
   final List<StepLog> steps;

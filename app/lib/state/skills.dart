@@ -1,5 +1,5 @@
 // Skills im offenen Agent-Skills-Standard (agentskills.io): Ordner mit SKILL.md (+ references/, scripts/, assets/).
-// Junels-Eigenes steht unter metadata (junels.*), andere Agents ignorieren das.
+// Belvin-Eigenes steht unter metadata (junels.*), andere Agents ignorieren das.
 // Ein Skill sagt dem Agenten, wann und wie er Werkzeuge für eine Aufgabe kombiniert, und lädt NUR diese
 // Werkzeuge – das macht kleine Modelle am Gerät deutlich zuverlässiger.
 
@@ -60,7 +60,7 @@ class Skill {
   String icon;
   bool auto; // automatisch erkennen, wenn die Nachricht passt
   bool enabled;
-  final bool builtin; // Basis-Skill aus Junels
+  final bool builtin; // Basis-Skill aus Belvin
   bool edited; // Basis-Skill vom Nutzer angepasst
   String notifyKind;
 
@@ -109,7 +109,7 @@ class Skill {
   /// Fremde metadata-Einträge (author, version …) – bleiben beim Export erhalten
   final Map<String, String> meta;
 
-  /// Werkzeuge aus allowed-tools, die Junels nicht hat (z. B. Bash) – nur zur Anzeige
+  /// Werkzeuge aus allowed-tools, die Belvin nicht hat (z. B. Bash) – nur zur Anzeige
   final List<String> unmapped;
 
   static const maxFileBytes = 200000;
@@ -257,7 +257,7 @@ class Skill {
     return plain ? t : '"${t.replaceAll(r'\', r'\\').replaceAll('"', r'\"')}"';
   }
 
-  /// Junels-Angaben unter metadata (Standard: Map String → String)
+  /// Belvin-Angaben unter metadata (Standard: Map String → String)
   Map<String, String> get junelsMeta => {
         ...meta,
         if (name != _titleFrom(specName)) 'junels.title': name,
@@ -336,7 +336,7 @@ class Skill {
     body = body.replaceFirst(RegExp(r'^# .*\n+'), '');
     if (body.trim().isEmpty && (meta['description'] ?? '').isEmpty) return null;
     final rawName = meta['name'] ?? '';
-    // Junels-Angaben: metadata.junels.* (Standard) oder junels-* (ältere Exporte)
+    // Belvin-Angaben: metadata.junels.* (Standard) oder junels-* (ältere Exporte)
     String? j(String key) => meta['metadata.junels.$key'] ?? meta['junels-$key'];
     final name = j('title') ?? h1?.group(1)?.trim() ?? (rawName.isEmpty ? 'Skill' : _titleFrom(rawName));
     String pick(String key, Map<String, String> labels, String dflt) => labels.containsKey(j(key)) ? j(key)! : dflt;
@@ -491,7 +491,7 @@ class Skill {
   }
 }
 
-/// Eingebaute Basis-Skills – aus den Werkzeugen von Junels. Anpassbar, jederzeit zurücksetzbar.
+/// Eingebaute Basis-Skills – aus den Werkzeugen von Belvin. Anpassbar, jederzeit zurücksetzbar.
 final builtinSkills = <Skill>[
   Skill(
     id: 'b-ux-check',
@@ -633,7 +633,7 @@ final builtinSkills = <Skill>[
         '3. Ergebnis als Tabelle: Produkt, Preis, Versand (wenn ersichtlich), Händler/Quelle, Link – günstigstes zuerst. '
         'Gebraucht-Angebote kennzeichnen.\n'
         '4. Nennt der Nutzer einen Zielpreis („unter 500 €“) und das günstigste Angebot liegt darunter: send_notification mit Preis und Link. '
-        'Tipp an den Nutzer: unter „Wann“ täglich einplanen, dann meldet sich Junels, sobald der Preis fällt.\n'
+        'Tipp an den Nutzer: unter „Wann“ täglich einplanen, dann meldet sich Belvin, sobald der Preis fällt.\n'
         'Nie bestellen oder bezahlen.',
     tools: ['browser', 'site_search', 'web_search', 'web_fetch', 'send_notification', 'create_excel'],
     inputs: 'Produkt, optional Zielpreis',
@@ -709,7 +709,7 @@ final builtinSkills = <Skill>[
         '2. 10–15 Trends sammeln, je Feld (Gesellschaft, Technik, Wirtschaft, Umwelt, Politik).\n'
         '3. Jeden Trend einordnen: Ring (Handeln jetzt · Vorbereiten 1–3 Jahre · Beobachten 3+ Jahre), Wirkung (hoch/mittel/gering), Beleg mit Quelle.\n'
         '4. Als Tabelle ausgeben: Trend, Feld, Ring, Wirkung, was es für den Nutzer heißt, Quelle. Danach die 3 wichtigsten in zwei Sätzen.\n'
-        'Tipp an den Nutzer: unter „Wann“ vierteljährlich einplanen, dann zeigt Junels, was sich verschoben hat.',
+        'Tipp an den Nutzer: unter „Wann“ vierteljährlich einplanen, dann zeigt Belvin, was sich verschoben hat.',
     tools: ['web_search', 'web_fetch', 'news', 'wissensnetz', 'create_excel'],
     inputs: 'Thema, Branche oder Produkt',
     output: 'table',
@@ -1072,7 +1072,7 @@ class SkillLibrary extends ChangeNotifier {
   }
 
   /// Welcher Skill passt zur Nachricht? 1. /befehl am Anfang, 2. eigene Skills mit „automatisch erkennen“
-  /// über Wörter aus Name und Beschreibung. Basis-Skills nur per /befehl (ihre Werkzeuge findet Junels ohnehin).
+  /// über Wörter aus Name und Beschreibung. Basis-Skills nur per /befehl (ihre Werkzeuge findet Belvin ohnehin).
   /// Gesprochen: „Skill Preis-Scout, RTX 4070“, „mit dem Skill Firmen-Dossier …“, „Slash dossier …“, „use skill …“
   (Skill, String)? matchSpoken(String input) {
     final t = input.trim();

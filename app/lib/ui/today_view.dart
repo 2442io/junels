@@ -1,4 +1,4 @@
-// Startbild im Design „Begleiter“: keine leere Unterhaltung, sondern die Sachen, die Junels für dich in Arbeit hat.
+// Startbild im Design „Begleiter“: keine leere Unterhaltung, sondern die Sachen, die Belvin für dich in Arbeit hat.
 // Oben der Himmel von heute, dann die Karten (wartet, arbeitet, neu) und darunter alle Sachen:
 // Suche, Themen als Reiter (Alle, Angeheftet, Ordner) und die Liste – früher zwei Seiten, jetzt eine.
 
@@ -76,7 +76,7 @@ class TodayPanel extends StatelessWidget {
     return t.length <= max ? t : '${t.substring(0, max).trimRight()} …';
   }
 
-  /// Der Satz, mit dem sich Junels meldet: Teile mit ihrer Art (answer | running | action).
+  /// Der Satz, mit dem sich Belvin meldet: Teile mit ihrer Art (answer | running | action).
   static List<(String, ChatHint)> sentence({required int fresh, required int running, required int need}) => [
         if (need > 0) (need == 1 ? tr('eine Sache wartet auf dich') : '$need ${tr('Sachen warten auf dich')}', ChatHint.action),
         if (running > 0) (running == 1 ? tr('an einer arbeite ich gerade') : '${tr('ich arbeite gerade an')} $running ${tr('Sachen')}', ChatHint.running),
@@ -258,7 +258,7 @@ class TodayPanel extends StatelessWidget {
             tone: c.amber,
             kicker: tr('Hinweis'),
             title: '${tr('Dein Werkzeug-Budget steht auf')} $tight ${tr(tight == 1 ? 'Aufruf je Auftrag' : 'Aufrufe je Auftrag')}',
-            sub: tr('Damit bricht Junels die meisten Aufträge ab. Üblich sind 10 bis 25.'),
+            sub: tr('Damit bricht Belvin die meisten Aufträge ab. Üblich sind 10 bis 25.'),
             compact: compact,
             actions: [
               (tr('Ändern'), () => openGuardrails(context)),
@@ -374,7 +374,7 @@ class TodayPanel extends StatelessWidget {
       SkyScene(
         kind: kind,
         hour: now.hour + now.minute / 60,
-        // Junels steht selbst im Himmel – gekleidet nach Wetter, Jahreszeit und Festtag. Schwebt die Figur frei
+        // Belvin steht selbst im Himmel – gekleidet nach Wetter, Jahreszeit und Festtag. Schwebt die Figur frei
         // (vom Nutzer verschoben), gibt es sie schon – dann keine zweite im Himmel (sie trägt dieselbe Aufmachung).
         corner: junelsFloating.value && app.settings.junelsDock.isNotEmpty ? null : JunelsFigure(mood: JunelsMood.idle, size: compact ? 48 : 58, playful: true, greet: true, look: JunelsLook.of(kind, now, night: night, wind: w?.$1['wind'] as num?)),
         onTap: w == null
@@ -409,7 +409,7 @@ class TodayPanel extends StatelessWidget {
             if (app.canChat)
               InkWell(
                 borderRadius: BorderRadius.circular(16),
-                // einmal tippen: ab dann holt Junels das Wetter für deinen Standort von selbst
+                // einmal tippen: ab dann holt Belvin das Wetter für deinen Standort von selbst
                 onTap: () async {
                   if (app.settings.autoWeather) {
                     app.send(tr('Wie wird das Wetter heute?'));
@@ -419,7 +419,7 @@ class TodayPanel extends StatelessWidget {
                   final err = await app.setAutoWeather(true);
                   messenger.showSnackBar(SnackBar(
                       content: Text(err == null
-                          ? tr('Ab jetzt holt Junels das Wetter für deinen Standort von selbst. Abschalten: Einstellungen.')
+                          ? tr('Ab jetzt holt Belvin das Wetter für deinen Standort von selbst. Abschalten: Einstellungen.')
                           : '${tr('Wetter für den Standort eingeschaltet, aber')}: ${tr(err)}')));
                 },
                 child: Container(
@@ -473,7 +473,7 @@ class TodayPanel extends StatelessWidget {
     ]);
   }
 
-  /// Junels meldet sich von selbst – höchstens ein Vorschlag, aus echten Daten:
+  /// Belvin meldet sich von selbst – höchstens ein Vorschlag, aus echten Daten:
   /// ein neues Ergebnis aus Beobachtungen/geplanten Aufgaben oder ein Auftrag, den du immer wieder gibst.
   Widget? _tip(BuildContext context, {ChatEntry? skip}) {
     if (!app.settings.tips) return null;
@@ -545,7 +545,7 @@ class TodayPanel extends StatelessWidget {
     return n.length > 10 ? '${n[0].toUpperCase()}${n.substring(1, 9)}…' : '${n[0].toUpperCase()}${n.substring(1)}';
   }
 
-  /// Seiten, die Junels dafür schon besucht hat (höchstens drei, zuletzt zuerst).
+  /// Seiten, die Belvin dafür schon besucht hat (höchstens drei, zuletzt zuerst).
   static List<String> stepSites(Conversation x) {
     final out = <String>[];
     for (final st in (x.entries.lastOrNull?.steps ?? const <StepLog>[]).reversed) {
@@ -558,7 +558,7 @@ class TodayPanel extends StatelessWidget {
     return out;
   }
 
-  /// Woran Junels in dieser Sache gerade sitzt: „Schritt 4 · sucht im Web“.
+  /// Woran Belvin in dieser Sache gerade sitzt: „Schritt 4 · sucht im Web“.
   static String stepLine(Conversation x) {
     final st = x.entries.lastOrNull?.steps.lastOrNull;
     if (st == null) return tr('denkt nach …');
@@ -665,7 +665,7 @@ class TodayPanel extends StatelessWidget {
     final lastText = x.entries.lastOrNull?.text ?? '';
     final messenger = ScaffoldMessenger.maybeOf(context);
     void answer(String text) {
-      // gleich hier antworten – Junels arbeitet in der Sache weiter, du bleibst auf dem Startbild
+      // gleich hier antworten – Belvin arbeitet in der Sache weiter, du bleibst auf dem Startbild
       app.send(text, target: x);
     }
 
@@ -803,7 +803,7 @@ class FirstStepsCard extends StatelessWidget {
   /// Beschriftung eines Schritts: (Titel, Erklärung).
   static (String, String) textOf(String id) => switch (id) {
         'model' => ('Modell laden', 'Der Systemcheck schlägt eines vor, das zu diesem Gerät passt.'),
-        'data' => ('Meine Daten hinterlegen', 'Name, E-Mail, Adresse – dann füllt Junels Formulare selbst aus. Bleibt verschlüsselt auf diesem Gerät.'),
+        'data' => ('Meine Daten hinterlegen', 'Name, E-Mail, Adresse – dann füllt Belvin Formulare selbst aus. Bleibt verschlüsselt auf diesem Gerät.'),
         _ => ('Ersten Auftrag geben', 'Zum Beispiel: „Such mir die drei besten Angebote für …“'),
       };
 
@@ -876,7 +876,7 @@ class FirstStepsCard extends StatelessWidget {
               ]),
             ),
           ),
-        // „Später“ erst, wenn ein Modell läuft – ohne Modell kann Junels nichts tun
+        // „Später“ erst, wenn ein Modell läuft – ohne Modell kann Belvin nichts tun
         if (steps.every((s) => s.$1 != 'model' || s.$2))
           Align(
             alignment: Alignment.centerRight,
@@ -890,7 +890,7 @@ class FirstStepsCard extends StatelessWidget {
 }
 
 /// Schritt „Modell“: zeigt, was gerade passiert – auswählen, herunterladen, laden, bereit – als kleiner Zeitstrahl.
-/// Ist schon ein Modell auf dem Gerät, reicht ein Tipp (oder Junels lädt es beim Start ohnehin von selbst).
+/// Ist schon ein Modell auf dem Gerät, reicht ein Tipp (oder Belvin lädt es beim Start ohnehin von selbst).
 class _ModelStep extends StatefulWidget {
   const _ModelStep({required this.app, required this.number});
   final AppController app;
@@ -1076,10 +1076,10 @@ class SacheCard extends StatelessWidget {
   /// Fertig: Haken vor dem Titel.
   final bool check;
 
-  /// Hervorgehoben (Rand in der Zustandsfarbe): Junels braucht dich.
+  /// Hervorgehoben (Rand in der Zustandsfarbe): Belvin braucht dich.
   final bool strong;
 
-  /// Laufender Balken: Junels arbeitet gerade daran.
+  /// Laufender Balken: Belvin arbeitet gerade daran.
   final bool busy;
   final bool compact, selected;
   final VoidCallback onTap;
@@ -1319,7 +1319,7 @@ class SachenBrowser extends StatefulWidget {
   /// Hochzählen = Suche aufs Startbild holen und Tastatur öffnen (z. B. „Alle Sachen durchsuchen“).
   static final focusRequest = ValueNotifier<int>(0);
 
-  /// Die Suche steht oben in der Kopfzeile (statt „Junels“) – Text und Fokus liegen hier.
+  /// Die Suche steht oben in der Kopfzeile (statt „Belvin“) – Text und Fokus liegen hier.
   static final search = TextEditingController();
   static final searchFocus = FocusNode();
 
@@ -1516,7 +1516,7 @@ class _SachenBrowserState extends State<SachenBrowser> {
 }
 
 
-/// Suche oben in der Kopfzeile des Startbilds (statt „Junels“): durchsucht alle Sachen.
+/// Suche oben in der Kopfzeile des Startbilds (statt „Belvin“): durchsucht alle Sachen.
 class HomeSearchField extends StatelessWidget {
   const HomeSearchField({super.key});
 

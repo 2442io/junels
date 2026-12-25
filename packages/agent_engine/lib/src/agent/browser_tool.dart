@@ -49,7 +49,7 @@ const browserSnapshotJs = r'''
     if(f.src&&/^https?:/.test(f.src)&&!/youtube|vimeo|google\.[a-z.]+\/maps|maps\.google|doubleclick|recaptcha|hcaptcha|facebook|twitter|instagram/i.test(f.src))frames.push(f);
   });
   // offene Shadow-Roots dazunehmen: Cookie-Dialoge (consentmanager, Usercentrics …) und Web-Komponenten stecken oft darin –
-  // ohne sie sieht Junels auf solchen Seiten keine Knöpfe und kommt nicht weiter
+  // ohne sie sieht Belvin auf solchen Seiten keine Knöpfe und kommt nicht weiter
   for(var sk=0;sk<docs.length&&docs.length<60;sk++){try{var sx=docs[sk].querySelectorAll('*');for(var sj=0;sj<sx.length&&docs.length<60;sj++){if(sx[sj].shadowRoot)docs.push(sx[sj].shadowRoot);}}catch(x){}}
   docs.forEach(function(d){d.querySelectorAll('[data-jid]').forEach(function(e){e.removeAttribute('data-jid');});});
   var els=[],n=0;
@@ -324,7 +324,7 @@ String formatForm(Map<String, dynamic> f) {
   return b.toString();
 }
 
-/// Das Skript, mit dem Junels ein Element bedient (klicken, tippen, ankreuzen, wählen) – für den Prüfstand.
+/// Das Skript, mit dem Belvin ein Element bedient (klicken, tippen, ankreuzen, wählen) – für den Prüfstand.
 String browserActJs(int id, String action, [String text = '']) => _actJs(id, action, text);
 
 String _actJs(int id, String action, [String text = '', bool submit = false, String attr = 'data-jid']) => '''
@@ -396,7 +396,7 @@ final _riskyLabel = RegExp(
     r'abonnier|subscribe|registrier|konto erstellen|sign ?up|bestätig|confirm',
     caseSensitive: false);
 
-/// Zahlung: macht immer der Mensch – Junels klickt das nie, sondern übergibt.
+/// Zahlung: macht immer der Mensch – Belvin klickt das nie, sondern übergibt.
 final _paymentLabel = RegExp(
     r'bezahl|zahlungspflichtig|kostenpflichtig|zahlung (abschließen|bestätigen|ausführen)|jetzt kaufen|kaufen\b|zur kasse|kasse\b|'
     r'checkout|pay now|pay\b|place order|purchase|zahlungsart|kreditkarte|paypal|sofortüberweisung|eps-überweisung|apple pay|google pay',
@@ -544,7 +544,7 @@ class BrowserTool extends AgentTool {
         final el = await _element(d, target);
         final label = (el['label'] ?? '').toString();
         if (_paymentLabel.hasMatch(label)) {
-          // Bezahlen/Kaufen: immer der Mensch – Junels drückt diesen Knopf nie
+          // Bezahlen/Kaufen: immer der Mensch – Belvin drückt diesen Knopf nie
           final ok = await d.handOver('💳 Zahlung machst du selbst: „$label“. Prüfe Betrag und Angaben, bezahle im Browser '
               'und tippe dann auf „Weiter“ (oder „Abbrechen“).');
           return _snapshot(d,
@@ -587,9 +587,9 @@ class BrowserTool extends AgentTool {
           if (no != null) return no;
         }
         if (el['secret'] == 1) {
-          if (_attr(el) == 'data-jfid') await d.eval(browserMarkJs(_num(el['id']), 'Bitte hier selbst eintragen – Junels liest das nicht.'));
+          if (_attr(el) == 'data-jfid') await d.eval(browserMarkJs(_num(el['id']), 'Bitte hier selbst eintragen – Belvin liest das nicht.'));
           await d.handOver('🔒 Gib „${el['label'] ?? 'dieses Feld'}“ selbst im Browser ein (Passwort, Ausweis-, SV- oder Zahlungsdaten) '
-              'und tippe dann auf „Weiter“. Junels liest diese Felder nie – die KI sieht die Angabe nicht.');
+              'und tippe dann auf „Weiter“. Belvin liest diese Felder nie – die KI sieht die Angabe nicht.');
           return _attr(el) == 'data-jfid' ? await _form(d, note: 'Der Nutzer hat ${el['id']} selbst ausgefüllt.') : _snapshot(d, note: 'Der Nutzer hat das Feld selbst ausgefüllt.');
         }
         // Enter nur bei Suchfeldern – in Formularen würde Enter vorzeitig absenden
@@ -1225,7 +1225,7 @@ Future<String?> replayMacroStep(BrowserDriver d, MacroStep s, Map<String, String
     return null;
   }
   if (s.secret) {
-    final ok = await d.handOver('🔒 „${s.label}“ trägst du selbst ein (Junels liest das nie). Danach „Weiter“.');
+    final ok = await d.handOver('🔒 „${s.label}“ trägst du selbst ein (Belvin liest das nie). Danach „Weiter“.');
     return ok ? null : 'Nutzer hat abgebrochen';
   }
   final found = dec(await d.eval(browserFindJs(s.hints)));

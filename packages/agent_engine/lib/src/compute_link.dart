@@ -1,4 +1,4 @@
-// Junels-Rechner: Ein zweiter Rechner (z. B. ein Mac mini) stellt sein Sprachmodell den eigenen Geräten bereit.
+// Belvin-Rechner: Ein zweiter Rechner (z. B. ein Mac mini) stellt sein Sprachmodell den eigenen Geräten bereit.
 // Verbindung im eigenen Netz (oder per VPN), jede Nachricht verschlüsselt (ChaCha20 + HMAC) mit einem Schlüssel aus dem
 // Kopplungscode. Der Rechner nimmt nur Anfragen an, die mit diesem Code versiegelt sind, frisch sind (±2 min) und
 // nicht wiederholt werden. Es gehen nur die Nachrichten des Chats hin – keine Dateien, kein Tresor.
@@ -125,7 +125,7 @@ class ComputeHost {
         }
       });
     } catch (_) {}
-    onLog?.call('Junels-Rechner bereit auf Port $port');
+    onLog?.call('Belvin-Rechner bereit auf Port $port');
   }
 
   Future<void> stop() async {
@@ -330,7 +330,7 @@ Stream<GenerationEvent> computeGenerate(String address, String code, List<ChatMe
     }
     if (!got) yield DoneEvent(FinishReason.stopped, GenerationStats.fromList([0, 0, outChars / 3.6, sw.elapsedMilliseconds.toDouble() + 1, 0, 0, 0, 0]));
   } catch (e) {
-    yield DoneEvent(FinishReason.error, GenerationStats.fromList([0, 0, 0, 1, 0, 0, 0, 0]), 'Junels-Rechner: $e');
+    yield DoneEvent(FinishReason.error, GenerationStats.fromList([0, 0, 0, 1, 0, 0, 0, 0]), 'Belvin-Rechner: $e');
   }
 }
 

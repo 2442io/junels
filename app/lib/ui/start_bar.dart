@@ -50,7 +50,7 @@ class ModelChip extends StatelessWidget {
   }
 }
 
-/// Kopfleiste am Handy: „Junels“, Lupe (alle Sachen, Suche, Ordner) und das Modell.
+/// Kopfleiste am Handy: „Belvin“, Lupe (alle Sachen, Suche, Ordner) und das Modell.
 class StartBar extends StatelessWidget implements PreferredSizeWidget {
   const StartBar({super.key, required this.app, required this.all, required this.onAll});
   final AppController app;
@@ -71,7 +71,7 @@ class StartBar extends StatelessWidget implements PreferredSizeWidget {
         padding: EdgeInsets.fromLTRB(all ? 4 : 18, 8, 12, 8),
         child: Row(children: [
           if (all) IconButton(tooltip: tr('Zurück'), icon: const Icon(Icons.arrow_back), onPressed: () => onAll(false)),
-          // Startbild: oben die Suche über alle Sachen (statt „Junels“) – wie am Mac
+          // Startbild: oben die Suche über alle Sachen (statt „Belvin“) – wie am Mac
           Expanded(
             child: all
                 ? Text(tr('Alle Sachen'), maxLines: 1, overflow: TextOverflow.ellipsis, style: t.titleLarge?.copyWith(fontWeight: FontWeight.w700, letterSpacing: -0.3))

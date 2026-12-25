@@ -1,4 +1,4 @@
-// Code scannen aus der Oberfläche (Schnellmenü, Anhängen): Kamera öffnen, dann geht der Code als Auftrag an Junels –
+// Code scannen aus der Oberfläche (Schnellmenü, Anhängen): Kamera öffnen, dann geht der Code als Auftrag an Belvin –
 // bei einem Produkt-Barcode schlägt der Agent die Zutaten nach und warnt vor Zutaten der Meide-Liste.
 
 import 'package:agent_engine/agent_engine.dart' show ScannedCode;
@@ -21,10 +21,10 @@ Future<void> scanCodeAndAsk(BuildContext context, {bool newSache = true}) => sca
 /// Meldung oben im Kopf – braucht keinen Kontext (das Schnellmenü ist beim Ergebnis schon zu).
 void _say(String text) => TopNotice.show(Text(text), duration: const Duration(seconds: 5));
 
-/// „Junels ist beim letzten Mal abgestürzt“ – mit Details zum Kopieren (fürs Fehlersuchen).
+/// „Belvin ist beim letzten Mal abgestürzt“ – mit Details zum Kopieren (fürs Fehlersuchen).
 void showCrashNotice(String text) {
   TopNotice.show(
-    Text(tr('Junels ist beim letzten Mal unerwartet beendet worden.')),
+    Text(tr('Belvin ist beim letzten Mal unerwartet beendet worden.')),
     duration: const Duration(seconds: 8),
     action: SnackBarAction(
       label: tr('Details'),
@@ -55,7 +55,7 @@ void showCrashNotice(String text) {
 
 Future<void> scanWithApp(AppController app, {bool newSache = true}) async {
   if (!app.canChat) {
-    _say(tr('Zum Nachschlagen braucht Junels ein Modell – erst eines laden, dann scannen.'));
+    _say(tr('Zum Nachschlagen braucht Belvin ein Modell – erst eines laden, dann scannen.'));
     return;
   }
   ScannedCode? code;
@@ -70,7 +70,7 @@ Future<void> scanWithApp(AppController app, {bool newSache = true}) async {
   }
   TopNotice.hide();
   if (code == null) return; // abgebrochen
-  // Foto-Weg ohne erkannten Code: Junels liest Ziffern bzw. Inhalt selbst vom Foto
+  // Foto-Weg ohne erkannten Code: Belvin liest Ziffern bzw. Inhalt selbst vom Foto
   if (code.value.isEmpty && code.photo != null) {
     app.openScanChat();
     final err = await app.addAttachment(code.photo!, code.photo!.split('/').last);
@@ -90,7 +90,7 @@ Future<void> scanWithApp(AppController app, {bool newSache = true}) async {
   await app.send(text);
 }
 
-/// Meide-Liste bearbeiten: Zutaten, vor denen Junels beim Scannen warnt.
+/// Meide-Liste bearbeiten: Zutaten, vor denen Belvin beim Scannen warnt.
 Future<void> openAvoidList(BuildContext context) =>
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AvoidListPage()));
 
@@ -130,7 +130,7 @@ class _AvoidListPageState extends State<AvoidListPage> {
     return Scaffold(
       appBar: AppBar(title: Text(tr('Meide-Liste'))),
       body: ListView(padding: const EdgeInsets.all(20), children: [
-        Text(tr('Scannst du den Barcode eines Produkts, schlägt Junels die Zutaten nach (Open Food Facts) und warnt dich, wenn etwas von dieser Liste drin ist – auch als Spur.'),
+        Text(tr('Scannst du den Barcode eines Produkts, schlägt Belvin die Zutaten nach (Open Food Facts) und warnt dich, wenn etwas von dieser Liste drin ist – auch als Spur.'),
             style: TextStyle(color: scheme.onSurfaceVariant)),
         const SizedBox(height: 16),
         Row(children: [
@@ -147,7 +147,7 @@ class _AvoidListPageState extends State<AvoidListPage> {
         ]),
         const SizedBox(height: 20),
         if (list.isEmpty)
-          Text(tr('Noch leer. Du kannst Junels auch einfach sagen: „Warn mich vor Magermilchpulver.“'), style: TextStyle(color: scheme.onSurfaceVariant))
+          Text(tr('Noch leer. Du kannst Belvin auch einfach sagen: „Warn mich vor Magermilchpulver.“'), style: TextStyle(color: scheme.onSurfaceVariant))
         else
           Wrap(spacing: 8, runSpacing: 8, children: [
             for (final x in list)

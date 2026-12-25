@@ -1,4 +1,4 @@
-// Junels ist EINE Figur über allem – auf jeder Seite, Handy wie Mac.
+// Belvin ist EINE Figur über allem – auf jeder Seite, Handy wie Mac.
 // Angedockt sitzt sie im Eingabefeld (wenn eins zu sehen ist), sonst links unten.
 // Antippen = Schnellmenü. Ziehen = verschieben; losgelassen rastet sie am nächsten Rand ein und bleibt dort.
 // Zieht man sie zurück aufs Eingabefeld, sitzt sie wieder dort.
@@ -202,7 +202,7 @@ class _FloatingJunelsState extends State<FloatingJunels> with SingleTickerProvid
 const double kImmersiveFigureSize = 42;
 const double kImmersiveFigureSlot = 62;
 
-/// Linker Bereich der Kopfleiste einer Vollbild-Seite: Platz für die Junels-Figur (Design „Begleiter“),
+/// Linker Bereich der Kopfleiste einer Vollbild-Seite: Platz für die Belvin-Figur (Design „Begleiter“),
 /// danach optional ein eigener Knopf (z. B. Schließen). Mit `leadingWidth: immersiveLeadingWidth(...)` verwenden.
 Widget? immersiveLeading(BuildContext context, {Widget? button}) {
   final st = AppScope.of(context).settings;

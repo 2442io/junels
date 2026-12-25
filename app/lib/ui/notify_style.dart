@@ -67,7 +67,7 @@ class NotifyChip extends StatelessWidget {
   }
 }
 
-/// Auswahl der Art („Automatisch“ = Junels entscheidet) – für Prozesse, Beobachtungen, geplante Prompts.
+/// Auswahl der Art („Automatisch“ = Belvin entscheidet) – für Prozesse, Beobachtungen, geplante Prompts.
 class NotifyKindField extends StatelessWidget {
   const NotifyKindField({super.key, required this.value, required this.onChanged, this.label = 'Art der Benachrichtigung'});
   final String value; // 'auto' oder NotifyKind.name

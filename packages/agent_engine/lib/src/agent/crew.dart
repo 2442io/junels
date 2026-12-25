@@ -1,5 +1,5 @@
-/// Team in Junels: Fachrollen, die Junels selbst wählt, eine Kontrolle, die Ergebnisse prüft, bevor du sie siehst,
-/// und gesammelte Rückfragen (alles auf einmal statt Stück für Stück). Du sprichst weiter nur mit Junels.
+/// Team in Belvin: Fachrollen, die Belvin selbst wählt, eine Kontrolle, die Ergebnisse prüft, bevor du sie siehst,
+/// und gesammelte Rückfragen (alles auf einmal statt Stück für Stück). Du sprichst weiter nur mit Belvin.
 library;
 
 /// Eine Fachrolle: Spezialwissen und Regeln für eine Art von Auftrag.
@@ -93,7 +93,7 @@ CrewRole? crewById(String? id) => id == null ? null : crewRoles.where((r) => r.i
 /// Prompt für die Kontrolle: prüft das Ergebnis gegen Auftrag und Belege.
 String controlPrompt({required String task, required String result, String drafts = '', String evidence = '', CrewRole? role}) {
   String cut(String s, int n) => s.length > n ? '${s.substring(0, n)} …' : s;
-  return 'Du bist die KONTROLLE im Team von Junels. Prüfe das ERGEBNIS, bevor der Nutzer es sieht.\n'
+  return 'Du bist die KONTROLLE im Team von Belvin. Prüfe das ERGEBNIS, bevor der Nutzer es sieht.\n'
       'Prüfe nur Konkretes:\n'
       '- Stimmt es mit den BELEGEN überein (Zahlen, Preise, Daten, Fristen, Namen)? Erfundenes oder Widersprüchliches?\n'
       '- Ist der AUFTRAG erfüllt (fehlt etwas Verlangtes, z. B. Datum, Betrag, Empfänger, Enddatum einer Aktion)?\n'

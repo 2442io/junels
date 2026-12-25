@@ -1,4 +1,4 @@
-// Ziele: Fortschritt, Schritte zum Abhaken, Fristen – Junels fasst regelmäßig nach.
+// Ziele: Fortschritt, Schritte zum Abhaken, Fristen – Belvin fasst regelmäßig nach.
 
 import 'package:flutter/material.dart';
 
@@ -40,7 +40,7 @@ class _GoalsPageState extends State<GoalsPage> {
           ),
           TextField(controller: why, decoration: InputDecoration(labelText: tr('Warum? (optional)'))),
           const SizedBox(height: 8),
-          Text(tr('Junels macht daraus einen Plan mit Schritten und Fristen, arbeitet Schritte vor (Recherche, Vergleich, Entwurf) und coacht dich wöchentlich. Mit einer Zahl („5000 € sparen“) misst Junels den Fortschritt.'),
+          Text(tr('Belvin macht daraus einen Plan mit Schritten und Fristen, arbeitet Schritte vor (Recherche, Vergleich, Entwurf) und coacht dich wöchentlich. Mit einer Zahl („5000 € sparen“) misst Belvin den Fortschritt.'),
               style: TextStyle(fontSize: 12.5, color: AppColors.of(c).muted)),
         ]),
         actions: [
@@ -111,14 +111,14 @@ class _GoalsPageState extends State<GoalsPage> {
 
   void _work(Goal g, GoalStep s) {
     final app = AppScope.read(context);
-    if (!app.canChat) return _snack(tr('Erst ein Modell laden – dann kann Junels vorarbeiten.'));
+    if (!app.canChat) return _snack(tr('Erst ein Modell laden – dann kann Belvin vorarbeiten.'));
     _toChat();
     app.workOnStep(g, s);
   }
 
   void _talk(Goal g) {
     final app = AppScope.read(context);
-    if (!app.canChat) return _snack(tr('Erst ein Modell laden – dann kann Junels vorarbeiten.'));
+    if (!app.canChat) return _snack(tr('Erst ein Modell laden – dann kann Belvin vorarbeiten.'));
     _toChat();
     app.discussGoal(g);
   }
@@ -126,7 +126,7 @@ class _GoalsPageState extends State<GoalsPage> {
   Future<void> _replan(Goal g) async {
     final app = AppScope.read(context);
     if (!app.canChat) {
-      _snack(tr('Erst ein Modell laden – dann kann Junels vorarbeiten.'));
+      _snack(tr('Erst ein Modell laden – dann kann Belvin vorarbeiten.'));
       return;
     }
     setState(() => _busy = true);
@@ -201,7 +201,7 @@ class _GoalsPageState extends State<GoalsPage> {
     if (text.text.trim().isEmpty && v == null) await app.goals.save();
   }
 
-  /// Was Junels für einen Schritt vorbereitet hat.
+  /// Was Belvin für einen Schritt vorbereitet hat.
   void _showNote(Goal g, GoalStep s) {
     final app = AppScope.read(context);
     showModalBottomSheet<void>(
@@ -344,13 +344,13 @@ class _GoalsPageState extends State<GoalsPage> {
                         secondary: Row(mainAxisSize: MainAxisSize.min, children: [
                           if (s.note.isNotEmpty)
                             IconButton(
-                              tooltip: tr('Was Junels vorbereitet hat'),
+                              tooltip: tr('Was Belvin vorbereitet hat'),
                               icon: Icon(Icons.description_outlined, size: 18, color: c.mint),
                               onPressed: () => _showNote(g, s),
                             )
                           else if (!s.done)
                             IconButton(
-                              tooltip: tr('Junels arbeitet vor – recherchiert, vergleicht, entwirft'),
+                              tooltip: tr('Belvin arbeitet vor – recherchiert, vergleicht, entwirft'),
                               icon: Icon(Icons.smart_toy_outlined, size: 18, color: s.agent ? c.mint : c.faint),
                               onPressed: () => _work(g, s),
                             ),

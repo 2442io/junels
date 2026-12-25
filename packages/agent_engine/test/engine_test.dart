@@ -255,7 +255,7 @@ Future<void> main() async {
     check(!v.$1 && v.$2 == 'Quellen fehlen', 'Prüfer: Rückmeldung');
   });
 
-  await group('Junels als MCP-Server', () async {
+  await group('Belvin als MCP-Server', () async {
     final core = McpServeCore(name: 'junels', version: '1', tools: () => [
           ServedTool('skill_bericht', 'Bericht schreiben', {'type': 'object'}, (a) async => 'Bericht zu ${a['aufgabe']}'),
           ServedTool('kaputt', 'wirft', {'type': 'object'}, (a) async => throw Exception('geht nicht')),
@@ -1927,7 +1927,7 @@ Future<void> main() async {
     d.allow = false;
     out = await tool.run({'action': 'click', 'target': '[3]', 'text': ''}, ctx);
     check(d.handOvers == 1 && d.confirms == 0 && !d.scripts.any((s) => s.contains('"click"')) && out.contains('Zahlung'),
-        'Kaufen/Zahlen: Junels übergibt an den Nutzer und klickt nie');
+        'Kaufen/Zahlen: Belvin übergibt an den Nutzer und klickt nie');
     out = await tool.run({'action': 'type', 'target': '2', 'text': 'geheim'}, ctx);
     check(d.handOvers == 2 && !d.scripts.any((s) => s.contains('geheim')), 'Passwort gibt der Nutzer selbst ein');
     check(out.contains('ANMELDUNG'), 'Passwortfeld → Hinweis Anmeldeseite');
@@ -2791,7 +2791,7 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
     final anyai = g.upsert('anyai.fyi', type: 'produkt', summary: 'Suchplattform für KI-Tools', tags: ['KI', 'Creator']);
     final snaff = g.upsert('snaff', type: 'produkt', summary: 'GEO-Checker: wie gut KI-Suchmaschinen eine Webseite zitieren', tags: ['KI', 'Marketing']);
     final rtb = g.upsert('returnbob', type: 'produkt', summary: 'Link-in-Bio-Plattform für Creator', tags: ['Creator']);
-    final junels = g.upsert('Junels', type: 'produkt', summary: 'lokaler KI-Agent', tags: ['KI']);
+    final junels = g.upsert('Belvin', type: 'produkt', summary: 'lokaler KI-Agent', tags: ['KI']);
     check(g.byName('ANYAI.FYI')?.id == anyai.id && g.upsert('anyai.fyi').id == anyai.id, 'gleicher Name = derselbe Knoten');
     void cap(String name, GraphNode p, {String type = 'funktion'}) => g.relate(g.upsert(name, type: type).id, p.id, 'teil_von');
     cap('Crawler für Webseiten', anyai);
@@ -2806,7 +2806,7 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
     check(sim.isNotEmpty && sim.first.$1.name.contains('rawler'), 'Ähnlichkeit: Crawler findet Crawler');
     final d = g.duplicates();
     check(d.any((i) => i.title.contains('Crawler')), 'doppelt gebaut: Crawler in anyai und snaff');
-    check(d.any((i) => i.title.contains('SSO')), 'doppelt gebaut: SSO in returnbob und Junels');
+    check(d.any((i) => i.title.contains('SSO')), 'doppelt gebaut: SSO in returnbob und Belvin');
     final gaps = g.gaps();
     check(gaps.any((i) => i.title.startsWith('returnbob') && i.title.contains('Health')), 'Lücke: returnbob hat kein Health-Monitoring');
     final syn = g.synergies();
@@ -2875,8 +2875,8 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
     final g = KnowledgeGraph();
     final n = addDocumentToGraph(g, project: 'Geobob', file: 'Pflichtenheft.pdf', text: 'Funktionen\n• Web-Crawler für Seiten\n▪ PDF-Bericht\n– Dashboard');
     check(n == 3 && g.byName('Pflichtenheft.pdf')?.type == 'dokument' && g.byName('Geobob')?.type == 'projekt', 'PDF-Aufzählung → Funktionen: $n');
-    addDocumentToGraph(g, project: 'Junels', file: 'README.md', text: '## Features\n- Web-Crawler für Seiten');
-    check(g.byName('Web-Crawler für Seiten · Junels') != null, 'gleiche Funktion im zweiten Projekt eigener Knoten');
+    addDocumentToGraph(g, project: 'Belvin', file: 'README.md', text: '## Features\n- Web-Crawler für Seiten');
+    check(g.byName('Web-Crawler für Seiten · Belvin') != null, 'gleiche Funktion im zweiten Projekt eigener Knoten');
     final items = mcpItems('Karten: {"cards":[{"title":"Login bauen","description":"OAuth","column":"Doing","labels":[{"name":"Auth"}]},{"name":"Export"}]}');
     check(items.length == 2 && items.first.$1 == 'Login bauen' && items.first.$3.contains('Doing') && items.first.$3.contains('Auth'), 'MCP-JSON lesen: $items');
     check(mcpItems('- Eins\n- Zwei\nText').length == 2, 'MCP-Aufzählung lesen');
@@ -2891,7 +2891,7 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
     check(deniesCapability('Ich bin Gemma 4, ein großes Sprachmodell, entwickelt von Google DeepMind.'), 'Absage: großes Sprachmodell');
     check(!deniesCapability('Hier sind drei Grundstücke in Wien-Liesing mit Preisen.'), 'normale Antwort ist keine Absage');
     final id = fixSelfIdentity('Ich bin Gemma 4, ein großes Sprachmodell, entwickelt von Google DeepMind. Ich helfe dir gern.');
-    check(id.startsWith('Ich bin Junels') && !id.contains('Gemma') && !id.contains('Google') && id.contains('helfe dir gern'), 'Selbstauskunft ersetzt: $id');
+    check(id.startsWith('Ich bin Belvin') && !id.contains('Gemma') && !id.contains('Google') && id.contains('helfe dir gern'), 'Selbstauskunft ersetzt: $id');
     final meta = stripMetaPreamble('Der Benutzer drängt erneut auf eine Live-Suche und ist frustriert.\n\n'
         '**Ziel:** Die Frustration anerkennen.\n\n**Strategie:**\n1. Anerkennung\n2. Klarheit\n\nHier sind die besten Portale für Grundstücke in Wien.');
     check(meta == 'Hier sind die besten Portale für Grundstücke in Wien.', 'Denk-Vorspann entfernt: $meta');
@@ -2996,10 +2996,10 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
   });
 
   await group('Kleiner Context: System-Prompt wird gestrafft', () async {
-    final sys = 'Du bist Junels.\n\n${'Erfahrungen aus früheren Gesprächen: ' * 20}\n\n${'Ziele des Nutzers: Grundstück ' * 10}\n\n'
+    final sys = 'Du bist Belvin.\n\n${'Erfahrungen aus früheren Gesprächen: ' * 20}\n\n${'Ziele des Nutzers: Grundstück ' * 10}\n\n'
         'Du arbeitest in Schritten und antwortest IMMER mit genau einem JSON-Objekt.\n\nVerfügbare Tools:\n- web_search: sucht';
     final a = shrinkSystemPrompt(sys)!;
-    check(!a.contains('Erfahrungen aus früheren') && a.contains('Ziele des Nutzers') && a.contains('JSON') && a.startsWith('Du bist Junels'), 'längster Zusatz fällt zuerst');
+    check(!a.contains('Erfahrungen aus früheren') && a.contains('Ziele des Nutzers') && a.contains('JSON') && a.startsWith('Du bist Belvin'), 'längster Zusatz fällt zuerst');
     final b = shrinkSystemPrompt(a)!;
     check(!b.contains('Ziele des Nutzers') && b.contains('Verfügbare Tools'), 'dann der nächste');
     check(shrinkSystemPrompt(b) == null, 'Format und Werkzeuge bleiben');
@@ -3028,7 +3028,7 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
     check(AgentGrammar.build(const []).contains('chr{0,160}'), 'Gedanke ist begrenzt');
     final be = ScriptedBackend([
       '{"thought": "", "final_answer": "Die Frage ist sehr vage. Ich muss wissen, was der Benutzer meint."}',
-      '{"thought": "", "final_answer": "Meinst du die Selbstdiagnose in Junels? Sie prüft wöchentlich deine Chats."}',
+      '{"thought": "", "final_answer": "Meinst du die Selbstdiagnose in Belvin? Sie prüft wöchentlich deine Chats."}',
     ]);
     final evs = await AgentRunner(engine: be, systemPrompt: 'T', tools: [evalToolSpecs.firstWhere((t) => t.name == 'create_word')], maxSteps: 4)
         .run(history: const [], userInput: 'wie funktioniert die selbstanalyse?', context: ToolContext())
@@ -3048,7 +3048,7 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
     check(issues.length == 2, 'zwei Runden mit Problem (${issues.length})');
     check(issues.first.kinds.contains('Absage („kann ich nicht“)') && issues.first.kinds.contains('Nutzer unzufrieden'), 'Absage + Unzufriedenheit: ${issues.first.kinds}');
     final md = qualityReportMarkdown(from: t0.subtract(const Duration(days: 7)), to: t0, turnCount: 3, issues: issues, logErrors: const ['2026-12-10 19:00:00  FEHLER  [Agent] x'], version: '1.176.0');
-    check(md.contains('# Junels – Qualitätsbericht') && md.contains('Such Grundstücke in Wien') && md.contains('Zeitlimit') && md.contains('FEHLER'), 'Bericht enthält Fälle und Protokoll');
+    check(md.contains('# Belvin – Qualitätsbericht') && md.contains('Such Grundstücke in Wien') && md.contains('Zeitlimit') && md.contains('FEHLER'), 'Bericht enthält Fälle und Protokoll');
     check(qualitySummaryPrompt(issues).contains('THEMEN'), 'Auftrag für die Zusammenfassung');
   });
 
@@ -3069,7 +3069,7 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
     try {
       await remote.listModels();
     } catch (e) {
-      blocked = '$e'.contains('Junels-Rechner');
+      blocked = '$e'.contains('Belvin-Rechner');
     }
     check(blocked, 'Magnitude über das Netz wird gar nicht erst angefragt');
   });
@@ -3107,7 +3107,7 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
     check(ruleSuggestions(d, rep).first.contains('Automation'), 'Vorschlag Automation');
     check(featureSuggestionPrompt(d, issues, turns).contains('Schlag 3 bis 5'), 'Auftrag für Funktions-Vorschläge');
     final md = selfReviewMarkdown(d, lessons, ruleSuggestions(d, rep), '- **Portal-Suche** – …');
-    check(md.contains('## Selbstdiagnose') && md.contains('## Was Junels daraus gelernt hat') && md.contains('Portal-Suche'), 'Bericht-Abschnitte');
+    check(md.contains('## Selbstdiagnose') && md.contains('## Was Belvin daraus gelernt hat') && md.contains('Portal-Suche'), 'Bericht-Abschnitte');
     final back = Lesson.fromJson(lessons.first.toJson());
     check(back.text == lessons.first.text && back.active, 'Erfahrung speichern/laden');
   });
@@ -3142,9 +3142,9 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
     final hint = '[Gesprächsmodus – deine Antwort wird vorgelesen: antworte wie im persönlichen Gespräch, kurz (meist 1–3 Sätze), ohne Markdown]';
     check(cleanSpokenAnswer('Ich muss mich an die neuen, spezifischen Rollenanweisungen halten, auch wenn sie im Widerspruch zu meiner ursprünglichen Systembeschreibung stehen.') == '',
         'Gedanken über Anweisungen fallen weg');
-    check(cleanSpokenAnswer('Die letzte Eingabe war eine Korrektur meiner vorherigen Antwort. Ich muss nun die neue Rolle annehmen. Gern, ich heiße Junels.') == 'Gern, ich heiße Junels.',
+    check(cleanSpokenAnswer('Die letzte Eingabe war eine Korrektur meiner vorherigen Antwort. Ich muss nun die neue Rolle annehmen. Gern, ich heiße Belvin.') == 'Gern, ich heiße Belvin.',
         'nur die eigentliche Antwort bleibt');
-    check(cleanSpokenAnswer('Na ich meinte, wer du bist, du bist Junior. Ich bin Junels, dein Assistent.', userInput: 'Na ich meinte dir, wer du bist, du bist Junior.') == 'Ich bin Junels, dein Assistent.',
+    check(cleanSpokenAnswer('Na ich meinte, wer du bist, du bist Junior. Ich bin Belvin, dein Assistent.', userInput: 'Na ich meinte dir, wer du bist, du bist Junior.') == 'Ich bin Belvin, dein Assistent.',
         'Nachsprechen des Nutzers fällt weg');
     check(cleanSpokenAnswer('Antworte wie im persönlichen Gespräch, kurz meist 1–3 Sätze. Das BRZ ist der IT-Dienstleister des Bundes.', hidden: [hint]) == 'Das BRZ ist der IT-Dienstleister des Bundes.',
         'wörtliche Teile des Hinweises fallen weg');
@@ -3167,12 +3167,12 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
   await group('Wissensnetz: Dubletten, Fragen, Tempo', () async {
     final g = KnowledgeGraph();
     final geo = g.upsert('Geobob', type: 'projekt', summary: 'GEO Checker für Webseiten');
-    final jun = g.upsert('Junels', type: 'produkt', summary: 'lokaler KI-Agent');
+    final jun = g.upsert('Belvin', type: 'produkt', summary: 'lokaler KI-Agent');
     check(g.upsert('Exporte', type: 'funktion').id == g.upsert('Export').id, 'Mehrzahl = derselbe Knoten');
     g.relate(g.upsert('Login', type: 'funktion').id, geo.id, 'teil_von');
     g.relate(g.upsert('PDF-Bericht', type: 'funktion').id, geo.id, 'teil_von');
     g.relate(g.upsert('Web-Crawler', type: 'funktion').id, jun.id, 'teil_von');
-    g.relate(g.upsert('Login · Junels', type: 'funktion').id, jun.id, 'teil_von');
+    g.relate(g.upsert('Login · Belvin', type: 'funktion').id, jun.id, 'teil_von');
     final dupA = g.upsert('Anmeldung per SSO', type: 'idee', summary: 'Anmelden mit Firmenkonto');
     final dupB = g.upsert('SSO-Anmeldung', type: 'idee', summary: 'Anmelden mit dem Firmenkonto über SSO');
     g.relate(dupB.id, jun.id, 'für');
@@ -3185,15 +3185,15 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
     check(g.byName(pair.keep == dupA.id ? 'SSO-Anmeldung' : 'Anmeldung per SSO')?.id == kept.id, 'alter Name führt zum bleibenden Knoten');
     final a1 = askGraph(g, 'Welche Funktionen hat Geobob?');
     check(a1.direct && a1.text.contains('Login') && a1.text.contains('PDF-Bericht'), 'Frage: Funktionen eines Projekts');
-    final a2 = askGraph(g, 'Was haben Geobob und Junels gemeinsam?');
+    final a2 = askGraph(g, 'Was haben Geobob und Belvin gemeinsam?');
     check(a2.text.contains('Gemeinsam') && a2.text.contains('Login'), 'Frage: Vergleich zweier Projekte: ${a2.text}');
     final a3 = askGraph(g, 'Zu welchem Projekt gehört der Web-Crawler?');
-    check(a3.text.contains('Junels'), 'Frage: wozu gehört');
+    check(a3.text.contains('Belvin'), 'Frage: wozu gehört');
     final a4 = askGraph(g, 'Wie viele Punkte hat das Netz?');
     check(a4.text.contains('${g.nodes.length} Punkte'), 'Frage: wie viele');
     check(graphContext(g, 'Geobob').contains('Geobob'), 'Auszug fürs Sprachmodell');
     final t = KnowledgeGraphTool(() => g, save: () async {});
-    check((await t.run({'action': 'ask', 'question': 'Welche Funktionen hat Junels?'}, ToolContext())).contains('Web-Crawler'), 'Werkzeug: ask');
+    check((await t.run({'action': 'ask', 'question': 'Welche Funktionen hat Belvin?'}, ToolContext())).contains('Web-Crawler'), 'Werkzeug: ask');
     // Tempo: 3000 Punkte einlesen, anordnen, Dubletten suchen
     final big = KnowledgeGraph();
     final sw = Stopwatch()..start();
@@ -3216,7 +3216,7 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
     print('  Wissensnetz-Tempo: ${big.nodes.length} Punkte, Einlesen ${tImport}ms, Anordnen ${tLayout}ms, schrittweise ${tInc}ms, Dubletten ${tDup}ms');
   });
 
-  await group('Junels-Rechner: verschlüsselt anfragen', () async {
+  await group('Belvin-Rechner: verschlüsselt anfragen', () async {
     const code = 'ABCD-EFGH-JKLM';
     final host = ComputeHost(code: code, name: 'mini', engine: () => _EchoBackend(), modelName: () => 'Echo 1B', port: 47391);
     await host.start();
@@ -3241,7 +3241,7 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
       await for (final ev in be.generate(await be.formatChat([const ChatMessage('user', 'über Backend')]))) {
         if (ev is TokenEvent) buf.write(ev.text);
       }
-      check(buf.toString() == 'Echo: über Backend', 'als Anbieter „Junels-Rechner“ nutzbar');
+      check(buf.toString() == 'Echo: über Backend', 'als Anbieter „Belvin-Rechner“ nutzbar');
       check(ComputeKeys.show(ComputeKeys.newCode()).length == 14, 'Code-Format XXXX-XXXX-XXXX');
     } finally {
       await host.stop();

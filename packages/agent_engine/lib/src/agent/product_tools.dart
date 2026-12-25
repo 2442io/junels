@@ -390,7 +390,7 @@ class ProductInfoTool extends AgentTool {
   }
 }
 
-/// Meide-Liste pflegen: Zutaten, vor denen Junels beim Scannen warnt.
+/// Meide-Liste pflegen: Zutaten, vor denen Belvin beim Scannen warnt.
 class IngredientListTool extends AgentTool {
   IngredientListTool({required this.read, required this.write});
   final List<String> Function() read;
@@ -424,7 +424,7 @@ class IngredientListTool extends AgentTool {
       ctx.answerNow = true;
       return added.isEmpty
           ? 'Steht schon auf der Meide-Liste: ${items.join(', ')}.'
-          : 'Auf die Meide-Liste gesetzt: ${added.join(', ')}. Beim Scannen warnt Junels davor. Liste jetzt: ${[...cur, ...added].join(', ')}.';
+          : 'Auf die Meide-Liste gesetzt: ${added.join(', ')}. Beim Scannen warnt Belvin davor. Liste jetzt: ${[...cur, ...added].join(', ')}.';
     }
     if (action == 'remove') {
       if (items.isEmpty) throw ToolException('items ist leer');

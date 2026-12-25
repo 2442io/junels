@@ -155,7 +155,7 @@ Recherche auf	Research on
 Seiten	sites
 Überspringen	Skip
 Fortsetzen	Resume
-Abgehoben – Junels spricht	Answered – Junels talks
+Abgehoben – Belvin spricht	Answered – Belvin talks
 Anliegen und Zeitfenster ausfüllen.	Fill in the request and time window.
 Anruf	Call
 Anruf-Assistent	Call assistant
@@ -190,7 +190,7 @@ Versteht …	Understanding …
 Von dir beendet	Ended by you
 Wann es passt	When it suits
 Wann passt es dir?	When does it suit you?
-Was darf Junels angeben? (optional)	What may Junels share? (optional)
+Was darf Belvin angeben? (optional)	What may Belvin share? (optional)
 Wen anrufen?	Who to call?
 Worum geht es?	What is it about?
 Wählen	Dial
@@ -203,10 +203,10 @@ z. B. Termin zum Haareschneiden, ca. 45 Minuten	e.g. haircut appointment, about 
 Überlegt …	Thinking …
 1. „Wählen“ ruft über dein iPhone an (FaceTime) – der Ton läuft dann über den Mac. Oder ruf mit dem Handy an und leg es auf Lautsprecher neben den Mac.	1. “Dial” calls via your iPhone (FaceTime) – the audio then runs through the Mac. Or call with your phone and put it on speaker next to the Mac.
 1. Ruf mit einem anderen Telefon an, schalte auf Lautsprecher und leg es neben dieses Gerät.	1. Call from another phone, switch to speaker and place it next to this device.
-2. Sobald jemand abhebt: „Abgehoben – Junels spricht“.	2. As soon as someone answers: “Answered – Junels talks”.
-3. Junels stellt sich als KI-Assistent vor, sagt nur Termine in deinen Zeitfenstern zu und meldet das Ergebnis.	3. Junels introduces itself as an AI assistant, only accepts appointments within your time windows and reports the result.
+2. Sobald jemand abhebt: „Abgehoben – Belvin spricht“.	2. As soon as someone answers: “Answered – Belvin talks”.
+3. Belvin stellt sich als KI-Assistent vor, sagt nur Termine in deinen Zeitfenstern zu und meldet das Ergebnis.	3. Belvin introduces itself as an AI assistant, only accepts appointments within your time windows and reports the result.
 In ein Telefonat auf demselben Handy kann keine App hineinsprechen.	No app can speak into a call on the same phone.
-Anruf-Assistent: Junels telefoniert für dich	Call assistant: Junels makes the call for you
+Anruf-Assistent: Belvin telefoniert für dich	Call assistant: Belvin makes the call for you
 Mit dem Handy wählen	Dial with your phone
 Über iPhone (FaceTime)	Via iPhone (FaceTime)
 Hier wählen	Dial here
@@ -222,8 +222,8 @@ Vorlage einsetzen	Use template
 Aus der Vorlage	From template
 Wunschzeit (optional)	Preferred time (optional)
 Flexibel: andere freie Zeiten annehmen	Flexible: accept other free times
-Junels schaut in deinen Kalender und nimmt auch Angebote außerhalb der Wunschzeit, wenn du dann frei bist.	Junels checks your calendar and also accepts offers outside the preferred time if you are free then.
-Junels nimmt auch Angebote außerhalb der Wunschzeit an.	Junels also accepts offers outside the preferred time.
+Belvin schaut in deinen Kalender und nimmt auch Angebote außerhalb der Wunschzeit, wenn du dann frei bist.	Belvin checks your calendar and also accepts offers outside the preferred time if you are free then.
+Belvin nimmt auch Angebote außerhalb der Wunschzeit an.	Belvin also accepts offers outside the preferred time.
 Mein Tag	My day
 Was steht heute an?	What's on today?
 Erinnern	Remind
@@ -260,20 +260,20 @@ Belege	Receipts
 Sammle meine Rechnungen vom letzten Monat für die Steuer.	Collect my invoices from last month for taxes.
 Termin finden	Find a slot
 Such einen freien Termin beim Hautarzt in Wien.	Find a free appointment with a dermatologist in Vienna.
-Sag im Gespräch einfach „Junels, …“ – du kannst jederzeit unterbrechen.	In a conversation just say “Junels, …” – you can interrupt at any time.
+Sag im Gespräch einfach „Belvin, …“ – du kannst jederzeit unterbrechen.	In a conversation just say “Belvin, …” – you can interrupt at any time.
 Tipp „/“ ins Eingabefeld, um einen Skill direkt aufzurufen.	Type “/” in the input field to call a skill directly.
 Der Anruf-Assistent telefoniert für dich und trägt den Termin in deinen Kalender ein.	The call assistant makes the call for you and adds the appointment to your calendar.
-Häng PDFs, Bilder oder Tabellen an – Junels liest sie direkt am Gerät.	Attach PDFs, images or spreadsheets – Junels reads them right on your device.
-Was Junels sich merken soll, sag einfach: „Merk dir, dass …“.	To have Junels remember something, just say: “Remember that …”.
+Häng PDFs, Bilder oder Tabellen an – Belvin liest sie direkt am Gerät.	Attach PDFs, images or spreadsheets – Belvin reads them right on your device.
+Was Belvin sich merken soll, sag einfach: „Merk dir, dass …“.	To have Belvin remember something, just say: “Remember that …”.
 Geplante Aufgaben laufen automatisch – z. B. jeden Morgen ein Tagesüberblick.	Scheduled tasks run automatically – e.g. a daily overview every morning.
-Alles läuft lokal. Internet nutzt Junels nur, wenn du es erlaubst.	Everything runs locally. Junels only uses the internet when you allow it.
+Alles läuft lokal. Internet nutzt Belvin nur, wenn du es erlaubst.	Everything runs locally. Belvin only uses the internet when you allow it.
 Im Eingabefeld – anpassen und senden	In the input field – adjust and send
 Läuft auf deinem Gerät · deine Daten bleiben bei dir	Runs on your device · your data stays with you
 Woran arbeiten wir?	What are we working on?
 Frag etwas, häng eine Datei an, sprich mit mir – oder gib mir eine Aufgabe.	Ask something, attach a file, talk to me – or give me a task.
 Alles lokal	All local
 Einfach losreden	Just start talking
-Junels telefoniert für dich	Junels makes the call
+Belvin telefoniert für dich	Belvin makes the call
 Gründlich im Web suchen	Search the web thoroughly
 Automatisieren und planen	Automate and schedule
 Ideen zum Ausprobieren	Ideas to try
@@ -282,7 +282,7 @@ Gleich senden	Send now
 Skills – fertige Abläufe für dich	Skills – ready-made workflows
 Nächster Tipp	Next tip
 Metriken	Metrics
-Hier erscheinen Dokumente, Tabellen, Code und Diagramme, die Junels in diesem Chat für dich erstellt.	Documents, tables, code and charts that Junels creates for you in this chat appear here.
+Hier erscheinen Dokumente, Tabellen, Code und Diagramme, die Belvin in diesem Chat für dich erstellt.	Documents, tables, code and charts that Belvin creates for you in this chat appear here.
 Gespeichert	Saved
 Speichern fehlgeschlagen	Saving failed
 Generierung	Generation
@@ -336,7 +336,7 @@ Nutzt	Using
 Wertet aus	Evaluating
 Quellen	Sources
 Adresse kopiert	Address copied
-Darf Junels ins Internet?	May Junels go online?
+Darf Belvin ins Internet?	May Belvin go online?
 Dabei gehen deine Frage, der bisherige Chatverlauf und gefundene Inhalte an den Anbieter.	Your question, the chat so far and any content found will be sent to the provider.
 Gesendet wird nur diese Anfrage – das Sprachmodell läuft weiter lokal.	Only this request is sent – the language model keeps running locally.
 Einmal erlauben	Allow once
@@ -351,7 +351,7 @@ Mach daraus eine Präsentation.	Turn this into a presentation.
 Erklär das genauer.	Explain this in more detail.
 Gib mir ein Beispiel.	Give me an example.
 Fertig	Done
-Junels spricht	Junels talks
+Belvin spricht	Belvin talks
 In den Kalender	Add to calendar
 Übernehmen	Take over
 Wählen	Dial
@@ -378,7 +378,7 @@ Code wiederholen	Repeat code
 Festlegen	Set
 Öffnen	Open
 Mac bedienen (Beta)	Control the Mac (beta)
-Junels Helfer starten, Freigaben erteilen – dann klickt und tippt Junels in freigegebenen Apps	Start the Junels Helper and grant permissions – then Junels clicks and types in allowed apps
+Belvin Helfer starten, Freigaben erteilen – dann klickt und tippt Belvin in freigegebenen Apps	Start the Belvin Helper and grant permissions – then Belvin clicks and types in allowed apps
 reiner Chat	chat only
 Werkzeuge	tools
 alle Werkzeuge	all tools
@@ -399,8 +399,8 @@ Ordner nutzt	Folder uses
 Neues Profil	New profile
 Neues Profil (Kopie des gewählten)	New profile (copy of selected)
 Herzschlag	Heartbeat
-An · Junels schaut regelmäßig von selbst nach	On · Junels checks in regularly on its own
-Aus · Junels schaut regelmäßig nach und meldet sich, wenn es etwas gibt	Off · Junels checks regularly and lets you know when something comes up
+An · Belvin schaut regelmäßig von selbst nach	On · Belvin checks in regularly on its own
+Aus · Belvin schaut regelmäßig nach und meldet sich, wenn es etwas gibt	Off · Belvin checks regularly and lets you know when something comes up
 Proaktiv	Proactive
 Prüfliste	Checklist
 von selbst	on its own
@@ -414,11 +414,11 @@ Eine Zeile pro Wort: so geschrieben = so gesprochen. Schreib es so, wie man es a
 Zusehen	Watch
 Nur Schritte	Steps only
 Zusehen: Du siehst Mauszeiger, Klicks und Tippen im Browser.	Watch: you see the pointer, clicks and typing in the browser.
-Nur Schritte: Junels arbeitet schneller im Hintergrund und meldet sich, wenn du etwas tun musst.	Steps only: Junels works faster in the background and lets you know when you need to act.
-Junels braucht dich kurz	Junels needs you for a moment
+Nur Schritte: Belvin arbeitet schneller im Hintergrund und meldet sich, wenn du etwas tun musst.	Steps only: Belvin works faster in the background and lets you know when you need to act.
+Belvin braucht dich kurz	Belvin needs you for a moment
 Welche Daten soll ich verwenden?	Which details should I use?
 Keine – ich sage es selbst	None – I'll tell you myself
-Die Wahl gilt für diesen Chat. Junels trägt nur ein, was im gewählten Profil steht.	The choice applies to this chat. Junels only enters what is in the chosen profile.
+Die Wahl gilt für diesen Chat. Belvin trägt nur ein, was im gewählten Profil steht.	The choice applies to this chat. Belvin only enters what is in the chosen profile.
 Neues Profil	New profile
 Profil kopieren	Copy profile
 Profil umbenennen	Rename profile
@@ -460,14 +460,14 @@ Sprachmodell	Language model
 Frage aus einem Link ausführen?	Run a request from a link?
 Dein gespeicherter Standard – ändere, was du anders möchtest. Zur Wahl steht nur, was auf diesem Gerät läuft.	Your saved default – change whatever you want different. Only what runs on this device is offered.
 Ändern	Change
-templates/ = Vorlagen für das Ergebnis (verbindlich) · references/, scripts/, assets/ liest Junels nur bei Bedarf	templates/ = templates for the result (binding) · references/, scripts/, assets/ are only read when needed
+templates/ = Vorlagen für das Ergebnis (verbindlich) · references/, scripts/, assets/ liest Belvin nur bei Bedarf	templates/ = templates for the result (binding) · references/, scripts/, assets/ are only read when needed
 Ergebnis-Vorlage schreiben	Write a result template
 Ergebnis-Vorlage ändern	Edit result template
 Ergebnis als Word	Result as Word
 Ergebnis als PDF	Result as PDF
 Ergebnis als Präsentation	Result as presentation
 Ergebnis im Chat	Result in chat
-Junels hält sich beim Ergebnis genau an diesen Aufbau und ersetzt jeden {{Platzhalter}}. Geschrieben wird in Markdown (# Überschrift, - Liste, | Tabelle |).	Junels follows this structure exactly and replaces every {{placeholder}}. Written in Markdown (# heading, - list, | table |).
+Belvin hält sich beim Ergebnis genau an diesen Aufbau und ersetzt jeden {{Platzhalter}}. Geschrieben wird in Markdown (# Überschrift, - Liste, | Tabelle |).	Belvin follows this structure exactly and replaces every {{placeholder}}. Written in Markdown (# heading, - list, | table |).
 Name der Vorlage	Template name
 Ergebnis ausgeben als	Output the result as
 Antwort im Chat	Answer in chat
@@ -491,7 +491,7 @@ Liegt verschlüsselt auf deinem Server; öffnen nur mit Link und Code	Stored enc
 Braucht die Anmeldung mit SSO (Konto, Daten & Abgleich)	Needs SSO sign-in (Account, data & sync)
 Meine geteilten Links …	My shared links …
 Meine geteilten Links	My shared links
-Junels verschlüsselt den Chat auf diesem Gerät und legt ihn auf deinen Server. Lesen kann ihn nur, wer den Link UND den Code hat – der Server selbst nicht.	Junels encrypts the chat on this device and stores it on your server. Only someone with the link AND the code can read it – not even the server.
+Belvin verschlüsselt den Chat auf diesem Gerät und legt ihn auf deinen Server. Lesen kann ihn nur, wer den Link UND den Code hat – der Server selbst nicht.	Belvin encrypts the chat on this device and stores it on your server. Only someone with the link AND the code can read it – not even the server.
 Link gilt	Link is valid for
 1 Tag	1 day
 7 Tage	7 days
@@ -571,17 +571,17 @@ Rückfrage an dich	Question for you
 Neue Antwort	New answer
 Fehler in der letzten Antwort	Error in the last answer
 Es läutet …	Ringing …
-Ansage erkannt – Junels wartet weiter	Announcement detected – Junels keeps waiting
+Ansage erkannt – Belvin wartet weiter	Announcement detected – Belvin keeps waiting
 Niemand hat sich gemeldet.	Nobody answered.
 Schließen	Close
-Gewählt – Junels wartet aufs Abheben	Dialed – Junels waits for an answer
-Junels wartet aufs Abheben	Junels is waiting for an answer
-Sobald sich jemand meldet, beginnt Junels von selbst. Freizeichen und Ansagen überhört es. Bitte selbst nichts sagen, bis Junels spricht.	As soon as someone answers, Junels starts by itself. It ignores ringing tones and announcements. Please don't say anything yourself until Junels speaks.
+Gewählt – Belvin wartet aufs Abheben	Dialed – Belvin waits for an answer
+Belvin wartet aufs Abheben	Belvin is waiting for an answer
+Sobald sich jemand meldet, beginnt Belvin von selbst. Freizeichen und Ansagen überhört es. Bitte selbst nichts sagen, bis Belvin spricht.	As soon as someone answers, Belvin starts by itself. It ignores ringing tones and announcements. Please don't say anything yourself until Belvin speaks.
 Warten abbrechen	Stop waiting
 Jetzt sprechen	Speak now
 Automatisch	Automatic
-Gewählt – Junels wartet aufs Abheben und beginnt von selbst	Dialed – Junels waits for an answer and starts by itself
-2. Nach dem Wählen „Automatisch“ antippen: Junels hört mit und beginnt von selbst, sobald sich jemand meldet. Oder selbst „Junels spricht“ drücken, wenn abgehoben wurde.	2. After dialing tap “Automatic”: Junels listens and starts by itself as soon as someone answers. Or press “Junels speaks” yourself once the call is answered.
+Gewählt – Belvin wartet aufs Abheben und beginnt von selbst	Dialed – Belvin waits for an answer and starts by itself
+2. Nach dem Wählen „Automatisch“ antippen: Belvin hört mit und beginnt von selbst, sobald sich jemand meldet. Oder selbst „Belvin spricht“ drücken, wenn abgehoben wurde.	2. After dialing tap “Automatic”: Belvin listens and starts by itself as soon as someone answers. Or press “Belvin speaks” yourself once the call is answered.
 eine Antwort ist fertig	one answer is ready
 Antworten sind fertig	answers are ready
 an einer Sache arbeite ich gerade	I'm working on one thing right now
@@ -606,20 +606,20 @@ An	To
 Design	Design
 Begleiter	Companion
 Begleiter: mittleres Grau, Start mit „Heute“. Hell/Dunkel gilt hier nicht.	Companion: medium grey, starts with “Today”. Light/dark does not apply here.
-Klassisch und Junels · warm folgen der Einstellung Hell/Dunkel; „warm“ gilt für das helle Erscheinungsbild.	Classic and Junels · warm follow the light/dark setting; “warm” applies to the light appearance.
+Klassisch und Belvin · warm folgen der Einstellung Hell/Dunkel; „warm“ gilt für das helle Erscheinungsbild.	Classic and Belvin · warm follow the light/dark setting; “warm” applies to the light appearance.
 Heute	Today
 Verlauf	History
 Werkzeuge	Tools
 Modell & Systemcheck	Model & system check
 Modell	Model
-Was Junels kann	What Junels can do
+Was Belvin kann	What Belvin can do
 Einrichten	Set up
 Fertige Abläufe für dich	Ready-made routines for you
 Eigene Aufträge auf Knopfdruck	Your own requests at the push of a button
 Was von selbst läuft	What runs by itself
 Mehrere Schritte nacheinander	Several steps in a row
 Seiten und Preise im Blick	Keeping an eye on pages and prices
-Was Junels über dich weiß	What Junels knows about you
+Was Belvin über dich weiß	What Belvin knows about you
 Mitschrift	Transcript
 Besprechungen mitschreiben	Take notes of meetings
 Was von selbst erledigt wurde	What got done by itself
@@ -629,7 +629,7 @@ Was auf dich wartet	What is waiting for you
 Modelle & Systemcheck	Models & system check
 Profil	Profile
 Guardrails, Stimme, Darstellung, Sicherung	Guardrails, voice, appearance, backup
-Alles, was Junels getan hat	Everything Junels has done
+Alles, was Belvin getan hat	Everything Belvin has done
 Nutzung und Bewertungen	Usage and ratings
 Neue Version verfügbar	New version available
 Was neu ist	What's new
@@ -645,18 +645,18 @@ Agent	Agent
 Profil, Persönlichkeit, Werkzeuge, Systemprompt	Profile, personality, tools, system prompt
 Kalender & Gerät, Mail-Konto & Tresor, MCP, Web-Zugänge, Apps	Calendar & device, mail account & vault, MCP, web logins, apps
 Browser & Web	Browser & web
-Recherche, Cookie-Banner, was Junels auf Websites darf	Research, cookie banners, what Junels may do on websites
+Recherche, Cookie-Banner, was Belvin auf Websites darf	Research, cookie banners, what Belvin may do on websites
 Darstellung & Benachrichtigungen	Appearance & notifications
 Design, Hell/Dunkel, eigene Designs, Mitteilungen und Ruhezeit	Design, light/dark, your own designs, notifications and quiet hours
 Konto & Daten	Account & data
 Wartung	Maintenance
 Installiert	Installed
 Updates, Selbsttest, Protokoll	Updates, self-test, log
-Junels hört zu …	Junels is listening …
+Belvin hört zu …	Belvin is listening …
 Spracherkennung nicht möglich	Speech recognition not possible
-Musik oder Geräusche ohne Worte – Junels wartet auf einen Menschen.	Music or noise without words – Junels is waiting for a person.
-Es läuft ein Band – Junels wartet auf einen Menschen. Gehört	A recording is playing – Junels is waiting for a person. Heard
-Meldet sich ein Mensch, beginnt Junels von selbst. Soll Junels trotzdem sprechen (z. B. auf die Mailbox), tippe „Jetzt sprechen“.	When a person answers, Junels starts by itself. If Junels should speak anyway (e.g. to voicemail), tap “Speak now”.
+Musik oder Geräusche ohne Worte – Belvin wartet auf einen Menschen.	Music or noise without words – Belvin is waiting for a person.
+Es läuft ein Band – Belvin wartet auf einen Menschen. Gehört	A recording is playing – Belvin is waiting for a person. Heard
+Meldet sich ein Mensch, beginnt Belvin von selbst. Soll Belvin trotzdem sprechen (z. B. auf die Mailbox), tippe „Jetzt sprechen“.	When a person answers, Belvin starts by itself. If Belvin should speak anyway (e.g. to voicemail), tap “Speak now”.
 Sachen warten auf dich	things are waiting for you
 eine Sache wartet auf dich	one thing is waiting for you
 an einer arbeite ich gerade	I'm working on one right now
@@ -673,7 +673,7 @@ Fertige Abläufe und eigene Aufträge	Ready-made flows and your own prompts
 Automatik	Automation
 Geplante Aufgaben und Beobachtungen	Scheduled tasks and watches
 Gespräch & Anruf	Talk & call
-Sprechen, telefonieren lassen, mitschreiben	Talk, let Junels call, transcribe
+Sprechen, telefonieren lassen, mitschreiben	Talk, let Belvin call, transcribe
 Erinnerungen und Ergebnisse	Reminders and results
 Mitteilungen	Notices
 Modelle, Guardrails, Hilfe	Models, guardrails, help
@@ -689,7 +689,7 @@ Lade zuerst ein Modell – danach kann es losgehen.	Load a model first – then 
 Schreib unten los oder wähl links eine Sache, an der wir weitermachen.	Start typing below or pick a thing on the left to continue.
 Alle zeigen	Show all
 Weiter in	Continue in
-Es läuft ein Band – Junels antwortet, sobald es eine Pause macht.	A recording is playing – Junels answers as soon as it pauses.
+Es läuft ein Band – Belvin antwortet, sobald es eine Pause macht.	A recording is playing – Belvin answers as soon as it pauses.
 Früher	Earlier
 Arbeitet	Working
 Wartet	Waiting
@@ -714,7 +714,7 @@ Suchen	Search
 Kalender	Calendar
 Schreiben	Writing
 Merken	Remember
-Junels macht von sich aus Vorschläge	Junels makes suggestions on its own
+Belvin macht von sich aus Vorschläge	Belvin makes suggestions on its own
 Höchstens ein Vorschlag auf dem Startbild: ein neues Ergebnis aus Beobachtungen oder ein Auftrag, den du oft gibst. Alles wird nur auf diesem Gerät erkannt.	At most one suggestion on the start screen: a new result from watches or a request you give often. Everything is detected on this device only.
 Dein Auftrag	Your request
 Runde	Round
@@ -731,13 +731,13 @@ frühere Schritte	earlier steps
 Das ist gerade los	What's going on
 Etwas hat nicht geklappt	Something went wrong
 wartet auf deine Freigabe	waiting for your approval
-Junels hat eine Rückfrage	Junels has a question
+Belvin hat eine Rückfrage	Belvin has a question
 Ein neues Ergebnis	One new result
 neue Ergebnisse	new results
 Artefakte dieser Sache	Artifacts of this thing
 Warm	Warm
 Klassik	Classic
-Begleiter: Junels als Figur, Start mit deinen Sachen als Karten, Sachen als Auftrag – Weg – Ergebnis. Hell/Dunkel gilt hier nicht.	Companion: Junels as a figure, start with your things as cards, things as request – path – result. Light/dark does not apply here.
+Begleiter: Belvin als Figur, Start mit deinen Sachen als Karten, Sachen als Auftrag – Weg – Ergebnis. Hell/Dunkel gilt hier nicht.	Companion: Belvin as a figure, start with your things as cards, things as request – path – result. Light/dark does not apply here.
 Skills, Abläufe und Vorlagen	Skills, flows and templates
 Auf dieser Seite	On this page
 Sprechen	Talk
@@ -791,24 +791,24 @@ Schaut in den Kalender	Checking the calendar
 Liest deine Mails	Reading your mail
 Arbeitet mit Dateien	Working with files
 Wetter für meinen Standort	Weather for my location
-Ab jetzt holt Junels das Wetter für deinen Standort von selbst. Abschalten: Einstellungen.	From now on Junels fetches the weather for your location on its own. Turn off: Settings.
+Ab jetzt holt Belvin das Wetter für deinen Standort von selbst. Abschalten: Einstellungen.	From now on Belvin fetches the weather for your location on its own. Turn off: Settings.
 Wetter für den Standort eingeschaltet, aber	Weather for your location is on, but
 Wetter für meinen Standort von selbst holen	Fetch weather for my location automatically
 Das Startbild zeigt dann das Wetter für den Ort, an dem du gerade bist. Dafür gehen nur dein auf rund 1 km gerundeter Standort an Open-Meteo (Wetter) und BigDataCloud (Ortsname) – sonst nichts, höchstens alle 30 Minuten.	The start screen then shows the weather for where you are. Only your location, rounded to about 1 km, is sent to Open-Meteo (weather) and BigDataCloud (place name) – nothing else, at most every 30 minutes.
 Der Standort ist gerade nicht verfügbar.	Your location is not available right now.
 Der Wetterdienst ist gerade nicht erreichbar.	The weather service is not reachable right now.
-Standort ist für Junels noch nicht erlaubt	Location is not yet allowed for Junels
+Standort ist für Belvin noch nicht erlaubt	Location is not yet allowed for Belvin
 Der Standort ist am Gerät ausgeschaltet	Location is turned off on this device
 Kein Standort gefunden	No location found
 zurückgenommen	undone
 Zurückgenommen.	Undone.
 Das lässt sich nicht zurücknehmen.	This can't be undone.
 Das Zurücknehmen hat nicht geklappt.	Undo failed.
-Mit so wenigen Aufrufen bricht Junels die meisten Aufträge ab – schon Suchen, Lesen und Antworten sind drei. Üblich:	With so few calls Junels aborts most tasks – searching, reading and answering already take three. Usual:
+Mit so wenigen Aufrufen bricht Belvin die meisten Aufträge ab – schon Suchen, Lesen und Antworten sind drei. Üblich:	With so few calls Belvin aborts most tasks – searching, reading and answering already take three. Usual:
 Dein Werkzeug-Budget steht auf	Your tool budget is set to
 Aufruf je Auftrag	call per task
 Aufrufe je Auftrag	calls per task
-Damit bricht Junels die meisten Aufträge ab. Üblich sind 10 bis 25.	With this Junels aborts most tasks. 10 to 25 is usual.
+Damit bricht Belvin die meisten Aufträge ab. Üblich sind 10 bis 25.	With this Belvin aborts most tasks. 10 to 25 is usual.
 So lassen	Keep it
 LOS GEHT’S	LET’S GO
 Noch ein Schritt, dann arbeite ich für dich	One more step and I work for you
@@ -817,7 +817,7 @@ Schritte, dann arbeite ich für dich	steps and I work for you
 Modell laden	Load a model
 Der Systemcheck schlägt eines vor, das zu diesem Gerät passt.	The system check suggests one that fits this device.
 Meine Daten hinterlegen	Store my details
-Name, E-Mail, Adresse – dann füllt Junels Formulare selbst aus. Bleibt verschlüsselt auf diesem Gerät.	Name, e-mail, address – then Junels fills in forms itself. Stays encrypted on this device.
+Name, E-Mail, Adresse – dann füllt Belvin Formulare selbst aus. Bleibt verschlüsselt auf diesem Gerät.	Name, e-mail, address – then Belvin fills in forms itself. Stays encrypted on this device.
 Ersten Auftrag geben	Give a first task
 Zum Beispiel: „Such mir die drei besten Angebote für …“	For example: “Find me the three best offers for …”
 Gesprächs-Einstellungen	Conversation settings
@@ -844,7 +844,7 @@ Mehr	More
 Schritt erledigt	Step done
 Nächsten vorarbeiten	Prepare next
 Was hält mich auf?	What is holding me back?
-Junels erledigt das jetzt	Junels does this now
+Belvin erledigt das jetzt	Belvin does this now
 Was wäre der nächste Schritt?	What would be the next step?
 Lädt herunter	Downloading
 Wird entpackt …	Unpacking …
@@ -872,9 +872,9 @@ Bilder	Images
 Texte & Code	Texts & code
 Zum Chat	Open chat
 Dokument oder Chat suchen …	Search document or chat …
-Noch keine Dokumente. Bitte Junels z. B. um eine Präsentation, ein Word-Dokument oder eine Tabelle – sie erscheinen dann hier, mit dem Chat, in dem sie entstanden sind.	No documents yet. Ask Junels for a presentation, a Word document or a table – they will show up here, with the chat they came from.
+Noch keine Dokumente. Bitte Belvin z. B. um eine Präsentation, ein Word-Dokument oder eine Tabelle – sie erscheinen dann hier, mit dem Chat, in dem sie entstanden sind.	No documents yet. Ask Belvin for a presentation, a Word document or a table – they will show up here, with the chat they came from.
 Alles, was in Chats entstanden ist – mit Sprung in den Chat	Everything created in chats – with a jump to the chat
-Was Junels weiß – Dokumente, Gedächtnis, Quellen, Wissensnetz	What Junels knows – documents, memory, sources, knowledge graph
+Was Belvin weiß – Dokumente, Gedächtnis, Quellen, Wissensnetz	What Belvin knows – documents, memory, sources, knowledge graph
 Alle Dokumente aus allen Chats	All documents from all chats
 Im Lauf des Tages	Later today
 Uhr	h
@@ -898,10 +898,10 @@ Mini-App	Mini app
 Einträge	entries
 Apps	Apps
 Galerie	Gallery
-Von Junels	From Junels
+Von Belvin	From Belvin
 Vom Team	From the team
 Meine	Mine
-Mini-Apps und Skills – von Junels, vom Team, deine eigenen	Mini apps and skills – from Junels, from your team, your own
+Mini-Apps und Skills – von Belvin, vom Team, deine eigenen	Mini apps and skills – from Belvin, from your team, your own
 Die Team-Galerie braucht die Anmeldung mit SSO (Einstellungen → Konto, Daten & Abgleich).	The team gallery needs SSO sign-in (Settings → Account, data & sync).
 Aktualisieren	Update
 Felder	Fields
@@ -910,14 +910,14 @@ Kein gültiges Mini-App-Paket	Not a valid mini app package
 wird für alle sichtbar, die mit eurem SSO bei diesem Server angemeldet sind. Geteilt wird nur der Bauplan – deine Einträge bleiben bei dir.	becomes visible to everyone signed in to this server with your SSO. Only the blueprint is shared – your entries stay with you.
 Kurze Beschreibung (optional)	Short description (optional)
 ist jetzt in der Team-Galerie	is now in the team gallery
-Fertige Mini-Apps zum Sofort-Loslegen. Junels trägt auch auf Zuruf ein („trag 5 km ein“) und baut weitere nach deinem Satz.	Ready-made mini apps to start right away. Junels also adds entries on request (“log 5 km”) and builds more from a sentence.
+Fertige Mini-Apps zum Sofort-Loslegen. Belvin trägt auch auf Zuruf ein („trag 5 km ein“) und baut weitere nach deinem Satz.	Ready-made mini apps to start right away. Belvin also adds entries on request (“log 5 km”) and builds more from a sentence.
 Alle	All
 Skills	Skills
 Plugins	Plugins
 Noch nichts geteilt. Unter „Meine“ eine Mini-App teilen, oder im Skill-Editor: ⋮ → „Im Team teilen“.	Nothing shared yet. Share a mini app under “Mine”, or in the skill editor: ⋮ → “Share with team”.
 Neue Fassung verfügbar	New version available
-Noch keine eigenen Mini-Apps. Sag Junels z. B. „Bau mir einen Tracker für mein Training“.	No mini apps of your own yet. Tell Junels e.g. “Build me a tracker for my training”.
-aus „Von Junels“	from “From Junels”
+Noch keine eigenen Mini-Apps. Sag Belvin z. B. „Bau mir einen Tracker für mein Training“.	No mini apps of your own yet. Tell Belvin e.g. “Build me a tracker for my training”.
+aus „Von Belvin“	from “From Belvin”
 aus „Vom Team“	from “From the team”
 Suchen …	Search …
 Trainings-Tracker	Training tracker
@@ -930,7 +930,7 @@ Leseliste	Reading list
 Bücher mit Seiten und Bewertung.	Books with pages and rating.
 Einkaufsliste	Shopping list
 Was fehlt – mit Menge und Geschäft.	What is missing – with amount and shop.
-Aus der Junels-Vorlage: Eingabe, Liste und Auswertung. Kein Netz, keine Daten außerhalb der App.	From the Junels template: input, list and summary. No network, no data outside the app.
+Aus der Belvin-Vorlage: Eingabe, Liste und Auswertung. Kein Netz, keine Daten außerhalb der App.	From the Belvin template: input, list and summary. No network, no data outside the app.
 Eigene Seite (HTML/JavaScript) – läuft abgeschottet: kein Netz, keine Seiten von außen, nur ihre eigenen Daten.	Custom page (HTML/JavaScript) – runs sealed off: no network, no outside pages, only its own data.
 Tipp = damit weiterarbeiten	tap = continue from it
 die nächste Änderung geht von diesem Bild aus	the next change starts from this image
@@ -940,12 +940,12 @@ App	App
 Melden, wenn …	Notify when …
 z. B. der Build fertig ist (leer = jede Änderung)	e.g. the build is done (empty = any change)
 Prüfen alle	Check every
-Junels liest das Fenster über die Bedienungshilfen, ohne es nach vorne zu holen. Aufnahmen werden nicht gespeichert – nur das Foto eines Treffers.	Junels reads the window via accessibility without bringing it to the front. Captures are not stored – only the photo of a hit.
+Belvin liest das Fenster über die Bedienungshilfen, ohne es nach vorne zu holen. Aufnahmen werden nicht gespeichert – nur das Foto eines Treffers.	Belvin reads the window via accessibility without bringing it to the front. Captures are not stored – only the photo of a hit.
 Starten	Start
 Im Blick (Bildschirm)	Keeping an eye (screen)
 Fenster beobachten	Watch window
 Nichts im Blick	Nothing being watched
-Sag z. B. „Sag mir Bescheid, wenn der Build in Xcode fertig ist“ – Junels beobachtet das Fenster und meldet sich von selbst.	Say e.g. “Tell me when the build in Xcode is done” – Junels watches the window and lets you know by itself.
+Sag z. B. „Sag mir Bescheid, wenn der Build in Xcode fertig ist“ – Belvin beobachtet das Fenster und meldet sich von selbst.	Say e.g. “Tell me when the build in Xcode is done” – Belvin watches the window and lets you know by itself.
 jede Änderung	any change
 Gemeldet	Reported
 Prüfungen	checks
@@ -999,14 +999,14 @@ Strichcode des Produkts	product barcode
 nichts außer dem Abruf des Feeds	nothing but the feed request
 Internet-Zugriff	Internet access
 möchte Daten abfragen bei	wants to fetch data from
-Gesendet wird nur, was die App dort abfragt – nicht deine Einträge aus anderen Apps oder Junels-Daten. Andere Adressen bleiben gesperrt.	Only what the app requests there is sent – not entries from other apps or Junels data. Other addresses stay blocked.
+Gesendet wird nur, was die App dort abfragt – nicht deine Einträge aus anderen Apps oder Belvin-Daten. Andere Adressen bleiben gesperrt.	Only what the app requests there is sent – not entries from other apps or Belvin data. Other addresses stay blocked.
 Erlauben	Allow
-Nur über Junels, nur https, nur diese Adressen. Jeder Abruf steht im Protokoll.	Only via Junels, only https, only these addresses. Every request is logged.
+Nur über Belvin, nur https, nur diese Adressen. Jeder Abruf steht im Protokoll.	Only via Belvin, only https, only these addresses. Every request is logged.
 Entziehen	Revoke
 Keine Adresse freigegeben – die App ist offline.	No address allowed – the app is offline.
 Möchte ins Internet	Wants internet access
 Mit KI verbessern	Improve with AI
-Junels verbessert …	Junels is improving …
+Belvin verbessert …	Belvin is improving …
 Kein Modell erreichbar – lade ein Modell oder prüfe die Verbindung.	No model available – load a model or check the connection.
 Verbessert – lies ihn durch und passe ihn an. Gespeichert wird erst mit „Speichern“.	Improved – read it through and adjust it. It is only saved when you tap “Save”.
 Teams	Teams
@@ -1099,10 +1099,10 @@ Verbessert – lies den Auftrag durch, bevor du auf „Los“ tippst.	Improved �
 Gelaufen auf	Ran on
 Im Chat öffnen	Open in chat
 Team klonen	Clone team
-Junels selbst – verteilt den Auftrag, fügt zusammen, bessert nach	Junels itself – assigns the task, combines, revises
+Belvin selbst – verteilt den Auftrag, fügt zusammen, bessert nach	Belvin itself – assigns the task, combines, revises
 leitet mit seinem System-Prompt	leads with its system prompt
 Leitung wählen	Choose lead
-Junels selbst (Standard)	Junels itself (default)
+Belvin selbst (Standard)	Belvin itself (default)
 Ändern	Change
 Agent bearbeiten (Prompt, Werkzeuge, Modell)	Edit agent (prompt, tools, model)
 Team-Karte öffnen	Open team map

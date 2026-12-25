@@ -374,7 +374,7 @@ class ChatEntry {
   /// Daten für die animierte Wetterkarte (Ort, Tag, Temperaturen, Vorschau)
   Map<String, dynamic>? weather;
 
-  /// Bericht eines Begleiten-Laufs: was Junels getan und entschieden hat ({n, was, warum, ergebnis, art})
+  /// Bericht eines Begleiten-Laufs: was Belvin getan und entschieden hat ({n, was, warum, ergebnis, art})
   List<Map<String, String>>? report;
 
   /// „Was ich geändert habe“: Datei-Änderungen dieser Antwort ({file, what, snap, undone}) – mit Rückgängig.
@@ -621,7 +621,7 @@ class AppSettings {
     this.autoSpeak = false,
     this.sendAfterVoice = true,
     this.voiceManualEnd = false,
-    this.agentName = 'Junels',
+    this.agentName = 'Belvin',
     this.callName = '',
     this.voiceWakeWord = true,
     this.voiceBargeIn = true,
@@ -802,7 +802,7 @@ class AppSettings {
   bool memoryConfirm; // neue Gedächtnis-Einträge erst nach Bestätigung verwenden
   bool memorySensitive; // Gesundheit, Finanzen, Religion … merken erlaubt
   bool meetingFollowUp; // nach Terminen eine Folgemail vorschlagen (Push)
-  // Mailversand direkt aus Junels (Passwort liegt im Tresor, nicht hier)
+  // Mailversand direkt aus Belvin (Passwort liegt im Tresor, nicht hier)
   String smtpHost;
   int smtpPort;
   String smtpUser;
@@ -826,7 +826,7 @@ class AppSettings {
   /// Bei hybrid: zuerst „local“ (Gerät) oder „onprem“ (eigener Server)
   String hybridFirst;
 
-  /// Junels als MCP-Server (nur auf diesem Gerät erreichbar, mit Schlüssel)
+  /// Belvin als MCP-Server (nur auf diesem Gerät erreichbar, mit Schlüssel)
   bool mcpServe;
   int mcpServePort;
 
@@ -848,7 +848,7 @@ class AppSettings {
   /// Einmal pro Woche: Chats und Fehler prüfen, Unbeantwortetes zusammenfassen (Qualitätsbericht)
   bool qualityWeekly;
 
-  /// Magnitude auf diesem Rechner: schon angeboten / Junels-Rechner rechnet damit
+  /// Magnitude auf diesem Rechner: schon angeboten / Belvin-Rechner rechnet damit
   bool magnitudeOffered;
 
   /// Tippfehler beim Senden automatisch korrigieren; Wörter, die nie korrigiert werden
@@ -879,13 +879,13 @@ class AppSettings {
   bool voiceNearField; // Gesprächsmodus: leisere Stimmen im Hintergrund ignorieren
   bool voiceSmartVad; // Gesprächsmodus: Silero-Spracherkennung statt nur Lautstärke
   String homeCity; // Heimatort für Wetter und Morgen-Übersicht
-  bool computeHost; // dieses Gerät stellt sein Modell als Junels-Rechner bereit
+  bool computeHost; // dieses Gerät stellt sein Modell als Belvin-Rechner bereit
   /// Angebundene Quellen des Wissensnetzes (zum Aktualisieren): {kind: github|folder|mcp, …}
   List<Map<String, String>> graphSources;
   String graphGithub; // zuletzt eingelesenes GitHub-Konto/Repo fürs Wissensnetz
-  bool costumeByTask; // Junels zieht sich passend zur Anfrage an
+  bool costumeByTask; // Belvin zieht sich passend zur Anfrage an
 
-  /// Team: Junels wählt je Auftrag eine Fachrolle (Büro, Finanzen, Übersetzung, Recherche, Text)
+  /// Team: Belvin wählt je Auftrag eine Fachrolle (Büro, Finanzen, Übersetzung, Recherche, Text)
   bool teamRoles;
 
   /// Team: Die Kontrolle prüft Arbeitsergebnisse und Entwürfe, bevor du sie siehst
@@ -909,7 +909,7 @@ class AppSettings {
   final Map<String, String> systemPrompts;
   /// Ordner → Profil: Chats im Ordner nutzen dieses Profil (wenn sie kein eigenes haben).
   final Map<String, String> folderProfiles;
-  /// Herzschlag: Junels prüft regelmäßig von selbst eine Liste (on, every, from, to, list, profile, last, reports).
+  /// Herzschlag: Belvin prüft regelmäßig von selbst eine Liste (on, every, from, to, list, profile, last, reports).
   final Map<String, dynamic> heartbeat;
   /// Eigene Aussprache für die Stimme: Wort → so sprechen.
   final Map<String, String> pronunciations;
@@ -928,7 +928,7 @@ class AppSettings {
   /// Stand des Designs auf diesem Gerät (2 = „Begleiter“ wurde einmal eingeschaltet).
   int designVersion;
 
-  /// Junels macht von sich aus Vorschläge (höchstens einen auf dem Startbild).
+  /// Belvin macht von sich aus Vorschläge (höchstens einen auf dem Startbild).
   bool tips;
 
   /// Abgelehnte Vorschläge (Schlüssel, durch Komma getrennt) – die kommen nicht wieder.
@@ -1102,7 +1102,8 @@ class AppSettings {
         sendAfterVoice: j['sendAfterVoice'] as bool? ?? true,
         voiceManualEnd: j['voiceManualEnd'] as bool? ?? false,
         callName: (j['callName'] as String?) ?? '',
-        agentName: (j['agentName'] as String?)?.trim().isNotEmpty == true ? (j['agentName'] as String).trim() : 'Junels',
+        // ab 1.232 heißt der Agent Belvin – wer den alten Vorgabenamen gespeichert hat, bekommt den neuen
+        agentName: (j['agentName'] as String?)?.trim().isNotEmpty == true && (j['agentName'] as String).trim() != 'Junels' ? (j['agentName'] as String).trim() : 'Belvin',
         voiceWakeWord: j['voiceWakeWord'] as bool? ?? true,
         // ab 1.164 an: Reinreden unterbricht erst bei anhaltender Stimme (früher aus, weil Geräusche abbrachen)
         voiceBargeIn: j['bargeInV2'] == true ? (j['voiceBargeIn'] as bool? ?? true) : true,
@@ -1409,7 +1410,7 @@ bool yesNoQuestion(String text) {
 }
 
 /// Ein Auftrag, den du immer wieder gibst: derselbe /befehl an mindestens drei verschiedenen Tagen in zwei Wochen.
-/// Daraus macht Junels den Vorschlag, ihn künftig von selbst zu erledigen.
+/// Daraus macht Belvin den Vorschlag, ihn künftig von selbst zu erledigen.
 String? repeatedCommand(Iterable<Conversation> convs, {DateTime? now}) {
   final n = now ?? DateTime.now();
   final days = <String, Set<int>>{};
@@ -1449,7 +1450,7 @@ String stepDetail(StepLog s) {
   return s.isError ? 'Fehler' : '';
 }
 
-/// Junels in eigenen Worten: der erste Satz des letzten Gedankens (ohne Formatierung, höchstens 120 Zeichen).
+/// Belvin in eigenen Worten: der erste Satz des letzten Gedankens (ohne Formatierung, höchstens 120 Zeichen).
 String sayLine(ChatEntry e) {
   final t = (e.steps.lastOrNull?.thought ?? '').replaceAll(RegExp(r'[*_#>`|]'), '').replaceAll(RegExp(r'\s+'), ' ').trim();
   if (t.isEmpty) return '';

@@ -27,7 +27,7 @@ class WelcomeView extends StatefulWidget {
   /// Als eigene Seite „Ideen zum Ausprobieren“ (Design „Begleiter“): immer Ideen, Skills und Tipps zeigen.
   final bool ideas;
 
-  /// Nur die Ideen (als Reiter der Skills-Seite) – mit Junels oben statt Kacheln drumherum.
+  /// Nur die Ideen (als Reiter der Skills-Seite) – mit Belvin oben statt Kacheln drumherum.
   final bool onlyIdeas;
 
   @override
@@ -111,13 +111,13 @@ class _WelcomeViewState extends State<WelcomeView> {
       ];
 
   List<(String, IconData, String?)> get _tips => [
-        (tr('Sag im Gespräch einfach „Junels, …“ – du kannst jederzeit unterbrechen.'), Icons.graphic_eq, null),
+        (tr('Sag im Gespräch einfach „Belvin, …“ – du kannst jederzeit unterbrechen.'), Icons.graphic_eq, null),
         (tr('Tipp „/“ ins Eingabefeld, um einen Skill direkt aufzurufen.'), Icons.bolt_outlined, null),
         (tr('Der Anruf-Assistent telefoniert für dich und trägt den Termin in deinen Kalender ein.'), Icons.phone_forwarded_outlined, 'call-assistant'),
-        (tr('Häng PDFs, Bilder oder Tabellen an – Junels liest sie direkt am Gerät.'), Icons.attach_file, null),
-        (tr('Was Junels sich merken soll, sag einfach: „Merk dir, dass …“.'), Icons.psychology_outlined, null),
+        (tr('Häng PDFs, Bilder oder Tabellen an – Belvin liest sie direkt am Gerät.'), Icons.attach_file, null),
+        (tr('Was Belvin sich merken soll, sag einfach: „Merk dir, dass …“.'), Icons.psychology_outlined, null),
         (tr('Geplante Aufgaben laufen automatisch – z. B. jeden Morgen ein Tagesüberblick.'), Icons.schedule, null),
-        (tr('Alles läuft lokal. Internet nutzt Junels nur, wenn du es erlaubst.'), Icons.lock_outline, null),
+        (tr('Alles läuft lokal. Internet nutzt Belvin nur, wenn du es erlaubst.'), Icons.lock_outline, null),
       ];
 
   void _insert(String text) {
@@ -243,7 +243,7 @@ class _WelcomeViewState extends State<WelcomeView> {
     });
   }
 
-  /// Im Design „Begleiter“ ist das Logo Junels selbst (nicht das „J“).
+  /// Im Design „Begleiter“ ist das Logo Belvin selbst (nicht das „J“).
   Widget _mark(BuildContext context, double size) => AppScope.of(context).settings.uiStyle == 'begleiter'
       ? JunelsFigure(mood: JunelsMood.done, size: size * 1.25, greet: true)
       : BrandMark(size: size);
@@ -257,7 +257,7 @@ class _WelcomeViewState extends State<WelcomeView> {
       const SizedBox(width: 16),
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(noModel ? tr('Willkommen bei Junels') : '$greet! ${tr('Woran arbeiten wir?')}',
+          Text(noModel ? tr('Willkommen bei Belvin') : '$greet! ${tr('Woran arbeiten wir?')}',
               style: t.headlineSmall?.copyWith(fontSize: 26, fontWeight: FontWeight.w700, letterSpacing: -0.3)),
           const SizedBox(height: 4),
           Text(tr('Frag etwas, häng eine Datei an, sprich mit mir – oder gib mir eine Aufgabe.'),
@@ -297,7 +297,7 @@ class _WelcomeViewState extends State<WelcomeView> {
       _mark(context, 56),
       const SizedBox(height: 16),
       Text(
-        noModel ? tr('Willkommen bei Junels') : '$greet! ${tr('Woran arbeiten wir?')}',
+        noModel ? tr('Willkommen bei Belvin') : '$greet! ${tr('Woran arbeiten wir?')}',
         style: t.headlineSmall?.copyWith(fontSize: wide ? 30 : 24, fontWeight: FontWeight.w700, letterSpacing: -0.3),
         textAlign: TextAlign.center,
       ),
@@ -322,7 +322,7 @@ class _WelcomeViewState extends State<WelcomeView> {
     final c = AppColors.of(context);
     final items = [
       (Icons.graphic_eq, tr('Gespräch'), tr('Einfach losreden'), c.mint, c.mintSoft, () => openConversation(context)),
-      (Icons.phone_forwarded_outlined, tr('Anrufen lassen'), tr('Junels telefoniert für dich'), c.blue, c.blueSoft, () => openCallAssistant(context)),
+      (Icons.phone_forwarded_outlined, tr('Anrufen lassen'), tr('Belvin telefoniert für dich'), c.blue, c.blueSoft, () => openCallAssistant(context)),
       (Icons.travel_explore, tr('Recherche'), tr('Gründlich im Web suchen'), c.amber, c.amberSoft, () => _insert('/recherche ')),
       (Icons.extension_outlined, tr('Extensions'), tr('Skills, Automatisierung, Gadgets'), c.violet, c.violetSoft, () => openSection(context, AppSection.extensions)),
     ];

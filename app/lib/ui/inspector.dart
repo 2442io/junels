@@ -68,7 +68,7 @@ class _ArtifactList extends StatelessWidget {
           padding: const EdgeInsets.all(24),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Text(
-              tr('Hier erscheinen Dokumente, Tabellen, Code und Diagramme, die Junels in diesem Chat für dich erstellt.'),
+              tr('Hier erscheinen Dokumente, Tabellen, Code und Diagramme, die Belvin in diesem Chat für dich erstellt.'),
               textAlign: TextAlign.center,
               style: TextStyle(color: scheme.onSurfaceVariant),
             ),

@@ -33,7 +33,7 @@ class _NotifySettingsPageState extends State<NotifySettingsPage> {
   }
 
   String _hint(NotifyKind k) => switch (k) {
-        NotifyKind.aktion => 'Junels wartet auf dich – mit Ton, oben eingeblendet',
+        NotifyKind.aktion => 'Belvin wartet auf dich – mit Ton, oben eingeblendet',
         NotifyKind.warnung => 'Fehler und erreichte Grenzwerte – mit Ton',
         NotifyKind.erinnerung => 'Zeitpunkte, die du gesetzt hast – mit Ton, auch in der Ruhezeit',
         NotifyKind.ergebnis => 'Etwas ist fertig – ohne Ton',

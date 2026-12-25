@@ -479,7 +479,7 @@ class FlowService {
           event: '${j['event'] ?? ''}',
         );
         unawaited(app.notifyUser(NotifyKind.aktion, '${wf.name} wurde unterbrochen',
-            'Junels wurde beendet, als „${next.title}“ lief. Die erledigten Schritte sind gesichert – öffnen und „Fortsetzen“ tippen.',
+            'Belvin wurde beendet, als „${next.title}“ lief. Die erledigten Schritte sind gesichert – öffnen und „Fortsetzen“ tippen.',
             target: 'flow:$id', source: 'flow:$id'));
       }
     } catch (e) {
@@ -711,8 +711,8 @@ class FlowService {
       'prompt': 'Schau kurz nach, ob ich gerade etwas wissen oder tun sollte. Prüfliste:\n${list.trim().isEmpty ? defaultGuardList : list.trim()}',
       'quiet': true,
     }));
-    wf.nodes.add(FlowNode(id: 'n3', type: FlowNodeType.notify, title: 'Junels meldet sich', config: {
-      'title': 'Junels meldet sich',
+    wf.nodes.add(FlowNode(id: 'n3', type: FlowNodeType.notify, title: 'Belvin meldet sich', config: {
+      'title': 'Belvin meldet sich',
       'text': '{{vorher}}',
       'kind': 'aktion',
     }));

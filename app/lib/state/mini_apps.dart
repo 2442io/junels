@@ -1,9 +1,9 @@
-// Mini-Apps: kleine Werkzeuge, die Junels auf Zuruf baut („Bau mir einen Tracker für mein Training“).
-// Eine Mini-App ist eine einzelne HTML-Datei, die in einer abgeschotteten Ansicht in Junels läuft:
-// kein Netz, keine Navigation nach außen; ihre Daten liegen in Junels und kommen über eine schmale Brücke
-// (Junels.load / Junels.save). Junels selbst kann Einträge lesen und ergänzen („trag 5 km ein“).
+// Mini-Apps: kleine Werkzeuge, die Belvin auf Zuruf baut („Bau mir einen Tracker für mein Training“).
+// Eine Mini-App ist eine einzelne HTML-Datei, die in einer abgeschotteten Ansicht in Belvin läuft:
+// kein Netz, keine Navigation nach außen; ihre Daten liegen in Belvin und kommen über eine schmale Brücke
+// (Junels.load / Junels.save). Belvin selbst kann Einträge lesen und ergänzen („trag 5 km ein“).
 //
-// Abgrenzung zu Skills: Ein Skill ist eine Anleitung für Junels (das Modell arbeitet jedes Mal);
+// Abgrenzung zu Skills: Ein Skill ist eine Anleitung für Belvin (das Modell arbeitet jedes Mal);
 // eine Mini-App ist ein fertiges Werkzeug, das man selbst bedient – sofort, ohne Modell.
 
 import 'dart:convert';
@@ -155,7 +155,7 @@ class MiniApp {
 
   bool get isPrompt => prompt != null && prompt!.trim().isNotEmpty;
 
-  /// Zähler für Änderungen von außen (Junels trägt ein, neue Fassung) – die offene Ansicht lädt dann neu
+  /// Zähler für Änderungen von außen (Belvin trägt ein, neue Fassung) – die offene Ansicht lädt dann neu
   int rev = 0;
 
   List<Map<String, dynamic>> get entries => [for (final e in (data['entries'] as List? ?? const [])) if (e is Map) e.cast<String, dynamic>()];
@@ -494,16 +494,16 @@ class MiniAppPackage {
 
   /// Was die App darf – vor dem ersten Öffnen gezeigt
   String get permissions => prompt != null
-      ? 'Auftrags-Gadget: eine gespeicherte Anweisung für Junels. Beim Aufruf fragt es nach ${fields.map((f) => f.name).join(', ')} und startet einen Chat.'
+      ? 'Auftrags-Gadget: eine gespeicherte Anweisung für Belvin. Beim Aufruf fragt es nach ${fields.map((f) => f.name).join(', ')} und startet einen Chat.'
       : html == null
-      ? 'Aus der Junels-Vorlage: Eingabe, Liste und Auswertung. Kein Netz, keine Daten außerhalb der App.'
+      ? 'Aus der Belvin-Vorlage: Eingabe, Liste und Auswertung. Kein Netz, keine Daten außerhalb der App.'
       : hosts.isEmpty
           ? 'Eigene Seite (HTML/JavaScript) – läuft abgeschottet: kein Netz, keine Seiten von außen, nur ihre eigenen Daten.'
           : 'Eigene Seite (HTML/JavaScript) – abgeschottet, möchte aber Daten abfragen bei: ${hosts.join(', ')}. '
-              'Das gibst du beim ersten Öffnen frei (oder nicht). Andere Adressen und deine übrigen Junels-Daten bleiben gesperrt.';
+              'Das gibst du beim ersten Öffnen frei (oder nicht). Andere Adressen und deine übrigen Belvin-Daten bleiben gesperrt.';
 }
 
-/// Mitgelieferte Start-Apps („Von Junels“)
+/// Mitgelieferte Start-Apps („Von Belvin“)
 final builtinMiniApps = <String, MiniAppPackage>{
   'gpx-tour': const MiniAppPackage(
       title: 'Touren-Karte (GPX)',
@@ -623,7 +623,7 @@ window.Junels = {
   load() { return new Promise(r => { const i = ++this._n; this._cb[i] = r; JunelsApp.postMessage(JSON.stringify({op: 'load', id: i})); }); },
   save(d) { JunelsApp.postMessage(JSON.stringify({op: 'save', data: d})); return Promise.resolve(true); },
   _reply(i, d) { const f = this._cb[i]; delete this._cb[i]; if (f) f(d); },
-  // Internet nur über Junels und nur zu freigegebenen Adressen: fetch(url, {method, body, headers}) → {status, text, type}
+  // Internet nur über Belvin und nur zu freigegebenen Adressen: fetch(url, {method, body, headers}) → {status, text, type}
   fetch(url, o) {
     return new Promise((r, j) => {
       const i = ++this._n;
@@ -860,7 +860,7 @@ function render() {
       .map(x => x.type === 'ja_nein' ? (e[x.name] ? esc(x.name) : '') : (x.type === 'zahl' ? '<b>' + fmt(e[x.name]) + '</b>' + (x.unit ? ' ' + esc(x.unit) : '') + ' ' + esc(x.name) : esc(e[x.name])))
       .filter(Boolean);
     return '<div class="item"><div class="when">' + when(e) + '</div><div class="what">' + (parts.join(' · ') || '–') + '</div><button class="del" data-t="' + esc(e.t) + '">✕</button></div>';
-  }).join('') : '<div class="empty">Noch keine Einträge – oben eintragen oder Junels sagen, z. B. „trag 5 ein“.</div>';
+  }).join('') : '<div class="empty">Noch keine Einträge – oben eintragen oder Belvin sagen, z. B. „trag 5 ein“.</div>';
   list.querySelectorAll('.del').forEach(b => b.onclick = () => {
     if (!b.classList.contains('sure')) { b.classList.add('sure'); b.textContent = 'löschen?'; return; }
     DATA.entries = DATA.entries.filter(e => e.t !== b.dataset.t);
@@ -1110,7 +1110,7 @@ List<String> normalizeHosts(Iterable<String> raw) {
 bool miniAppHostAllowed(MiniApp a, Uri u) =>
     u.scheme == 'https' && a.hosts.any((h) => u.host.toLowerCase() == h || u.host.toLowerCase().endsWith('.$h'));
 
-/// Abfrage für eine Mini-App über Junels: ohne Cookies und Anmeldedaten, höchstens 512 KB, 15 s.
+/// Abfrage für eine Mini-App über Belvin: ohne Cookies und Anmeldedaten, höchstens 512 KB, 15 s.
 Future<Map<String, Object?>> miniAppFetch(MiniApp a, Map<String, dynamic> req, {void Function(String line)? log}) async {
   final u = Uri.tryParse('${req['url'] ?? ''}');
   if (u == null || !u.hasAuthority) return {'error': 'Ungültige Adresse'};
@@ -1200,7 +1200,7 @@ String promptTitle(String prompt) {
   return first.length > 40 ? '${first.substring(0, 40).trim()} …' : (first.isEmpty ? 'Gadget' : first);
 }
 
-/// Nachricht an Junels: Anweisung mit eingesetzten Eingaben (fehlende Platzhalter → Liste darunter).
+/// Nachricht an Belvin: Anweisung mit eingesetzten Eingaben (fehlende Platzhalter → Liste darunter).
 String composeGadget(String prompt, List<MiniField> inputs, Map<String, String> values) {
   var text = prompt.trim();
   final rest = <String>[];

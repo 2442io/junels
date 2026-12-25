@@ -114,7 +114,7 @@ class RecipeStep {
     final m = RegExp(r'„([^“]*)“').allMatches(s.line).toList();
     final label = m.isEmpty ? '' : (a == 'select' ? m.last.group(1)! : m.first.group(1)!);
     if (label.isEmpty || label.startsWith('Element ')) return null;
-    // Termine, Uhrzeiten und Cookie-Knöpfe sind jedes Mal anders bzw. erledigt Junels sowieso
+    // Termine, Uhrzeiten und Cookie-Knöpfe sind jedes Mal anders bzw. erledigt Belvin sowieso
     if (WebPilot._dateLabel.hasMatch(label) || WebPilot._timeLabel.hasMatch(label) || WebPilot._cookieChoice.hasMatch(label)) return null;
     if (WebPilot.binding.hasMatch(label)) return null; // Verbindliches bestätigt der Nutzer jedes Mal neu
     // persönliche Auswahl (Anrede, Geburtsjahr …) und freiwillige Einwilligungen nie wiederholen
@@ -136,7 +136,7 @@ class PilotOutcome {
 }
 
 const pilotSystemPrompt = '''
-Du bist Junels und erledigst für den Nutzer SELBSTSTÄNDIG eine Aufgabe in einem Browser, den der Nutzer mitverfolgen kann.
+Du bist Belvin und erledigst für den Nutzer SELBSTSTÄNDIG eine Aufgabe in einem Browser, den der Nutzer mitverfolgen kann.
 Du bekommst das Ziel, was bisher geschah und die aktuelle Seite. Bedienbare Elemente haben Nummern in [ ]. Die Liste zeigt die GANZE Seite: Auch Elemente mit „(weiter unten)“ oder „(weiter oben)“ kannst du direkt anklicken – dafür musst du nicht scrollen.
 Überlege, welcher EINE nächste Schritt dem Ziel am nächsten kommt, und antworte NUR mit einem JSON-Objekt in einer Zeile:
 {"gedanke":"kurz, warum","aktion":"…","ziel":"Nummer","text":"…"}
@@ -176,7 +176,7 @@ Regeln:
 - Freiwillige Kästchen (Newsletter, Werbung) bleiben leer, außer der Nutzer will sie. Pflicht-Kästchen (mit *) darfst du ankreuzen – der Nutzer sieht sie vor dem Absenden.
 - Anrede, Name, E-Mail, Telefon, Adresse, Geburtsdatum: nie selbst ausdenken (kein „Max Mustermann“). Erst meine_daten; fehlt danach etwas, frage.
 - Passwörter, Ausweis-, Konto- und Zahlungsdaten tippst du nie (uebergabe).
-- Verbindlich absenden, buchen oder kaufen: Klick den Knopf, wenn alles ausgefüllt ist – Junels holt davor selbst die Bestätigung des Nutzers ein. Danach die Seite prüfen: Erst wenn sie den Erfolg ausdrücklich bestätigt, ist es fertig. Zeigt sie Fehlermeldungen oder leere Pflichtfelder, behebe sie.
+- Verbindlich absenden, buchen oder kaufen: Klick den Knopf, wenn alles ausgefüllt ist – Belvin holt davor selbst die Bestätigung des Nutzers ein. Danach die Seite prüfen: Erst wenn sie den Erfolg ausdrücklich bestätigt, ist es fertig. Zeigt sie Fehlermeldungen oder leere Pflichtfelder, behebe sie.
 - Bei Feldern steht dabei, ob sie ausgefüllt, leer oder fehlerhaft sind. Fehlt dir eine Angabe (z. B. Telefon) und meine_daten hat sie nicht eingetragen: frage den Nutzer danach.
 - Bietet die Seite mehrere Varianten an (z. B. verschiedene Leistungen) und das Ziel legt eine nahe, nimm diese; ist es unklar, frage.
 - Erfinde keine Angaben des Nutzers.''';
@@ -278,7 +278,7 @@ class WebPilot {
           if (e['kind'] == 'checkbox' && e['checked'] == true && '${e['label']}'.trim().length > 3) _cut('${e['label']}'.trim(), 110),
       ];
 
-  /// Persönliche Angaben, die Junels nie selbst festlegt (Anrede, Geburtsdatum, Staatsbürgerschaft …)
+  /// Persönliche Angaben, die Belvin nie selbst festlegt (Anrede, Geburtsdatum, Staatsbürgerschaft …)
   static final personal = RegExp(
       r'anrede|salutation|gender|geschlecht|geburt|birth|nationalit|staatsb(ü|u)rger|familienstand|versicherungsnummer|ausweis',
       caseSensitive: false);
@@ -347,7 +347,7 @@ class WebPilot {
       r'^\W*((meine |ihre )?auswahl (speichern|best(ä|ae)tigen|(ü|ue)bernehmen)|einstellungen speichern|nur (notwendige|erforderliche|essen[zt]ielle)( cookies)?( (akzeptieren|zulassen))?|'
       r'(alle )?ablehnen|reject( all)?|decline( all)?|only (necessary|essential)( cookies)?|save (my )?(selection|choices|preferences))\W*$',
       caseSensitive: false);
-  // Nennt das Ziel einen bestimmten Tag oder eine Zeit, wählt das Modell – sonst nimmt Junels den nächsten freien Termin
+  // Nennt das Ziel einen bestimmten Tag oder eine Zeit, wählt das Modell – sonst nimmt Belvin den nächsten freien Termin
   static final _goalNamesTime = RegExp(
       r'\b\d{1,2}[:.]\d{2}\b|\b\d{1,2}\.\s?\d{1,2}\.|\b\d{1,2}\.\s?(j(ä|a)nner|januar|februar|m(ä|a)rz|april|mai|juni|juli|august|september|oktober|november|dezember)|'
       r'montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag|morgen|(ü|ue)bermorgen|n(ä|ae)chste woche|vormittag|nachmittag|abend|fr(ü|u)h|\bum \d',
@@ -502,7 +502,7 @@ class WebPilot {
       _notes(history);
       onThinking?.call(n + 1);
       // Eindeutige Schritte (Cookie-Hinweis, „Termin buchen“, freien Termin wählen, Formular mit Meine Daten) macht
-      // Junels selbst – ohne das Modell zu fragen. Das kleine Modell am Handy scrollte sonst nur herum und fragte.
+      // Belvin selbst – ohne das Modell zu fragen. Das kleine Modell am Handy scrollte sonst nur herum und fragte.
       final canLogin = browser.lastElements.any((e) => e['kind'] == 'input' && e['type'] == 'password') &&
           (await browser.hasLogin?.call(browser.currentHost) ?? false);
       var d = _fromRecipe() ?? autoStep(goal, page, history, browser.lastElements, label: _label, login: canLogin);
@@ -531,7 +531,7 @@ class WebPilot {
       hint = '';
       switch (d.action) {
         case 'ask':
-          history.add('$n. Junels fragte den Nutzer: ${_cut(d.text, 200)}');
+          history.add('$n. Belvin fragte den Nutzer: ${_cut(d.text, 200)}');
           onStep?.call(PilotStep(n, d.thought, 'Frage an dich', d.text));
           return PilotOutcome('frage', d.text, n);
         case 'done':
@@ -547,7 +547,7 @@ class WebPilot {
             continue;
           }
           if (open.isNotEmpty) {
-            history.add('$n. Junels ist unsicher, ob es geklappt hat.');
+            history.add('$n. Belvin ist unsicher, ob es geklappt hat.');
             return PilotOutcome('frage',
                 'Ich bin nicht sicher, ob es geklappt hat – die Seite zeigt noch: ${open.join('; ')}. Kannst du mir die fehlende Angabe nennen oder kurz selbst nachsehen?', n);
           }
@@ -592,7 +592,7 @@ class WebPilot {
       if (d.action == 'click') {
         final alt = privacyChoice(_label(d.target), browser.lastElements);
         if (alt != null && alt != d.target) {
-          history.add('Hinweis: Statt „${_label(d.target)}“ wählt Junels „${_label(alt)}“ (nur notwendige Cookies).');
+          history.add('Hinweis: Statt „${_label(d.target)}“ wählt Belvin „${_label(alt)}“ (nur notwendige Cookies).');
           d = PilotDecision(action: 'click', target: alt, thought: d.thought);
         }
       }
@@ -625,7 +625,7 @@ class WebPilot {
         history.add('$n. ${dd.action} ohne gültige Nummer → FEHLGESCHLAGEN');
         hint = 'ACHTUNG: Für diese Aktion brauchst du als ziel die Nummer eines Elements aus der Liste, z. B. "12".';
         if (++blanks >= 3) {
-          history.add('Junels kam nicht weiter und hat den Nutzer gefragt.');
+          history.add('Belvin kam nicht weiter und hat den Nutzer gefragt.');
           return PilotOutcome('frage', 'Ich finde auf dieser Seite gerade kein passendes Element für den nächsten Schritt. Sag mir bitte, worauf ich klicken soll – oder hilf kurz im Browser nach und schreib dann „weiter“.', n);
         }
         continue;
@@ -638,7 +638,7 @@ class WebPilot {
         hint = 'ACHTUNG: [${dd.target}] gibt es nicht. Gültig sind nur die Nummern in der Liste unten (1 bis $max). '
             'Steht das Gesuchte nur im Text und nicht als Element da, ist es (noch) nicht anklickbar – wähle zuerst, was die Seite anbietet, oder frage.';
         if (++blanks >= 3) {
-          history.add('Junels kam nicht weiter und hat den Nutzer gefragt.');
+          history.add('Belvin kam nicht weiter und hat den Nutzer gefragt.');
           return PilotOutcome('frage', 'Ich finde das passende Element für den nächsten Schritt nicht. Sag mir bitte, was ich auswählen soll – oder hilf kurz im Browser nach und schreib dann „weiter“.', n);
         }
         continue;
@@ -668,7 +668,7 @@ class WebPilot {
                 'Ist „$name“ jetzt noch leer, nimm frage und bitte den Nutzer um diese Angabe.';
             continue;
           }
-          history.add('$n. Junels fragte den Nutzer nach „$name“.');
+          history.add('$n. Belvin fragte den Nutzer nach „$name“.');
           onStep?.call(PilotStep(n, dd.thought, 'Frage an dich', 'persönliche Angabe „$name“'));
           final key = myDataKeyFor('${e['label'] ?? ''} ${e['name'] ?? ''}', '${e['type'] ?? ''}');
           return PilotOutcome(
@@ -685,7 +685,7 @@ class WebPilot {
         final label = '${e?['label'] ?? ''}'.trim();
         final said = '$goal\n${history.where((h) => h.startsWith('Nutzer')).join('\n')}'.toLowerCase();
         if (e != null && e['kind'] == 'checkbox' && e['checked'] != true && marketing.hasMatch(label) && !label.startsWith('*') && !marketing.hasMatch(said)) {
-          history.add('$n. $line → NICHT ausgeführt: freiwillige Werbe-Einwilligung – die kreuzt Junels nur auf Wunsch des Nutzers an');
+          history.add('$n. $line → NICHT ausgeführt: freiwillige Werbe-Einwilligung – die kreuzt Belvin nur auf Wunsch des Nutzers an');
           hint = 'ACHTUNG: „${_cut(label, 50)}“ ist freiwillig und bleibt leer. Mach mit den Pflichtfeldern (mit *) weiter.';
           if (++blanks >= 3) {
             return PilotOutcome('frage', 'Soll ich „${_cut(label, 80)}“ ankreuzen? Das ist freiwillig – ohne deinen Wunsch lasse ich es leer.', n);
@@ -712,7 +712,7 @@ class WebPilot {
             hint = 'ACHTUNG: „$name“ ist eine persönliche Angabe des Nutzers. Nimm meine_daten; trägt das nichts ein, frage den Nutzer danach.';
             continue;
           }
-          history.add('$n. Junels fragte den Nutzer nach „$name“.');
+          history.add('$n. Belvin fragte den Nutzer nach „$name“.');
           onStep?.call(PilotStep(n, dd.thought, 'Frage an dich', 'persönliche Angabe „$name“'));
           final key = isSalutation ? 'anrede' : myDataKeyFor(what);
           return PilotOutcome(
@@ -794,7 +794,7 @@ class WebPilot {
         }
         if (c >= (scroll ? 6 : 3)) {
           final why = failed ? ' (${short.replaceFirst('FEHLGESCHLAGEN: ', '')})' : '';
-          history.add('Junels kam nicht weiter und hat den Nutzer gefragt.');
+          history.add('Belvin kam nicht weiter und hat den Nutzer gefragt.');
           return PilotOutcome('frage',
               'Ich komme hier nicht weiter: „$line“ klappt nicht$why. Kannst du mir sagen, wie es weitergehen soll – oder kurz im Browser nachhelfen und dann „weiter“ schreiben?', n);
         }
@@ -807,7 +807,7 @@ class WebPilot {
             'steht dort, dass es keine freien Termine/Treffer gibt oder was fehlt? Dann sag das dem Nutzer (frage). Sonst scrollen oder zurueck.';
       }
       if (idle >= 3) {
-        history.add('Junels kam nicht weiter und hat den Nutzer gefragt.');
+        history.add('Belvin kam nicht weiter und hat den Nutzer gefragt.');
         return PilotOutcome('frage',
             'Ich komme auf dieser Seite nicht weiter: Die letzten $idle Schritte (zuletzt „$line“) haben nichts bewirkt. '
             'Möglicherweise gibt es dort gerade nichts zum Auswählen (z. B. keine freien Termine) oder die Buchung läuft über eine andere Seite. '

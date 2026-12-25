@@ -258,16 +258,16 @@ class _WatchFieldsState extends State<WatchFields> {
           minLines: topic && d.promptMode ? 2 : 1,
           maxLines: topic && d.promptMode ? 5 : 1,
           decoration: InputDecoration(
-            labelText: !topic ? 'Adresse' : (d.promptMode ? 'Was soll Junels für dich beobachten?' : 'Suchanfrage (wie bei Google)'),
+            labelText: !topic ? 'Adresse' : (d.promptMode ? 'Was soll Belvin für dich beobachten?' : 'Suchanfrage (wie bei Google)'),
             hintText: !topic
                 ? 'https://beispiel.at/jobs'
                 : (d.promptMode
                       ? 'z. B. Neue Förderungen für E-Autos in Österreich – keine Werbung, nur offizielle Stellen'
                       : 'z. B. "Wiener Linien" Störung -Wartung site:orf.at'),
             helperText: !topic
-                ? 'Junels meldet neue Einträge und Textänderungen auf dieser Seite.'
+                ? 'Belvin meldet neue Einträge und Textänderungen auf dieser Seite.'
                 : (d.promptMode
-                      ? 'Junels macht daraus eine Suche und der Agent prüft jeden neuen Treffer, ob er wirklich passt.'
+                      ? 'Belvin macht daraus eine Suche und der Agent prüft jeden neuen Treffer, ob er wirklich passt.'
                       : '"genaue Phrase" · -ausschließen · site:domain.at · OR für Alternativen'),
             helperMaxLines: 3,
           ),
@@ -380,7 +380,7 @@ class _WatchFieldsState extends State<WatchFields> {
                     ? Padding(
                         padding: const EdgeInsets.only(top: 6),
                         child: Text(
-                          'Junels holt den aktuellen Kurs (Aktie, ETF, Index, Krypto, Währung) zum Thema – z. B. „Nvidia“ oder ein Kürzel wie NVDA.',
+                          'Belvin holt den aktuellen Kurs (Aktie, ETF, Index, Krypto, Währung) zum Thema – z. B. „Nvidia“ oder ein Kürzel wie NVDA.',
                           style: t.bodySmall,
                         ),
                       )
@@ -430,7 +430,7 @@ class _WatchFieldsState extends State<WatchFields> {
           Padding(
             padding: const EdgeInsets.only(top: 6),
             child: Text(
-              'Minütlich prüft Junels, solange die App läuft. Im Hintergrund lässt Android oft nur alle paar Minuten zu.',
+              'Minütlich prüft Belvin, solange die App läuft. Im Hintergrund lässt Android oft nur alle paar Minuten zu.',
               style: t.bodySmall,
             ),
           ),
@@ -694,7 +694,7 @@ class WatchSection extends StatelessWidget {
               title: 'Noch nichts beobachtet',
               text:
                   'Beobachte eine Produktseite, eine Stellenbörse – oder ein Thema wie „Wiener Linien Störung“. '
-                  'Junels meldet sich, wenn es Neues gibt.',
+                  'Belvin meldet sich, wenn es Neues gibt.',
               action: FilledButton.icon(
                 onPressed: () => showWatchDialog(context),
                 icon: const Icon(Icons.radar, size: 18),
@@ -744,14 +744,14 @@ class WatchlistPage extends StatelessWidget {
                     icon: Icons.radar,
                     title: 'Beobachtungen',
                     subtitle:
-                        'Junels prüft Webseiten und Themen regelmäßig – auch minütlich – und meldet sich, wenn es Neues gibt. '
+                        'Belvin prüft Webseiten und Themen regelmäßig – auch minütlich – und meldet sich, wenn es Neues gibt. '
                         'Jede Beobachtung ist ein Prozess im Canvas.',
                   ),
                   const WatchSection(),
                   const ScreenWatchSection(),
                   const SizedBox(height: 12),
                   Text(
-                    'Geprüft wird, solange Junels läuft – am Mac auch im Hintergrund, unter Android über den Hintergrunddienst. '
+                    'Geprüft wird, solange Belvin läuft – am Mac auch im Hintergrund, unter Android über den Hintergrunddienst. '
                     'Mit dem Anlegen erlaubst du den Abruf genau dieser Seite bzw. Suche.',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),

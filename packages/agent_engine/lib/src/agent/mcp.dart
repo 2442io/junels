@@ -248,7 +248,7 @@ class McpClient {
     final params = {
       'protocolVersion': mcpProtocolVersion,
       'capabilities': <String, dynamic>{},
-      'clientInfo': {'name': 'Junels', 'version': '1.7'},
+      'clientInfo': {'name': 'Belvin', 'version': '1.7'},
     };
     Map<String, dynamic> r;
     try {

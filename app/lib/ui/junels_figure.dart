@@ -1,5 +1,5 @@
 import 'dart:async';
-// Junels als Figur: ein weiches Kissen mit Gesicht, kleinem Haken links unten und einem schwebenden Punkt.
+// Belvin als Figur: ein weiches Kissen mit Gesicht, kleinem Haken links unten und einem schwebenden Punkt.
 // Grundfarbe Grün; die Farbe wechselt mit dem Anlass: Violett = Information, Gelb = Rückfrage, Rot = Warnung.
 // Jede Bewegung zeigt einen echten Zustand – die Figur ist keine Verzierung.
 
@@ -17,10 +17,10 @@ import '../state/voice_service.dart' show VoicePhase;
 import 'floating_junels.dart' show junelsFloating;
 import 'theme.dart';
 
-/// Was Junels gerade tut bzw. von dir braucht.
+/// Was Belvin gerade tut bzw. von dir braucht.
 enum JunelsMood { idle, listening, working, info, ask, warn, done }
 
-/// Zustand der Figur aus dem Stand aller Sachen: Arbeitet Junels, sieht man das zuerst (dann ist die Figur bei der Arbeit –
+/// Zustand der Figur aus dem Stand aller Sachen: Arbeitet Belvin, sieht man das zuerst (dann ist die Figur bei der Arbeit –
 /// was auf dich wartet, zeigen die Karten). Sonst: Warnung vor Rückfrage vor Information.
 JunelsMood moodFromHints(Iterable<ChatHint> hints, {bool news = false}) {
   var ask = false, work = false, fresh = false;
@@ -52,7 +52,7 @@ JunelsMood moodOf(AppController app) => moodFromHints(
 /// Was die Figur auf dem Kopf trägt (nur im Himmel des Startbilds).
 enum JunelsWear { none, umbrella, hat, santa, bunny, straw, inventor, astronaut, chef, dj, scholar, pirate, crown, professor, wizard, detective, knight, ninja, viking, clown, rockstar, hero, cowboy, explorer }
 
-/// Kostüme, die man Junels selbst anziehen kann (Einstellungen → Darstellung). Gelten überall statt der
+/// Kostüme, die man Belvin selbst anziehen kann (Einstellungen → Darstellung). Gelten überall statt der
 /// Jahreszeit-Mütze; nur der Regenschirm geht vor.
 const junelsCostumes = <String, (String, JunelsWear)>{
   'erfinder': ('Tüftler', JunelsWear.inventor),
@@ -960,14 +960,14 @@ class JunelsSeat {
   static final away = ValueNotifier<bool>(false);
 }
 
-/// Zustand samt Zuhören: Nimmt das Mikrofon auf, hört Junels zu – das geht vor.
+/// Zustand samt Zuhören: Nimmt das Mikrofon auf, hört Belvin zu – das geht vor.
 JunelsMood liveMood(AppController app) => switch (app.voice.phase.value) {
       VoicePhase.recording => JunelsMood.listening,
       VoicePhase.transcribing => JunelsMood.working,
       VoicePhase.idle => moodOf(app),
     };
 
-/// Bühne über der Startseite: Junels ist EINE Figur. Sie sitzt links unten im Feld. Arbeitet sie an einer Sache,
+/// Bühne über der Startseite: Belvin ist EINE Figur. Sie sitzt links unten im Feld. Arbeitet sie an einer Sache,
 /// die auf dem Startbild zu sehen ist, läuft sie zum aktuellen Schritt auf deren Karte; hört sie zu, kommt sie groß nach vorn.
 class JunelsStage extends StatefulWidget {
   const JunelsStage({super.key, required this.child});
@@ -1155,7 +1155,7 @@ class JunelsButton extends StatelessWidget {
   }
 
   Widget _button(BuildContext context) => Tooltip(
-        message: tooltip ?? 'Junels',
+        message: tooltip ?? 'Belvin',
         child: InkResponse(
           onTap: onTap,
           radius: size * 0.6,

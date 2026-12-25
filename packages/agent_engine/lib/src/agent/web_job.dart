@@ -19,7 +19,7 @@ class JobStep {
       JobStep(j['text'] as String? ?? '', status: j['status'] as String? ?? 'offen', note: j['note'] as String? ?? '');
 }
 
-/// Ein Auftrag, den Junels selbstständig im Browser erledigt.
+/// Ein Auftrag, den Belvin selbstständig im Browser erledigt.
 class WebJob {
   WebJob({
     required this.id,
@@ -201,7 +201,7 @@ String _short(String s) {
 
 // ------------------------------------------------------------------ Freigaben je Website
 
-/// Wie frei Junels auf einer Website handeln darf. Stufen: allow (frei) | ask (Rückfrage) | block (nie).
+/// Wie frei Belvin auf einer Website handeln darf. Stufen: allow (frei) | ask (Rückfrage) | block (nie).
 /// Lesen und Suchen sind immer frei (die Internet-Freigabe gilt wie gehabt); Zahlen macht immer der Mensch.
 class SitePolicy {
   SitePolicy({Map<String, Map<String, String>>? sites, this.fill = 'allow', this.submit = 'ask'}) : sites = sites ?? {};

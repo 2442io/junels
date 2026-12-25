@@ -14,7 +14,7 @@ Uint8List get _labelRgba => _label ??= Uint8List.fromList(gzip.decode(base64.dec
 
 /// Metadaten für KI-erzeugte PNG-Bilder (tEXt).
 Map<String, String> aiImageMetadata({String prompt = '', String generator = 'Stable Diffusion'}) => {
-      'Software': 'Junels',
+      'Software': 'Belvin',
       'Description': 'AI generated image (KI-generiert)${prompt.isEmpty ? '' : ': $prompt'}',
       'Comment': 'AI-generated content. Labelled according to EU AI Act Art. 50 (EU icon "AI GENERATED").',
       'Source': generator,

@@ -12,7 +12,7 @@ flutter build macos --release
 APP="$(find build/macos/Build/Products/Release -maxdepth 1 -name '*.app' | head -1)"
 [ -n "$APP" ] || { echo "App nicht gefunden"; exit 1; }
 
-# ---- Junels Helfer (Computer bedienen): eigenes kleines Programm OHNE Sandbox, liegt in der App
+# ---- Belvin Helfer (Computer bedienen): eigenes kleines Programm OHNE Sandbox, liegt in der App
 HELP="$APP/Contents/Helpers/Junels Helfer.app"
 rm -rf "$HELP"
 mkdir -p "$HELP/Contents/MacOS"
@@ -29,8 +29,8 @@ cat > "$HELP/Contents/Info.plist" <<PLIST
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
   <key>CFBundleIdentifier</key><string>io.t24.offlineAgent.helper</string>
-  <key>CFBundleName</key><string>Junels Helfer</string>
-  <key>CFBundleDisplayName</key><string>Junels Helfer</string>
+  <key>CFBundleName</key><string>Belvin Helfer</string>
+  <key>CFBundleDisplayName</key><string>Belvin Helfer</string>
   <key>CFBundleExecutable</key><string>JunelsHelfer</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>$VER</string>
@@ -38,12 +38,12 @@ cat > "$HELP/Contents/Info.plist" <<PLIST
   <key>LSMinimumSystemVersion</key><string>12.0</string>
   <key>LSUIElement</key><true/>
   <key>CFBundleURLTypes</key><array><dict>
-    <key>CFBundleURLName</key><string>Junels Helfer</string>
+    <key>CFBundleURLName</key><string>Belvin Helfer</string>
     <key>CFBundleURLSchemes</key><array><string>junels-helfer</string></array>
   </dict></array>
 </dict></plist>
 PLIST
-echo "==> Junels Helfer gebaut"
+echo "==> Belvin Helfer gebaut"
 
 if [ -n "${DEVELOPER_ID:-}" ]; then
   echo "==> Signiere mit $DEVELOPER_ID"
@@ -75,7 +75,7 @@ cp -R "$APP" "$STAGE/"
 ln -s /Applications "$STAGE/Programme"
 DMG="$ROOT/dist/OfflineAgent-$VER-macos.dmg"
 rm -f "$DMG"
-hdiutil create -volname "Junels" -srcfolder "$STAGE" -ov -format UDZO "$DMG" > /dev/null
+hdiutil create -volname "Belvin" -srcfolder "$STAGE" -ov -format UDZO "$DMG" > /dev/null
 rm -rf "$STAGE"
 
 if [ -n "${DEVELOPER_ID:-}" ] && [ -n "${NOTARY_PROFILE:-}" ]; then

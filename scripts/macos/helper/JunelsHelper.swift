@@ -1,8 +1,8 @@
-// Junels Helfer – bedient den Mac für Junels (Computer Use): Fenster lesen, klicken, tippen, Tasten, Bildschirmfoto.
-// Läuft OHNE Sandbox als eigenes Programm, damit Junels selbst in der Sandbox bleiben kann.
-// Nur Junels darf ihn benutzen: lokale Verbindung (127.0.0.1) mit geheimem Schlüssel, den Junels beim Start übergibt.
-// Endet, wenn Junels endet, auf Befehl „quit“ oder nach 30 Minuten ohne Auftrag.
-// Esc (während Junels steuert) bricht ab: danach lehnt der Helfer 15 Sekunden lang jede Aktion ab.
+// Belvin Helfer – bedient den Mac für Belvin (Computer Use): Fenster lesen, klicken, tippen, Tasten, Bildschirmfoto.
+// Läuft OHNE Sandbox als eigenes Programm, damit Belvin selbst in der Sandbox bleiben kann.
+// Nur Belvin darf ihn benutzen: lokale Verbindung (127.0.0.1) mit geheimem Schlüssel, den Belvin beim Start übergibt.
+// Endet, wenn Belvin endet, auf Befehl „quit“ oder nach 30 Minuten ohne Auftrag.
+// Esc (während Belvin steuert) bricht ab: danach lehnt der Helfer 15 Sekunden lang jede Aktion ab.
 
 import AppKit
 import ApplicationServices
@@ -14,15 +14,15 @@ import Security
 import CommonCrypto
 
 // ------------------------------------------------------------------ Start
-// Junels (Sandbox) kann keine Startparameter übergeben – es öffnet stattdessen
-// junels-helfer://start?port=…&token=…&parent=… mit diesem Programm. Angenommen wird das nur von Junels selbst:
+// Belvin (Sandbox) kann keine Startparameter übergeben – es öffnet stattdessen
+// junels-helfer://start?port=…&token=…&parent=… mit diesem Programm. Angenommen wird das nur von Belvin selbst:
 // Absender-Prozess (bzw. „parent“) muss die Kennung io.t24.offlineAgent haben und mit demselben Zertifikat signiert sein.
 
 var port: UInt16 = 0
 var token = ""
 var parentPid: pid_t = 0
 
-/// SHA-1 des eigenen Signatur-Zertifikats (gleiches Zertifikat wie Junels).
+/// SHA-1 des eigenen Signatur-Zertifikats (gleiches Zertifikat wie Belvin).
 func ownLeafHash() -> String? {
   var me: SecCode?
   guard SecCodeCopySelf([], &me) == errSecSuccess, let code = me else { return nil }
@@ -38,7 +38,7 @@ func ownLeafHash() -> String? {
   return digest.map { String(format: "%02X", $0) }.joined()
 }
 
-/// Ist [pid] Junels mit unserem Zertifikat?
+/// Ist [pid] Belvin mit unserem Zertifikat?
 func isJunels(_ pid: pid_t) -> Bool {
   guard pid > 0, let hash = ownLeafHash() else { return false }
   var guest: SecCode?
@@ -58,7 +58,7 @@ var lastCommand = Date()
 var keepListener: NWListener?
 var abortedUntil = Date.distantPast
 
-// ------------------------------------------------------------------ Hinweis-Leiste „Junels steuert“
+// ------------------------------------------------------------------ Hinweis-Leiste „Belvin steuert“
 
 final class Banner {
   static let shared = Banner()
@@ -82,7 +82,7 @@ final class Banner {
         v.state = .active
         v.wantsLayer = true
         v.layer?.cornerRadius = 17
-        let label = NSTextField(labelWithString: "Junels steuert den Mac – Esc bricht ab")
+        let label = NSTextField(labelWithString: "Belvin steuert den Mac – Esc bricht ab")
         label.font = .systemFont(ofSize: 13, weight: .medium)
         label.textColor = .white
         label.alignment = .center
@@ -297,7 +297,7 @@ func pressKeys(_ combo: String) throws {
   }
   guard let k = key else { throw NSError(domain: "junels", code: 3, userInfo: [NSLocalizedDescriptionKey: "Unbekannte Taste: \(combo)"]) }
   if flags.contains(.maskCommand) && (k == 12 || keyCodeIs(k, "q")) {
-    throw NSError(domain: "junels", code: 4, userInfo: [NSLocalizedDescriptionKey: "Programme beenden (⌘Q) macht Junels nicht"])
+    throw NSError(domain: "junels", code: 4, userInfo: [NSLocalizedDescriptionKey: "Programme beenden (⌘Q) macht Belvin nicht"])
   }
   let src = CGEventSource(stateID: .hidSystemState)
   let d = CGEvent(keyboardEventSource: src, virtualKey: k, keyDown: true)
@@ -389,13 +389,13 @@ func handle(_ req: [String: Any]) -> [String: Any] {
     return ["ok": true, "accessibility": ax, "screen": screen]
   }
   lastCommand = Date()
-  if Date() < abortedUntil { return ["ok": false, "error": "Vom Nutzer mit Esc abgebrochen – Junels hört auf."] }
+  if Date() < abortedUntil { return ["ok": false, "error": "Vom Nutzer mit Esc abgebrochen – Belvin hört auf."] }
   if cmd == "done" {
     Banner.shared.hide()
     return ["ok": true]
   }
   guard AXIsProcessTrusted() else {
-    return ["ok": false, "error": "Der Junels Helfer hat noch keine Freigabe für „Bedienungshilfen“ (Systemeinstellungen → Datenschutz & Sicherheit → Bedienungshilfen)."]
+    return ["ok": false, "error": "Der Belvin Helfer hat noch keine Freigabe für „Bedienungshilfen“ (Systemeinstellungen → Datenschutz & Sicherheit → Bedienungshilfen)."]
   }
   Banner.shared.show()
   do {
@@ -455,7 +455,7 @@ func handle(_ req: [String: Any]) -> [String: Any] {
         usleep(300_000)
         return ["ok": true]
       default: // type
-        if el.secure { return ["ok": false, "error": "Passwortfelder füllt Junels nie aus – das machst du selbst."] }
+        if el.secure { return ["ok": false, "error": "Passwortfelder füllt Belvin nie aus – das machst du selbst."] }
         let text = req["text"] as? String ?? ""
         if AXUIElementSetAttributeValue(el.ax, kAXFocusedAttribute as CFString, kCFBooleanTrue) != .success {
           mouseClick(center(el.frame))
@@ -476,7 +476,7 @@ func handle(_ req: [String: Any]) -> [String: Any] {
     case "screenshot":
       guard let a = runningApp(req["app"] as? String ?? "") else { return ["ok": false, "error": "App läuft nicht"] }
       guard CGPreflightScreenCaptureAccess() else {
-        return ["ok": false, "error": "Der Junels Helfer hat noch keine Freigabe für „Bildschirmaufnahme“ (Systemeinstellungen → Datenschutz & Sicherheit)."]
+        return ["ok": false, "error": "Der Belvin Helfer hat noch keine Freigabe für „Bildschirmaufnahme“ (Systemeinstellungen → Datenschutz & Sicherheit)."]
       }
       activate(a)
       let size = try screenshot(pid: a.processIdentifier, to: req["path"] as? String ?? "")
@@ -545,9 +545,9 @@ final class UrlHandler: NSObject {
     for i in c.queryItems ?? [] { q[i.name] = i.value ?? "" }
     let sender = event.attributeDescriptor(forKeyword: AEKeyword(keySenderPIDAttr))?.int32Value ?? 0
     let parent = pid_t(q["parent"] ?? "") ?? 0
-    // Nur Junels darf den Helfer einrichten
+    // Nur Belvin darf den Helfer einrichten
     guard isJunels(sender) || isJunels(parent) else {
-      NSLog("Junels Helfer: Start von fremdem Programm abgelehnt")
+      NSLog("Belvin Helfer: Start von fremdem Programm abgelehnt")
       return
     }
     if c.host == "quit" { exit(0) }
@@ -563,7 +563,7 @@ let urlHandler = UrlHandler()
 NSAppleEventManager.shared().setEventHandler(urlHandler, andSelector: #selector(UrlHandler.handle(_:withReply:)),
                                              forEventClass: AEEventClass(kInternetEventClass), andEventID: AEEventID(kAEGetURL))
 
-// Aufräumen: Junels beendet → Helfer auch; 30 Minuten ohne Auftrag → beenden
+// Aufräumen: Belvin beendet → Helfer auch; 30 Minuten ohne Auftrag → beenden
 Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { _ in
   if parentPid > 0 && kill(parentPid, 0) != 0 { exit(0) }
   if keepListener == nil && Date().timeIntervalSince(lastCommand) > 60 { exit(0) } // nie eingerichtet

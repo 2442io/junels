@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Baut ein Pocket-TTS-Stimmenpaket (Kyutai, CC-BY-4.0) für Junels.
+"""Baut ein Pocket-TTS-Stimmenpaket (Kyutai, CC-BY-4.0) für Belvin.
 
 Lädt die Gewichte ohne Stimmenklonen (mit eingebauten Stimmen) von Hugging Face,
 wandelt sie mit dem Konverter aus llama.cpp in model.gguf + mmproj.gguf um und legt

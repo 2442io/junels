@@ -1,4 +1,4 @@
-/// Junels in der Menüleiste: von überall einen Auftrag geben – per Klick oder mit ⌃⌥J.
+/// Belvin in der Menüleiste: von überall einen Auftrag geben – per Klick oder mit ⌃⌥J.
 final class JunelsMenuBar: NSObject {
   static let shared = JunelsMenuBar()
   private var item: NSStatusItem?
@@ -8,7 +8,7 @@ final class JunelsMenuBar: NSObject {
     if item != nil { return }
     let it = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     it.button?.image = JunelsMenuBar.figure()
-    it.button?.toolTip = "Junels – neuer Auftrag: ⌃⌥J"
+    it.button?.toolTip = "Belvin – neuer Auftrag: ⌃⌥J"
     let menu = NSMenu()
     func add(_ title: String, _ id: String) {
       let m = NSMenuItem(title: title, action: #selector(run(_:)), keyEquivalent: "")
@@ -19,7 +19,7 @@ final class JunelsMenuBar: NSObject {
     add("Neuer Auftrag  ⌃⌥J", "ask")
     add("Gespräch starten", "conversation")
     menu.addItem(NSMenuItem.separator())
-    add("Junels zeigen", "show")
+    add("Belvin zeigen", "show")
     it.menu = menu
     item = it
     registerHotKey()
@@ -59,7 +59,7 @@ final class JunelsMenuBar: NSObject {
     return img
   }
 
-  /// Tastenkürzel ⌃⌥J, das überall gilt (auch wenn Junels im Hintergrund ist).
+  /// Tastenkürzel ⌃⌥J, das überall gilt (auch wenn Belvin im Hintergrund ist).
   private func registerHotKey() {
     var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
     InstallEventHandler(GetApplicationEventTarget(), { _, _, _ in
@@ -89,11 +89,11 @@ final class JunelsLocator: NSObject, CLLocationManagerDelegate {
   func get(ask: Bool, result: @escaping FlutterResult) {
     let st = CLLocationManager.authorizationStatus()
     if st == .denied || st == .restricted {
-      result(FlutterError(code: "permission", message: "Standort ist für Junels nicht erlaubt (Systemeinstellungen → Datenschutz → Ortungsdienste)", details: nil))
+      result(FlutterError(code: "permission", message: "Standort ist für Belvin nicht erlaubt (Systemeinstellungen → Datenschutz → Ortungsdienste)", details: nil))
       return
     }
     if st == .notDetermined && !ask {
-      result(FlutterError(code: "permission", message: "Standort ist für Junels noch nicht erlaubt", details: nil))
+      result(FlutterError(code: "permission", message: "Standort ist für Belvin noch nicht erlaubt", details: nil))
       return
     }
     waiting.append(result)
@@ -123,7 +123,7 @@ final class JunelsLocator: NSObject, CLLocationManagerDelegate {
   func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
     // „noch unbekannt“ ist kein Fehler – weiter warten
     if let e = error as? CLError, e.code == .locationUnknown { return }
-    DispatchQueue.main.async { self.finish(nil, "Standort nicht verfügbar – ist er für Junels erlaubt? (Systemeinstellungen → Datenschutz → Ortungsdienste)") }
+    DispatchQueue.main.async { self.finish(nil, "Standort nicht verfügbar – ist er für Belvin erlaubt? (Systemeinstellungen → Datenschutz → Ortungsdienste)") }
   }
 }
 
@@ -465,7 +465,7 @@ enum JunelsDevice {
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false
         panel.prompt = "Freigeben"
-        panel.message = a["message"] as? String ?? "Ordner für Junels freigeben"
+        panel.message = a["message"] as? String ?? "Ordner für Belvin freigeben"
         guard panel.runModal() == .OK, let url = panel.url else { return result(NSNull()) }
         do {
           let data = try url.bookmarkData(options: .withSecurityScope, includingResourceValuesForKeys: nil, relativeTo: nil)
@@ -599,10 +599,10 @@ enum JunelsDevice {
         ctx.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: a["reason"] as? String ?? "Privaten Chat öffnen") { ok, _ in
           DispatchQueue.main.async { result(ok ? "ok" : "cancel") }
         }
-      // ---- Computer bedienen: Junels Helfer (ohne Sandbox) starten bzw. beenden
+      // ---- Computer bedienen: Belvin Helfer (ohne Sandbox) starten bzw. beenden
       case "helperStart", "helperQuit":
         let helper = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/Junels Helfer.app")
-        guard FileManager.default.fileExists(atPath: helper.path) else { result(FlutterError(code: "helper", message: "Junels Helfer fehlt in dieser Version", details: nil)); return }
+        guard FileManager.default.fileExists(atPath: helper.path) else { result(FlutterError(code: "helper", message: "Belvin Helfer fehlt in dieser Version", details: nil)); return }
         var c = URLComponents()
         c.scheme = "junels-helfer"
         c.host = call.method == "helperQuit" ? "quit" : "start"
@@ -672,7 +672,7 @@ enum JunelsDevice {
   }
 
   // Dock-Menü (Rechtsklick aufs Dock-Symbol)
-  // Netzwerkstatus des Systems (online/offline) – Junels sendet dafür selbst nichts
+  // Netzwerkstatus des Systems (online/offline) – Belvin sendet dafür selbst nichts
   static var networkOnline = true
   static var netMonitor: NWPathMonitor?
   static func startNetworkMonitor() {
@@ -730,7 +730,7 @@ enum JunelsDevice {
     }
   }
 
-  /// Dateien, die aufs Dock-Symbol gezogen oder mit „Öffnen mit“ an Junels gegeben wurden.
+  /// Dateien, die aufs Dock-Symbol gezogen oder mit „Öffnen mit“ an Belvin gegeben wurden.
   static func open(_ paths: [String]) {
     guard !paths.isEmpty else { return }
     NSApp.activate(ignoringOtherApps: true)
@@ -762,7 +762,7 @@ final class DockTarget: NSObject {
 }
 
 
-/// Dienste-Menü („An Junels senden“) und Links junels://frage?text=… (z. B. aus der Kurzbefehle-App).
+/// Dienste-Menü („An Belvin senden“) und Links junels://frage?text=… (z. B. aus der Kurzbefehle-App).
 final class JunelsServices: NSObject {
   static let shared = JunelsServices()
 
@@ -1015,7 +1015,7 @@ final class JunelsScanner: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
         }
       }
     default:
-      result(FlutterError(code: "scan", message: "Kamera nicht freigegeben: Systemeinstellungen → Datenschutz & Sicherheit → Kamera → Junels.", details: nil))
+      result(FlutterError(code: "scan", message: "Kamera nicht freigegeben: Systemeinstellungen → Datenschutz & Sicherheit → Kamera → Belvin.", details: nil))
     }
   }
 

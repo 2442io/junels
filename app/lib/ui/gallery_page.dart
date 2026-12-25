@@ -1,4 +1,4 @@
-// Gadgets (früher „Galerie“): Mini-Apps und Skills an einem Ort – „Von Junels“ (mitgeliefert), „Vom Team“ (Team-Bibliothek
+// Gadgets (früher „Galerie“): Mini-Apps und Skills an einem Ort – „Von Belvin“ (mitgeliefert), „Vom Team“ (Team-Bibliothek
 // auf eurem Server, SSO) und „Meine“ (selbst gebaut, zum Teilen). Nicht öffentlich – nur euer Team.
 
 import 'dart:async';
@@ -19,7 +19,7 @@ import 'theme.dart';
 Future<void> openGallery(BuildContext context, {String tab = 'junels'}) =>
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => GalleryPage(tab: tab)));
 
-/// Neues Gadget: ein Werkzeug mit eigener Oberfläche (Felder, Liste, Auswertung) – Junels baut es im Chat.
+/// Neues Gadget: ein Werkzeug mit eigener Oberfläche (Felder, Liste, Auswertung) – Belvin baut es im Chat.
 /// Eine Anweisung, die beim Start nach Webseite, Text … fragt, ist ein Skill mit Eingaben (→ createSkillQuick).
 Future<void> createGadget(BuildContext context) async {
   final ctl = TextEditingController();
@@ -37,7 +37,7 @@ Future<void> createGadget(BuildContext context) async {
           decoration: InputDecoration(hintText: tr('z. B. Tracker für mein Training mit Distanz, Dauer und Gefühl')),
         ),
         const SizedBox(height: 8),
-        Text(tr('Ein Werkzeug mit Feldern, Liste und Auswertung – Junels baut es im Chat.'), style: Theme.of(ctx).textTheme.bodySmall),
+        Text(tr('Ein Werkzeug mit Feldern, Liste und Auswertung – Belvin baut es im Chat.'), style: Theme.of(ctx).textTheme.bodySmall),
         const SizedBox(height: 4),
         Text(tr('Eine Anweisung, die beim Start nach Webseite, Text … fragt? Das ist ein Skill.'), style: Theme.of(ctx).textTheme.bodySmall),
       ]),
@@ -231,7 +231,7 @@ class _GalleryPageState extends State<GalleryPage> {
     return [
       Padding(
         padding: const EdgeInsets.only(bottom: 10),
-        child: Text(tr('Fertige Gadgets zum Sofort-Loslegen. Junels trägt auch auf Zuruf ein („trag 5 km ein“) und baut weitere nach deinem Satz.'),
+        child: Text(tr('Fertige Gadgets zum Sofort-Loslegen. Belvin trägt auch auf Zuruf ein („trag 5 km ein“) und baut weitere nach deinem Satz.'),
             style: TextStyle(color: AppColors.of(context).muted)),
       ),
       for (final e in builtinMiniApps.entries)
@@ -322,7 +322,7 @@ class _GalleryPageState extends State<GalleryPage> {
       if (apps.isEmpty)
         Padding(
           padding: const EdgeInsets.all(24),
-          child: Text(tr('Noch keine eigenen Gadgets. Tipp auf „Neues Gadget“ oder sag Junels z. B. „Bau mir einen Tracker für mein Training“.'), textAlign: TextAlign.center),
+          child: Text(tr('Noch keine eigenen Gadgets. Tipp auf „Neues Gadget“ oder sag Belvin z. B. „Bau mir einen Tracker für mein Training“.'), textAlign: TextAlign.center),
         ),
       for (final a in apps)
         _tile(
@@ -330,7 +330,7 @@ class _GalleryPageState extends State<GalleryPage> {
           title: a.title,
           sub: [
             '${a.entries.length} ${tr('Einträge')} · ${tr('Fassung')} ${a.version}',
-            if (a.source?.startsWith('junels:') ?? false) tr('aus „Von Junels“'),
+            if (a.source?.startsWith('junels:') ?? false) tr('aus „Von Belvin“'),
             if (a.source?.startsWith('team:') ?? false) tr('aus „Vom Team“'),
           ].join(' · '),
           onTap: () => openMiniApp(context, a.id),
@@ -351,7 +351,7 @@ class _GalleryPageState extends State<GalleryPage> {
       children: [
         SegmentedButton<String>(
           segments: [
-            ButtonSegment(value: 'junels', label: Text(tr('Von Junels')), icon: const Icon(Icons.auto_awesome_outlined)),
+            ButtonSegment(value: 'junels', label: Text(tr('Von Belvin')), icon: const Icon(Icons.auto_awesome_outlined)),
             ButtonSegment(value: 'team', label: Text(tr('Vom Team')), icon: const Icon(Icons.groups_outlined)),
             ButtonSegment(value: 'mine', label: Text(tr('Meine')), icon: const Icon(Icons.person_outline)),
           ],

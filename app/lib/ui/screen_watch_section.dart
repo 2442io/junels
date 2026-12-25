@@ -46,7 +46,7 @@ class ScreenWatchSection extends StatelessWidget {
             const SizedBox(height: 10),
             Text('${tr('Prüfen alle')} ${every.round()} s', style: Theme.of(ctx).textTheme.bodySmall),
             Slider(value: every, min: 10, max: 300, divisions: 29, onChanged: (v) => set(() => every = v)),
-            Text(tr('Junels liest das Fenster über die Bedienungshilfen, ohne es nach vorne zu holen. Aufnahmen werden nicht gespeichert – nur das Foto eines Treffers.'),
+            Text(tr('Belvin liest das Fenster über die Bedienungshilfen, ohne es nach vorne zu holen. Aufnahmen werden nicht gespeichert – nur das Foto eines Treffers.'),
                 style: Theme.of(ctx).textTheme.bodySmall),
           ]),
           actions: [
@@ -75,7 +75,7 @@ class ScreenWatchSection extends StatelessWidget {
           child: EmptyHint(
             icon: Icons.visibility_outlined,
             title: tr('Nichts im Blick'),
-            text: tr('Sag z. B. „Sag mir Bescheid, wenn der Build in Xcode fertig ist“ – Junels beobachtet das Fenster und meldet sich von selbst.'),
+            text: tr('Sag z. B. „Sag mir Bescheid, wenn der Build in Xcode fertig ist“ – Belvin beobachtet das Fenster und meldet sich von selbst.'),
           ),
         ),
       for (final ScreenWatch w in list)

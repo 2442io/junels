@@ -8,7 +8,7 @@ import sherpa_onnx
 SENT = [
     "Wie wird das Wetter morgen in Wien?",
     "Erinnere mich bitte um acht Uhr an den Zahnarzttermin.",
-    "Junels, such mir auf Amazon eine spülmaschinenfeste Brotdose.",
+    "Belvin, such mir auf Amazon eine spülmaschinenfeste Brotdose.",
     "Was gibt es Neues bei Anthropic und OpenAI?",
     "Schreib meiner Schwester eine WhatsApp, dass ich später komme.",
 ]

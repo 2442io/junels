@@ -1,4 +1,4 @@
-// Junels kennt sich selbst: Hilfe-Artikel und „Was ist neu“ als Wissen für den Agenten. Der Agent kann darin
+// Belvin kennt sich selbst: Hilfe-Artikel und „Was ist neu“ als Wissen für den Agenten. Der Agent kann darin
 // suchen, um Fragen zur App zu beantworten („Wie erstelle ich Apps?“), und auf Wunsch den Bereich öffnen.
 
 import 'package:agent_engine/agent_engine.dart';
@@ -29,7 +29,7 @@ String changelogContextFor(String q, {int max = 4}) {
   return hits.take(max).map((h) => '- ${h.$2}').join('\n');
 }
 
-/// Wissen über Junels für eine Frage: Hilfe-Artikel + passende Neuigkeiten.
+/// Wissen über Belvin für eine Frage: Hilfe-Artikel + passende Neuigkeiten.
 String appKnowledgeFor(String q, {int articles = 2, int maxChars = 2600}) {
   final help = helpContextFor(q, max: articles, maxChars: maxChars);
   final news = changelogContextFor(q, max: 3);
@@ -43,12 +43,12 @@ class JunelsHelpTool extends AgentTool {
   @override
   String get name => 'junels_hilfe';
   @override
-  String get title => 'Junels-Hilfe';
+  String get title => 'Belvin-Hilfe';
   @override
   String get keywords => 'hilfe junels app funktion einstellung wo finde wie geht anleitung neu version zeig bereich öffnen';
   @override
-  String get description => 'Wissen über Junels selbst (Hilfe und „Was ist neu“). aktion=suchen mit frage, wenn der Nutzer fragt, wie etwas in '
-      'Junels geht, wo er etwas findet oder was neu ist – antworte dann aus dem Ergebnis, nicht aus dem Gedächtnis. aktion=zeigen öffnet '
+  String get description => 'Wissen über Belvin selbst (Hilfe und „Was ist neu“). aktion=suchen mit frage, wenn der Nutzer fragt, wie etwas in '
+      'Belvin geht, wo er etwas findet oder was neu ist – antworte dann aus dem Ergebnis, nicht aus dem Gedächtnis. aktion=zeigen öffnet '
       'einen Bereich der App (nur wenn der Nutzer ihn sehen will: „zeig mir …“, „bring mich zu …“). Bereiche: ${appTargets.keys.join(', ')}.';
   @override
   List<ToolParam> get params => [
@@ -74,6 +74,6 @@ class JunelsHelpTool extends AgentTool {
       return 'In der Hilfe steht dazu nichts Passendes. Bereiche der App: '
           '${appTargets.entries.map((e) => '${e.value.$1} (${e.value.$2})').join('; ')}. Sag ehrlich, wenn du es nicht sicher weißt.';
     }
-    return '$k\n\n(Quelle: Junels-Hilfe. Antworte kurz und konkret mit den Schritten; biete an, den Bereich zu zeigen.)';
+    return '$k\n\n(Quelle: Belvin-Hilfe. Antworte kurz und konkret mit den Schritten; biete an, den Bereich zu zeigen.)';
   }
 }

@@ -1,6 +1,6 @@
 import 'dart:async';
 
-/// Ein Werkzeug, das Junels nach außen anbietet (MCP-Server).
+/// Ein Werkzeug, das Belvin nach außen anbietet (MCP-Server).
 class ServedTool {
   ServedTool(this.name, this.description, this.inputSchema, this.call, {this.title});
   final String name;

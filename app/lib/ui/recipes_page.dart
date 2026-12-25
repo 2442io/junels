@@ -1,4 +1,4 @@
-// Gelernte Wege: was Junels sich auf Websites selbst beigebracht hat – mit Nutzung, Erfolg und Archiv (Kurator).
+// Gelernte Wege: was Belvin sich auf Websites selbst beigebracht hat – mit Nutzung, Erfolg und Archiv (Kurator).
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -44,7 +44,7 @@ class _RecipesPageState extends State<RecipesPage> {
           ]),
           body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 40), children: [
             Text(
-                tr('Hat Junels etwas auf einer Website geschafft, merkt er sich den Weg – nur die Klicks, keine persönlichen Angaben. '
+                tr('Hat Belvin etwas auf einer Website geschafft, merkt er sich den Weg – nur die Klicks, keine persönlichen Angaben. '
                     'Beim nächsten ähnlichen Auftrag geht er ihn zuerst so. Wege, die 90 Tage nicht genutzt wurden oder öfter scheitern, räumt er ins Archiv.'),
                 style: t.bodySmall?.copyWith(color: c.muted)),
             const SizedBox(height: 12),
@@ -54,7 +54,7 @@ class _RecipesPageState extends State<RecipesPage> {
                 child: Column(children: [
                   const JunelsFigure(mood: JunelsMood.idle, size: 64, look: JunelsLook(wear: JunelsWear.inventor)),
                   const SizedBox(height: 12),
-                  Text(_archive ? tr('Archiv ist leer') : tr('Noch nichts gelernt – lass Junels etwas auf einer Website erledigen (/begleiten).'),
+                  Text(_archive ? tr('Archiv ist leer') : tr('Noch nichts gelernt – lass Belvin etwas auf einer Website erledigen (/begleiten).'),
                       textAlign: TextAlign.center, style: t.bodyMedium?.copyWith(color: c.muted)),
                 ]),
               ),
@@ -179,7 +179,7 @@ Future<void> showFailureReport(BuildContext context, List<Recipe> list) {
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Text(list.length == 1 ? tr('Fehlerbericht') : '${tr('Fehlerberichte')} (${list.length})', style: Theme.of(c).textTheme.titleLarge),
               const SizedBox(height: 4),
-              Text(tr('Was Junels versucht hat und wo es gescheitert ist – ohne Passwörter und persönliche Angaben.'),
+              Text(tr('Was Belvin versucht hat und wo es gescheitert ist – ohne Passwörter und persönliche Angaben.'),
                   style: TextStyle(color: col.muted, fontSize: 13)),
               const SizedBox(height: 10),
               Expanded(
@@ -194,7 +194,7 @@ Future<void> showFailureReport(BuildContext context, List<Recipe> list) {
               const SizedBox(height: 6),
               Wrap(spacing: 8, runSpacing: 8, children: [
                 if (cloud) FilledButton.icon(onPressed: () => go('cloud'), icon: const Icon(Icons.cloud_outlined, size: 18), label: Text(tr('Cloud-Modell'))),
-                if (onprem) FilledButton.icon(onPressed: () => go('onprem'), icon: const Icon(Icons.dns_outlined, size: 18), label: Text(tr('Junels-Rechner / eigener Server'))),
+                if (onprem) FilledButton.icon(onPressed: () => go('onprem'), icon: const Icon(Icons.dns_outlined, size: 18), label: Text(tr('Belvin-Rechner / eigener Server'))),
                 if (strong) FilledButton.tonalIcon(onPressed: () => go('strong'), icon: const Icon(Icons.memory, size: 18), label: Text(tr('Starkes Modell am Gerät'))),
                 OutlinedButton.icon(
                   onPressed: () async {
@@ -210,7 +210,7 @@ Future<void> showFailureReport(BuildContext context, List<Recipe> list) {
               if (!cloud && !onprem && !strong)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
-                  child: Text(tr('Tipp: Verbinde unter Einstellungen › Modelle einen Junels-Rechner oder ein Cloud-Modell – oder kopiere den Bericht.'),
+                  child: Text(tr('Tipp: Verbinde unter Einstellungen › Modelle einen Belvin-Rechner oder ein Cloud-Modell – oder kopiere den Bericht.'),
                       style: TextStyle(color: col.muted, fontSize: 12.5)),
                 ),
             ]),

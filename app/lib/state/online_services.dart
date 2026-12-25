@@ -1,5 +1,5 @@
 // Feste Online-Dienste: immer dieselbe bekannte Adresse, kaum Daten (beim Wetter nur der Ort). Für sie darf man
-// „Immer erlauben“ wählen – dann fragt Junels nicht mehr nach, auch nicht in geplanten Aufgaben.
+// „Immer erlauben“ wählen – dann fragt Belvin nicht mehr nach, auch nicht in geplanten Aufgaben.
 // Websuche und beliebige Seiten gehören bewusst nicht dazu: Ziel und Inhalt wechseln, Freigabe bleibt je Chat.
 
 class OnlineService {

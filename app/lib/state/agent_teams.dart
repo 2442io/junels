@@ -67,7 +67,7 @@ class AgentTeam {
       : members = members ?? [];
 
   /// Wer leitet: Kennung eines Agent-Profils – sein System-Prompt gilt beim Verteilen, Zusammenfügen und Nachbessern.
-  /// Leer = Junels selbst (ohne eigenes Profil).
+  /// Leer = Belvin selbst (ohne eigenes Profil).
   String leadId;
 
   /// Kopie mit neuem Namen: gleiche Mitglieder, Zuständigkeiten, Rechte und Leitung – ohne den letzten Lauf.
