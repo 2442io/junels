@@ -2473,4 +2473,6 @@ const enStrings = <String, String>{
   'Versionen:': 'Versions:',
   'Als neue Version beauftragen': 'Commission again as a new version',
   'Pausiert – „Weiter“ setzt an derselben Stelle fort': 'Paused – “Continue” picks up at the same point',
+  'Aufeinander aufbauen': 'Build on each other',
+  'Die Mitglieder arbeiten der Reihe nach, jedes sieht die Beiträge davor – die Reihenfolge der Mitglieder zählt. Aus: jedes arbeitet für sich (mit Cloud oder eigenem Server gleichzeitig und schneller, aber ohne Bezug aufeinander).': 'Members work one after another, each sees the contributions before it – the order of members matters. Off: each works alone (with cloud or your own server at the same time and faster, but without reference to each other).',
 };

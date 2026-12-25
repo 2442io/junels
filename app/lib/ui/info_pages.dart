@@ -14,6 +14,13 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.231.0', [
+    'Teams liefern konkrete Antworten: Mitglieder stellen keine Rückfragen mehr und schieben nichts ab – fehlt eine Angabe, treffen sie eine Annahme, nennen sie und liefern trotzdem Namen, Zahlen und eine Empfehlung. Die Leitung beginnt mit der Empfehlung und nennt am Ende höchstens drei Angaben, mit denen es genauer würde',
+    'Neu je Team: „Aufeinander aufbauen“ (an) – die Mitglieder arbeiten der Reihe nach und sehen die Beiträge davor; der ETF-Analyst kennt dann Mandat und Marktlage. Aus: jedes für sich, mit Cloud oder eigenem Server gleichzeitig',
+    'Hybrid: Ein Team rechnet jetzt am Hybrid-Ziel (Cloud oder eigener Server) statt acht Mal nacheinander am Gerät – nur ohne Netz bleibt es am Gerät',
+    'Internet im Team: Agents, deren Profil das Internet erlaubt, schlagen ohne Rückfrage nach. Sonst fragt Junels einmal vor dem Start – nicht mehr mitten im Lauf oder am Ende',
+    'Verteilung der Leitung wird auch gelesen, wenn sie nur durchnummeriert („1) …, 2) …“). Kann sie doch nicht gelesen werden, steht ihre Antwort im Protokoll; dort steht jetzt auch, welches Mitglied was nachgeschlagen hat und ob es geklappt hat',
+  ]),
   ('1.230.0', [
     'Teams arbeiten mit dem heutigen Datum: Leitung, Mitglieder und Prüfer wissen, welcher Tag ist. Mitglieder mit Websuche schlagen Veränderliches (Marktlage, Kurse, Zinsen, Preise, Gesetze) nach und nennen Stand und Quelle; ein alter Stand darf nicht mehr als aktuell ausgegeben werden – der Prüfer meldet das als Mangel',
     'Team-Karte am Handy neu geordnet: oben Auftrag und Ergebnis, darunter die Karte mit dem Fortschritt, dann Verlauf und Einrichtung',

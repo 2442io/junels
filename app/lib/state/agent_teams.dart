@@ -77,7 +77,7 @@ class AgentTeam {
         members: [for (final m in members) TeamMember(profileId: m.profileId, duty: m.duty, costume: m.costume, can: [...m.can])],
         review: review,
         leadId: leadId,
-      );
+      )..chain = chain;
 
   static const maxMembers = 8;
 
@@ -90,6 +90,10 @@ class AgentTeam {
 
   /// Prüfer ohne Vorwissen liest das Ergebnis, bevor du es siehst.
   bool review;
+
+  /// Aufeinander aufbauen: Die Mitglieder arbeiten der Reihe nach, jedes sieht die Beiträge davor
+  /// (der ETF-Analyst kennt dann das Mandat und die Marktlage). Aus: jedes für sich – schneller, aber ohne Bezug.
+  bool chain = true;
   DateTime? lastRun;
   String lastTask;
 
@@ -143,6 +147,7 @@ class AgentTeam {
         'slug': command,
         'members': [for (final m in members) m.toJson()],
         'review': review,
+        'chain': chain,
         if (leadId.isNotEmpty) 'lead': leadId,
         // ältere Fassungen der App lesen nur „last“
         if (history.isNotEmpty) 'last': history.first,
@@ -161,7 +166,9 @@ class AgentTeam {
         members: [for (final m in (j['members'] as List? ?? const []).take(maxMembers)) TeamMember.fromJson((m as Map).cast())],
         review: j['review'] != false,
         leadId: '${j['lead'] ?? ''}',
-      )..history.addAll([
+      )
+        ..chain = j['chain'] != false
+        ..history.addAll([
           if (j['history'] is List)
             for (final h in (j['history'] as List).take(maxHistory)) (h as Map).cast<String, dynamic>()
           else if (j['last'] is Map)
@@ -477,7 +484,43 @@ Map<String, String> parseTeamPlan(String reply, List<String> names) {
     if (cur != null) out[cur] = out.containsKey(cur) ? '${out[cur]}\n$line' : line;
   }
   out.removeWhere((_, v) => v.trim().length < 4);
+  if (out.isNotEmpty) return out;
+  // Kein Name erkannt: Viele Modelle nummerieren einfach durch („1. …“, „2) …“) – dann gilt die Reihenfolge der Mitglieder
+  final num = RegExp(r'^\s*(?:#{1,6}\s*)?(?:\*\*)?(?:Mitglied\s+|Agent\s+|Member\s+)?(\d{1,2})\s*[.):]\s*(.*)$', caseSensitive: false);
+  int? at;
+  final byNo = <int, String>{};
+  for (final raw in reply.split('\n')) {
+    final t = raw.trim();
+    if (t.isEmpty) continue;
+    final m = num.firstMatch(t);
+    final n = m == null ? null : int.tryParse(m.group(1)!);
+    if (n != null && n >= 1 && n <= names.length && !byNo.containsKey(n - 1)) {
+      at = n - 1;
+      var rest = m!.group(2)!.replaceAll('**', '').trim();
+      // „Name: Auftrag“ – der Teil vor dem Trenner ist der (nicht erkannte) Name
+      final cut = RegExp(r'[:：]\s|\s[–—]\s').firstMatch(rest);
+      if (cut != null && cut.start <= 70) rest = rest.substring(cut.end).trim();
+      byNo[at] = rest;
+    } else if (at != null) {
+      byNo[at] = '${byNo[at]}\n${t.replaceAll('**', '')}'.trim();
+    }
+  }
+  byNo.removeWhere((_, v) => v.trim().length < 4);
+  // nur glauben, wenn die Nummern wirklich eine Verteilung sind (mindestens zwei Mitglieder)
+  if (byNo.length >= 2) return {for (final e in byNo.entries) names[e.key]: e.value};
   return out;
+}
+
+/// Was die Mitglieder davor schon erarbeitet haben – für Teams, die aufeinander aufbauen.
+String teamPriorContext(List<(String name, String part)> prior, {int each = 1200}) {
+  final have = [for (final p in prior) if (p.$2.trim().isNotEmpty) p];
+  if (have.isEmpty) return '';
+  return [
+    '',
+    '',
+    'BISHER IM TEAM ERARBEITET (bau darauf auf und wiederhole es nicht; was dir daraus fehlt, ersetzt du durch eine Annahme):',
+    for (final p in have) '### ${p.$1}\n${TeamRun.cut(p.$2.trim(), each)}',
+  ].join('\n');
 }
 
 /// Name eines Mitglieds für die Anzeige: ohne führende Markdown-Zeichen („## 2. Makro“ → „2. Makro“).
@@ -504,13 +547,22 @@ String teamToday(DateTime now, {bool canLookUp = false, bool english = false}) {
 /// Liefert (Kurzform für die Anzeige, voller Auftrag für das Mitglied).
 (String shown, String full) teamFallbackTask(String task, String name, String duty) {
   final view = duty.trim().isEmpty ? name : duty.trim();
-  return ('Ganzer Auftrag aus Sicht: $view', '${task.trim()}\n\nBearbeite den Auftrag nur aus Sicht deiner Zuständigkeit: $view. Was nicht dazugehört, lässt du weg.');
+  return (
+    'Ganzer Auftrag aus Sicht: $view',
+    '${task.trim()}\n\nDein Beitrag: Was kannst du aus deiner Zuständigkeit ($view) zur Antwort auf diesen Auftrag beitragen? '
+        'Liefere genau das – konkret, mit Namen und Zahlen. Was nicht zu deiner Zuständigkeit gehört, lässt du weg.'
+  );
 }
 
 /// Was ein Mitglied zusätzlich zu seinem eigenen System-Prompt erfährt.
 String teamMemberBrief(String teamName, String memberName, String duty, {String rights = ''}) =>
     'Du arbeitest im Team „$teamName“ als „$memberName“${duty.trim().isEmpty ? '' : ' – zuständig für: ${duty.trim()}'}. '
-    'Erledige nur deinen Teilauftrag, knapp und konkret. Nenne Zahlen und – wenn du etwas nachgeschlagen hast – die Quellen '
+    'Erledige nur deinen Teilauftrag, knapp und konkret. '
+    // Mitglieder können nicht nachfragen – ohne diese Zeilen kommen Rückfragen und „nicht meine Aufgabe“ statt Ergebnissen
+    'Du kannst nicht nachfragen – niemand antwortet dir. Fehlen dir Angaben, triffst du vernünftige Annahmen, nennst sie in einer Zeile '
+    'und lieferst trotzdem ein Ergebnis: konkrete Namen, Zahlen und eine klare Empfehlung mit Begründung. '
+    'Schreib nie nur, etwas sei nicht deine Aufgabe, und verweise nicht auf andere Stellen, statt selbst zu antworten. '
+    'Nenne Zahlen und – wenn du etwas nachgeschlagen hast – die Quellen '
     'mit der vollständigen Adresse der genauen Seite. Was du nicht weißt oder nicht prüfen konntest, sagst du offen.'
     '${rights.isEmpty ? ' Du darfst nur nachschlagen – nichts senden, eintragen oder erstellen.' : ' Du darfst: $rights. Nachrichten bereitest du nur als Entwurf vor – raus gehen sie erst, wenn der Nutzer sie freigibt. Schreib in deiner Antwort, was du vorbereitet hast.'}';
 
@@ -520,6 +572,10 @@ String teamMergePrompt(String task, List<(String name, String part)> parts) => [
       'AUFTRAG: ${task.trim()}',
       '',
       for (final p in parts) '### Beitrag von ${p.$1}\n${p.$2.trim().isEmpty ? '(kein Beitrag)' : p.$2.trim()}\n',
+      'Der Nutzer will klare Antworten und Vorschläge. Beginne mit der Empfehlung: die konkreten Namen, Zahlen und nächsten Schritte aus den '
+          'Beiträgen, danach kurz die Begründung. Rückfragen der Mitglieder reichst du nicht weiter – nenne stattdessen die Annahmen, unter denen '
+          'die Empfehlung gilt, und am Ende höchstens drei Angaben, mit denen sie genauer würde. Sätze wie „konnte nichts finden“ oder '
+          '„nicht meine Aufgabe“ gehören nicht in die Antwort; fehlt wirklich Entscheidendes, sag in einem Satz, was fehlt.',
       'Regeln: Beantworte den Auftrag direkt, in der Sprache des Auftrags, Du-Form, Markdown erlaubt. Nichts erfinden – nur, was in den '
           'Beiträgen steht. Widersprechen sich Beiträge, sag es und nenne beide Seiten. Doppeltes nur einmal. Quellen der Beiträge '
           'bleiben mit vollständiger Adresse erhalten. Schreib die Antwort so, dass jemand sie ohne Vorwissen versteht. '

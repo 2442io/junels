@@ -493,6 +493,19 @@ class _AgentTeamPageState extends State<AgentTeamPage> {
                 const SizedBox(height: 8),
                 SwitchListTile(
                   contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                  title: Text(tr('Aufeinander aufbauen')),
+                  subtitle: Text(tr('Die Mitglieder arbeiten der Reihe nach, jedes sieht die Beiträge davor – die Reihenfolge der Mitglieder zählt. '
+                      'Aus: jedes arbeitet für sich (mit Cloud oder eigenem Server gleichzeitig und schneller, aber ohne Bezug aufeinander).')),
+                  value: team.chain,
+                  onChanged: active
+                      ? null
+                      : (v) {
+                          team.chain = v;
+                          app.saveTeam(team);
+                        },
+                ),
+                SwitchListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 4),
                   title: Text(tr('Prüfer ohne Vorwissen')),
                   subtitle: Text(tr('Liest am Ende nur Auftrag und Ergebnis – nicht das Gespräch und nicht die Zwischenschritte. '
                       'Versteht er es nicht oder findet er Mängel, bessert die Leitung einmal nach. Kostet einen bis zwei Modellaufrufe mehr.')),
@@ -509,7 +522,8 @@ class _AgentTeamPageState extends State<AgentTeamPage> {
                   child: Text(
                     tr('Jedes Mitglied darf nachschlagen (Web, Wissensbasis, Kalender lesen, rechnen). Mit „Darf“ schaltest du je Mitglied frei: E-Mail und WhatsApp '
                         '(als Entwurf – raus geht es erst mit deiner Freigabe im Chat), Termine eintragen, Dateien erstellen. Kaufen und Bezahlen gibt es im Team nicht. '
-                        'Mit Cloud oder eigenem Server arbeiten die Mitglieder gleichzeitig, auf dem Gerät nacheinander.'),
+                        'Im Modus Hybrid rechnet das Team am Hybrid-Ziel (Cloud oder eigener Server), sonst dort, wo auch der Chat rechnet. '
+                        'Internet: Agents, deren Profil das Internet erlaubt, schlagen ohne Rückfrage nach – sonst fragt Junels einmal vor dem Start.'),
                     style: t.bodySmall,
                   ),
                 ),

@@ -1869,6 +1869,33 @@ Bewerte, welche Funktionen wegkönnen.
       expect(goldfishPrompt('A', 'B'), isNot(contains('Heute ist')));
     });
 
+    test('Konkrete Antworten: nummerierte Verteilung, aufeinander aufbauen, keine Rückfragen (1.231)', () {
+      final names = ['1. Investor-Profil & Ziel-Agent (Mandat & Horizont)', '2. Makro-, Zins- & Markt-Agent', '3. ETF-Analyst & Selektions-Agent'];
+      // Leitung nennt keine Namen, nur Nummern und eigene Titel
+      final plan = parseTeamPlan('Hier ist die Verteilung:\n1) Mandat: Nimm 10 Jahre Horizont an und leite ein Risikoprofil ab.\n2) Marktlage – Hol Leitzinsen und Inflation von heute.\n3. Nenne drei UCITS-ETFs mit TER.\nund vergleiche sie.', names);
+      expect(plan[names[0]], 'Nimm 10 Jahre Horizont an und leite ein Risikoprofil ab.');
+      expect(plan[names[1]], 'Hol Leitzinsen und Inflation von heute.');
+      expect(plan[names[2]], 'Nenne drei UCITS-ETFs mit TER.\nund vergleiche sie.');
+      expect(parseTeamPlan('Ich brauche zuerst mehr Angaben.\n1. Was ist dein Horizont?', names), isEmpty); // eine einzelne Nummer ist keine Verteilung
+      final prior = teamPriorContext([('Mandat', 'Horizont 10 Jahre, Risiko mittel.'), ('Leer', ' '), ('Markt', 'x' * 3000)]);
+      expect(prior, contains('BISHER IM TEAM ERARBEITET'));
+      expect(prior, contains('### Mandat\nHorizont 10 Jahre, Risiko mittel.'));
+      expect(prior, isNot(contains('### Leer')));
+      expect(prior.length, lessThan(1700));
+      expect(teamPriorContext(const []), '');
+      final brief = teamMemberBrief('Finanzen', 'ETF', 'ETFs vergleichen');
+      expect(brief, contains('Du kannst nicht nachfragen'));
+      expect(brief, contains('Annahmen'));
+      expect(teamMergePrompt('A', [('X', 'y')]), contains('Beginne mit der Empfehlung'));
+      expect(teamFallbackTask('Welche ETFs?', 'ETF', 'ETFs vergleichen').$2, contains('Liefere genau das – konkret'));
+      final t = AgentTeam(id: 't', name: 'T');
+      expect(t.chain, isTrue);
+      t.chain = false;
+      expect(AgentTeam.fromJson((jsonDecode(jsonEncode(t.toJson())) as Map).cast()).chain, isFalse);
+      expect(AgentTeam.fromJson({'id': 'o', 'name': 'Alt'}).chain, isTrue);
+      expect(t.clone('c', 'K').chain, isFalse);
+    });
+
     test('Befehl im Chat: /team Auftrag', () {
       expect(teamCommandOf('/finanzen Soll ich den Kredit umschulden?'), ('finanzen', 'Soll ich den Kredit umschulden?'));
       expect(teamCommandOf('/finanzen'), ('finanzen', ''));

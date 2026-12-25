@@ -3119,15 +3119,30 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       notifyListeners();
     }
 
-    // Wer rechnet: wie bei Teilaufgaben – Cloud/eigener Server gleichzeitig, auf dem Gerät nacheinander
+    // Wer rechnet: wie bei Teilaufgaben – Cloud/eigener Server, sonst das Gerät.
+    // Hybrid: Ein Team ist genau die schwere Aufgabe, für die Hybrid weitergibt – es rechnet am Hybrid-Ziel (Cloud oder
+    // eigener Server), nicht acht Mal nacheinander am Gerät. Ohne Netz bleibt es am Gerät.
     final sm = settings.subtaskModel;
+    final mode = sm.isEmpty ? (c.routing ?? settings.routing) : sm;
     final remote = sm.startsWith('p:')
         ? (providerById(sm.substring(2)) ?? cloudProvider)
-        : switch (sm.isEmpty ? settings.routing : sm) { 'cloud' => cloudProvider, 'onprem' => onPremProvider, _ => null };
+        : switch (mode) {
+            'cloud' => cloudProvider,
+            'onprem' => onPremProvider,
+            _ => mode.startsWith('hybrid') && deviceOnline ? escalationProvider(c) : null,
+          };
     const allowed = {'web_search', 'web_fetch', 'site_search', 'weather', 'news', 'knowledge_search', 'search_history', 'wissensnetz', 'calendar_list', 'calculator', 'datetime'};
     // Entwürfe (Mail, WhatsApp) landen wie im Chat als „Freigeben“ an der Antwort, erstellte Dateien ebenso
-    final ctx = ToolContext(
-      requestNetwork: (purpose) => _requestNetwork(c, purpose),
+    // Internet: einmal am Anfang klären, nicht mitten im Lauf fragen. Ein Agent, dessen Profil das Internet erlaubt,
+    // braucht keine Rückfrage; sonst gilt die Freigabe des Chats oder eine Frage vor dem Start.
+    bool webCapable(TeamMember m) => profileOf(m).useTools && profileOf(m).internet != false;
+    var teamNet = c.internetAllowed;
+    if (!teamNet && !c.internetOff && deviceOnline && members.any((m) => webCapable(m) && profileOf(m).internet != true)) {
+      teamNet = await _requestNetwork(c, isEnglish ? 'Team ${team.name} may look things up on the web' : 'Team ${team.name} darf im Web nachschlagen');
+      if (!teamNet) appLog('Team', '${team.name}: Internet nicht freigegeben – Mitglieder ohne eigene Freigabe arbeiten ohne Websuche');
+    }
+    ToolContext ctxFor(bool ownNet) => ToolContext(
+      requestNetwork: (purpose) async => !c.internetOff && (ownNet || teamNet || c.internetAllowed || alwaysAllowed(purpose)),
       propose: (a) {
         answer.actions.add(a);
         notifyListeners();
@@ -3142,6 +3157,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
 
     Future<String> memberWork(AgentBackend eng, TeamMember m, String sub) async {
       final p = profileOf(m);
+      final ctx = ctxFor(p.internet == true);
       // freigeschaltete Rechte dieses Mitglieds (Senden = Entwurf mit Freigabe; Kaufen gibt es im Team nicht)
       final may = TeamRight.toolsFor(m.can);
       final own = !p.useTools
@@ -3166,6 +3182,10 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       try {
         await for (final ev in r.run(history: const [], userInput: sub, context: ctx)) {
           if (ev is FinalAnswer) out = ev.text;
+          // im Log nachvollziehbar, ob ein Mitglied wirklich nachgeschlagen hat und ob es geklappt hat
+          if (ev is ToolResult) {
+            appLog('Team', '${teamShownName(p.name)}: ${ev.tool} ${ev.isError ? '– Fehler: ${TeamRun.cut(ev.output, 160)}' : 'ok (${ev.output.length} Zeichen)'}', error: ev.isError);
+          }
         }
       } finally {
         _teamRunners.remove(r);
@@ -3200,7 +3220,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           plan = parseTeamPlan(reply, [for (final s in run.seats) s.name]);
           if (plan.isEmpty) {
             // Verteilung nicht lesbar: jedes Mitglied nimmt den Auftrag aus Sicht seiner Zuständigkeit
-            appLog('Team', '${team.name}: Verteilung der Leitung nicht lesbar – jedes Mitglied arbeitet aus seiner Sicht', error: true);
+            appLog('Team', '${team.name}: Verteilung der Leitung nicht lesbar – jedes Mitglied arbeitet aus seiner Sicht. Antwort der Leitung: ${TeamRun.cut(reply.replaceAll('\n', ' ⏎ '), 700)}', error: true);
             for (var i = 0; i < members.length; i++) {
               final f = teamFallbackTask(task, run.seats[i].name, teamDuty(members[i]));
               plan[run.seats[i].name] = f.$1;
@@ -3228,7 +3248,9 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           seat.state = 'arbeitet';
           phase(TeamPhase.work, isEnglish ? 'Team ${team.name}: ${seat.name} is working …' : 'Team ${team.name}: ${seat.name} arbeitet …');
           try {
-            seat.result = await memberWork(b, members[i], fullTask[seat.name] ?? seat.task);
+            // Aufeinander aufbauen: Das Mitglied sieht, was die davor schon erarbeitet haben
+            final prior = team.chain ? teamPriorContext([for (var k = 0; k < i; k++) (run.seats[k].name, run.seats[k].result)]) : '';
+            seat.result = await memberWork(b, members[i], '${fullTask[seat.name] ?? seat.task}$prior');
             seat.state = seat.result.isEmpty ? 'fehler' : 'fertig';
           } catch (e) {
             seat.state = 'fehler';
@@ -3240,7 +3262,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           notifyListeners();
         }
 
-        if (remote != null) {
+        if (remote != null && !(team.chain && busy.length > 1)) {
           await Future.wait([
             for (final i in busy)
               () async {
@@ -3303,7 +3325,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           ..lastTask = task;
         keep();
         appLog('Team', '${team.name}: ${busy.length} Mitglied(er), ${run.issues.length} Mängel${run.fixed ? ' (nachgebessert)' : ''}, '
-            '${(sw.elapsedMilliseconds / 1000).toStringAsFixed(1)} s (${remote == null ? 'nacheinander' : 'gleichzeitig'})');
+            '${(sw.elapsedMilliseconds / 1000).toStringAsFixed(1)} s (${remote == null ? 'am Gerät, nacheinander' : '${remote.name}, ${team.chain && busy.length > 1 ? 'aufeinander aufbauend' : 'gleichzeitig'}'})');
         await finish(result);
         unawaited(tell(run));
       } catch (e) {
