@@ -1,55 +1,22 @@
-# Füllt das öffentliche Download-Repo 2442io/belvin aus dem Release „aktuell“ dieses Repos (App, Webseite, Weiche, Stimmen)
-# und prüft danach ohne Anmeldung, ob jeder Download erreichbar ist. Danach legen Build und Server-Zip selbst dort ab.
-# Einmalig nötig: Secret DOWNLOAD_REPO_TOKEN (Fine-grained Token, nur 2442io/belvin, Contents: Read and write).
 name: Download-Repo
-
 on:
   workflow_dispatch:
-
 permissions:
   contents: read
-
 jobs:
-  fill:
+  check:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v5
-      - name: Zugang prüfen
-        env:
-          GH_TOKEN: ${{ secrets.DOWNLOAD_REPO_TOKEN }}
+      - env:
+          T: ${{ secrets.DOWNLOAD_REPO_TOKEN }}
         run: |
-          [ -n "$GH_TOKEN" ] || { echo "::error::Secret DOWNLOAD_REPO_TOKEN fehlt"; exit 1; }
-          gh api repos/2442io/belvin -q '"Repo: \(.full_name), privat: \(.private), Schreiben: \(.permissions.push)"'
-          [ "$(gh api repos/2442io/belvin -q .private)" = false ] || { echo "::error::2442io/belvin muss öffentlich sein"; exit 1; }
-      - name: Dateien holen
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          mkdir -p in && cd in
-          gh release download aktuell -p Junels.apk -p Junels.dmg -p 'version-*.json' -p updates.json -R "$GITHUB_REPOSITORY"
-          for k in web weiche; do gh release download aktuell -p "$(basename "$(jq -r ".$k.url" updates.json)")" -R "$GITHUB_REPOSITORY"; done
-          gh release download stimmen -p pocket-de.tar -p pocket-en.tar -R "$GITHUB_REPOSITORY"
-          sed -i 's#2442io/junels/#2442io/belvin/#g' updates.json
-          ls -la
-      - name: Ablegen
-        env:
-          DOWNLOAD_REPO_TOKEN: ${{ secrets.DOWNLOAD_REPO_TOKEN }}
-        run: |
-          WEB=$(basename "$(jq -r .web.url in/updates.json)"); WEI=$(basename "$(jq -r .weiche.url in/updates.json)")
-          bash scripts/publish_download.sh stimmen in/pocket-de.tar=pocket-de.tar in/pocket-en.tar=pocket-en.tar
-          bash scripts/publish_download.sh aktuell in/Junels.apk=Belvin.apk in/Junels.dmg=Belvin.dmg \
-            in/version-android.json=version-android.json in/version-macos.json=version-macos.json \
-            "in/$WEB=$WEB" "in/$WEB=junels-api.zip" "in/$WEI=$WEI" "in/$WEI=junels-weiche.zip" in/updates.json=updates.json
-      - name: Ohne Anmeldung prüfen
-        run: |
-          B=https://github.com/2442io/belvin/releases/download; bad=0
-          for f in aktuell/Belvin.apk aktuell/Belvin.dmg aktuell/version-android.json aktuell/version-macos.json aktuell/updates.json stimmen/pocket-de.tar stimmen/pocket-en.tar; do
-            c=$(curl -sIL -o /dev/null -w '%{http_code}' "$B/$f"); echo "$c $f"; [ "$c" = 200 ] || bad=1
+          case "$T" in github_pat_*) echo "D Art: fine-grained";; ghp_*) echo "D Art: classic";; *) echo "D Art: unbekannt";; esac
+          A=(-s -H "Authorization: Bearer $T" -H "Accept: application/vnd.github+json")
+          echo "D Jetzt: $(date -u)"
+          curl "${A[@]}" -D h -o b https://api.github.com/repos/2442io/belvin; grep -iE "^(HTTP|github-authentication-token-expiration|x-accepted-github-permissions)" h | sed 's/^/D repo: /'
+          # legt nur einen losen Textblock an, keine Datei und kein Commit
+          for r in belvin junels; do
+            [ $r = junels ] && { curl "${A[@]}" -D h -o b "https://api.github.com/repos/2442io/$r/actions/secrets"; echo "D $r Secrets-Liste: $(head -1 h)"; continue; }
+            curl "${A[@]}" -D h -o b -X POST "https://api.github.com/repos/2442io/$r/git/blobs" -d '{"content":"test"}'; echo "D $r schreiben: $(head -1 h) $(jq -r '.message // "ok"' b)"; grep -i "^x-accepted-github-permissions" h | sed 's/^/D braucht: /'
           done
-          curl -sL "$B/aktuell/updates.json" > u.json; cat u.json
-          for k in web weiche; do
-            curl -sL "$(jq -r ".$k.url" u.json)" -o p.zip
-            echo "$(jq -r ".$k.sha256" u.json)  p.zip" | sha256sum -c - || bad=1
-          done
-          exit $bad
