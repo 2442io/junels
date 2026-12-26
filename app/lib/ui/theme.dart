@@ -3,6 +3,8 @@
 
 import 'package:flutter/material.dart';
 
+import '../l10n.dart';
+
 /// Zusätzliche Farb-Token, die das Material-Schema nicht kennt.
 @immutable
 class AppColors extends ThemeExtension<AppColors> {
@@ -482,9 +484,14 @@ class StatusChip extends StatelessWidget {
       decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(99)),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         if (icon != null) ...[Icon(icon, size: dense ? 11 : 13, color: color), const SizedBox(width: 4)],
-        Text(label,
-            style: TextStyle(
-                fontSize: dense ? 10.5 : 11.5, fontWeight: FontWeight.w600, color: color, fontFamily: Ui.font, height: 1.3)),
+        // lange Beschriftungen kürzen statt über den Rand zu laufen
+        Flexible(
+          child: Text(label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                  fontSize: dense ? 10.5 : 11.5, fontWeight: FontWeight.w600, color: color, fontFamily: Ui.font, height: 1.3)),
+        ),
       ]),
     );
   }
@@ -710,9 +717,9 @@ class AiNotice extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final label = images ? 'Mit KI erzeugt, auch die Bilder · KI kann Fehler machen – Wichtiges bitte prüfen.' : text;
+    final label = tr(images ? 'Mit KI erzeugt, auch die Bilder · KI kann Fehler machen – Wichtiges bitte prüfen.' : text);
     return Semantics(
-      label: 'Hinweis: Dieser Inhalt wurde mit KI erzeugt. KI kann Fehler machen.',
+      label: tr('Hinweis: Dieser Inhalt wurde mit KI erzeugt. KI kann Fehler machen.'),
       excludeSemantics: true,
       child: Padding(
         padding: EdgeInsets.only(top: compact ? 2 : 6),

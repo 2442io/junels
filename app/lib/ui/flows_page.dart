@@ -10,6 +10,7 @@ import 'dart:math' as math;
 import 'package:agent_engine/agent_engine.dart';
 import 'package:flutter/material.dart';
 
+import '../l10n.dart';
 import '../data/models.dart';
 import '../state/app_controller.dart';
 import '../state/app_scope.dart';
@@ -431,6 +432,12 @@ class _FlowsPageState extends State<FlowsPage> {
   }
 }
 
+/// Kurzbeschreibung eines Bausteins in der Sprache der Oberfläche. Eigene Texte (Auftrag, Titel, Frage) bleiben, wie sie sind.
+String flowSummary(FlowNode n) => switch (n.type) {
+      FlowNodeType.trigger || FlowNodeType.condition || FlowNodeType.save => trPhrase(n.summary),
+      _ => tr(n.summary),
+    };
+
 class FlowCard extends StatelessWidget {
   const FlowCard({super.key, required this.app, required this.wf, this.command});
   final AppController app;
@@ -482,9 +489,9 @@ class FlowCard extends StatelessWidget {
             const SizedBox(height: 3),
             MonoText([
               if (command != null) '/$command',
-              trig?.summary ?? 'ohne Auslöser',
+              trig == null ? tr('ohne Auslöser') : flowSummary(trig),
               '${wf.nodes.length} Bausteine',
-              if (wf.lastRun != null) 'zuletzt ${wf.lastRun!.day}.${wf.lastRun!.month}. ${_two(wf.lastRun!.hour)}:${_two(wf.lastRun!.minute)}',
+              if (wf.lastRun != null) '${tr('zuletzt')} ${wf.lastRun!.day}.${wf.lastRun!.month}. ${_two(wf.lastRun!.hour)}:${_two(wf.lastRun!.minute)}',
             ].join(' · ')),
             if (!running && app.flows.interrupted[wf.id] != null)
               Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 4, children: [
@@ -1615,14 +1622,14 @@ class _NodeCard extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(node.type.label.toUpperCase(), style: TextStyle(fontSize: 9.5, letterSpacing: 1.1, color: c.faint, fontWeight: FontWeight.w600)),
+              Text(tr(node.type.label).toUpperCase(), style: TextStyle(fontSize: 9.5, letterSpacing: 1.1, color: c.faint, fontWeight: FontWeight.w600)),
               Text(node.title,
                   maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: scheme.onSurface)),
             ]),
           ),
         ]),
         const Spacer(),
-        MonoText(node.summary.isEmpty ? '—' : node.summary.replaceAll('\n', ' '), size: 10.5),
+        MonoText(node.summary.isEmpty ? '—' : flowSummary(node).replaceAll('\n', ' '), size: 10.5),
       ]),
     );
     return Stack(clipBehavior: Clip.none, children: [
@@ -3070,10 +3077,10 @@ class _StepList extends StatelessWidget {
               Row(children: [
                 Flexible(child: Text(n.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.titleSmall)),
                 const SizedBox(width: 6),
-                Text(n.type.label, style: t.labelSmall?.copyWith(color: c.faint)),
+                Text(tr(n.type.label), style: t.labelSmall?.copyWith(color: c.faint)),
               ]),
               const SizedBox(height: 2),
-              Text(n.summary.isEmpty ? _nodeHint(n.type) : n.summary,
+              Text(n.summary.isEmpty ? _nodeHint(n.type) : flowSummary(n),
                   maxLines: 2, overflow: TextOverflow.ellipsis, style: t.bodySmall?.copyWith(color: c.muted)),
               if (err != null)
                 Padding(
@@ -3107,7 +3114,7 @@ class _StepList extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: Row(children: [
-              Expanded(child: Text('Dieser Prozess verzweigt sich – den genauen Verlauf zeigt der Canvas.', style: t.bodySmall)),
+              Expanded(child: Text(tr('Dieser Prozess verzweigt sich – den genauen Verlauf zeigt der Canvas.'), style: t.bodySmall)),
               TextButton(onPressed: onCanvas, child: const Text('Canvas')),
             ]),
           ),
@@ -3121,7 +3128,7 @@ class _StepList extends StatelessWidget {
         ],
         for (final n in loose) Padding(padding: const EdgeInsets.only(top: 10), child: card(n, looseNode: true)),
         const SizedBox(height: 14),
-        OutlinedButton.icon(onPressed: onAdd, icon: const Icon(Icons.add), label: const Text('Schritt hinzufügen')),
+        OutlinedButton.icon(onPressed: onAdd, icon: const Icon(Icons.add), label: Text(tr('Schritt hinzufügen'))),
       ]),
     );
   }

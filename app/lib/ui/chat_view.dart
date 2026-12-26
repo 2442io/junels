@@ -1735,9 +1735,9 @@ class _RunReport extends StatelessWidget {
             tilePadding: const EdgeInsets.symmetric(horizontal: 12),
             childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
             leading: Icon(Icons.fact_check_outlined, color: Theme.of(context).colorScheme.primary, size: 20),
-            title: Text('Bericht: was Belvin getan und entschieden hat', style: t.bodyMedium),
+            title: Text(tr('Bericht: was Belvin getan und entschieden hat'), style: t.bodyMedium),
             subtitle: Text(
-                '$steps Schritte · $choices selbst gewählt · $yours mit dir abgestimmt${errors > 0 ? ' · $errors ohne Erfolg' : ''}',
+                '$steps ${tr('Schritte')} · $choices ${tr('selbst gewählt')} · $yours ${tr('mit dir abgestimmt')}${errors > 0 ? ' · $errors ${tr('ohne Erfolg')}' : ''}',
                 style: t.bodySmall?.copyWith(color: c.muted)),
             children: [
               for (final r in rows)
@@ -1750,7 +1750,7 @@ class _RunReport extends StatelessWidget {
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text('${(r['n'] ?? '').isEmpty ? '' : '${r['n']}. '}${r['was'] ?? ''}', style: t.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
                         if ((r['warum'] ?? '').isNotEmpty)
-                          Text(r['art'] == 'du' ? r['warum']! : 'Warum: ${r['warum']}', style: t.bodySmall?.copyWith(color: c.muted)),
+                          Text(r['art'] == 'du' ? r['warum']! : '${tr('Warum')}: ${r['warum']}', style: t.bodySmall?.copyWith(color: c.muted)),
                         if ((r['ergebnis'] ?? '').isNotEmpty)
                           Text('→ ${r['ergebnis']}', style: t.bodySmall?.copyWith(color: r['art'] == 'fehler' ? c.red : null)),
                       ]),

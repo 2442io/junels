@@ -3,12 +3,14 @@
 
 // ignore_for_file: depend_on_referenced_packages
 
+import 'package:offline_agent/l10n.dart';
 import 'package:offline_agent/ui/agent_team_page.dart';
 import 'package:offline_agent/state/agent_teams.dart';
 import 'dart:io';
 
 import 'package:agent_engine/agent_engine.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/painting.dart' show debugDisableShadows;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:offline_agent/ui/quick_nav.dart' show QuickFabLayer;
@@ -48,6 +50,8 @@ import 'package:offline_agent/ui/theme.dart';
 import 'package:offline_agent/ui/watchlist_page.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
+
+import 'demo_en.dart';
 
 class _Paths extends PathProviderPlatform with MockPlatformInterfaceMixin {
   _Paths(this.dir);
@@ -90,6 +94,9 @@ String? _flutterRoot() {
 
 late AppController app;
 
+/// Beispieltext in der eingestellten Sprache (Bilder für die Webseite gibt es auf Deutsch und Englisch)
+String _t(String de) => appLang == 'en' ? (demoEn[de] ?? de) : de;
+
 /// Beispielbilder für Karten (test/assets/demo/*.jpg)
 String _img(String n) => '${Directory.current.path}/test/assets/demo/$n.jpg';
 
@@ -99,7 +106,7 @@ ChatEntry _a(String text, {List<StepLog>? steps, String? via, int ms = 4200, Lis
 Future<void> _demo() async {
   app.settings
     ..systemCheckSeen = true
-    ..homeCity = 'Wien'
+    ..homeCity = _t('Wien')
     ..routing = 'hybrid'
     ..hybridFirst = 'local';
   app.loadedModel = StoredModel(
@@ -107,42 +114,42 @@ Future<void> _demo() async {
   app.status = EngineStatus.ready;
   app.settings.providers = [
     ProviderConfig(id: 'p1', kind: ProviderKind.anthropic, name: 'Claude', baseUrl: ProviderKind.anthropic.defaultUrl, model: 'claude-sonnet-5-5').toJson(),
-    ProviderConfig(id: 'p2', kind: ProviderKind.ollama, name: 'Büro-Server', baseUrl: 'http://10.0.0.20:11434/v1', model: 'qwen3:32b').toJson(),
+    ProviderConfig(id: 'p2', kind: ProviderKind.ollama, name: _t('Büro-Server'), baseUrl: 'http://10.0.0.20:11434/v1', model: 'qwen3:32b').toJson(),
     ProviderConfig(id: 'p3', kind: ProviderKind.openai, name: 'OpenAI', baseUrl: ProviderKind.openai.defaultUrl, model: 'gpt-5-mini').toJson(),
   ];
   app.settings.cloudId = 'p1';
   app.settings.onPremId = 'p2';
 
   final now = DateTime.now();
-  final c1 = Conversation(id: 'c1', title: 'Tech-News & Wetter für morgen')
+  final c1 = Conversation(id: 'c1', title: _t('Tech-News & Wetter für morgen'))
     ..updated = now
     ..entries.addAll([
-      ChatEntry(role: 'user', text: 'Wie wird das Wetter morgen in Wien – brauche ich einen Schirm?'),
-      _a('**Morgen in Wien:** bewölkt, ab Mittag Regen (80 %), 6–9 °C, Wind aus West.\n\n'
-          'Ja – nimm einen **Schirm** mit, vor allem für den Heimweg ab 16 Uhr. Am Donnerstag wird es wieder trocken und sonnig.',
+      ChatEntry(role: 'user', text: _t('Wie wird das Wetter morgen in Wien – brauche ich einen Schirm?')),
+      _a(_t('**Morgen in Wien:** bewölkt, ab Mittag Regen (80 %), 6–9 °C, Wind aus West.\n\n'
+          'Ja – nimm einen **Schirm** mit, vor allem für den Heimweg ab 16 Uhr. Am Donnerstag wird es wieder trocken und sonnig.'),
           steps: [
-            StepLog(step: 1, tool: 'weather', thought: 'Ich frage das Wetter direkt ab.', args: {'location': 'Wien'}, observation: 'Wien: Mi 6–9 °C, Regen 80 % …', durationMs: 640),
+            StepLog(step: 1, tool: 'weather', thought: _t('Ich frage das Wetter direkt ab.'), args: {'location': _t('Wien')}, observation: _t('Wien: Mi 6–9 °C, Regen 80 % …'), durationMs: 640),
           ],
           ms: 3100),
-      ChatEntry(role: 'user', text: 'Und was sind die wichtigsten KI-News heute?'),
-      _a('Die drei wichtigsten Meldungen heute:\n\n'
+      ChatEntry(role: 'user', text: _t('Und was sind die wichtigsten KI-News heute?')),
+      _a(_t('Die drei wichtigsten Meldungen heute:\n\n'
           '1. **Neues Open-Source-Modell** schlägt größere Modelle bei Code-Aufgaben – läuft auch auf Laptops.\n'
           '2. **EU AI Act:** Leitlinien für Hochrisiko-Systeme veröffentlicht, Übergangsfrist bis 2027.\n'
-          '3. **Lokale KI auf Smartphones** wird schneller: neue Chips verdoppeln die Tokens pro Sekunde.',
+          '3. **Lokale KI auf Smartphones** wird schneller: neue Chips verdoppeln die Tokens pro Sekunde.'),
           steps: [
-            StepLog(step: 1, tool: 'news', thought: 'Ich suche aktuelle KI-Nachrichten.', args: {'query': 'KI'}, observation: '12 Meldungen gefunden', durationMs: 1800),
-            StepLog(step: 2, thought: 'Ich fasse die wichtigsten drei zusammen.'),
+            StepLog(step: 1, tool: 'news', thought: _t('Ich suche aktuelle KI-Nachrichten.'), args: {'query': _t('KI')}, observation: _t('12 Meldungen gefunden'), durationMs: 1800),
+            StepLog(step: 2, thought: _t('Ich fasse die wichtigsten drei zusammen.')),
           ],
           ms: 9400,
           cards: [
-            {'title': 'Offenes Modell schlägt Größere bei Code', 'link': 'https://futurezone.at/a', 'note': 'futurezone.at', 'image': _img('news1')},
-            {'title': 'AI Act: Leitlinien für Hochrisiko-KI', 'link': 'https://derstandard.at/b', 'note': 'derstandard.at', 'image': _img('news2')},
-            {'title': 'Smartphone-Chips verdoppeln KI-Tempo', 'link': 'https://heise.de/c', 'note': 'heise.de', 'image': _img('news3')},
+            {'title': _t('Offenes Modell schlägt Größere bei Code'), 'link': 'https://futurezone.at/a', 'note': 'futurezone.at', 'image': _img('news1')},
+            {'title': _t('AI Act: Leitlinien für Hochrisiko-KI'), 'link': 'https://derstandard.at/b', 'note': 'derstandard.at', 'image': _img('news2')},
+            {'title': _t('Smartphone-Chips verdoppeln KI-Tempo'), 'link': 'https://heise.de/c', 'note': 'heise.de', 'image': _img('news3')},
           ]),
     ]);
-  final c2 = Conversation(id: 'c2', title: 'Präsentation: Lokale KI im Unternehmen')..updated = now.subtract(const Duration(hours: 3));
-  final c3 = Conversation(id: 'c3', title: 'Angebote Staubsauger-Roboter')..updated = now.subtract(const Duration(days: 1));
-  final c4 = Conversation(id: 'c4', title: 'Mail an Sarah wegen Workshop')..updated = now.subtract(const Duration(days: 2));
+  final c2 = Conversation(id: 'c2', title: _t('Präsentation: Lokale KI im Unternehmen'))..updated = now.subtract(const Duration(hours: 3));
+  final c3 = Conversation(id: 'c3', title: _t('Angebote Staubsauger-Roboter'))..updated = now.subtract(const Duration(days: 1));
+  final c4 = Conversation(id: 'c4', title: _t('Mail an Sarah wegen Workshop'))..updated = now.subtract(const Duration(days: 2));
   app.conversations = [c1, c2, c3, c4];
   // Angeheftet: Ordner und Chat mit Symbol & Farbe
   c1
@@ -152,61 +159,61 @@ Future<void> _demo() async {
   c2
     ..folder = 'Belvin'
     ..color = 'blau';
-  c3.folder = 'Steuer 2026';
+  c3.folder = _t('Steuer 2026');
   app.settings.folderMeta = {
     'Belvin': {'pinned': true, 'icon': 'rakete', 'color': 'lila'},
-    'Steuer 2026': {'color': 'gruen'},
+    _t('Steuer 2026'): {'color': 'gruen'},
   };
   app.current = c1;
 
   app.prompts = [
-    SavedPrompt(title: 'Morgen-Übersicht', text: 'Termine, Wetter, News', schedule: ScheduleKind.daily, hour: 7, minute: 0)
+    SavedPrompt(title: 'Morgen-Übersicht', text: _t('Termine, Wetter, News'), schedule: ScheduleKind.daily, hour: 7, minute: 0)
       ..lastRun = now.subtract(const Duration(hours: 5)),
-    SavedPrompt(title: 'Morning Briefing News', text: 'Tech-News zusammenfassen', schedule: ScheduleKind.weekdays, hour: 8, minute: 15),
-    SavedPrompt(title: 'Wochenrückblick', text: 'Woche zusammenfassen', schedule: ScheduleKind.weekly, hour: 16, minute: 0, weekday: DateTime.friday)
+    SavedPrompt(title: 'Morning Briefing News', text: _t('Tech-News zusammenfassen'), schedule: ScheduleKind.weekdays, hour: 8, minute: 15),
+    SavedPrompt(title: _t('Wochenrückblick'), text: _t('Woche zusammenfassen'), schedule: ScheduleKind.weekly, hour: 16, minute: 0, weekday: DateTime.friday)
       ..enabled = false,
-    SavedPrompt(title: 'E-Mail freundlich umformulieren', text: 'Formuliere freundlich: '),
-    SavedPrompt(title: 'Protokoll aus Notizen', text: 'Mach aus diesen Notizen ein Protokoll: '),
+    SavedPrompt(title: _t('E-Mail freundlich umformulieren'), text: _t('Formuliere freundlich: ')),
+    SavedPrompt(title: _t('Protokoll aus Notizen'), text: _t('Mach aus diesen Notizen ein Protokoll: ')),
   ];
   // Geplante Aufgaben werden zu Skills mit Zeitplan
   await app.adoptScheduledPrompts();
   // Sammlung „Ergebnisse“
   final f = app.feed;
-  app.webJobs.jobs.add(WebJob(id: 'demo-job', title: 'Preis-Scout', goal: 'RTX 4070 Super unter 550 €', status: 'läuft', current: 2, steps: [
-    JobStep('geizhals.at öffnen und nach „RTX 4070 Super“ suchen', status: 'ok', note: '38 Treffer'),
-    JobStep('Angebote über 2 Seiten sammeln', status: 'ok', note: '24 Angebote'),
-    JobStep('willhaben.at nach gebrauchten Karten durchsuchen', status: 'läuft'),
-    JobStep('Ergebnis als Tabelle zusammenstellen'),
+  app.webJobs.jobs.add(WebJob(id: 'demo-job', title: _t('Preis-Scout'), goal: _t('RTX 4070 Super unter 550 €'), status: 'läuft', current: 2, steps: [
+    JobStep(_t('geizhals.at öffnen und nach „RTX 4070 Super“ suchen'), status: 'ok', note: _t('38 Treffer')),
+    JobStep(_t('Angebote über 2 Seiten sammeln'), status: 'ok', note: _t('24 Angebote')),
+    JobStep(_t('willhaben.at nach gebrauchten Karten durchsuchen'), status: 'läuft'),
+    JobStep(_t('Ergebnis als Tabelle zusammenstellen')),
   ]));
   f.entries.addAll([
-    ChatEntry(role: 'assistant', origin: '🧭 Preis-Scout', originId: 'job:demo-job', time: now.subtract(const Duration(minutes: 2))),
-    ChatEntry(role: 'assistant', text: '## KI-News\n- OpenAI stellt neues Modell vor\n- EU AI Act: neue Leitlinien\n- Anthropic veröffentlicht Studie zu Agenten\n- Google zeigt Gemini-Update\n- Microsoft investiert in Rechenzentren in Österreich',
+    ChatEntry(role: 'assistant', origin: _t('🧭 Preis-Scout'), originId: 'job:demo-job', time: now.subtract(const Duration(minutes: 2))),
+    ChatEntry(role: 'assistant', text: _t('## KI-News\n- OpenAI stellt neues Modell vor\n- EU AI Act: neue Leitlinien\n- Anthropic veröffentlicht Studie zu Agenten\n- Google zeigt Gemini-Update\n- Microsoft investiert in Rechenzentren in Österreich'),
         origin: '⏱ Morning Briefing News', originId: 'prompt:${app.prompts[1].id}', time: now.subtract(const Duration(hours: 3))),
-    ChatEntry(role: 'user', text: 'Wie wird das Wetter morgen in Wien?', origin: '🎙 Gespräch 17:40', originId: 'voice:1', viaVoice: true, time: now.subtract(const Duration(hours: 2))),
-    ChatEntry(role: 'assistant', text: 'Morgen wird es in Wien bewölkt bei 6 Grad, am Nachmittag kann es regnen.', origin: '🎙 Gespräch 17:40', originId: 'voice:1', time: now.subtract(const Duration(hours: 2))),
-    ChatEntry(role: 'assistant', error: 'Webseite nicht erreichbar (Zeitüberschreitung)', origin: '⚙ Tech-News am Morgen', originId: 'flow:f1', time: now.subtract(const Duration(days: 1, hours: 2))),
+    ChatEntry(role: 'user', text: _t('Wie wird das Wetter morgen in Wien?'), origin: _t('🎙 Gespräch 17:40'), originId: 'voice:1', viaVoice: true, time: now.subtract(const Duration(hours: 2))),
+    ChatEntry(role: 'assistant', text: _t('Morgen wird es in Wien bewölkt bei 6 Grad, am Nachmittag kann es regnen.'), origin: _t('🎙 Gespräch 17:40'), originId: 'voice:1', time: now.subtract(const Duration(hours: 2))),
+    ChatEntry(role: 'assistant', error: _t('Webseite nicht erreichbar (Zeitüberschreitung)'), origin: _t('⚙ Tech-News am Morgen'), originId: 'flow:f1', time: now.subtract(const Duration(days: 1, hours: 2))),
   ]);
   app.skills.forPrompt(app.prompts[1].id)?.output = 'table';
 
   app.watchlist.items.addAll([
-    WatchItem(id: 'w1', kind: WatchKind.page, title: 'Karriere – Beispiel GmbH', target: 'https://beispiel.at/karriere', intervalMinutes: 360, lastCheck: now.subtract(const Duration(minutes: 42)), fingerprint: 'x', events: [
-      WatchEvent(time: now.subtract(const Duration(minutes: 42)), title: '2 neue Einträge auf Karriere – Beispiel GmbH', detail: 'Neu: „Senior Data Scientist (m/w/d)“ und „AI Solution Manager“.', links: [
-        {'title': 'Senior Data Scientist (m/w/d)', 'link': 'https://beispiel.at/karriere/1'},
-        {'title': 'AI Solution Manager', 'link': 'https://beispiel.at/karriere/2'},
+    WatchItem(id: 'w1', kind: WatchKind.page, title: _t('Karriere – Beispiel GmbH'), target: _t('https://beispiel.at/karriere'), intervalMinutes: 360, lastCheck: now.subtract(const Duration(minutes: 42)), fingerprint: 'x', events: [
+      WatchEvent(time: now.subtract(const Duration(minutes: 42)), title: _t('2 neue Einträge auf Karriere – Beispiel GmbH'), detail: _t('Neu: „Senior Data Scientist (m/w/d)“ und „AI Solution Manager“.'), links: [
+        {'title': _t('Senior Data Scientist (m/w/d)'), 'link': _t('https://beispiel.at/karriere/1')},
+        {'title': 'AI Solution Manager', 'link': _t('https://beispiel.at/karriere/2')},
       ]),
     ]),
     WatchItem(id: 'w2', kind: WatchKind.topic, title: 'Anthropic', target: 'Anthropic Claude', intervalMinutes: 180, lastCheck: now.subtract(const Duration(hours: 1)), fingerprint: 'topic'),
-    WatchItem(id: 'w3', kind: WatchKind.page, title: 'geizhals.at – Roboter', target: 'https://geizhals.at/?cat=hhstsaug', intervalMinutes: 1440, lastCheck: now.subtract(const Duration(hours: 9)), fingerprint: 'y'),
+    WatchItem(id: 'w3', kind: WatchKind.page, title: _t('geizhals.at – Roboter'), target: 'https://geizhals.at/?cat=hhstsaug', intervalMinutes: 1440, lastCheck: now.subtract(const Duration(hours: 9)), fingerprint: 'y'),
   ]);
 
-  final wf = Workflow(id: 'f1', name: 'Tech-News am Morgen', description: 'Jeden Morgen Tech-News suchen, zusammenfassen und schicken');
+  final wf = Workflow(id: 'f1', name: _t('Tech-News am Morgen'), description: _t('Jeden Morgen Tech-News suchen, zusammenfassen und schicken'));
   wf.nodes.addAll([
-    FlowNode(id: 'n1', type: FlowNodeType.trigger, title: 'Jeden Morgen', config: {'mode': 'schedule', 'hour': 7, 'minute': 0, 'days': 'weekdays'}),
-    FlowNode(id: 'n2', type: FlowNodeType.tool, title: 'Nachrichten holen', config: {'tool': 'news', 'args': {'query': 'KI'}}),
-    FlowNode(id: 'n3', type: FlowNodeType.agent, title: 'Zusammenfassen', config: {'prompt': 'Fasse {{vorher}} in 5 Punkten zusammen.'}),
-    FlowNode(id: 'n4', type: FlowNodeType.condition, title: 'Wichtig?', config: {'contains': 'KI'}),
-    FlowNode(id: 'n5', type: FlowNodeType.notify, title: 'Push-Nachricht', config: {'title': 'Tech-News', 'text': '{{vorher}}'}),
-    FlowNode(id: 'n6', type: FlowNodeType.save, title: 'Als Notiz', config: {'mode': 'memory'}),
+    FlowNode(id: 'n1', type: FlowNodeType.trigger, title: _t('Jeden Morgen'), config: {'mode': 'schedule', 'hour': 7, 'minute': 0, 'days': 'weekdays'}),
+    FlowNode(id: 'n2', type: FlowNodeType.tool, title: _t('Nachrichten holen'), config: {'tool': 'news', 'args': {'query': _t('KI')}}),
+    FlowNode(id: 'n3', type: FlowNodeType.agent, title: _t('Zusammenfassen'), config: {'prompt': _t('Fasse {{vorher}} in 5 Punkten zusammen.')}),
+    FlowNode(id: 'n4', type: FlowNodeType.condition, title: _t('Wichtig?'), config: {'contains': _t('KI')}),
+    FlowNode(id: 'n5', type: FlowNodeType.notify, title: _t('Push-Nachricht'), config: {'title': _t('Tech-News'), 'text': '{{vorher}}'}),
+    FlowNode(id: 'n6', type: FlowNodeType.save, title: _t('Als Notiz'), config: {'mode': 'memory'}),
   ]);
   wf.connect('n1', 'n2');
   wf.connect('n2', 'n3');
@@ -215,13 +222,13 @@ Future<void> _demo() async {
   wf.connect('n3', 'n6');
   wf.layout(dx: 300, dy: 150);
   wf.lastRun = now.subtract(const Duration(hours: 2));
-  wf.lastStatus = 'Erfolgreich';
-  final wf2 = Workflow(id: 'f2', name: 'Schirm-Erinnerung')
+  wf.lastStatus = _t('Erfolgreich');
+  final wf2 = Workflow(id: 'f2', name: _t('Schirm-Erinnerung'))
     ..nodes.addAll([
-      FlowNode(id: 'n1', type: FlowNodeType.trigger, title: 'Mo–Fr 17:00', config: {'mode': 'schedule', 'hour': 17, 'minute': 0, 'days': 'weekdays'}),
-      FlowNode(id: 'n2', type: FlowNodeType.tool, title: 'Wetter morgen', config: {'tool': 'weather', 'args': {'location': 'Wien'}}),
-      FlowNode(id: 'n3', type: FlowNodeType.condition, title: 'Regen?', config: {'contains': 'Regen'}),
-      FlowNode(id: 'n4', type: FlowNodeType.notify, title: 'Erinnern'),
+      FlowNode(id: 'n1', type: FlowNodeType.trigger, title: _t('Mo–Fr 17:00'), config: {'mode': 'schedule', 'hour': 17, 'minute': 0, 'days': 'weekdays'}),
+      FlowNode(id: 'n2', type: FlowNodeType.tool, title: _t('Wetter morgen'), config: {'tool': 'weather', 'args': {'location': _t('Wien')}}),
+      FlowNode(id: 'n3', type: FlowNodeType.condition, title: _t('Regen?'), config: {'contains': _t('Regen')}),
+      FlowNode(id: 'n4', type: FlowNodeType.notify, title: _t('Erinnern')),
     ]);
   wf2.connect('n1', 'n2');
   wf2.connect('n2', 'n3');
@@ -232,77 +239,77 @@ Future<void> _demo() async {
   }
   app.skills.upsert(Skill(
       id: 'u-amazon',
-      name: 'Amazon Suche',
-      when: 'Produkte auf Amazon suchen und vergleichen',
-      instructions: '1. Auf amazon.de suchen\n2. Die besten 5 mit Preis und Link nennen',
+      name: _t('Amazon Suche'),
+      when: _t('Produkte auf Amazon suchen und vergleichen'),
+      instructions: _t('1. Auf amazon.de suchen\n2. Die besten 5 mit Preis und Link nennen'),
       tools: ['site_search', 'web_search'],
       icon: 'shopping',
       internet: 'allow',
       output: 'cards'));
-  final views = Conversation(id: 'c5', title: 'Ansichten')
+  final views = Conversation(id: 'c5', title: _t('Ansichten'))
     ..updated = now
     ..entries.addAll([
-      ChatEntry(role: 'user', text: '/amazon ski unterwäsche merino für männer'),
-      ChatEntry(role: 'assistant', skill: 'Amazon Suche', view: 'cards', durationMs: 35000, via: 'Lokal · Gemma 4 12B',
-          text: 'Drei gute Merino-Sets für den Skitag:\n\n- **Merino-tech Set** – 49,99 € – warm, weich – https://www.amazon.de/dp/B01\n'
-              '- **DANISH ENDURANCE Thermo** – 39,95 € – mit Reißverschluss – https://www.amazon.de/dp/B02\n- **Icebreaker 200 Oasis** – 89,90 € – sehr langlebig – https://www.amazon.de/dp/B03',
+      ChatEntry(role: 'user', text: _t('/amazon ski unterwäsche merino für männer')),
+      ChatEntry(role: 'assistant', skill: _t('Amazon Suche'), view: 'cards', durationMs: 35000, via: 'Lokal · Gemma 4 12B',
+          text: _t('Drei gute Merino-Sets für den Skitag:\n\n- **Merino-tech Set** – 49,99 € – warm, weich – https://www.amazon.de/dp/B01\n'
+              '- **DANISH ENDURANCE Thermo** – 39,95 € – mit Reißverschluss – https://www.amazon.de/dp/B02\n- **Icebreaker 200 Oasis** – 89,90 € – sehr langlebig – https://www.amazon.de/dp/B03'),
           cards: [
-            {'title': 'Merino-tech Set', 'link': 'https://www.amazon.de/dp/B01', 'note': '49,99 € · warm, weich', 'tag': 'Preistipp', 'image': _img('merino1')},
-            {'title': 'DANISH ENDURANCE Thermo', 'link': 'https://www.amazon.de/dp/B02', 'note': '39,95 € · mit Reißverschluss', 'image': _img('merino2')},
-            {'title': 'Icebreaker 200 Oasis', 'link': 'https://www.amazon.de/dp/B03', 'note': '89,90 € · sehr langlebig', 'image': _img('merino3')},
+            {'title': 'Merino-tech Set', 'link': 'https://www.amazon.de/dp/B01', 'note': _t('49,99 € · warm, weich'), 'tag': _t('Preistipp'), 'image': _img('merino1')},
+            {'title': 'DANISH ENDURANCE Thermo', 'link': 'https://www.amazon.de/dp/B02', 'note': _t('39,95 € · mit Reißverschluss'), 'image': _img('merino2')},
+            {'title': 'Icebreaker 200 Oasis', 'link': 'https://www.amazon.de/dp/B03', 'note': _t('89,90 € · sehr langlebig'), 'image': _img('merino3')},
           ]),
-      ChatEntry(role: 'user', text: 'Vergleich die drei als Tabelle'),
+      ChatEntry(role: 'user', text: _t('Vergleich die drei als Tabelle')),
       ChatEntry(role: 'assistant', view: 'table', durationMs: 4000,
-          text: 'Im Vergleich:\n\n| Set | Preis | Merino | Besonderheit |\n|---|---|---|---|\n| Merino-tech | 49,99 € | 100 % | weich |\n'
-              '| DANISH ENDURANCE | 39,95 € | 80 % | Reißverschluss |\n| Icebreaker 200 | 89,90 € | 100 % | langlebig |'),
-      ChatEntry(role: 'user', text: 'Was muss ich für den Skiurlaub packen? Als Checkliste'),
+          text: _t('Im Vergleich:\n\n| Set | Preis | Merino | Besonderheit |\n|---|---|---|---|\n| Merino-tech | 49,99 € | 100 % | weich |\n'
+              '| DANISH ENDURANCE | 39,95 € | 80 % | Reißverschluss |\n| Icebreaker 200 | 89,90 € | 100 % | langlebig |')),
+      ChatEntry(role: 'user', text: _t('Was muss ich für den Skiurlaub packen? Als Checkliste')),
       ChatEntry(role: 'assistant', view: 'list', checked: [0, 2], durationMs: 3000,
-          text: 'Deine Packliste:\n\n- [ ] Skipass und Ausweis\n- [ ] Helm und Brille\n- [ ] Merino-Unterwäsche\n- [ ] Sonnencreme\n- [ ] Ladegerät'),
-      ChatEntry(role: 'user', text: 'Wie wachse ich meine Ski? Schritt für Schritt'),
+          text: _t('Deine Packliste:\n\n- [ ] Skipass und Ausweis\n- [ ] Helm und Brille\n- [ ] Merino-Unterwäsche\n- [ ] Sonnencreme\n- [ ] Ladegerät')),
+      ChatEntry(role: 'user', text: _t('Wie wachse ich meine Ski? Schritt für Schritt')),
       ChatEntry(role: 'assistant', view: 'steps', durationMs: 3500,
-          text: 'So geht es:\n\n1. **Reinigen** – Belag mit Base Cleaner säubern\n2. **Wachs auftragen** – Bügeleisen auf 120 °C, Wachs auftropfen\n'
-              '3. **Abkühlen** – mindestens 30 Minuten\n4. **Abziehen** – mit der Plexiklinge von vorne nach hinten\n5. **Ausbürsten** – Struktur freilegen'),
+          text: _t('So geht es:\n\n1. **Reinigen** – Belag mit Base Cleaner säubern\n2. **Wachs auftragen** – Bügeleisen auf 120 °C, Wachs auftropfen\n'
+              '3. **Abkühlen** – mindestens 30 Minuten\n4. **Abziehen** – mit der Plexiklinge von vorne nach hinten\n5. **Ausbürsten** – Struktur freilegen')),
     ]);
   app.conversations.add(views);
   // Für die Webseite: Web-Job mit Karten
-  final bikes = Conversation(id: 'c6', title: 'E-Bikes unter 2.000 €')
+  final bikes = Conversation(id: 'c6', title: _t('E-Bikes unter 2.000 €'))
     ..updated = now
     ..pinned = true
     ..icon = 'rakete'
     ..color = 'gruen'
     ..entries.addAll([
-      ChatEntry(role: 'user', text: 'Finde die 3 günstigsten E-Bikes unter 2.000 € – Lieferung bis Weihnachten'),
+      ChatEntry(role: 'user', text: _t('Finde die 3 günstigsten E-Bikes unter 2.000 € – Lieferung bis Weihnachten')),
       ChatEntry(role: 'assistant', view: 'cards', durationMs: 48000, via: 'Lokal · Qwen3.5 4B', tokensPerSecond: 41.2,
           steps: [
-            StepLog(step: 1, tool: 'web_search', thought: 'Ich suche aktuelle Angebote.', args: {'query': 'E-Bike unter 2000 Euro lieferbar'}, observation: '24 Angebote', durationMs: 2100),
-            StepLog(step: 2, tool: 'browse', thought: 'Ich vergleiche Preise auf geizhals.at.', args: {'url': 'https://geizhals.at'}, observation: '3 Shops verglichen', durationMs: 5200),
-            StepLog(step: 3, thought: 'Ich prüfe Lieferzeiten und fasse zusammen.'),
+            StepLog(step: 1, tool: 'web_search', thought: _t('Ich suche aktuelle Angebote.'), args: {'query': _t('E-Bike unter 2000 Euro lieferbar')}, observation: _t('24 Angebote'), durationMs: 2100),
+            StepLog(step: 2, tool: 'browse', thought: _t('Ich vergleiche Preise auf geizhals.at.'), args: {'url': 'https://geizhals.at'}, observation: _t('3 Shops verglichen'), durationMs: 5200),
+            StepLog(step: 3, thought: _t('Ich prüfe Lieferzeiten und fasse zusammen.')),
           ],
-          text: 'Hier sind die drei günstigsten – alle **vor Weihnachten lieferbar**:\n\n'
-              '1. **City E1** – 1.499 € – 500 Wh, bis 90 km\n2. **Urban 7** – 1.689 € – leicht, Riemenantrieb\n3. **Trek Go** – 1.899 € – Federgabel, 625 Wh',
+          text: _t('Hier sind die drei günstigsten – alle **vor Weihnachten lieferbar**:\n\n'
+              '1. **City E1** – 1.499 € – 500 Wh, bis 90 km\n2. **Urban 7** – 1.689 € – leicht, Riemenantrieb\n3. **Trek Go** – 1.899 € – Federgabel, 625 Wh'),
           cards: [
-            {'title': 'City E1', 'link': 'https://geizhals.at/1', 'note': '1.499 € · 500 Wh · bis 90 km', 'tag': 'Günstigster', 'image': _img('bike1')},
-            {'title': 'Urban 7', 'link': 'https://geizhals.at/2', 'note': '1.689 € · leicht · Riemen', 'image': _img('bike2')},
-            {'title': 'Trek Go', 'link': 'https://geizhals.at/3', 'note': '1.899 € · Federgabel · 625 Wh', 'image': _img('bike3')},
+            {'title': 'City E1', 'link': 'https://geizhals.at/1', 'note': _t('1.499 € · 500 Wh · bis 90 km'), 'tag': _t('Günstigster'), 'image': _img('bike1')},
+            {'title': 'Urban 7', 'link': 'https://geizhals.at/2', 'note': _t('1.689 € · leicht · Riemen'), 'image': _img('bike2')},
+            {'title': 'Trek Go', 'link': 'https://geizhals.at/3', 'note': _t('1.899 € · Federgabel · 625 Wh'), 'image': _img('bike3')},
           ]),
-      ChatEntry(role: 'user', text: 'Merk dir das City E1 – ich schau es mir am Samstag an'),
-      ChatEntry(role: 'assistant', text: 'Gemerkt! Soll ich dich am Samstag um 9 Uhr erinnern?', durationMs: 900),
+      ChatEntry(role: 'user', text: _t('Merk dir das City E1 – ich schau es mir am Samstag an')),
+      ChatEntry(role: 'assistant', text: _t('Gemerkt! Soll ich dich am Samstag um 9 Uhr erinnern?'), durationMs: 900),
     ]);
   app.conversations.insert(0, bikes);
   // Für die Webseite: Wetterkarte
   String iso(int plus) => now.add(Duration(days: plus)).toIso8601String().substring(0, 10);
-  final wetter = Conversation(id: 'c7', title: 'Wetter in Wien')
+  final wetter = Conversation(id: 'c7', title: _t('Wetter in Wien'))
     ..updated = now
     ..entries.addAll([
-      ChatEntry(role: 'user', text: 'Wie wird das Wetter am Wochenende in Wien?'),
+      ChatEntry(role: 'user', text: _t('Wie wird das Wetter am Wochenende in Wien?')),
       ChatEntry(
           role: 'assistant',
           durationMs: 1200,
           via: 'Lokal · Qwen3.5 4B',
-          text: 'In **Wien** bleibt es am Wochenende winterlich: Samstag leichter Schneefall bei −1 bis 3 °C, '
-              'Sonntag lockert es auf, 0 bis 4 °C. Für den Christkindlmarkt am Sonntagnachmittag passt es gut.',
+          text: _t('In **Wien** bleibt es am Wochenende winterlich: Samstag leichter Schneefall bei −1 bis 3 °C, '
+              'Sonntag lockert es auf, 0 bis 4 °C. Für den Christkindlmarkt am Sonntagnachmittag passt es gut.'),
           weather: weatherCardData({
-            'name': 'Wien'
+            'name': _t('Wien')
           }, {
             'current': {'temperature_2m': 2.4, 'weather_code': 71},
             'daily': {
@@ -312,39 +319,45 @@ Future<void> _demo() async {
               'temperature_2m_max': [3, 2, 4, 6, 5, 4, 2],
               'precipitation_probability_max': [70, 80, 20, 10, 60, 25, 5],
             },
-          }, 0).cast<String, dynamic>()),
+          }, 0, english: appLang == 'en').cast<String, dynamic>()),
     ]);
   app.conversations.insert(1, wetter);
   // Für die Webseite: Begleiten mit Bericht
-  final termin = Conversation(id: 'c8', title: 'Friseurtermin buchen')
+  final termin = Conversation(id: 'c8', title: _t('Friseurtermin buchen'))
     ..updated = now
     ..entries.addAll([
-      ChatEntry(role: 'user', text: '/begleiten Buche mir einen Friseurtermin am Montag zwischen 17 und 18 Uhr in 1170 Wien'),
+      ChatEntry(role: 'user', text: _t('/begleiten Buche mir einen Friseurtermin am Montag zwischen 17 und 18 Uhr in 1170 Wien')),
       ChatEntry(
           role: 'assistant',
           durationMs: 94000,
           via: 'Lokal · Qwen3.5 4B',
-          text: 'Erledigt: **Montag, 17:20 Uhr** – Haarschnitt im Studio Hernals (1170 Wien), 29 €.\n\n'
+          text: _t('Erledigt: **Montag, 17:20 Uhr** – Haarschnitt im Studio Hernals (1170 Wien), 29 €.\n\n'
               'Vor dem Buchen habe ich dich gefragt – du hast „Termin buchen“ freigegeben. '
-              'Die Seite zeigt die Bestätigung, eine E-Mail ist unterwegs.',
+              'Die Seite zeigt die Bestätigung, eine E-Mail ist unterwegs.'),
           report: [
-            {'n': '1', 'was': 'Seite geöffnet', 'warum': 'Start der Terminbuchung', 'ergebnis': 'Auswahl der Leistung', 'art': 'schritt'},
-            {'n': '2', 'was': '„Friseurservice“ gewählt', 'warum': 'Du möchtest einen Haarschnitt, nicht Styling', 'ergebnis': 'weiter zur Filialsuche', 'art': 'wahl'},
-            {'n': '3', 'was': 'Ort „1170 Wien“ eingetragen', 'warum': 'Steht in deinem Auftrag', 'ergebnis': '3 Studios gefunden', 'art': 'wahl'},
-            {'n': '4', 'was': 'Montag, 17:20 Uhr gewählt', 'warum': 'Einziger freier Termin im Zeitfenster 17–18 Uhr', 'ergebnis': 'Termin vorgemerkt', 'art': 'wahl'},
-            {'n': '', 'was': 'Welches Profil aus „Meine Daten“?', 'warum': 'Deine Antwort', 'ergebnis': 'Privat – nur Name und E-Mail', 'art': 'du'},
-            {'n': '5', 'was': 'Kontaktdaten ausgefüllt', 'warum': 'Aus dem Profil „Privat“', 'ergebnis': 'Formular ohne Fehler', 'art': 'schritt'},
-            {'n': '', 'was': '„Termin buchen“ – deine Entscheidung', 'warum': 'Mo., 17:20 Uhr · Haarschnitt · 29 €', 'ergebnis': 'von dir freigegeben', 'art': 'du'},
-            {'n': '6', 'was': 'Bestätigung der Seite geprüft', 'warum': 'Erst dann gilt der Auftrag als erledigt', 'ergebnis': '„Ihr Termin ist gebucht“', 'art': 'schritt'},
+            {'n': '1', 'was': _t('Seite geöffnet'), 'warum': _t('Start der Terminbuchung'), 'ergebnis': _t('Auswahl der Leistung'), 'art': 'schritt'},
+            {'n': '2', 'was': _t('„Friseurservice“ gewählt'), 'warum': _t('Du möchtest einen Haarschnitt, nicht Styling'), 'ergebnis': _t('weiter zur Filialsuche'), 'art': 'wahl'},
+            {'n': '3', 'was': _t('Ort „1170 Wien“ eingetragen'), 'warum': _t('Steht in deinem Auftrag'), 'ergebnis': _t('3 Studios gefunden'), 'art': 'wahl'},
+            {'n': '4', 'was': _t('Montag, 17:20 Uhr gewählt'), 'warum': _t('Einziger freier Termin im Zeitfenster 17–18 Uhr'), 'ergebnis': _t('Termin vorgemerkt'), 'art': 'wahl'},
+            {'n': '', 'was': _t('Welches Profil aus „Meine Daten“?'), 'warum': _t('Deine Antwort'), 'ergebnis': _t('Privat – nur Name und E-Mail'), 'art': 'du'},
+            {'n': '5', 'was': _t('Kontaktdaten ausgefüllt'), 'warum': _t('Aus dem Profil „Privat“'), 'ergebnis': _t('Formular ohne Fehler'), 'art': 'schritt'},
+            {'n': '', 'was': _t('„Termin buchen“ – deine Entscheidung'), 'warum': _t('Mo., 17:20 Uhr · Haarschnitt · 29 €'), 'ergebnis': _t('von dir freigegeben'), 'art': 'du'},
+            {'n': '6', 'was': _t('Bestätigung der Seite geprüft'), 'warum': _t('Erst dann gilt der Auftrag als erledigt'), 'ergebnis': _t('„Ihr Termin ist gebucht“'), 'art': 'schritt'},
           ]),
     ]);
   app.conversations.insert(2, termin);
   app.flows.state['f1'] = {'n1': 'done', 'n2': 'done', 'n3': 'done', 'n4': 'running', 'n5': 'pending', 'n6': 'done'};
 
-  await app.memory.add('Arbeitet in Wien als Solution Manager für KI.', category: 'person');
-  await app.memory.add('Mag kurze Antworten mit Stichpunkten.', category: 'vorliebe');
-  await app.memory.add('Montags um 9 Uhr Team-Meeting.', category: 'routine', confirmed: false);
+  await app.memory.add(_t('Arbeitet in Wien als Solution Manager für KI.'), category: 'person');
+  await app.memory.add(_t('Mag kurze Antworten mit Stichpunkten.'), category: 'vorliebe');
+  await app.memory.add(_t('Montags um 9 Uhr Team-Meeting.'), category: 'routine', confirmed: false);
 }
+
+/// Im Test gibt es keine System-Emojis – als Ersatzschrift mitgeben, sonst stehen leere Kästchen da.
+ThemeData _withEmoji(ThemeData t) => t.copyWith(
+      textTheme: t.textTheme.apply(fontFamilyFallback: const ['NotoColorEmoji']),
+      chipTheme: t.chipTheme.copyWith(labelStyle: t.chipTheme.labelStyle?.copyWith(fontFamilyFallback: const ['NotoColorEmoji'])),
+    );
 
 Future<void> _shot(WidgetTester tester, String name, Size size, Widget home, {bool warm = false, bool slate = false, double dpr = 1.0, Future<void> Function()? after}) async {
   tester.view.physicalSize = size * dpr;
@@ -353,8 +366,8 @@ Future<void> _shot(WidgetTester tester, String name, Size size, Widget home, {bo
     controller: app,
     child: MaterialApp(
       debugShowCheckedModeBanner: false,
-      theme: slate ? buildTheme(Brightness.dark, slate: true) : buildTheme(Brightness.light, warm: warm),
-      darkTheme: slate ? buildTheme(Brightness.dark, slate: true) : buildTheme(Brightness.dark),
+      theme: _withEmoji(slate ? buildTheme(Brightness.dark, slate: true) : buildTheme(Brightness.light, warm: warm)),
+      darkTheme: _withEmoji(slate ? buildTheme(Brightness.dark, slate: true) : buildTheme(Brightness.dark)),
       themeMode: warm ? ThemeMode.light : ThemeMode.dark,
       navigatorKey: slate ? ShellControls.navigatorKey : null,
       // wie in der App: Seitenleiste (Mac) und schwebende Figur liegen über dem Navigator
@@ -417,33 +430,56 @@ void main() {
     }
     await _font('Inter', [for (final w in ['Regular', 'Medium', 'SemiBold', 'Bold']) 'assets/fonts/Inter-$w.ttf']);
     await _font('JetBrainsMono', ['assets/fonts/JetBrainsMono-Regular.ttf', 'assets/fonts/JetBrainsMono-Medium.ttf']);
+    const emoji = '/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf';
+    if (File(emoji).existsSync()) await _font('NotoColorEmoji', [emoji]);
     final root = _flutterRoot();
     await _font('MaterialIcons', ['$root/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf']);
   });
 
   // Bilder für die Webseite: hell & warm (Farbstil „Belvin“), doppelte Auflösung
-  testWidgets('Marketing-Bilder', (tester) async {
+  // Je Sprache ein Satz: m_…_de.png und m_…_en.png
+  for (final lang in ['de', 'en']) testWidgets('Marketing-Bilder $lang', (tester) async {
+    // eigener leerer Speicher je Sprache, Sprache schon beim Start gesetzt
+    final tmp = Directory.systemTemp.createTempSync('belvin_shots_$lang');
+    for (final d in ['support', 'docs', 'tmp', 'cache']) {
+      Directory('${tmp.path}/$d').createSync(recursive: true);
+    }
+    final paths = PathProviderPlatform.instance;
+    PathProviderPlatform.instance = _Paths(tmp.path);
+    addTearDown(() {
+      PathProviderPlatform.instance = paths;
+      appLang = 'de';
+      runReportExpanded = false;
+    });
+    runReportExpanded = false;
     app = AppController()..headless = true;
     await tester.runAsync(() async {
       await app.init();
+      await app.setLanguage(lang);
       await _demo();
     });
-    app.settings.uiStyle = 'begleiter';
+    app.settings
+      ..uiStyle = 'begleiter'
+      ..tipsDismissed = 'start'; // Einstiegskarte ausblenden – die App ist eingerichtet
+    // zeitlose Figur (ohne Weihnachtsmütze & Co.) und echte, weiche Schatten statt der schwarzen Test-Umrisse
+    JunelsLook.seasonal = false;
+    debugDisableShadows = false;
+    final onError = FlutterError.onError;
     // Ein Morgen, wie ihn das Startbild zeigt: Regen (Figur mit Schirm), nächster Termin, Morgen-Übersicht,
     // eine Freigabe, eine laufende Sache und etwas Neues
     final today = DateTime.now();
     DateTime at(int h, int m) => DateTime(today.year, today.month, today.day, h, m);
     TodayPanel.clock = () => at(8, 10);
     String day(int i) => at(12, 0).add(Duration(days: i)).toIso8601String().substring(0, 10);
-    app.conversations.add(Conversation(id: 'c-himmel', title: 'Wetter heute')
+    app.conversations.add(Conversation(id: 'c-himmel', title: _t('Wetter heute'))
       ..updated = at(7, 2)
       ..seen = at(7, 30)
       ..entries.add(ChatEntry(
           role: 'assistant',
-          text: 'Wetter für Wien.',
+          text: _t('Wetter für Wien.'),
           time: at(8, 5),
           weather: weatherCardData({
-            'name': 'Wien'
+            'name': _t('Wien')
           }, {
             'current': {'temperature_2m': 6.2, 'weather_code': 61, 'wind_speed_10m': 14},
             'daily': {
@@ -453,35 +489,35 @@ void main() {
               'temperature_2m_max': [8, 6, 4, 6, 5, 4, 2],
               'precipitation_probability_max': [70, 80, 20, 10, 60, 25, 5],
             },
-          }, 0).cast<String, dynamic>())));
+          }, 0, english: appLang == 'en').cast<String, dynamic>())));
     app.prompts.removeWhere((x) => x.title == 'Morgen-Übersicht');
-    app.prompts.add(SavedPrompt(id: 'p-morgen', title: 'Morgen-Übersicht', text: 'Termine, Wetter, Nachrichten', schedule: ScheduleKind.daily, hour: 7, minute: 0, lastRun: at(7, 0)));
+    app.prompts.add(SavedPrompt(id: 'p-morgen', title: 'Morgen-Übersicht', text: _t('Termine, Wetter, Nachrichten'), schedule: ScheduleKind.daily, hour: 7, minute: 0, lastRun: at(7, 0)));
     app.feed.entries.add(ChatEntry(
         role: 'assistant',
         time: at(7, 1),
         originId: 'prompt:p-morgen',
-        text: 'Heute zwei Termine: 14:00 Zahnarzt Dr. Huber, 18:30 Elternabend. Regen bis mittags, 4 bis 8 °C – Schirm einpacken.'));
+        text: _t('Heute zwei Termine: 14:00 Zahnarzt Dr. Huber, 18:30 Elternabend. Regen bis mittags, 4 bis 8 °C – Schirm einpacken.')));
     app.settings.feedSeen = at(7, 5);
-    app.nextEvent = CalendarEvent('Zahnarzt Dr. Huber', at(14, 0), at(14, 45));
+    app.nextEvent = CalendarEvent(_t('Zahnarzt Dr. Huber'), at(14, 0), at(14, 45));
     final mail = app.conversations.firstWhere((c) => c.id == 'c4')
       ..updated = at(7, 40)
       ..seen = at(7, 41)
       ..entries.addAll([
-        ChatEntry(role: 'user', text: 'Schreib Sarah, dass der Workshop am Donnerstag um 10 Uhr startet.', time: at(7, 39)),
-        ChatEntry(role: 'assistant', text: 'Die Mail an Sarah ist fertig. Soll ich sie senden?', time: at(7, 40)),
+        ChatEntry(role: 'user', text: _t('Schreib Sarah, dass der Workshop am Donnerstag um 10 Uhr startet.'), time: at(7, 39)),
+        ChatEntry(role: 'assistant', text: _t('Die Mail an Sarah ist fertig. Soll ich sie senden?'), time: at(7, 40)),
       ]);
-    mail.entries.last.actions.add({'status': 'pending', 'name': 'Sarah Berger', 'subject': 'Workshop am Donnerstag, 10 Uhr'});
+    mail.entries.last.actions.add({'status': 'pending', 'name': 'Sarah Berger', 'subject': _t('Workshop am Donnerstag, 10 Uhr')});
     final busy = app.conversations.firstWhere((c) => c.id == 'c3')
       ..updated = at(8, 8)
       ..seen = at(8, 9)
       ..entries.addAll([
-        ChatEntry(role: 'user', text: 'Such mir die drei besten Staubsauger-Roboter unter 400 € und prüf, wann ich Zeit für die Abholung habe.', time: at(8, 7)),
+        ChatEntry(role: 'user', text: _t('Such mir die drei besten Staubsauger-Roboter unter 400 € und prüf, wann ich Zeit für die Abholung habe.'), time: at(8, 7)),
         ChatEntry(role: 'assistant', text: '', time: at(8, 8)),
       ]);
     busy.entries.last.steps.addAll([
       StepLog(step: 1, tool: 'web_search'),
       StepLog(step: 2, tool: 'open_page', args: {'url': 'https://geizhals.at/staubsauger-roboter'}),
-      StepLog(step: 3, tool: 'calendar_list', thought: 'Zwei Angebote passen. Ich gleiche das mit deinem Kalender ab.'),
+      StepLog(step: 3, tool: 'calendar_list', thought: _t('Zwei Angebote passen. Ich gleiche das mit deinem Kalender ab.')),
     ]);
     app.running = true;
     app.runningConvId = busy.id;
@@ -538,9 +574,9 @@ void main() {
     }
     for (final e in shots.entries) {
       try {
-        await _shot(tester, e.key, e.value.$1, e.value.$2, slate: true, dpr: 2, after: e.key == 'm_quick' ? () => tester.tap(find.byTooltip('Schnellmenü – ziehen zum Verschieben').first) : null);
+        await _shot(tester, '${e.key}_$lang', e.value.$1, e.value.$2, slate: true, dpr: 2, after: e.key == 'm_quick' ? () => tester.tap(find.byTooltip(tr('Schnellmenü – ziehen zum Verschieben')).first) : null);
         // ignore: avoid_print
-        print('Bild: ${e.key}');
+        print('Bild: ${e.key}_$lang');
       } catch (err) {
         // ignore: avoid_print
         print('Bild ${e.key} fehlgeschlagen: $err');
@@ -551,6 +587,9 @@ void main() {
     tester.view.resetPhysicalSize();
     tester.view.resetDevicePixelRatio();
     await tester.pumpWidget(const SizedBox());
+    JunelsLook.seasonal = true;
+    debugDisableShadows = true;
+    FlutterError.onError = onError;
   });
 
   // Design „Begleiter“: die neuen Ansichten am Handy und am Mac, zum Ansehen nach jedem Umbau
@@ -763,7 +802,7 @@ void main() {
             'temperature_2m_max': [temp + 2, 2, 4, 6, 5, 4, 2],
             'precipitation_probability_max': [70, 80, 20, 10, 60, 25, 5],
           },
-        }, 0).cast<String, dynamic>());
+        }, 0, english: appLang == 'en').cast<String, dynamic>());
     final sky = Conversation(id: 'c-himmel', title: 'Wetter heute');
     app.conversations.add(sky);
     final prep = <String, void Function()>{

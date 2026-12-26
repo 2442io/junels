@@ -2,6 +2,8 @@
 
 import 'dart:math';
 
+import '../l10n.dart';
+
 String newId() {
   final r = Random();
   return '${DateTime.now().millisecondsSinceEpoch.toRadixString(36)}${r.nextInt(1 << 32).toRadixString(36)}';
@@ -1290,10 +1292,10 @@ class SavedPrompt {
   String get timeLabel => '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
 
   String get scheduleLabel => switch (schedule) {
-        ScheduleKind.off => 'Nur per Klick',
-        ScheduleKind.daily => 'Täglich $timeLabel',
-        ScheduleKind.weekdays => 'Mo–Fr $timeLabel',
-        ScheduleKind.weekly => 'Jeden ${weekdayNames[weekday - 1]} $timeLabel',
+        ScheduleKind.off => tr('Nur per Klick'),
+        ScheduleKind.daily => '${tr('Täglich')} $timeLabel',
+        ScheduleKind.weekdays => '${tr('Mo–Fr')} $timeLabel',
+        ScheduleKind.weekly => '${tr('Jeden')} ${tr(weekdayNames[weekday - 1])} $timeLabel',
       };
 
   bool _dayMatches(DateTime d) => switch (schedule) {
@@ -1369,7 +1371,7 @@ class SavedPrompt {
 /// Dauer lesbar: "8 s", "1 min 5 s", "1 h 2 min".
 String formatDuration(int ms) {
   final s = (ms / 1000).round();
-  if (ms < 10000) return '${(ms / 1000).toStringAsFixed(1).replaceAll('.', ',')} s';
+  if (ms < 10000) return '${(ms / 1000).toStringAsFixed(1).replaceAll('.', isEnglish ? '.' : ',')} s';
   if (s < 60) return '$s s';
   if (s < 3600) return '${s ~/ 60} min ${s % 60} s';
   return '${s ~/ 3600} h ${(s % 3600) ~/ 60} min';
