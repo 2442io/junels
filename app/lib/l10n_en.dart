@@ -2558,4 +2558,11 @@ const enStrings = <String, String>{
   'fertig': 'done',
   'offen': 'open',
   'Neue Download-Adresse: App-Updates und Stimmen kommen jetzt aus einem eigenen Belvin-Bereich auf GitHub, die Dateien heißen Belvin.dmg und Belvin.apk. Bitte diese Version auf allen Geräten installieren – ältere finden künftig keine Updates mehr': 'New download address: app updates and voices now come from a dedicated Belvin area on GitHub, the files are called Belvin.dmg and Belvin.apk. Please install this version on all devices – older ones will no longer find updates',
+  'Fakten-Check gegen erfundene Antworten: Fragen nach Filmen, Personen, Orten, Jahren und Zahlen schlägt Belvin zuerst nach, wenn das Internet für den Chat freigegeben ist. Danach gleicht er Titel, Namen, Jahre und Zahlen mit den Fundstellen ab – was dort fehlt, wird ausgebessert oder als „nicht bestätigt“ gekennzeichnet': 'Fact check against made-up answers: Belvin looks up questions about films, people, places, years and numbers first if the internet is allowed for the chat. It then compares titles, names, years and numbers with the results – anything missing is corrected or marked “not confirmed”',
+  '„Das stimmt nicht“ wirkt: Widersprichst du oder gibst du Daumen runter mit „Falsch“, sucht Belvin neu und wiederholt die alte Antwort nicht': '“That is wrong” has an effect: if you disagree or give a thumbs down with “Wrong”, Belvin searches again and does not repeat the old answer',
+  'Ehrlich ohne Internet: Unter Antworten auf Faktenfragen steht „Aus dem Gedächtnis des Modells, ungeprüft“ – mit dem Knopf „Nachprüfen“': 'Honest without internet: answers to factual questions are labelled “From the model’s memory, unchecked” – with a “Check” button',
+  'Titel, Namen und Zahlen in den Quellen gefunden': 'Titles, names and numbers found in the sources',
+  'Nicht bestätigt': 'Not confirmed',
+  'Aus dem Gedächtnis des Modells, ungeprüft': 'From the model’s memory, unchecked',
+  'Nachprüfen': 'Check',
 };

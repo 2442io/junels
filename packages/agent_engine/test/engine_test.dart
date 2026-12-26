@@ -3125,6 +3125,38 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
     check(evs.whereType<FinalAnswer>().isNotEmpty, 'danach kommt die Antwort');
   });
 
+  await group('Fakten-Check: nachschlagen, abgleichen, nicht wiederholen', () async {
+    const q1 = 'welche Weihnachtsfilme wie Kevin allein in New York, Kevin alleine Zuhause, Stirblangsam 1 und 2 kennst du noch?';
+    for (final q in [q1, 'worum geht es in diesem Film?', '"Die Weihnachtszeit" (1994)  meine ich was ist der Inhalt?', 'Wer war Mozart?', 'Wie hoch ist der Großglockner?', 'Wann wurde Wien gegründet?', 'Who directed Home Alone?']) {
+      check(isFactQuestion(q), 'Faktenfrage: $q');
+    }
+    for (final q in ['Warum ist der Himmel blau?', 'Wie geht es dir?', 'Was kannst du?', 'Wie entsteht ein Regenbogen?', 'Danke dir!', 'Schreib mir ein Gedicht', 'Wie mache ich unter Windows einen Screenshot?', 'Was ist eine Hypothek?']) {
+      check(!isFactQuestion(q), 'keine Faktenfrage: $q');
+    }
+    for (final q in ['das ist nicht korrekt', 'Das stimmt nicht!', 'falsch', 'Den Film gibt es gar nicht', 'Bist du sicher?', 'Bitte prüf das mit Quellen nach.', 'Das ist frei erfunden', 'That is not correct. Please check that with sources.']) {
+      check(wantsRecheck(q), 'Widerspruch: $q');
+    }
+    for (final q in ['Danke, das passt', 'Welche Filme gibt es noch?', 'Schreib das bitte kürzer']) {
+      check(!wantsRecheck(q), 'kein Widerspruch: $q');
+    }
+    const wrong = 'Ich kenne auch "Die Weihnachtszeit" (1994) und "Die Weihnachtszeit 2" (2002), die beide von John Hughes geschrieben wurden.';
+    final turns = [(true, q1), (false, wrong)];
+    check(factQuery(q1, const []).contains('weihnachtsfilme') && !factQuery(q1, const []).contains('kennst'), 'Suche: ${factQuery(q1, const [])}');
+    check(factQuery('worum geht es in diesem Film?', turns).contains('weihnachtszeit'), 'Bezug: ${factQuery('worum geht es in diesem Film?', turns)}');
+    check(factQuery('das ist nicht korrekt', turns).contains('weihnachtsfilme'), 'Widerspruch sucht die ursprüngliche Frage: ${factQuery('das ist nicht korrekt', turns)}');
+    const ev = 'Die besten Filme für die Weihnachtszeit: „Schöne Bescherung“ (1989) von John Hughes, Der kleine Lord (1980). Das Budget lag bei 27.000.000 Dollar.';
+    final bad = checkFacts(wrong, ev);
+    check([for (final c in bad) if (!c.confirmed) c.text].join('|') == 'Die Weihnachtszeit (1994)|Die Weihnachtszeit 2 (2002)', 'erfundene Titel erkannt: $bad');
+    final good = checkFacts('Zum Beispiel „Schöne Bescherung“ (1989) und **Der kleine Lord** (1980). Das Budget: 27.000.000 Dollar.', ev);
+    check(good.length == 3 && good.every((c) => c.confirmed), 'belegte Angaben bestätigt: $good');
+    final swap = checkFacts('„Schöne Bescherung“ (1980)', ev);
+    check(swap.length == 1, 'Titel und Jahr gehören zusammen: $swap');
+    check(withoutSaid(bad, '"Die Weihnachtszeit" (1994) meine ich').length == bad.length - 1, 'vom Nutzer Genanntes zählt nicht');
+    final marked = markUnconfirmed(wrong, bad);
+    check(marked.contains('"Die Weihnachtszeit" (1994) _(nicht bestätigt)_ und'), 'gekennzeichnet: $marked');
+    check(sameAnswer(wrong, 'Entschuldigung. $wrong') && !sameAnswer(wrong, 'Schöne Bescherung mit Chevy Chase ist ein Klassiker von 1989.'), 'Wiederholung erkannt');
+  });
+
   await group('Quellen prüfen, bevor sie genannt werden', () async {
     final a = stripUnverifiedSources(
         'Das Bundesrechenzentrum hat seinen Sitz in Bonn. Quelle: offizielle Website des Bundesrechenzentrums (https://www.brz.bund.de).', 'Erzähl mir etwas');

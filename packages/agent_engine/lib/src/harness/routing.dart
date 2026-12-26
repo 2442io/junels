@@ -2,6 +2,8 @@
 /// und welches muss es benutzen? Reine Logik – im Test-Satz geprüft (test/agent_cases).
 library;
 
+import '../agent/fact_check.dart';
+
 /// Kurzbeschreibung eines Werkzeugs für die Auswahl (Name reicht für eingebaute Werkzeuge).
 typedef ToolInfo = ({String name, String title, String description});
 
@@ -44,6 +46,8 @@ class ToolRouter {
     }
     // „Was ist Snaff.ai?“, „Was kann Mouse Bot?“: unbekannter Name → nachschlagen statt erfinden
     if (asksAboutName(text)) return 'web_search';
+    // Filme, Personen, Jahre, Zahlen: nachschlagen statt aus dem Gedächtnis
+    if (isFactQuestion(text) && !RegExp(r'\b(mein\w*|unser\w*|hab\w* ich|ich hab\w*|my|our|(have|did|do) i)\b', caseSensitive: false).hasMatch(text)) return 'web_search';
     return null;
   }
 

@@ -22,6 +22,11 @@ const changelog = <(String, List<String>)>[
   ('1.233.1', [
     'Chat nutzt breite Fenster: Verlauf und Eingabefeld wachsen am Mac mit der Fensterbreite mit (bisher fest 820 breit) – links und rechts bleibt nur ein schmaler Rand. Bei sehr breiten Fenstern ist bei 1400 Schluss, damit Zeilen lesbar bleiben',
   ]),
+  ('1.235.0', [
+    'Fakten-Check gegen erfundene Antworten: Fragen nach Filmen, Personen, Orten, Jahren und Zahlen schlägt Belvin zuerst nach, wenn das Internet für den Chat freigegeben ist. Danach gleicht er Titel, Namen, Jahre und Zahlen mit den Fundstellen ab – was dort fehlt, wird ausgebessert oder als „nicht bestätigt“ gekennzeichnet',
+    '„Das stimmt nicht“ wirkt: Widersprichst du oder gibst du Daumen runter mit „Falsch“, sucht Belvin neu und wiederholt die alte Antwort nicht',
+    'Ehrlich ohne Internet: Unter Antworten auf Faktenfragen steht „Aus dem Gedächtnis des Modells, ungeprüft“ – mit dem Knopf „Nachprüfen“',
+  ]),
   ('1.234.1', [
     'Neue Download-Adresse: App-Updates und Stimmen kommen jetzt aus einem eigenen Belvin-Bereich auf GitHub, die Dateien heißen Belvin.dmg und Belvin.apk. Bitte diese Version auf allen Geräten installieren – ältere finden künftig keine Updates mehr',
   ]),

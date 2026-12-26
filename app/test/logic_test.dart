@@ -813,6 +813,10 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
     test('Wissensfragen beantwortet zuerst das Modell', () {
       expect(AppController.isKnowledgeQuestion('wie viele berge mit der höhe 4000 Meter gibt es in österreich?'), isTrue);
       expect(AppController.isKnowledgeQuestion('Wer war Mozart?'), isTrue);
+      expect(AppController.needsSource('Wer war Mozart?'), isTrue);
+      expect(AppController.needsSource('Warum ist der Himmel blau'), isFalse);
+      expect(AppController.needsSource('Wer ist mein Zahnarzt?'), isFalse);
+      expect(AppController.needsSource('"Die Weihnachtszeit" (1994)  meine ich was ist der Inhalt?'), isTrue);
       expect(AppController.isKnowledgeQuestion('Warum ist der Himmel blau'), isTrue);
       expect(AppController.isKnowledgeQuestion('Was kostet die Apple Aktie aktuell?'), isFalse);
       expect(AppController.isKnowledgeQuestion('Wie wird das Wetter morgen?'), isFalse);

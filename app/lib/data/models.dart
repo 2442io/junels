@@ -394,6 +394,9 @@ class ChatEntry {
   /// Urteil der Kontrolle: {ok: bool, notes: [..], fixed: bool} – null = nicht geprüft
   Map<String, dynamic>? review;
 
+  /// Fakten-Check: {state: 'ok'|'open'|'memory', open: [..]} – memory = aus dem Gedächtnis des Modells, ungeprüft
+  Map<String, dynamic>? facts;
+
   /// Bewertung dieser Antwort durch den Nutzer: 1 = Daumen hoch, -1 = Daumen runter, null = keine
   int? rating;
 
@@ -421,6 +424,7 @@ class ChatEntry {
         if (crew != null) 'crew': crew,
         if (shown != null) 'shown': shown,
         if (review != null) 'review': review,
+        if (facts != null) 'facts': facts,
         if (rating != null) 'rating': rating,
         if ((feedback ?? '').isNotEmpty) 'feedback': feedback,
         if (feedbackTags.isNotEmpty) 'feedbackTags': feedbackTags,
@@ -476,7 +480,8 @@ class ChatEntry {
         ..apps = j['apps'] == null ? null : [for (final x in (j['apps'] as List)) '$x']
         ..crew = j['crew'] as String?
         ..shown = j['shown'] as String?
-        ..review = (j['review'] as Map?)?.cast<String, dynamic>();
+        ..review = (j['review'] as Map?)?.cast<String, dynamic>()
+        ..facts = (j['facts'] as Map?)?.cast<String, dynamic>();
 }
 
 class Conversation {

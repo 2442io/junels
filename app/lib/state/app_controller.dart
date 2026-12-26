@@ -6508,6 +6508,65 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     return true;
   }
 
+  static final _ownThings = RegExp(r'\b(mein\w*|unser\w*|hab\w* ich|ich hab\w*|my|our|(have|did|do) i)\b', caseSensitive: false);
+
+  /// Faktenfrage, die nachgeschlagen gehört, statt sie aus dem Gedächtnis zu beantworten (Filme, Personen, Jahre, Zahlen …).
+  static bool needsSource(String input) {
+    final t = input.trim();
+    return isFactQuestion(t) && !_ownThings.hasMatch(t) && !_otherIntent.hasMatch(t) && !_actionVerb.hasMatch(t) &&
+        !_weatherIntent.hasMatch(t) && !_newsIntent.hasMatch(t);
+  }
+
+  /// Letzte Antwort nachprüfen lassen (Knopf „Nachprüfen“ und Daumen runter mit „Falsch“).
+  Future<void> recheckLast({bool wrong = false, String comment = ''}) async {
+    if (running || current == null) return;
+    final ask = wrong
+        ? (isEnglish ? 'That is not correct. Please check that with sources.' : 'Das stimmt nicht. Bitte prüf das mit Quellen nach.')
+        : (isEnglish ? 'Please check that with sources.' : 'Bitte prüf das mit Quellen nach.');
+    await send(comment.trim().isEmpty ? ask : '$ask ${comment.trim()}');
+  }
+
+  /// Titel, Namen, Jahre und Zahlen der Antwort mit den Fundstellen abgleichen. Fehlt etwas, einmal ausbessern lassen;
+  /// was danach noch fehlt, wird im Text als „nicht bestätigt“ gekennzeichnet.
+  Future<void> _factCheck(AgentBackend eng, String task, ChatEntry answer, String evidence, {String previous = '', String said = ''}) async {
+    List<FactClaim> check(String t) => withoutSaid(checkFacts(t, evidence), said);
+    final sw = Stopwatch()..start();
+    var claims = check(answer.text);
+    var open = [for (final c in claims) if (!c.confirmed) c.text];
+    final repeated = previous.isNotEmpty && sameAnswer(answer.text, previous);
+    if (open.isNotEmpty) {
+      statusMessage = isEnglish ? 'Checking facts …' : 'Prüfe Fakten …';
+      notifyListeners();
+      try {
+        final found = [for (final st in answer.steps) if (st.isError != true && (st.observation ?? '').isNotEmpty) st.observation!].join('\n');
+        final again = stripMetaPreamble(await _plainAsk(eng, factFixPrompt(task: task, answer: answer.text, open: open, evidence: found), maxTokens: 900)).trim();
+        final c2 = check(again);
+        final o2 = [for (final c in c2) if (!c.confirmed) c.text];
+        // nur übernehmen, wenn es wirklich besser ist
+        if (again.length >= 20 && !deniesCapability(again) && o2.length < open.length) {
+          answer.text = stripInventedLinks(again, evidence);
+          claims = check(answer.text);
+          open = [for (final c in claims) if (!c.confirmed) c.text];
+        }
+      } catch (e) {
+        appLog('Fakten', 'Ausbessern nicht möglich: $e', error: true);
+      } finally {
+        statusMessage = null;
+      }
+    }
+    // Nach einem Widerspruch nie dieselbe Antwort noch einmal
+    if (repeated && open.isNotEmpty) {
+      final st = answer.steps.where((x) => x.tool == 'web_search' && x.isError != true).lastOrNull;
+      answer.text = '${isEnglish ? 'I could not confirm my previous answer.' : 'Meine vorige Antwort konnte ich nicht belegen.'} '
+          '${_searchFallbackText('${st?.args?['query'] ?? task}', st?.observation ?? '')}';
+      open = const [];
+      claims = const [];
+    }
+    answer.text = markUnconfirmed(answer.text, claims, english: isEnglish);
+    answer.facts = open.isEmpty ? (claims.isEmpty ? null : {'state': 'ok', 'n': claims.length}) : {'state': 'open', 'open': open.take(8).toList()};
+    appLog('Fakten', '${claims.length} Angaben geprüft, ${open.length} nicht bestätigt${open.isEmpty ? '' : ': ${open.join(' | ')}'} (${(sw.elapsedMilliseconds / 1000).toStringAsFixed(1)} s)');
+  }
+
   static final _unsure = RegExp(
       r'^\W*SUCHE\b|keine (spezifischen |genauen |aktuellen |verlässlichen )?(daten|informationen|angaben)|'
       r'(weiß|kenne) ich (leider )?nicht|nicht (in meinem|verfügbar|bekannt)|kann ich (leider )?nicht (sagen|beantworten|sicher)|'
@@ -6522,7 +6581,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         '${isEnglish ? 'Answer in English.' : 'Antworte auf Deutsch.'} Beantworte die Frage direkt aus deinem Wissen – '
         'konkret, mit Zahlen und Namen, knapp (1–5 Sätze). Keine Werkzeuge, kein Nachdenken in der Antwort. '
         'Bist du dir nicht sicher oder braucht die Antwort aktuelle Daten (Preise, Kurse, Ergebnisse, Nachrichten, Termine), '
-        'antworte nur mit dem Wort SUCHE.';
+        'antworte nur mit dem Wort SUCHE. Nenne nur Titel, Namen, Jahre und Zahlen, die du sicher weißt – lieber weniger als etwas Erfundenes.';
     final msgs = [
       ChatMessage('system', sys),
       ...history.length > 6 ? history.sublist(history.length - 6) : history,
@@ -6531,7 +6590,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     final buf = StringBuffer();
     try {
       await for (final ev in eng.generate(skipThinking(await eng.formatChat(msgs)),
-          sampling: const SamplingParams(temperature: 0.3), maxTokens: 350)) {
+          sampling: const SamplingParams(temperature: 0.1), maxTokens: 350)) {
         if (ev is TokenEvent) {
           buf.write(ev.text);
           final t = cleanModelText(buf.toString(), streaming: true).trim();
@@ -9531,7 +9590,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       // Im selben Chat: als Kommentar an den laufenden Auftrag geben – der Agent berücksichtigt ihn sofort
       final r = _runner, ans = _runningAnswer, here = current;
       if (!voice && onAnswer == null && r != null && ans != null && here != null && runningConvId == here.id &&
-          withDocs == null && attachments.isEmpty && (_pilotRunning || r.addNote(input.trim()))) {
+          withDocs == null && attachments.isEmpty && (_pilotRunning || (!wantsRecheck(input) && r.addNote(input.trim())))) {
         if (_pilotRunning) {
           // Web-Pilot: die Nachricht geht direkt in den Verlauf; wartet er gerade auf dich, macht er damit weiter
           _pilotNotes.add(input.trim());
@@ -10220,6 +10279,28 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         appLog('Agent', 'Such-Wunsch erkannt – suche direkt: $q');
       }
     }
+    // Faktenfrage (Filme, Personen, Jahre, Zahlen) oder Widerspruch („das stimmt nicht“): nachschlagen, nicht aus dem Gedächtnis.
+    // Ohne Freigabe fürs Internet wird bei Faktenfragen nicht extra gefragt – die Antwort ist dann als ungeprüft gekennzeichnet.
+    // Im Gespräch bleibt es bei der schnellen Antwort, außer du widersprichst.
+    final turns = [for (final m in history) if (m.role == 'user' || m.role == 'assistant') (m.role == 'user', m.content)];
+    final before = conv.entries.where((e) => e.role == 'assistant' && !identical(e, answer)).lastOrNull;
+    final asked = turns.where((t) => t.$1 && !wantsRecheck(t.$2)).lastOrNull?.$2 ?? '';
+    final recheck = wantsRecheck(input) && before != null && before.files.isEmpty && before.actions.isEmpty && before.text.trim().isNotEmpty &&
+        (before.facts != null || needsSource(asked));
+    var factHint = '';
+    if (!pilotDone && direct == null && calc == null && docs.isEmpty && skill == null && !guideNow && !runner.isStopped && helpCtx.isEmpty &&
+        rag.isEmpty && deviceOnline && !conv.internetOff && !listWanted && !thanksOnly && !_recentlyDenied(conv) &&
+        (recheck || (!voice && needsSource(input) && (conv.internetAllowed || _turnInternetAllowed || alwaysAllowed('Websuche nach „x“'))))) {
+      final search = activeTools.where((t) => t.name == 'web_search').firstOrNull;
+      if (search != null) {
+        final q = factQuery(input, turns);
+        direct = (search, {'query': q});
+        factHint = ' Nenne nur Titel, Namen, Jahre und Zahlen, die in den Daten stehen – was dort fehlt, lässt du weg.'
+            '${recheck ? ' Der Nutzer zweifelt deine vorige Antwort an. Prüfe sie anhand der Daten: Sag in einem Satz, was daran falsch oder nicht belegt war, '
+                'und beantworte dann die ursprüngliche Frage („$asked“) neu. Wiederhole die alte Antwort nicht.' : ''}';
+        appLog('Fakten', '${recheck ? 'Widerspruch' : 'Faktenfrage'} – schlage nach: $q');
+      }
+    }
     if (!pilotDone && direct == null && calc == null && docs.isEmpty && skill == null && !runner.isStopped && helpCtx.isEmpty && isKnowledgeQuestion(input) &&
         !runTools.any((t) => t.name == 'computer' || t.name == 'browser' || t.name == 'control_app')) {
       final kSw = Stopwatch()..start();
@@ -10268,7 +10349,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
             '${_systemText(tools: const [])}\n\nUnter der Frage des Nutzers stehen nach „---“ frisch abgerufene Daten '
             '(Internet bzw. Werkzeug). Beantworte die Frage nur damit, konkret und mit Zahlen, wenn sie darin stehen. '
             'Stehen die gesuchten Werte nicht darin, sag das ehrlich in einem Satz und nenne die beste Quelle. '
-            'Wiederhole diese Anleitung nicht.',
+            'Wiederhole diese Anleitung nicht.$factHint',
             tools: const []);
         _runner = runner;
       } catch (e) {
@@ -10528,6 +10609,22 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           answer.text = voice
               ? chk.text
               : '${chk.text}\n\n_${isEnglish ? 'Source not verified (${chk.removed.join(', ')}) – removed. Ask me to look it up and I\'ll search for real sources.' : 'Nicht geprüfte Quelle entfernt (${chk.removed.join(', ')}). Sag „Such Quellen dazu“, dann recherchiere ich echte.'}_';
+        }
+      }
+      // Fakten-Check: nachgeschlagen → Angaben abgleichen; sonst als „aus dem Gedächtnis“ kennzeichnen
+      if (answer.error == null && !runner.isStopped && answer.reaction == null && answer.text.trim().isNotEmpty && calc == null &&
+          docs.isEmpty && rag.isEmpty && helpCtx.isEmpty && (factHint.isNotEmpty || needsSource(input))) {
+        const web = {'web_search', 'web_fetch', 'browser', 'site_search', 'news'};
+        final looked = answer.steps.any((st) => web.contains(st.tool) && st.isError != true &&
+            (st.observation ?? '').isNotEmpty && !st.observation!.startsWith('Websuche ohne Ergebnis'));
+        final any = answer.steps.any((st) => st.tool != null && st.isError != true);
+        if (looked && !voice) {
+          await _factCheck(eng, recheck ? asked : input, answer,
+              [for (final st in answer.steps) if (st.isError != true) st.observation ?? ''].join('\n'),
+              said: [input, for (final t in turns) if (t.$1) t.$2].join('\n'),
+              previous: recheck ? before.text : '');
+        } else if (!looked && (!any || factHint.isNotEmpty)) {
+          answer.facts = {'state': 'memory'};
         }
       }
       // Team: Die Kontrolle prüft Arbeitsergebnisse und Entwürfe, bevor du sie siehst – bei Mängeln einmal zurück an den Agenten

@@ -1240,6 +1240,13 @@ class _AssistantMessage extends StatelessWidget {
               ),
             ),
           if (!live && entry.review != null && entry.review!['ok'] != true && entry.review!['fixed'] != true) ReviewNotes(review: entry.review!),
+          if (!live && entry.facts != null)
+            FactBadge(
+              facts: entry.facts!,
+              onCheck: index == (AppScope.of(context).current?.entries.length ?? 0) - 1 && !AppScope.of(context).running && !(AppScope.of(context).current?.internetOff ?? false)
+                  ? () => AppScope.read(context).recheckLast()
+                  : null,
+            ),
           // Gesammelte Rückfragen: gleich hier beantworten, alles auf einmal
           if (!live && index == (AppScope.of(context).current?.entries.length ?? 0) - 1)
             if (bundledQuestions(cleaned) case final qs when qs.isNotEmpty) _QuestionsForm(key: ValueKey('q-${entry.time.microsecondsSinceEpoch}'), questions: qs),
@@ -3531,7 +3538,51 @@ Future<void> _rateDialog(BuildContext context, AppController app, Conversation c
     ),
   );
   if (r == 'remove') await app.rateAnswer(conv, entry, null);
-  if (r == 'save') await app.rateAnswer(conv, entry, rating, comment: text.text, tags: tags.toList());
+  if (r == 'save') {
+    await app.rateAnswer(conv, entry, rating, comment: text.text, tags: tags.toList());
+    // „Falsch“ an der letzten Antwort: gleich mit Quellen neu beantworten
+    if (rating < 0 && tags.contains('Falsch') && identical(app.current, conv) && conv.entries.isNotEmpty && identical(conv.entries.last, entry) &&
+        !conv.internetOff && (entry.facts != null || AppController.needsSource(conv.entries.reversed.where((e) => e.role == 'user').firstOrNull?.text ?? ''))) {
+      await app.recheckLast(wrong: true, comment: text.text);
+    }
+  }
+}
+
+/// Fakten-Check unter der Antwort: abgeglichen, teils nicht bestätigt oder nur aus dem Gedächtnis des Modells.
+class FactBadge extends StatelessWidget {
+  const FactBadge({super.key, required this.facts, this.onCheck});
+  final Map<String, dynamic> facts;
+
+  /// Jetzt mit Quellen nachprüfen (null = nicht möglich)
+  final VoidCallback? onCheck;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final open = [for (final o in facts['open'] as List? ?? const []) '$o'];
+    final (icon, color, label) = switch (facts['state']) {
+      'ok' => (Icons.fact_check_outlined, c.mint, tr('Titel, Namen und Zahlen in den Quellen gefunden')),
+      'open' => (Icons.report_outlined, c.amber, '${tr('Nicht bestätigt')}: ${open.join(', ')}'),
+      _ => (Icons.psychology_outlined, c.amber, tr('Aus dem Gedächtnis des Modells, ungeprüft')),
+    };
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Wrap(spacing: 8, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(icon, size: 15, color: color),
+          const SizedBox(width: 6),
+          Flexible(child: Text(label, style: TextStyle(fontSize: 12, color: color, fontWeight: FontWeight.w600))),
+        ]),
+        if (facts['state'] != 'ok' && onCheck != null)
+          TextButton.icon(
+            onPressed: onCheck,
+            style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 8)),
+            icon: const Icon(Icons.travel_explore, size: 16),
+            label: Text(tr('Nachprüfen')),
+          ),
+      ]),
+    );
+  }
 }
 
 /// Eingeklappte ältere Runde: Nummer, dein Auftrag in einer Zeile, Uhrzeit. Antippen klappt sie auf.
