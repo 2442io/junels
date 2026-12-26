@@ -139,18 +139,17 @@ class _UpdatePageState extends State<UpdatePage> {
             if (!_editToken)
               TextButton(
                 onPressed: () => setState(() => _editToken = true),
-                child: Text(up.hasToken ? 'GitHub-Token ändern' : 'GitHub-Token eintragen (nur bei privatem Repository)'),
+                child: Text(up.hasToken ? 'GitHub-Token ändern' : 'GitHub-Token eintragen (normalerweise nicht nötig)'),
               )
             else ...[
               const SizedBox(height: 8),
               Text('GitHub-Token (optional)', style: t.titleSmall),
               const SizedBox(height: 6),
-              const Text('Nur nötig, wenn das Belvin-Repository privat ist. Der Token braucht reines Leserecht und '
+              const Text('Nur nötig, wenn GitHub die Update-Suche ablehnt. Der Token braucht reines Leserecht und '
                   'bleibt nur auf diesem Gerät.\n\n'
                   '1. Auf GitHub „Fine-grained token“ erstellen\n'
-                  '2. Repository access: Only select repositories → 2442io/junels\n'
-                  '3. Permissions → Repository → Contents: Read-only\n'
-                  '4. Token kopieren und hier einfügen'),
+                  '2. Repository access: Public repositories\n'
+                  '3. Token kopieren und hier einfügen'),
               TextButton.icon(
                 icon: const Icon(Icons.open_in_new, size: 16),
                 label: const Text('Token auf GitHub erstellen'),
@@ -187,7 +186,7 @@ class _UpdatePageState extends State<UpdatePage> {
         builder: (ctx) => AlertDialog(
           title: const Text('Update installieren'),
           content: const Text('Die neue Version wird im Browser heruntergeladen, Belvin beendet sich dann selbst.\n\n'
-              '1. Im Ordner „Downloads“ Junels.dmg öffnen.\n'
+              '1. Im Ordner „Downloads“ Belvin.dmg öffnen.\n'
               '2. Belvin auf „Programme“ ziehen → „Ersetzen“.\n'
               '3. Beim ersten Start: Rechtsklick auf Belvin → „Öffnen“ → „Öffnen“. '
               '(Falls nötig: Systemeinstellungen → Datenschutz & Sicherheit → „Dennoch öffnen“.)\n\n'

@@ -75,7 +75,7 @@ Future<HttpCallResult> httpCall({
   final sw = Stopwatch()..start();
   try {
     final req = await client.openUrl(method.toUpperCase(), url);
-    req.headers.set(HttpHeaders.userAgentHeader, 'Belvin/1 (+https://github.com/2442io/junels)');
+    req.headers.set(HttpHeaders.userAgentHeader, 'Belvin/1 (+https://www.belvin.ai)');
     req.headers.set(HttpHeaders.acceptHeader, 'application/json, text/plain;q=0.9, */*;q=0.5');
     for (final e in headers.entries) {
       if (e.key.trim().isNotEmpty) req.headers.set(e.key.trim(), e.value);

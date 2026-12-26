@@ -249,7 +249,7 @@ const modelCatalog = <CatalogEntry>[
     name: 'Pocket TTS Deutsch – 27 Sprecher (Frauen & Männer)',
     description: 'Neue, sehr natürliche Stimme von Kyutai (100 M Parameter, CC-BY-4.0). Schneller als Echtzeit '
         'auf dem Prozessor – Standard am Mac. Enthält 27 eingebaute Sprecher.',
-    url: 'https://github.com/2442io/junels/releases/download/stimmen/pocket-de.tar',
+    url: 'https://github.com/2442io/belvin/releases/download/stimmen/pocket-de.tar',
     fileName: 'pocket-de.tar',
     sizeBytes: 118 * _mb,
     minClass: DeviceClass.m,
@@ -262,7 +262,7 @@ const modelCatalog = <CatalogEntry>[
     kind: ModelKind.tts,
     name: 'Pocket TTS English – Alba (female)',
     description: 'Natural English voice by Kyutai (100 M parameters, CC-BY-4.0), faster than real time on the CPU.',
-    url: 'https://github.com/2442io/junels/releases/download/stimmen/pocket-en.tar',
+    url: 'https://github.com/2442io/belvin/releases/download/stimmen/pocket-en.tar',
     fileName: 'pocket-en.tar',
     sizeBytes: 118 * _mb,
     minClass: DeviceClass.m,

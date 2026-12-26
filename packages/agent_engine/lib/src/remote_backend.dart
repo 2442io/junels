@@ -177,7 +177,7 @@ class RemoteBackend implements AgentBackend {
         ProviderKind.gemini => {'x-goog-api-key': apiKey ?? ''},
         ProviderKind.openrouter => {
             if (apiKey?.isNotEmpty ?? false) 'authorization': 'Bearer $apiKey',
-            'http-referer': 'https://github.com/2442io/junels',
+            'http-referer': 'https://www.belvin.ai',
             'x-title': 'Belvin',
           },
         ProviderKind.api2442 => {if (apiKey?.isNotEmpty ?? false) 'x-api-key': apiKey!},

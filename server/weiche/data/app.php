@@ -16,7 +16,7 @@ return [
     'zip_example'   => 'junels-api_v1.zip',
 
     // Updates aus /control holen (ab Weiche 1.5.0): neue API-Versionen und die Weiche selbst – nur aus diesem Release
-    'updates'       => 'https://github.com/2442io/junels/releases/download/aktuell/updates.json',
+    'updates'       => 'https://github.com/2442io/belvin/releases/download/aktuell/updates.json',
 
     'health_file'   => 'app/health.php',
     'health_boot'   => 'app/health.php',

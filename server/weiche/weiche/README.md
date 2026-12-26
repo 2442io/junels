@@ -1,4 +1,4 @@
-# Weiche 1.5.0 – Versionsverwaltung für blastified, snaff und Junels
+# Weiche 1.5.2 – Versionsverwaltung für blastified, snaff und Junels
 
 **Ein Paket für beide Apps.** Der Code ist identisch; worin sich die Apps unterscheiden (Name, Präfix
 der Konstanten und Cookies, Health-Pfad, Asset-Ordner, Kanal-Pfade, Versionserkennung), steht im
@@ -30,6 +30,11 @@ Die Vorlagen nach `env/prod.env`, `env/q.env`, `env/t.env` kopieren und ausfüll
 | Versions-ZIP | `brand2social-vNN.zip` (Nummer aus `B2S_VERSION`) | `snaff_vNNN.zip` (Nummer aus `SNAFF_CODE_VERSION`) |
 | Datenbank je Kanal | eigene Datenbank | eine Datenbank, `DB_PREFIX` geo_ / q_geo_ / t_geo_ |
 | Notzugang im Passwort-Manager | `notzugang@blastified.ai` | `notzugang@snaff.ai` |
+
+## Neu in 1.5.2 – Update-Quelle umgezogen
+
+- Updates für die Belvin-Installation kommen aus dem öffentlichen Repo `2442io/belvin`. Nennt `data/app.php` noch die alte Adresse, lenkt `updates_moved` in `weiche/app.junels.php` um – von Hand ist nichts zu ändern.
+- blastified, snaff: unverändert.
 
 ## Neu in 1.5.1 – SSO-Client 1.3.1
 

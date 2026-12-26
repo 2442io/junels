@@ -24,9 +24,11 @@ final class Updates
     {
         $A = Weiche::app();
         $u = $A['updates'] ?? null;
-        if (!$u && preg_match('/^[a-z0-9_\-]+$/', (string)$A['name']) && is_file($f = __DIR__ . '/app.' . $A['name'] . '.php')) {
+        if (preg_match('/^[a-z0-9_\-]+$/', (string)$A['name']) && is_file($f = __DIR__ . '/app.' . $A['name'] . '.php')) {
             $c = include $f;
-            $u = is_array($c) ? ($c['updates'] ?? null) : null;
+            if (!$u) $u = is_array($c) ? ($c['updates'] ?? null) : null;
+            // Quelle umgezogen: data/app.php bleibt beim Weiche-Update unangetastet, darum hier umlenken (ab 1.5.2)
+            if (is_string($u) && is_array($c) && isset($c['updates_moved'][$u])) $u = $c['updates_moved'][$u];
         }
         return is_string($u) && self::allowed($u) ? $u : null;
     }

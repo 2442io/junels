@@ -1,6 +1,6 @@
 // Updates direkt in der App: prüft das GitHub-Release „aktuell“ und lädt die neue
-// Version herunter. Das Repository ist privat – darum braucht es einen GitHub-Token
-// mit Lesezugriff (nur auf diesem Gerät gespeichert).
+// Version herunter. Die Downloads liegen in einem eigenen öffentlichen Repository – ein GitHub-Token ist nicht nötig
+// (ein früher eingetragener hilft nur, wenn GitHub die Adresse drosselt).
 
 import 'dart:async';
 import 'dart:convert';
@@ -14,7 +14,7 @@ import 'native_files.dart';
 import 'vault.dart';
 import 'voice_service.dart' show appLog;
 
-const _repo = '2442io/junels';
+const _repo = '2442io/belvin';
 
 class UpdateInfo {
   UpdateInfo(this.version, this.build, this.notes, this.date, this.assetUrl, this.assetName, this.size, {this.browserUrl = ''});
@@ -66,7 +66,6 @@ class UpdateService {
       }
     } catch (_) {}
     if (!supported) return;
-    // Öffentliches Repository: kein Token nötig; privat: nur mit Token
     unawaited(Future<void>.delayed(const Duration(seconds: 12), () => check(quiet: true)));
     _timer ??= Timer.periodic(const Duration(hours: 6), (_) => check(quiet: true));
   }
@@ -122,8 +121,8 @@ class UpdateService {
     try {
       // Öffentliches Repository ohne Token: direkt über github.com laden – die GitHub-API erlaubt ohne Anmeldung
       // nur 60 Anfragen pro Stunde und Adresse (im Mobilfunk teilen sich viele eine Adresse → „abgelehnt“ / 403)
-      if (!hasToken) {
-        final appName = Platform.isAndroid ? 'Junels.apk' : 'Junels.dmg';
+      {
+        final appName = Platform.isAndroid ? 'Belvin.apk' : 'Belvin.dmg';
         final base = 'https://github.com/$_repo/releases/download/aktuell';
         final vr = await _get(c, Uri.parse('$base/version-$_platform.json'), binary: true);
         if (vr.statusCode == 200) {
@@ -152,14 +151,14 @@ class UpdateService {
       if (res.statusCode == 404) {
         throw Exception(hasToken
             ? 'Release nicht gefunden – hat der Token Zugriff auf $_repo?'
-            : 'Release nicht erreichbar – ist das Repository privat? Dann unten einen GitHub-Token eintragen.');
+            : 'Release nicht erreichbar – bitte später noch einmal versuchen.');
       }
       if (res.statusCode != 200) throw Exception('GitHub antwortet ${res.statusCode}');
       final rel = jsonDecode(body) as Map<String, dynamic>;
       final assets = (rel['assets'] as List).cast<Map<String, dynamic>>();
       Map<String, dynamic>? find(String name) => assets.where((a) => a['name'] == name).firstOrNull;
       final vAsset = find('version-$_platform.json');
-      final app = find(Platform.isAndroid ? 'Junels.apk' : 'Junels.dmg');
+      final app = find(Platform.isAndroid ? 'Belvin.apk' : 'Belvin.dmg');
       if (vAsset == null || app == null) throw Exception('Release enthält noch keine Versionsangabe');
       final vr = await _get(c, Uri.parse(vAsset['url'] as String), binary: true);
       final v = jsonDecode(await utf8.decodeStream(vr)) as Map<String, dynamic>;
@@ -194,7 +193,7 @@ class UpdateService {
     // mit der macOS die neue App gar nicht startet („kann nicht geöffnet werden“). Über den Browser geladen
     // ist es ein normaler Download, den macOS nach einmaligem „Öffnen“ startet.
     if (Platform.isMacOS) {
-      const fallback = 'https://github.com/$_repo/releases/download/aktuell/Junels.dmg';
+      const fallback = 'https://github.com/$_repo/releases/download/aktuell/Belvin.dmg';
       final url = info.browserUrl.startsWith('https://github.com/$_repo/') ? info.browserUrl : fallback;
       await NativeFiles.openUrl(url);
       status.value = 'Download läuft im Browser – danach die Datei öffnen und Belvin auf „Programme“ ziehen.';
@@ -230,7 +229,7 @@ class UpdateService {
             // Datei wurde gerade neu hochgeladen (neuer Build) oder API-Limit: über die direkte Adresse weiter
             await res.drain<void>();
             final direct = 'https://github.com/$_repo/releases/download/aktuell/${info.assetName}';
-            if (info.assetUrl != direct && !hasToken) {
+            if (info.assetUrl != direct) {
               final again = await _get(c, Uri.parse(direct), binary: true, from: got).timeout(const Duration(seconds: 30));
               if (again.statusCode == 200 || again.statusCode == 206) {
                 if (again.statusCode == 200) got = 0;

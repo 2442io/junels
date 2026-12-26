@@ -2557,4 +2557,5 @@ const enStrings = <String, String>{
   'Zwischenberichte bleiben beim Auftrag: Im Verlauf des Teams öffnet das Blatt-Symbol die Berichte früherer Aufträge, auch auf deinen anderen Geräten. Hat ein Mitglied nichts geliefert, steht dort der Grund': 'Interim reports stay with the task: in the team history, the page icon opens the reports of earlier tasks, on your other devices too. If a member delivered nothing, the reason is shown there',
   'fertig': 'done',
   'offen': 'open',
+  'Neue Download-Adresse: App-Updates und Stimmen kommen jetzt aus einem eigenen Belvin-Bereich auf GitHub, die Dateien heißen Belvin.dmg und Belvin.apk. Bitte diese Version auf allen Geräten installieren – ältere finden künftig keine Updates mehr': 'New download address: app updates and voices now come from a dedicated Belvin area on GitHub, the files are called Belvin.dmg and Belvin.apk. Please install this version on all devices – older ones will no longer find updates',
 };
