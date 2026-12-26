@@ -3280,9 +3280,11 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
             final prior = team.chain ? teamPriorContext([for (var k = 0; k < i; k++) (run.seats[k].name, run.seats[k].result)]) : '';
             seat.result = await memberWork(b, members[i], '${fullTask[seat.name] ?? seat.task}$prior');
             seat.state = seat.result.isEmpty ? 'fehler' : 'fertig';
+            if (seat.result.isEmpty) seat.note = isEnglish ? 'The model returned an empty answer.' : 'Das Modell hat eine leere Antwort geliefert.';
           } catch (e) {
             seat.state = 'fehler';
             seat.result = '';
+            seat.note = e is StateError ? e.message : '$e';
             appLog('Team', '${seat.name}: $e', error: true);
           }
           log('${seat.name}: ${seat.task}', seat.result.isEmpty ? (isEnglish ? '(no contribution)' : '(kein Beitrag)') : seat.result, error: seat.state == 'fehler');

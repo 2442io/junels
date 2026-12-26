@@ -10,9 +10,11 @@ import '../l10n.dart';
 import '../state/agent_teams.dart';
 import '../state/app_controller.dart';
 import '../state/app_scope.dart';
+import '../state/team_reports.dart';
 import 'markdown_lite.dart';
 import 'profile_editor.dart';
 import 'quick_nav.dart';
+import 'team_report_page.dart';
 import 'theme.dart';
 
 Future<void> openAgentTeam(BuildContext context, String teamId) =>
@@ -125,6 +127,13 @@ class _AgentTeamPageState extends State<AgentTeamPage> {
         // sonst der im Verlauf gewählte Lauf, ohne Auswahl der letzte
         final picked = _viewId == null ? null : team.history.where((h) => h['id'] == _viewId).firstOrNull;
         final run = live != null && (live.phase != TeamPhase.done || team.history.isEmpty) ? live : (TeamRun.fromJson(team.id, picked ?? team.last) ?? live);
+        // ältere Aufträge: Zwischenberichte aus dem Chat des Auftrags ergänzen
+        if (run != null && !identical(run, live)) {
+          final chat = app.conversations.where((x) => x.id == run.chatId).firstOrNull;
+          if (chat != null) fillTeamReports(run, chat.entries);
+        }
+        void report([int? seat]) => openTeamReport(context, teamId: team.id, runId: run!.id, seat: seat);
+        final reports = run == null ? 0 : run.seats.where((s) => s.hasReport).length;
         final active = run != null && run.phase != TeamPhase.done && app.running;
         final versions = run == null ? const <Map<String, dynamic>>[] : team.versionsOf(run.rootId.isEmpty ? run.id : run.rootId);
         final basedOn = _basedOnId == null ? null : team.history.where((h) => h['id'] == _basedOnId).firstOrNull;
@@ -186,6 +195,8 @@ class _AgentTeamPageState extends State<AgentTeamPage> {
                   lead: app.profiles.where((p) => p.id == team.leadId).firstOrNull?.name ?? '',
                   members: [for (final m in members) (teamShownName(nameOf(m)), [app.teamDuty(m), if (m.can.isNotEmpty) '${tr('Darf')}: ${[for (final r in TeamRight.all) if (m.can.contains(r.id)) tr(r.label)].join(', ')}'].where((x) => x.isNotEmpty).join(' · '))],
                   run: run,
+                  ids: [for (final m in members) m.profileId],
+                  onReport: report,
                   review: team.review,
                   command: team.command,
                 ),
@@ -336,6 +347,16 @@ class _AgentTeamPageState extends State<AgentTeamPage> {
                       const SizedBox(height: 8),
                       MarkdownLite(run.result),
                       const SizedBox(height: 6),
+                      if (reports > 0)
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: OutlinedButton.icon(
+                            onPressed: report,
+                            icon: const Icon(Icons.article_outlined, size: 18),
+                            label: Text('${tr('Zwischenberichte')} ($reports)'),
+                          ),
+                        ),
+                      const SizedBox(height: 6),
                       Text(tr('Entwürfe zum Freigeben und erstellte Dateien findest du im Chat dieses Auftrags.'), style: t.bodySmall?.copyWith(color: c.muted)),
                       const SizedBox(height: 6),
                       Row(children: [
@@ -383,6 +404,9 @@ class _AgentTeamPageState extends State<AgentTeamPage> {
                       versions: team.versionsOf('${h['root'] ?? h['id'] ?? ''}').length,
                       hasChat: app.conversations.any((x) => x.id == h['chat']),
                       onTap: () => setState(() => _viewId = '${h['id']}'),
+                      onReports: (h['seats'] as List? ?? const []).any((s) => (s as Map)['s'] == 'fertig')
+                          ? () => openTeamReport(context, teamId: team.id, runId: '${h['id']}')
+                          : null,
                       onAgain: active
                           ? null
                           : () => setState(() {
@@ -743,12 +767,12 @@ class _BriefFieldsState extends State<_BriefFields> {
 
 /// Ein Auftrag im Verlauf: Stand, Version, Auftrag, wann und wo – antippen zeigt ihn in der Karte.
 class _HistoryRow extends StatelessWidget {
-  const _HistoryRow({required this.run, required this.selected, required this.versions, required this.hasChat, required this.onTap, required this.onAgain, required this.onChat});
+  const _HistoryRow({required this.run, required this.selected, required this.versions, required this.hasChat, required this.onTap, required this.onAgain, required this.onChat, this.onReports});
   final Map<String, dynamic> run;
   final bool selected, hasChat;
   final int versions;
   final VoidCallback onTap, onChat;
-  final VoidCallback? onAgain;
+  final VoidCallback? onAgain, onReports;
 
   @override
   Widget build(BuildContext context) {
@@ -793,6 +817,7 @@ class _HistoryRow extends StatelessWidget {
                   ),
                 ]),
               ),
+              if (onReports != null) IconButton(tooltip: tr('Zwischenberichte'), icon: const Icon(Icons.article_outlined, size: 18), onPressed: onReports),
               if (hasChat) IconButton(tooltip: tr('Im Chat öffnen'), icon: const Icon(Icons.chat_bubble_outline, size: 18), onPressed: onChat),
               IconButton(tooltip: tr('Als neue Version beauftragen'), icon: const Icon(Icons.replay, size: 18), onPressed: onAgain),
             ]),
@@ -815,7 +840,13 @@ String _no(int i) => (i + 1).toString().padLeft(2, '0');
 /// Die Team-Karte: Knoten-Diagramm (Leitung in der Mitte, Mitglieder 01–08 auf dem Ring), daneben je Mitglied eine
 /// Karte mit Zuständigkeit, Teilauftrag und Stand; darunter Kennzahlen, das Urteil des Prüfers und das Protokoll.
 class TeamMap extends StatelessWidget {
-  const TeamMap({super.key, required this.members, this.run, this.review = true, this.command = '', this.lead = ''});
+  const TeamMap({super.key, required this.members, this.run, this.review = true, this.command = '', this.lead = '', this.ids, this.onReport});
+
+  /// Agent-Profile der [members] – damit ein älterer Auftrag auch nach Änderungen am Team den richtigen zugeordnet wird
+  final List<String>? ids;
+
+  /// Zwischenbericht eines Mitglieds öffnen (Platz im Lauf)
+  final void Function(int seat)? onReport;
 
   /// Name des leitenden Agents; leer = Belvin selbst
   final String lead;
@@ -832,7 +863,16 @@ class TeamMap extends StatelessWidget {
     return Offset(0.5 + 0.27 * math.cos(a), 0.5 + 0.27 * math.sin(a));
   }
 
-  String _state(int i) => run != null && i < run!.seats.length ? run!.seats[i].state : '';
+  /// Platz des Mitglieds i in diesem Lauf (-1 = war nicht dabei)
+  int _seat(int i) {
+    final r = run;
+    if (r == null) return -1;
+    final list = ids;
+    if (list != null && i < list.length) return r.seats.indexWhere((s) => s.profileId == list[i]);
+    return i < r.seats.length ? i : -1;
+  }
+
+  String _state(int i) => _seat(i) < 0 ? '' : run!.seats[_seat(i)].state;
 
   @override
   Widget build(BuildContext context) {
@@ -863,7 +903,9 @@ class TeamMap extends StatelessWidget {
           name: members[i].$1,
           duty: members[i].$2,
           state: _state(i),
-          task: run != null && i < run!.seats.length ? run!.seats[i].task : '',
+          task: _seat(i) < 0 ? '' : run!.seats[_seat(i)].task,
+          hasReport: _seat(i) >= 0 && run!.seats[_seat(i)].hasReport,
+          onReport: onReport == null || _seat(i) < 0 || !(run!.seats[_seat(i)].hasReport || run!.seats[_seat(i)].state == 'fehler') ? null : () => onReport!(_seat(i)),
         );
     return LayoutBuilder(builder: (context, box) {
       final wide = box.maxWidth >= 680;
@@ -891,7 +933,7 @@ class TeamMap extends StatelessWidget {
         _Scoreboard(run: run, members: n, review: review),
         if (run != null) ...[
           const SizedBox(height: 10),
-          _RunLog(run: run!, colorOf: (i) => teamColor(context, i)),
+          _RunLog(run: run!, colorOf: (i) => teamColor(context, i), onReport: onReport),
         ],
       ]);
     });
@@ -938,16 +980,8 @@ class _TaskBar extends StatelessWidget {
   }
 }
 
-class _MemberCard extends StatelessWidget {
-  const _MemberCard({required this.no, required this.color, required this.name, required this.duty, required this.state, required this.task});
-  final String no, name, duty, state, task;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    final t = Theme.of(context).textTheme;
-    final (label, tone) = switch (state) {
+/// Stand eines Mitglieds: Beschriftung und Farbe
+(String, Color) teamSeatLabel(String state, AppColors c) => switch (state) {
       'arbeitet' => (tr('arbeitet'), c.amber),
       'fertig' => (tr('fertig'), c.mint),
       'fehler' => (tr('kein Beitrag'), c.red),
@@ -955,7 +989,22 @@ class _MemberCard extends StatelessWidget {
       'wartet' => (tr('wartet'), c.muted),
       _ => ('', c.muted),
     };
-    return Container(
+
+class _MemberCard extends StatelessWidget {
+  const _MemberCard({required this.no, required this.color, required this.name, required this.duty, required this.state, required this.task, this.hasReport = false, this.onReport});
+  final bool hasReport;
+
+  /// Zwischenbericht öffnen – ein Tipp auf die ganze Karte genügt
+  final VoidCallback? onReport;
+  final String no, name, duty, state, task;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final t = Theme.of(context).textTheme;
+    final (label, tone) = teamSeatLabel(state, c);
+    final card = Container(
       margin: const EdgeInsets.symmetric(vertical: 4),
       padding: const EdgeInsets.fromLTRB(10, 8, 10, 9),
       decoration: BoxDecoration(
@@ -988,7 +1037,24 @@ class _MemberCard extends StatelessWidget {
             child: Text(task, maxLines: 2, overflow: TextOverflow.ellipsis, style: t.bodySmall?.copyWith(fontSize: 11.5)),
           ),
         ],
+        if (onReport != null) ...[
+          const SizedBox(height: 7),
+          Row(children: [
+            Icon(hasReport ? Icons.article_outlined : Icons.help_outline, size: 15, color: tone),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(hasReport ? tr('Zwischenbericht lesen') : tr('Warum kein Beitrag?'),
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: t.labelSmall?.copyWith(color: tone, fontWeight: FontWeight.w600, fontSize: 11.5)),
+            ),
+            Icon(Icons.chevron_right, size: 16, color: tone),
+          ]),
+        ],
       ]),
+    );
+    if (onReport == null) return card;
+    return Semantics(
+      button: true,
+      child: MouseRegion(cursor: SystemMouseCursors.click, child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: onReport, child: card)),
     );
   }
 }
@@ -1065,7 +1131,8 @@ class _Scoreboard extends StatelessWidget {
 
 /// Protokoll: wer was getan hat, mit Stand.
 class _RunLog extends StatelessWidget {
-  const _RunLog({required this.run, required this.colorOf});
+  const _RunLog({required this.run, required this.colorOf, this.onReport});
+  final void Function(int seat)? onReport;
   final TeamRun run;
   final Color Function(int) colorOf;
 
@@ -1073,8 +1140,8 @@ class _RunLog extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     final t = Theme.of(context).textTheme;
-    final rows = <(Color, String, String, String, Color)>[
-      (c.muted, tr('Leitung'), tr('Auftrag verteilt'), run.phase == TeamPhase.plan ? tr('läuft') : tr('fertig'), run.phase == TeamPhase.plan ? c.amber : c.mint),
+    final rows = <(Color, String, String, String, Color, int?)>[
+      (c.muted, tr('Leitung'), tr('Auftrag verteilt'), run.phase == TeamPhase.plan ? tr('läuft') : tr('fertig'), run.phase == TeamPhase.plan ? c.amber : c.mint, null),
       for (var i = 0; i < run.seats.length; i++)
         if (run.seats[i].task.isNotEmpty)
           (
@@ -1083,11 +1150,12 @@ class _RunLog extends StatelessWidget {
             run.seats[i].task,
             switch (run.seats[i].state) { 'arbeitet' => tr('läuft'), 'fertig' => tr('fertig'), 'fehler' => tr('kein Beitrag'), _ => tr('wartet') },
             switch (run.seats[i].state) { 'arbeitet' => c.amber, 'fertig' => c.mint, 'fehler' => c.red, _ => c.muted },
+            run.seats[i].hasReport ? i : null,
           ),
       if (run.phase.index >= TeamPhase.merge.index)
-        (c.muted, tr('Leitung'), tr('Beiträge zusammengefügt'), run.phase == TeamPhase.merge ? tr('läuft') : tr('fertig'), run.phase == TeamPhase.merge ? c.amber : c.mint),
+        (c.muted, tr('Leitung'), tr('Beiträge zusammengefügt'), run.phase == TeamPhase.merge ? tr('läuft') : tr('fertig'), run.phase == TeamPhase.merge ? c.amber : c.mint, null),
       if (run.phase == TeamPhase.revise || run.fixed)
-        (c.muted, tr('Leitung'), tr('nach dem Prüfer nachgebessert'), run.phase == TeamPhase.revise ? tr('läuft') : tr('fertig'), run.phase == TeamPhase.revise ? c.amber : c.mint),
+        (c.muted, tr('Leitung'), tr('nach dem Prüfer nachgebessert'), run.phase == TeamPhase.revise ? tr('läuft') : tr('fertig'), run.phase == TeamPhase.revise ? c.amber : c.mint, null),
     ];
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
@@ -1096,7 +1164,9 @@ class _RunLog extends StatelessWidget {
         Text(tr('Protokoll').toUpperCase(), style: TextStyle(fontFamily: Ui.mono, fontSize: 10, letterSpacing: 1.2, fontWeight: FontWeight.w700, color: c.muted)),
         const SizedBox(height: 4),
         for (final r in rows)
-          Padding(
+          InkWell(
+            onTap: r.$6 == null || onReport == null ? null : () => onReport!(r.$6!),
+            child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: Row(children: [
               Container(width: 6, height: 6, decoration: BoxDecoration(color: r.$1, shape: BoxShape.circle)),
@@ -1105,8 +1175,9 @@ class _RunLog extends StatelessWidget {
               Expanded(child: Text(r.$3, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.bodySmall?.copyWith(fontSize: 11.5))),
               const SizedBox(width: 8),
               Text(r.$4, style: t.labelSmall?.copyWith(color: r.$5, fontSize: 10.5, fontWeight: FontWeight.w600)),
+              if (r.$6 != null && onReport != null) Icon(Icons.chevron_right, size: 14, color: c.muted),
             ]),
-          ),
+          )),
       ]),
     );
   }
