@@ -8,7 +8,7 @@ import '../l10n.dart';
 import '../state/agent_teams.dart';
 import '../state/app_scope.dart';
 import '../state/team_reports.dart';
-import 'agent_team_page.dart' show teamColor;
+import 'agent_team_page.dart' show teamColor, teamSeatLabel;
 import 'markdown_lite.dart';
 import 'quick_nav.dart';
 import 'theme.dart';
