@@ -3,6 +3,8 @@
 
 import 'package:offline_agent/state/spell.dart';
 import 'package:offline_agent/state/agent_teams.dart';
+import 'package:offline_agent/state/team_reports.dart';
+import 'package:offline_agent/ui/team_report_page.dart';
 import 'package:offline_agent/ui/agent_team_page.dart';
 import 'package:offline_agent/ui/theme.dart' show Ui, buildTheme;
 import 'package:offline_agent/tools/save_prompt_tool.dart';
@@ -1724,6 +1726,85 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
       expect(r, contains('Im Team: Zahlen (rechnen), Recht.'));
       expect(r, contains('erfinde keine Fakten'));
       expect(AppController.improveTaskRequest('x').contains('Im Team'), isFalse);
+    });
+
+    TeamRun reportRun(String id, {String report = 'Ersparnis 1.200 €.'}) {
+      final r = TeamRun('t1', 'Kredit umschulden?', [TeamSeat('p1', 'Zahlen'), TeamSeat('p2', 'Recht'), TeamSeat('p3', 'Büro')], id: id)
+        ..chatId = 'c9'
+        ..result = 'Ergebnis $id';
+      r.seats[0]
+        ..state = 'fertig'
+        ..task = 'Rechne.'
+        ..result = report;
+      r.seats[1]
+        ..state = 'fehler'
+        ..task = 'Prüfe.'
+        ..note = 'Zeitüberschreitung';
+      r.seats[2].state = 'frei';
+      return r;
+    }
+
+    test('Zwischenberichte bleiben beim Auftrag: neueste voll, ältere gekürzt', () {
+      final t = AgentTeam(id: 't1', name: 'Finanzen');
+      for (var i = 0; i < 5; i++) {
+        t.addRun(reportRun('r$i', report: 'x' * 5000).toJson());
+      }
+      final j = (jsonDecode(jsonEncode(t.toJson())) as Map).cast<String, dynamic>();
+      final back = AgentTeam.fromJson(j);
+      TeamRun at(int i) => TeamRun.fromJson('t1', back.history[i])!;
+      expect(at(0).seats[0].result.length, 5000);
+      expect(at(2).seats[0].result.length, 5000);
+      expect(at(4).seats[0].result.length, 1201);
+      expect(at(4).seats[1].note, 'Zeitüberschreitung');
+      expect(at(0).seats[1].hasReport, isFalse);
+      // „last“ (für ältere Fassungen der App) trägt sie nicht doppelt mit
+      expect(((j['last'] as Map)['seats'] as List).every((s) => !(s as Map).containsKey('r')), isTrue);
+    });
+
+    test('Zwischenberichte früherer Aufträge aus dem Chat ergänzen', () {
+      ChatEntry answer(String id, String report) => ChatEntry(role: 'assistant', text: 'Ergebnis $id', steps: [
+            StepLog(step: 1, thought: 'Leitung verteilt den Auftrag', observation: 'Zahlen: Rechne.'),
+            StepLog(step: 2, thought: 'Zahlen: Rechne.', observation: report),
+            StepLog(step: 3, thought: 'Recht: Prüfe.', observation: '(kein Beitrag)', isError: true),
+          ]);
+      final entries = [answer('r1', 'Bericht eins'), answer('r2', 'Bericht zwei')];
+      final r = reportRun('r2', report: '');
+      fillTeamReports(r, entries);
+      expect(r.seats[0].result, 'Bericht zwei');
+      expect(r.seats[1].hasReport, isFalse);
+      // nicht eindeutig: kein falscher Bericht
+      final x = reportRun('r7', report: '');
+      fillTeamReports(x, entries);
+      expect(x.seats[0].hasReport, isFalse);
+      // vorhandene volle Berichte bleiben
+      final full = reportRun('r1', report: 'Schon da');
+      fillTeamReports(full, entries);
+      expect(full.seats[0].result, 'Schon da');
+    });
+
+    testWidgets('Zwischenbericht öffnen, während das Team noch arbeitet', (tester) async {
+      final run = reportRun('r1')..phase = TeamPhase.work;
+      run.seats[2]
+        ..state = 'arbeitet'
+        ..task = 'Termine.';
+      int? opened;
+      Widget wrap(Widget w) => MaterialApp(theme: buildTheme(Brightness.dark), home: Scaffold(body: w));
+      await tester.pumpWidget(wrap(SingleChildScrollView(
+          // Team seit dem Auftrag umgestellt: die Zuordnung läuft über das Profil
+          child: TeamMap(members: const [('Büro', ''), ('Zahlen', '')], ids: const ['p3', 'p1'], run: run, onReport: (i) => opened = i))));
+      expect(find.text('Zwischenbericht lesen'), findsOneWidget);
+      await tester.ensureVisible(find.text('Zwischenbericht lesen'));
+      await tester.tap(find.text('Zwischenbericht lesen'));
+      expect(opened, 0);
+      await tester.pumpWidget(wrap(TeamReportView(run: run)));
+      expect(find.textContaining('1 von 3', findRichText: true), findsOneWidget);
+      expect(find.textContaining('Ersparnis 1.200', findRichText: true), findsWidgets);
+      await tester.tap(find.text('2 Recht'));
+      await tester.pump();
+      expect(find.textContaining('Zeitüberschreitung'), findsOneWidget);
+      await tester.tap(find.text('3 Büro'));
+      await tester.pump();
+      expect(find.textContaining('Arbeitet gerade'), findsOneWidget);
     });
 
     test('Letzter Lauf reist mit dem Team zu den anderen Geräten', () {

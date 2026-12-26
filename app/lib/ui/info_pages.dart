@@ -22,6 +22,10 @@ const changelog = <(String, List<String>)>[
   ('1.233.1', [
     'Chat nutzt breite Fenster: Verlauf und Eingabefeld wachsen am Mac mit der Fensterbreite mit (bisher fest 820 breit) – links und rechts bleibt nur ein schmaler Rand. Bei sehr breiten Fenstern ist bei 1400 Schluss, damit Zeilen lesbar bleiben',
   ]),
+  ('1.234.0', [
+    'Zwischenberichte der Agents: Sobald ein Mitglied fertig ist, öffnest du mit einem Tipp auf seine Karte in der Team-Übersicht seinen Bericht – auch während die übrigen noch arbeiten. Oben wechselst du zwischen allen Mitgliedern, neue Berichte erscheinen von selbst',
+    'Zwischenberichte bleiben beim Auftrag: Im Verlauf des Teams öffnet das Blatt-Symbol die Berichte früherer Aufträge, auch auf deinen anderen Geräten. Hat ein Mitglied nichts geliefert, steht dort der Grund',
+  ]),
   ('1.233.3', [
     'Englische Oberfläche: Viele Stellen, die noch deutsch waren, sind jetzt übersetzt – Skills und Zeitpläne, Abläufe, Beobachtungen, Web-Jobs, der Bericht nach dem Begleiten und der KI-Hinweis',
     'Lange Beschriftungen in den kleinen Plaketten (z. B. Skill-Name unter einer Antwort) laufen am Handy nicht mehr über den Rand',

@@ -161,12 +161,26 @@ class AgentTeam {
         if (outcome.trim().isNotEmpty) 'outcome': outcome.trim(),
         if (leadId.isNotEmpty) 'lead': leadId,
         // ältere Fassungen der App lesen nur „last“
-        if (history.isNotEmpty) 'last': history.first,
+        if (history.isNotEmpty) 'last': _withReports(history.first, 0),
         if (history.isNotEmpty)
           'history': [
             for (var i = 0; i < history.length; i++)
               // nur der neueste Lauf trägt das lange Ergebnis mit – die älteren gekürzt (voll im Chat)
-              i == 0 ? history[i] : {...history[i], 'result': TeamRun.cut('${history[i]['result'] ?? ''}', 1500)},
+              // Zwischenberichte: bei den letzten drei Aufträgen voll, davor gekürzt
+              i == 0 ? history[i] : {..._withReports(history[i], i < 3 ? 6000 : 1200), 'result': TeamRun.cut('${history[i]['result'] ?? ''}', 1500)},
+          ],
+      };
+
+  /// Lauf mit Zwischenberichten bis [max] Zeichen (0 = ohne)
+  static Map<String, dynamic> _withReports(Map<String, dynamic> run, int max) => {
+        ...run,
+        if (run['seats'] is List)
+          'seats': [
+            for (final s in run['seats'] as List)
+              {
+                for (final e in (s as Map).entries)
+                  if (e.key != 'r') '${e.key}': e.value else if (max > 0) 'r': TeamRun.cut('${e.value}', max),
+              },
           ],
       };
 
@@ -286,7 +300,14 @@ class TeamSeat {
   /// wartet | arbeitet | fertig | frei (hat diesmal keinen Teilauftrag) | fehler
   String state = 'wartet';
   String task = '';
+
+  /// Zwischenbericht: der Beitrag dieses Mitglieds, sobald es fertig ist
   String result = '';
+
+  /// Warum es keinen Beitrag gibt (nur bei „fehler“)
+  String note = '';
+
+  bool get hasReport => result.trim().isNotEmpty;
 }
 
 class TeamRun {
@@ -337,7 +358,7 @@ class TeamRun {
         if (reason.isNotEmpty) 'reason': _cut(reason, 500),
         'task': _cut(task, 1200),
         'seats': [
-          for (final s in seats) {'p': s.profileId, 'n': s.name, 's': s.state == 'arbeitet' || s.state == 'wartet' ? 'fehler' : s.state, if (s.task.isNotEmpty) 't': _cut(s.task, 400)}
+          for (final s in seats) {'p': s.profileId, 'n': s.name, 's': s.state == 'arbeitet' || s.state == 'wartet' ? 'fehler' : s.state, if (s.task.isNotEmpty) 't': _cut(s.task, 400), if (s.hasReport) 'r': _cut(s.result.trim(), 6000), if (s.note.isNotEmpty) 'e': _cut(s.note, 300)}
         ],
         if (understood.isNotEmpty) 'understood': _cut(understood, 600),
         if (issues.isNotEmpty) 'issues': [for (final i in issues) _cut(i, 300)],
@@ -358,7 +379,9 @@ class TeamRun {
           for (final s in (j['seats'] as List? ?? const []))
             TeamSeat('${(s as Map)['p'] ?? ''}', '${s['n'] ?? ''}')
               ..state = '${s['s'] ?? 'frei'}'
-              ..task = '${s['t'] ?? ''}',
+              ..task = '${s['t'] ?? ''}'
+              ..result = '${s['r'] ?? ''}'
+              ..note = '${s['e'] ?? ''}',
         ],
         id: j['id'] == null ? null : '${j['id']}')
       ..rootId = '${j['root'] ?? j['id'] ?? ''}'

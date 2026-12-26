@@ -5,6 +5,7 @@
 
 import 'package:offline_agent/l10n.dart';
 import 'package:offline_agent/ui/agent_team_page.dart';
+import 'package:offline_agent/ui/team_report_page.dart';
 import 'package:offline_agent/state/agent_teams.dart';
 import 'dart:io';
 
@@ -691,6 +692,7 @@ void main() {
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.all(14),
                   child: TeamMap(
+                    onReport: (_) {},
                     command: 'finanzen',
                     members: [
                       for (final (n, d) in [
@@ -719,7 +721,8 @@ void main() {
                       for (var i = 0; i < states.length; i++) {
                         r.seats[i]
                           ..state = states[i]
-                          ..task = i < tasks.length && states[i] != 'frei' ? tasks[i] : '';
+                          ..task = i < tasks.length && states[i] != 'frei' ? tasks[i] : ''
+                          ..result = states[i] == 'fertig' ? 'Bericht' : '';
                       }
                       r.phase = done ? TeamPhase.done : TeamPhase.work;
                       if (done) {
@@ -735,6 +738,24 @@ void main() {
                 ),
               ),
           ]),
+        ),
+      ),
+      // Zwischenbericht eines Mitglieds, während die übrigen noch arbeiten
+      'b19_zwischenbericht': (
+        const Size(412, 900),
+        Scaffold(
+          appBar: AppBar(title: const Text('Zwischenberichte')),
+          body: TeamReportView(run: () {
+            const names = ['Recherche', 'Zahlen', 'Recht', 'Texte', 'Kritiker', 'Büro', 'Technik', 'Übersetzung'];
+            final r = TeamRun('t', 'Soll ich meinen Kredit umschulden? Bitte mit Zahlen, Fristen und Quellen.', [for (final n in names) TeamSeat(n, n)])..phase = TeamPhase.work;
+            for (var i = 0; i < names.length; i++) {
+              r.seats[i]
+                ..task = 'Rechne die Ersparnis bei 3,2 % statt 4,1 % über die Restlaufzeit.'
+                ..state = i < 6 ? 'fertig' : (i == 6 ? 'arbeitet' : 'wartet')
+                ..result = i < 6 ? '**Empfehlung: umschulden.** Bei 3,2 % statt 4,1 % sparst du rund 6.900 € über 12 Jahre.\n\n| | jetzt | neu |\n|---|---|---|\n| Zins | 4,1 % | 3,2 % |\n| Rate | 1.056 € | 1.004 € |\n\n- Annahme: 120.000 € Restschuld\n- Gebühren von 1.200 € sind schon abgezogen' : '';
+            }
+            return r;
+          }(), initial: 1),
         ),
       ),
       // alle Aufmachungen der Figur nebeneinander
