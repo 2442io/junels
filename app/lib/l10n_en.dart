@@ -1454,7 +1454,7 @@ const enStrings = <String, String>{
   'Soll ich das künftig von selbst erledigen, zum Beispiel jeden Morgen?': 'Should I do this on my own from now on, for example every morning?',
   'Denken': 'Thinking',
   'Suchen': 'Search',
-  'Schreiben': 'Writing',
+  'Schreiben': 'Write',
   'Belvin macht von sich aus Vorschläge': 'Belvin makes suggestions on its own',
   'Höchstens ein Vorschlag auf dem Startbild: ein neues Ergebnis aus Beobachtungen oder ein Auftrag, den du oft gibst. Alles wird nur auf diesem Gerät erkannt.': 'At most one suggestion on the start screen: a new result from watches or a request you give often. Everything is detected on this device only.',
   'Dein Auftrag': 'Your request',
