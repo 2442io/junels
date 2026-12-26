@@ -49,7 +49,7 @@ class JobPanel extends StatelessWidget {
                   size: 18,
                   color: color),
             const SizedBox(width: 8),
-            Expanded(child: Text(j.progressLabel, style: t.labelLarge?.copyWith(color: color))),
+            Expanded(child: Text(trPhrase(j.progressLabel), style: t.labelLarge?.copyWith(color: color))),
             if (j.macro) StatusChip('vorgemacht', color: c.blue, icon: Icons.play_circle_outline, dense: true),
           ]),
           if (total > 0) ...[
@@ -90,10 +90,10 @@ class JobPanel extends StatelessWidget {
                 Wrap(spacing: 8, children: [
                   OutlinedButton.icon(
                     icon: const Icon(Icons.open_in_browser, size: 18),
-                    label: const Text('Browser öffnen'),
+                    label: Text(tr('Browser öffnen')),
                     onPressed: () => _showBrowser(app),
                   ),
-                  FilledButton(onPressed: () => browser.finishHandOver(true), child: const Text('Erledigt – weiter')),
+                  FilledButton(onPressed: () => browser.finishHandOver(true), child: Text(tr('Erledigt – weiter'))),
                 ]),
               ]),
             ),
@@ -111,7 +111,7 @@ class JobPanel extends StatelessWidget {
                   Icon(Icons.verified_outlined, size: 16, color: c.mint),
                   const SizedBox(width: 6),
                   Expanded(
-                    child: Text('Nachweis: ${j.proofTitle.isEmpty ? SitePolicy.hostOf(j.proofUrl) : j.proofTitle}',
+                    child: Text('${tr('Nachweis')}: ${j.proofTitle.isEmpty ? SitePolicy.hostOf(j.proofUrl) : j.proofTitle}',
                         maxLines: 1, overflow: TextOverflow.ellipsis, style: t.bodySmall?.copyWith(decoration: TextDecoration.underline)),
                   ),
                 ]),
@@ -121,7 +121,7 @@ class JobPanel extends StatelessWidget {
           Wrap(spacing: 4, children: [
             if (j.active) ...[
               TextButton.icon(onPressed: () => app.webJobs.pause(j), icon: const Icon(Icons.pause, size: 18), label: const Text('Pause')),
-              TextButton.icon(onPressed: () => _showBrowser(app), icon: const Icon(Icons.visibility_outlined, size: 18), label: const Text('Zusehen')),
+              TextButton.icon(onPressed: () => _showBrowser(app), icon: const Icon(Icons.visibility_outlined, size: 18), label: Text(tr('Zusehen'))),
             ],
             if (j.status == 'pausiert' || j.status == 'problem')
               TextButton.icon(onPressed: () => app.webJobs.resume(j), icon: const Icon(Icons.play_arrow, size: 18), label: Text(tr('Fortsetzen'))),
@@ -134,7 +134,7 @@ class JobPanel extends StatelessWidget {
               TextButton.icon(
                   onPressed: () => app.webJobs.cancel(j),
                   icon: Icon(Icons.stop, size: 18, color: c.red),
-                  label: Text('Abbrechen', style: TextStyle(color: c.red))),
+                  label: Text(tr('Abbrechen'), style: TextStyle(color: c.red))),
           ]),
         ]);
       },

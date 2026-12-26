@@ -22,6 +22,10 @@ const changelog = <(String, List<String>)>[
   ('1.233.1', [
     'Chat nutzt breite Fenster: Verlauf und Eingabefeld wachsen am Mac mit der Fensterbreite mit (bisher fest 820 breit) – links und rechts bleibt nur ein schmaler Rand. Bei sehr breiten Fenstern ist bei 1400 Schluss, damit Zeilen lesbar bleiben',
   ]),
+  ('1.233.3', [
+    'Englische Oberfläche: Viele Stellen, die noch deutsch waren, sind jetzt übersetzt – Skills und Zeitpläne, Abläufe, Beobachtungen, Web-Jobs, der Bericht nach dem Begleiten und der KI-Hinweis',
+    'Lange Beschriftungen in den kleinen Plaketten (z. B. Skill-Name unter einer Antwort) laufen am Handy nicht mehr über den Rand',
+  ]),
   ('1.233.0', [
     'Team-Briefing: Je Team ein festes Feld mit deinen Eckdaten (Horizont, Budget, Land, Vorlieben). Leitung und jedes Mitglied bekommen es bei jedem Auftrag mit – niemand muss nachfragen oder raten',
     'Gewünschtes Ergebnis je Team: Du legst einmal fest, wie die Antwort aussehen soll („fünf Titel mit ISIN, Begründung, Risiko, Kosten“). Die Leitung verteilt und schreibt darauf hin, der Prüfer meldet jeden fehlenden Teil als Mangel. Beides steht in der Team-Karte unter „Briefing & Ergebnis“',

@@ -121,6 +121,9 @@ class JunelsLook {
   /// Der Wind zerrt an ihr.
   final bool windy;
 
+  /// Festtage und Jahreszeit berücksichtigen (für die zeitlosen Bilder der Webseite abschaltbar).
+  static bool seasonal = true;
+
   /// Ab dieser Windstärke (km/h) wird die Figur verblasen.
   static const windFrom = 30;
 
@@ -142,9 +145,9 @@ class JunelsLook {
   static JunelsLook of(String? kind, DateTime day, {bool night = false, num? wind}) {
     final e = easter(day.year);
     final d = DateTime(day.year, day.month, day.day);
-    final xmas = day.month == 12 && day.day <= 26;
-    final eastertide = !d.isBefore(e.subtract(const Duration(days: 2))) && !d.isAfter(e.add(const Duration(days: 1)));
-    final winter = day.month == 12 || day.month <= 2;
+    final xmas = seasonal && day.month == 12 && day.day <= 26;
+    final eastertide = seasonal && !d.isBefore(e.subtract(const Duration(days: 2))) && !d.isAfter(e.add(const Duration(days: 1)));
+    final winter = seasonal && (day.month == 12 || day.month <= 2);
     final sunny = kind == 'sun' && !night;
     final wear = kind == 'rain' || kind == 'storm'
         ? JunelsWear.umbrella

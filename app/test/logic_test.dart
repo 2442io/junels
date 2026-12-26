@@ -48,6 +48,16 @@ import 'package:offline_agent/state/meeting_audio.dart';
 import 'package:offline_agent/state/transcriber.dart';
 
 void main() {
+  test('Englische Kurztexte: Teile übersetzen, Nutzertext in Anführungszeichen lassen', () {
+    addTearDown(() => appLang = 'de');
+    expect(trPhrase('alle 6 Stunden'), 'alle 6 Stunden');
+    appLang = 'en';
+    expect(trPhrase('alle 6 Stunden'), 'every 6 hours');
+    expect(trPhrase('Mo–Fr 07:00'), 'Mon–Fri 07:00');
+    expect(trPhrase('enthält „täglich“'), 'contains “täglich”');
+    expect(trPhrase('wartet auf dich (Schritt 3/4)'), 'waiting for you (Step 3/4)');
+  });
+
   group('Werkzeug-Pflicht (Präsentation statt Folienliste)', () {
     test('Präsentation', () => expect(AppController.requiredToolFor('Erstelle mir eine Präsentation über Peru'), 'create_presentation'));
     test('Dokument', () => expect(AppController.requiredToolFor('Mach mir ein PDF-Handout zu Wien'), 'create_document'));

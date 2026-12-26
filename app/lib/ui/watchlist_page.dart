@@ -5,6 +5,7 @@
 import 'package:agent_engine/agent_engine.dart';
 import 'package:flutter/material.dart';
 
+import '../l10n.dart';
 import '../state/app_scope.dart';
 import '../state/automation.dart' show copyName;
 import 'flows_page.dart';
@@ -18,11 +19,11 @@ import 'answer_views.dart' show OutputViewField;
 String _two(int v) => v.toString().padLeft(2, '0');
 
 String _ago(DateTime? d) {
-  if (d == null) return 'noch nie';
+  if (d == null) return tr('noch nie');
   final diff = DateTime.now().difference(d);
-  if (diff.inMinutes < 1) return 'gerade eben';
-  if (diff.inMinutes < 60) return 'vor ${diff.inMinutes} min';
-  if (diff.inHours < 24) return 'vor ${diff.inHours} h';
+  if (diff.inMinutes < 1) return tr('gerade eben');
+  if (diff.inMinutes < 60) return isEnglish ? '${diff.inMinutes} min ago' : 'vor ${diff.inMinutes} min';
+  if (diff.inHours < 24) return isEnglish ? '${diff.inHours} h ago' : 'vor ${diff.inHours} h';
   return '${d.day}.${d.month}. ${_two(d.hour)}:${_two(d.minute)}';
 }
 
@@ -810,7 +811,7 @@ class _WatchCard extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 3),
-                MonoText('$what · ${item.intervalLabel} · geprüft ${_ago(item.lastCheck)}'),
+                MonoText('$what · ${trPhrase(item.intervalLabel)} · ${tr('geprüft')} ${_ago(item.lastCheck)}'),
                 if (item.events.isNotEmpty) ...[
                   const SizedBox(height: 4),
                   Text(item.events.first.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.bodySmall),
@@ -960,12 +961,12 @@ class WatchDetailPageState extends State<WatchDetailPage> {
                         runSpacing: 6,
                         children: [
                           StatusChip(
-                            item.kind == WatchKind.page ? 'Webseite' : (item.promptMode ? 'Thema (Beschreibung)' : 'Thema'),
+                            tr(item.kind == WatchKind.page ? 'Webseite' : (item.promptMode ? 'Thema (Beschreibung)' : 'Thema')),
                             color: item.kind == WatchKind.page ? c.blue : c.violet,
                             dense: true,
                           ),
-                          StatusChip(item.intervalLabel, color: c.muted, soft: c.raised, dense: true),
-                          if (item.recentOnly) StatusChip('nur Aktuelles', color: c.muted, soft: c.raised, dense: true),
+                          StatusChip(trPhrase(item.intervalLabel), color: c.muted, soft: c.raised, dense: true),
+                          if (item.recentOnly) StatusChip(tr('nur Aktuelles'), color: c.muted, soft: c.raised, dense: true),
                           if (flow != null) StatusChip('Prozess „${flow.name}“', color: c.mint, soft: c.mintSoft, dense: true),
                           if (item.hasAlert) StatusChip('Melden ${item.alertLabel}', color: c.amber, soft: c.amberSoft, dense: true),
                           if (item.digest == 'weekly') StatusChip('+ Wochenrückblick', color: c.muted, soft: c.raised, dense: true),
@@ -989,7 +990,7 @@ class WatchDetailPageState extends State<WatchDetailPage> {
                         Text('Gesucht wird: ${item.query}', style: t.bodySmall),
                       ],
                       const SizedBox(height: 6),
-                      Text('Zuletzt geprüft: ${_ago(item.lastCheck)}', style: t.bodySmall),
+                      Text('${tr('Zuletzt geprüft')}: ${_ago(item.lastCheck)}', style: t.bodySmall),
                       if (item.lastError != null) ...[
                         const SizedBox(height: 6),
                         Text('Letzter Fehler: ${item.lastError}', style: t.bodySmall?.copyWith(color: c.red)),
@@ -1002,11 +1003,11 @@ class WatchDetailPageState extends State<WatchDetailPage> {
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
                 child: Row(
                   children: [
-                    const Expanded(child: SectionLabel('Verlauf', padding: EdgeInsets.fromLTRB(4, 0, 4, 0))),
-                    ChoiceChip(label: const Text('Alle'), selected: !_onlyNew, onSelected: (_) => setState(() => _onlyNew = false)),
+                    Expanded(child: SectionLabel(tr('Verlauf'), padding: const EdgeInsets.fromLTRB(4, 0, 4, 0))),
+                    ChoiceChip(label: Text(tr('Alle')), selected: !_onlyNew, onSelected: (_) => setState(() => _onlyNew = false)),
                     const SizedBox(width: 6),
                     ChoiceChip(
-                      label: Text('Neu${_fresh.isEmpty ? '' : ' (${_fresh.length})'}'),
+                      label: Text('${tr('Neu')}${_fresh.isEmpty ? '' : ' (${_fresh.length})'}'),
                       selected: _onlyNew,
                       onSelected: (_) => setState(() => _onlyNew = true),
                     ),
@@ -1083,7 +1084,7 @@ class WatchDetailPageState extends State<WatchDetailPage> {
                                           if (isNew)
                                             Padding(
                                               padding: const EdgeInsets.only(right: 6),
-                                              child: StatusChip('Neu', color: c.mint, soft: c.mintSoft, dense: true),
+                                              child: StatusChip(tr('Neu'), color: c.mint, soft: c.mintSoft, dense: true),
                                             ),
                                           MonoText('${e.time.day}.${e.time.month}. ${_two(e.time.hour)}:${_two(e.time.minute)}', size: 11),
                                           PopupMenuButton<String>(

@@ -105,15 +105,16 @@ String whenLabel(DateTime d) {
   final today = DateTime(now.year, now.month, now.day);
   final diff = day.difference(today).inDays;
   final t = '${_two(d.hour)}:${_two(d.minute)}';
-  if (diff == 0) return 'heute $t';
-  if (diff == 1) return 'morgen $t';
-  if (diff == -1) return 'gestern $t';
-  if (diff > 1 && diff < 7) return '${const ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'][d.weekday - 1]} $t';
+  if (diff == 0) return '${tr('heute')} $t';
+  if (diff == 1) return '${tr('morgen')} $t';
+  if (diff == -1) return '${tr('gestern')} $t';
+  if (diff > 1 && diff < 7) return '${tr(const ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'][d.weekday - 1])} $t';
   return '${d.day}.${d.month}. $t';
 }
 
 class _SkillsPageState extends State<SkillsPage> {
-  static final _tabs = [
+  // nicht zwischenspeichern: die Sprache kann sich zur Laufzeit ändern
+  static List<(String, String, IconData)> get _tabs => [
     ('all', tr('Alle'), Icons.dashboard_outlined),
     ('schedule', tr('Geplant'), Icons.schedule),
     ('skill', 'Skills', Icons.auto_awesome),
@@ -264,7 +265,7 @@ class _SkillsPageState extends State<SkillsPage> {
               const Icon(Icons.radar),
               const SizedBox(width: 12),
               Expanded(
-                child: Text('${legacyWatch.length} ältere Beobachtung${legacyWatch.length == 1 ? '' : 'en'}: '
+                child: Text('${legacyWatch.length} ${tr(legacyWatch.length == 1 ? 'ältere Beobachtung' : 'ältere Beobachtungen')}: '
                     '${legacyWatch.map((w) => w.title).take(3).join(' · ')}', maxLines: 2, overflow: TextOverflow.ellipsis),
               ),
               const Icon(Icons.chevron_right),
@@ -623,20 +624,20 @@ class SkillCard extends StatelessWidget {
     final next = plan != null && plan.enabled ? plan.nextAfter(now) : null;
     final chips = <Widget>[
       if (plan != null) StatusChip(plan.scheduleLabel, color: on ? c.mint : c.muted, soft: on ? c.mintSoft : c.raised, icon: Icons.schedule, dense: true),
-      if (wf?.trigger != null) StatusChip(wf!.trigger!.summary, color: c.violet, icon: Icons.bolt, dense: true),
+      if (wf?.trigger != null) StatusChip(flowSummary(wf!.trigger!), color: c.violet, icon: Icons.bolt, dense: true),
       if (s.macro.isNotEmpty)
         StatusChip('vorgemacht · ${s.macro.length} Schritte', color: c.violet, icon: Icons.play_circle_outline, dense: true)
       else if (s.job)
         StatusChip(tr('Web-Job'), color: c.violet, icon: Icons.explore_outlined, dense: true),
-      if (s.output.isNotEmpty) StatusChip(OutputView.labels[s.output] ?? s.output, color: c.blue, icon: outputViewIcon(s.output), dense: true),
+      if (s.output.isNotEmpty) StatusChip(tr(OutputView.labels[s.output] ?? s.output), color: c.blue, icon: outputViewIcon(s.output), dense: true),
       if (running) StatusChip(tr('Läuft'), color: c.amber, soft: c.amberSoft, dense: true),
       if (problem) StatusChip(tr('Fehler'), color: c.red, soft: c.redSoft, dense: true),
-      if (s.edited) StatusChip('angepasst', color: c.amber, dense: true),
+      if (s.edited) StatusChip(tr('angepasst'), color: c.amber, dense: true),
       if (plan != null && !on) StatusChip(tr('Pausiert'), color: c.muted, soft: c.raised, dense: true),
     ];
     final line = [
-      if (next != null) 'nächster Lauf ${whenLabel(next)}',
-      if (plan?.lastRun != null) 'zuletzt ${whenLabel(plan!.lastRun!)}${plan.lastDevice == null ? '' : ' (auf ${plan.lastDevice})'}',
+      if (next != null) '${tr('nächster Lauf')} ${whenLabel(next)}',
+      if (plan?.lastRun != null) '${tr('zuletzt')} ${whenLabel(plan!.lastRun!)}${plan.lastDevice == null ? '' : ' (${tr('auf')} ${plan.lastDevice})'}',
       if (plan == null) s.when.isNotEmpty ? s.when : (s.instructions.split('\n').first),
     ].where((x) => x.trim().isNotEmpty).join(' · ');
     return Padding(
@@ -731,12 +732,12 @@ class _PlanPromptCard extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(p.title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
+              Text(tr(p.title), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
               const SizedBox(height: 3),
               Text([
                 p.scheduleLabel,
-                if (next != null) 'nächster Lauf ${whenLabel(next)}',
-                if (p.lastRun != null) 'zuletzt ${whenLabel(p.lastRun!)}${p.lastDevice == null ? '' : ' (auf ${p.lastDevice})'}',
+                if (next != null) '${tr('nächster Lauf')} ${whenLabel(next)}',
+                if (p.lastRun != null) '${tr('zuletzt')} ${whenLabel(p.lastRun!)}${p.lastDevice == null ? '' : ' (${tr('auf')} ${p.lastDevice})'}',
               ].join(' · '), style: t.bodySmall?.copyWith(color: c.muted)),
             ]),
           ),

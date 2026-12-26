@@ -7297,11 +7297,11 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   String? get routingLabel {
     final c = current;
     return switch (routingOf(c)) {
-      'onprem' => onPremProvider == null ? 'On-Prem nicht eingerichtet' : 'On-Prem · ${onPremProvider!.name}',
-      'cloud' => cloudProvider == null ? 'Cloud nicht eingerichtet' : 'Cloud · ${cloudProvider!.name}',
+      'onprem' => onPremProvider == null ? tr('On-Prem nicht eingerichtet') : 'On-Prem · ${onPremProvider!.name}',
+      'cloud' => cloudProvider == null ? tr('Cloud nicht eingerichtet') : 'Cloud · ${cloudProvider!.name}',
       'hybrid' => escalatesToCloud(c)
-          ? (c?.cloudAllowed == true ? 'Gerät → Cloud (freigegeben)' : 'Gerät → Cloud nach Freigabe')
-          : 'Gerät → On-Prem',
+          ? tr(c?.cloudAllowed == true ? 'Gerät → Cloud (freigegeben)' : 'Gerät → Cloud nach Freigabe')
+          : tr('Gerät → On-Prem'),
       _ => null,
     };
   }
@@ -8916,7 +8916,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     }
 
     for (final p in prompts) {
-      take(p.title, p.nextAfter(now));
+      take(tr(p.title), p.nextAfter(now));
     }
     for (final f in flows.flows) {
       take(f.name, f.nextAfter(now));

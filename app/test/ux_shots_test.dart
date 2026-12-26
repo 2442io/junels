@@ -10,6 +10,7 @@ import 'dart:io';
 
 import 'package:agent_engine/agent_engine.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/painting.dart' show debugDisableShadows;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:offline_agent/ui/quick_nav.dart' show QuickFabLayer;
@@ -166,7 +167,7 @@ Future<void> _demo() async {
   app.current = c1;
 
   app.prompts = [
-    SavedPrompt(title: _t('Morgen-Übersicht'), text: _t('Termine, Wetter, News'), schedule: ScheduleKind.daily, hour: 7, minute: 0)
+    SavedPrompt(title: 'Morgen-Übersicht', text: _t('Termine, Wetter, News'), schedule: ScheduleKind.daily, hour: 7, minute: 0)
       ..lastRun = now.subtract(const Duration(hours: 5)),
     SavedPrompt(title: 'Morning Briefing News', text: _t('Tech-News zusammenfassen'), schedule: ScheduleKind.weekdays, hour: 8, minute: 15),
     SavedPrompt(title: _t('Wochenrückblick'), text: _t('Woche zusammenfassen'), schedule: ScheduleKind.weekly, hour: 16, minute: 0, weekday: DateTime.friday)
@@ -195,10 +196,10 @@ Future<void> _demo() async {
   app.skills.forPrompt(app.prompts[1].id)?.output = 'table';
 
   app.watchlist.items.addAll([
-    WatchItem(id: 'w1', kind: WatchKind.page, title: _t('Karriere – Beispiel GmbH'), target: 'https://beispiel.at/karriere', intervalMinutes: 360, lastCheck: now.subtract(const Duration(minutes: 42)), fingerprint: 'x', events: [
+    WatchItem(id: 'w1', kind: WatchKind.page, title: _t('Karriere – Beispiel GmbH'), target: _t('https://beispiel.at/karriere'), intervalMinutes: 360, lastCheck: now.subtract(const Duration(minutes: 42)), fingerprint: 'x', events: [
       WatchEvent(time: now.subtract(const Duration(minutes: 42)), title: _t('2 neue Einträge auf Karriere – Beispiel GmbH'), detail: _t('Neu: „Senior Data Scientist (m/w/d)“ und „AI Solution Manager“.'), links: [
-        {'title': _t('Senior Data Scientist (m/w/d)'), 'link': 'https://beispiel.at/karriere/1'},
-        {'title': 'AI Solution Manager', 'link': 'https://beispiel.at/karriere/2'},
+        {'title': _t('Senior Data Scientist (m/w/d)'), 'link': _t('https://beispiel.at/karriere/1')},
+        {'title': 'AI Solution Manager', 'link': _t('https://beispiel.at/karriere/2')},
       ]),
     ]),
     WatchItem(id: 'w2', kind: WatchKind.topic, title: 'Anthropic', target: 'Anthropic Claude', intervalMinutes: 180, lastCheck: now.subtract(const Duration(hours: 1)), fingerprint: 'topic'),
@@ -249,7 +250,7 @@ Future<void> _demo() async {
     ..updated = now
     ..entries.addAll([
       ChatEntry(role: 'user', text: _t('/amazon ski unterwäsche merino für männer')),
-      ChatEntry(role: 'assistant', skill: _t('Amazon Suche'), view: 'cards', durationMs: 35000, via: _t('Lokal · Gemma 4 12B'),
+      ChatEntry(role: 'assistant', skill: _t('Amazon Suche'), view: 'cards', durationMs: 35000, via: 'Lokal · Gemma 4 12B',
           text: _t('Drei gute Merino-Sets für den Skitag:\n\n- **Merino-tech Set** – 49,99 € – warm, weich – https://www.amazon.de/dp/B01\n'
               '- **DANISH ENDURANCE Thermo** – 39,95 € – mit Reißverschluss – https://www.amazon.de/dp/B02\n- **Icebreaker 200 Oasis** – 89,90 € – sehr langlebig – https://www.amazon.de/dp/B03'),
           cards: [
@@ -278,7 +279,7 @@ Future<void> _demo() async {
     ..color = 'gruen'
     ..entries.addAll([
       ChatEntry(role: 'user', text: _t('Finde die 3 günstigsten E-Bikes unter 2.000 € – Lieferung bis Weihnachten')),
-      ChatEntry(role: 'assistant', view: 'cards', durationMs: 48000, via: _t('Lokal · Qwen3.5 4B'), tokensPerSecond: 41.2,
+      ChatEntry(role: 'assistant', view: 'cards', durationMs: 48000, via: 'Lokal · Qwen3.5 4B', tokensPerSecond: 41.2,
           steps: [
             StepLog(step: 1, tool: 'web_search', thought: _t('Ich suche aktuelle Angebote.'), args: {'query': _t('E-Bike unter 2000 Euro lieferbar')}, observation: _t('24 Angebote'), durationMs: 2100),
             StepLog(step: 2, tool: 'browse', thought: _t('Ich vergleiche Preise auf geizhals.at.'), args: {'url': 'https://geizhals.at'}, observation: _t('3 Shops verglichen'), durationMs: 5200),
@@ -304,7 +305,7 @@ Future<void> _demo() async {
       ChatEntry(
           role: 'assistant',
           durationMs: 1200,
-          via: _t('Lokal · Qwen3.5 4B'),
+          via: 'Lokal · Qwen3.5 4B',
           text: _t('In **Wien** bleibt es am Wochenende winterlich: Samstag leichter Schneefall bei −1 bis 3 °C, '
               'Sonntag lockert es auf, 0 bis 4 °C. Für den Christkindlmarkt am Sonntagnachmittag passt es gut.'),
           weather: weatherCardData({
@@ -318,7 +319,7 @@ Future<void> _demo() async {
               'temperature_2m_max': [3, 2, 4, 6, 5, 4, 2],
               'precipitation_probability_max': [70, 80, 20, 10, 60, 25, 5],
             },
-          }, 0).cast<String, dynamic>()),
+          }, 0, english: appLang == 'en').cast<String, dynamic>()),
     ]);
   app.conversations.insert(1, wetter);
   // Für die Webseite: Begleiten mit Bericht
@@ -329,7 +330,7 @@ Future<void> _demo() async {
       ChatEntry(
           role: 'assistant',
           durationMs: 94000,
-          via: _t('Lokal · Qwen3.5 4B'),
+          via: 'Lokal · Qwen3.5 4B',
           text: _t('Erledigt: **Montag, 17:20 Uhr** – Haarschnitt im Studio Hernals (1170 Wien), 29 €.\n\n'
               'Vor dem Buchen habe ich dich gefragt – du hast „Termin buchen“ freigegeben. '
               'Die Seite zeigt die Bestätigung, eine E-Mail ist unterwegs.'),
@@ -352,6 +353,12 @@ Future<void> _demo() async {
   await app.memory.add(_t('Montags um 9 Uhr Team-Meeting.'), category: 'routine', confirmed: false);
 }
 
+/// Im Test gibt es keine System-Emojis – als Ersatzschrift mitgeben, sonst stehen leere Kästchen da.
+ThemeData _withEmoji(ThemeData t) => t.copyWith(
+      textTheme: t.textTheme.apply(fontFamilyFallback: const ['NotoColorEmoji']),
+      chipTheme: t.chipTheme.copyWith(labelStyle: t.chipTheme.labelStyle?.copyWith(fontFamilyFallback: const ['NotoColorEmoji'])),
+    );
+
 Future<void> _shot(WidgetTester tester, String name, Size size, Widget home, {bool warm = false, bool slate = false, double dpr = 1.0, Future<void> Function()? after}) async {
   tester.view.physicalSize = size * dpr;
   tester.view.devicePixelRatio = dpr;
@@ -359,8 +366,8 @@ Future<void> _shot(WidgetTester tester, String name, Size size, Widget home, {bo
     controller: app,
     child: MaterialApp(
       debugShowCheckedModeBanner: false,
-      theme: slate ? buildTheme(Brightness.dark, slate: true) : buildTheme(Brightness.light, warm: warm),
-      darkTheme: slate ? buildTheme(Brightness.dark, slate: true) : buildTheme(Brightness.dark),
+      theme: _withEmoji(slate ? buildTheme(Brightness.dark, slate: true) : buildTheme(Brightness.light, warm: warm)),
+      darkTheme: _withEmoji(slate ? buildTheme(Brightness.dark, slate: true) : buildTheme(Brightness.dark)),
       themeMode: warm ? ThemeMode.light : ThemeMode.dark,
       navigatorKey: slate ? ShellControls.navigatorKey : null,
       // wie in der App: Seitenleiste (Mac) und schwebende Figur liegen über dem Navigator
@@ -423,6 +430,8 @@ void main() {
     }
     await _font('Inter', [for (final w in ['Regular', 'Medium', 'SemiBold', 'Bold']) 'assets/fonts/Inter-$w.ttf']);
     await _font('JetBrainsMono', ['assets/fonts/JetBrainsMono-Regular.ttf', 'assets/fonts/JetBrainsMono-Medium.ttf']);
+    const emoji = '/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf';
+    if (File(emoji).existsSync()) await _font('NotoColorEmoji', [emoji]);
     final root = _flutterRoot();
     await _font('MaterialIcons', ['$root/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf']);
   });
@@ -449,7 +458,13 @@ void main() {
       await app.setLanguage(lang);
       await _demo();
     });
-    app.settings.uiStyle = 'begleiter';
+    app.settings
+      ..uiStyle = 'begleiter'
+      ..tipsDismissed = 'start'; // Einstiegskarte ausblenden – die App ist eingerichtet
+    // zeitlose Figur (ohne Weihnachtsmütze & Co.) und echte, weiche Schatten statt der schwarzen Test-Umrisse
+    JunelsLook.seasonal = false;
+    debugDisableShadows = false;
+    final onError = FlutterError.onError;
     // Ein Morgen, wie ihn das Startbild zeigt: Regen (Figur mit Schirm), nächster Termin, Morgen-Übersicht,
     // eine Freigabe, eine laufende Sache und etwas Neues
     final today = DateTime.now();
@@ -474,9 +489,9 @@ void main() {
               'temperature_2m_max': [8, 6, 4, 6, 5, 4, 2],
               'precipitation_probability_max': [70, 80, 20, 10, 60, 25, 5],
             },
-          }, 0).cast<String, dynamic>())));
-    app.prompts.removeWhere((x) => x.title == _t('Morgen-Übersicht'));
-    app.prompts.add(SavedPrompt(id: 'p-morgen', title: _t('Morgen-Übersicht'), text: _t('Termine, Wetter, Nachrichten'), schedule: ScheduleKind.daily, hour: 7, minute: 0, lastRun: at(7, 0)));
+          }, 0, english: appLang == 'en').cast<String, dynamic>())));
+    app.prompts.removeWhere((x) => x.title == 'Morgen-Übersicht');
+    app.prompts.add(SavedPrompt(id: 'p-morgen', title: 'Morgen-Übersicht', text: _t('Termine, Wetter, Nachrichten'), schedule: ScheduleKind.daily, hour: 7, minute: 0, lastRun: at(7, 0)));
     app.feed.entries.add(ChatEntry(
         role: 'assistant',
         time: at(7, 1),
@@ -572,6 +587,9 @@ void main() {
     tester.view.resetPhysicalSize();
     tester.view.resetDevicePixelRatio();
     await tester.pumpWidget(const SizedBox());
+    JunelsLook.seasonal = true;
+    debugDisableShadows = true;
+    FlutterError.onError = onError;
   });
 
   // Design „Begleiter“: die neuen Ansichten am Handy und am Mac, zum Ansehen nach jedem Umbau
@@ -784,7 +802,7 @@ void main() {
             'temperature_2m_max': [temp + 2, 2, 4, 6, 5, 4, 2],
             'precipitation_probability_max': [70, 80, 20, 10, 60, 25, 5],
           },
-        }, 0).cast<String, dynamic>());
+        }, 0, english: appLang == 'en').cast<String, dynamic>());
     final sky = Conversation(id: 'c-himmel', title: 'Wetter heute');
     app.conversations.add(sky);
     final prep = <String, void Function()>{

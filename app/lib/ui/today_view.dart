@@ -339,7 +339,7 @@ class TodayPanel extends StatelessWidget {
     final day = days.isEmpty ? null : days.first;
     final temp = w == null ? null : ((w.$1['now'] as num?) ?? (day?['max'] as num?))?.round();
     final kind = w == null ? null : '${w.$1['nowKind'] ?? day?['kind'] ?? 'cloud'}';
-    final date = '${tr(_days[now.weekday - 1])}, ${now.day}. ${tr(_months[now.month - 1])}';
+    final date = '${tr(_days[now.weekday - 1])}, ${now.day}${isEnglish ? '' : '.'} ${tr(_months[now.month - 1])}';
     const ink = Colors.white;
     final soft = Colors.white.withValues(alpha: 0.82);
     Widget count(int n, String one, String many, Color col, IconData icon) => Container(
@@ -388,7 +388,7 @@ class TodayPanel extends StatelessWidget {
                 context.getInheritedWidgetOfExactType<ShellNav>()?.go(AppSection.chat);
               },
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-          Text(w != null && temp != null ? date : '${now.day}. ${tr(_months[now.month - 1])}',
+          Text(w != null && temp != null ? date : '${now.day}${isEnglish ? '' : '.'} ${tr(_months[now.month - 1])}',
               maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: soft)),
           if (w != null && temp != null) ...[
             Text('$temp°', style: TextStyle(fontSize: compact ? 34 : 42, fontWeight: FontWeight.w700, height: 1.1, color: ink)),
