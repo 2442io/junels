@@ -2,6 +2,8 @@
 /// und welches muss es benutzen? Reine Logik – im Test-Satz geprüft (test/agent_cases).
 library;
 
+import '../agent/fact_check.dart';
+
 /// Kurzbeschreibung eines Werkzeugs für die Auswahl (Name reicht für eingebaute Werkzeuge).
 typedef ToolInfo = ({String name, String title, String description});
 
@@ -44,6 +46,8 @@ class ToolRouter {
     }
     // „Was ist Snaff.ai?“, „Was kann Mouse Bot?“: unbekannter Name → nachschlagen statt erfinden
     if (asksAboutName(text)) return 'web_search';
+    // Filme, Personen, Jahre, Zahlen: nachschlagen statt aus dem Gedächtnis
+    if (needsLookup(text)) return 'web_search';
     return null;
   }
 
@@ -207,6 +211,7 @@ class ToolRouter {
     if (tool.name == 'weather' && (triggers['generate_image']?.hasMatch(t) ?? false) && !_weatherExplicit.hasMatch(t)) return false;
     final trig = triggers[tool.name];
     if (trig != null && trig.hasMatch(t)) return true;
+    if (tool.name == 'web_search' && needsLookup(t)) return true;
     if (trig == null) {
       if (tool.name == 'look_at_image' && hasImages) return true;
       // MCP: wenn Wörter aus Name/Beschreibung in der Nachricht vorkommen

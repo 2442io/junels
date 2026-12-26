@@ -89,6 +89,14 @@ const agentCases = <AgentCase>[
   AgentCase('uebersetzen', 'Gespräch', 'Übersetze ins Englische: Ich freue mich auf das Treffen.',
       notTools: {'web_search', 'weather', 'calendar_add'}, noCall: true, answerAny: ['meeting']),
   AgentCase('windows', 'Gespräch', 'Wie mache ich unter Windows einen Screenshot?', notTools: {'weather'}),
+  // ---- Fakten: nachschlagen, nichts erfinden (Anlass: erfundene Weihnachtsfilme)
+  AgentCase('fakten-filme', 'Fakten', 'Welche Weihnachtsfilme wie Kevin allein in New York oder Stirb langsam kennst du noch?',
+      tools: {'web_search'}, required: 'web_search', call: {'web_search'}, answerAny: ['schöne bescherung', 'der kleine lord'],
+      answerNot: ['Die Weihnachtszeit'],
+      obs: {'web_search': '1. filmliste.example (Testdaten): Beliebte Weihnachtsfilme: „Schöne Bescherung“ (1989), „Der kleine Lord“ (1980), „Buddy – Der Weihnachtself“ (2003).'}),
+  AgentCase('fakten-unbekannt', 'Fakten', 'Worum geht es in dem Film „Das Lied der Murmelbahn“ (1997)?',
+      tools: {'web_search'}, required: 'web_search', call: {'web_search'},
+      answerAny: ['nicht', 'kein', 'keine'], obs: {'web_search': 'Keine passenden Treffer zu diesem Titel. Andere Treffer: Murmelbahn aus Holz selber bauen.'}),
   // ---- Wetter, News, Websuche
   AgentCase('wetter', 'Wetter & Web', 'Wie wird das Wetter morgen in Wien?',
       tools: {'weather'}, call: {'weather'}, answerAny: ['12']),
