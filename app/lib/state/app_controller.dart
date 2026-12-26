@@ -6508,12 +6508,10 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     return true;
   }
 
-  static final _ownThings = RegExp(r'\b(mein\w*|unser\w*|hab\w* ich|ich hab\w*|my|our|(have|did|do) i)\b', caseSensitive: false);
-
   /// Faktenfrage, die nachgeschlagen gehört, statt sie aus dem Gedächtnis zu beantworten (Filme, Personen, Jahre, Zahlen …).
   static bool needsSource(String input) {
     final t = input.trim();
-    return isFactQuestion(t) && !_ownThings.hasMatch(t) && !_otherIntent.hasMatch(t) && !_actionVerb.hasMatch(t) &&
+    return needsLookup(t) && !_otherIntent.hasMatch(t) && !_actionVerb.hasMatch(t) &&
         !_weatherIntent.hasMatch(t) && !_newsIntent.hasMatch(t);
   }
 

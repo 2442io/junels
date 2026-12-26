@@ -47,7 +47,7 @@ class ToolRouter {
     // „Was ist Snaff.ai?“, „Was kann Mouse Bot?“: unbekannter Name → nachschlagen statt erfinden
     if (asksAboutName(text)) return 'web_search';
     // Filme, Personen, Jahre, Zahlen: nachschlagen statt aus dem Gedächtnis
-    if (isFactQuestion(text) && !RegExp(r'\b(mein\w*|unser\w*|hab\w* ich|ich hab\w*|my|our|(have|did|do) i)\b', caseSensitive: false).hasMatch(text)) return 'web_search';
+    if (needsLookup(text)) return 'web_search';
     return null;
   }
 
@@ -211,6 +211,7 @@ class ToolRouter {
     if (tool.name == 'weather' && (triggers['generate_image']?.hasMatch(t) ?? false) && !_weatherExplicit.hasMatch(t)) return false;
     final trig = triggers[tool.name];
     if (trig != null && trig.hasMatch(t)) return true;
+    if (tool.name == 'web_search' && needsLookup(t)) return true;
     if (trig == null) {
       if (tool.name == 'look_at_image' && hasImages) return true;
       // MCP: wenn Wörter aus Name/Beschreibung in der Nachricht vorkommen

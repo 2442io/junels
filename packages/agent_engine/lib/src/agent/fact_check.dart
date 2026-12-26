@@ -32,13 +32,21 @@ final _superlative = RegExp(r'\b(höchste|größte|längste|älteste|tiefste|kle
 final _year = RegExp(r'\b(1[5-9]\d\d|20\d\d)\b');
 final _quoted = RegExp(r'[„“"»«]([^„“”"»«\n]{3,80})[“”"«»]');
 
+/// Datum und Uhrzeit rechnet das Gerät selbst
+final _dateQuestion = RegExp(r'wochentag|uhrzeit|wie spät|kalenderwoche|welche(r|n|s)? (tag|datum)|\b\d{1,2}\.\s?\d{1,2}\.\s?20\d\d', caseSensitive: false);
+
 /// Fragt [text] nach nachprüfbaren Einzelheiten (Titel, Personen, Orte, Jahre, Zahlen)?
 bool isFactQuestion(String text) {
   final t = text.trim();
   if (t.length < 8 || t.length > 260 || t.startsWith('/') || t.contains('http')) return false;
-  if (!_question.hasMatch(t) || _smallTalk.hasMatch(t) || _concept.hasMatch(t)) return false;
+  if (!_question.hasMatch(t) || _smallTalk.hasMatch(t) || _concept.hasMatch(t) || _dateQuestion.hasMatch(t)) return false;
   return _factForm.hasMatch(t) || _factNoun.hasMatch(t) || _superlative.hasMatch(t) || _quoted.hasMatch(t) || _year.hasMatch(t);
 }
+
+final _own = RegExp(r'\b(?!(?:meine|meinte) ich\b)(mein\w*|unser\w*|hab\w* ich|ich hab\w*|my|our|(have|did|do) i)\b', caseSensitive: false);
+
+/// Faktenfrage, die im Web zu klären ist (nicht: eigene Daten des Nutzers).
+bool needsLookup(String text) => isFactQuestion(text) && !_own.hasMatch(text);
 
 final _recheck = RegExp(
     r'\b(stimmt (so |das |aber |gar |doch |leider )*nicht|nicht (korrekt|richtig|wahr)|(ist|war|sind) (das )?(leider |aber |doch |völlig |komplett |total )?falsch|falsche (antwort|angabe\w*|info\w*)|'
