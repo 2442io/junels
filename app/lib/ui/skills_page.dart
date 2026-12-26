@@ -24,7 +24,7 @@ import 'answer_views.dart' show OutputViewField, outputViewIcon;
 import 'package:agent_engine/agent_engine.dart' show OutputView, Workflow;
 import '../data/models.dart' show ScheduleKind, SavedPrompt, newId;
 import '../state/app_controller.dart';
-import 'flows_page.dart' show FlowCard, describeNewFlow, newEmptyFlow, FlowEditor;
+import 'flows_page.dart' show FlowCard, describeNewFlow, newEmptyFlow, FlowEditor, flowSummary;
 import 'monitor_page.dart';
 import 'tasks_page.dart' show TemplateCard;
 import 'prompt_editor.dart' show editPrompt, runSavedPrompt;
