@@ -47,6 +47,9 @@ jobs:
           m = {'app': 'junels', 'built': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
                'web': pkg(f'junels-api_v{n}.zip', f'v{n}'), 'weiche': pkg(f'junels-weiche-{w}.zip', w)}
           json.dump(m, open('dist/updates.json', 'w'), indent=1)
+          # dieselbe Liste mit den Adressen des öffentlichen Download-Repos (die Weiche nimmt nur Dateien aus demselben Release-Ordner)
+          os.makedirs('dist/belvin', exist_ok=True)
+          open('dist/belvin/updates.json', 'w').write(json.dumps(m, indent=1).replace('2442io/junels/', '2442io/belvin/'))
           print(json.dumps(m, indent=1))
           PY
       - name: Ins Release "aktuell" legen
@@ -55,3 +58,11 @@ jobs:
         run: |
           gh release view aktuell >/dev/null 2>&1 || gh release create aktuell --title "Aktuelle Version" --notes "Immer die neueste Version." --target main
           gh release upload aktuell dist/*.zip dist/updates.json --clobber
+      - name: Ins öffentliche Download-Repo legen
+        env:
+          DOWNLOAD_REPO_TOKEN: ${{ secrets.DOWNLOAD_REPO_TOKEN }}
+        run: |
+          W=$(basename dist/junels-weiche-*.zip)
+          # Pakete zuerst, die Update-Liste zuletzt – sie zeigt nie auf fehlende Dateien
+          bash scripts/publish_download.sh aktuell "dist/junels-api_v$N.zip=junels-api_v$N.zip" dist/junels-api.zip=junels-api.zip \
+            "dist/$W=$W" dist/junels-weiche.zip=junels-weiche.zip dist/belvin/updates.json=updates.json

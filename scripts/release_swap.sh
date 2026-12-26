@@ -1,16 +1,17 @@
 #!/usr/bin/env bash
-# Eine Datei im Release „aktuell“ ersetzen, ohne dass ihr Download-Link während des Hochladens 404 liefert:
+# Eine Datei im Release (RELEASE_TAG, sonst „aktuell“) ersetzen, ohne dass ihr Download-Link während des Hochladens 404 liefert:
 # erst unter einem Zwischennamen hochladen, dann die alte löschen und die neue umbenennen (Lücke: unter einer Sekunde).
 # Aufruf: release_swap.sh <Datei> <Name im Release>
 set -euo pipefail
 FILE="$1"
 NAME="$2"
+TAG="${RELEASE_TAG:-aktuell}"
+REPO="${RELEASE_REPO:-$GITHUB_REPOSITORY}"
 TMP="neu-$NAME"
 DIR=$(mktemp -d)
 cp "$FILE" "$DIR/$TMP"
-gh release upload aktuell "$DIR/$TMP" --clobber
-REPO="${GITHUB_REPOSITORY}"
-asset() { gh api "repos/$REPO/releases/tags/aktuell" -q ".assets[]|select(.name==\"$1\")|.id"; }
+gh release upload "$TAG" "$DIR/$TMP" --clobber -R "$REPO"
+asset() { gh api "repos/$REPO/releases/tags/$TAG" -q ".assets[]|select(.name==\"$1\")|.id"; }
 NEW=$(asset "$TMP")
 OLD=$(asset "$NAME")
 if [ -z "$NEW" ]; then
