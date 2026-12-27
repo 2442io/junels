@@ -72,6 +72,24 @@ class _TestPaths extends PathProviderPlatform with MockPlatformInterfaceMixin {
 }
 
 void main() {
+  test('Skills: Belvin findet passende selbst, auch mitgelieferte', () {
+    List<String> hit(String t) => [for (final s in relevantSkills(builtinSkills, t)) s.name];
+    expect(hit('Günstigsten Preis für ein Produkt in mehreren Shops vergleichen'), contains('Preis-Scout'));
+    for (final t in ['Wie wird das Wetter morgen in Wien?', 'Danke dir!', 'Erzähl mir einen Witz', 'Schreib eine Mail an Anna, dass ich später komme', 'Was ist die Hauptstadt von Frankreich?']) {
+      expect(hit(t), isEmpty, reason: t);
+    }
+    expect(skillForMember([builtinSkills.firstWhere((s) => s.id == 'b-preis-scout')]), contains('Preis-Scout'));
+    expect(skillForMember(const []), isEmpty);
+  });
+
+  test('Teams: suchen im Browser ja, absenden und eigene Daten nein', () async {
+    expect(await teamMayBrowse('x.at', 'fill', 'Suche'), isTrue);
+    expect(await teamMayBrowse('x.at', 'fill', 'Preis bis'), isTrue);
+    expect(await teamMayBrowse('x.at', 'submit', 'Suche absenden'), isFalse);
+    expect(await teamMayBrowse('x.at', 'fill', 'Nachricht'), isFalse);
+    expect(await teamMayBrowse('x.at', 'fill', 'Formular mit „Meine Daten“ ausfüllen'), isFalse);
+  });
+
   test('Englische Kurztexte: Teile übersetzen, Nutzertext in Anführungszeichen lassen', () {
     addTearDown(() => appLang = 'de');
     expect(trPhrase('alle 6 Stunden'), 'alle 6 Stunden');

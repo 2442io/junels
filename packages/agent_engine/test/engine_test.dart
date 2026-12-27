@@ -3173,6 +3173,46 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
     check(hits.length == 1 && used == 'Google News' && sw4.elapsed < const Duration(seconds: 30), 'Websuche bleibt im Zeitlimit (${sw4.elapsed.inSeconds} s)');
   });
 
+  await group('Inserate: selbst auf den Portalen suchen', () async {
+    const wish = 'Suche auf willhaben, ImmoScout24 und immowelt nach Grundstücken in Wien und Umgebung mit den Kriterien (>= 600m², <= € 150k, 1h Verkehrsanbindung)';
+    final a = parseListing(wish)!;
+    check('${(a.kind, a.region, a.around, a.maxPrice, a.minArea)}' == '(grundstueck, wien, true, 150000, 600)', 'Kriterien: ${(a.kind, a.region, a.around, a.maxPrice, a.minArea)}');
+    check(wantsListings(wish) && parseListing('Wie wird das Wetter?') == null, 'Suchwunsch erkannt, Wetter nicht');
+    final b = parseListing('Grundstücksangebote sichten')!.fill(parseListing('Grundstück in Wien, 1 Stunde Umkreis, mind. 600 m², max. 150.000 €'));
+    check(b.region == 'wien' && b.maxPrice == 150000 && b.minArea == 600, 'Fehlendes aus dem Ziel ergänzt: $b');
+    final urls = [for (final s in listingSources(a)) '${s.url}'];
+    check(urls.any((u) => u.contains('immobilienscout24.at/regional/wien/wien/grundstueck-kaufen') && u.contains('primaryPriceTo=150000') && u.contains('primaryAreaFrom=600')), 'ImmoScout Wien: ${urls.first}');
+    check(urls.any((u) => u.contains('korneuburg')) && urls.any((u) => u.contains('/iad/immobilien/')) && !urls.any((u) => u.contains('marktplatz')), 'Umland und Immobilienbereich, nicht Marktplatz');
+
+    Listing? card(String t) => parseListingCard({'text': t, 'link': 'https://www.immobilienscout24.at/expose/1', 'title': t.split('|').last}, 'ImmoScout24.at');
+    final l = card('Neu|125.000 €|•|646 m²|2103 Langenzersdorf|Attraktiver Baurechtsgrund mit Altbestand')!;
+    check(l.price == 125000 && l.area == 646 && l.plz == '2103' && l.place == 'Langenzersdorf', 'Karte: ${(l.price, l.area, l.plz, l.place)}');
+    check(l.caution.isNotEmpty && listingFits(l, a), 'Baurecht als Hinweis: ${l.caution}');
+    check(!listingFits(card('146.850 €|890 m²|6020 Innsbruck|Baugrund')!, a) && !listingFits(card('199.000 €|890 m²|2100 Korneuburg|Baugrund')!, a), 'Falsche Gegend und zu teuer fallen weg');
+
+    check(handsBack('Ich konnte keine konkreten Angebote finden. Du musst die Suche selbst auf den Plattformen anwenden.', strict: true), 'Zurückgegebene Arbeit erkannt');
+    check(handsBack('Es gibt keine konkreten Angebote.') && !handsBack('Ich konnte keine passenden Termine im Kalender finden.', strict: true), 'Chat strenger als Ziele');
+    check(!handsBack('| a | b |\n|---|---|\n| 1 | 2 |\nDu kannst das direkt auf der Webseite prüfen.') && !handsBack('In Wien sind es 12 Grad.'), 'Echte Ergebnisse bleiben');
+
+    final r = await searchListings(_ListingBrowser(), a, pause: Duration.zero);
+    check(r.hits.length == 1 && r.hits.first.price == 125000 && r.searched.isNotEmpty, 'Doppelte nur einmal: ${r.hits.length} von ${r.seen}');
+    check(r.implausible == 1, 'Preis je m² ausgelassen: ${r.implausible}');
+    final text = listingAnswer(a, r);
+    check(text.contains('https://www.immobilienscout24.at/expose/1') && !handsBack(text), 'Tabelle mit Link');
+    check(!handsBack(listingAnswer(a, ListingResult()), strict: true), 'Leeres Ergebnis ist kein Zurückgeben');
+    check(parseResultCards(listingCards(r)).single.title.contains('Baurechtsgrund'), 'Karte fürs Karussell');
+    final out = await ListingTool(() => _ListingBrowser()).run({'suche': wish}, ToolContext(requestNetwork: (_) async => true));
+    check(out.contains('Langenzersdorf'), 'Werkzeug für Chat und Teams');
+    Uri? got;
+    try {
+      await SiteSearchTool(fetcher: (u) async {
+        got = u;
+        return '<html></html>';
+      }).run({'site': 'willhaben.at', 'query': 'Grundstück Wien bis 150000 €'}, ToolContext(requestNetwork: (_) async => true));
+    } catch (_) {}
+    check('$got'.contains('/iad/immobilien/grundstuecke'), 'Shopsuche geht in den Immobilienbereich: $got');
+  });
+
   await group('Sofortbefehle: nur Eindeutiges, der Rest geht ans Modell', () async {
     final now = DateTime(2026, 12, 27, 14, 12); // Sonntag
     InstantCommand? p(String q) => parseInstant(q, now: now, appNames: const ['Spotify', 'Notizen', 'Apple Music'], name: 'Belvin');
@@ -3730,6 +3770,18 @@ class _MapSource implements SyncSource {
       data[key] = json;
     }
   }
+}
+
+class _ListingBrowser extends _FakeBrowser {
+  @override
+  Future<String> eval(String js) async => jsonEncode({
+        'url': opened.isEmpty ? '' : opened.last, 'h1': '2 Grundstücke zum Kauf', 'text': 'Grundstücke',
+        'items': [
+          {'link': 'https://www.immobilienscout24.at/expose/1', 'image': 'https://x.test/1.jpg', 'title': 'Attraktiver Baurechtsgrund mit Altbestand',
+            'text': '125.000 €|•|646 m²|2103 Langenzersdorf|Attraktiver Baurechtsgrund mit Altbestand'},
+          {'link': 'https://www.immobilienscout24.at/expose/2', 'image': '', 'title': 'Bauland', 'text': '120 €|•|7.121 m²|2201 Gerasdorf|Bauland'},
+        ],
+      });
 }
 
 class _FakeBrowser implements BrowserDriver {

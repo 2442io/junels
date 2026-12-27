@@ -849,6 +849,7 @@ const enStrings = <String, String>{
   'Wetter, Kurse, Nachrichten und Termine holt Belvin, während du noch redest. Nur Lesen, und nur, wenn das Internet dafür schon freigegeben ist.':
       'Belvin fetches weather, stock prices, news and appointments while you are still talking. Read-only, and only if the internet is already allowed for it.',
   'Sofortbefehle': 'Instant commands',
+  'Inserate suchen': 'Search property ads',
   '„Okay, Moment.“, wenn die Antwort etwas dauert – statt stiller Pause.': '“Okay, one sec.” when the answer takes a moment – instead of silence.',
   'Stimme: Pocket': 'Voice: Pocket',
   'Eigenes Gesprächsmodell': 'Dedicated conversation model',
