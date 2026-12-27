@@ -1022,6 +1022,13 @@ class ConversationOptions extends StatelessWidget {
                 value: st.voiceBackchannel,
                 onChanged: (v) => app.setVoiceOptions(backchannel: v),
               ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(tr('Schon beim Sprechen vorarbeiten')),
+                subtitle: Text(tr('Wetter, Kurse, Nachrichten und Termine holt Belvin, während du noch redest. Nur Lesen, und nur, wenn das Internet dafür schon freigegeben ist.')),
+                value: st.voiceAhead,
+                onChanged: (v) => app.setVoiceOptions(ahead: v),
+              ),
               const SizedBox(height: 8),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,

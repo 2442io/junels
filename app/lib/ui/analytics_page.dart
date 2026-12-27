@@ -275,6 +275,8 @@ class _MemoryFast extends StatelessWidget {
               switch (e.key) {
                 'wetter' => Icons.wb_sunny_outlined,
                 'kurs' => Icons.show_chart,
+                'sofort' => Icons.bolt,
+                'kalender' => Icons.event_outlined,
                 'nachrichten' => Icons.newspaper,
                 _ => Icons.travel_explore,
               },

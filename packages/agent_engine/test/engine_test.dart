@@ -3125,6 +3125,122 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
     check(evs.whereType<FinalAnswer>().isNotEmpty, 'danach kommt die Antwort');
   });
 
+  await group('Sofortbefehle: nur Eindeutiges, der Rest geht ans Modell', () async {
+    final now = DateTime(2026, 12, 27, 14, 12); // Sonntag
+    InstantCommand? p(String q) => parseInstant(q, now: now, appNames: const ['Spotify', 'Notizen', 'Apple Music'], name: 'Belvin');
+    void want(String q, InstantKind k, {String? arg, String? app, DateTime? at}) {
+      final c = p(q);
+      check(c != null && c.kind == k && (arg == null || c.arg == arg) && (app == null || c.app == app) && (at == null || c.at == at), '$q → $c');
+    }
+
+    for (final q in ['Wie spät ist es?', 'Belvin, wie spät ist es gerade?', 'Wie viel Uhr ist es', 'What time is it?', "What's the time?"]) {
+      want(q, InstantKind.time);
+    }
+    for (final q in ['Welcher Tag ist heute?', 'Welches Datum haben wir heute?', 'Den wievielten haben wir heute?', "What's the date today?", 'What day is it?']) {
+      want(q, InstantKind.date);
+    }
+    want('Welche Kalenderwoche haben wir?', InstantKind.week);
+    for (final (q, d) in [
+      ('Timer 10 Minuten', 600), ('Stell bitte einen Timer auf 10 Minuten.', 600), ('Stell mir einen Timer für eine halbe Stunde', 1800),
+      ('Starte einen Timer von 90 Sekunden', 90), ('Set a timer for 5 minutes', 300), ('Set a 10-minute timer', 600), ('Timer auf fünf Minuten', 300),
+      ('Stell den Timer auf eine Stunde und 20 Minuten', 4800), ('Timer anderthalb Stunden', 5400), ('Timer for an hour', 3600),
+    ]) {
+      want(q, InstantKind.timer, at: now.add(Duration(seconds: d)));
+    }
+    want('Timer 8 Minuten für die Nudeln', InstantKind.timer, arg: 'Nudeln');
+    want('Erinnere mich in 20 Minuten an den Kuchen', InstantKind.remind, arg: 'Kuchen', at: DateTime(2026, 12, 27, 14, 32));
+    want('Erinnere mich an die Wäsche in einer Stunde', InstantKind.remind, arg: 'Wäsche', at: DateTime(2026, 12, 27, 15, 12));
+    want('Erinnere mich morgen um 9 an die Müllabfuhr', InstantKind.remind, arg: 'Müllabfuhr', at: DateTime(2026, 12, 28, 9));
+    want('Erinnere mich um 18:30 Uhr daran, den Ofen auszuschalten', InstantKind.remind, arg: 'Ofen auszuschalten', at: DateTime(2026, 12, 27, 18, 30));
+    want('Erinnere mich um 8 an Milch und Brot', InstantKind.remind, arg: 'Milch und Brot', at: DateTime(2026, 12, 28, 8));
+    want('Erinnere mich am Freitag um 14 Uhr an die Steuer', InstantKind.remind, arg: 'Steuer', at: DateTime(2027, 1, 1, 14));
+    want('Erinnere mich um 3 am Freitag an die Steuer', InstantKind.remind, at: DateTime(2027, 1, 1, 3));
+    want('Remind me in 15 minutes to call mom', InstantKind.remind, arg: 'Call mom', at: DateTime(2026, 12, 27, 14, 27));
+    want('Remind me to call mom at 6 pm', InstantKind.remind, arg: 'Call mom', at: DateTime(2026, 12, 27, 18));
+    for (final (q, a) in [
+      ('Musik aus', 'pause'), ('Pausiere die Musik', 'pause'), ('Mach die Musik aus', 'pause'), ('Pause the music', 'pause'), ('Nächstes Lied', 'weiter'),
+      ('Nächster Titel bitte', 'weiter'), ('Skip this song', 'weiter'), ('Vorheriges Lied', 'zurueck'), ('Musik weiter', 'abspielen'),
+    ]) {
+      want(q, InstantKind.media, arg: a);
+    }
+    want('Öffne Spotify', InstantKind.openApp, app: 'Spotify');
+    want('Starte die App Notizen', InstantKind.openApp, app: 'Notizen');
+    want('Spiel Weihnachtslieder auf Spotify', InstantKind.play, arg: 'Weihnachtslieder', app: 'Spotify');
+    want('Play some music on Apple Music', InstantKind.media, arg: 'abspielen', app: 'Apple Music');
+    want('Öffne die Einstellungen', InstantKind.openPage, arg: 'settings');
+    want('Zeig mir die Skills', InstantKind.openPage, arg: 'skills');
+    want('Open the settings', InstantKind.openPage, arg: 'settings');
+
+    // Mehrdeutig, zusammengesetzt oder etwas anderes → nichts tun, das Modell entscheidet
+    for (final q in [
+      'Wie spät ist es in Tokio?', 'Welcher Tag?', 'Welcher Tag passt dir?', 'Timer', 'Timer stoppen', 'Erinnere mich an den Termin morgen um 8',
+      'Erinnere mich morgen an den Müll', 'Erinnere mich jeden Tag um 8 an die Tabletten', 'Erinnere mich an die Müllabfuhr am 24.12. um 9',
+      'Erinnere mich um 9 an das Treffen morgen', 'Erinnere mich um 8 Uhr abends an den Müll', 'Erinnere mich heute um 8 an den Müll', 'Remind me at 8 to call mom',
+      'Weck mich um 7', 'Stell den Wecker auf 7 Uhr', 'Öffne WhatsApp', 'Öffne orf.at', 'Öffne Spotify und spiel Jazz', 'Spiel ein Quiz mit mir', 'Spiel Jazz',
+      'Pause', 'Weiter', 'Stopp', 'Erklär mir, wie ein Timer funktioniert', 'Schreib eine Geschichte über Musik', 'Öffne das Dokument von gestern',
+      'Zeig mir Filme mit Bruce Willis', 'Bau mir einen Timer', 'Danke', '/timer 10 Minuten', 'Musik aus den 80ern',
+    ]) {
+      check(p(q) == null, 'ans Modell: $q → ${p(q)}');
+    }
+
+    check(sayTime(now) == 'Es ist 14:12 Uhr.' && sayDate(now) == 'Heute ist Sonntag, der 27. Dezember 2026.', sayDate(now));
+    check(sayWeek(DateTime(2027, 1, 1)).contains('53') && sayWeek(DateTime(2026, 1, 1)).contains(' 1.'), 'Kalenderwoche nach ISO');
+    check(sayWhen(DateTime(2026, 12, 28, 9), now) == 'morgen um 9:00 Uhr' && sayWhen(DateTime(2027, 1, 1, 14), now) == 'am Freitag, 1.1., um 14:00 Uhr', 'Zeitpunkt in Worten');
+    check(sayDuration(const Duration(minutes: 61)) == '1 Stunde und 1 Minute', 'Dauer in Worten');
+    // Gesprochene Antworten kommen ungekürzt durch die Filter der Sprachausgabe
+    for (final (q, a) in [
+      ('Erinnere mich in 20 Minuten an den Kuchen', 'Ich erinnere dich um 14:32 Uhr: Kuchen.'),
+      ('Timer 10 Minuten', 'Ich melde mich um 14:22 Uhr, in 10 Minuten.'),
+      ('Stell einen Timer auf 10 Minuten', 'Ich melde mich um 14:22 Uhr, in 10 Minuten.'),
+      ('Was habe ich morgen geplant?', 'Morgen hast du 2 Termine: 9:00 Uhr Zahnarzt, 14:30 Uhr Team.'),
+      ('Was steht heute an?', 'Heute hast du einen Termin: 9:00 Uhr Zahnarzt.'),
+      ('Welcher Tag ist heute?', 'Heute ist Sonntag, der 27. Dezember 2026.'),
+      ('Remind me in 15 minutes to call mom', 'I\'ll remind you at 14:27: Call mom.'),
+      ('Welche Kalenderwoche haben wir?', 'Wir haben Kalenderwoche 52.'),
+      ('Musik aus', 'Pausiert.'), ('Öffne Spotify', '„Spotify“ geöffnet.'),
+      ('Wie spät ist es?', 'Es ist 14:12 Uhr.'), ('Was ist 12 mal 7?', 'Das ergibt 84.'),
+    ]) {
+      final said = cleanSpokenAnswer(a, userInput: q);
+      check(said == a && stripAnswerPreamble(said, q, done: true) == a, 'gesprochen: $said');
+    }
+
+    for (final q in ['Was steht heute an?', 'Was habe ich morgen geplant?', 'Meine Termine diese Woche', 'What do I have planned tomorrow?']) {
+      check(isPlainAgendaQuestion(q), 'nur Termine lesen: $q');
+    }
+    for (final q in ['Hab ich Freitag Zeit?', 'Wann ist mein nächster Termin?', 'Was habe ich morgen um 15 Uhr?', 'Was habe ich morgen Nachmittag geplant?', 'Habe ich diese Woche einen Termin beim Friseur?']) {
+      check(!isPlainAgendaQuestion(q), 'braucht mehr: $q');
+    }
+    final d = DateTime(2026, 12, 28);
+    check(sayEvents([CalendarEvent('Zahnarzt', d.add(const Duration(hours: 9)), d.add(const Duration(hours: 10)))], d, DateTime(2026, 12, 29), now) == 'Morgen hast du einen Termin: 9:00 Uhr Zahnarzt.',
+        'ein Termin in Worten');
+  });
+
+  await group('Vorarbeiten beim Sprechen: Abruf wird weiterverwendet', () async {
+    var calls = 0;
+    var t = DateTime(2026, 12, 27, 14);
+    final wait = Completer<void>();
+    final c = AheadCache((u) async {
+      calls++;
+      if (u.path == '/langsam') await wait.future;
+      if (u.path == '/kaputt' && calls < 100) throw Exception('nicht erreichbar');
+      return 'Antwort ${u.path}';
+    }, clock: () => t);
+    final u = Uri.parse('https://x.test/langsam');
+    unawaited(c.prepare(u));
+    final real = c.get(u);
+    wait.complete();
+    check(await real == 'Antwort /langsam' && calls == 1 && c.hits == 1, 'laufender Abruf wird geteilt ($calls)');
+    await c.get(Uri.parse('https://x.test/andere'));
+    check(calls == 2 && c.hits == 1, 'falsch geraten: normaler Abruf');
+    t = t.add(const Duration(minutes: 2));
+    await c.get(u);
+    check(calls == 3, 'nach einer Minute neu holen');
+    final bad = Uri.parse('https://x.test/kaputt');
+    await c.prepare(bad).then((_) {}, onError: (_) {});
+    calls = 100;
+    check(await c.get(bad) == 'Antwort /kaputt', 'Fehler beim Vorarbeiten wird nicht aufgehoben');
+  });
+
   await group('Fakten-Check: nachschlagen, abgleichen, nicht wiederholen', () async {
     const q1 = 'welche Weihnachtsfilme wie Kevin allein in New York, Kevin alleine Zuhause, Stirblangsam 1 und 2 kennst du noch?';
     for (final q in [q1, 'worum geht es in diesem Film?', '"Die Weihnachtszeit" (1994)  meine ich was ist der Inhalt?', 'Wer war Mozart?', 'Wie hoch ist der Großglockner?', 'Wann wurde Wien gegründet?', 'Who directed Home Alone?']) {

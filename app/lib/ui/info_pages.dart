@@ -22,6 +22,10 @@ const changelog = <(String, List<String>)>[
   ('1.233.1', [
     'Chat nutzt breite Fenster: Verlauf und Eingabefeld wachsen am Mac mit der Fensterbreite mit (bisher fest 820 breit) – links und rechts bleibt nur ein schmaler Rand. Bei sehr breiten Fenstern ist bei 1400 Schluss, damit Zeilen lesbar bleiben',
   ]),
+  ('1.236.0', [
+    'Sofortbefehle ohne Sprachmodell: „Timer 10 Minuten“, „Erinnere mich in 20 Minuten an den Kuchen“, „Wie spät ist es?“, „Musik aus“, „Öffne Spotify“, „Öffne die Einstellungen“, „Was ist 15 % von 80?“ und „Was steht morgen an?“ erledigt Belvin direkt – auch während das Modell noch lädt. Mehrdeutiges geht wie bisher ans Modell',
+    'Gespräch: Belvin arbeitet vor, während du noch sprichst – Wetter, Börsenkurse, Nachrichten und Termine sind dann oft schon da, wenn du fertig bist. Er liest dabei nur, führt nichts aus und fragt nie nach dem Internet; abschaltbar in den Gesprächs-Einstellungen',
+  ]),
   ('1.235.0', [
     'Fakten-Check gegen erfundene Antworten: Fragen nach Filmen, Personen, Orten, Jahren und Zahlen schlägt Belvin zuerst nach, wenn das Internet für den Chat freigegeben ist. Danach gleicht er Titel, Namen, Jahre und Zahlen mit den Fundstellen ab – was dort fehlt, wird ausgebessert oder als „nicht bestätigt“ gekennzeichnet',
     '„Das stimmt nicht“ wirkt: Widersprichst du oder gibst du Daumen runter mit „Falsch“, sucht Belvin neu und wiederholt die alte Antwort nicht',

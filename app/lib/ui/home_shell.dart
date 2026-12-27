@@ -276,6 +276,18 @@ class _HomeShellState extends State<HomeShell> {
     app.openCallAssistant = (b) {
       if (mounted) openCallAssistant(context, b);
     };
+    // „Öffne die Einstellungen“ – ohne Sprachmodell
+    app.openPage = (id) {
+      final s = AppSection.values.asNameMap()[id];
+      if (!mounted || s == null) return false;
+      if (MediaQuery.sizeOf(context).width >= 1100 && !_focus) {
+        Navigator.of(context).popUntil((r) => r.isFirst);
+        _go(s);
+      } else {
+        openSection(context, s);
+      }
+      return true;
+    };
     // Gadget-Bauer: Selbsttest unsichtbar im Overlay
     app.gadgetTester = (html, hosts) async {
       if (!mounted) return null;

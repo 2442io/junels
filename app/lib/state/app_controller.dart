@@ -784,6 +784,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           return (s.command, old == null);
         }),
         WeatherTool(
+          fetcher: _ahead.get,
           defaultLocation: () => settings.homeCity,
           // Wetter als Karte unter der Antwort – auch in Aufträgen und geplanten Aufgaben (Morgen-Übersicht)
           onData: (place, w) {
@@ -797,7 +798,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
             }
           },
         ),
-        NewsTool(),
+        NewsTool(fetcher: _ahead.get),
         SiteSearchTool(),
         browserTool,
         ContactsTool(deviceBridge),
@@ -1799,6 +1800,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       bool? bargeIn,
       bool? smartTurn,
       bool? backchannel,
+      bool? ahead,
       bool? voiceModel,
       String? bargeLevel,
       double? rate}) async {
@@ -1815,6 +1817,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     if (bargeIn != null) settings.voiceBargeIn = bargeIn;
     if (smartTurn != null) settings.voiceSmartTurn = smartTurn;
     if (backchannel != null) settings.voiceBackchannel = backchannel;
+    if (ahead != null) settings.voiceAhead = ahead;
     if (smartVad != null) settings.voiceSmartVad = smartVad;
     if (agentName != null && agentName.trim().isNotEmpty) settings.agentName = agentName.trim();
     if (wakeWord != null) settings.voiceWakeWord = wakeWord;
@@ -2541,6 +2544,229 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     ];
   }
 
+  // --------------------------------------------------------------- Sofortbefehle (ohne Sprachmodell)
+
+  InstantCommand? _instantOf(String input) =>
+      parseInstant(input, appNames: [for (final a in allowedApps) a.name], name: settings.agentName);
+
+  bool _toolOn(String name) => activeTools.any((t) => t.name == name);
+
+  /// „Was steht morgen an?“ – nur, wenn der Kalender schon freigegeben ist (sonst fragt der normale Weg)
+  bool _agendaAsk(String input) =>
+      settings.calendarOk && _toolOn('calendar_list') && isCalendarQuestion(input) && isPlainAgendaQuestion(input);
+
+  /// Rechenfrage, die sicher eine ist (kein Datum, keine Telefonnummer)
+  static String? instantCalc(String input) {
+    var t = input.trim().toLowerCase();
+    if (t.length > 80 || !RegExp(r'was|wie ?viel|rechne|how much|what|=|\?|[*×^%]|\bmal\b|plus|minus|geteilt|durch|prozent|percent|times|divided').hasMatch(t)) return null;
+    if (RegExp(r'\d{4}-\d{2}-\d{2}|\d{1,2}\.\d{1,2}\.\d{4}').hasMatch(t)) return null;
+    t = t
+        .replaceFirst(RegExp(r"^(what(?:'|’)?s|what is|how much is) "), '')
+        .replaceAll('×', '*')
+        .replaceAll(RegExp(r'\btimes\b'), '*')
+        .replaceAll(RegExp(r'\bdivided by\b'), '/')
+        .replaceAll(RegExp(r'\bpercent\b'), '%');
+    return quickCalc(t);
+  }
+
+  /// Kann Belvin das ohne Sprachmodell erledigen? (Eingabefeld: dann nicht auf das Modell warten)
+  bool canInstant(String input) =>
+      _instantOf(input) != null || instantCalc(input) != null || _agendaAsk(input) || parseWeatherAsk(input) != null || parseQuoteAsk(input) != null;
+
+  /// Ohne (fertig geladenes) Modell: Sofortbefehl, Wetter oder Kurs. false = dafür braucht es das Modell.
+  Future<bool> sendInstant(String input) async {
+    if (running || input.trim().isEmpty || attachments.isNotEmpty) return false;
+    if (_openPageOf(input)) return true;
+    final conv = _ensureConversation();
+    if (isRoutineChat(conv) || (Guide.of(conv)?.active ?? false) || skills.match(input) != null) return false;
+    return await _quickInstant(conv, input, null, voice: false) || await _quickWeather(conv, input, null) || await _quickQuote(conv, input, null);
+  }
+
+  /// „Öffne die Einstellungen“ – ohne Eintrag im Chat.
+  bool _openPageOf(String input) {
+    final c = _instantOf(input);
+    if (c == null || c.kind != InstantKind.openPage || headless) return false;
+    return openPage?.call(c.arg) ?? false;
+  }
+
+  Future<bool> _quickInstant(Conversation conv, String input, void Function(String, bool)? onAnswer, {required bool voice}) async {
+    final en = isEnglish;
+    final now = DateTime.now();
+    final sw = Stopwatch()..start();
+    Future<bool> reply(String text, String what) async {
+      conv.entries
+        ..add(ChatEntry(role: 'user', text: input.trim(), shown: _shownFor(input)))
+        ..add(ChatEntry(role: 'assistant', text: text, fast: 'sofort', durationMs: sw.elapsedMilliseconds));
+      if (conv.title == 'Neuer Chat') {
+        final t = input.trim();
+        conv.title = t.length > 40 ? '${t.substring(0, 40)}…' : t;
+      }
+      conv.updated = DateTime.now(); if (identical(conv, current)) conv.seen = conv.updated;
+      await storage.saveConversation(conv);
+      notifyListeners();
+      onAnswer?.call(text, true);
+      appLog('Sofort', '$what in ${sw.elapsedMilliseconds} ms, ohne Sprachmodell');
+      return true;
+    }
+
+    final c = _instantOf(input);
+    if (c == null) {
+      final calc = instantCalc(input);
+      if (calc != null) {
+        final v = calc.substring(calc.lastIndexOf('=') + 1).trim();
+        return reply(voice ? (en ? 'That is $v.' : 'Das ergibt $v.') : calc, 'Gerechnet');
+      }
+      if (_agendaAsk(input)) {
+        final (day, days) = calendarDayOf(input);
+        try {
+          final (from, to) = parseDayRange(day, days, now);
+          final list = await _eventsOf(from, to).timeout(const Duration(seconds: 10));
+          // Leer: der normale Weg prüft, ob Kalender fehlen oder nicht abgeglichen sind
+          if (list.isEmpty) return false;
+          return await reply(sayEvents(list, from, to, now, english: en), 'Termine');
+        } catch (e) {
+          appLog('Sofort', 'Kalender nicht lesbar ($e) – weiter mit dem Modell', error: true);
+        }
+      }
+      return false;
+    }
+    switch (c.kind) {
+      case InstantKind.time:
+        return reply(sayTime(now, english: en), 'Uhrzeit');
+      case InstantKind.date:
+        return reply(sayDate(now, english: en), 'Datum');
+      case InstantKind.week:
+        return reply(sayWeek(now, english: en), 'Kalenderwoche');
+      case InstantKind.timer || InstantKind.remind:
+        if (!_toolOn('send_notification')) return false;
+        if (notifySettings.off.contains(NotifyKind.erinnerung)) {
+          return reply(
+              en
+                  ? 'Reminders are switched off in your notification settings – so I have not set anything. Switch them on and tell me again.'
+                  : 'Erinnerungen sind in deinen Mitteilungs-Einstellungen ausgeschaltet – ich habe deshalb nichts gestellt. Schalte sie ein und sag es mir nochmal.',
+              'Erinnerung aus');
+        }
+        final at = c.at!;
+        final timer = c.kind == InstantKind.timer;
+        final dur = timer ? sayDuration(c.duration!, english: en) : '';
+        await notifyUser(NotifyKind.erinnerung, timer ? (c.arg.isEmpty ? 'Timer: $dur' : c.arg) : c.arg,
+            timer ? (en ? 'Your timer ($dur) is up.' : 'Dein Timer ($dur) ist abgelaufen.') : (en ? 'You asked me to remind you.' : 'Daran wolltest du erinnert werden.'),
+            target: conv.id, source: 'chat:${conv.id}', at: at);
+        final when = sayWhen(at, now, english: en);
+        return reply(
+            timer
+                ? (en ? 'I\'ll notify you $when, in $dur.' : 'Ich melde mich $when, in $dur.')
+                : (en ? 'I\'ll remind you $when: ${c.arg}.' : 'Ich erinnere dich $when: ${c.arg}.'),
+            timer ? 'Timer' : 'Erinnerung');
+      case InstantKind.media || InstantKind.openApp || InstantKind.play:
+        if (!_toolOn('control_app')) return false;
+        try {
+          var name = c.app;
+          if (name.isEmpty) {
+            final music = allowedApps.where((a) => RegExp(r'spotify|music|musik|deezer|tidal|podcast', caseSensitive: false).hasMatch('${a.id} ${a.name}'));
+            if (music.length != 1) return false; // keine oder mehrere: das Modell klärt, welche
+            name = music.first.name;
+          }
+          final action = switch (c.kind) { InstantKind.openApp => 'oeffnen', InstantKind.play => 'abspielen', _ => c.arg };
+          final (a, link, q) = appControlTool.check(name, action, c.kind == InstantKind.play ? c.arg : '');
+          // „Vor jeder Aktion fragen“ und Webbrowser: normaler Weg
+          if (a.confirm || (action == 'oeffnen' && AppControlTool.isWebBrowser(a.id))) return false;
+          if (q.isNotEmpty && !Platform.isAndroid && AppControlTool.isMusicApp(a.id) && !await _requestNetwork(conv, 'Spotify-Link zu „$q“ suchen')) {
+            return false;
+          }
+          return await reply(await appControlTool.execute(a, action, link, query: q), 'App-Steuerung');
+        } catch (e) {
+          appLog('Sofort', 'App-Steuerung ging nicht direkt ($e) – weiter mit dem Modell');
+          return false;
+        }
+      case InstantKind.openPage:
+        return false; // schon in send() erledigt; im Gespräch bleibt der Bildschirm stehen
+    }
+  }
+
+  // --------------------------------------------------------------- Vorarbeiten, während du noch sprichst
+
+  /// Abrufe, die schon beim Sprechen begonnen haben, nutzt die echte Antwort weiter.
+  late final AheadCache _ahead = AheadCache((u) => pageFetch(u));
+
+  /// Abruf für die Schnellwege (in Tests ein Fake)
+  Future<String> Function(Uri) pageFetch = httpGetText;
+  final Map<String, (DateTime, Future<List<CalendarEvent>>)> _aheadEvents = {};
+  String _aheadKey = '';
+  final Set<String> _aheadDone = {};
+
+  Future<List<CalendarEvent>> _eventsOf(DateTime from, DateTime to) {
+    final k = '$from|$to';
+    final old = _aheadEvents.remove(k);
+    if (old != null && DateTime.now().difference(old.$1) < const Duration(seconds: 30)) return old.$2;
+    return deviceBridge.calendarList(from, to);
+  }
+
+  void clearAhead() {
+    _ahead.clear();
+    _aheadEvents.clear();
+    _aheadDone.clear();
+    _aheadKey = '';
+  }
+
+  /// Was aus dem bisher Gesagten schon geholt werden kann. Nur lesen, nie handeln: Wetter, Kurs, Nachrichten, Termine –
+  /// und nur, wenn das Internet dafür schon freigegeben ist (hier wird nie gefragt). null = nichts.
+  (String, Future<void> Function())? _aheadStep(String said, Conversation conv) {
+    bool net(String purpose) => deviceOnline && !conv.internetOff && (conv.internetAllowed || alwaysAllowed(purpose));
+    final w = parseWeatherAsk(said);
+    if (w != null) {
+      var loc = (w.location ?? weatherPlaceGuess(said) ?? '').trim();
+      if (loc.isEmpty) loc = settings.homeCity.trim();
+      if (loc.isEmpty || !net('Wetter für „$loc“ abrufen (Open-Meteo)')) return null;
+      return ('Wetter $loc', () async {
+        final p = await geocodePlace(_ahead.prepare, loc, lang: isEnglish ? 'en' : 'de');
+        if (p != null) await _ahead.prepare(Uri.https('api.open-meteo.com', '/v1/forecast', weatherQuery(p['latitude'], p['longitude'])));
+      });
+    }
+    final quote = parseQuoteAsk(said);
+    if (quote != null) {
+      if (!net('Börsenkurs von „$quote“ abrufen (Yahoo Finance)')) return null;
+      return ('Kurs $quote', () async => fetchQuote(_ahead.prepare, quote));
+    }
+    if (_agendaAsk(said)) {
+      final (day, days) = calendarDayOf(said);
+      return ('Termine $day', () async {
+        final (from, to) = parseDayRange(day, days, DateTime.now());
+        final f = deviceBridge.calendarList(from, to);
+        _aheadEvents['$from|$to'] = (DateTime.now(), f);
+        await f;
+      });
+    }
+    if (_toolOn('news') && _newsIntent.hasMatch(said) && !_otherIntent.hasMatch(said)) {
+      final topic = _newsTopicOf(said, said), source = _newsSourceOf(said);
+      return ('Nachrichten ${newsSection(topic) ?? ''} $source', () async {
+        await NewsTool(fetcher: _ahead.prepare)
+            .run({'topic': topic, 'source': source, 'count': 6}, ToolContext(requestNetwork: (p) async => net(p)));
+      });
+    }
+    return null;
+  }
+
+  /// Gesprächsmodus: [said] ist der bisher erkannte Text. Begonnen wird erst, wenn zwei Zwischenstände dasselbe ergeben
+  /// oder du kurz Pause machst ([paused]) – ein halber Satz („… in“) löst so nichts aus.
+  void prepareAhead(String said, Conversation? conv, {bool paused = false}) {
+    if (!settings.voiceAhead || headless || conv == null || running) return;
+    final step = _aheadStep(said, conv);
+    final key = step?.$1 ?? '';
+    final steady = key == _aheadKey;
+    _aheadKey = key;
+    if (step == null || !(steady || paused) || !_aheadDone.add(key)) return;
+    final sw = Stopwatch()..start();
+    unawaited(step.$2().then((_) => appLog('Vorarbeit', '$key schon beim Sprechen geholt (${sw.elapsedMilliseconds} ms)'),
+        onError: (Object e) => appLog('Vorarbeit', '$key ging nicht: $e')));
+  }
+
+  /// Neue Runde im Gespräch: gleiche Frage darf wieder vorbereitet werden.
+  void nextAhead() {
+    _aheadKey = '';
+    _aheadDone.clear();
+  }
+
   // --------------------------------------------------------------- Kurs-Schnellantwort
 
   Future<bool> _quickQuote(Conversation conv, String input, void Function(String, bool)? onAnswer) async {
@@ -2550,7 +2776,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     if (!await _requestNetwork(conv, 'Börsenkurs von „$name“ abrufen (Yahoo Finance)')) return false;
     final sw = Stopwatch()..start();
     try {
-      final q = await fetchQuote(httpGetText, name).timeout(const Duration(seconds: 12));
+      final q = await fetchQuote(_ahead.get, name).timeout(const Duration(seconds: 12));
       final text = q != null
           ? speakQuote(q, english: en)
           : en
@@ -2623,16 +2849,16 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       return true;
     }
     try {
-      var place = await geocodePlace(httpGetText, loc, lang: en ? 'en' : 'de');
+      var place = await geocodePlace(_ahead.get, loc, lang: en ? 'en' : 'de');
       if (place == null && guessed && settings.homeCity.trim().isNotEmpty) {
-        place = await geocodePlace(httpGetText, settings.homeCity.trim(), lang: en ? 'en' : 'de');
+        place = await geocodePlace(_ahead.get, settings.homeCity.trim(), lang: en ? 'en' : 'de');
       }
       if (place == null) {
         _weatherNeedsPlace[conv.id] = ask;
         await reply(en ? 'I couldn\'t find “$loc”. Which place do you mean?' : 'Den Ort „$loc“ finde ich nicht. Welchen Ort meinst du?');
         return true;
       }
-      final w = jsonDecode(await httpGetText(Uri.https('api.open-meteo.com', '/v1/forecast', weatherQuery(place['latitude'], place['longitude']))))
+      final w = jsonDecode(await _ahead.get(Uri.https('api.open-meteo.com', '/v1/forecast', weatherQuery(place['latitude'], place['longitude']))))
           as Map<String, dynamic>;
       var text = speakWeather(place, w, ask.day, english: en);
       if (newHome) {
@@ -8455,6 +8681,9 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   /// Öffnet den Anruf-Assistenten (von der Oberfläche gesetzt).
   void Function(CallBrief brief)? openCallAssistant;
 
+  /// „Öffne die Einstellungen“: Bereich der App öffnen (setzt die Hauptseite); false = geht gerade nicht.
+  bool Function(String section)? openPage;
+
   /// Selbsttest des Gadget-Bauers (von der Oberfläche gesetzt): Fehlerliste, leer = bestanden, null = kein Test möglich
   Future<List<String>?> Function(String html, List<String> hosts)? gadgetTester;
 
@@ -9490,6 +9719,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       onAnswer?.call('', true);
       return;
     }
+    if (!voice && onAnswer == null && target == null && withDocs == null && attachments.isEmpty && _openPageOf(input)) return;
     // Gespräch: nichts vorlesen, was nicht Antwort ist – keine Gedanken über Anweisungen, nichts aus dem
     // Systemprompt, kein Nachsprechen dessen, was du gerade gesagt hast
     if (voice && onAnswer != null) {
@@ -9633,6 +9863,12 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     }
     final conv = target ?? _ensureConversation();
     _sendConv = conv;
+    // Sofortbefehl (Uhrzeit, Timer, Erinnerung, Musik, App öffnen, Rechnen, Termine): kein Sprachmodell nötig
+    if (!headless && !noHistory && !forceCloud && !forceStrong && (voice || onAnswer == null) && withDocs == null && attachments.isEmpty &&
+        !isRoutineChat(conv) && !(Guide.of(conv)?.active ?? false) && skills.match(input) == null &&
+        await _quickInstant(conv, input, onAnswer, voice: voice)) {
+      return;
+    }
     // Neuer Chat in einem Ordner mit Profil: dessen Internet-Vorgabe übernehmen
     if (conv.entries.isEmpty && conv.profileId == null && profileSource(conv) == 'folder') _applyProfileInternet(conv, profileFor(conv));
     if (!voice && !forceCloud) await _applyProfileModel(profileFor(conv));

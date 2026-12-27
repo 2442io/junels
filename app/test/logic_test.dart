@@ -45,9 +45,30 @@ import 'package:offline_agent/ui/today_view.dart';
 import 'package:offline_agent/ui/junels_figure.dart';
 import 'package:offline_agent/l10n.dart';
 import 'dart:math' as math;
+import 'package:flutter/services.dart';
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'dart:typed_data';
 import 'package:offline_agent/state/meeting_audio.dart';
 import 'package:offline_agent/state/transcriber.dart';
+
+class _TestPaths extends PathProviderPlatform with MockPlatformInterfaceMixin {
+  _TestPaths(this.dir);
+  final String dir;
+  String _d(String n) => (Directory('$dir/$n')..createSync(recursive: true)).path;
+  @override
+  Future<String?> getApplicationSupportPath() async => _d('support');
+  @override
+  Future<String?> getApplicationDocumentsPath() async => _d('docs');
+  @override
+  Future<String?> getTemporaryPath() async => _d('tmp');
+  @override
+  Future<String?> getApplicationCachePath() async => _d('cache');
+  @override
+  Future<String?> getLibraryPath() async => _d('lib');
+  @override
+  Future<String?> getDownloadsPath() async => _d('dl');
+}
 
 void main() {
   test('Englische Kurztexte: Teile übersetzen, Nutzertext in Anführungszeichen lassen', () {
@@ -1227,6 +1248,145 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
     final loose = offloadItems('Ideen:\n- Vergleiche drei Anbieter\n- Geh spazieren');
     expect(loose.map((e) => e.title), ['Vergleiche drei Anbieter']);
     expect(offloadItems('Kurze Antwort ohne Liste.'), isEmpty);
+  });
+
+  testWidgets('Sofortbefehle und Vorarbeiten in der echten App – ohne Sprachmodell', (tester) async {
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final device = <String>[];
+    for (final ch in ['xyz.luan/audioplayers', 'xyz.luan/audioplayers.global', 'xyz.luan/audioplayers.global/events', 'junels/background', 'junels/files',
+        'flutter_tts', 'com.llfbandit.record/messages', 'dev.fluttercommunity.plus/wakelock']) {
+      messenger.setMockMethodCallHandler(MethodChannel(ch), (call) async => null);
+    }
+    messenger.setMockMethodCallHandler(const MethodChannel('junels/device'), (call) async {
+      device.add('${call.method} ${call.arguments}');
+      return null;
+    });
+    final old = PathProviderPlatform.instance;
+    PathProviderPlatform.instance = _TestPaths(Directory.systemTemp.createTempSync('belvin_sofort').path);
+    addTearDown(() => PathProviderPlatform.instance = old);
+    // Der Audio-Spieler hat in Tests keine Gegenstelle – nur diese Meldung übergehen
+    final onError = FlutterError.onError;
+    FlutterError.onError = (d) => d.exception is MissingPluginException && '${d.exception}'.contains('audioplayers') ? null : onError?.call(d);
+    addTearDown(() => FlutterError.onError = onError);
+    await tester.runAsync(() async {
+      final app = AppController()..headless = true;
+      await app.init();
+      app.headless = false;
+      expect(app.canChat, isFalse);
+
+      // Eingabefeld ohne fertiges Modell
+      expect(await app.sendInstant('Wie spät ist es?'), isTrue);
+      final c = app.current!;
+      expect(c.entries.map((e) => e.role), ['user', 'assistant']);
+      expect(c.entries.last.text, startsWith('Es ist '));
+      expect(c.entries.last.fast, 'sofort');
+
+      final t0 = DateTime.now();
+      expect(await app.sendInstant('Erinnere mich in 20 Minuten an den Kuchen'), isTrue);
+      final item = app.notifier.items.first;
+      expect(item.title, 'Kuchen');
+      expect(item.planned, isTrue);
+      expect(item.due!.difference(t0).inSeconds, inInclusiveRange(1199, 1230));
+      expect(c.entries.last.text, startsWith('Ich erinnere dich '));
+
+      // Ausgeschaltete Erinnerungen: nichts versprechen
+      final ns = app.notifySettings;
+      final n = app.notifier.items.length;
+      ns.off.add(NotifyKind.erinnerung);
+      await app.saveNotifySettings(ns);
+      expect(await app.sendInstant('Timer 10 Minuten'), isTrue);
+      expect(app.notifier.items.length, n);
+      expect(c.entries.last.text, contains('ausgeschaltet'));
+
+      // App nicht freigegeben oder mehrdeutig: nichts tun
+      final before = c.entries.length;
+      expect(await app.sendInstant('Öffne Spotify'), isFalse);
+      expect(await app.sendInstant('Schreib mir ein Gedicht'), isFalse);
+      expect(c.entries.length, before);
+      expect(device.where((d) => d.startsWith('launchApp')), isEmpty);
+
+      final opened = <String>[];
+      app.openPage = (id) {
+        opened.add(id);
+        return true;
+      };
+      expect(await app.sendInstant('Öffne die Einstellungen'), isTrue);
+      expect(opened, ['settings']);
+      expect(c.entries.length, before);
+
+      // Voller Sendeweg, getippt und gesprochen: Antwort, obwohl gar kein Modell da ist
+      app.status = EngineStatus.ready;
+      await app.send('Was ist 12 mal 7?');
+      expect(c.entries.last.text, endsWith('= 84'));
+      final said = <String>[];
+      await app.send('Was ist 12 mal 7?', voice: true, onAnswer: (t, done) => said.add(t));
+      expect(said.last, 'Das ergibt 84.');
+
+      // Vorarbeiten: nur mit Freigabe, erst bei stabilem Text, und die Antwort nutzt denselben Abruf
+      final urls = <String>[];
+      app.pageFetch = (u) async {
+        urls.add(u.toString());
+        if (u.host.startsWith('geocoding')) {
+          return jsonEncode({'results': [{'name': u.queryParameters['name'], 'latitude': 47.07, 'longitude': 15.44, 'country': 'Österreich'}]});
+        }
+        return jsonEncode({
+          'current': {'temperature_2m': 3.0, 'weather_code': 3, 'wind_speed_10m': 5},
+          'daily': {
+            'time': [for (var i = 0; i < 7; i++) '2026-12-${20 + i}'],
+            'weather_code': List.filled(7, 3),
+            'temperature_2m_min': List.filled(7, 1.0),
+            'temperature_2m_max': List.filled(7, 4.0),
+            'precipitation_probability_max': List.filled(7, 10),
+          },
+        });
+      };
+      Future<void> settle() => Future<void>.delayed(const Duration(milliseconds: 80));
+      app.settings.homeCity = 'Wien';
+      app.prepareAhead('Wie wird das Wetter in Graz', c, paused: true);
+      await settle();
+      expect(urls, isEmpty, reason: 'ohne Internet-Freigabe kein Abruf');
+      c.internetAllowed = true;
+      app.nextAhead();
+      app.prepareAhead('Wie wird das Wetter in', c);
+      app.prepareAhead('Wie wird das Wetter in Graz', c);
+      await settle();
+      expect(urls, isEmpty, reason: 'halber Satz löst nichts aus');
+      app.prepareAhead('Wie wird das Wetter in Graz', c);
+      await settle();
+      expect(urls.length, 2);
+      expect(urls.first, contains('Graz'));
+      await app.send('Wie wird das Wetter in Graz?');
+      expect(urls.length, 2, reason: 'Antwort nutzt den vorbereiteten Abruf');
+      expect(c.entries.last.text, contains('Graz'));
+      // Abgeschaltet: nichts
+      app.settings.voiceAhead = false;
+      app.nextAhead();
+      app.prepareAhead('Wie wird das Wetter in Linz', c, paused: true);
+      await settle();
+      expect(urls.length, 2);
+      // Vorarbeiten schreibt nie in den Chat und löst keine Aktion aus
+      app.settings.voiceAhead = true;
+      final cnt = c.entries.length;
+      app.prepareAhead('Erinnere mich in 5 Minuten an den Tee', c, paused: true);
+      await settle();
+      expect(c.entries.length, cnt);
+      expect(app.notifier.items.length, n);
+    });
+    FlutterError.onError = onError;
+  });
+
+  test('Sofort rechnen: nur echte Rechenfragen', () {
+    expect(AppController.instantCalc('Was ist 15 % von 80?'), endsWith('= 12'));
+    expect(AppController.instantCalc('What is 12 times 7?'), endsWith('= 84'));
+    expect(AppController.instantCalc('12 mal 7'), endsWith('= 84'));
+    for (final q in ['2026-12-24', '0664-1234567', '24.12.2026', 'Was ist 2026-12-24 für ein Tag?', 'Was kostet 1 kg Mehl?', '24/7']) {
+      expect(AppController.instantCalc(q), isNull, reason: q);
+    }
+  });
+
+  test('Vorarbeiten beim Sprechen: Einstellung bleibt erhalten, Standard an', () {
+    expect(AppSettings.fromJson(const {}).voiceAhead, isTrue);
+    expect(AppSettings.fromJson((AppSettings()..voiceAhead = false).toJson()).voiceAhead, isFalse);
   });
 
   test('Kalenderfragen gehen in den Kalender, nicht ins Web', () {
