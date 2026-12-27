@@ -2623,7 +2623,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           final list = await _eventsOf(from, to).timeout(const Duration(seconds: 10));
           // Leer: der normale Weg prüft, ob Kalender fehlen oder nicht abgeglichen sind
           if (list.isEmpty) return false;
-          return reply(sayEvents(list, from, to, now, english: en), 'Termine');
+          return await reply(sayEvents(list, from, to, now, english: en), 'Termine');
         } catch (e) {
           appLog('Sofort', 'Kalender nicht lesbar ($e) – weiter mit dem Modell', error: true);
         }
@@ -2674,7 +2674,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           if (q.isNotEmpty && !Platform.isAndroid && AppControlTool.isMusicApp(a.id) && !await _requestNetwork(conv, 'Spotify-Link zu „$q“ suchen')) {
             return false;
           }
-          return reply(await appControlTool.execute(a, action, link, query: q), 'App-Steuerung');
+          return await reply(await appControlTool.execute(a, action, link, query: q), 'App-Steuerung');
         } catch (e) {
           appLog('Sofort', 'App-Steuerung ging nicht direkt ($e) – weiter mit dem Modell');
           return false;
@@ -2687,7 +2687,10 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   // --------------------------------------------------------------- Vorarbeiten, während du noch sprichst
 
   /// Abrufe, die schon beim Sprechen begonnen haben, nutzt die echte Antwort weiter.
-  late final AheadCache _ahead = AheadCache(httpGetText);
+  late final AheadCache _ahead = AheadCache((u) => pageFetch(u));
+
+  /// Abruf für die Schnellwege (in Tests ein Fake)
+  Future<String> Function(Uri) pageFetch = httpGetText;
   final Map<String, (DateTime, Future<List<CalendarEvent>>)> _aheadEvents = {};
   String _aheadKey = '';
   final Set<String> _aheadDone = {};
