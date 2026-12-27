@@ -44,6 +44,7 @@ import 'package:offline_agent/ui/settings_page.dart';
 import 'package:offline_agent/ui/today_view.dart';
 import 'package:offline_agent/ui/junels_figure.dart';
 import 'package:offline_agent/l10n.dart';
+import 'package:offline_agent/state/voice_service.dart' show isVoiceError;
 import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
@@ -1456,7 +1457,7 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
         final app = AppController()..headless = true;
         await app.init();
         app.settings.providers = [
-          ProviderConfig(id: 'test', name: 'Test', kind: ProviderKind.custom, baseUrl: 'http://127.0.0.1:${srv.port}/v1', model: 'test', onPrem: true).toJson()
+          ProviderConfig(id: 'test', name: 'Test', kind: ProviderKind.compatible, baseUrl: 'http://127.0.0.1:${srv.port}/v1', model: 'test', onPrem: true).toJson()
         ];
         app.settings
           ..routing = 'onprem'
