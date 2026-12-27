@@ -637,8 +637,6 @@ class AgentRunner {
         observation = 'Du hast dieses Tool gerade schon mit denselben Argumenten aufgerufen. '
             'Ergebnis damals: ${seenCalls[callKey] ?? ''}\nNutze das und gib jetzt die final_answer.';
         isError = true;
-        // Zweimal hintereinander derselbe Aufruf ist eine Schleife – am Handy kostet jede Runde Minuten
-        if (callKey == lastCall) answerNext = true;
       } else {
         final tool = activeTools.where((t) => t.name == toolName).firstOrNull;
         if (tool == null) {
