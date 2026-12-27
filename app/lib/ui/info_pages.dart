@@ -22,6 +22,13 @@ const changelog = <(String, List<String>)>[
   ('1.233.1', [
     'Chat nutzt breite Fenster: Verlauf und Eingabefeld wachsen am Mac mit der Fensterbreite mit (bisher fest 820 breit) – links und rechts bleibt nur ein schmaler Rand. Bei sehr breiten Fenstern ist bei 1400 Schluss, damit Zeilen lesbar bleiben',
   ]),
+  ('1.237.0', [
+    'Abläufe wie „nvidia Aktien“: Zusammenfassen läuft jetzt ohne Werkzeuge und mit gekürzter Vorlage (ohne die langen Web-Adressen). Klappt es trotzdem nicht, kommt das Neue im Original als Mitteilung, statt dass der Ablauf abbricht',
+    'Zeitlimit in Abläufen: Belvin zählt nur noch die Rechenzeit, nicht das Warten auf den Chat – und das Modell hört danach wirklich auf. Bisher rechnete es weiter und blockierte die nächsten Aufträge',
+    'Android: Abläufe rechnen als Vordergrunddienst und werden im Hintergrund nicht mehr gedrosselt; der Dienst endet zuverlässig (Absturz nach 6 Stunden behoben), und das Modell wird danach wieder freigegeben',
+    'Agent-Teams: Die Verteilung der Leitung wird auch in der Form „Name: … / Teilauftrag: …“ verstanden; das Wissensnetz wird nur noch bei Aufträgen zu deinen Projekten genutzt, und doppelte Abfragen beenden die Schleife sofort',
+    'Protokoll: Erkannte Sprache mit Wörtern wie „fehlen“ und doppelte Werkzeug-Aufrufe zählen nicht mehr als Fehler. Websuche (45 s) und Bild ansehen (3 min) haben mehr Zeit',
+  ]),
   ('1.236.0', [
     'Sofortbefehle ohne Sprachmodell: „Timer 10 Minuten“, „Erinnere mich in 20 Minuten an den Kuchen“, „Wie spät ist es?“, „Musik aus“, „Öffne Spotify“, „Öffne die Einstellungen“, „Was ist 15 % von 80?“ und „Was steht morgen an?“ erledigt Belvin direkt – auch während das Modell noch lädt. Mehrdeutiges geht wie bisher ans Modell',
     'Gespräch: Belvin arbeitet vor, während du noch sprichst – Wetter, Börsenkurse, Nachrichten und Termine sind dann oft schon da, wenn du fertig bist. Er liest dabei nur, führt nichts aus und fragt nie nach dem Internet; abschaltbar in den Gesprächs-Einstellungen',

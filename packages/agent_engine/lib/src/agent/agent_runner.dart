@@ -637,6 +637,8 @@ class AgentRunner {
         observation = 'Du hast dieses Tool gerade schon mit denselben Argumenten aufgerufen. '
             'Ergebnis damals: ${seenCalls[callKey] ?? ''}\nNutze das und gib jetzt die final_answer.';
         isError = true;
+        // Zweimal hintereinander derselbe Aufruf ist eine Schleife – am Handy kostet jede Runde Minuten
+        if (callKey == lastCall) answerNext = true;
       } else {
         final tool = activeTools.where((t) => t.name == toolName).firstOrNull;
         if (tool == null) {
@@ -854,6 +856,9 @@ class AgentRunner {
     }
   }
 }
+
+/// Meldung der Schleifenbremse (derselbe Werkzeug-Aufruf nochmal) – kein echter Fehler.
+bool isRepeatNotice(String? text) => (text ?? '').startsWith('Du hast dieses Tool gerade schon');
 
 /// Gemma 4 und Qwen „denken“ sonst erst laut nach. Ein leerer Gedanken-Block am
 /// Anfang der Antwort schaltet das ab (schneller, kein Gedankentext im Chat).

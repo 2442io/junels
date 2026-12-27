@@ -26,6 +26,11 @@ class BackgroundWork {
     await _sync();
   }
 
+  /// Dienst beenden, wenn nichts mehr läuft (nach einem Wecker, der ihn selbst gestartet hat).
+  static Future<void> settle() async {
+    if (Platform.isAndroid && _active.isEmpty) await _sync();
+  }
+
   static Future<void> _sync() async {
     try {
       if (_active.isEmpty) {

@@ -41,8 +41,11 @@ void appLog(String area, String msg, {bool error = false}) {
   } catch (_) {}
 }
 
-void voiceLog(String msg) =>
-    appLog('Sprache', msg, error: RegExp(r'fehl|Fehler|nicht verfügbar|Exception', caseSensitive: false).hasMatch(msg));
+void voiceLog(String msg) => appLog('Sprache', msg, error: isVoiceError(msg));
+
+/// Erkanntes ist nie ein Fehler – auch wenn du „fehlen“ oder „Fehler“ sagst.
+bool isVoiceError(String msg) =>
+    !RegExp(r'^\s*(Erkannt|Gehört|Heard)').hasMatch(msg) && RegExp(r'fehlgeschlagen|fehler|nicht verfügbar|Exception', caseSensitive: false).hasMatch(msg);
 
 // ===========================================================================
 // Mikrofon

@@ -23,6 +23,9 @@ class WebSearchTool extends AgentTool {
   /// Austauschbar für Tests.
   final Future<String> Function(Uri uri) fetcher;
 
+  /// Mehrere Suchmaschinen und zwei gelesene Seiten: im Mobilfunk reichen 20 s nicht
+  @override
+  Duration? get timeout => const Duration(seconds: 45);
   @override
   String get name => 'web_search';
   @override

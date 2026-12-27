@@ -23,11 +23,14 @@ object JunelsNative {
             "start" -> {
                 val i = Intent(ctx, AgentService::class.java)
                     .putExtra("text", call.argument<String>("text") ?: "Agent arbeitet …")
+                AgentService.stopAsked = false
                 if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i)
                 result.success(true)
             }
             "stop" -> {
-                if (!AgentService.headlessActive) ctx.stopService(Intent(ctx, AgentService::class.java))
+                if (!AgentService.headlessActive) {
+                    if (AgentService.foreground) ctx.stopService(Intent(ctx, AgentService::class.java)) else AgentService.stopAsked = true
+                }
                 result.success(true)
             }
             "schedule" -> {

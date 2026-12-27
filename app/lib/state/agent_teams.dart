@@ -474,9 +474,9 @@ String teamPlanPrompt(String teamName, List<(String name, String duty)> members,
           'für sich verständlich (mit allen Angaben aus dem Auftrag, die es braucht). Nur Mitglieder, die wirklich etwas beitragen. '
           'Keine Überschneidungen. Soll etwas gesendet, eingetragen oder als Datei erstellt werden, gib das nur einem Mitglied, das es darf – '
           'darf es keines, lass es weg (der Nutzer erfährt dann, dass im Team niemand dafür freigeschaltet ist).',
-      'Antworte NUR mit Zeilen in der Form',
-      'Name: Teilauftrag',
-      'und sonst nichts.',
+      'Löse den Auftrag nicht selbst und triff keine Annahmen über Kurse, Zinsen oder Daten – das schlagen die Mitglieder nach.',
+      'Antworte NUR mit einer Zeile je Mitglied: sein Name, Doppelpunkt, sein Teilauftrag in ein bis drei Sätzen. Sonst nichts. So sieht das aus:',
+      for (final m in members.take(2)) '${m.$1}: <was dieses Mitglied tun soll>',
     ].join('\n');
 
 /// Verteilung der Leitung lesen. Verstanden werden „Name: Teilauftrag“ in einer Zeile ebenso wie ein Name als
@@ -492,8 +492,10 @@ Map<String, String> parseTeamPlan(String reply, List<String> names) {
   String? cur;
   var inline = false; // der laufende Block begann als „Name: Auftrag“ in einer Zeile
   final sep = RegExp(r'[:：]|\s[–—-]\s');
+  // Kleine Modelle schreiben die Vorlage wörtlich mit: „Name: 2. Makro-Agent“ und darunter „Teilauftrag: …“
+  final label = RegExp(r'^(?:name|mitglied|agent|member|teilauftrag|auftrag|aufgabe|task|assignment)\s*[:：]\s*', caseSensitive: false);
   for (final raw in reply.split('\n')) {
-    final line = raw.trim().replaceAll('**', '').replaceAll('__', '').replaceFirst(lead, '').trim();
+    final line = raw.trim().replaceAll('**', '').replaceAll('__', '').replaceFirst(lead, '').replaceFirst(label, '').replaceFirst(lead, '').trim();
     if (line.isEmpty) continue;
     final m = sep.firstMatch(line);
     final head = norm((m == null ? line : line.substring(0, m.start)).replaceAll(RegExp(r'\s*\(.*$'), ''));
@@ -546,6 +548,12 @@ Map<String, String> parseTeamPlan(String reply, List<String> names) {
   if (byNo.length >= 2) return {for (final e in byNo.entries) names[e.key]: e.value};
   return out;
 }
+
+/// Geht es im Auftrag um die eigenen Projekte? Nur dann hilft das Wissensnetz.
+bool teamNeedsGraph(String text) => RegExp(
+        r'wissensnetz|knowledge web|\b(?:mein|unser|my|our)\w*\s+(?:\w+\s+)?(?:projekt|produkt|app|feature|funktion|repo|webseite|website|project|product)|projekte\b|projects\b|doppelentwicklung|joint venture|github',
+        caseSensitive: false)
+    .hasMatch(text);
 
 /// Was die Mitglieder davor schon erarbeitet haben – für Teams, die aufeinander aufbauen.
 String teamPriorContext(List<(String name, String part)> prior, {int each = 1200}) {

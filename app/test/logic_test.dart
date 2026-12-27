@@ -1375,6 +1375,112 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
     FlutterError.onError = onError;
   });
 
+  group('Fehlerprotokoll 27.12.', () {
+    const watchPrompt = 'Fasse in 2–3 Sätzen auf Deutsch zusammen, was neu ist und warum es relevant sein könnte. Keine Einleitung.\n\n{{vorher}}';
+    final news = '3 neue Meldungen\n\n• Nvidia steigt um 4 %\n• Neue GPU vorgestellt\n\n'
+        '- Nvidia steigt um 4 %: https://news.google.com/rss/articles/${'A' * 400}\n- Neue GPU vorgestellt: https://news.google.com/rss/articles/${'B' * 400}';
+
+    test('Text-Schritte erkennen', () {
+      expect(isTextStep(watchPrompt, news), isTrue);
+      expect(isTextStep('Übersetze den Text ins Englische.', news), isTrue);
+      expect(isTextStep('Summarize the news in 3 bullets', news), isTrue);
+      expect(isTextStep(watchPrompt, ''), isFalse, reason: 'nichts zum Zusammenfassen');
+      expect(isTextStep(watchPrompt, news, output: 'pdf'), isFalse);
+      for (final q in ['Suche aktuelle Tech-News und fasse sie zusammen', 'Fasse zusammen und trag den Termin ein', 'Fasse https://orf.at zusammen', 'Fasse meine E-Mails zusammen', 'Schreib eine WhatsApp-Nachricht']) {
+        expect(isTextStep(q, news), isFalse, reason: q);
+      }
+    });
+
+    test('Vorlage ohne lange Adressen und Dubletten', () {
+      final t = textStepSource(news);
+      expect(t, isNot(contains('http')));
+      expect(t.length, lessThan(120));
+      expect('Nvidia steigt'.allMatches(t).length, 1);
+      expect(textStepSource(news, keepLinks: true), contains('https://'));
+      expect(textStepSource('Zeile eins\n${'x' * 5000}', maxChars: 500), 'Zeile eins');
+      expect(textStepSource('y' * 5000, maxChars: 500).length, lessThan(510));
+      expect(textStepFallback(news), allOf(contains('Nvidia steigt um 4 %'), isNot(contains('http'))));
+    });
+
+    test('Verteilung „Name: … / Teilauftrag: …“ (aus dem Protokoll)', () {
+      const names = ['1. Investor-Profil & Ziel-Agent (Mandat & Horizont)', '2. Makro-, Zins- & Markt-Agent'];
+      final plan = parseTeamPlan(
+          'Name: 1. Investor-Profil & Ziel-Agent\nTeilauftrag: Leite ein Standardprofil ab.\n- Anlagehorizont: Langfristig (5+ Jahre)\n\n'
+          'Name: 2. Makro-, Zins- & Markt-Agent\nTeilauftrag: Analyse des Umfelds zum 25.12.2026.',
+          names);
+      expect(plan[names[0]], allOf(contains('Leite ein Standardprofil ab.'), contains('Langfristig'), isNot(contains('Teilauftrag'))));
+      expect(plan[names[1]], 'Analyse des Umfelds zum 25.12.2026.');
+    });
+
+    test('Wissensnetz nur bei eigenen Projekten; Protokoll ohne Fehlalarm', () {
+      expect(teamNeedsGraph('Wie baue ich bis 2027 ein ETF-Portfolio auf? Prüfe die Kosten der Produkte.'), isFalse);
+      expect(teamNeedsGraph('Welche Funktionen fehlen meinen Projekten?'), isTrue);
+      expect(isVoiceError('Erkannt (4,3 s Audio in 0,2 s): "Ja, aber welche Features fehlen dir noch?"'), isFalse);
+      expect(isVoiceError('Stimmen-Fehler (pocket-de): Exception'), isTrue);
+      expect(isRepeatNotice('Du hast dieses Tool gerade schon mit denselben Argumenten aufgerufen. Ergebnis damals: x'), isTrue);
+    });
+
+    testWidgets('Beobachtungs-Ablauf: kurzer Auftrag, und bei Modellfehler kommt das Neue trotzdem an', (tester) async {
+      final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      for (final ch in ['xyz.luan/audioplayers', 'xyz.luan/audioplayers.global', 'xyz.luan/audioplayers.global/events', 'junels/background', 'junels/files',
+          'junels/device', 'flutter_tts', 'com.llfbandit.record/messages', 'dev.fluttercommunity.plus/wakelock', 'plugins.it_nomads.com/flutter_secure_storage']) {
+        messenger.setMockMethodCallHandler(MethodChannel(ch), (call) async => null);
+      }
+      final old = PathProviderPlatform.instance;
+      PathProviderPlatform.instance = _TestPaths(Directory.systemTemp.createTempSync('belvin_ablauf').path);
+      addTearDown(() => PathProviderPlatform.instance = old);
+      final onError = FlutterError.onError;
+      FlutterError.onError = (d) => d.exception is MissingPluginException && '${d.exception}'.contains('audioplayers') ? null : onError?.call(d);
+      addTearDown(() => FlutterError.onError = onError);
+      final http = HttpOverrides.current;
+      HttpOverrides.global = null;
+      addTearDown(() => HttpOverrides.global = http);
+      await tester.runAsync(() async {
+        // Kleiner Modell-Server: antwortet erst richtig, dann mit Fehler
+        final asked = <String>[];
+        var broken = false;
+        final srv = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+        srv.listen((r) async {
+          final body = await utf8.decoder.bind(r).join();
+          if (r.method == 'POST') asked.add(body);
+          if (broken) {
+            r.response.statusCode = 400;
+            r.response.write('{"error":{"message":"kaputt"}}');
+          } else {
+            r.response.headers.contentType = ContentType('text', 'event-stream');
+            r.response.write('data: ${jsonEncode({'choices': [{'delta': {'content': 'Nvidia legte um 4 Prozent zu.'}, 'finish_reason': null}]})}\n\n');
+            r.response.write('data: ${jsonEncode({'choices': [{'delta': {}, 'finish_reason': 'stop'}]})}\n\ndata: [DONE]\n\n');
+          }
+          await r.response.close();
+        });
+        final app = AppController()..headless = true;
+        await app.init();
+        app.settings.providers = [
+          ProviderConfig(id: 'test', name: 'Test', kind: ProviderKind.custom, baseUrl: 'http://127.0.0.1:${srv.port}/v1', model: 'test', onPrem: true).toJson()
+        ];
+        app.settings
+          ..routing = 'onprem'
+          ..onPremId = 'test';
+        final wf = app.flows.watchFlow(name: 'nvidia Aktien', kind: WatchKind.topic, target: 'Nvidia', interval: 1440);
+        await app.flows.run(wf, input: news);
+        expect(wf.lastStatus, 'Erfolgreich', reason: '${app.flows.errors[wf.id]?.values.map((e) => e.message)}');
+        expect(app.flows.outputs[wf.id]!['n2'], 'Nvidia legte um 4 Prozent zu.');
+        expect(asked.length, 1, reason: 'ein einziger Modellaufruf – kein Plan, keine Prüfung');
+        expect(asked.single, isNot(contains('news.google.com')));
+        expect(app.running, isFalse);
+
+        broken = true;
+        await app.flows.run(wf, input: news);
+        expect(wf.lastStatus, 'Erfolgreich');
+        expect(app.flows.outputs[wf.id]!['n2'], contains('Nvidia steigt um 4 %'));
+        expect(app.flows.state[wf.id]!['n3'], 'done', reason: 'die Mitteilung kommt trotzdem');
+        expect(app.running, isFalse);
+        await srv.close(force: true);
+      });
+      FlutterError.onError = onError;
+    });
+  });
+
   test('Sofort rechnen: nur echte Rechenfragen', () {
     expect(AppController.instantCalc('Was ist 15 % von 80?'), endsWith('= 12'));
     expect(AppController.instantCalc('What is 12 times 7?'), endsWith('= 84'));
