@@ -215,6 +215,7 @@ class ConversationMode {
       final full = app.settings.voicePauseMs;
       if (!soundsComplete(text) && waited < full) {
         // unfertig: noch zuhören – spricht der Nutzer weiter, wird angehängt
+        _prepareAhead(text, paused: true);
         state.value = ConvState.hearing;
         await Future<void>.delayed(Duration(milliseconds: full - waited));
         if (gen != _pendingGen || !active || _vad.inSpeech) return;
@@ -232,6 +233,19 @@ class ConversationMode {
     state.value = ConvState.hearing;
   }
 
+  /// Harmloses (nur Lesen) schon beginnen, während noch gesprochen wird – nie, wenn Belvin nicht gemeint ist
+  /// (Namens-Modus), gerade eine Ja/Nein-Frage offen ist oder das eigene Echo zu hören sein könnte.
+  void _prepareAhead(String text, {bool paused = false}) {
+    if (_consent != null || _yesNo != null || DateTime.now().difference(_speakingUntil).inMilliseconds < 1500) return;
+    var t = text;
+    if (_wake) {
+      final rest = stripWakeName(t, agentName);
+      if (rest == null && !_followOpen) return;
+      if (rest != null) t = rest;
+    }
+    app.prepareAhead(t, target, paused: paused);
+  }
+
   /// Live-Untertitel: Während gesprochen wird, alle ~0,9 s den bisherigen Text zeigen.
   void _liveTick() {
     if (!active || _liveBusy || !_vad.inSpeech || _live.isEmpty) return;
@@ -244,7 +258,10 @@ class ConversationMode {
     _liveBusy = true;
     final gen = _pendingGen;
     _transcribe(pcm).then((t) {
-      if (gen == _pendingGen && active && _vad.inSpeech && t.isNotEmpty) userText.value = '$t …';
+      if (gen == _pendingGen && active && _vad.inSpeech && t.isNotEmpty) {
+        userText.value = '$t …';
+        _prepareAhead(t);
+      }
     }).catchError((_) {}).whenComplete(() => _liveBusy = false);
   }
   bool _sttSlow = false;
@@ -430,6 +447,7 @@ class ConversationMode {
     // Whisper freigeben – mehr Speicher fürs Sprachmodell
     unawaited(app.voice.releaseStt());
     app.releaseVoiceModelLater();
+    app.clearAhead();
   }
 
   void toggleMute() => muted.value = !muted.value;
@@ -851,6 +869,7 @@ class ConversationMode {
     userText.value = text;
     agentText.value = '';
     _addUserTurn(text);
+    app.nextAhead();
     state.value = ConvState.thinking;
     _turnFuture = _respond(text, myTurn, sttMs, audioMs);
     await _turnFuture;

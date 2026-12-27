@@ -88,6 +88,8 @@ class UsageStats {
   int memTotal = 0, memCore = 0, memPinned = 0, memRecent = 0, recalls = 0, recallHits = 0, memSavedTokens = 0;
 
   static const fastLabels = {
+    'sofort': 'Sofortbefehle',
+    'kalender': 'Termine',
     'wetter': 'Wetter',
     'kurs': 'Börsenkurse',
     'websuche': 'Direkte Websuche',

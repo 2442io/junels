@@ -620,6 +620,25 @@ Jede gesendete Nachricht steht danach unter **Aktivitäten**.''',
 Auswahl und Optionen unter Einstellungen → Sprache.''',
   ),
   HelpArticle(
+    id: 'instant',
+    category: 'Sprache',
+    icon: Icons.bolt,
+    title: 'Sofortbefehle',
+    summary: 'Timer, Uhrzeit, Musik, Apps und Termine – ohne Sprachmodell, auch während es noch lädt.',
+    keywords: 'sofort timer erinnerung uhrzeit datum musik pause app öffnen rechnen termine schnell ohne modell',
+    body: '''Kurze, eindeutige Bitten erledigt Belvin direkt – getippt oder gesprochen:
+
+- **Zeit**: „Wie spät ist es?“, „Welcher Tag ist heute?“, „Welche Kalenderwoche haben wir?“
+- **Timer und Erinnerung**: „Timer 10 Minuten“, „Erinnere mich in 20 Minuten an den Kuchen“, „Erinnere mich morgen um 9 an die Müllabfuhr“. Es kommt eine Mitteilung – kein Wecker, der dich weckt.
+- **Musik und Apps**: „Musik aus“, „Nächstes Lied“, „Spiel Jazz auf Spotify“, „Öffne Spotify“ – nur Apps, die du freigegeben hast.
+- **Belvin**: „Öffne die Einstellungen“, „Zeig mir die Skills“ (getippt).
+- **Rechnen und Termine**: „Was ist 15 % von 80?“, „Was steht morgen an?“
+
+Ist etwas nicht eindeutig, fragt oder entscheidet wie bisher das Sprachmodell.
+
+**Schon beim Sprechen**: Im Gespräch holt Belvin Wetter, Börsenkurse, Nachrichten und Termine, während du noch redest. Er liest dabei nur, führt nie etwas aus und nutzt das Internet nur, wenn du es dafür schon freigegeben hast. Abschalten in den Gesprächs-Einstellungen.''',
+  ),
+  HelpArticle(
     id: 'heartbeat',
     category: 'Automatik',
     icon: Icons.monitor_heart_outlined,

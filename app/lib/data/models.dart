@@ -671,6 +671,7 @@ class AppSettings {
     this.voicePauseMs = 1200,
     this.voiceSmartTurn = true,
     this.voiceBackchannel = true,
+    this.voiceAhead = true,
     this.voiceModel = true,
     this.voiceModelId,
     this.pocketOffered = false,
@@ -788,7 +789,7 @@ class AppSettings {
   static const deviceKeys = [
     'contextSize', 'contextAuto', 'lastModelId', 'autoLoadLastModel', 'enabledTools', 'darkMode', 'uiStyle', 'designVersion', 'appLanguage', 'guard', 'sttModelId',
     'ttsVoiceId', 'systemVoice', 'sttLanguage', 'autoSpeak', 'sendAfterVoice', 'voiceManualEnd', 'voiceWakeWord',
-    'voiceBargeIn', 'voiceBargeLevel', 'voiceRate', 'routing', 'autoModel', 'hybridFirst', 'hybridDirect', 'hybridTarget', 'voicePauseMs', 'voiceSmartTurn', 'voiceBackchannel', 'voiceModel', 'voiceModelId', 'pocketOffered', 'voiceHintsHidden', 'pocketVoice', 'voiceEnglish', 'voiceNearField',
+    'voiceBargeIn', 'voiceBargeLevel', 'voiceRate', 'routing', 'autoModel', 'hybridFirst', 'hybridDirect', 'hybridTarget', 'voicePauseMs', 'voiceSmartTurn', 'voiceBackchannel', 'voiceAhead', 'voiceModel', 'voiceModelId', 'pocketOffered', 'voiceHintsHidden', 'pocketVoice', 'voiceEnglish', 'voiceNearField',
     'voiceSmartVad', 'activeProfileId', 'allowedApps', 'modelSpeeds', 'heartbeat', 'fastModelId', 'strongModelId', 'subtaskModel', 'automationModel', 'voiceRouting', 'qualityLast', 'magnitudeOffered', 'computeViaMagnitude',
   ];
 
@@ -880,6 +881,7 @@ class AppSettings {
   List<Map<String, dynamic>> providers;
   bool voiceSmartTurn; // Gesprächsmodus: Satzende erkennen → schneller antworten, bei „und …“ länger warten
   bool voiceBackchannel; // kurze Rückmeldung („Okay, Moment.“), wenn die Antwort dauert
+  bool voiceAhead; // Gesprächsmodus: Wetter, Kurse, Nachrichten und Termine schon holen, während du noch sprichst
   bool voiceModel; // Gesprächsmodus: eigenes kleines Modell für schnelle Antworten (komplexe Fragen → Hauptmodell)
   String? voiceModelId; // gewähltes Gesprächsmodell (null = automatisch)
   String pocketVoice; // eingebaute Pocket-TTS-Stimme ('' = Vorgabe des Pakets)
@@ -1035,6 +1037,7 @@ class AppSettings {
         'voicePauseMs': voicePauseMs,
         'voiceSmartTurn': voiceSmartTurn,
         'voiceBackchannel': voiceBackchannel,
+        'voiceAhead': voiceAhead,
         'voiceModel': voiceModel,
         'voiceModelId': voiceModelId,
         'pocketOffered': pocketOffered,
@@ -1158,6 +1161,7 @@ class AppSettings {
         voicePauseMs: (j['voicePauseMs'] as num?)?.toInt() ?? 1200,
         voiceSmartTurn: j['voiceSmartTurn'] as bool? ?? true,
         voiceBackchannel: j['voiceBackchannel'] as bool? ?? true,
+        voiceAhead: j['voiceAhead'] as bool? ?? true,
         voiceModel: j['voiceModel'] as bool? ?? true,
         voiceModelId: j['voiceModelId'] as String?,
         pocketOffered: j['pocketOffered'] as bool? ?? false,

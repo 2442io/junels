@@ -1229,6 +1229,20 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
     expect(offloadItems('Kurze Antwort ohne Liste.'), isEmpty);
   });
 
+  test('Sofort rechnen: nur echte Rechenfragen', () {
+    expect(AppController.instantCalc('Was ist 15 % von 80?'), endsWith('= 12'));
+    expect(AppController.instantCalc('What is 12 times 7?'), endsWith('= 84'));
+    expect(AppController.instantCalc('12 mal 7'), endsWith('= 84'));
+    for (final q in ['2026-12-24', '0664-1234567', '24.12.2026', 'Was ist 2026-12-24 für ein Tag?', 'Was kostet 1 kg Mehl?', '24/7']) {
+      expect(AppController.instantCalc(q), isNull, reason: q);
+    }
+  });
+
+  test('Vorarbeiten beim Sprechen: Einstellung bleibt erhalten, Standard an', () {
+    expect(AppSettings.fromJson(const {}).voiceAhead, isTrue);
+    expect(AppSettings.fromJson((AppSettings()..voiceAhead = false).toJson()).voiceAhead, isFalse);
+  });
+
   test('Kalenderfragen gehen in den Kalender, nicht ins Web', () {
     for (final q in ['Was habe ich morgen geplant?', 'Hab ich Freitag Zeit?', 'Was steht heute bei mir an?', 'Welche Termine habe ich diese Woche?',
         'Was ist morgen bei mir los?', 'What do I have planned tomorrow?']) {

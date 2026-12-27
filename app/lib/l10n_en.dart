@@ -845,6 +845,10 @@ const enStrings = <String, String>{
   'Schneller Sprecherwechsel': 'Fast turn-taking',
   'Erkennt am Satz, ob du fertig bist: antwortet nach kurzer Pause, wartet bei „… und“ länger. Zeigt mit, was du sagst.': 'Recognizes from your sentence whether you\'re done: answers after a short pause, waits longer after “… and”. Shows what you\'re saying as you speak.',
   'Kurze Rückmeldung': 'Quick acknowledgment',
+  'Schon beim Sprechen vorarbeiten': 'Prepare while you speak',
+  'Wetter, Kurse, Nachrichten und Termine holt Belvin, während du noch redest. Nur Lesen, und nur, wenn das Internet dafür schon freigegeben ist.':
+      'Belvin fetches weather, stock prices, news and appointments while you are still talking. Read-only, and only if the internet is already allowed for it.',
+  'Sofortbefehle': 'Instant commands',
   '„Okay, Moment.“, wenn die Antwort etwas dauert – statt stiller Pause.': '“Okay, one sec.” when the answer takes a moment – instead of silence.',
   'Stimme: Pocket': 'Voice: Pocket',
   'Eigenes Gesprächsmodell': 'Dedicated conversation model',

@@ -2307,6 +2307,13 @@ class _InputBarState extends State<_InputBar> {
     // Modell lädt noch: Nachricht wartet und geht raus, sobald es bereit ist
     if (!app.canChat) {
       _ctrl.clear();
+      // Timer, Uhrzeit, Wetter …: geht ohne Modell, also gleich
+      if (app.canInstant(text)) {
+        _afterSend();
+        if (await app.sendInstant(text)) return;
+        app.queueSend(text);
+        return;
+      }
       app.queueSend(text);
       _afterSend();
       return;
