@@ -594,6 +594,9 @@ class LookAtImageTool extends AgentTool {
   LookAtImageTool(this.ask);
   final ImageQuestion ask;
 
+  /// Bildverständnis am Gerät braucht am Handy deutlich länger als die üblichen 20 s
+  @override
+  Duration? get timeout => const Duration(minutes: 3);
   @override
   String get name => 'look_at_image';
   @override

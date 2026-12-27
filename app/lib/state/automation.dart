@@ -11,6 +11,8 @@ import 'dart:io';
 import 'package:agent_engine/agent_engine.dart';
 
 import '../data/models.dart';
+import '../l10n.dart' show isEnglish;
+import 'background_work.dart';
 import 'activity_log.dart';
 import 'app_controller.dart';
 import 'run_stats.dart';
@@ -1049,6 +1051,8 @@ class FlowService {
 
   Future<void> run(Workflow wf, {String input = '', String? startAt, String event = ''}) async {
     if (!_running.add(wf.id)) return;
+    // Android: als Vordergrunddienst – sonst drosselt das System die App im Hintergrund und jeder Schritt läuft ins Zeitlimit
+    unawaited(BackgroundWork.begin('flow-${wf.id}', isEnglish ? '${wf.name} is running …' : '${wf.name} läuft …'));
     _event[wf.id] = event;
     final cancel = _cancel[wf.id] = Completer<void>();
     final order = wf.order();
@@ -1179,6 +1183,8 @@ class FlowService {
       }
     } finally {
       _running.remove(wf.id);
+      unawaited(BackgroundWork.end('flow-${wf.id}'));
+      app.releaseAfterBackgroundJob();
       interrupted.remove(wf.id);
       unawaited(_clearCheckpoint(wf.id));
       _cancel.remove(wf.id);
@@ -1281,7 +1287,7 @@ class FlowService {
               meter: _meters[wf.id],
               knowledge: [for (final k in (m['knowledge'] as List?) ?? const []) '$k'],
               source: 'team')
-          .timeout(const Duration(minutes: 10), onTimeout: () => throw Exception('Zeitüberschreitung bei „$name“ (über 10 Minuten).'));
+          .timeout(const Duration(minutes: 45), onTimeout: () => throw Exception('Zeitüberschreitung bei „$name“.'));
       transcript.add('👤 $name\n${out.length > 1200 ? '${out.substring(0, 1200)} …' : out}');
       lines.clear();
       step.observation = transcript.join('\n\n');
@@ -1323,6 +1329,35 @@ class FlowService {
     return draft;
   }
 
+  /// Reiner Text-Schritt („Fasse zusammen …“): ohne Werkzeuge, ohne Plan, mit gekürzter Vorlage – am Handy Sekunden statt Minuten.
+  Future<String> _textStep(Workflow wf, FlowNode n, Map<String, String> vars, String prevText, Conversation conv, ChatEntry log,
+      void Function(String) progress) async {
+    final template = n.str('prompt');
+    final source = textStepSource(prevText, maxChars: app.device.isMobile ? 3000 : 12000, keepLinks: textStepWantsLinks(template));
+    var prompt = Workflow.fill(template, {...vars, 'vorher': source, 'eingabe': textStepSource(vars['eingabe'] ?? '', maxChars: app.device.isMobile ? 3000 : 12000, keepLinks: textStepWantsLinks(template))});
+    if (!template.contains('{{')) prompt = '$prompt\n\n$source';
+    try {
+      final r = await app.automationAgent(prompt,
+          allowInternet: wf.allowInternet,
+          conv: conv,
+          entry: log,
+          onProgress: progress,
+          cancel: _cancel[wf.id]?.future,
+          provider: n.str('provider'),
+          output: n.str('output'),
+          noTools: true,
+          budget: HarnessBudget(maxTime: Duration(minutes: app.device.isMobile ? 3 : 5)),
+          meter: _meters[wf.id]);
+      if (r.trim().isNotEmpty) return r;
+      throw Exception('Leere Antwort');
+    } catch (e) {
+      // Zusammenfassen klappt nicht: das Neue trotzdem melden statt den Ablauf abzubrechen
+      if ((_cancel[wf.id]?.isCompleted ?? true) || !isSummaryPrompt(template)) rethrow;
+      appLog('Prozesse', '${wf.name} · ${n.title}: ohne Zusammenfassung weiter (${'$e'.replaceFirst('Exception: ', '')})');
+      return textStepFallback(prevText, english: isEnglish);
+    }
+  }
+
   Future<String?> _exec(Workflow wf, FlowNode n, Map<String, String> vars, String prevText, String input, Conversation conv,
       ChatEntry log, StepLog step) async {
     switch (n.type) {
@@ -1350,6 +1385,9 @@ class FlowService {
           app.refreshUi();
           return app.webJobs.runAndWait(goal: prompt, title: n.title.isEmpty ? wf.name : n.title, output: n.str('output'));
         }
+        if (!quiet && ((n.config['knowledge'] as List?) ?? const []).isEmpty && isTextStep(n.str('prompt'), prevText, output: n.str('output'))) {
+          return _textStep(wf, n, vars, prevText, conv, log, progress);
+        }
         final answer = await app
             .automationAgent(prompt,
                 allowInternet: wf.allowInternet,
@@ -1361,8 +1399,8 @@ class FlowService {
                 output: n.str('output'),
                 knowledge: [for (final k in (n.config['knowledge'] as List?) ?? const []) '$k'],
                 meter: _meters[wf.id])
-            .timeout(const Duration(minutes: 10),
-                onTimeout: () => throw Exception('Zeitüberschreitung: Der Agent-Schritt lief über 10 Minuten.'));
+            // Die Rechenzeit begrenzt automationAgent selbst (und stoppt das Modell); das hier ist nur das Sicherheitsnetz
+            .timeout(const Duration(minutes: 45), onTimeout: () => throw Exception('Zeitüberschreitung: Der Agent-Schritt kam nicht dran.'));
         if (quiet) {
           if (isQuietAnswer(answer)) {
             appLog('Prozesse', '${wf.name}: nichts zu melden');
@@ -1401,7 +1439,7 @@ class FlowService {
             .automationAgent(task,
                 allowInternet: wf.allowInternet, conv: conv, entry: log, onProgress: progress, cancel: _cancel[wf.id]?.future, skill: skill, provider: n.str('provider'), output: n.str('output'), meter: _meters[wf.id], source: 'flow')
             // Web-Jobs dürfen länger dauern (Anmeldung, Übergaben)
-            .timeout(Duration(minutes: skill.job || skill.macro.isNotEmpty ? 60 : 10),
+            .timeout(Duration(minutes: skill.job || skill.macro.isNotEmpty ? 60 : 45),
                 onTimeout: () => throw Exception('Zeitüberschreitung: Der Skill lief zu lange.'));
       case FlowNodeType.team:
         return _runTeam(wf, n, vars, prevText, conv, log, step);
@@ -1611,3 +1649,51 @@ String copyName(String name, Set<String> taken) {
   }
   return n;
 }
+
+// ------------------------------------------------------------ Reine Text-Schritte
+
+/// Nur umformen (zusammenfassen, übersetzen, kürzen), was der vorige Schritt geliefert hat – dafür braucht es keine Werkzeuge.
+bool isTextStep(String prompt, String prev, {String output = ''}) {
+  if (prev.trim().length < 40 || (output.isNotEmpty && OutputView.isFile(output))) return false;
+  final t = prompt.replaceAll(RegExp(r'\{\{[^}]*\}\}'), ' ').toLowerCase();
+  if (t.length > 700) return false;
+  if (!RegExp(r'\b(fass\w*|zusammenfass\w*|kürze\w*|übersetz\w*|formulier\w*|summari[sz]e|summary|shorten|translate|rephrase)\b').hasMatch(t) &&
+      !RegExp(r'übersetz|kürze').hasMatch(t)) {
+    return false;
+  }
+  // Nachschlagen, Dateien oder eigene Daten: der volle Agent
+  return !RegExp(r'\b(such\w*|recherch\w*|finde\w*|nachschlag\w*|schlag\w* nach|prüf\w*|vergleich\w*|berechn\w*|lies|öffne|ruf\w* .{0,30}\bab|kalender\w*|termin\w*|'
+          r'e-?mails?|kontakt\w*|datei\w*|dokument\w*|pdf|word|excel|powerpoint|präsentation\w*|diagramm\w*|merk\w* dir|speicher\w*|'
+          r'search|research|look up|find|check|compare|calculate|open|calendar|file|document)\b|https?://')
+      .hasMatch(t);
+}
+
+bool isSummaryPrompt(String prompt) => RegExp(r'\bfass|zusammenfass|summari[sz]e|summary', caseSensitive: false).hasMatch(prompt);
+
+bool textStepWantsLinks(String prompt) => RegExp(r'\blinks?\b|\burls?\b|quelle|source|adresse', caseSensitive: false).hasMatch(prompt);
+
+/// Vorlage für den Text-Schritt: ohne die (bei Google News hunderte Zeichen langen) Adressen und ohne doppelte Zeilen, am Zeilenende gekürzt.
+String textStepSource(String text, {int maxChars = 3000, bool keepLinks = false}) {
+  final seen = <String>{};
+  final b = StringBuffer();
+  for (final raw in text.split('\n')) {
+    var l = raw.trimRight();
+    if (!keepLinks) l = l.replaceAll(RegExp(r'\s*:?\s*\(?https?://[^\s)]+\)?'), '');
+    final key = l.toLowerCase().replaceAll(RegExp(r'[^a-z0-9äöüß]+'), '');
+    if (key.isEmpty) {
+      if (b.isNotEmpty && !b.toString().endsWith('\n\n')) b.write('\n');
+      continue;
+    }
+    if (key.length > 12 && !seen.add(key)) continue;
+    if (b.length + l.length + 1 > maxChars) {
+      if (b.isEmpty) b.write('${l.substring(0, maxChars)} …');
+      break;
+    }
+    b.write('$l\n');
+  }
+  return b.toString().trim();
+}
+
+/// Wenn das Zusammenfassen nicht klappt: das Neue im Original, kurz.
+String textStepFallback(String prev, {bool english = false}) =>
+    '${english ? 'Could not summarize this time – here is what is new:' : 'Zusammenfassen hat diesmal nicht geklappt – das ist neu:'}\n\n${textStepSource(prev, maxChars: 700)}';

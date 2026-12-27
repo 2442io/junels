@@ -165,6 +165,7 @@ def patch_android():
             ("android.permission.RECORD_AUDIO", "Spracheingabe mit Whisper (lokal)"),
             ("android.permission.FOREGROUND_SERVICE", "Agent arbeitet im Hintergrund weiter"),
             ("android.permission.FOREGROUND_SERVICE_DATA_SYNC", "Agent/Downloads im Hintergrund"),
+            ("android.permission.FOREGROUND_SERVICE_SPECIAL_USE", "KI-Modell rechnet am Gerät (ohne 6-Stunden-Grenze)"),
             ("android.permission.WAKE_LOCK", "CPU wach halten, solange der Agent rechnet"),
             ("android.permission.POST_NOTIFICATIONS", "Hinweis, dass der Agent im Hintergrund arbeitet"),
             ("android.permission.USE_EXACT_ALARM", "Geplante Prompts pünktlich starten"),
@@ -264,7 +265,10 @@ def patch_android():
         if ".AgentService" not in s:
             s = s.replace("</application>",
                           '    <service android:name=".AgentService" android:exported="false"\n'
-                          '            android:foregroundServiceType="dataSync" />\n    </application>', 1)
+                          '            android:foregroundServiceType="dataSync|specialUse">\n'
+                          '            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" '
+                          'android:value="KI-Modell rechnet am Gerät: Antworten, Abläufe und Agent-Teams" />\n'
+                          '        </service>\n    </application>', 1)
         return s
 
     edit(android / "app/src/main/AndroidManifest.xml", manifest)

@@ -916,9 +916,14 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       if (!headless) {
         BackgroundWork.listen(
           onRunPrompt: (id) async {
-            if (await runAutomation(id)) return;
-            final p = prompts.where((x) => x.id == id).firstOrNull;
-            if (p != null) await runPrompt(p, automated: true);
+            try {
+              if (await runAutomation(id)) return;
+              final p = prompts.where((x) => x.id == id).firstOrNull;
+              if (p != null) await runPrompt(p, automated: true);
+            } finally {
+              // Der Wecker hat den Android-Dienst gestartet – ohne das lief er stundenlang weiter, bis Android die App beendete
+              await BackgroundWork.settle();
+            }
           },
           onOpenConversation: openConversationById,
         );
@@ -1048,6 +1053,11 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     _bgRelease = Timer(backgroundRelease, () {
       _bgReleaseJob = _releaseInBackground();
     });
+  }
+
+  /// Nach einem Ablauf im Hintergrund: das dafür geladene Modell wieder freigeben (sonst beendet Android die App).
+  void releaseAfterBackgroundJob() {
+    if (_backgroundSince != null) _scheduleBackgroundRelease();
   }
 
   Future<void> _releaseInBackground() async {
@@ -3402,6 +3412,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
                     settings.enabledTools.contains(t.name) &&
                     _toolAvailableHere(t) &&
                     (t.name != 'knowledge_search' || !knowledge.isEmpty) &&
+                    // Das Wissensnetz kennt nur deine Projekte – bei anderen Themen verbrauchten Mitglieder damit Minuten
+                    (t.name != 'wissensnetz' || teamNeedsGraph('$task ${team.briefing} ${teamDuty(m)}')) &&
                     (p.tools == null || p.tools!.contains(t.name)) &&
                     (p.internet != false || !t.requiresNetwork))
                   t
@@ -3418,7 +3430,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           if (ev is FinalAnswer) out = ev.text;
           // im Log nachvollziehbar, ob ein Mitglied wirklich nachgeschlagen hat und ob es geklappt hat
           if (ev is ToolResult) {
-            appLog('Team', '${teamShownName(p.name)}: ${ev.tool} ${ev.isError ? '– Fehler: ${TeamRun.cut(ev.output, 160)}' : 'ok (${ev.output.length} Zeichen)'}', error: ev.isError);
+            appLog('Team', '${teamShownName(p.name)}: ${ev.tool} ${isRepeatNotice(ev.output) ? '– schon abgefragt, nicht wiederholt' : ev.isError ? '– Fehler: ${TeamRun.cut(ev.output, 160)}' : 'ok (${ev.output.length} Zeichen)'}', error: ev.isError && !isRepeatNotice(ev.output));
           }
         }
       } finally {
@@ -8724,6 +8736,9 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       bool noTools = false,
       bool withBrowser = false,
       List<String> knowledge = const []}) async {
+    // „Stopp“ gilt auch, während noch auf das Modell gewartet wird
+    var cancelled = false;
+    unawaited(cancel?.then((_) => cancelled = true));
     // Zugeteiltes Wissen (Quellen/Cluster) eines Bausteins bzw. Team-Mitglieds – sonst das des Skills
     final kAssign = knowledge.isNotEmpty ? knowledge : (skill?.knowledgeScope ?? const <String>[]);
     // Web-Job-Skill (oder vorgemacht) in einem Ablauf: als Job ausführen und auf das Ergebnis warten
@@ -8773,6 +8788,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     meter?.models.add(eng is RemoteBackend ? eng.config.name : 'Lokal');
     if (running) onProgress?.call('Wartet, bis die laufende Antwort im Chat fertig ist …');
     return _exclusive(conv.id, () async {
+      if (cancelled) throw Exception('Gestoppt.');
       // Einheitliche Harness-Regeln: ohne Internet-Freigabe keine Netz-Werkzeuge, kein Browser ohne Nutzer
       final viewTool = OutputView.requiredTool(view);
       final prep = AgentHarness.prepare(
@@ -8832,6 +8848,16 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         },
       );
       unawaited(cancel?.then((_) => harness.stop()));
+      // Rechenzeit begrenzen – gezählt wird erst ab hier (nicht das Warten auf den Chat oder das Laden), und das Modell
+      // hört dann wirklich auf. Früher lief es nach „Zeitüberschreitung“ weiter und blockierte alles Weitere.
+      final limit = budget ?? harnessBudget;
+      final maxWork = withBrowser ? const Duration(minutes: 60) : limit.maxTime + limit.maxTime ~/ 3 + const Duration(minutes: 4);
+      var timedOut = false;
+      String? budgetHit;
+      final watchdog = Timer(maxWork, () {
+        timedOut = true;
+        harness.stop();
+      });
       final toolTitles = {for (final t in tools) t.name: t.title};
       try {
         await for (final ev in harness.run(
@@ -8851,6 +8877,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
             case AnswerChecked(:final ok, :final feedback):
               onProgress?.call(ok ? '✓ geprüft: Auftrag erfüllt' : '↺ Nachbessern: $feedback');
             case BudgetHit(:final what):
+              budgetHit = what;
               onProgress?.call('⏱ Budget erreicht: $what');
             case StepStarted(:final step):
               onProgress?.call('💭 denkt nach (Runde $step) …');
@@ -8877,9 +8904,14 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           }
         }
       } finally {
+        watchdog.cancel();
         if (be is RemoteBackend) be.close();
       }
       if (answer.trim().isEmpty && error != null) throw Exception(error);
+      // Ohne Antwort abgebrochen: als Fehler melden statt einen leeren Text weiterzugeben (leere Push-Nachricht)
+      if (answer.trim().isEmpty && !cancelled && (timedOut || budgetHit != null)) {
+        throw Exception('Zeitüberschreitung: Das Modell hat in ${timedOut ? maxWork.inMinutes : limit.maxTime.inMinutes} Minuten Rechenzeit keine Antwort geschafft.');
+      }
       final result = stripAnswerPreamble(cleanModelText(answer), prompt) ?? cleanModelText(answer);
       if (view == OutputView.cards && entry.cards.isEmpty) entry.cards = cardsFromText(result);
       return result;
@@ -10760,8 +10792,9 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       if (answer.error != null) appLog('Agent', 'Antwort fehlgeschlagen: ${answer.error}', error: true);
       for (final st in answer.steps) {
         if (st.isError == true) {
+          // Doppelter Aufruf ist nur eine Schleifenbremse, kein Fehler
           appLog('Tool', st.tool == null ? 'Schritt ohne Werkzeug: ${st.observation ?? st.thought ?? ''}' : '${st.tool}: ${st.observation ?? ''}',
-              error: true);
+              error: !isRepeatNotice(st.observation));
         }
       }
       final ms = lastStats;

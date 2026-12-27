@@ -996,11 +996,18 @@ class _FlowEditorState extends State<FlowEditor> with SingleTickerProviderStateM
                 icon: const Icon(Icons.stop_rounded, size: 20),
                 label: Text(narrow ? 'Stopp' : 'Stoppen'),
               )
+            else if (narrow)
+              // Handy: nur das Symbol, damit der Name des Ablaufs lesbar bleibt
+              IconButton.filled(
+                tooltip: 'Start',
+                onPressed: () => startFlow(context, wf, onSelectNode: (id) => setState(() => _selected = id)),
+                icon: const Icon(Icons.play_arrow_rounded, size: 24),
+              )
             else
               FilledButton.icon(
                 onPressed: () => startFlow(context, wf, onSelectNode: (id) => setState(() => _selected = id)),
                 icon: const Icon(Icons.play_arrow_rounded, size: 20),
-                label: Text(narrow ? 'Start' : 'Ausführen'),
+                label: const Text('Ausführen'),
               ),
             const SizedBox(width: 12),
           ],

@@ -855,6 +855,9 @@ class AgentRunner {
   }
 }
 
+/// Meldung der Schleifenbremse (derselbe Werkzeug-Aufruf nochmal) – kein echter Fehler.
+bool isRepeatNotice(String? text) => (text ?? '').startsWith('Du hast dieses Tool gerade schon');
+
 /// Gemma 4 und Qwen „denken“ sonst erst laut nach. Ein leerer Gedanken-Block am
 /// Anfang der Antwort schaltet das ab (schneller, kein Gedankentext im Chat).
 String skipThinking(String prompt) {

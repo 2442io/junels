@@ -24,6 +24,10 @@ class AgentService : Service() {
         const val ACTION_RUN = "junels.SERVICE_RUN_PROMPT"
         /** true, solange eine Hintergrund-Engine einen geplanten Prompt ausführt */
         @Volatile var headlessActive = false
+        /** Dienst steht (startForeground ist durch) */
+        @Volatile var foreground = false
+        /** „stop“ kam, bevor der Dienst stand – er beendet sich dann selbst (sonst stürzt die App ab) */
+        @Volatile var stopAsked = false
     }
 
     private var wakeLock: PowerManager.WakeLock? = null
@@ -50,11 +54,27 @@ class AgentService : Service() {
             .setOngoing(true)
             .setContentIntent(open)
             .build()
-        if (Build.VERSION.SDK_INT >= 29) {
-            startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
-        } else {
-            startForeground(1, n)
+        try {
+            // Android 15 beendet „dataSync“-Dienste nach 6 Stunden am Tag mit einem Absturz – Rechnen am Gerät ist „specialUse“
+            if (Build.VERSION.SDK_INT >= 34) {
+                startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+            } else if (Build.VERSION.SDK_INT >= 29) {
+                startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+            } else {
+                startForeground(1, n)
+            }
+            foreground = true
+        } catch (e: Exception) {
+            android.util.Log.w("Belvin", "Vordergrunddienst nicht möglich: ${e.message}")
+            stopSelf()
+            return START_NOT_STICKY
         }
+        if (stopAsked && intent?.action != ACTION_RUN) {
+            stopAsked = false
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        stopAsked = false
         if (wakeLock == null) {
             val pm = getSystemService(POWER_SERVICE) as PowerManager
             wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "junels:agent").apply {
@@ -109,7 +129,13 @@ class AgentService : Service() {
         stopSelf()
     }
 
+    /** Android: Zeit für den Dienst ist um – ordentlich beenden statt Absturz. */
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        stopHeadless()
+    }
+
     override fun onDestroy() {
+        foreground = false
         headless?.destroy()
         headless = null
         headlessActive = false
