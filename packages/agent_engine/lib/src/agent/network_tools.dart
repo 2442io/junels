@@ -107,11 +107,13 @@ class WebSearchTool extends AgentTool {
   /// Fragt die Suchmaschinen der Reihe nach ab: (Treffer, benutzte Maschine, Fehler).
   static Future<(List<SearchHit>, String, List<String>)> searchAllEngines(
       String q, Future<String> Function(Uri) fetcher) async {
+    // Alles zusammen muss ins Zeitlimit des Werkzeugs passen – sonst geht am Ende auch ein guter Treffer verloren
+    final sw = Stopwatch()..start();
     var (hits, used, errors) = await _searchEngines(q, fetcher);
     if (hits.isNotEmpty) return (hits, used, errors);
     // Nichts gefunden: vereinfachte Anfrage (ohne Datum, Anführungszeichen, Füllwörter) …
     final simple = simplifyQuery(q);
-    if (simple.isNotEmpty && simple != q) {
+    if (simple.isNotEmpty && simple != q && sw.elapsed < const Duration(seconds: 10)) {
       final (h2, u2, e2) = await _searchEngines(simple, fetcher);
       if (h2.isNotEmpty) return (h2, '$u2, vereinfacht: „$simple“', errors);
       errors.addAll(e2.map((e) => '$e (vereinfacht)'));
@@ -119,7 +121,7 @@ class WebSearchTool extends AgentTool {
     // … und zuletzt die Nachrichtensuche (Google News), die praktisch nie sperrt
     try {
       final rss = Uri.https('news.google.com', '/rss/search', {'q': simple.isEmpty ? q : simple, 'hl': 'de', 'gl': 'AT', 'ceid': 'AT:de'});
-      final items = extractFeedItems(await fetcher(rss), rss);
+      final items = extractFeedItems(await fetcher(rss).timeout(const Duration(seconds: 8)), rss);
       if (items.isNotEmpty) {
         return ([
           for (final i in items.take(12))
@@ -154,6 +156,7 @@ class WebSearchTool extends AgentTool {
     List<SearchHit> hits = [];
     final errors = <String>[];
     var used = '';
+    final sw = Stopwatch()..start();
     for (final engine in [
       ('DuckDuckGo', Uri.https('html.duckduckgo.com', '/html/', {'q': q, 'kl': 'de-de'}), parseDuckDuckGo),
       ('DuckDuckGo Lite', Uri.https('lite.duckduckgo.com', '/lite/', {'q': q, 'kl': 'de-de'}), parseDuckDuckGoLite),
@@ -163,8 +166,9 @@ class WebSearchTool extends AgentTool {
       ('Yahoo', Uri.https('search.yahoo.com', '/search', {'p': q, 'ei': 'UTF-8'}), (String h) => parseGeneric(h, 'yahoo.com')),
       ('Brave', Uri.https('search.brave.com', '/search', {'q': q, 'source': 'web'}), (String h) => parseGeneric(h, 'brave.com')),
     ]) {
+      if (sw.elapsed > const Duration(seconds: 12)) break;
       try {
-        final html = await fetcher(engine.$2);
+        final html = await fetcher(engine.$2).timeout(const Duration(seconds: 7));
         hits = engine.$3(html);
         if (hits.isNotEmpty) {
           used = engine.$1;

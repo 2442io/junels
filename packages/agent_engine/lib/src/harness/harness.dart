@@ -16,6 +16,9 @@ class HarnessBudget {
   const HarnessBudget({this.maxTime = const Duration(minutes: 8), this.maxTokens = 120000});
   final Duration maxTime;
 
+  /// Zeit für die Antwort nach Ablauf: Am Handy (rund 8 Tokens/s) braucht sie samt Einlesen der Ergebnisse ein paar Minuten.
+  Duration get grace => maxTime ~/ 3 > const Duration(minutes: 4) ? maxTime ~/ 3 : const Duration(minutes: 4);
+
   /// Tokens aller Modellaufrufe zusammen (Eingabe + Ausgabe)
   final int maxTokens;
 }
@@ -114,6 +117,7 @@ class AgentHarness {
     final out = StreamController<AgentEvent>();
     () async {
       final sw = Stopwatch()..start();
+      final waited0 = context.waited;
       var tokens = 0;
       String? budgetHit;
       final called = <String>[];
@@ -126,23 +130,25 @@ class AgentHarness {
       Future<void> pass(AgentRunner r, List<ChatMessage> hist, String text) async {
         _current = r;
         onRunner?.call(r);
-        final deadline = options.budget.maxTime - sw.elapsed;
-        if (deadline <= Duration.zero) {
+        // Rechenzeit: ohne das Warten auf den Nutzer („Internet erlauben?“)
+        Duration active() => sw.elapsed - (context.waited - waited0);
+        if (active() >= options.budget.maxTime) {
           budgetHit ??= 'Zeit';
           return;
         }
         // Weiche Grenze: erst ums Antworten bitten (der laufende Schritt darf fertig werden),
         // hart abbrechen erst, wenn auch danach nichts kommt.
-        final grace = options.budget.maxTime ~/ 3 < const Duration(seconds: 75)
-            ? const Duration(seconds: 75)
-            : options.budget.maxTime ~/ 3;
-        final soft = Timer(deadline, () {
-          softHit = true;
-          r.wrapUp();
-        });
-        final timer = Timer(deadline + grace, () {
-          budgetHit ??= 'Zeit (${options.budget.maxTime.inMinutes} min)';
-          r.stop();
+        final timer = Timer.periodic(const Duration(milliseconds: 250), (t) {
+          final a = active();
+          if (!softHit && a >= options.budget.maxTime) {
+            softHit = true;
+            r.wrapUp();
+          }
+          if (a >= options.budget.maxTime + options.budget.grace) {
+            t.cancel();
+            budgetHit ??= 'Zeit (${options.budget.maxTime.inMinutes} min)';
+            r.stop();
+          }
         });
         try {
           await for (final ev in r.run(history: hist, userInput: text, context: context)) {
@@ -169,7 +175,6 @@ class AgentHarness {
           }
         } finally {
           timer.cancel();
-          soft.cancel();
         }
       }
 

@@ -152,8 +152,18 @@ class AgentRunner {
   bool _wrapUp = false;
 
   /// Zeit wird knapp: keine weiteren Werkzeuge, der nächste Schritt ist die Antwort.
-  /// Ein Schritt, der gerade läuft, darf noch fertig werden.
-  void wrapUp() => _wrapUp = true;
+  /// Schreibt das Modell gerade die Antwort oder eine Datei, darf es fertig werden. Überlegt es noch oder wählt ein
+  /// Werkzeug, wird dieser Schritt abgebrochen – die restliche Zeit gehört der Antwort.
+  void wrapUp() {
+    _wrapUp = true;
+    if (_generating && _interruptible) {
+      _wrapInterrupt = true;
+      engine.stop();
+    }
+  }
+
+  bool _interruptible = false;
+  bool _wrapInterrupt = false;
 
   // ---- Kommentare während der Arbeit
   final List<String> _notes = [];
@@ -433,7 +443,11 @@ class AgentRunner {
         reserve: _reserve,
       );
       hint = null;
+      // Zeit lief beim Vorbereiten dieses Schritts ab: gleich zur Antwort
+      if (_wrapUp && !forceFinal && step <= maxSteps && (need == null || delivered)) continue;
       _generating = true;
+      final needOpen = need != null && !delivered;
+      _interruptible = !forceFinal && !needOpen;
 
       final raw = StringBuffer();
       GenerationStats? stats;
@@ -450,6 +464,7 @@ class AgentRunner {
           case TokenEvent(:final text):
             raw.write(text);
             final r = raw.toString();
+            if (_interruptible && RegExp(r'"final_answer"|"(create_|edit_|write_|compose_)').hasMatch(r)) _interruptible = false;
             // hängt die Ausgabe in einer Wiederholung („100000000…“)? → abbrechen statt bis zum Limit weiterschreiben
             if (!looped && ++sinceCheck >= 24) {
               sinceCheck = 0;
@@ -469,8 +484,13 @@ class AgentRunner {
         }
       }
       _generating = false;
+      _interruptible = false;
       if (stats != null) emit(MetricsUpdate(stats));
       final text = raw.toString();
+      if (_wrapInterrupt) {
+        _wrapInterrupt = false;
+        if (reason == FinishReason.stopped && !_stopped && !_noteInterrupt) continue; // weiter mit der final_answer
+      }
 
       // Kommentar kam mitten in der Ausgabe: diesen Schritt mit Kommentar wiederholen (zählt nicht als Schritt)
       if (_noteInterrupt && !_stopped) {
@@ -648,7 +668,7 @@ class AgentRunner {
         } else {
           try {
             ctx.answerNow = false;
-            observation = await tool.run(args, ctx).timeout(tool.timeout ?? toolTimeout);
+            observation = await limitedRun(tool.run(args, ctx), tool.timeout ?? toolTimeout, ctx, stopped: () => _stopped);
             if (inspect != null) observation = inspect!(toolName, observation);
             if (ctx.answerNow) answerNext = true;
             ctx.answerNow = false;

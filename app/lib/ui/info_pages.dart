@@ -22,6 +22,13 @@ const changelog = <(String, List<String>)>[
   ('1.233.1', [
     'Chat nutzt breite Fenster: Verlauf und Eingabefeld wachsen am Mac mit der Fensterbreite mit (bisher fest 820 breit) – links und rechts bleibt nur ein schmaler Rand. Bei sehr breiten Fenstern ist bei 1400 Schluss, damit Zeilen lesbar bleiben',
   ]),
+  ('1.238.0', [
+    'Schluss mit „Budget aufgebraucht: Zeit (4 min)“: Ist die Zeit um, hört Belvin sofort mit Suchen auf und schreibt die Antwort mit dem, was da ist – dafür gibt es jetzt eigene Minuten. Am Handy gelten 6 statt 4 Minuten, für Ziel-Schritte 15',
+    'Das Warten auf deine Antwort („Internet erlauben?“) zählt nicht mehr als Arbeitszeit und lässt die Websuche nicht mehr scheitern',
+    'Websuche: antwortet eine Suchmaschine nicht, geht es nach 7 Sekunden mit der nächsten weiter',
+    'Klappt ein Auftrag trotzdem nicht, steht in ganzen Sätzen da, woran es lag – und der Abbruch wird nicht mehr als Vorarbeit an deinem Ziel gespeichert',
+    'Weniger Neuladen am Handy: Das Modell bleibt bis zu 15 Minuten im Hintergrund geladen, solange genug Speicher frei ist; nach einer schwierigen Frage bleibt das große Modell 20 statt 3 Minuten; Profile mit festem Modell wechseln nicht mehr hin und her',
+  ]),
   ('1.237.0', [
     'Abläufe wie „nvidia Aktien“: Zusammenfassen läuft jetzt ohne Werkzeuge und mit gekürzter Vorlage (ohne die langen Web-Adressen). Klappt es trotzdem nicht, kommt das Neue im Original als Mitteilung, statt dass der Ablauf abbricht',
     'Zeitlimit in Abläufen: Belvin zählt nur noch die Rechenzeit, nicht das Warten auf den Chat – und das Modell hört danach wirklich auf. Bisher rechnete es weiter und blockierte die nächsten Aufträge',

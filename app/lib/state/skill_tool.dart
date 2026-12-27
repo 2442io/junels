@@ -117,7 +117,9 @@ class SkillLoadTool extends AgentTool {
     if (aktion.startsWith('datei') && p.isNotEmpty && p.toLowerCase() != 'skill.md') {
       final text = s.files[p] ?? s.files.entries.where((e) => e.key.endsWith('/$p') || e.key.split('/').last == p).firstOrNull?.value;
       if (text == null) {
-        throw ToolException('Datei „$p“ nicht im Skill. Vorhanden: ${s.files.keys.join(', ')}');
+        // Kleine Modelle erfinden gern Dateinamen: statt eines Fehlers (kostet am Handy eine ganze Runde) gleich die Anleitung
+        return '${s.files.isEmpty ? 'Der Skill hat keine Zusatzdateien.' : '„$p“ gibt es im Skill nicht. Vorhanden: ${s.files.keys.join(', ')}.'} '
+            'Das ist seine Anleitung:\n\n${s.brief()}';
       }
       final cut = text.length > 12000 ? '${text.substring(0, 12000)}\n[… gekürzt, ${text.length} Zeichen]' : text;
       return p.startsWith('scripts/') ? 'Skript (wird NICHT ausgeführt – nur als Vorlage/Erklärung lesen):\n$cut' : cut;

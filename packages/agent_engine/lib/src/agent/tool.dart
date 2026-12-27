@@ -1,3 +1,4 @@
+import 'dart:async';
 // Grundtypen für lokale Agenten-Tools.
 
 enum ParamType { string, integer, number, boolean, enumeration }
@@ -67,11 +68,24 @@ class ToolContext {
   /// null = kein Internet möglich.
   final Future<bool> Function(String purpose)? requestNetwork;
 
+  /// Wartezeit auf die Antwort des Nutzers („Internet erlauben?“) – zählt weder für Werkzeug-Zeitlimits noch fürs Zeitbudget.
+  final Stopwatch _asking = Stopwatch();
+  int _asks = 0;
+  Duration get waited => _asking.elapsed;
+  bool get waiting => _asking.isRunning;
+
   /// Wirft [ToolException], wenn der Nutzer den Zugriff ablehnt.
   Future<void> ensureNetwork(String purpose) async {
     final ask = requestNetwork;
     if (ask == null) throw ToolException('Internetzugriff ist in dieser App-Konfiguration nicht verfügbar.');
-    if (!await ask(purpose)) {
+    if (_asks++ == 0) _asking.start();
+    final bool ok;
+    try {
+      ok = await ask(purpose);
+    } finally {
+      if (--_asks == 0) _asking.stop();
+    }
+    if (!ok) {
       throw ToolException('Der Nutzer hat den Internetzugriff abgelehnt. Antworte ohne Internet.');
     }
   }
@@ -109,6 +123,33 @@ class ToolContext {
     }
     return null;
   }
+}
+
+/// Zeitlimit für ein Werkzeug. Wartet es gerade auf eine Entscheidung des Nutzers, steht die Uhr (höchstens [maxWait]).
+Future<T> limitedRun<T>(Future<T> work, Duration limit, ToolContext ctx,
+    {bool Function()? stopped, Duration maxWait = const Duration(minutes: 10)}) {
+  final done = Completer<T>();
+  final sw = Stopwatch()..start();
+  final before = ctx.waited;
+  Timer? timer;
+  void look() {
+    if (done.isCompleted) return;
+    final waited = ctx.waited - before;
+    final left = limit - (sw.elapsed - waited);
+    if ((stopped?.call() ?? false) || waited > maxWait || (left <= Duration.zero && !ctx.waiting)) {
+      done.completeError(TimeoutException('Zeitlimit', limit));
+      return;
+    }
+    timer = Timer(ctx.waiting || left > const Duration(seconds: 1) ? const Duration(milliseconds: 500) : left, look);
+  }
+
+  work.then((v) {
+    if (!done.isCompleted) done.complete(v);
+  }, onError: (Object e, StackTrace s) {
+    if (!done.isCompleted) done.completeError(e, s);
+  }).whenComplete(() => timer?.cancel());
+  look();
+  return done.future;
 }
 
 class ToolException implements Exception {

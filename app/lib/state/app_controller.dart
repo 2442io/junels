@@ -1021,6 +1021,9 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   // als Erstes („zu wenig Arbeitsspeicher“) – beim Zurückkommen startet sie dann ganz neu. Deshalb nach ein paar
   // Minuten im Hintergrund das Modell freigeben, wenn gerade nichts läuft, und beim Zurückkommen von selbst wieder laden.
   static const backgroundRelease = Duration(minutes: 2);
+
+  /// Modell im Hintergrund behalten? Bis 15 Minuten, solange mindestens 2 GB frei sind.
+  static bool keepInBackground(Duration away, int freeBytes) => away < const Duration(minutes: 15) && freeBytes >= 2 * 1024 * 1024 * 1024;
   Timer? _bgRelease;
   StoredModel? _reloadAfterBackground;
 
@@ -1071,6 +1074,15 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       }
       final m = loadedModel;
       if (engine == null && strongEngine == null && voiceEngine == null) return;
+      // Nur kurz weg und genug Speicher frei: Modell behalten, damit du ohne Neuladen weitermachen kannst
+      var free = 0;
+      try {
+        free = LlamaEngine.availableMemory();
+      } catch (_) {}
+      if (keepInBackground(DateTime.now().difference(_backgroundSince!), free)) {
+        _scheduleBackgroundRelease();
+        return;
+      }
       appLog('Speicher', 'Im Hintergrund: Modelle freigegeben, damit Android Belvin nicht beendet');
       if (strongEngine != null) await _disposeStrong();
       if (voiceEngine != null) await _disposeVoiceModel();
@@ -3124,6 +3136,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     final conv = current!;
     conv.title = '${tr('Ziel')}: ${g.title}';
     s.chatId = conv.id;
+    _longWork.add(conv.id);
     await goals.save();
     // Ziel mit Team: die Vorarbeit macht das ganze Team (mit Briefing, Prüfer und Verlauf) statt eines einzelnen Agents
     final team = g.teamId == null ? null : teams.byId(g.teamId!);
@@ -3133,7 +3146,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       await send(goalStepPrompt(g, s, DateTime.now()), target: conv);
     }
     final ans = conv.entries.lastWhere((e) => e.role == 'assistant', orElse: () => ChatEntry(role: 'assistant')).text.trim();
-    if (ans.isNotEmpty) {
+    if (ans.isNotEmpty && !isUnfinishedText(ans)) {
       s.note = ans.length > 900 ? '${ans.substring(0, 897)}…' : ans;
       g.log.insert(0, GoalNote('${team != null ? 'Team ${team.name} ${tr('hat vorgearbeitet')}' : tr('Belvin hat vorgearbeitet')}: ${s.text}'));
       await goals.save();
@@ -6104,8 +6117,14 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   /// Budget je Auftrag aus dem aktiven Agenten-Profil
   /// Handy: höchstens 4 Minuten je Antwort – danach antwortet der Agent mit dem, was er hat.
   HarnessBudget get harnessBudget => HarnessBudget(
-      maxTime: Duration(minutes: device.isMobile ? math.min(4, activeProfile.maxMinutes) : activeProfile.maxMinutes),
+      maxTime: Duration(minutes: device.isMobile ? math.min(6, activeProfile.maxMinutes) : activeProfile.maxMinutes),
       maxTokens: activeProfile.maxTokensK * 1000);
+
+  /// Chats mit größerer Vorarbeit (Ziel-Schritte): mehr Zeit
+  final Set<String> _longWork = {};
+
+  /// Am Handy kostet ein eigener Plan vorweg rund eine Minute – dort arbeitet das Modell gleich los.
+  bool _noPlanFor(AgentBackend eng) => device.isMobile && eng is LlamaEngine;
 
   AgentRunner _makeRunner(AgentBackend eng, String system,
       {List<AgentTool>? tools, String? requiredTool, Conversation? conv, bool interactive = false}) {
@@ -7869,6 +7888,11 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       }
       appLog('Modellwahl', 'Gespräch – komplex: Hauptmodell ($a)');
     }
+    // Agent-Profil mit festem Modell: dabei bleiben (sonst lud jede Nachricht erst das eine, dann das andere)
+    final fixed = profileFor(conv).modelId;
+    if (!voice && !forceStrong && fixed != null && engine != null && loadedModel?.id == fixed) {
+      return (engine as AgentBackend?, _modelLabel(loadedModel));
+    }
     final pair = modelPair;
     if (pair == null) return (engine as AgentBackend?, null);
     final (fast, strong) = pair;
@@ -7952,8 +7976,11 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   /// Nach dem Wechsel aufs große Modell: nach einer Pause zurück zum schnellen.
   void _scheduleSwapBack(StoredModel fast) {
     _swapBack?.cancel();
-    _swapBack = Timer(Duration(minutes: device.isMobile ? 3 : 8), () async {
+    // Am Handy dauert jeder Wechsel: erst nach einer langen Pause, sonst lädt Belvin bei jeder zweiten Frage um
+    _swapBack = Timer(Duration(minutes: device.isMobile ? 20 : 15), () async {
       if (running || status == EngineStatus.loading) return _scheduleSwapBack(fast);
+      // Freigegeben oder im Hintergrund: hier nichts laden – beim Zurückkommen kommt das zuletzt genutzte Modell
+      if (engine == null || _backgroundSince != null) return;
       if (loadedModel?.id == fast.id) return;
       appLog('Modellwahl', 'Pause – zurück zu ${fast.displayName}');
       await loadModel(fast);
@@ -8217,7 +8244,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     _typingDebounce = Timer(const Duration(milliseconds: 700), () async {
       final pair = modelPair;
       final conv = current;
-      if (pair == null || running || status == EngineStatus.loading || _loadingStrong) return;
+      if (pair == null || running || status == EngineStatus.loading || _loadingStrong || profileFor(conv).modelId != null) return;
       if (!assessTask(text, previousComplex: conv == null ? false : (_complexConv[conv.id] ?? false)).complex) return;
       final plan = modelPlan ?? await refreshModelPlan();
       if (plan == null || plan.residency == Residency.fastOnly) return;
@@ -8869,7 +8896,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
             options: HarnessOptions(
                 source: source,
                 budget: budget ?? harnessBudget,
-                plan: activeProfile.verify ? CheckMode.auto : CheckMode.off,
+                plan: activeProfile.verify && !_noPlanFor(eng) ? CheckMode.auto : CheckMode.off,
                 verify: activeProfile.verify ? CheckMode.auto : CheckMode.off))) {
           switch (ev) {
             case PlanMade(:final steps):
@@ -10602,7 +10629,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       onToolStart?.call(tool.name);
       final sw = Stopwatch()..start();
       try {
-        final out = await tool.run(args, ctx).timeout(const Duration(seconds: 60));
+        final out = await limitedRun(tool.run(args, ctx), const Duration(seconds: 60), ctx, stopped: () => runner.isStopped);
         final cut = out.indexOf(moreCardsMarker);
         log.observation = out;
         final what = tool.name == 'browser'
@@ -10650,8 +10677,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           context: ctx2,
           options: HarnessOptions(
             source: 'chat',
-            budget: harnessBudget,
-            plan: voice || calc != null || !activeProfile.verify ? CheckMode.off : CheckMode.auto,
+            budget: _longWork.contains(conv.id) ? HarnessBudget(maxTime: const Duration(minutes: 15), maxTokens: harnessBudget.maxTokens) : harnessBudget,
+            plan: voice || calc != null || !activeProfile.verify || _noPlanFor(eng) ? CheckMode.off : CheckMode.auto,
             verify: voice || calc != null || !activeProfile.verify ? CheckMode.off : CheckMode.auto,
           ))) {
         switch (ev) {
@@ -10753,7 +10780,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
               case AgentStopReason.stepLimit:
                 if (answer.text.isEmpty) answer.error = message ?? 'Schrittlimit erreicht';
               case AgentStopReason.stopped:
-                if (answer.text.isEmpty) answer.text = _stoppedText(message);
+                if (answer.text.isEmpty) answer.text = (message ?? '').startsWith('Budget aufgebraucht') ? unfinishedText(answer.steps) : _stoppedText(message);
               case AgentStopReason.answered:
                 break;
             }
@@ -11181,7 +11208,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
                 case AgentStopReason.stepLimit:
                   if (answer.text.isEmpty) answer.error = message ?? 'Schrittlimit erreicht';
                 case AgentStopReason.stopped:
-                  if (answer.text.isEmpty) answer.text = _stoppedText(message);
+                  if (answer.text.isEmpty) answer.text = (message ?? '').startsWith('Budget aufgebraucht') ? unfinishedText(answer.steps) : _stoppedText(message);
                 case AgentStopReason.answered:
                   break;
               }
@@ -11799,3 +11826,27 @@ class ChatDecision {
 class _TeamStopped implements Exception {
   const _TeamStopped();
 }
+
+
+/// Zeit um, ohne dass eine Antwort zustande kam: in ganzen Sätzen sagen, woran es lag.
+String unfinishedText(List<StepLog> steps) {
+  final why = <String>{};
+  for (final st in steps) {
+    if (st.isError != true || st.tool == null || isRepeatNotice(st.observation)) continue;
+    final name = st.tool == 'web_search' ? (isEnglish ? 'web search' : 'Websuche') : st.tool!.replaceAll('_', ' ');
+    final msg = (st.observation ?? '').replaceFirst(RegExp(r'^(Fehler:\s*)+'), '').split('\n').first.trim();
+    why.add('$name – ${msg.length > 120 ? '${msg.substring(0, 119)}…' : msg}');
+  }
+  final b = StringBuffer(isEnglish ? 'I did not finish in time on this device.' : 'Ich bin in der Zeit hier am Gerät nicht fertig geworden.');
+  if (why.isNotEmpty) {
+    b.write('${isEnglish ? ' This did not work:' : ' Das hat nicht geklappt:'}\n\n${why.take(3).map((w) => '- $w').join('\n')}\n\n');
+  } else {
+    b.write(' ');
+  }
+  b.write(isEnglish ? 'Try again, or let a stronger model answer.' : 'Versuch es nochmal oder lass ein stärkeres Modell antworten.');
+  return b.toString();
+}
+
+/// Kein Ergebnis, sondern ein Abbruch-Hinweis? (nicht als Vorarbeit an einem Ziel speichern)
+bool isUnfinishedText(String t) =>
+    RegExp(r'^_?\((gestoppt|stopped)').hasMatch(t.trim()) || t.startsWith('Ich bin in der Zeit hier am Gerät nicht') || t.startsWith('I did not finish in time on this device');

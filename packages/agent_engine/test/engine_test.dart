@@ -3125,6 +3125,54 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
     check(evs.whereType<FinalAnswer>().isNotEmpty, 'danach kommt die Antwort');
   });
 
+  await group('Zeitbudget: Zeit um → Antwort statt Abbruch', () async {
+    final all = builtinTools();
+    final calc = [all.firstWhere((t) => t.name == 'calculator')];
+    const opts = HarnessOptions(budget: HarnessBudget(maxTime: Duration(milliseconds: 600)), plan: CheckMode.off, verify: CheckMode.off);
+    // Modell überlegt ewig → dieser Schritt wird abgebrochen, der nächste ist die Antwort
+    final long = List.filled(200, 'hm').join(' ');
+    final be = _SlowBackend(['{"thought": "$long", "action": "calculator", "args": {"expression": "1+1"}}', '{"thought": "", "final_answer": "Das habe ich bisher."}']);
+    AgentRunner mk() => AgentRunner(engine: be, systemPrompt: 'T', tools: calc);
+    final sw = Stopwatch()..start();
+    final ev = await AgentHarness(backend: be).run(first: mk(), again: mk, history: const [], input: 'Rechne', context: ToolContext(), options: opts).toList();
+    check(ev.whereType<FinalAnswer>().singleOrNull?.text == 'Das habe ich bisher.' && ev.whereType<BudgetHit>().isEmpty, 'Antwort trotz abgelaufener Zeit');
+    check(be.prompts.length == 2 && be.prompts.last.contains('Die Zeit ist um') && sw.elapsedMilliseconds < 3000, 'gleich zur Antwort (${sw.elapsedMilliseconds} ms)');
+    check(ev.whereType<AgentFinished>().single.reason == AgentStopReason.answered, 'gilt als beantwortet');
+
+    // Schreibt es schon die Antwort, darf es sie fertig schreiben
+    final text = [for (var i = 1; i <= 20; i++) 'Parzelle $i kostet ${i * 37 + 11} Euro.'].join(' ');
+    final be2 = _SlowBackend(['{"thought": "", "final_answer": "$text"}']);
+    AgentRunner mk2() => AgentRunner(engine: be2, systemPrompt: 'T', tools: calc);
+    final ev2 = await AgentHarness(backend: be2).run(first: mk2(), again: mk2, history: const [], input: 'Rechne', context: ToolContext(), options: opts).toList();
+    check(ev2.whereType<FinalAnswer>().singleOrNull?.text == text && be2.stops == 0, 'angefangene Antwort wird fertig');
+
+    // Warten auf „Internet erlauben?“ zählt nicht – weder fürs Budget noch fürs Werkzeug-Zeitlimit
+    final be3 = ScriptedBackend(['{"thought": "", "action": "fragt", "args": {}}', '{"thought": "", "final_answer": "Fertig."}']);
+    AgentRunner mk3() => AgentRunner(engine: be3, systemPrompt: 'T', tools: [_AskingTool()], toolTimeout: const Duration(milliseconds: 300));
+    final ctx = ToolContext(requestNetwork: (_) => Future.delayed(const Duration(milliseconds: 1500), () => true));
+    final ev3 = await AgentHarness(backend: be3).run(first: mk3(), again: mk3, history: const [], input: 'Such', context: ctx, options: opts).toList();
+    check(ev3.whereType<ToolResult>().single.output == 'gesucht' && !ev3.whereType<ToolResult>().single.isError, 'Werkzeug wartet auf die Freigabe');
+    check(!be3.prompts.last.contains('Die Zeit ist um') && ctx.waited.inMilliseconds > 1300, 'Wartezeit zählt nicht als Arbeitszeit');
+    // Ein hängendes Werkzeug läuft weiter ins Zeitlimit
+    var late = false;
+    try {
+      await limitedRun(Completer<String>().future, const Duration(milliseconds: 200), ToolContext());
+    } on TimeoutException {
+      late = true;
+    }
+    check(late, 'hängendes Werkzeug: Zeitlimit greift');
+
+    // Websuche: hängende Suchmaschine blockiert nicht
+    final sw4 = Stopwatch()..start();
+    final (hits, used, _) = await WebSearchTool.searchAllEngines('Grundstück Wien', (u) async {
+      if (u.host.contains('news.google')) {
+        return '<rss><channel><item><title>Grundstück in Wien</title><link>https://a.test/1</link></item></channel></rss>';
+      }
+      return Completer<String>().future;
+    });
+    check(hits.length == 1 && used == 'Google News' && sw4.elapsed < const Duration(seconds: 30), 'Websuche bleibt im Zeitlimit (${sw4.elapsed.inSeconds} s)');
+  });
+
   await group('Sofortbefehle: nur Eindeutiges, der Rest geht ans Modell', () async {
     final now = DateTime(2026, 12, 27, 14, 12); // Sonntag
     InstantCommand? p(String q) => parseInstant(q, now: now, appNames: const ['Spotify', 'Notizen', 'Apple Music'], name: 'Belvin');
@@ -3804,6 +3852,22 @@ class _SlowTool extends AgentTool {
 }
 
 /// Gibt Tokens langsam aus und lässt sich per stop() abbrechen.
+class _AskingTool extends AgentTool {
+  @override
+  String get name => 'fragt';
+  @override
+  String get title => 'Fragt';
+  @override
+  String get description => 'Test';
+  @override
+  List<ToolParam> get params => const [];
+  @override
+  Future<String> run(Map<String, dynamic> args, ToolContext ctx) async {
+    await ctx.ensureNetwork('Test');
+    return 'gesucht';
+  }
+}
+
 class _SlowBackend implements AgentBackend {
   _SlowBackend(this.outputs);
   final List<String> outputs;

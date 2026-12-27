@@ -1482,6 +1482,26 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
     });
   });
 
+  test('Zeit um: verständlicher Text statt „Budget aufgebraucht“', () {
+    final t = unfinishedText([
+      StepLog(step: 1, tool: 'web_search', observation: 'Fehler: Zeitüberschreitung nach 45 s.', isError: true),
+      StepLog(step: 2, thought: 'Budget', isError: true),
+    ]);
+    expect(t, contains('Websuche – Zeitüberschreitung nach 45 s.'));
+    expect(t, isNot(contains('Budget')));
+    expect(isUnfinishedText(t), isTrue);
+    expect(isUnfinishedText(unfinishedText(const [])), isTrue);
+    expect(isUnfinishedText('_(gestoppt: Budget aufgebraucht: Zeit (4 min))_'), isTrue);
+    expect(isUnfinishedText('Drei Grundstücke in Wien: …'), isFalse);
+  });
+
+  test('Modell im Hintergrund behalten: kurz weg und genug Speicher', () {
+    const gb = 1024 * 1024 * 1024;
+    expect(AppController.keepInBackground(const Duration(minutes: 3), 3 * gb), isTrue);
+    expect(AppController.keepInBackground(const Duration(minutes: 3), gb), isFalse);
+    expect(AppController.keepInBackground(const Duration(minutes: 16), 6 * gb), isFalse);
+  });
+
   test('Sofort rechnen: nur echte Rechenfragen', () {
     expect(AppController.instantCalc('Was ist 15 % von 80?'), endsWith('= 12'));
     expect(AppController.instantCalc('What is 12 times 7?'), endsWith('= 84'));
