@@ -125,7 +125,7 @@ class GuardAction {
         return 'calendar';
       case 'remember':
         return 'memory';
-      case 'web_search' || 'web_fetch' || 'site_search' || 'news':
+      case 'web_search' || 'web_fetch' || 'site_search' || 'inserate' || 'news':
         return 'internet';
     }
     return null;

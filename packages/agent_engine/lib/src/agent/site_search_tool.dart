@@ -2,6 +2,7 @@
 // Begriff eintragen, Ergebnisliste lesen. Für bekannte Shops/Seiten gibt es feste
 // Such-Adressen, sonst wird das Suchformular der Startseite ausgewertet.
 
+import 'listings.dart';
 import 'network_tools.dart';
 import 'tool.dart';
 
@@ -152,15 +153,23 @@ class SiteSearchTool extends AgentTool {
 
   Future<String?> _searchOn(String site, String q) async {
     Uri? url;
+    // Immobilien stehen nicht im Marktplatz, sondern im eigenen Bereich der Portale
+    final ask = RegExp(r'willhaben|immobilienscout24|immoscout').hasMatch(site) ? parseListing(q) : null;
+    if (ask != null) {
+      final portal = site.contains('willhaben') ? 'willhaben' : 'ImmoScout24.at';
+      url = listingSources(ask).firstWhere((s) => s.portal == portal).url;
+    }
     final tpl = siteSearchTemplates[site];
-    if (tpl != null) {
+    if (url != null) {
+      // schon bestimmt
+    } else if (tpl != null) {
       url = Uri.parse(tpl.replaceAll('{q}', Uri.encodeQueryComponent(q)));
     } else {
       final home = Uri.parse('https://$site/');
       url = searchUrlFromForm(await fetcher(home), home, q);
       if (url == null) throw ToolException('kein Suchfeld auf der Startseite gefunden');
     }
-    final html = await fetcher(url);
+    final html = await fetcher(url!);
     // Nur Treffer, die zur Anfrage passen (keine Menü-, App-Store- oder Werbe-Links)
     final items = relevantItems(extractPageItems(html, url).where((i) => i.title.length > 8).toList(), q);
     if (items.isEmpty) return null;

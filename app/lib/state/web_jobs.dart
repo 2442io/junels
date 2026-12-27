@@ -105,6 +105,9 @@ class WebJobs extends ChangeNotifier {
     return c.future;
   }
 
+  /// Ergebnis eines laufenden Jobs abwarten
+  Future<String> waitFor(WebJob j) => (_waiters[j.id] ??= Completer<String>()).future;
+
   void pause(WebJob j) {
     _pause.add(j.id);
     final s = _stop[j.id];

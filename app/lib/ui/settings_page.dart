@@ -1021,6 +1021,7 @@ class _ToolSection extends StatelessWidget {
     'look_at_image': Icons.visibility_outlined,
     'send_notification': Icons.notifications_active_outlined,
     'site_search': Icons.manage_search,
+    'inserate': Icons.home_work_outlined,
     'browser': Icons.travel_explore,
     'weather': Icons.wb_sunny_outlined,
     'news': Icons.newspaper,
@@ -1039,7 +1040,7 @@ class _ToolSection extends StatelessWidget {
   };
 
   static final _groups = [
-    (tr('Internet'), ['web_search', 'web_fetch', 'news', 'weather', 'site_search', 'browser', 'begleiten', 'mail_inbox']),
+    (tr('Internet'), ['web_search', 'web_fetch', 'news', 'weather', 'site_search', 'inserate', 'browser', 'begleiten', 'mail_inbox']),
     (tr('Erstellen'), ['create_document', 'create_word', 'create_text', 'create_excel', 'create_presentation', 'create_chart', 'write_artifact', 'mini_app', 'edit_file', 'generate_image', 'skill_erstellen', 'save_prompt']),
     (tr('Wissen & Dateien'), ['text_search', 'read_file', 'knowledge_search', 'search_history', 'remember', 'look_at_image', 'json_query', 'file_search', 'file_rename', 'file_move']),
     (tr('Gerät & Apps'), ['calendar_list', 'calendar_add', 'contacts_search', 'compose_email', 'compose_whatsapp', 'call_phone', 'control_app', 'send_notification']),

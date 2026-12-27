@@ -1145,3 +1145,24 @@ class SkillLibrary extends ChangeNotifier {
   static const _stop = {'wenn', 'dass', 'diese', 'einen', 'einer', 'eines', 'meine', 'meinen', 'meiner', 'möchte', 'will', 'immer',
     'etwas', 'damit', 'werden', 'wollen', 'haben', 'soll', 'sollen', 'bitte', 'oder', 'und', 'nicht', 'jeden', 'alles'};
 }
+
+
+/// Skills, die zur Aufgabe passen (eigene und mitgelieferte), der beste zuerst. Verglichen werden Wortstämme aus Name und
+/// Zweck; eigene Skills brauchen zwei gemeinsame, mitgelieferte drei – lieber keiner als ein unpassender.
+List<Skill> relevantSkills(Iterable<Skill> all, String task, {int max = 3}) {
+  const common = {'einen', 'einem', 'einer', 'eines', 'meine', 'deine', 'diese', 'welch', 'nicht', 'wenn', 'nutze', 'möcht', 'solle', 'sollt', 'werde', 'könne',
+      'nutzer', 'ander', 'jeder', 'jedes', 'immer', 'schon', 'dabei', 'damit', 'danach', 'zwisc', 'durch', 'nach', 'konkr', 'mögli', 'erste', 'macht', 'mache', 'about', 'their', 'which'};
+  Set<String> stems(String t) => {
+        for (final w in t.toLowerCase().split(RegExp(r'[^\p{L}\d]+', unicode: true)))
+          if (w.length >= 5 && !common.contains(w.substring(0, 5))) w.substring(0, 5)
+      };
+  final want = stems(task);
+  final hits = <(Skill, int)>[];
+  for (final s in all) {
+    if (!s.enabled || s.runsFlow) continue;
+    final n = stems('${s.name} ${s.when}').intersection(want).length + stems(s.name).intersection(want).length;
+    if (n >= (s.builtin ? 3 : 2)) hits.add((s, n));
+  }
+  hits.sort((a, b) => b.$2 != a.$2 ? b.$2 - a.$2 : (a.$1.builtin ? 1 : 0) - (b.$1.builtin ? 1 : 0));
+  return [for (final h in hits.take(max)) h.$1];
+}

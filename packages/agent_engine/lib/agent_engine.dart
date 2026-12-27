@@ -29,6 +29,7 @@ export 'src/agent/source_check.dart';
 export 'src/agent/answer_quality.dart';
 export 'src/agent/fact_check.dart';
 export 'src/agent/instant_command.dart';
+export 'src/agent/listings.dart';
 export 'src/agent/self_review.dart';
 export 'src/agent/graph_tools.dart';
 export 'src/knowledge_graph.dart';

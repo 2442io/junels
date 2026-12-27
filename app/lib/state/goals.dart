@@ -372,7 +372,8 @@ String goalStepPrompt(Goal g, GoalStep s, DateTime now) => 'Ich arbeite an meine
     'Nimm mir diesen Schritt so weit wie möglich ab: „${s.text}“.\n'
     'Erledige alles, was du mit deinen Werkzeugen selbst tun kannst, gleich hier: recherchieren, eingrenzen, vergleichen, '
     'rechnen, Listen und Entwürfe schreiben – mit konkreten Zahlen, Namen und Quellen statt allgemeiner Ratschläge. '
-    'Gib mir nichts als Aufgabe zurück, was du selbst erledigen könntest. '
+    'Gib mir nichts als Aufgabe zurück, was du selbst erledigen könntest. Schick mich nie selbst auf eine Webseite zum Suchen oder Filtern – '
+    'öffne sie im Browser, such dort und nenn mir die gefundenen Einträge mit Link. '
     'Zum Schluss „Nur du kannst“: höchstens drei Punkte, die wirklich nur ich tun kann (entscheiden, unterschreiben, '
     'besichtigen, anrufen, bezahlen) – jeweils mit dem, was du dafür schon vorbereitet hast.';
 

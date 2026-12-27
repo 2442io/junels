@@ -22,6 +22,12 @@ const changelog = <(String, List<String>)>[
   ('1.233.1', [
     'Chat nutzt breite Fenster: Verlauf und Eingabefeld wachsen am Mac mit der Fensterbreite mit (bisher fest 820 breit) – links und rechts bleibt nur ein schmaler Rand. Bei sehr breiten Fenstern ist bei 1400 Schluss, damit Zeilen lesbar bleiben',
   ]),
+  ('1.239.0', [
+    'Ziele: Belvin sucht jetzt selbst, statt dir das Suchen aufzutragen. Bei Grundstück, Haus oder Wohnung öffnet er ImmoScout24.at und willhaben, filtert nach Preis, Fläche und Gegend und zeigt dir die passenden Anzeigen mit Link',
+    'Kommt bei einem Ziel, im Chat oder im Team nur der Rat „such selbst auf der Webseite“ heraus, macht Belvin im Browser weiter, bis ein Ergebnis da ist oder er sagen kann, woran es hängt',
+    'Belvin wählt passende Skills selbst – auch die mitgelieferten wie Preis-Scout oder Reise-Vergleich, im Chat und bei Zielen',
+    'Agent-Teams: Mitglieder arbeiten mit passenden Skills und dürfen Webseiten öffnen und durchsuchen, wenn sie nacheinander arbeiten. Absenden, Anmelden und Kaufen bleiben gesperrt',
+  ]),
   ('1.238.1', [
     'Android: Im Hintergrund rechnet Belvin nur noch, wenn ein Auftrag läuft und als Dienst angemeldet ist. Zeitplan, Abgleich und Aufräumen ruhen sonst und werden beim Zurückkommen nachgeholt – Geplantes startet weiterhin der Wecker. Das behebt das Beenden wegen „zu viel Speicher/Rechenzeit“',
   ]),
