@@ -22,6 +22,9 @@ const changelog = <(String, List<String>)>[
   ('1.233.1', [
     'Chat nutzt breite Fenster: Verlauf und Eingabefeld wachsen am Mac mit der Fensterbreite mit (bisher fest 820 breit) – links und rechts bleibt nur ein schmaler Rand. Bei sehr breiten Fenstern ist bei 1400 Schluss, damit Zeilen lesbar bleiben',
   ]),
+  ('1.238.1', [
+    'Android: Im Hintergrund rechnet Belvin nur noch, wenn ein Auftrag läuft und als Dienst angemeldet ist. Zeitplan, Abgleich und Aufräumen ruhen sonst und werden beim Zurückkommen nachgeholt – Geplantes startet weiterhin der Wecker. Das behebt das Beenden wegen „zu viel Speicher/Rechenzeit“',
+  ]),
   ('1.238.0', [
     'Schluss mit „Budget aufgebraucht: Zeit (4 min)“: Ist die Zeit um, hört Belvin sofort mit Suchen auf und schreibt die Antwort mit dem, was da ist – dafür gibt es jetzt eigene Minuten. Am Handy gelten 6 statt 4 Minuten, für Ziel-Schritte 15',
     'Das Warten auf deine Antwort („Internet erlauben?“) zählt nicht mehr als Arbeitszeit und lässt die Websuche nicht mehr scheitern',

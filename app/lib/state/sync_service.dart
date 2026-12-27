@@ -229,7 +229,9 @@ class SyncService implements SyncSource {
   void _schedule() {
     _timer?.cancel();
     if (!configured || !config.auto || config.serverUrl.isEmpty) return;
-    _timer = Timer.periodic(const Duration(minutes: 15), (_) => syncServer(quiet: true));
+    _timer = Timer.periodic(const Duration(minutes: 15), (_) {
+      if (!app.resting) syncServer(quiet: true);
+    });
   }
 
   /// Alter Einzeldatei-Server (…/junels-sync.php) oder Agent-API hinter der Weiche (Klar-URLs).

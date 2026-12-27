@@ -907,7 +907,9 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         if (current == null) newConversation(); // neuer Chat steht gleich in der Liste
       }
       _pollMemory();
-      _memTimer = Timer.periodic(const Duration(seconds: 2), (_) => _pollMemory());
+      _memTimer = Timer.periodic(const Duration(seconds: 2), (_) {
+        if (!resting) _pollMemory();
+      });
       junelsCostume.value = junelsCostumes[settings.junelsCostume]?.$2;
       initialized = true;
       notifyListeners();
@@ -916,13 +918,17 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       if (!headless) {
         BackgroundWork.listen(
           onRunPrompt: (id) async {
+            // Dienst halten, bis alles fertig ist – auch wenn zwischendurch andere Arbeit endet
+            unawaited(BackgroundWork.begin('alarm-$id', isEnglish ? 'Belvin is working on a scheduled task …' : 'Belvin erledigt eine geplante Aufgabe …'));
             try {
               if (await runAutomation(id)) return;
               final p = prompts.where((x) => x.id == id).firstOrNull;
               if (p != null) await runPrompt(p, automated: true);
             } finally {
               // Der Wecker hat den Android-Dienst gestartet – ohne das lief er stundenlang weiter, bis Android die App beendete
+              await BackgroundWork.end('alarm-$id');
               await BackgroundWork.settle();
+              releaseAfterBackgroundJob();
             }
           },
           onOpenConversation: openConversationById,
@@ -989,6 +995,13 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   static const idleNewChat = Duration(minutes: 30);
   DateTime? _backgroundSince;
 
+  /// Android beendet Apps, die im Hintergrund ohne Vordergrunddienst rechnen („EXCESSIVE CPU USAGE“). Dann ruht alles,
+  /// was Belvin von selbst anstößt – Fälliges startet der Android-Wecker (mit Dienst) oder es läuft beim Zurückkommen.
+  static bool restsInBackground({required bool android, required bool away, required bool service, required bool talking}) =>
+      android && away && !service && !talking;
+  bool get resting => restsInBackground(
+      android: Platform.isAndroid, away: _backgroundSince != null, service: BackgroundWork.busy, talking: conversation.active);
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (Platform.isIOS && (state == AppLifecycleState.paused || state == AppLifecycleState.hidden)) {
@@ -1007,6 +1020,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       unawaited(_syncFeedFromDisk());
       unawaited(refreshNextEvent());
       unawaited(refreshSkyWeather());
+      // Was im Hintergrund geruht hat, gleich nachholen
+      Future<void>.delayed(const Duration(seconds: 5), _checkSchedule);
       final since = _backgroundSince;
       _backgroundSince = null;
       final c = current;
@@ -8462,6 +8477,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     }
     _watchTimer?.cancel();
     _watchTimer = Timer.periodic(const Duration(minutes: 30), (_) {
+      if (resting) return;
       scanWatchFolders();
       unawaited(checkGoals());
       unawaited(checkQualityReport());
@@ -8683,9 +8699,11 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     runningConvId = convId;
     runStarted = DateTime.now();
     notifyListeners();
+    unawaited(BackgroundWork.begin('modell-$convId', isEnglish ? 'Belvin is working …' : 'Belvin arbeitet …'));
     try {
       return await body();
     } finally {
+      unawaited(BackgroundWork.end('modell-$convId'));
       running = false;
       runningConvId = null;
       runStarted = null;
@@ -9272,7 +9290,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void _checkSchedule() {
-    if (!initialized) return;
+    if (!initialized || resting) return;
     unawaited(refreshNextEvent());
     unawaited(_checkEventWatch());
     unawaited(refreshSkyWeather());

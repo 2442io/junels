@@ -1502,6 +1502,16 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
     expect(AppController.keepInBackground(const Duration(minutes: 16), 6 * gb), isFalse);
   });
 
+  test('Android im Hintergrund: ohne Dienst ruht alles', () {
+    bool r({bool android = true, bool away = true, bool service = false, bool talking = false}) =>
+        AppController.restsInBackground(android: android, away: away, service: service, talking: talking);
+    expect(r(), isTrue);
+    expect(r(service: true), isFalse);
+    expect(r(talking: true), isFalse);
+    expect(r(away: false), isFalse);
+    expect(r(android: false), isFalse, reason: 'Mac arbeitet weiter');
+  });
+
   test('Sofort rechnen: nur echte Rechenfragen', () {
     expect(AppController.instantCalc('Was ist 15 % von 80?'), endsWith('= 12'));
     expect(AppController.instantCalc('What is 12 times 7?'), endsWith('= 84'));
