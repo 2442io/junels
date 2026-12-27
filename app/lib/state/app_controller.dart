@@ -3160,11 +3160,14 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     final prompt = goalStepPrompt(g, s, DateTime.now());
     final brief = '${s.text}. Ziel: ${g.title}${g.why.isEmpty ? '' : ' (${g.why})'}';
     // 1. Inserate: selbst auf den Portalen suchen. Kriterien stehen oft im Ziel oder in früheren Schritten
-    var found = false;
+    var found = false, triedListings = false, triedJob = false;
     if (wantsListings(s.text)) {
       final all = parseListing(goalSummary(g, DateTime.now()));
       final ask = (parseListing(s.text) ?? all)?.fill(parseListing('${g.title} ${g.why}'))?.fill(all);
-      if (ask != null) found = await _quickListings(conv, brief, given: ask, shown: shownStep);
+      if (ask != null) {
+        triedListings = true;
+        found = await _quickListings(conv, brief, given: ask, shown: shownStep);
+      }
     }
     final hasTeam = team != null && team.members.any((m) => profiles.any((p) => p.id == m.profileId));
     // 2. Passt ein Skill, der im Browser arbeitet (Preise, Reisen, Termine, Belege …), nimmt Belvin ihn
@@ -3174,15 +3177,16 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       await runTeam(team, '$prompt$data', conv: conv, shown: shownStep);
     } else if (!found) {
       final job = skill != null && (skill.job || skill.macro.isNotEmpty);
+      triedJob = job;
       final done = job
           ? await _browserWork(conv, brief, skill: skill, why: isEnglish ? 'I am using the skill “${skill.name}” for this.' : 'Dafür nehme ich den Skill „${skill.name}“.')
           : null;
       if (done == null) await send(skill == null || job ? prompt : '$prompt\n\n${skill.brief()}', target: conv, shown: shownStep);
     }
     // 3. Kam nur ein Rat zurück statt eines Ergebnisses: selbst im Browser weitermachen
-    if (!found && handsBack(conv.entries.last.text)) await _carryOn(conv, brief);
+    if (!found && !triedJob && handsBack(conv.entries.last.text)) await _carryOn(conv, brief, listings: !triedListings);
     final ans = conv.entries.lastWhere((e) => e.role == 'assistant', orElse: () => ChatEntry(role: 'assistant')).text.trim();
-    if (ans.isNotEmpty && !isUnfinishedText(ans) && !handsBack(ans) && !ans.startsWith('⚠️')) {
+    if (ans.isNotEmpty && !isUnfinishedText(ans) && !handsBack(ans) && !ans.startsWith('⚠️') && ans != 'Abgebrochen.') {
       s.note = ans.length > 900 ? '${ans.substring(0, 897)}…' : ans;
       g.log.insert(0, GoalNote('${team != null ? 'Team ${team.name} ${tr('hat vorgearbeitet')}' : tr('Belvin hat vorgearbeitet')}: ${s.text}'));
       await goals.save();
@@ -3768,13 +3772,15 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     if (headless || !deviceOnline || !settings.enabledTools.contains('browser')) return null;
     if (!await _requestNetwork(conv, isEnglish ? 'Work on websites in the browser: ${conv.title}' : 'Im Browser auf Webseiten arbeiten: ${conv.title}')) return null;
     final j = webJobs.start(goal: goal, title: skill?.name ?? conv.title, skill: skill);
+    // sofort anmelden: ein Job, der gleich scheitert, wäre sonst schon vorbei. Pausiert ihn jemand, wartet der Chat nicht ewig
+    final done = webJobs.waitFor(j).timeout(const Duration(minutes: 30), onTimeout: () => '⚠️ Der Web-Job „${j.title}“ läuft noch oder ist pausiert – das Ergebnis kommt in „Ergebnisse“.');
     final entry = ChatEntry(role: 'assistant', skill: skill?.name, originId: 'job:${j.id}', text: '🧭 $why');
     conv.entries.add(entry);
     conv.updated = DateTime.now();
     await storage.saveConversation(conv);
     notifyListeners();
     appLog('Agent', 'macht selbst weiter: ${skill == null ? 'Browser-Auftrag' : 'Skill „${skill.name}“'}');
-    final text = await webJobs.waitFor(j);
+    final text = await done;
     entry.text = text;
     conv.updated = DateTime.now();
     await storage.saveConversation(conv);
@@ -3783,8 +3789,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   /// Die Antwort gibt die Arbeit zurück („such selbst auf dem Portal“) → Belvin macht es selbst.
-  Future<String?> _carryOn(Conversation conv, String task) async {
-    final ask = parseListing(task);
+  Future<String?> _carryOn(Conversation conv, String task, {bool listings = true}) async {
+    final ask = listings ? parseListing(task) : null;
     if (ask != null && ask.hasFilter && await _quickListings(conv, task, given: ask, shown: isEnglish ? 'Belvin searches itself' : 'Belvin sucht selbst weiter')) {
       return conv.entries.last.text;
     }

@@ -3206,7 +3206,7 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
     Uri? got;
     try {
       await SiteSearchTool(fetcher: (u) async {
-        got = u;
+        got ??= u;
         return '<html></html>';
       }).run({'site': 'willhaben.at', 'query': 'Grundstück Wien bis 150000 €'}, ToolContext(requestNetwork: (_) async => true));
     } catch (_) {}
