@@ -115,6 +115,7 @@ class ToolRouter {
   /// das Werkzeug zu sehen. Für „Hi“ oder normale Fragen gibt es gar keine Werkzeuge –
   /// dann antwortet das Modell direkt (ein Durchlauf statt Agenten-Schleife).
   static final triggers = <String, RegExp>{
+    'inserate': RegExp(r'grundst[üu]ck|baugrund|bauland|immobilie|inserat|(haus|häuser|wohnung\w*) .*(kauf|miet|such|find)|(kauf|miet|such|find)\w* .*(haus|häuser|wohnung)'),
     'browser': RegExp(r'browser|https?://|flug|flüge|flight|\bvols?\b|vuelos?|voli\b|hotel|unterkunft|zimmer frei|bahn|zugticket|train|billet|ticket|reservier|buchen|booking|verfügbar|'
         r'tarif|\bprix\b|price|prezz|precio|günstigst|cheapest|moins cher|'
         r'\b[a-z0-9-]+\.(at|de|com|ch|li|net|org|io|eu|info|fyi|app|dev|ai|co|shop)\b|öffne\w* .*(seite|webseite|website)|geh\w* auf|navigier|klick|surf|'

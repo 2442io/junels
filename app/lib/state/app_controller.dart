@@ -800,6 +800,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         ),
         NewsTool(fetcher: _ahead.get),
         SiteSearchTool(),
+        ListingTool(() => headless ? null : browser),
         browserTool,
         ContactsTool(deviceBridge),
         EmailTool(deviceBridge),
@@ -3155,13 +3156,37 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     await goals.save();
     // Ziel mit Team: die Vorarbeit macht das ganze Team (mit Briefing, Prüfer und Verlauf) statt eines einzelnen Agents
     final team = g.teamId == null ? null : teams.byId(g.teamId!);
-    if (team != null && team.members.any((m) => profiles.any((p) => p.id == m.profileId))) {
-      await runTeam(team, goalStepPrompt(g, s, DateTime.now()), conv: conv, shown: '${tr('Ziel')} „${g.title}“ – ${s.text}');
-    } else {
-      await send(goalStepPrompt(g, s, DateTime.now()), target: conv);
+    final shownStep = '${tr('Ziel')} „${g.title}“ – ${s.text}';
+    final prompt = goalStepPrompt(g, s, DateTime.now());
+    final brief = '${s.text}. Ziel: ${g.title}${g.why.isEmpty ? '' : ' (${g.why})'}';
+    // 1. Inserate: selbst auf den Portalen suchen. Kriterien stehen oft im Ziel oder in früheren Schritten
+    var found = false, triedListings = false, triedJob = false;
+    if (wantsListings(s.text)) {
+      final all = parseListing(goalSummary(g, DateTime.now()));
+      final ask = (parseListing(s.text) ?? all)?.fill(parseListing('${g.title} ${g.why}'))?.fill(all);
+      if (ask != null) {
+        triedListings = true;
+        found = await _quickListings(conv, brief, given: ask, shown: shownStep);
+      }
     }
+    final hasTeam = team != null && team.members.any((m) => profiles.any((p) => p.id == m.profileId));
+    // 2. Passt ein Skill, der im Browser arbeitet (Preise, Reisen, Termine, Belege …), nimmt Belvin ihn
+    final skill = found ? null : relevantSkills(skills.enabled, '${s.text} ${g.title}', max: 1).firstOrNull;
+    if (hasTeam) {
+      final data = found ? '\n\nGerade selbst gefundene Anzeigen (bewerte sie, such nicht nochmal):\n${conv.entries.last.text}' : '';
+      await runTeam(team, '$prompt$data', conv: conv, shown: shownStep);
+    } else if (!found) {
+      final job = skill != null && (skill.job || skill.macro.isNotEmpty);
+      triedJob = job;
+      final done = job
+          ? await _browserWork(conv, brief, skill: skill, why: isEnglish ? 'I am using the skill “${skill.name}” for this.' : 'Dafür nehme ich den Skill „${skill.name}“.')
+          : null;
+      if (done == null) await send(skill == null || job ? prompt : '$prompt\n\n${skill.brief()}', target: conv, shown: shownStep);
+    }
+    // 3. Kam nur ein Rat zurück statt eines Ergebnisses: selbst im Browser weitermachen
+    if (!found && !triedJob && handsBack(conv.entries.last.text)) await _carryOn(conv, brief, listings: !triedListings);
     final ans = conv.entries.lastWhere((e) => e.role == 'assistant', orElse: () => ChatEntry(role: 'assistant')).text.trim();
-    if (ans.isNotEmpty && !isUnfinishedText(ans)) {
+    if (ans.isNotEmpty && !isUnfinishedText(ans) && !handsBack(ans) && !ans.startsWith('⚠️') && ans != 'Abgebrochen.') {
       s.note = ans.length > 900 ? '${ans.substring(0, 897)}…' : ans;
       g.log.insert(0, GoalNote('${team != null ? 'Team ${team.name} ${tr('hat vorgearbeitet')}' : tr('Belvin hat vorgearbeitet')}: ${s.text}'));
       await goals.save();
@@ -3432,6 +3457,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       final ctx = ctxFor(p.internet == true);
       // freigeschaltete Rechte dieses Mitglieds (Senden = Entwurf mit Freigabe; Kaufen gibt es im Team nicht)
       final may = TeamRight.toolsFor(m.can);
+      final fits = p.useTools ? relevantSkills(skills.enabled, '$sub ${teamDuty(m)}', max: 2) : const <Skill>[];
+      final canBrowse = !headless && deviceOnline && (remote == null || team.chain);
       final own = !p.useTools
           ? const <AgentTool>[]
           : [
@@ -3444,9 +3471,17 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
                     (t.name != 'wissensnetz' || teamNeedsGraph('$task ${team.briefing} ${teamDuty(m)}')) &&
                     (p.tools == null || p.tools!.contains(t.name)) &&
                     (p.internet != false || !t.requiresNetwork))
-                  t
+                  t,
+              // Webseiten selbst öffnen und durchsuchen (nur lesen: Absenden und Ausfüllen bleiben gesperrt). Es gibt nur
+              // einen Browser – arbeiten die Mitglieder gleichzeitig, bleibt er weg.
+              if (canBrowse && p.internet != false && settings.enabledTools.contains('browser') && (p.tools == null || p.tools!.contains('browser')))
+                _teamBrowser,
+              if (canBrowse && p.internet != false && settings.enabledTools.contains('inserate') && parseListing('$sub $task') != null)
+                for (final t in tools) if (t is ListingTool) t,
+              if (fits.isNotEmpty) SkillLoadTool(skills, only: fits),
             ];
-      final brief = '${teamMemberBrief(team.name, teamShownName(p.name), teamDuty(m), rights: p.useTools ? TeamRight.describe(m.can) : '')}${teamBriefing(team.briefing)}';
+      if (fits.isNotEmpty) appLog('Team', '${teamShownName(p.name)}: arbeitet mit Skill „${fits.first.name}“');
+      final brief = '${skillForMember(fits)}${teamMemberBrief(team.name, teamShownName(p.name), teamDuty(m), rights: p.useTools ? TeamRight.describe(m.can) : '')}${teamBriefing(team.briefing)}';
       final canLookUp = own.any((t) => t.name == 'web_search' || t.name == 'news');
       final today = teamToday(DateTime.now(), canLookUp: canLookUp, english: isEnglish);
       if (own.isEmpty) return _teamAsk(eng, '${p.systemPrompt.trim()}\n\n$brief\n\n$today', sub, temperature: p.temperature);
@@ -3648,6 +3683,119 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         if (lead is RemoteBackend) lead.close();
       }
     });
+    // Das Team hat nur zum Selbersuchen geraten: im Browser weitermachen (bei Zielen übernimmt das workOnStep)
+    if (!_longWork.contains(c.id) && !_teamStop && answer.error == null && onAnswer == null && (teamNet || c.internetAllowed) && handsBack(answer.text)) {
+      await _carryOn(c, task);
+    }
+  }
+
+  /// Browser für Team-Mitglieder: lesen, suchen, blättern – nichts absenden, keine Daten eintragen, nicht anmelden.
+  late final BrowserTool _teamBrowser = BrowserTool(() => headless ? null : browser, allow: teamMayBrowse);
+
+  // ------------------------------------------------------------ Selbst weitermachen statt zurückgeben
+
+  /// Inserate direkt auf den Portalen suchen und die passenden auflisten – ohne Sprachmodell, damit nichts erfunden wird.
+  /// false = keine Inserate-Suche, kein Internet oder keine Seite lesbar (dann übernimmt der normale Weg).
+  Future<bool> _quickListings(Conversation conv, String input, {ListingAsk? given, String? shown}) async {
+    var ask = given;
+    if (ask == null && wantsListings(input)) {
+      ask = parseListing(input);
+      if (ask != null && !ask.hasFilter && !RegExp(r'inserat|anzeige|angebot|willhaben|immoscout', caseSensitive: false).hasMatch(input)) ask = null;
+    }
+    if (ask == null || headless || !deviceOnline || !settings.enabledTools.contains('inserate')) return false;
+    if (ask.region.isEmpty) {
+      // Andere Länder kann die Suche nicht; ohne Angabe gilt das Bundesland des Heimatorts
+      if (RegExp(r'deutschland|schweiz|berlin|münchen|hamburg|köln|frankfurt|zürich|germany|spanien|italien|kroatien|ungarn', caseSensitive: false).hasMatch(input)) return false;
+      final home = parseListing('Grundstück ${settings.homeCity}');
+      if (home != null && home.region.isNotEmpty) {
+        ask = ListingAsk(kind: ask.kind, rent: ask.rent, region: home.region, around: ask.around, maxPrice: ask.maxPrice, minArea: ask.minArea);
+      }
+    }
+    if (!await _requestNetwork(conv, 'Inserate auf ImmoScout24.at und willhaben suchen')) return false;
+    final a = ask;
+    final user = ChatEntry(role: 'user', text: input.trim(), shown: shown ?? _shownFor(input));
+    final log = StepLog(step: 1, thought: isEnglish ? 'I search the portals myself.' : 'Ich suche selbst auf den Portalen.', tool: 'inserate', args: {'suche': '$a'});
+    final answer = ChatEntry(role: 'assistant', fast: 'inserate', steps: [log]);
+    conv.entries
+      ..add(user)
+      ..add(answer);
+    if (conv.title == 'Neuer Chat') conv.title = input.trim().length > 40 ? '${input.trim().substring(0, 40)}…' : input.trim();
+    notifyListeners();
+    _listingStop = false;
+    final sw = Stopwatch()..start();
+    ListingResult? r;
+    try {
+      r = await _exclusive(conv.id, () async {
+        await browser.showFor(conv.id, pin: true);
+        return searchListings(browser, a, stopped: () => _listingStop, onStep: (s) {
+          log.observation = isEnglish ? 'Searching: $s …' : 'Suche: $s …';
+          browser.setActivity('sucht: $s');
+          notifyListeners();
+        });
+      });
+    } catch (e) {
+      appLog('Inserate', '$e', error: true);
+    } finally {
+      browser.pinned = null;
+      browser.setActivity('');
+      browser.hide();
+    }
+    if (r == null || (r.searched.isEmpty && !_listingStop)) {
+      appLog('Inserate', 'Portale nicht lesbar: ${r?.failed.join('; ')} – weiter auf dem normalen Weg', error: true);
+      conv.entries
+        ..remove(user)
+        ..remove(answer);
+      notifyListeners();
+      return false;
+    }
+    final text = '${_listingStop ? (isEnglish ? '_(stopped – so far:)_\n\n' : '_(gestoppt – bis dahin:)_\n\n') : ''}${listingAnswer(a, r)}';
+    answer
+      ..text = text
+      ..durationMs = sw.elapsedMilliseconds
+      ..cards.addAll([for (final c in parseResultCards(listingCards(r)).take(24)) {...c.toJson(), 'tag': 'Inserate'}]);
+    log
+      ..observation = '${r.seen} Anzeigen gelesen, ${r.hits.length} passen. ${r.failed.join('; ')}'
+      ..durationMs = sw.elapsedMilliseconds;
+    conv.updated = DateTime.now();
+    if (identical(conv, current)) conv.seen = conv.updated;
+    await storage.saveConversation(conv);
+    notifyListeners();
+    appLog('Inserate', '$a: ${r.seen} gelesen, ${r.hits.length} passend, ${r.failed.length} Seiten nicht lesbar, ${sw.elapsed.inSeconds} s');
+    return true;
+  }
+
+  bool _listingStop = false, _carrying = false;
+
+  /// Auftrag im eingebauten Browser erledigen (plant, klickt, liest, prüft) und das Ergebnis in den Chat holen.
+  /// null = ging nicht (kein Browser, kein Internet, abgebrochen).
+  Future<String?> _browserWork(Conversation conv, String goal, {Skill? skill, required String why}) async {
+    if (headless || !deviceOnline || !settings.enabledTools.contains('browser')) return null;
+    if (!await _requestNetwork(conv, isEnglish ? 'Work on websites in the browser: ${conv.title}' : 'Im Browser auf Webseiten arbeiten: ${conv.title}')) return null;
+    final j = webJobs.start(goal: goal, title: skill?.name ?? conv.title, skill: skill);
+    // sofort anmelden: ein Job, der gleich scheitert, wäre sonst schon vorbei. Pausiert ihn jemand, wartet der Chat nicht ewig
+    final done = webJobs.waitFor(j).timeout(const Duration(minutes: 30), onTimeout: () => '⚠️ Der Web-Job „${j.title}“ läuft noch oder ist pausiert – das Ergebnis kommt in „Ergebnisse“.');
+    final entry = ChatEntry(role: 'assistant', skill: skill?.name, originId: 'job:${j.id}', text: '🧭 $why');
+    conv.entries.add(entry);
+    conv.updated = DateTime.now();
+    await storage.saveConversation(conv);
+    notifyListeners();
+    appLog('Agent', 'macht selbst weiter: ${skill == null ? 'Browser-Auftrag' : 'Skill „${skill.name}“'}');
+    final text = await done;
+    entry.text = text;
+    conv.updated = DateTime.now();
+    await storage.saveConversation(conv);
+    notifyListeners();
+    return text.startsWith('⚠️') ? null : text;
+  }
+
+  /// Die Antwort gibt die Arbeit zurück („such selbst auf dem Portal“) → Belvin macht es selbst.
+  Future<String?> _carryOn(Conversation conv, String task, {bool listings = true}) async {
+    final ask = listings ? parseListing(task) : null;
+    if (ask != null && ask.hasFilter && await _quickListings(conv, task, given: ask, shown: isEnglish ? 'Belvin searches itself' : 'Belvin sucht selbst weiter')) {
+      return conv.entries.last.text;
+    }
+    return _browserWork(conv, task,
+        why: isEnglish ? 'That was not a result yet – I am opening the websites and looking myself.' : 'Das war noch kein Ergebnis – ich öffne die Webseiten und sehe selbst nach.');
   }
 
   /// Anfrage ans Modell ohne Werkzeuge (Leitung, Prüfer, Mitglieder ohne Werkzeuge).
@@ -4149,7 +4297,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   /// Ergebnisse aus fremden Quellen auf versteckte Anweisungen prüfen
   String _guardInspect(GuardSession s, String tool, String obs) {
     if (!s.config.injection) return obs;
-    const external = {'web_fetch', 'web_search', 'site_search', 'browser', 'mail_inbox', 'read_file', 'news', 'begleiten', 'file_search', 'look_at_image'};
+    const external = {'web_fetch', 'web_search', 'site_search', 'inserate', 'browser', 'mail_inbox', 'read_file', 'news', 'begleiten', 'file_search', 'look_at_image'};
     if (!external.contains(tool) && !tool.contains('__')) return obs;
     if (!Injection.found(obs)) return obs;
     _guardLog('input', 'Versteckte Anweisungen in Ergebnis von $tool markiert');
@@ -9813,6 +9961,20 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     try {
       await _send(input,
           voice: voice, onAnswer: onAnswer, onToolStart: onToolStart, target: target, noHistory: noHistory, withDocs: withDocs, forceCloud: forceCloud, forceStrong: forceStrong);
+      // Chat: Hat Belvin im Web gesucht und rät dann doch nur zum Selbersuchen, macht er im Browser weiter
+      final conv = target ?? current;
+      final last = conv?.entries.lastOrNull;
+      if (!voice && onAnswer == null && !noHistory && !headless && !running && conv != null && last != null && last.role == 'assistant' &&
+          last.error == null && last.originId == null && conv.internetAllowed && !isRoutineChat(conv) && !_longWork.contains(conv.id) &&
+          !_carrying && !last.text.contains('_(gestoppt') &&
+          last.steps.any((st) => const {'web_search', 'web_fetch', 'site_search', 'browser'}.contains(st.tool)) && handsBack(last.text, strict: true)) {
+        _carrying = true;
+        try {
+          await _carryOn(conv, input.trim());
+        } finally {
+          _carrying = false;
+        }
+      }
     } finally {
       _shown = null;
       if (wear != null) {
@@ -10112,6 +10274,9 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     if (skill == null && !headless && withDocs == null && attachments.isEmpty && await _quickWeather(conv, input, onAnswer)) return;
     // Gescannter Produkt-Barcode: direkt Open Food Facts + Abgleich mit der Meide-Liste – kein Sprachmodell
     if (skill == null && !headless && withDocs == null && attachments.isEmpty && await _quickProduct(conv, input, onAnswer)) return;
+    // Grundstück, Haus, Wohnung gesucht: selbst auf den Portalen nachsehen
+    if (skill == null && !headless && !voice && onAnswer == null && withDocs == null && attachments.isEmpty && !isRoutineChat(conv) &&
+        !_longWork.contains(conv.id) && !(Guide.of(conv)?.active ?? false) && await _quickListings(conv, input)) return;
     if (!headless) _learnGraph(input);
     if (skill == null && !headless && withDocs == null && attachments.isEmpty && await _quickGraph(conv, input, onAnswer)) return;
     if (skill == null && !headless && withDocs == null && attachments.isEmpty && await _quickGoal(conv, input, onAnswer)) return;
@@ -10287,9 +10452,25 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       // Zusatzdateien des Skills (references/ …) erst bei Bedarf lesen
       if (skill.files.isNotEmpty) list = [...list, skillLoadTool];
       runTools = list;
-    } else if (quickCalc(input) == null && _skillFits(input) && !runTools.any((t) => t.name == 'skill')) {
-      // Katalog der eigenen Skills (nur Name + Zweck); die Anleitung lädt das Modell erst, wenn eine passt
-      runTools = [...runTools, skillLoadTool];
+    } else if (quickCalc(input) == null && !runTools.any((t) => t.name == 'skill')) {
+      // Passende Skills (eigene und mitgelieferte; nur Name + Zweck) – die Anleitung lädt das Modell, wenn eine hilft
+      final fits = relevantSkills(skills.enabled, input);
+      if (fits.isNotEmpty) {
+        // samt den Werkzeugen, die seine Anleitung braucht – sonst kann Belvin sie nicht befolgen
+        final offline = conv.internetOff || !deviceOnline || fits.first.internet == 'block';
+        runTools = [
+          ...runTools,
+          for (final t in activeTools)
+            if (fits.first.tools.contains(t.name) &&
+                !runTools.any((x) => x.name == t.name) &&
+                !(offline && t.requiresNetwork) &&
+                !((voice || headless) && t.name == 'browser'))
+              t,
+          SkillLoadTool(skills, only: fits),
+        ];
+      } else if (_skillFits(input)) {
+        runTools = [...runTools, skillLoadTool];
+      }
     }
     // Nur ein Dank: kurz reagieren – keine Werkzeuge, keine Internet-Frage
     final thanksOnly = skill == null && isThanksOnly(input);
@@ -11775,6 +11956,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       browser.finishHandOver(false);
     }
     pendingDecision.value?.answer(NetworkChoice.deny);
+    _listingStop = true;
     _harness?.stop();
     _runner?.stop();
     _teamStop = true;
@@ -11868,3 +12050,19 @@ String unfinishedText(List<StepLog> steps) {
 /// Kein Ergebnis, sondern ein Abbruch-Hinweis? (nicht als Vorarbeit an einem Ziel speichern)
 bool isUnfinishedText(String t) =>
     RegExp(r'^_?\((gestoppt|stopped)').hasMatch(t.trim()) || t.startsWith('Ich bin in der Zeit hier am Gerät nicht') || t.startsWith('I did not finish in time on this device');
+
+
+/// Anleitung des passenden Skills für ein Team-Mitglied (gekürzt, damit sie am Gerät nicht den Platz frisst).
+String skillForMember(List<Skill> fits) {
+  if (fits.isEmpty) return '';
+  final s = fits.first;
+  final how = s.instructions.trim();
+  return 'Arbeite nach dem Skill „${s.name}“, soweit er zu deinem Teilauftrag passt:\n${how.length > 1400 ? '${how.substring(0, 1400)} …' : how}\n\n';
+}
+
+
+/// Was Team-Mitglieder im Browser dürfen: in Such- und Filterfelder tippen. Absenden, Anmelden, Formulare und „Meine Daten“ nicht.
+Future<bool> teamMayBrowse(String host, String kind, String label) async =>
+    kind == 'fill' &&
+    !label.contains('Meine Daten') &&
+    RegExp(r'such|search|find|filter|preis|price|fläche|größe|zimmer|\bort\b|plz|bezirk|region|\bvon\b|\bbis\b|datum|abflug|ziel|sortier', caseSensitive: false).hasMatch(label);

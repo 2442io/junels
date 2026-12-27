@@ -618,9 +618,10 @@ String teamMemberBrief(String teamName, String memberName, String duty, {String 
     'Du kannst nicht nachfragen – niemand antwortet dir. Fehlen dir Angaben, triffst du vernünftige Annahmen, nennst sie in einer Zeile '
     'und lieferst trotzdem ein Ergebnis: konkrete Namen, Zahlen und eine klare Empfehlung mit Begründung. '
     'Schreib nie nur, etwas sei nicht deine Aufgabe, und verweise nicht auf andere Stellen, statt selbst zu antworten. '
+    'Rate dem Nutzer nie, selbst auf einer Webseite zu suchen, zu filtern oder nachzusehen: Öffne sie mit deinen Werkzeugen und bring das Ergebnis mit. '
     'Nenne Zahlen und – wenn du etwas nachgeschlagen hast – die Quellen '
     'mit der vollständigen Adresse der genauen Seite. Was du nicht weißt oder nicht prüfen konntest, sagst du offen.'
-    '${rights.isEmpty ? ' Du darfst nur nachschlagen – nichts senden, eintragen oder erstellen.' : ' Du darfst: $rights. Nachrichten bereitest du nur als Entwurf vor – raus gehen sie erst, wenn der Nutzer sie freigibt. Schreib in deiner Antwort, was du vorbereitet hast.'}';
+    '${rights.isEmpty ? ' Du darfst nur nachschlagen, auch auf Webseiten – nichts senden, eintragen oder erstellen.' : ' Du darfst: $rights. Nachrichten bereitest du nur als Entwurf vor – raus gehen sie erst, wenn der Nutzer sie freigibt. Schreib in deiner Antwort, was du vorbereitet hast.'}';
 
 /// Leitung fügt die Beiträge zu einer Antwort zusammen.
 String teamMergePrompt(String task, List<(String name, String part)> parts) => [

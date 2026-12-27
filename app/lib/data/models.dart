@@ -737,6 +737,7 @@ class AppSettings {
               'save_prompt',
               ...AppSettings.deviceTools,
               'site_search',
+              'inserate',
               'browser',
               'scan_code', 'product_info', 'ingredient_list',
               'wissensnetz',
@@ -1211,7 +1212,7 @@ class AppSettings {
         ],
       ).._migrateTools((j['toolsVersion'] as num?)?.toInt() ?? 1);
 
-  static const toolsVersion = 22;
+  static const toolsVersion = 23;
   static const deviceTools = ['weather', 'news', 'contacts_search', 'compose_email', 'compose_whatsapp', 'call_phone', 'calendar_add', 'calendar_list', 'file_search', 'file_rename', 'file_move'];
 
   /// Neue Tools bei älteren Einstellungen einschalten.
@@ -1240,6 +1241,7 @@ class AppSettings {
     if (from < 20) enabledTools.add('wissensnetz');
     if (from < 21) enabledTools.addAll(['ziele', 'teilaufgaben']);
     if (from < 22) enabledTools.add('gelernt');
+    if (from < 23) enabledTools.add('inserate');
   }
 }
 

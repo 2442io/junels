@@ -72,11 +72,14 @@ class SkillCreateTool extends AgentTool {
 /// Werkzeug „skill“: stufenweises Laden nach dem Agent-Skills-Standard. Die Beschreibung enthält nur Name +
 /// Zweck der Skills (Katalog); die Anleitung kommt erst mit aktion „laden“, Zusatzdateien mit aktion „datei“.
 class SkillLoadTool extends AgentTool {
-  SkillLoadTool(this.library);
+  SkillLoadTool(this.library, {this.only});
+
+  /// Nur diese Skills anbieten (passend zur Aufgabe) – auch mitgelieferte
+  final List<Skill>? only;
   final SkillLibrary library;
 
   /// Skills, die im Katalog stehen: eigene, aktiv, „automatisch erkennen“ an
-  List<Skill> get catalog => [for (final s in library.own) if (s.enabled && s.auto && !s.runsFlow) s];
+  List<Skill> get catalog => only ?? [for (final s in library.own) if (s.enabled && s.auto && !s.runsFlow) s];
 
   @override
   String get name => 'skill';
