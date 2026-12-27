@@ -144,6 +144,7 @@ InstantCommand? parseInstant(String input, {DateTime? now, List<String> appNames
       .replaceAll(RegExp(r'\s+'), ' ')
       .replaceFirst(RegExp('^(?:(?:hey|hallo|hi|ok|okay|bitte|please|so|also|na${name.trim().isEmpty ? '' : '|${RegExp.escape(name.trim())}'})[, ]+)+', caseSensitive: false), '')
       .replaceFirst(RegExp(r'[\s,]*(?:bitte|danke|please|thanks)?[\s.!?]*$', caseSensitive: false), '')
+      .replaceAll(RegExp(r' (?:bitte|please)(?= )', caseSensitive: false), '')
       .trim();
   if (t.isEmpty) return null;
   final l = t.toLowerCase();

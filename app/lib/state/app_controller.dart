@@ -2655,7 +2655,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         final when = sayWhen(at, now, english: en);
         return reply(
             timer
-                ? (en ? 'Timer set: $dur. I\'ll notify you $when.' : 'Timer läuft: $dur. Ich melde mich $when.')
+                ? (en ? 'I\'ll notify you $when, in $dur.' : 'Ich melde mich $when, in $dur.')
                 : (en ? 'I\'ll remind you $when: ${c.arg}.' : 'Ich erinnere dich $when: ${c.arg}.'),
             timer ? 'Timer' : 'Erinnerung');
       case InstantKind.media || InstantKind.openApp || InstantKind.play:

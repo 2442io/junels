@@ -3190,7 +3190,14 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
     // Gesprochene Antworten kommen ungekürzt durch die Filter der Sprachausgabe
     for (final (q, a) in [
       ('Erinnere mich in 20 Minuten an den Kuchen', 'Ich erinnere dich um 14:32 Uhr: Kuchen.'),
-      ('Timer 10 Minuten', 'Timer läuft: 10 Minuten. Ich melde mich um 14:22 Uhr.'),
+      ('Timer 10 Minuten', 'Ich melde mich um 14:22 Uhr, in 10 Minuten.'),
+      ('Stell einen Timer auf 10 Minuten', 'Ich melde mich um 14:22 Uhr, in 10 Minuten.'),
+      ('Was habe ich morgen geplant?', 'Morgen hast du 2 Termine: 9:00 Uhr Zahnarzt, 14:30 Uhr Team.'),
+      ('Was steht heute an?', 'Heute hast du einen Termin: 9:00 Uhr Zahnarzt.'),
+      ('Welcher Tag ist heute?', 'Heute ist Sonntag, der 27. Dezember 2026.'),
+      ('Remind me in 15 minutes to call mom', 'I\'ll remind you at 14:27: Call mom.'),
+      ('Welche Kalenderwoche haben wir?', 'Wir haben Kalenderwoche 52.'),
+      ('Musik aus', 'Pausiert.'), ('Öffne Spotify', '„Spotify“ geöffnet.'),
       ('Wie spät ist es?', 'Es ist 14:12 Uhr.'), ('Was ist 12 mal 7?', 'Das ergibt 84.'),
     ]) {
       final said = cleanSpokenAnswer(a, userInput: q);
