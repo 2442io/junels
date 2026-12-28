@@ -2,6 +2,8 @@
 
 import 'dart:math';
 
+import 'package:agent_engine/agent_engine.dart' show isEngineChrome;
+
 import '../l10n.dart';
 
 String newId() {
@@ -449,14 +451,21 @@ class ChatEntry {
         text: j['text'] as String? ?? '',
         steps: [for (final s in (j['steps'] as List? ?? const [])) StepLog.fromJson((s as Map).cast())],
         attachments: (j['attachments'] as List? ?? const []).cast<String>(),
-        sources: [for (final x in (j['sources'] as List? ?? const [])) SourceRef.fromJson((x as Map).cast())],
+        // frühere Antworten: Anzeigen und Eigenwerbung von Suchmaschinen nicht mehr zeigen
+        sources: [
+          for (final x in (j['sources'] as List? ?? const []))
+            if (!isEngineChrome('${(x as Map)['url'] ?? ''}')) SourceRef.fromJson(x.cast()),
+        ],
         files: (j['files'] as List? ?? const []).cast<String>(),
         actions: [for (final a in (j['actions'] as List? ?? const [])) (a as Map).cast<String, String>()],
         error: j['error'] as String?,
         truncated: j['truncated'] as bool? ?? false,
         tokensPerSecond: (j['tps'] as num?)?.toDouble(),
         durationMs: (j['ms'] as num?)?.toInt(),
-        cards: [for (final c in (j['cards'] as List? ?? const [])) (c as Map).cast<String, String>()],
+        cards: [
+          for (final c in (j['cards'] as List? ?? const []))
+            if (!isEngineChrome('${(c as Map)['link'] ?? ''}')) c.cast<String, String>(),
+        ],
         weather: (j['weather'] as Map?)?.cast<String, dynamic>(),
         rating: (j['rating'] as num?)?.toInt(),
         feedback: j['feedback'] as String?,

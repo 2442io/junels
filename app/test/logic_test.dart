@@ -74,6 +74,24 @@ class _TestPaths extends PathProviderPlatform with MockPlatformInterfaceMixin {
 }
 
 void main() {
+  test('Frühere Antworten: Anzeigen und Google-Eigenwerbung verschwinden, echte Treffer bleiben', () {
+    final e = ChatEntry.fromJson({
+      'role': 'assistant', 'text': 'x', 'time': '2026-12-28T15:49:08',
+      'cards': [
+        {'title': 'Wie funktioniert die Google Suche?', 'link': 'https://google.com/search/howsearchworks/?fg=1'},
+        {'title': 'Drei Jahrzehnte Klimaschutz', 'link': 'https://sustainability.google/intl/de/klimaschutz/'},
+        {'title': 'Gablenzgasse 5/13, OG, Top 8, Wien', 'link': 'https://www.google.com/aclk?sa=L'},
+        {'title': 'Bravia 8 II', 'link': 'https://hifi.de/test/sony'},
+      ],
+      'sources': [
+        {'kind': 'web', 'label': 'a', 'url': 'https://google.com/search/howsearchworks/?fg=1'},
+        {'kind': 'model', 'label': 'Hermes'},
+      ],
+    });
+    expect(e.cards.map((c) => c['title']), ['Bravia 8 II']);
+    expect(e.sources.map((s) => s.label), ['Hermes']);
+  });
+
   test('Beim Schreiben: keine Links und keine Person aus dem Gedächtnis zeigen', () {
     expect(draftText('Uwe Case ist ein deutscher Rechtsanwalt und', looked: false), contains('Prüfe'));
     expect(draftText('Uwe Seeler war ein deutscher Fußballspieler', looked: true), contains('Seeler'));

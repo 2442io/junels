@@ -10003,6 +10003,12 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   /// [voice]: Gesprächsmodus (kurze, gesprochene Antworten).
   /// [onAnswer]: bekommt den wachsenden Antworttext (für Vorlesen während des Schreibens).
   /// Welche Quellen eine Antwort hatte: Wissensbasis, Anhänge, Web-Tools – sonst das Modell.
+  /// Wonach ein Schritt gesucht hat (Suchbegriffe – keine Adressen und keine Element-Nummern)
+  static String _searchWords(StepLog st) => [
+        for (final k in const ['query', 'text', 'suche', 'topic', 'thema'])
+          if ('${st.args?[k] ?? ''}' case final v when v.isNotEmpty && !v.startsWith('http')) v,
+      ].join(' ');
+
   List<SourceRef> _collectSources(ChatEntry answer, List<Attachment> docs, List<KnowledgeHit> ragHits, {String question = ''}) {
     final out = <SourceRef>[];
     final seen = <String>{};
@@ -10045,9 +10051,13 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           add(SourceRef('tool', 'Rechner'));
         case 'weather':
           add(SourceRef('web', 'Open-Meteo', 'https://open-meteo.com'));
-        case 'news' || 'site_search' || 'browser':
-          for (final m in RegExp(r'Link: (\S+)').allMatches(obs).take(4)) {
-            add(SourceRef('web', m.group(1)!, m.group(1)!));
+        case 'browser':
+          // Quelle ist die Seite, die Belvin gelesen hat – nicht, was dort sonst noch verlinkt war, und nie die Suchmaschine
+          final page = pageOf(obs);
+          if (page != null && !isSearchEngine(page.url)) add(SourceRef('web', page.title.isEmpty ? page.url : page.title, page.url));
+        case 'news' || 'site_search':
+          for (final c in contextCards(obs, tool: st.tool!, asked: question, answer: answer.text).where((c) => c.link.isNotEmpty).take(4)) {
+            add(SourceRef('web', c.link, c.link));
           }
         case 'calendar_list' || 'calendar_add' || 'calendar_change':
           add(SourceRef('tool', 'Kalender'));
@@ -11307,7 +11317,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       answer.cards = [
         for (final st in answer.steps)
           if (st.isError != true && const {'site_search', 'news', 'web_fetch', 'web_search', 'browser', 'scan_code', 'product_info'}.contains(st.tool))
-            for (final c in parseResultCards(st.observation ?? '')) {...c.toJson(), 'tag': cardTag(st.tool!, st.args)},
+            for (final c in contextCards(st.observation ?? '', tool: st.tool!, asked: '$input ${_searchWords(st)}', answer: answer.text)) {...c.toJson(), 'tag': cardTag(st.tool!, st.args)},
         // Links, die das Modell in die Antwort geschrieben hat (und die es wirklich gibt), ebenfalls als Karte
         for (final m in RegExp(r'https?://[^\s<>()\[\]]*[^\s<>()\[\].,;:!?\x27"]').allMatches(answer.text))
           if ((Uri.tryParse(m.group(0)!)?.path ?? '').length > 1)
@@ -11680,13 +11690,13 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         if (answer.error != null) appLog('Agent', 'Paralleler Chat fehlgeschlagen: ${answer.error}', error: true);
         answer.sources
           ..clear()
-          ..addAll(_collectSources(answer, const [], const []));
+          ..addAll(_collectSources(answer, const [], const [], question: input));
         final known = [input, for (final st in answer.steps) st.observation ?? ''].join('\n');
         answer.text = stripInventedLinks(answer.text, known);
         answer.cards = [
           for (final st in answer.steps)
             if (st.isError != true && const {'site_search', 'news', 'web_fetch', 'web_search', 'scan_code', 'product_info'}.contains(st.tool))
-              for (final c in parseResultCards(st.observation ?? '')) {...c.toJson(), 'tag': cardTag(st.tool!, st.args)},
+              for (final c in contextCards(st.observation ?? '', tool: st.tool!, asked: '$input ${_searchWords(st)}', answer: answer.text)) {...c.toJson(), 'tag': cardTag(st.tool!, st.args)},
         ].take(60).toList();
         if (answer.cards.isNotEmpty) answer.text = _stripCardLinks(answer.text);
         await _truthGate(null, conv, input, answer);

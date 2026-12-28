@@ -22,6 +22,11 @@ const changelog = <(String, List<String>)>[
   ('1.233.1', [
     'Chat nutzt breite Fenster: Verlauf und Eingabefeld wachsen am Mac mit der Fensterbreite mit (bisher fest 820 breit) – links und rechts bleibt nur ein schmaler Rand. Bei sehr breiten Fenstern ist bei 1400 Schluss, damit Zeilen lesbar bleiben',
   ]),
+  ('1.244.0', [
+    'Links unter Antworten: nur noch Treffer, die zur Frage oder Antwort passen. Eigenwerbung, Anzeigen und Suchvorschläge von Google und anderen Suchmaschinen fallen weg – auch bei früheren Antworten',
+    'Quellen nennen die Seiten, die Belvin im Browser wirklich gelesen hat, statt der ersten Links darauf',
+    'Werbe-Umleitungen führen direkt zur echten Adresse (z. B. zum Shop)',
+  ]),
   ('1.243.0', [
     'Teams: Arbeitsweise wählbar – „Mehrere Agenten“ (wie bisher), „Ein Agent mit Skills“ (die Leitung arbeitet allein und holt je nach Bedarf die passende Rolle als Skill) oder „Agenten mit Skills“ (je Rolle Agent oder Skill)',
     'Jede Rolle kann eine Checkliste und einen festen Skill mit Anleitung und Vorlage bekommen',

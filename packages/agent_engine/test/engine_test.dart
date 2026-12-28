@@ -3356,6 +3356,34 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
     check(await c.get(bad) == 'Antwort /kaputt', 'Fehler beim Vorarbeiten wird nicht aufgehoben');
   });
 
+  await group('Links unter der Antwort: nur, was zur Frage gehört', () async {
+    const asked = 'suche mir Tests für Fernseher die man für Filme, Zocken mit Playstation und Switch 2 nutzen kann, max 55 Zoll';
+    String item(String t, String l) => '- $t\n  Link: $l\n';
+    List<String> cards(String page, String url, String items, {String tool = 'browser', String q = asked, String a = '**Samsung S99H** ist ein OLED-Fernseher. 13. Punkt'}) =>
+        [for (final c in contextCards('${tool == 'browser' ? 'Seite: $page ($url)\n' : ''}Treffer:\n$items', tool: tool, asked: q, answer: a)) c.title];
+    final start = cards('Google', 'https://www.google.com/',
+        item('Wie funktioniert die Google Suche?', 'https://google.com/search/howsearchworks/?fg=1') +
+            item('Drei Jahrzehnte Klimaschutz: Jede Entscheidung zählt', 'https://sustainability.google/intl/de/klimaschutz/?utm_source=x'));
+    check(start.isEmpty, 'Google-Startseite liefert nichts: $start');
+    final hits = cards('Tests für Fernseher - Google Suche', 'https://www.google.com/search?q=x',
+        item('55-Zoll-Fernseher im Test: Die 40 besten TVs in 2026', 'https://www.google.com/goto?url=CAESabc') +
+            item('Gablenzgasse 5/13, OG, Top 8, Wien', 'https://www.google.com/aclk?sa=L&adurl=') +
+            item('Gablenzgasse 5/13, OG, Top 8, Wien', 'https://laden.example/filiale') +
+            item('Final Countdown-Deals! MediaMarkt Österreich', 'https://www.google.com/goto?url=CAESdef') +
+            item('55 Zoll Fernseher Test bis 800 Euro', 'https://www.google.com/search?q=y') +
+            item('Datenschutz und Fernseher', 'https://www.google.com/policies/privacy'));
+    check(hits.join('|') == '55-Zoll-Fernseher im Test: Die 40 besten TVs in 2026', 'Trefferseite: $hits');
+    final list = cards('55-Zoll-Fernseher im Test', 'https://hifi.de/bestenliste/55', item('Bravia 8 II', 'https://hifi.de/test/x') + item('LG OLED G6', 'https://hifi.de/test/y'));
+    check(list.length == 2, 'Seite zum Thema: alle Einträge bleiben $list');
+    check(cards('ORF', 'https://orf.at/', item('Budget beschlossen', 'https://orf.at/1'), q: 'Was steht heute auf orf.at?', a: '').length == 1, 'selbst genannte Seite');
+    check(cards('', '', item('Budget beschlossen', 'https://orf.at/1'), tool: 'news', q: 'Was gibt es Neues?', a: '').length == 1, 'Nachrichten bleiben');
+    const ad = 'https://pvn.mediamarkt.de/trck/eclick/ae?subid=1&url=https%3A%2F%2Fwww.mediamarkt.de%2Fde%2Fproduct%2F_samsung-1.html';
+    check(cleanLink(ad) == 'https://www.mediamarkt.de/de/product/_samsung-1.html', 'Umleitung aufgelöst: ${cleanLink(ad)}');
+    check(cleanLink('https://www.awin1.com/cread.php?awinmid=3&ued=https%3A%2F%2Fwww.expert.de%2Fshop%2Fa.html') == 'https://www.expert.de/shop/a.html', 'Awin aufgelöst');
+    check(cleanLink('https://a.example/artikel?url=https://b.example/x') == 'https://a.example/artikel?url=https://b.example/x', 'normale Adresse bleibt');
+    check(!isEngineChrome('https://www.google.com/maps/place/x') && !isEngineChrome('https://support.google.com/mail/1') && isEngineChrome('https://support.google.com/x', from: 'https://www.google.com/search?q=1'), 'Karten und echte Hilfeseiten bleiben');
+  });
+
   await group('Letzte Kontrolle: Vertipper, erfundene Personen, tote Links', () async {
     check(fixGarbledTerm('Welche Agentin US Case kannst du dir im Staatsumfeld für Bürger:innen vorstellen?') ==
         'Welche Agentic Use Case kannst du dir im Staatsumfeld für Bürger:innen vorstellen?', 'Agentin US Case');

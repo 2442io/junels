@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'link_context.dart';
 import 'tool.dart';
 
 List<AgentTool> networkTools() => [WebSearchTool(), WebFetchTool()];
@@ -687,6 +688,9 @@ final _junkTitle = RegExp(
 String cleanLink(String link) {
   final u = Uri.tryParse(link);
   if (u == null || u.host.isEmpty) return link;
+  // Werbe-Umleitung: gleich die echte Adresse zeigen
+  final real = trackerTarget(u);
+  if (real != null && real != link) return cleanLink(real);
   var r = u;
   // Amazon „Gesponsert“: /sspa/click?…&url=/Produkt/dp/ASIN/…
   final target = u.queryParameters['url'];
@@ -706,6 +710,7 @@ String cleanLink(String link) {
 bool isJunkLink(String link, String title) {
   final host = Uri.tryParse(link)?.host.toLowerCase() ?? '';
   if (host.isNotEmpty && _junkHost.hasMatch(host)) return true;
+  if (isEngineChrome(link)) return true; // Anzeige oder Eigenwerbung einer Suchmaschine
   final t = title.trim();
   return t.length < 40 && _junkTitle.hasMatch(t);
 }

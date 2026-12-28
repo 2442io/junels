@@ -1,6 +1,7 @@
 import 'browser_visual.dart';
 import 'dart:convert';
 
+import 'link_context.dart';
 import 'network_tools.dart';
 import 'site_search_tool.dart';
 import 'tool.dart';
@@ -949,7 +950,7 @@ class BrowserTool extends AgentTool {
       for (final c in ((snap['cards'] as List?) ?? const []).cast<Map<String, dynamic>>()) {
         final link = cleanLink((c['link'] ?? '').toString());
         final title = (c['title'] ?? '').toString();
-        if (link.isEmpty || isJunkLink(link, title) || !seenLinks.add(link)) continue;
+        if (link.isEmpty || isJunkLink(link, title) || isEngineChrome(link, from: '${snap['url'] ?? ''}') || !seenLinks.add(link)) continue;
         items.add(PageItem(title, link, (c['image'] ?? '').toString(),
             summary: (c['price'] ?? '').toString().isNotEmpty ? 'Preis: ${c['price']}' : (c['desc'] ?? '').toString()));
       }
@@ -1106,7 +1107,7 @@ class BrowserTool extends AgentTool {
     b.writeln('Seite: ${snap['title'] ?? ''} (${snap['url'] ?? ''})');
     final cards = [
       for (final c in ((snap['cards'] as List?) ?? const []).cast<Map<String, dynamic>>())
-        if (!isJunkLink((c['link'] ?? '').toString(), (c['title'] ?? '').toString()))
+        if (!isJunkLink((c['link'] ?? '').toString(), (c['title'] ?? '').toString()) && !isEngineChrome((c['link'] ?? '').toString(), from: '${snap['url'] ?? ''}'))
           PageItem((c['title'] ?? '').toString(), cleanLink((c['link'] ?? '').toString()), (c['image'] ?? '').toString(),
               summary: (c['price'] ?? '').toString().isNotEmpty ? 'Preis: ${c['price']}' : (c['desc'] ?? '').toString()),
     ];

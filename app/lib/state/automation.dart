@@ -1482,7 +1482,7 @@ class FlowService {
         }
         log.cards = [
           ...log.cards,
-          for (final c in parseResultCards(result)) {...c.toJson(), 'tag': AppController.cardTag(tool.name, args)}
+          for (final c in parseResultCards(result)) if (!isEngineChrome(c.link)) {...c.toJson(), 'tag': AppController.cardTag(tool.name, args)}
         ].take(40).toList();
         final cut = result.indexOf(moreCardsMarker);
         if (cut >= 0) result = result.substring(0, cut);
