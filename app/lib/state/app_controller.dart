@@ -9113,6 +9113,46 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       bool noTools = false,
       bool withBrowser = false,
       List<String> knowledge = const []}) async {
+    final out = await _automationRun(prompt,
+        allowInternet: allowInternet,
+        conv: conv,
+        entry: entry,
+        onProgress: onProgress,
+        cancel: cancel,
+        skill: skill,
+        provider: provider,
+        meter: meter,
+        source: source,
+        output: output,
+        budget: budget,
+        noTools: noTools,
+        withBrowser: withBrowser,
+        knowledge: knowledge);
+    // Feste Regeln auch für Abläufe, Zeitpläne und Ziele (nicht für maschinenlesbare Ausgaben)
+    if (out.trim().isEmpty || RegExp(r'^\s*[{\[]').hasMatch(out)) return out;
+    final r = checkOutput(prompt, out, now: DateTime.now(), english: isEnglish,
+        evidence: [for (final st in entry.steps) if (st.isError != true) st.observation ?? ''].join('\n'), linked: entry.sources.isNotEmpty || entry.cards.isNotEmpty);
+    if (r.clean) return out;
+    appLog('Endkontrolle', '${r.fixed.length} berichtigt, ${r.open.length} offen: ${[...r.fixed, ...r.open].join(' | ')}');
+    entry.review = {'ok': false, 'notes': r.open.isEmpty ? r.fixed : r.open, 'fixed': r.open.isEmpty};
+    return r.text;
+  }
+
+  Future<String> _automationRun(String prompt,
+      {required bool allowInternet,
+      required Conversation conv,
+      required ChatEntry entry,
+      void Function(String line)? onProgress,
+      Future<void>? cancel,
+      Skill? skill,
+      String provider = '',
+      RunMeter? meter,
+      String source = 'flow',
+      String output = '',
+      HarnessBudget? budget,
+      bool noTools = false,
+      bool withBrowser = false,
+      List<String> knowledge = const []}) async {
     // „Stopp“ gilt auch, während noch auf das Modell gewartet wird
     var cancelled = false;
     unawaited(cancel?.then((_) => cancelled = true));

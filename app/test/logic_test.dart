@@ -2222,6 +2222,7 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
       addTearDown(() => HttpOverrides.global = http);
       await tester.runAsync(() async {
         final asked = <List<Map<String, dynamic>>>[];
+        var reply = 'Fertige Antwort mit allem, was wichtig ist.';
         var plan = 'WARUM: Es geht um Frist und Geld.\nRecht: Prüfe die Frist.\nZahlen: Rechne die Ersparnis aus.';
         final srv = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
         srv.listen((r) async {
@@ -2231,7 +2232,7 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
           final all = msgs.map((m) => '${m['content']}').join('\n'), last = '${msgs.last['content']}';
           final out = last.contains('ROLLEN:')
               ? plan
-              : last.contains('Prüfe die Frist') ? 'FRISTERGEBNIS 14 Tage' : last.contains('Rechne die Ersparnis') ? 'ZAHLENERGEBNIS 1200' : 'Fertige Antwort mit allem, was wichtig ist.';
+              : last.contains('Prüfe die Frist') ? 'FRISTERGEBNIS 14 Tage' : last.contains('Rechne die Ersparnis') ? 'ZAHLENERGEBNIS 1200' : last.contains('MÄNGEL: keine') ? 'VERSTANDEN: Ein Plan.\nMÄNGEL: keine' : reply;
           expect(all, isNotEmpty);
           r.response.headers.contentType = ContentType('text', 'event-stream', charset: 'utf-8');
           r.response.write('data: ${jsonEncode({'choices': [{'delta': {'content': out}, 'finish_reason': null}]})}\n\n');
@@ -2305,6 +2306,30 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
         asked.clear();
         await app.send('/hub Sag kurz Hallo');
         expect(app.current!.entries.last.skill, 'Team Hub');
+
+        // Endkontrolle: Der Prüfer (Modell) findet nichts – die festen Regeln schon
+        const mon = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+        String name(DateTime d) => '${mon[d.month - 1]} ${d.year}';
+        final now = DateTime.now(), goal = DateTime(now.year, now.month + 5), step = DateTime(now.year, now.month + 3), bad = DateTime(now.year - 1, now.month + 3);
+        team.review = true;
+        reply = '1. 2 Monate im Voraus (${name(bad)}): Wohnung kündigen\n2. Kosten: 3 × 45 € = 125 €\n3. Die Fahrt ist 987 km lang.';
+        await app.runTeam(team, 'Plane den Umzug im ${name(goal)}');
+        final out = app.current!.entries.last;
+        expect(out.text, allOf(contains('2 Monate im Voraus (${name(step)})'), contains('= 135 €')));
+        expect(out.review?['fixed'], isTrue, reason: '${out.review}');
+        expect(out.facts?['state'], 'memory', reason: 'nichts nachgeschlagen');
+
+        // dasselbe im normalen Chat mit einem Modell
+        app.settings
+          ..routing = 'onprem'
+          ..onPremId = 'test'
+          ..teamControl = false;
+        app.current = null;
+        app.newConversation();
+        await app.send('Plane den Umzug im ${name(goal)} und schreib mir die Schritte dazu auf');
+        final plain = app.current!.entries.last;
+        expect(plain.error, isNull);
+        expect(plain.text, contains('(${name(step)})'), reason: plain.text);
         await srv.close(force: true);
       });
       FlutterError.onError = onError;
