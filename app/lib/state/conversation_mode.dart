@@ -770,7 +770,7 @@ class ConversationMode {
     final margin = aec ? 8 : (Platform.isMacOS ? 18 : 12);
     _vad.extraMarginDb = s == ConvState.speaking
         ? margin + (lvl == 'leicht' ? -3 : (lvl == 'deutlich' ? 6 : 0))
-        : (duplex.speaking ? margin : (DateTime.now().isBefore(_murmurUntil) ? 6 : 0));
+        : (duplex.speaking ? margin.toDouble() : (DateTime.now().isBefore(_murmurUntil) ? 6.0 : 0.0));
     final ev = _vad.add(frame);
     voiced.value = _vad.inSpeech;
 
