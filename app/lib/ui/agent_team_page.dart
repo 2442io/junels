@@ -719,33 +719,25 @@ class _MemberRowState extends State<_MemberRow> {
                   widget.onChanged();
                 },
               ),
-              // Agent oder Skill der Leitung – nur bei „Agenten mit Skills“ je Rolle wählbar
-              if (widget.way == TeamWay.mixed)
-                Padding(
-                  padding: const EdgeInsets.only(top: 2, bottom: 6),
-                  child: Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                    Text(tr('Arbeitet als:'), style: Theme.of(context).textTheme.labelSmall?.copyWith(color: AppColors.of(context).muted)),
-                    for (final skill in const [false, true])
-                      ChoiceChip(
-                        avatar: Icon(skill ? Icons.auto_awesome : Icons.smart_toy_outlined, size: 15),
-                        label: Text(skill ? tr('Skill') : tr('Agent'), style: const TextStyle(fontSize: 11.5)),
-                        showCheckmark: false,
-                        visualDensity: VisualDensity.compact,
-                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        selected: m.asSkill == skill,
-                        onSelected: widget.locked
-                            ? null
-                            : (_) {
-                                m.asSkill = skill;
-                                widget.onChanged();
-                              },
-                      ),
-                  ]),
-                ),
               // Fester Skill (Anleitung, Vorlage) und Checkliste dieser Rolle
               Padding(
                 padding: const EdgeInsets.only(bottom: 6),
-                child: Wrap(spacing: 6, runSpacing: 4, children: [
+                child: Wrap(spacing: 6, runSpacing: 6, children: [
+                  // Agent oder Skill der Leitung – nur bei „Agenten mit Skills“ je Rolle wählbar; ein Tipp wechselt
+                  if (widget.way == TeamWay.mixed)
+                    Tooltip(
+                      message: m.asSkill ? tr('Skill der Leitung – tippen für eigenen Agenten') : tr('Eigener Agent – tippen für Skill der Leitung'),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(8),
+                        onTap: widget.locked
+                            ? null
+                            : () {
+                                m.asSkill = !m.asSkill;
+                                widget.onChanged();
+                              },
+                        child: _RoleChip(icon: m.asSkill ? Icons.auto_awesome : Icons.smart_toy_outlined, text: '${m.asSkill ? tr('Skill') : tr('Agent')} ⇄', on: true),
+                      ),
+                    ),
                   PopupMenuButton<String>(
                     enabled: !widget.locked,
                     tooltip: tr('Skill mit Anleitung und Vorlage fest zuteilen'),
@@ -762,7 +754,7 @@ class _MemberRowState extends State<_MemberRow> {
                       icon: Icons.description_outlined,
                       text: switch (widget.skills.where((s) => s.id == m.skillId).firstOrNull) {
                         final s? => '${tr('Anleitung')}: ${tr(s.name)}',
-                        _ => '${tr('Anleitung')}: ${tr('automatisch')}',
+                        _ => tr('Anleitung'),
                       },
                       on: m.skillId.isNotEmpty,
                     ),
@@ -776,7 +768,7 @@ class _MemberRowState extends State<_MemberRow> {
                     InkWell(
                       borderRadius: BorderRadius.circular(8),
                       onTap: widget.locked ? null : widget.onSaveAsSkill,
-                      child: _RoleChip(icon: Icons.bookmark_add_outlined, text: tr('Als Skill speichern')),
+                      child: Tooltip(message: tr('Als Skill speichern'), child: const _RoleChip(icon: Icons.bookmark_add_outlined, text: '/')),
                     ),
                 ]),
               ),
@@ -851,20 +843,51 @@ class _WayPicker extends StatelessWidget {
       };
 
   @override
-  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Wrap(spacing: 6, runSpacing: 6, children: [
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final t = Theme.of(context).textTheme;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Container(
+        padding: const EdgeInsets.all(3),
+        decoration: BoxDecoration(color: c.raised, borderRadius: BorderRadius.circular(12)),
+        child: Row(children: [
           for (final w in TeamWay.values)
-            ChoiceChip(
-              avatar: Icon(icon(w), size: 16),
-              label: Text(tr(w.label)),
-              showCheckmark: false,
-              selected: way == w,
-              onSelected: locked ? null : (_) => onChanged(w),
+            Expanded(
+              child: Semantics(
+                button: true,
+                selected: way == w,
+                label: tr(w.label),
+                excludeSemantics: true,
+                child: InkWell(
+                  key: ValueKey('way-${w.name}'),
+                  borderRadius: BorderRadius.circular(9),
+                  onTap: locked ? null : () => onChanged(w),
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: 40),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: way == w ? c.violetSoft : null,
+                      borderRadius: BorderRadius.circular(9),
+                      border: Border.all(color: way == w ? c.violet : Colors.transparent),
+                    ),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(icon(w), size: 16, color: way == w ? c.violet : c.muted),
+                      const SizedBox(width: 6),
+                      Flexible(child: Text(tr(w.short), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: way == w ? c.violet : c.muted))),
+                    ]),
+                  ),
+                ),
+              ),
             ),
         ]),
-        const SizedBox(height: 4),
-        Text(tr(way.what), style: Theme.of(context).textTheme.bodySmall),
-      ]);
+      ),
+      const SizedBox(height: 6),
+      Text.rich(TextSpan(children: [
+        TextSpan(text: '${tr(way.label)}: ', style: const TextStyle(fontWeight: FontWeight.w600)),
+        TextSpan(text: tr(way.what)),
+      ]), style: t.bodySmall),
+    ]);
+  }
 }
 
 /// Briefing (deine Eckdaten) und gewünschtes Ergebnis des Teams – gespeichert, sobald du das Feld verlässt.

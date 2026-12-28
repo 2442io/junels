@@ -42,16 +42,16 @@ class TeamRight {
 /// Arbeitsweise eines Teams.
 enum TeamWay {
   /// Mehrere Agenten: jeder arbeitet mit eigenem Profil und eigenem Kontext, die Leitung verteilt und fügt zusammen.
-  agents('Mehrere Agenten', 'Jede Rolle arbeitet als eigener Agent mit eigenem Kontext. Gründlich bei großen Aufträgen, braucht aber mehr Zeit und Modellaufrufe.'),
+  agents('Agenten', 'Mehrere Agenten', 'Jede Rolle arbeitet als eigener Agent mit eigenem Kontext. Gründlich bei großen Aufträgen, braucht aber mehr Zeit und Modellaufrufe.'),
 
   /// Ein Agent mit Skills: die Leitung macht alles selbst und lädt je nach Bedarf die Anleitung einer Rolle.
-  skills('Ein Agent mit Skills', 'Die Leitung arbeitet allein in einem durchgehenden Gespräch und holt sich nur die Rollen, die der Auftrag braucht – jede als Skill mit Anleitung, Werkzeugen und Checkliste. Schneller, nichts geht zwischen Agenten verloren.'),
+  skills('Skills', 'Ein Agent mit Skills', 'Die Leitung arbeitet allein in einem durchgehenden Gespräch und holt sich nur die Rollen, die der Auftrag braucht – jede als Skill mit Anleitung, Werkzeugen und Checkliste. Schneller, nichts geht zwischen Agenten verloren.'),
 
   /// Je Rolle wählbar: eigener Agent oder Skill der Leitung.
-  mixed('Agenten mit Skills', 'Du legst je Rolle fest, ob sie ein eigener Agent ist oder ein Skill der Leitung. Die Leitung holt nur, wen der Auftrag braucht.');
+  mixed('Gemischt', 'Agenten mit Skills', 'Du legst je Rolle fest, ob sie ein eigener Agent ist oder ein Skill der Leitung. Die Leitung holt nur, wen der Auftrag braucht.');
 
-  const TeamWay(this.label, this.what);
-  final String label, what;
+  const TeamWay(this.short, this.label, this.what);
+  final String short, label, what;
   static TeamWay of(Object? id) => values.where((w) => w.name == id).firstOrNull ?? agents;
 }
 

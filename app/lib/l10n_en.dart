@@ -849,6 +849,9 @@ const enStrings = <String, String>{
   'Wetter, Kurse, Nachrichten und Termine holt Belvin, während du noch redest. Nur Lesen, und nur, wenn das Internet dafür schon freigegeben ist.':
       'Belvin fetches weather, stock prices, news and appointments while you are still talking. Read-only, and only if the internet is already allowed for it.',
   'Sofortbefehle': 'Instant commands',
+  'Gemischt': 'Mixed',
+  'Skill der Leitung – tippen für eigenen Agenten': 'Skill of the lead – tap for its own agent',
+  'Eigener Agent – tippen für Skill der Leitung': 'Own agent – tap for a skill of the lead',
   'Mehrere Agenten': 'Multiple agents',
   'Ein Agent mit Skills': 'One agent with skills',
   'Agenten mit Skills': 'Agents with skills',
