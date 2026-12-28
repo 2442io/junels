@@ -36,7 +36,8 @@ final _word = RegExp(r'[\p{L}\d]+', unicode: true);
 String? fixGarbledTerm(String text) {
   if (text.length > 600 || text.startsWith('/') || text.contains('http') || RegExp(r'[„“"«»]').hasMatch(text)) return null;
   var t = text;
-  for (final term in _terms) {
+  // erst die nächstliegende Deutung (ein Buchstabe), dann zwei – sonst würde aus „Uwe Case“ die Mehrzahl
+  for (final (limit, term) in [for (final l in const [1, 1, 2]) for (final x in _terms) (l, x)]) {
     final want = term.toLowerCase().split(' ');
     final words = _word.allMatches(t).toList();
     for (var i = 0; i + want.length <= words.length; i++) {
@@ -50,7 +51,7 @@ String? fixGarbledTerm(String text) {
             (k == 0 || RegExp(r'^[ -]+$').hasMatch(t.substring(words[i + k - 1].end, words[i + k].start)));
         sum += d;
       }
-      if (!ok || sum == 0 || sum > 2) continue;
+      if (!ok || sum == 0 || sum > limit) continue;
       // Mehrzahl ist kein Tippfehler; „US case law“ meint wirklich die USA
       final plain = [for (var k = 0; k < want.length; k++) words[i + k].group(0)!.toLowerCase()].join(' ');
       if (_terms.any((x) => x.toLowerCase() == plain)) continue;
