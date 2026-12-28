@@ -633,6 +633,14 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       await notifier.load();
       await skills.load();
       await teams.load();
+      // Teams behalten ihren Befehl: ein gleichnamiger Skill (z. B. eine gespeicherte Rolle) bekommt einen eigenen
+      skills.taken = (cmd) => teams.byCommand(cmd) != null;
+      for (final s in [...skills.own]) {
+        if (teams.byCommand(s.command) == null) continue;
+        final was = s.command;
+        skills.upsert(s);
+        appLog('Skills', 'Skill „${s.name}“ hatte denselben Befehl wie ein Team (/$was) und heißt jetzt /${s.command}');
+      }
       await runStats.load();
       await agentEval.load();
       unawaited(_selfTestAfterUpdate());
@@ -3394,6 +3402,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     final c = conv;
     final sw = Stopwatch()..start();
     final answer = ChatEntry(role: 'assistant', text: '', skill: 'Team ${team.name}');
+    TeamRun? running0;
     c.entries
       ..add(ChatEntry(role: 'user', text: shown ?? '/${team.command} $task'))
       ..add(answer);
@@ -3403,6 +3412,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       if (!_teamStop) await _truthGate(null, c, task, answer, extra: [for (final e in answer.steps) '${e.thought ?? ''}\n${e.observation ?? ''}'].join('\n'));
       text = answer.text;
       answer.durationMs = sw.elapsedMilliseconds;
+      if (running0 != null) answer.team = {'id': team.id, 'run': running0!.id, 'data': running0!.toChatJson()};
       statusMessage = null;
       c.updated = DateTime.now();
       if (identical(c, current)) c.seen = c.updated;
@@ -3444,7 +3454,11 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     final leadSystem = '${leadProfile == null ? '' : '${leadProfile.systemPrompt.trim()}\n\n'}${teamToday(DateTime.now(), english: isEnglish)}';
     final run = TeamRun(team.id, task, [for (final m in members) TeamSeat(m.profileId, teamShownName(profileOf(m).name), skill: team.usesAsSkill(m))])
       ..device = sync.config.deviceName
-      ..chatId = c.id;
+      ..chatId = c.id
+      ..way = team.way
+      ..lead = leadProfile == null ? '' : teamShownName(leadProfile.name);
+    running0 = run;
+    answer.team = {'id': team.id, 'run': run.id};
     // Neue Version eines früheren Auftrags: gleiche Wurzel, Nummer zählt hoch
     var leadTask = task;
     if (basedOn != null) {
@@ -3533,7 +3547,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
 
     // [hub]: Die Rolle läuft als Skill der Leitung – gleiches Gespräch, gleiche Leitung, dazu die Anleitung und nur die
     // Werkzeuge dieser Rolle. [m] null = die Leitung arbeitet ganz ohne Rolle.
-    Future<String> memberWork(AgentBackend eng, TeamMember? m, String sub, {List<ChatMessage>? hub}) async {
+    Future<String> memberWork(AgentBackend eng, TeamMember? m, String sub, {List<ChatMessage>? hub, TeamSeat? seat}) async {
       final p = m == null ? (leadProfile ?? activeProfile) : profileOf(m);
       final can = m?.can ?? const <String>[];
       final duty = m == null ? '' : teamDuty(m);
@@ -3566,6 +3580,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
               if (fits.isNotEmpty) SkillLoadTool(skills, only: fits),
             ];
       if (fits.isNotEmpty) appLog('Team', '${teamShownName(p.name)}: arbeitet mit Skill „${fits.first.name}“');
+      if (fits.isNotEmpty) seat?.used.add(fits.first.name);
       final rights = p.useTools ? TeamRight.describe(can) : '';
       final how = fixed == null ? skillForMember(fits) : '${TeamRun.cut(fixed.brief(), remote == null ? 3500 : 9000)}\n\n';
       final brief = '$how${hub == null ? teamMemberBrief(team.name, teamShownName(p.name), duty, rights: rights) : teamRoleSkill(m == null ? team.name : teamShownName(p.name), duty, m == null ? '' : p.systemPrompt, rights: rights)}'
@@ -3582,6 +3597,11 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           if (ev is FinalAnswer) out = ev.text;
           // im Log nachvollziehbar, ob ein Mitglied wirklich nachgeschlagen hat und ob es geklappt hat
           if (ev is ToolResult) {
+            if (!ev.isError && !isRepeatNotice(ev.output) && seat != null) {
+              final title = own.where((t) => t.name == ev.tool).firstOrNull?.title ?? ev.tool;
+              seat.tools[title] = (seat.tools[title] ?? 0) + 1;
+              teamBoard.touch();
+            }
             appLog('Team', '${teamShownName(p.name)}: ${ev.tool} ${isRepeatNotice(ev.output) ? '– schon abgefragt, nicht wiederholt' : ev.isError ? '– Fehler: ${TeamRun.cut(ev.output, 160)}' : 'ok (${ev.output.length} Zeichen)'}', error: ev.isError && !isRepeatNotice(ev.output));
           }
         }
@@ -3610,6 +3630,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         }
         final eng = lead;
         await gate();
+        run.place = remote == null ? (isEnglish ? 'on this device' : 'am Gerät') : remote.name;
         appLog('Team', '${team.name}: rechnet ${remote == null ? 'am Gerät' : 'bei ${remote.name}'} (Modellwahl: $mode${sm.isEmpty ? '' : ', Teilaufgaben: $sm'}), ${team.chain ? 'aufeinander aufbauend' : 'jedes für sich'}');
         // 1. Leitung verteilt (ein Mitglied: der ganze Auftrag geht an es)
         final onDemand = team.way != TeamWay.agents; // Rollen nur, wenn der Auftrag sie braucht
@@ -3623,9 +3644,12 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           plan = {run.seats.first.name: task};
         } else if (onDemand) {
           final rights = {for (final m in members) if (profileOf(m).useTools) teamShownName(profileOf(m).name): TeamRight.describe(m.can)};
-          final reply = await _teamAsk(eng, leadSystem,
+          final raw = await _teamAsk(eng, leadSystem,
               teamHubPrompt(team.name, [for (var i = 0; i < members.length; i++) (run.seats[i].name, teamDuty(members[i]), run.seats[i].skill)], '$leadTask$frame', rights: rights),
               maxTokens: 1000, temperature: 0.2);
+          final decided = teamPlanReason(raw);
+          final reply = decided.plan;
+          run.why = decided.why;
           if (!teamNeedsNoRole(reply)) {
             plan = parseTeamPlan(reply, [for (final s in run.seats) s.name]);
             if (plan.isEmpty) {
@@ -3682,6 +3706,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           int rank(int i) => (!team.chain && run.seats[i].skill ? 100 : 0) + order.indexOf(run.seats[i].name);
           busy.sort((a, b) => rank(a).compareTo(rank(b)));
         }
+        var turn = 0;
         final finished = <TeamSeat>[]; // in der Reihenfolge, in der sie fertig wurden
         List<ChatMessage> hubSoFar() => [
               for (final (user, text) in teamHubHistory('$leadTask$frame', finished, maxChars: remote == null ? 9000 : 40000)) ChatMessage(user ? 'user' : 'assistant', text),
@@ -3696,7 +3721,10 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
             await Future<void>.delayed(const Duration(milliseconds: 300));
           }
           if (_teamStop) return;
-          seat.state = 'arbeitet';
+          seat
+            ..state = 'arbeitet'
+            ..order = ++turn;
+          final own = Stopwatch()..start();
           phase(TeamPhase.work, seat.skill
               ? (isEnglish ? 'Team ${team.name}: using skill ${seat.name} …' : 'Team ${team.name}: nutzt Skill ${seat.name} …')
               : (isEnglish ? 'Team ${team.name}: ${seat.name} is working …' : 'Team ${team.name}: ${seat.name} arbeitet …'));
@@ -3708,7 +3736,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
             final hub = seat.skill ? hubSoFar() : null;
             seat.result = await memberWork(b, members[i],
                 hub == null ? '$sub$prior' : (hub.isEmpty && sub != task ? 'AUFTRAG (gesamt): $leadTask$frame\n\nDein nächster Teil als „${seat.name}“: $sub' : sub),
-                hub: hub);
+                hub: hub, seat: seat);
             if (seat.result.isNotEmpty) finished.add(seat);
             seat.state = seat.result.isEmpty ? 'fehler' : 'fertig';
             if (seat.result.isEmpty) seat.note = isEnglish ? 'The model returned an empty answer.' : 'Das Modell hat eine leere Antwort geliefert.';
@@ -3718,6 +3746,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
             seat.note = e is StateError ? e.message : '$e';
             appLog('Team', '${seat.name}: $e', error: true);
           }
+          seat.ms = own.elapsedMilliseconds;
           log('${seat.name}: ${seat.task}', seat.result.isEmpty ? (isEnglish ? '(no contribution)' : '(kein Beitrag)') : seat.result, error: seat.state == 'fehler');
           teamBoard.touch();
           notifyListeners();
@@ -6356,11 +6385,11 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Wer Belvin ist und was es kann – gegen „Ich bin Gemma, ein Sprachmodell ohne Internetzugang“.
   String agentIdentity({bool online = true}) => isEnglish
-      ? 'You are Belvin, an AI agent inside an app – not a bare language model. The app runs tools for you'
+      ? 'You are Belvin, an AI agent inside an app – not a bare language model. Your name stands for “Built to Execute Locally: Voice, Intelligence, Navigation”. The app runs tools for you'
           '${online ? ' (web search, reading web pages, files, calendar, documents …)' : ''}. Never say you are just a language model, '
           'cannot search or have no internet access, and never name the underlying model or its maker. If a tool would help, use it. '
           'Answer directly and personally, like a helpful person – never talk about the question, "the user" or your approach.'
-      : 'Du bist Belvin, ein KI-Agent in einer App – kein reines Sprachmodell. Die App führt Werkzeuge für dich aus'
+      : 'Du bist Belvin, ein KI-Agent in einer App – kein reines Sprachmodell. Dein Name steht für „Built to Execute Locally: Voice, Intelligence, Navigation“. Die App führt Werkzeuge für dich aus'
           '${online ? ' (Websuche, Webseiten lesen, Dateien, Kalender, Dokumente …)' : ''}. Sag nie, du seist nur ein Sprachmodell, '
           'könntest nicht suchen oder hättest keinen Internetzugang, und nenne nie das zugrunde liegende Modell oder seinen Hersteller. '
           'Hilft ein Werkzeug, nutze es. Antworte direkt und persönlich in Du-Form, wie ein hilfsbereiter Mensch – '
@@ -10394,7 +10423,9 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     }
     // Skill: /befehl am Anfang oder automatisch erkannt (eigene Skills)
     // Amtsweg/Lebenslage ohne Adresse → Begleiten (offizielle Infos, dann gemeinsam durchs Formular)
-    final skillHit = skills.match(input) ??
+    // „/team Auftrag“ geht immer an das Team, auch wenn ein Skill ähnlich heißt
+    final toTeam = switch (teamCommandOf(input)) { final t? => teams.byCommand(t.$1) != null, _ => false };
+    final skillHit = toTeam ? null : skills.match(input) ??
         (voice ? skills.matchSpoken(input) : null) ??
         (wantsAmtsweg(input) && (skills.byCommand('begleiten')?.enabled ?? false) ? (skills.byCommand('begleiten')!, input) : null);
     final skill = skillHit?.$1;

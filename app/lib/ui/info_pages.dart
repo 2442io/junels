@@ -22,6 +22,11 @@ const changelog = <(String, List<String>)>[
   ('1.233.1', [
     'Chat nutzt breite Fenster: Verlauf und Eingabefeld wachsen am Mac mit der Fensterbreite mit (bisher fest 820 breit) – links und rechts bleibt nur ein schmaler Rand. Bei sehr breiten Fenstern ist bei 1400 Schluss, damit Zeilen lesbar bleiben',
   ]),
+  ('1.245.0', [
+    'Team-Ansicht im Chat: An jeder Team-Antwort zwischen „Antwort“ und „Team“ umschalten – auch während das Team arbeitet. Du siehst, wen die Leitung warum gerufen hat, wer als Agent oder Skill lief, welche Anleitung und Werkzeuge genutzt wurden und wie lange es dauerte',
+    'Von dort in den Zwischenbericht jeder Rolle, in den Verlauf des Teams und zur Team-Seite',
+    'Behoben: Ein gleichnamiger Skill (z. B. eine gespeicherte Rolle) hat den Befehl des Teams übernommen – dann lief statt des Teams nur der Skill. Teams haben jetzt Vorrang, der Skill bekommt einen eigenen Befehl',
+  ]),
   ('1.244.0', [
     'Links unter Antworten: nur noch Treffer, die zur Frage oder Antwort passen. Eigenwerbung, Anzeigen und Suchvorschläge von Google und anderen Suchmaschinen fallen weg – auch bei früheren Antworten',
     'Quellen nennen die Seiten, die Belvin im Browser wirklich gelesen hat, statt der ersten Links darauf',

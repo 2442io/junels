@@ -933,10 +933,13 @@ class SkillLibrary extends ChangeNotifier {
   Skill? forPrompt(String promptId) => all.where((s) => s.promptId == promptId).firstOrNull;
 
   /// Freier Befehl (/name, /name-2 …)
+  /// Befehle, die schon ein Team hat – ein Skill darf sie nicht übernehmen.
+  bool Function(String command)? taken;
+
   String uniqueSlug(String name, {String? exceptId}) {
     final base = Skill.slugify(name.isEmpty ? 'aufgabe' : name);
     var slug = base;
-    for (var i = 2; all.any((o) => o.id != exceptId && o.command == slug); i++) {
+    for (var i = 2; all.any((o) => o.id != exceptId && o.command == slug) || (taken?.call(slug) ?? false); i++) {
       slug = '$base-$i';
     }
     return slug;
@@ -984,6 +987,7 @@ class SkillLibrary extends ChangeNotifier {
   }
 
   void upsert(Skill s) {
+    if (!s.builtin && (taken?.call(s.command) ?? false)) s.slug = uniqueSlug(s.name, exceptId: s.id);
     if (s.slug.isEmpty) s.slug = Skill.slugify(s.name);
     if (s.builtin) {
       s.edited = true;

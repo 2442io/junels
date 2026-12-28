@@ -3,6 +3,8 @@
 import '../state/online_services.dart';
 import 'gadget_edit_page.dart';
 import 'mini_app_page.dart';
+import '../state/agent_teams.dart' show AgentTeam, TeamRun;
+import 'team_chat_view.dart';
 import 'welcome_view.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -1163,17 +1165,39 @@ class _AssistantMessage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final app = AppScope.of(context);
+    if (entry.team == null && !(entry.skill ?? '').startsWith('Team ')) return _content(context, null);
+    // Team-Antwort: zwischen Antwort und Team umschalten, auch während es läuft
+    return ListenableBuilder(
+      listenable: Listenable.merge([teamTabTick, app.teamBoard]),
+      builder: (context, _) => _content(context, teamRunOf(app, app.current, entry)),
+    );
+  }
+
+  Widget _content(BuildContext context, ({AgentTeam? team, TeamRun run})? team) {
+    final onTeam = team != null && showsTeam(entry, live: live);
     final scheme = Theme.of(context).colorScheme;
     final t = Theme.of(context).textTheme;
     final waiting = live && entry.text.isEmpty && entry.steps.isEmpty;
     final cleaned = entry.text.contains("channel|>") || RegExp(r"<(think|thinking|reasoning|thought|analysis)>").hasMatch(entry.text) ? cleanModelText(entry.text) : entry.text;
     final shaped = !live && entry.view != null && entry.view != OutputView.text;
     final companion = AppScope.of(context).current?.id != AppController.feedId && AppScope.of(context).roundLayout(AppScope.of(context).current);
+    // Klassische Ansicht: statt der Antwort nur das Team
+    if (onTeam && !companion) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          TeamTabs(entry: entry, run: team.run, live: live),
+          TeamRunView(run: team.run, team: team.team),
+        ]),
+      );
+    }
     final inner = Padding(
       padding: EdgeInsets.only(top: companion ? 0 : 8, bottom: companion ? 0 : 8, right: companion ? 0 : 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (team != null && !companion) TeamTabs(entry: entry, run: team.run, live: live),
           // Denkschritte nur auf Wunsch: Einstellung „immer zeigen“ oder an dieser Antwort eingeblendet
           if (entry.steps.isNotEmpty && entry.report == null && !companion)
             ValueListenableBuilder<int>(
@@ -1448,7 +1472,9 @@ class _AssistantMessage extends StatelessWidget {
               child: Text(say, key: ValueKey(say), style: TextStyle(fontSize: 19, fontWeight: FontWeight.w500, height: 1.35, letterSpacing: -0.2, color: scheme.onSurface)),
             ),
           ),
-        if (hasWay && live)
+        if (team != null) TeamTabs(entry: entry, run: team.run, live: live),
+        if (onTeam) TeamRunView(run: team.run, team: team.team),
+        if (hasWay && live && team == null)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: Container(
@@ -1466,7 +1492,7 @@ class _AssistantMessage extends StatelessWidget {
               ]),
             ),
           ),
-        if (hasWay && !live)
+        if (hasWay && !live && !onTeam)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: ValueListenableBuilder<int>(
@@ -1510,7 +1536,7 @@ class _AssistantMessage extends StatelessWidget {
               },
             ),
           ),
-        if (hasBody)
+        if (hasBody && !onTeam)
           Appear(
             child: Container(
               padding: const EdgeInsets.fromLTRB(16, 13, 14, 8),

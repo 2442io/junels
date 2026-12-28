@@ -351,6 +351,13 @@ class TeamSeat {
   /// Zwischenbericht: der Beitrag dieses Mitglieds, sobald es fertig ist
   String result = '';
 
+  /// Anleitungen (Skills), nach denen gearbeitet wurde, und benutzte Werkzeuge mit Anzahl – für die Ansicht im Chat
+  final List<String> used = [];
+  final Map<String, int> tools = {};
+
+  /// Der wievielte war dran (1 = zuerst, 0 = noch nicht), und wie lange
+  int order = 0, ms = 0;
+
   /// Warum es keinen Beitrag gibt (nur bei „fehler“)
   String note = '';
 
@@ -388,6 +395,13 @@ class TeamRun {
   DateTime started = DateTime.now();
   DateTime? finished;
 
+  /// Arbeitsweise dieses Laufs, wer leitete ('' = Belvin), wo gerechnet wurde und warum die Leitung so entschieden hat
+  TeamWay way = TeamWay.agents;
+  String lead = '', place = '', why = '';
+
+  /// Für die Antwort im Chat: ohne lange Texte (Berichte stehen in den Schritten der Antwort)
+  Map<String, dynamic> toChatJson() => AgentTeam._withReports(toJson(), 0)..remove('result');
+
   /// Wo der Lauf stattfand (Gerätename) und in welchem Chat das Ergebnis steht
   String device = '';
   String chatId = '';
@@ -405,7 +419,8 @@ class TeamRun {
         if (reason.isNotEmpty) 'reason': _cut(reason, 500),
         'task': _cut(task, 1200),
         'seats': [
-          for (final s in seats) {'p': s.profileId, 'n': s.name, if (s.skill) 'k': true, 's': s.state == 'arbeitet' || s.state == 'wartet' ? 'fehler' : s.state, if (s.task.isNotEmpty) 't': _cut(s.task, 400), if (s.hasReport) 'r': _cut(s.result.trim(), 6000), if (s.note.isNotEmpty) 'e': _cut(s.note, 300)}
+          for (final s in seats) {'p': s.profileId, 'n': s.name, if (s.skill) 'k': true, 's': s.state == 'arbeitet' || s.state == 'wartet' ? 'fehler' : s.state, if (s.task.isNotEmpty) 't': _cut(s.task, 400), if (s.hasReport) 'r': _cut(s.result.trim(), 6000), if (s.note.isNotEmpty) 'e': _cut(s.note, 300),
+             if (s.used.isNotEmpty) 'u': s.used, if (s.tools.isNotEmpty) 'w': s.tools, if (s.order > 0) 'o': s.order, if (s.ms > 0) 'ms': s.ms}
         ],
         if (understood.isNotEmpty) 'understood': _cut(understood, 600),
         if (issues.isNotEmpty) 'issues': [for (final i in issues) _cut(i, 300)],
@@ -415,6 +430,10 @@ class TeamRun {
         'finished': (finished ?? DateTime.now()).toIso8601String(),
         if (device.isNotEmpty) 'device': device,
         if (chatId.isNotEmpty) 'chat': chatId,
+        if (way != TeamWay.agents) 'way': way.name,
+        if (lead.isNotEmpty) 'lead': lead,
+        if (place.isNotEmpty) 'place': place,
+        if (why.isNotEmpty) 'why': _cut(why, 600),
       };
 
   static TeamRun? fromJson(String teamId, Map<String, dynamic>? j) {
@@ -428,7 +447,11 @@ class TeamRun {
               ..state = '${s['s'] ?? 'frei'}'
               ..task = '${s['t'] ?? ''}'
               ..result = '${s['r'] ?? ''}'
-              ..note = '${s['e'] ?? ''}',
+              ..note = '${s['e'] ?? ''}'
+              ..used.addAll([for (final u in (s['u'] as List? ?? const [])) '$u'])
+              ..tools.addAll({for (final w in (s['w'] as Map? ?? const {}).entries) '${w.key}': (w.value as num?)?.toInt() ?? 1})
+              ..order = (s['o'] as num?)?.toInt() ?? 0
+              ..ms = (s['ms'] as num?)?.toInt() ?? 0,
         ],
         id: j['id'] == null ? null : '${j['id']}')
       ..rootId = '${j['root'] ?? j['id'] ?? ''}'
@@ -442,7 +465,11 @@ class TeamRun {
       ..fixed = j['fixed'] == true
       ..result = '${j['result'] ?? ''}'
       ..device = '${j['device'] ?? ''}'
-      ..chatId = '${j['chat'] ?? ''}';
+      ..chatId = '${j['chat'] ?? ''}'
+      ..way = TeamWay.of(j['way'])
+      ..lead = '${j['lead'] ?? ''}'
+      ..place = '${j['place'] ?? ''}'
+      ..why = '${j['why'] ?? ''}';
     r.started = DateTime.tryParse('${j['started']}') ?? r.started;
     r.finished = DateTime.tryParse('${j['finished']}') ?? r.started;
     return r;
@@ -807,8 +834,16 @@ String teamHubPrompt(String teamName, List<(String name, String duty, bool skill
           'wer auf etwas aufbaut, kommt danach. Schreib je Rolle, was sie liefern soll, mit allen Angaben, die sie braucht. '
           'Soll etwas gesendet, eingetragen oder als Datei erstellt werden, gib das nur einer Rolle, die es darf.',
       'Löse den Auftrag hier noch nicht.',
-      'Antworte NUR mit einer Zeile je Rolle: ihr Name, Doppelpunkt, was sie tun soll. Brauchst du keine Rolle, antworte nur: KEINE',
+      'Erste Zeile: „WARUM: “ und in einem Satz, warum du genau diese Rollen nimmst (oder keine). '
+          'Danach NUR eine Zeile je Rolle: ihr Name, Doppelpunkt, was sie tun soll. Brauchst du keine Rolle, schreib statt der Rollen: KEINE',
     ].join('\n');
+
+/// Begründung („WARUM: …“) von der Verteilung trennen.
+({String why, String plan}) teamPlanReason(String reply) {
+  final m = RegExp(r'^\W*(?:WARUM|WHY|BEGRÜNDUNG)\W*[:：]\W*(.+)$', caseSensitive: false, multiLine: true).firstMatch(reply);
+  if (m == null) return (why: '', plan: reply);
+  return (why: m.group(1)!.replaceAll('**', '').trim(), plan: reply.replaceRange(m.start, m.end, '').trim());
+}
 
 /// Leitung braucht keine Rolle („KEINE“)
 bool teamNeedsNoRole(String reply) => RegExp(r'^\W*(keine( rollen?)?|none|no roles?)\W*$', caseSensitive: false).hasMatch(reply.trim());

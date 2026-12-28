@@ -384,6 +384,9 @@ class ChatEntry {
   /// „Was ich geändert habe“: Datei-Änderungen dieser Antwort ({file, what, snap, undone}) – mit Rückgängig.
   List<Map<String, String>>? changes;
 
+  /// Team-Antwort: Team, Lauf und Kurzfassung des Laufs {id, run, data} – für die Team-Ansicht im Chat
+  Map<String, dynamic>? team;
+
   /// Mini-Apps, die diese Antwort erstellt, geändert oder befüllt hat (ids) – Karte „Öffnen“
   List<String>? apps;
 
@@ -422,6 +425,7 @@ class ChatEntry {
         if (weather != null) 'weather': weather,
         if (report != null && report!.isNotEmpty) 'report': report,
         if (changes != null && changes!.isNotEmpty) 'changes': changes,
+        if (team != null) 'team': team,
         if (apps != null && apps!.isNotEmpty) 'apps': apps,
         if (crew != null) 'crew': crew,
         if (shown != null) 'shown': shown,
@@ -488,6 +492,7 @@ class ChatEntry {
         ..changes = j['changes'] == null ? null : [for (final x in (j['changes'] as List)) if (x is Map) x.map((k, v) => MapEntry('$k', '$v'))]
         ..apps = j['apps'] == null ? null : [for (final x in (j['apps'] as List)) '$x']
         ..crew = j['crew'] as String?
+        ..team = (j['team'] as Map?)?.cast<String, dynamic>()
         ..shown = j['shown'] as String?
         ..review = (j['review'] as Map?)?.cast<String, dynamic>()
         ..facts = (j['facts'] as Map?)?.cast<String, dynamic>();

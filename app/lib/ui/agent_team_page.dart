@@ -53,7 +53,10 @@ Future<String?> _askName(BuildContext context, String title, String initial) {
 }
 
 class AgentTeamPage extends StatefulWidget {
-  const AgentTeamPage({super.key, required this.teamId});
+  const AgentTeamPage({super.key, required this.teamId, this.viewId});
+
+  /// Lauf aus dem Verlauf, der zuerst zu sehen ist (null = der letzte)
+  final String? viewId;
   final String teamId;
 
   @override
@@ -66,7 +69,7 @@ class _AgentTeamPageState extends State<AgentTeamPage> {
   bool? _membersOpen;
 
   /// Im Verlauf gewählter Lauf (null = der letzte)
-  String? _viewId;
+  late String? _viewId = widget.viewId;
 
   /// Lauf, aus dem die nächste Beauftragung als neue Version entsteht
   String? _basedOnId;

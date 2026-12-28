@@ -3,6 +3,8 @@
 
 import 'package:offline_agent/state/spell.dart';
 import 'package:offline_agent/ui/chat_view.dart';
+import 'package:offline_agent/ui/team_chat_view.dart';
+import 'package:offline_agent/state/app_scope.dart';
 import 'package:offline_agent/state/voice_flow.dart';
 import 'package:offline_agent/state/agent_teams.dart';
 import 'package:offline_agent/state/team_reports.dart';
@@ -2086,6 +2088,107 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
       expect(seat.skill, isTrue);
     });
 
+    testWidgets('Team-Ansicht im Chat zeigt Entscheidung, Rollen und Werkzeuge', (tester) async {
+      final run = TeamRun('t1', 'Umzug planen', [
+        TeamSeat('p1', 'Recherche')
+          ..task = 'Fristen suchen'
+          ..state = 'fertig'
+          ..order = 2
+          ..tools['Websuche'] = 3,
+        TeamSeat('p2', 'Zahlen', skill: true)
+          ..task = 'Kosten rechnen'
+          ..state = 'fertig'
+          ..order = 1
+          ..used.add('Rechnen'),
+        TeamSeat('p3', 'Texte')..state = 'frei',
+      ])
+        ..way = TeamWay.mixed
+        ..why = 'Fristen und Kosten entscheiden.'
+        ..phase = TeamPhase.done;
+      final back = TeamRun.fromJson('t1', (jsonDecode(jsonEncode(run.toChatJson())) as Map).cast())!;
+      await tester.pumpWidget(MaterialApp(theme: buildTheme(Brightness.dark), home: Scaffold(body: SingleChildScrollView(child: TeamRunView(run: back)))));
+      expect(find.text('Fristen und Kosten entscheiden.'), findsOneWidget);
+      expect(find.text('Websuche 3×'), findsOneWidget);
+      expect(find.text('Skill der Leitung'), findsOneWidget);
+      expect(find.text('Eigener Agent'), findsOneWidget);
+      expect(find.textContaining('Nicht gebraucht: Texte'), findsOneWidget);
+      expect(tester.getTopLeft(find.text('Zahlen')).dy, lessThan(tester.getTopLeft(find.text('Recherche')).dy), reason: 'Reihenfolge der Arbeit');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Im Chat zwischen Antwort und Team umschalten (Handy und Mac)', (tester) async {
+      final old = PathProviderPlatform.instance;
+      PathProviderPlatform.instance = _TestPaths(Directory.systemTemp.createTempSync('belvin_teamchat').path);
+      addTearDown(() => PathProviderPlatform.instance = old);
+      final errors = <String>[];
+      // Fehler nur beim Zeichnen einsammeln – expect() braucht den ursprünglichen Fehlerweg
+      Future<void> settle(Future<void> Function() act) async {
+        final onError = FlutterError.onError;
+        FlutterError.onError = (d) => d.exception is MissingPluginException ? null : errors.add('${d.exception}');
+        await act();
+        for (var i = 0; i < 6; i++) {
+          await tester.pump(const Duration(milliseconds: 150));
+        }
+        FlutterError.onError = onError;
+      }
+
+      final app = AppController()..headless = true;
+      await settle(() => tester.runAsync(() async {
+            await app.init();
+            await Future<void>.delayed(const Duration(seconds: 1));
+          }));
+      final team = AgentTeam(id: 'tc', name: 'Finanzen')..way = TeamWay.mixed;
+      app.teams.upsert(team);
+      final run = TeamRun('tc', 'Erstes Kind: worauf achten?', [
+        TeamSeat('p1', 'Recherche mit einem wirklich sehr langen Rollennamen zum Testen')
+          ..task = 'Fristen und Behördenwege rund um die Geburt suchen und mit Quellen belegen'
+          ..state = 'fertig'
+          ..order = 1
+          ..ms = 48000
+          ..tools.addAll({'Websuche': 3, 'Webseite lesen': 4}),
+        TeamSeat('p2', 'Zahlen', skill: true)
+          ..task = 'Beträge gegenüberstellen'
+          ..state = 'arbeitet'
+          ..order = 2,
+      ])
+        ..way = TeamWay.mixed
+        ..why = 'Fristen und Geld entscheiden.'
+        ..phase = TeamPhase.work;
+      app.teamBoard.run = run;
+      final e = ChatEntry(role: 'assistant', text: 'Fertiger Text der Antwort', skill: 'Team Finanzen', steps: [StepLog(step: 1, thought: 'Leitung verteilt den Auftrag', observation: 'ok')])
+        ..team = {'id': 'tc', 'run': run.id};
+      app.current = Conversation(id: 'c-tc', title: 'Team Finanzen')
+        ..entries.addAll([ChatEntry(role: 'user', text: '/finanzen Erstes Kind'), e]);
+      app.conversations = [app.current!];
+      for (final size in const [Size(360, 1400), Size(1400, 1400)]) {
+        tester.view
+          ..physicalSize = size
+          ..devicePixelRatio = 1;
+        showTeam(e, false);
+        await settle(() => tester.pumpWidget(AppScope(controller: app, child: MaterialApp(theme: buildTheme(Brightness.dark), home: const Scaffold(body: ChatView())))));
+        expect(find.text('Fristen und Geld entscheiden.'), findsNothing);
+        await settle(() => tester.tap(find.byKey(const ValueKey('tab-team'))));
+        expect(find.text('Fristen und Geld entscheiden.'), findsOneWidget);
+        expect(find.text('Webseite lesen 4×'), findsOneWidget);
+        expect(find.textContaining('Fertiger Text der Antwort'), findsNothing, reason: 'Team statt Antwort');
+        await settle(() => tester.tap(find.byKey(const ValueKey('tab-antwort'))));
+        expect(find.text('Fristen und Geld entscheiden.'), findsNothing);
+      }
+      expect(errors, isEmpty);
+      tester.view
+        ..resetPhysicalSize()
+        ..resetDevicePixelRatio();
+      await settle(() => tester.pumpWidget(const SizedBox()));
+      await tester.pump(const Duration(seconds: 2));
+    }, timeout: const Timeout(Duration(minutes: 1)));
+
+    test('Begründung der Leitung wird abgetrennt', () {
+      final r = teamPlanReason('**WARUM:** Nur Zahlen nötig.\nZahlen: Rechne.');
+      expect((r.why, r.plan), ('Nur Zahlen nötig.', 'Zahlen: Rechne.'));
+      expect(teamNeedsNoRole(teamPlanReason('WARUM: Einfach.\nKEINE').plan), isTrue);
+      expect(teamPlanReason('Zahlen: Rechne.').why, isEmpty);
+    });
+
     test('Leitung holt nur Rollen, die passen', () {
       final p = teamHubPrompt('Finanzen', [('Zahlen', 'rechnen', true), ('Recht', '', false)], 'Kredit umschulden');
       expect(p, allOf(contains('Zahlen (SKILL)'), contains('Recht (AGENT)'), contains('KEINE')));
@@ -2119,7 +2222,7 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
       addTearDown(() => HttpOverrides.global = http);
       await tester.runAsync(() async {
         final asked = <List<Map<String, dynamic>>>[];
-        var plan = 'Recht: Prüfe die Frist.\nZahlen: Rechne die Ersparnis aus.';
+        var plan = 'WARUM: Es geht um Frist und Geld.\nRecht: Prüfe die Frist.\nZahlen: Rechne die Ersparnis aus.';
         final srv = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
         srv.listen((r) async {
           final j = jsonDecode(await utf8.decoder.bind(r).join()) as Map;
@@ -2159,6 +2262,17 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
         expect(text(2), allOf(contains('ANLEITUNGZAHLEN'), contains('FRISTERGEBNIS'), isNot(contains('ANLEITUNGRECHT'))), reason: 'gleiches Gespräch, andere Anleitung');
         expect([for (final m in asked[2]) m['role']], ['system', 'user', 'assistant', 'user', 'assistant', 'user']);
         expect(app.current!.entries.last.text, contains('Fertige Antwort'));
+        // Team-Ansicht im Chat: Entscheidung, Reihenfolge, Agent oder Skill – auch nach dem Speichern und ohne Team-Verlauf
+        final saved = ChatEntry.fromJson((jsonDecode(jsonEncode(app.current!.entries.last.toJson())) as Map).cast());
+        for (final gone in [false, true]) {
+          if (gone) team.history.clear();
+          final v = teamRunOf(app, app.current, saved)!;
+          expect(v.run.why, 'Es geht um Frist und Geld.');
+          expect((v.run.way, v.run.place), (TeamWay.skills, 'Test'));
+          expect([for (final s in v.run.seats) s.order], [2, 1, 0]);
+          expect(v.run.seats[1].skill, isTrue);
+          expect(v.run.seats[1].result, contains('FRISTERGEBNIS'), reason: 'Zwischenbericht steht in den Schritten der Antwort');
+        }
 
         // gemischt: Recht als eigener Agent, Zahlen als Skill
         asked.clear();
@@ -2183,6 +2297,14 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
         final s = app.saveRoleAsSkill(team.members[1]);
         expect(s.instructions, allOf(contains('ANLEITUNGRECHT'), contains('Frist mit Datum')));
         expect(app.skills.byCommand(s.command)?.name, 'Recht');
+
+        // Gleichnamiger Skill nimmt dem Team den Befehl nicht weg
+        app.skills.upsert(Skill(id: 'u-gleich', name: 'Hub', slug: 'hub', instructions: 'x'));
+        expect(app.skills.byId('u-gleich')!.command, isNot('hub'));
+        app.skills.byId('u-gleich')!.slug = 'hub'; // so wie es vorher gespeichert war
+        asked.clear();
+        await app.send('/hub Sag kurz Hallo');
+        expect(app.current!.entries.last.skill, 'Team Hub');
         await srv.close(force: true);
       });
       FlutterError.onError = onError;
