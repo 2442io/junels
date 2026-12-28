@@ -3403,13 +3403,23 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     final sw = Stopwatch()..start();
     final answer = ChatEntry(role: 'assistant', text: '', skill: 'Team ${team.name}');
     TeamRun? running0;
+    // Was die Mitglieder wirklich nachgeschlagen haben – dagegen werden die Angaben im Ergebnis geprüft
+    final proof = <String>[];
     c.entries
       ..add(ChatEntry(role: 'user', text: shown ?? '/${team.command} $task'))
       ..add(answer);
     if (c.title == 'Neuer Chat') c.title = 'Team ${team.name}: ${task.length > 40 ? '${task.substring(0, 40)}…' : task}';
     Future<void> finish(String text) async {
       answer.text = text;
-      if (!_teamStop) await _truthGate(null, c, task, answer, extra: [for (final e in answer.steps) '${e.thought ?? ''}\n${e.observation ?? ''}'].join('\n'));
+      if (!_teamStop && answer.error == null) {
+        final claims = openClaims(text, proof.join('\n'), said: '$task\n${team.briefing}', now: DateTime.now());
+        final loose = [for (final f in claims) if (!f.confirmed) f.text];
+        if (claims.isNotEmpty) {
+          answer.facts = proof.isEmpty ? {'state': 'memory'} : loose.isEmpty ? {'state': 'ok', 'n': claims.length} : {'state': 'open', 'open': loose.take(8).toList()};
+          appLog('Fakten', 'Team ${team.name}: ${claims.length} Angaben geprüft, ${loose.length} nicht belegt${loose.isEmpty ? '' : ': ${loose.join(' | ')}'}');
+        }
+        await _truthGate(null, c, task, answer, extra: [...proof, for (final e in answer.steps) '${e.thought ?? ''}\n${e.observation ?? ''}'].join('\n'));
+      }
       text = answer.text;
       answer.durationMs = sw.elapsedMilliseconds;
       if (running0 != null) answer.team = {'id': team.id, 'run': running0!.id, 'data': running0!.toChatJson()};
@@ -3597,6 +3607,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           if (ev is FinalAnswer) out = ev.text;
           // im Log nachvollziehbar, ob ein Mitglied wirklich nachgeschlagen hat und ob es geklappt hat
           if (ev is ToolResult) {
+            if (!ev.isError && !isRepeatNotice(ev.output)) proof.add(ev.output);
             if (!ev.isError && !isRepeatNotice(ev.output) && seat != null) {
               final title = own.where((t) => t.name == ev.tool).firstOrNull?.title ?? ev.tool;
               seat.tools[title] = (seat.tools[title] ?? 0) + 1;
@@ -3784,6 +3795,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         var result = parts.length == 1 ? parts.first.$2 : await _teamAsk(eng, leadSystem, teamMergePrompt('$leadTask$frame', parts), maxTokens: 1800);
         await gate();
         if (result.isEmpty) result = [for (final p in parts) '**${p.$1}**\n${p.$2}'].join('\n\n');
+        final corrected = <String>[];
         // 4. Prüfer ohne Vorwissen: sieht nur Auftrag und Ergebnis
         if (team.review) {
           phase(TeamPhase.review, isEnglish ? 'Team ${team.name}: fresh-eyes review …' : 'Team ${team.name}: Prüfer ohne Vorwissen liest …');
@@ -3794,8 +3806,13 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
                 '${a['type']} an ${(a['name'] ?? '').isNotEmpty ? a['name'] : a['to'] ?? ''}'
                     '${(a['subject'] ?? '').isEmpty ? '' : ' · Betreff: ${a['subject']}'}\n${a['body'] ?? ''}',
           ].join('\n---\n');
-          final verdict = parseGoldfish(await _teamAsk(eng, '', goldfishPrompt(task, result, drafts: drafts, today: DateTime.now(), wanted: team.outcome), maxTokens: 450, temperature: 0.1));
+          final seen = parseGoldfish(await _teamAsk(eng, '', goldfishPrompt(task, result, drafts: drafts, today: DateTime.now(), wanted: team.outcome), maxTokens: 450, temperature: 0.1));
           await gate();
+          // Feste Regeln (Datum, Rechnung, Anzahl …) zählen immer – auch wenn der Prüfer nichts gefunden hat
+          final ruled = checkOutput(task, result, now: DateTime.now(), evidence: proof.join('\n'), english: isEnglish);
+          result = ruled.text;
+          corrected.addAll(ruled.fixed);
+          final verdict = (understood: seen.understood, issues: [...ruled.open, ...seen.issues].take(6).toList());
           run
             ..understood = verdict.understood
             ..issues = verdict.issues;
@@ -3808,7 +3825,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
               run.fixed = true;
             }
           }
-          answer.review = verdict.issues.isEmpty ? {'ok': true} : {'ok': false, 'notes': verdict.issues, 'fixed': run.fixed};
+          answer.review = verdict.issues.isEmpty ? (corrected.isEmpty ? {'ok': true} : {'ok': false, 'notes': corrected, 'fixed': true}) : {'ok': false, 'notes': verdict.issues, 'fixed': run.fixed};
           log(isEnglish ? 'Fresh-eyes reviewer (sees only task and result)' : 'Prüfer ohne Vorwissen (sieht nur Auftrag und Ergebnis)',
               '${verdict.understood.isEmpty ? '' : 'Verstanden: ${verdict.understood}\n'}'
               '${verdict.issues.isEmpty ? 'Keine Mängel.' : 'Mängel:\n${verdict.issues.map((i) => '- $i').join('\n')}\n${run.fixed ? 'Nachgebessert.' : 'Nicht nachgebessert.'}'}');
@@ -9096,6 +9113,46 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       bool noTools = false,
       bool withBrowser = false,
       List<String> knowledge = const []}) async {
+    final out = await _automationRun(prompt,
+        allowInternet: allowInternet,
+        conv: conv,
+        entry: entry,
+        onProgress: onProgress,
+        cancel: cancel,
+        skill: skill,
+        provider: provider,
+        meter: meter,
+        source: source,
+        output: output,
+        budget: budget,
+        noTools: noTools,
+        withBrowser: withBrowser,
+        knowledge: knowledge);
+    // Feste Regeln auch für Abläufe, Zeitpläne und Ziele (nicht für maschinenlesbare Ausgaben)
+    if (out.trim().isEmpty || RegExp(r'^\s*[{\[]').hasMatch(out)) return out;
+    final r = checkOutput(prompt, out, now: DateTime.now(), english: isEnglish,
+        evidence: [for (final st in entry.steps) if (st.isError != true) st.observation ?? ''].join('\n'), linked: entry.sources.isNotEmpty || entry.cards.isNotEmpty);
+    if (r.clean) return out;
+    appLog('Endkontrolle', '${r.fixed.length} berichtigt, ${r.open.length} offen: ${[...r.fixed, ...r.open].join(' | ')}');
+    entry.review = {'ok': false, 'notes': r.open.isEmpty ? r.fixed : r.open, 'fixed': r.open.isEmpty};
+    return r.text;
+  }
+
+  Future<String> _automationRun(String prompt,
+      {required bool allowInternet,
+      required Conversation conv,
+      required ChatEntry entry,
+      void Function(String line)? onProgress,
+      Future<void>? cancel,
+      Skill? skill,
+      String provider = '',
+      RunMeter? meter,
+      String source = 'flow',
+      String output = '',
+      HarnessBudget? budget,
+      bool noTools = false,
+      bool withBrowser = false,
+      List<String> knowledge = const []}) async {
     // „Stopp“ gilt auch, während noch auf das Modell gewartet wird
     var cancelled = false;
     unawaited(cancel?.then((_) => cancelled = true));
@@ -10225,10 +10282,58 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       ].join('\n');
 
   /// Letzte Kontrolle vor der Anzeige: unbekannte Personen nicht ausgeben, jeden Link aufrufen, Vertipper-Hinweis.
+  /// Feste Regeln über jede Antwort: Datum, Fristen, Rechnungen, Anzahl, Doppeltes, Preisgrenze, Quellen.
+  /// Eindeutiges wird richtiggestellt; den Rest bessert das Modell einmal nach, was dann noch offen ist, steht sichtbar darunter.
+  Future<void> _outputCheck(AgentBackend? eng, String task, ChatEntry answer, String evidence, {bool voice = false}) async {
+    final sw = Stopwatch()..start();
+    OutputCheck look(String t) => checkOutput(task, t, now: DateTime.now(), evidence: evidence, english: isEnglish, linked: answer.sources.isNotEmpty || answer.cards.isNotEmpty);
+    var r = look(answer.text);
+    if (r.clean) return;
+    final fixed = [...r.fixed];
+    answer.text = r.text;
+    var open = r.open;
+    if (open.isNotEmpty && eng != null && !voice && answer.files.isEmpty && !answer.actions.any((a) => a['status'] == 'pending')) {
+      statusMessage = isEnglish ? 'Correcting errors …' : 'Berichtige Fehler …';
+      notifyListeners();
+      try {
+        final again = stripMetaPreamble(await _plainAsk(eng,
+            outputFixPrompt(task: task, answer: answer.text, issues: open, now: DateTime.now(), evidence: relevantEvidence(answer.text, evidence, 4000)), maxTokens: 1800)).trim();
+        final next = look(again);
+        // nur übernehmen, wenn wirklich weniger falsch ist und nichts Unbelegtes dazukommt
+        int loose(String t) => openClaims(t, '$evidence\n${answer.text}', said: task, now: DateTime.now()).where((c) => !c.confirmed).length;
+        if (again.length >= answer.text.trim().length * 0.5 && !deniesCapability(again) && next.open.length < open.length && loose(again) == 0) {
+          fixed.addAll([for (final o in open) if (!next.open.contains(o)) o]);
+          answer.text = stripInventedLinks(next.text, '$task\n$evidence\n${answer.text}');
+          open = next.open;
+        }
+      } catch (e) {
+        appLog('Endkontrolle', 'Ausbessern nicht möglich: $e', error: true);
+      } finally {
+        statusMessage = null;
+      }
+    }
+    appLog('Endkontrolle', '${fixed.length} berichtigt, ${open.length} offen: ${[...fixed, ...open].join(' | ')} (${(sw.elapsedMilliseconds / 1000).toStringAsFixed(1)} s)');
+    if (voice) return;
+    final before = answer.review;
+    final earlier = [if (before?['ok'] == false) for (final n in before!['notes'] as List? ?? const []) '$n'];
+    answer.review = open.isEmpty
+        ? {'ok': false, 'notes': before?['fixed'] == false ? earlier : [...earlier, ...fixed], 'fixed': before?['fixed'] != false}
+        : {'ok': false, 'notes': [...open, if (before?['fixed'] == false) ...earlier], 'fixed': false};
+  }
+
   Future<void> _truthGate(AgentBackend? eng, Conversation conv, String input, ChatEntry answer,
       {String extra = '', bool voice = false, bool routine = false}) async {
     if (answer.error != null || answer.reaction != null || answer.text.trim().isEmpty) return;
     try {
+      final evidence = [for (final st in answer.steps) if (st.isError != true) st.observation ?? '', extra].join('\n');
+      await _outputCheck(eng, input, answer, evidence, voice: voice);
+      // Nachgeschlagen: Zahlen und Namen, die in keiner Fundstelle stehen, werden genannt
+      if (answer.facts == null && !voice && answer.files.isEmpty && _lookedUp(answer)) {
+        final claims = openClaims(answer.text, evidence, said: [for (final e in conv.entries) if (e.role == 'user') e.text].join('\n'), now: DateTime.now());
+        final loose = [for (final c in claims) if (!c.confirmed) c.text];
+        if (claims.isNotEmpty) answer.facts = loose.isEmpty ? {'state': 'ok', 'n': claims.length} : {'state': 'open', 'open': loose.take(8).toList()};
+        if (loose.isNotEmpty) appLog('Fakten', '${claims.length} Angaben geprüft, nicht belegt: ${loose.join(' | ')}');
+      }
       // 1. Person ohne jeden Beleg
       final ghost = answer.files.isEmpty && answer.actions.isEmpty
           ? unsupportedPerson(input, answer.text, _peopleEvidence(conv, input, answer, extra))
@@ -12020,7 +12125,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
     try {
       final reply = await _plainAsk(eng,
-          controlPrompt(task: task, result: answer.text, drafts: draftText, evidence: evidence, role: role), maxTokens: 160);
+          controlPrompt(task: task, result: answer.text, drafts: draftText, evidence: evidence, role: role, today: DateTime.now()), maxTokens: 200);
       final (ok, notes) = parseControl(reply);
       if (ok) {
         answer.review = {'ok': true};
@@ -12033,7 +12138,10 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         notifyListeners();
         final again = await _plainAsk(eng, revisePrompt(task: task, result: answer.text, notes: notes), maxTokens: 1500);
         final cleaned = stripMetaPreamble(again).trim();
-        if (cleaned.length >= answer.text.trim().length * 0.4 && !deniesCapability(cleaned)) {
+        // Die Überarbeitung darf nichts Unbelegtes dazuerfinden
+        final invented = openClaims(cleaned, '$evidence\n${answer.text}', said: task, now: DateTime.now()).where((c) => !c.confirmed).toList();
+        if (invented.isNotEmpty) appLog('Kontrolle', 'Überarbeitung verworfen, neu und unbelegt: ${invented.map((c) => c.text).join(' | ')}');
+        if (cleaned.length >= answer.text.trim().length * 0.4 && !deniesCapability(cleaned) && invented.isEmpty) {
           answer.text = stripInventedLinks(cleaned, '$task\n$evidence\n${answer.text}');
           fixed = true;
         }
