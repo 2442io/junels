@@ -140,7 +140,7 @@ class _AgentTeamPageState extends State<AgentTeamPage> {
         final basedOn = _basedOnId == null ? null : team.history.where((h) => h['id'] == _basedOnId).firstOrNull;
         final members = [for (final m in team.members) if (app.profiles.any((p) => p.id == m.profileId)) m];
         // Mitglieder sind eingeklappt, sobald das Team steht – ein leeres Team zeigt sie offen
-        final membersOpen = _membersOpen ?? members.isEmpty;
+        final membersOpen = _membersOpen ?? true;
         String nameOf(TeamMember m) => app.profiles.firstWhere((p) => p.id == m.profileId).name;
         final free = [for (final p in app.profiles) if (!team.members.any((m) => m.profileId == p.id)) p];
         final full = team.members.length >= AgentTeam.maxMembers;

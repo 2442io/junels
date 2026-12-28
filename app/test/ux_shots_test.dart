@@ -923,7 +923,27 @@ void main() {
       }
       await _demo();
     });
+    AgentTeam mk(String id, TeamWay w) {
+      final t = AgentTeam(id: id, name: 'Finanzen')..way = w;
+      for (final (n, d) in [('Recherche', 'Aktuelle Zinssätze suchen'), ('Zahlen', 'Ersparnis durchrechnen'), ('Recht', 'Vertrag und Fristen prüfen')]) {
+        final pid = '$id-$n';
+        app.profiles.add(AgentProfile(id: pid, name: n, systemPrompt: 'Du bist $n.'));
+        t.add(pid, duty: d);
+      }
+      t.members[1]
+        ..asSkill = true
+        ..checklist = 'a\nb\nc';
+      t.members[2].skillId = app.roleSkills.first.id;
+      app.teams.upsert(t);
+      return t;
+    }
+
+    mk('w1', TeamWay.mixed);
+    mk('w2', TeamWay.skills);
     final shots = <String, (Size, Widget)>{
+      'tw_mixed_phone': (const Size(412, 2400), const AgentTeamPage(teamId: 'w1')),
+      'tw_skills_phone': (const Size(412, 2400), const AgentTeamPage(teamId: 'w2')),
+      'tw_mixed_mac': (const Size(1400, 1200), const AgentTeamPage(teamId: 'w1')),
       'menu': (const Size(412, 1700), const Scaffold(body: Sidebar())),
       'inbox': (const Size(412, 1700), const InboxPage()),
       'tasks': (const Size(412, 1700), const SkillsPage(filter: 'schedule')),
