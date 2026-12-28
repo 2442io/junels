@@ -849,6 +849,7 @@ const enStrings = <String, String>{
   'Wetter, Kurse, Nachrichten und Termine holt Belvin, während du noch redest. Nur Lesen, und nur, wenn das Internet dafür schon freigegeben ist.':
       'Belvin fetches weather, stock prices, news and appointments while you are still talking. Read-only, and only if the internet is already allowed for it.',
   'Sofortbefehle': 'Instant commands',
+  'Prüfe Angaben zur Person …': 'Checking details about this person …',
   'Plauderei (Haru)': 'Small talk (Haru)',
   'Das geht nur am Mac mit Apple-Chip.': 'This only works on a Mac with Apple silicon.',
   'Dafür braucht der Mac macOS 14 oder neuer.': 'This needs macOS 14 or newer.',

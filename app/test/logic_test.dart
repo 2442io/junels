@@ -2,6 +2,7 @@
 // Geprüft wird das Verhalten, das im Alltag schon einmal kaputt war.
 
 import 'package:offline_agent/state/spell.dart';
+import 'package:offline_agent/ui/chat_view.dart';
 import 'package:offline_agent/state/voice_flow.dart';
 import 'package:offline_agent/state/agent_teams.dart';
 import 'package:offline_agent/state/team_reports.dart';
@@ -73,6 +74,18 @@ class _TestPaths extends PathProviderPlatform with MockPlatformInterfaceMixin {
 }
 
 void main() {
+  test('Beim Schreiben: keine Links und keine Person aus dem Gedächtnis zeigen', () {
+    expect(draftText('Uwe Case ist ein deutscher Rechtsanwalt und', looked: false), contains('Prüfe'));
+    expect(draftText('Uwe Seeler war ein deutscher Fußballspieler', looked: true), contains('Seeler'));
+    expect(draftText('Siehe [Artikel](https://a.example/x)', looked: true), 'Siehe Artikel');
+  });
+
+  test('Nur die ganze Adresse gilt als belegt', () {
+    const known = 'Link: https://de.wikipedia.org/wiki/Use_Case';
+    expect(AppController.stripInventedLinks('[x](https://de.wikipedia.org/wiki/Use)', known), 'x');
+    expect(AppController.stripInventedLinks('[x](https://de.wikipedia.org/wiki/Use_Case)', known), contains('https://'));
+  });
+
   test('Gespräch: „mhm“ stört nicht, echte Einwürfe schon', () {
     for (final t in ['Mhm.', 'Ja, genau.', 'Ach so', 'Okay', 'Yeah']) {
       expect(isBackchannel(t), isTrue, reason: t);

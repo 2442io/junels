@@ -8,7 +8,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:agent_engine/agent_engine.dart' show modelCatalog, cleanModelText, ImapAccount, OutputView, bundledQuestions, answerQuestions;
+import 'package:agent_engine/agent_engine.dart' show modelCatalog, cleanModelText, ImapAccount, OutputView, bundledQuestions, answerQuestions, hideLinks, describedPeople;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
@@ -1223,7 +1223,8 @@ class _AssistantMessage extends StatelessWidget {
           else if (entry.text.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 6),
-              child: MarkdownLite(cleaned, selectable: false, networkImages: AppScope.of(context).current?.internetAllowed ?? false),
+              // Links erst zeigen, wenn sie geprüft sind
+              child: MarkdownLite(live ? draftText(cleaned, looked: entry.steps.any((s) => (s.tool ?? '').isNotEmpty)) : cleaned, selectable: false, networkImages: AppScope.of(context).current?.internetAllowed ?? false),
             ),
           if (entry.report != null && entry.report!.isNotEmpty) _RunReport(rows: entry.report!),
           for (var i = 0; i < entry.actions.length; i++) ActionCard(entry: entry, index: i),
@@ -3802,3 +3803,8 @@ class _LoadingBannerState extends State<_LoadingBanner> {
     );
   }
 }
+
+
+/// Anzeige, solange die Antwort noch entsteht: keine ungeprüften Links, keine Behauptungen über Personen aus dem Gedächtnis.
+String draftText(String text, {required bool looked}) =>
+    !looked && describedPeople(text).isNotEmpty ? '_${tr('Prüfe Angaben zur Person …')}_' : hideLinks(text);

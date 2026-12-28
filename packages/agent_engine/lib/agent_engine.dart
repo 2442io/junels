@@ -28,6 +28,7 @@ export 'src/agent/spoken_guard.dart';
 export 'src/agent/source_check.dart';
 export 'src/agent/answer_quality.dart';
 export 'src/agent/fact_check.dart';
+export 'src/agent/truth_guard.dart';
 export 'src/agent/instant_command.dart';
 export 'src/agent/listings.dart';
 export 'src/agent/self_review.dart';

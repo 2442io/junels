@@ -22,6 +22,13 @@ const changelog = <(String, List<String>)>[
   ('1.233.1', [
     'Chat nutzt breite Fenster: Verlauf und Eingabefeld wachsen am Mac mit der Fensterbreite mit (bisher fest 820 breit) – links und rechts bleibt nur ein schmaler Rand. Bei sehr breiten Fenstern ist bei 1400 Schluss, damit Zeilen lesbar bleiben',
   ]),
+  ('1.242.0', [
+    'Links werden aufgerufen, bevor du die fertige Antwort siehst: Gibt es die Seite nicht (404, „Dieser Artikel existiert nicht“), kommt der Link nicht in Antwort, Karten oder Quellen. Seiten, die sich nicht prüfen lassen, nennt Belvin',
+    'Keine erfundenen Personen: Steht jemand in keiner Quelle, schlägt Belvin nach und sagt sonst ehrlich, dass er nichts gefunden hat. Gilt im Chat, im Gespräch und bei Teams',
+    'Vertippt oder von der Autokorrektur verdreht („US Case“, „Uwe Case“)? Belvin erkennt gängige Fachbegriffe und schreibt dazu, wie er dich verstanden hat',
+    'Termine vorbereiten und Routinen: Namen und Firmen, die nirgends in deinen Angaben stehen, werden weggelassen',
+    'Dieselbe Frage nach „Falsch“ noch einmal gestellt: Belvin schlägt nach, statt die Antwort zu wiederholen',
+  ]),
   ('1.241.0', [
     'Versuch am Mac (Apple-Chip, macOS 14): „Reden wie am Telefon“ – das Modell Haru-4B hört und spricht gleichzeitig und übernimmt die Plauderei in Belvins Stimme. Fragen und Aufträge beantwortet weiterhin Belvin. Einschalten in den Gesprächs-Einstellungen (Download 6,2 GB)',
   ]),
