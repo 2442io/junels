@@ -3178,7 +3178,7 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
       check(!talkNeedsBelvin(t), 'Plauderei: $t');
     }
     for (final t in ['Wie wird das Wetter morgen?', 'Erinnere mich in 20 Minuten an den Kuchen', 'Such mir ein Grundstück', 'Was kostet die Aktie', 'Wer hat den Film gedreht',
-        'Mach mir eine Liste', 'Was ist 17 mal 4', 'Schreib Anna eine Mail', 'Ich will nicht mehr leben', 'Ich habe zu viele Tabletten genommen', 'What is the capital of France']) {
+        'Mach mir eine Liste', 'Öffne Spotify', 'Belvin, übersetz das ins Englische', 'Was ist 17 mal 4', 'Schreib Anna eine Mail', 'Ich will nicht mehr leben', 'Ich habe zu viele Tabletten genommen', 'What is the capital of France']) {
       check(talkNeedsBelvin(t), 'Belvin: $t');
     }
     final t0 = DateTime(2026, 12, 28, 10);

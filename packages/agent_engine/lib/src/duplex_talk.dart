@@ -404,7 +404,7 @@ class DuplexGate {
 /// Geht das Gesagte an das Hauptmodell? Ja bei allem mit Inhalt: Aufträge, Fragen nach Fakten, Rechnen, Termine, Persönliches
 /// aus Chats – und wenn es jemandem schlecht geht. Nein bei Plauderei („Wie geht’s dir?“, „Ich bin heute müde“).
 bool talkNeedsBelvin(String text, {String name = 'Belvin'}) {
-  final t = text.toLowerCase().replaceAll(RegExp('\\b${RegExp.escape(name.toLowerCase())}\\b'), ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
+  final t = text.toLowerCase().replaceAll(RegExp('\\b${RegExp.escape(name.toLowerCase())}\\b'), ' ').replaceAll('’', "'").replaceAll(RegExp(r'[\s,;:!.…–-]+'), ' ').trim();
   final words = t.split(RegExp(r'[^\p{L}\d]+', unicode: true)).where((w) => w.isNotEmpty).toList();
   if (words.isEmpty) return false;
   // Not und Gesundheit nie einem Plaudermodell überlassen
@@ -422,7 +422,7 @@ bool talkNeedsBelvin(String text, {String name = 'Belvin'}) {
           r'kannst du|könntest du|würdest du|weißt du|kennst du|gibt es|gibt.s|hast du .*(gefunden|gemacht|geschickt)|ist es|stimmt es|soll ich|'
           r'what|who|when|where|why|which|how|can you|could you|would you|do you know|is there|should i)\b')
       .hasMatch(t)) return true;
-  if (RegExp(r'\b(such\w*|find\w*|zeig\w*|sag mir|erklär\w*|erzähl\w* mir|schreib\w*|erstell\w*|mach\w* (mir|eine?n?|das|den|die|weiter)|öffne\w*|spiel\w*|ruf\w*|schick\w*|send\w*|lies|les\w* vor|'
+  if (RegExp(r'(?<![a-zäöüß])(such\w*|find\w*|zeig\w*|sag mir|erklär\w*|erzähl\w* mir|schreib\w*|erstell\w*|mach\w* (mir|eine?n?|das|den|die|weiter)|öffne\w*|mail|spiel\w*|ruf\w*|schick\w*|send\w*|lies|les\w* vor|'
           r'erinner\w*|merk\w* dir|notier\w*|trag\w*|plan\w*|buch\w*|bestell\w*|kauf\w*|rechne\w*|übersetz\w*|fass\w* .*zusammen|vergleich\w*|prüf\w*|stell\w*|stopp?|start\w*|lösch\w*|ändere?|'
           r'starte|timer|wecker|termin\w*|kalender|wetter|nachrichten|mail|e-mail|whatsapp|ziel\w*|aufgabe\w*|skill|agent\w*|team|preis\w*|kurs\w*|aktie\w*|'
           r'search|find|show|tell me|explain|write|create|make|open|play|call|send|read|remind|remember|note|plan|book|order|calculate|translate|summari[sz]e|compare|check|set|stop|delete|change|weather|news|calendar|email)\b')
