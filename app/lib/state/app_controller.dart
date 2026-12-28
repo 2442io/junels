@@ -3378,9 +3378,10 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       ..add(answer);
     if (c.title == 'Neuer Chat') c.title = 'Team ${team.name}: ${task.length > 40 ? '${task.substring(0, 40)}…' : task}';
     Future<void> finish(String text) async {
-      answer
-        ..text = text
-        ..durationMs = sw.elapsedMilliseconds;
+      answer.text = text;
+      if (!_teamStop) await _truthGate(null, c, task, answer, extra: [for (final e in answer.steps) '${e.thought ?? ''}\n${e.observation ?? ''}'].join('\n'));
+      text = answer.text;
+      answer.durationMs = sw.elapsedMilliseconds;
       statusMessage = null;
       c.updated = DateTime.now();
       if (identical(c, current)) c.seen = c.updated;
@@ -6661,9 +6662,11 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           '${e.location.isEmpty ? '' : ', Ort: ${e.location}'}.\n'
           '${e.notes.trim().isEmpty ? '' : 'Notizen zum Termin: ${e.notes.trim()}\n'}'
           '${page.isEmpty ? 'Keine Webseite bekannt – arbeite nur mit den Termin-Infos.\n' : 'Inhalt der Webseite $site:\n$page\n'}'
-          'Gliederung: ## Worum es geht · ## Wer/Was ist die Firma · ## Mögliche Fragen · ## Ziele für das Gespräch. '
-          'Erfinde nichts, was nicht in den Infos steht.';
-      final text = await _generateText(prompt);
+          'Gliederung: ## Worum es geht${page.isEmpty ? '' : ' · ## Wer/Was ist die Firma'} · ## Mögliche Fragen · ## Ziele für das Gespräch. '
+          'Erfinde nichts, was nicht in den Infos steht: keine Namen, Firmen, Orte oder Rollen. Weißt du zu wenig, schreib nur die Fragen.';
+      final checked = dropUngrounded(await _generateText(prompt), '${e.title}\n${e.location}\n${e.notes}\n$page');
+      if (checked.dropped.isNotEmpty) appLog('Fakten', 'Terminvorbereitung – ohne Beleg weggelassen: ${checked.dropped.join(', ')}');
+      final text = checked.text;
       final file = File('${outputsDir.path}/Vorbereitung ${e.title.replaceAll(RegExp(r'[^\w äöüÄÖÜß-]'), '').trim()} '
           '${now.day}.${now.month}.md');
       await file.writeAsString('# ${e.title} – $time\n\n$text\n');
@@ -7053,7 +7056,9 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       void Function(String, bool)? onAnswer) async {
     final mem = memory.promptBlock(canRecall: false);
     final sys = '${activeProfile.systemPrompt.trim()}\n\n${agentIdentity(online: deviceOnline)}${mem.isEmpty ? '' : '\n\n$mem'}\n\n'
-        '${isEnglish ? 'Answer in English.' : 'Antworte auf Deutsch.'} Beantworte die Frage direkt aus deinem Wissen – '
+        '${isEnglish ? 'Answer in English.' : 'Antworte auf Deutsch.'} Passt ein Wort nicht in den Satz, ist es wohl ein Tippfehler oder die Autokorrektur: '
+        'Deute es aus dem Zusammenhang und sag kurz, wie du es verstanden hast. Kennst du eine Person nicht sicher, beschreib sie nicht. '
+        'Beantworte die Frage direkt aus deinem Wissen – '
         'konkret, mit Zahlen und Namen, knapp (1–5 Sätze). Keine Werkzeuge, kein Nachdenken in der Antwort. '
         'Bist du dir nicht sicher oder braucht die Antwort aktuelle Daten (Preise, Kurse, Ergebnisse, Nachrichten, Termine), '
         'antworte nur mit dem Wort SUCHE. Nenne nur Titel, Namen, Jahre und Zahlen, die du sicher weißt – lieber weniger als etwas Erfundenes.';
@@ -7237,14 +7242,11 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   /// Entfernt Links mit Pfad, die in keiner Quelle (Werkzeug, Dokument, Frage) vorkamen –
   /// also vom Modell erfunden wurden. Der Linktext bleibt, „(Beispiel-Link)“ verschwindet.
   static String stripInventedLinks(String text, String known) {
-    final k = known.toLowerCase();
     bool real(String url) {
       final u = Uri.tryParse(url.trim());
       if (u == null || u.host.isEmpty) return false;
       if (u.path.length <= 1 && u.query.isEmpty) return true; // nur Domain: harmlos
-      final c = cleanLink(url).toLowerCase().replaceFirst(RegExp(r'^https?://(www\.)?'), '');
-      final core = c.length > 80 ? c.substring(0, 80) : c;
-      return k.contains(core) || k.contains(url.toLowerCase());
+      return knownUrl(url, known) || knownUrl(cleanLink(url), known);
     }
 
     var t = text.replaceAllMapped(RegExp(r'\[([^\]]+)\]\((https?://[^)\s]+)\)'), (m) => real(m.group(2)!) ? m.group(0)! : m.group(1)!);
@@ -10014,6 +10016,14 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       _costumeTimer?.cancel();
       junelsTaskCostume.value = wear;
     }
+    // Vertippt oder von der Autokorrektur verdreht („US Case“, „Uwe Case“)? Richtig verstehen und es dazusagen
+    final meant = shown == null ? fixGarbledTerm(input) : null;
+    if (meant != null) {
+      appLog('Eingabe', 'Verstanden als: $meant');
+      shown = input.trim();
+      _understood[meant.trim()] = input.trim();
+      input = meant;
+    }
     _shown = shown == null ? null : (input.trim(), shown);
     try {
       await _send(input,
@@ -10079,6 +10089,105 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Anzeige für den nächsten Auftrag (Gadget-Aufruf): (Text an das Modell, was im Chat steht)
   (String, String)? _shown;
+  /// Korrigierte Eingabe → was wirklich getippt wurde
+  final _understood = <String, String>{};
+  final _links = LinkChecker();
+
+  static const _webTools = {'web_search', 'web_fetch', 'browser', 'site_search', 'news'};
+  static bool _lookedUp(ChatEntry a) => a.steps.any((st) => _webTools.contains(st.tool) && st.isError != true &&
+      (st.observation ?? '').isNotEmpty && !st.observation!.startsWith('Websuche ohne Ergebnis'));
+
+  /// Alles, was eine Person belegen kann – ohne die Frage selbst: Fundstellen, Gedächtnis, frühere Nachrichten des Nutzers.
+  String _peopleEvidence(Conversation conv, String input, ChatEntry answer, String extra) => [
+        for (final st in answer.steps) if (st.isError != true) st.observation ?? '',
+        extra,
+        memory.promptBlock(canRecall: false),
+        for (final e in conv.entries)
+          if (e.role == 'user' && e.text.trim() != input.trim() && personAsked(e.text) == null && !RegExp(r'^\s*(gib|erklär|nenn|zeig|sag|erzähl|beschreib|infos?|tell|give|explain|describe)\b', caseSensitive: false).hasMatch(e.text)) e.text,
+      ].join('\n');
+
+  /// Letzte Kontrolle vor der Anzeige: unbekannte Personen nicht ausgeben, jeden Link aufrufen, Vertipper-Hinweis.
+  Future<void> _truthGate(AgentBackend? eng, Conversation conv, String input, ChatEntry answer,
+      {String extra = '', bool voice = false, bool routine = false}) async {
+    if (answer.error != null || answer.reaction != null || answer.text.trim().isEmpty) return;
+    try {
+      // 1. Person ohne jeden Beleg
+      final ghost = answer.files.isEmpty && answer.actions.isEmpty
+          ? unsupportedPerson(input, answer.text, _peopleEvidence(conv, input, answer, extra))
+          : null;
+      if (ghost != null) {
+        final looked = _lookedUp(answer);
+        String? meant;
+        if (eng != null && !voice) {
+          final said = [for (final e in conv.entries) if (e.role == 'user') e.text].reversed.take(4).join(' | ');
+          final g = (await _plainAsk(eng, 'Jemand hat „$ghost“ getippt. Eine Person dieses Namens ist nicht bekannt, vermutlich ein Tippfehler oder die Autokorrektur. '
+                  'Seine letzten Nachrichten: $said\nWelcher Begriff war gemeint? Antworte nur mit dem Begriff, oder mit NEIN, wenn es keinen naheliegenden gibt.', maxTokens: 20))
+              .replaceAll(RegExp(r'[„“".*]'), '').trim();
+          if (plausibleTypo(ghost, g)) meant = g;
+        }
+        appLog('Fakten', 'Antwort zurückgehalten: „$ghost“ steht in keiner Quelle${meant == null ? '' : ' – gemeint wohl „$meant“'}');
+        answer
+          ..text = isEnglish
+              ? '${looked ? 'I found no reliable source for a person called “$ghost”' : 'I have no verified source for a person called “$ghost”'}, so I am not saying anything about them.'
+                  '${meant != null ? ' Did you mean “$meant”?' : looked ? ' Is the spelling correct?' : ' Allow internet access for this chat and I will look it up – or check the spelling.'}'
+              : '${looked ? 'Zu einer Person namens „$ghost“ finde ich keine verlässliche Quelle' : 'Zu einer Person namens „$ghost“ habe ich keine geprüfte Quelle'} – darum sage ich nichts über sie.'
+                  '${meant != null ? ' Meintest du „$meant“?' : looked ? ' Stimmt die Schreibweise?' : ' Gib das Internet für diesen Chat frei, dann schlage ich nach – oder prüf die Schreibweise.'}'
+          ..facts = null;
+        answer.cards = [];
+      } else if (routine) {
+        // Routine ohne Zuschauer: Namen und Firmen, die nirgends stehen, weglassen
+        final d = dropUngrounded(answer.text, '$input\n${_peopleEvidence(conv, input, answer, extra)}');
+        if (d.dropped.isNotEmpty) {
+          appLog('Fakten', 'Ohne Beleg weggelassen: ${d.dropped.join(', ')}');
+          answer.text = '${d.text.trim()}\n\n_${isEnglish ? 'Left out because there is no source' : 'Ohne Beleg weggelassen'}: ${d.dropped.length}_';
+        }
+      } else if (answer.facts == null && !voice && !_lookedUp(answer) && describedPeople(answer.text).isNotEmpty) {
+        answer.facts = {'state': 'memory'};
+      }
+      // 2. Links aufrufen
+      await _checkLinks(conv, answer);
+    } catch (e) {
+      appLog('Fakten', 'Letzte Kontrolle nicht möglich: $e', error: true);
+    }
+    // 3. Vertipper: sagen, wie es verstanden wurde
+    final typed = _understood.remove(input.trim());
+    if (typed != null && !voice) {
+      answer.text = '_${isEnglish ? 'Understood as' : 'Verstanden als'}: „${input.trim()}“_\n\n${answer.text}';
+    }
+  }
+
+  Future<void> _checkLinks(Conversation conv, ChatEntry answer) async {
+    if (conv.internetOff || !deviceOnline || !(conv.internetAllowed || _turnInternetAllowed || _lookedUp(answer))) return;
+    final inText = linksIn(answer.text);
+    final urls = <String>{
+      ...inText,
+      for (final s in answer.sources) if ((s.url ?? '').startsWith('http')) s.url!,
+      for (final c in answer.cards.take(24)) if ((c['link'] ?? '').startsWith('http')) c['link']!,
+    }.take(40).toList();
+    if (urls.isEmpty) return;
+    final sw = Stopwatch()..start();
+    statusMessage = isEnglish ? 'Checking links …' : 'Prüfe Links …';
+    notifyListeners();
+    try {
+      final res = await _links.checkAll(urls);
+      final dead = {for (final e in res.entries) if (e.value == LinkState.dead) e.key};
+      final open = [for (final u in inText) if (res[u] == LinkState.unknown) Uri.parse(u).host.replaceFirst('www.', '')].toSet();
+      final gone = [for (final u in inText) if (dead.contains(u)) u];
+      answer.text = withoutLinks(answer.text, dead);
+      answer.cards = [for (final c in answer.cards) if (!dead.contains(c['link'])) c];
+      answer.sources.removeWhere((s) => s.url != null && dead.contains(s.url));
+      final notes = [
+        if (gone.isNotEmpty) isEnglish ? '${gone.length} link(s) removed – the page does not exist' : '${gone.length} Link(s) entfernt – die Seite gibt es nicht',
+        if (open.isNotEmpty) isEnglish ? 'could not be checked: ${open.take(3).join(', ')}' : 'nicht prüfbar: ${open.take(3).join(', ')}',
+      ];
+      if (notes.isNotEmpty) answer.text = '${answer.text}\n\n_${notes.join(' · ')}_'.trim();
+      appLog('Quellen', '${urls.length} Links aufgerufen, ${dead.length} tot${dead.isEmpty ? '' : ' (${dead.take(5).join(', ')})'}, '
+          '${res.values.where((s) => s == LinkState.unknown).length} nicht prüfbar (${(sw.elapsedMilliseconds / 1000).toStringAsFixed(1)} s)');
+    } finally {
+      statusMessage = null;
+    }
+  }
+
   String? _shownFor(String input) {
     final s = _shown;
     if (s == null || s.$1 != input.trim()) return null;
@@ -10834,12 +10943,15 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     final turns = [for (final m in history) if (m.role == 'user' || m.role == 'assistant') (m.role == 'user', m.content)];
     final before = conv.entries.where((e) => e.role == 'assistant' && !identical(e, answer)).lastOrNull;
     final asked = turns.where((t) => t.$1 && !wantsRecheck(t.$2)).lastOrNull?.$2 ?? '';
-    final recheck = wantsRecheck(input) && before != null && before.files.isEmpty && before.actions.isEmpty && before.text.trim().isNotEmpty &&
-        (before.facts != null || needsSource(asked));
+    // dieselbe Frage nochmal, nachdem du die Antwort als falsch bewertet hast: wie ein Widerspruch behandeln
+    final again = before != null && before.rating == -1 && (turns.where((t) => t.$1).lastOrNull?.$2.trim().toLowerCase().replaceAll(RegExp(r'[.!?\s]+$'), '') ?? '') ==
+        input.trim().toLowerCase().replaceAll(RegExp(r'[.!?\s]+$'), '');
+    final recheck = (wantsRecheck(input) || again) && before != null && before.files.isEmpty && before.actions.isEmpty && before.text.trim().isNotEmpty &&
+        (before.facts != null || needsSource(asked) || again || describedPeople(before.text).isNotEmpty);
     var factHint = '';
     if (!pilotDone && direct == null && calc == null && docs.isEmpty && skill == null && !guideNow && !runner.isStopped && helpCtx.isEmpty &&
         rag.isEmpty && deviceOnline && !conv.internetOff && !listWanted && !thanksOnly && !_recentlyDenied(conv) &&
-        (recheck || (!voice && needsSource(input) && (conv.internetAllowed || _turnInternetAllowed || alwaysAllowed('Websuche nach „x“'))))) {
+        (recheck || (!voice && personAsked(input) != null) || (!voice && needsSource(input) && (conv.internetAllowed || _turnInternetAllowed || alwaysAllowed('Websuche nach „x“'))))) {
       final search = activeTools.where((t) => t.name == 'web_search').firstOrNull;
       if (search != null) {
         final q = factQuery(input, turns);
@@ -11072,6 +11184,12 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           await _answerFromSearch(eng, history, input, answer, onAnswer, search, ctx);
         }
       }
+      // Beschreibt die Antwort eine erfragte Person, die in keinem Beleg steht: selbst nachschlagen, bevor sie erscheint
+      if (answer.error == null && !runner.isStopped && !voice && !_lookedUp(answer) && deviceOnline && !conv.internetOff && !_recentlyDenied(conv) &&
+          unsupportedPerson(input, answer.text, _peopleEvidence(conv, input, answer, '$rag\n$helpCtx\n${[for (final d in docs) d.content].join('\n')}')) != null) {
+        final search = activeTools.where((t) => t.name == 'web_search').firstOrNull;
+        if (search != null) await _answerFromSearch(eng, history, input, answer, onAnswer, search, ctx);
+      }
       if (answer.error != null) appLog('Agent', 'Antwort fehlgeschlagen: ${answer.error}', error: true);
       for (final st in answer.steps) {
         if (st.isError == true) {
@@ -11180,6 +11298,10 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       // Team: Die Kontrolle prüft Arbeitsergebnisse und Entwürfe, bevor du sie siehst – bei Mängeln einmal zurück an den Agenten
       if (settings.teamControl && !voice && answer.error == null && !runner.isStopped && answer.reaction == null) {
         await _controlCheck(eng, input, answer, docs, crewById(answer.crew));
+      }
+      if (!runner.isStopped) {
+        await _truthGate(eng, conv, input, answer,
+            extra: '$rag\n$helpCtx\n${[for (final d in docs) d.content].join('\n')}', voice: voice, routine: noHistory);
       }
       if (voice) {
         final cleaned = cleanSpokenAnswer(answer.text, userInput: input, hidden: [voiceTurnHint(), _voiceHidden ?? '']);
@@ -11488,6 +11610,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
               for (final c in parseResultCards(st.observation ?? '')) {...c.toJson(), 'tag': cardTag(st.tool!, st.args)},
         ].take(60).toList();
         if (answer.cards.isNotEmpty) answer.text = _stripCardLinks(answer.text);
+        await _truthGate(null, conv, input, answer);
         answer.durationMs = DateTime.now().difference(started).inMilliseconds;
         conv.updated = DateTime.now(); if (identical(conv, current)) conv.seen = conv.updated;
         _side.remove(conv.id);

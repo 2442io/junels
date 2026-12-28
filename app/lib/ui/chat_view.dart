@@ -1223,7 +1223,8 @@ class _AssistantMessage extends StatelessWidget {
           else if (entry.text.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 6),
-              child: MarkdownLite(cleaned, selectable: false, networkImages: AppScope.of(context).current?.internetAllowed ?? false),
+              // Links erst zeigen, wenn sie geprüft sind
+              child: MarkdownLite(live ? hideLinks(cleaned) : cleaned, selectable: false, networkImages: AppScope.of(context).current?.internetAllowed ?? false),
             ),
           if (entry.report != null && entry.report!.isNotEmpty) _RunReport(rows: entry.report!),
           for (var i = 0; i < entry.actions.length; i++) ActionCard(entry: entry, index: i),

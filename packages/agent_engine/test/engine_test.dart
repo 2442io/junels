@@ -3356,6 +3356,58 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
     check(await c.get(bad) == 'Antwort /kaputt', 'Fehler beim Vorarbeiten wird nicht aufgehoben');
   });
 
+  await group('Letzte Kontrolle: Vertipper, erfundene Personen, tote Links', () async {
+    check(fixGarbledTerm('Welche Agentin US Case kannst du dir im Staatsumfeld für Bürger:innen vorstellen?') ==
+        'Welche Agentic Use Case kannst du dir im Staatsumfeld für Bürger:innen vorstellen?', 'Agentin US Case');
+    check(fixGarbledTerm('Gib mir Uwe Case mit einer kurzen Erklärung') == 'Gib mir Use Case mit einer kurzen Erklärung', 'Uwe Case');
+    for (final t in ['Welche Use Cases gibt es?', 'Nenne einen Agentic Use Case', 'Explain US case law', 'Ein USB Case für unterwegs', 'Wer ist Uwe Seeler?', 'Die Agentin kommt um 9', 'Uwe hat angerufen', 'Was ist „Uwe Case“?']) {
+      check(fixGarbledTerm(t) == null, 'unverändert: $t (${fixGarbledTerm(t)})');
+    }
+    check(plausibleTypo('Uwe Case', 'Use Case') && !plausibleTypo('Uwe Case', 'Rechtsanwalt') && !plausibleTypo('Uwe Case', 'NEIN'), 'Vorschlag muss ähnlich sein');
+
+    const lie = 'Uwe Case ist ein deutscher Rechtsanwalt und Professor für Strafrecht. Er ist bekannt für seine Arbeit.';
+    check(describedPeople(lie).join() == 'Uwe Case', 'Person erkannt: ${describedPeople(lie)}');
+    check(unsupportedPerson('Gib mir Uwe Case mit einer kurzen Erklärung', lie, '') == 'Uwe Case', 'ohne Beleg');
+    check(unsupportedPerson('Wer ist Uwe Seeler?', 'Uwe Seeler war ein deutscher Fußballspieler.', 'Uwe Seeler – HSV-Legende') == null, 'mit Beleg');
+    check(personAsked('Wer ist der aktuelle Bundeskanzler?') == null && personAsked('Wer ist Anna Muster?') == 'Anna Muster', 'Frage nach Person');
+    for (final t in ['Künstliche Intelligenz ist ein Teilgebiet der Informatik.', 'Der Eiffelturm war ein Projekt.', 'Ein Use Case ist eine Anwendung, die Bürger unterstützt.']) {
+      check(describedPeople(t).isEmpty, 'keine Person: $t ${describedPeople(t)}');
+    }
+
+    const prep = '## Worum es geht\n- Projekt Time: Zusammenarbeit mit der Firma Slagran\n- Einführung von Professor Dr. Markus Schmidt als neuer Projektleiter\n- Zeitplan klären\n- Slagran: IT-Unternehmen mit Schwerpunkt Software';
+    final d = dropUngrounded(prep, 'Projekt Time');
+    check(d.text == '## Worum es geht\n- Zeitplan klären', 'Erfundenes fällt weg: ${d.text}');
+    check(dropUngrounded(prep, 'Projekt Time mit Slagran und Markus Schmidt').dropped.isEmpty, 'Belegtes bleibt');
+
+    check(!knownUrl('https://de.wikipedia.org/wiki/Use', 'Link: https://de.wikipedia.org/wiki/Use_Case') &&
+        knownUrl('https://www.orf.at/a/', 'Link: https://orf.at/a?x=1'), 'nur die ganze Adresse zählt');
+    final asked = <String>[];
+    final lc = LinkChecker(probe: (u) async {
+      asked.add('$u');
+      if (u.host == 'weg.example') throw const SocketException('Failed host lookup: weg.example');
+      if (u.path == '/langsam') throw TimeoutException('x');
+      final status = u.path == '/404' ? 404 : (u.path == '/zu' ? 403 : 200);
+      return (
+        status: status,
+        at: u.path == '/alt' ? u.replace(path: '/') : u,
+        body: switch (u.path) {
+          '/wiki/Uwe_Case' => '<title>Uwe Case – Wikipedia</title><b>Dieser Artikel existiert nicht.</b>',
+          '/soft' => '<html><title>Seite nicht gefunden | Shop</title>',
+          _ => '<title>Alles gut</title>',
+        },
+      );
+    });
+    final st = await lc.checkAll(['https://a.example/ok', 'https://a.example/404', 'https://a.example/wiki/Uwe_Case', 'https://a.example/soft', 'https://a.example/alt',
+      'https://weg.example/x', 'https://a.example/zu', 'https://a.example/langsam']);
+    check(st.values.map((x) => x.name).join(',') == 'ok,dead,dead,dead,dead,dead,unknown,unknown', 'Urteile: $st');
+    await lc.check('https://a.example/ok');
+    check(asked.where((x) => x.endsWith('/ok')).length == 1, 'nicht doppelt aufgerufen');
+    const text = 'Siehe [Artikel](https://a.example/404) und [Gut](https://a.example/ok).\n- https://a.example/soft\nQuelle: https://a.example/404';
+    check(linksIn(text).length == 3, 'Links gefunden: ${linksIn(text)}');
+    check(withoutLinks(text, {'https://a.example/404', 'https://a.example/soft'}) == 'Siehe Artikel und [Gut](https://a.example/ok).', 'tote entfernt: ${withoutLinks(text, {'https://a.example/404', 'https://a.example/soft'})}');
+    check(hideLinks('Siehe [Artikel](https://a.example/4') == 'Siehe Artikel' && !hideLinks(text).contains('http'), 'beim Schreiben noch ohne Adresse');
+  });
+
   await group('Fakten-Check: nachschlagen, abgleichen, nicht wiederholen', () async {
     const q1 = 'welche Weihnachtsfilme wie Kevin allein in New York, Kevin alleine Zuhause, Stirblangsam 1 und 2 kennst du noch?';
     for (final q in [q1, 'worum geht es in diesem Film?', '"Die Weihnachtszeit" (1994)  meine ich was ist der Inhalt?', 'Wer war Mozart?', 'Wie hoch ist der Großglockner?', 'Wann wurde Wien gegründet?', 'Who directed Home Alone?']) {
