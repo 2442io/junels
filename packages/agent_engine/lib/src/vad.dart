@@ -59,6 +59,13 @@ class VoiceActivityDetector {
   final List<double> _preRoll = []; // Audio kurz vor dem Start mitnehmen
 
   bool get inSpeech => _inSpeech;
+
+  /// Stimme in der laufenden Äußerung, ohne Pausen gerechnet
+  int get voicedMs => _inSpeech ? _uttVoiceN * frameMs : 0;
+
+  /// Länge der laufenden Äußerung und der Pause an ihrem Ende
+  int get utteranceMs => _inSpeech ? _uttMs : 0;
+  int get silenceMs => _inSpeech ? _silenceRun : 0;
   double lastDb = -90;
 
   int get _frameLen => sampleRate * frameMs ~/ 1000;

@@ -918,7 +918,7 @@ class ConversationOptions extends StatelessWidget {
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text(tr('Reinreden unterbricht')),
-                subtitle: Text(tr('Ein: Sprichst du länger als einen Moment, hört Belvin sofort auf. Aus: Belvin spricht zu Ende – unterbrechen mit „Stopp“, „Warte“, dem Namen oder einem Tipp auf den Kreis.')),
+                subtitle: Text(tr('Ein: Redest du hinein, wird Belvin sofort leiser und hört auf, wenn du weitersprichst. Ein „mhm“ von dir stört ihn nicht. Aus: Belvin spricht zu Ende – unterbrechen mit „Stopp“, „Warte“, dem Namen oder einem Tipp auf den Kreis.')),
                 value: st.voiceBargeIn,
                 onChanged: st.voiceWakeWord ? null : (v) => app.setVoiceOptions(bargeIn: v),
               ),
@@ -940,7 +940,7 @@ class ConversationOptions extends StatelessWidget {
                   switch (st.voiceBargeLevel) {
                     'leicht' => tr('Schon ein kurzes Wort hält Belvin an – für ruhige Umgebungen.'),
                     'deutlich' => tr('Nur klares, längeres Reden unterbricht – gegen Geräusche, Musik und Echo der eigenen Stimme.'),
-                    _ => tr('Gut eine halbe Sekunde Reden unterbricht.'),
+                    _ => tr('Leiser wird Belvin sofort; nach gut einer halben Sekunde Reden hört er auf.'),
                   },
                   style: t.bodySmall,
                 ),
@@ -1018,7 +1018,7 @@ class ConversationOptions extends StatelessWidget {
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text(tr('Kurze Rückmeldung')),
-                subtitle: Text(tr('„Okay, Moment.“, wenn die Antwort etwas dauert – statt stiller Pause.')),
+                subtitle: Text(tr('„Mhm“, während du länger erzählst (mit Echo-Unterdrückung), und „Okay, Moment.“, wenn die Antwort dauert.')),
                 value: st.voiceBackchannel,
                 onChanged: (v) => app.setVoiceOptions(backchannel: v),
               ),

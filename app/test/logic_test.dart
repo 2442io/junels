@@ -2,6 +2,7 @@
 // Geprüft wird das Verhalten, das im Alltag schon einmal kaputt war.
 
 import 'package:offline_agent/state/spell.dart';
+import 'package:offline_agent/state/voice_flow.dart';
 import 'package:offline_agent/state/agent_teams.dart';
 import 'package:offline_agent/state/team_reports.dart';
 import 'package:offline_agent/ui/team_report_page.dart';
@@ -72,6 +73,39 @@ class _TestPaths extends PathProviderPlatform with MockPlatformInterfaceMixin {
 }
 
 void main() {
+  test('Gespräch: „mhm“ stört nicht, echte Einwürfe schon', () {
+    for (final t in ['Mhm.', 'Ja, genau.', 'Ach so', 'Okay', 'Yeah']) {
+      expect(isBackchannel(t), isTrue, reason: t);
+    }
+    for (final t in ['Und morgen?', 'Stopp', 'Nein, warte', 'Ja, aber was kostet das?', '']) {
+      expect(isBackchannel(t), isFalse, reason: t);
+    }
+    expect(bargeVoicedMs('leicht', echoCancelling: true), lessThan(bargeVoicedMs('normal', echoCancelling: true)));
+    expect(bargeVoicedMs('normal', echoCancelling: false), greaterThan(bargeVoicedMs('normal', echoCancelling: true)));
+  });
+
+  test('Gespräch: „mhm“ kommt erst nach ein paar Sekunden, in der Atempause und nicht zu oft', () {
+    final c = MurmurClock();
+    final t = DateTime(2026, 12, 28, 10);
+    expect(c.take(now: t, speechMs: 2000, silenceMs: 240), isNull);
+    expect(c.take(now: t, speechMs: 5000, silenceMs: 60), isNull);
+    expect(c.take(now: t, speechMs: 5000, silenceMs: 240), 0);
+    expect(c.take(now: t.add(const Duration(seconds: 3)), speechMs: 8000, silenceMs: 240), isNull);
+    expect(c.take(now: t.add(const Duration(seconds: 12)), speechMs: 17000, silenceMs: 240), 1);
+    expect(MurmurClock.words(false).length, 4);
+    expect(MurmurClock.words(true).length, 4);
+  });
+
+  test('Gespräch: nach einer Atempause weitergesprochen = derselbe Gedanke', () {
+    final t = DateTime(2026, 12, 28, 10);
+    DateTime ms(int v) => t.add(Duration(milliseconds: v));
+    expect(stillSameThought(now: ms(900), speechEnd: t, firstSound: null), isTrue);
+    expect(stillSameThought(now: ms(2000), speechEnd: t, firstSound: ms(1200)), isTrue);
+    expect(stillSameThought(now: ms(3500), speechEnd: t, firstSound: ms(1200)), isFalse);
+    expect(stillSameThought(now: ms(9000), speechEnd: t, firstSound: null), isFalse);
+    expect(stillSameThought(now: t, speechEnd: null, firstSound: null), isFalse);
+  });
+
   test('Skills: Belvin findet passende selbst, auch mitgelieferte', () {
     List<String> hit(String t) => [for (final s in relevantSkills(builtinSkills, t)) s.name];
     expect(hit('Günstigsten Preis für ein Produkt in mehreren Shops vergleichen'), contains('Preis-Scout'));

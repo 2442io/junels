@@ -583,6 +583,12 @@ enum JunelsDevice {
         // Läuft die Sprachverarbeitung (Gespräch), über dieselbe Audio-Engine spielen – nur dann kennt die
         // Echo-Unterdrückung den Ton und zieht ihn aus dem Mikrofon heraus
         if JunelsVoiceIO.shared.running { JunelsVoiceIO.shared.play(path, result) } else { JunelsAudio.play(path, result) }
+      case "clipVolume":
+        // Sofort leiser, wenn jemand hineinredet (und wieder lauter)
+        let v = Float(a["volume"] as? Double ?? 1)
+        JunelsVoiceIO.shared.setVolume(v)
+        JunelsAudio.shared.setVolume(v)
+        result(true)
       case "stopClip":
         JunelsVoiceIO.shared.stopPlay()
         JunelsAudio.stop()
@@ -805,12 +811,19 @@ final class JunelsAudio: NSObject, AVAudioPlayerDelegate {
   static let shared = JunelsAudio()
   var player: AVAudioPlayer?
   var pending: FlutterResult?
+  private var volume: Float = 1
+
+  func setVolume(_ v: Float) {
+    volume = v
+    player?.setVolume(v, fadeDuration: 0.04)
+  }
 
   static func play(_ path: String, _ result: @escaping FlutterResult) {
     shared.finish(false)
     do {
       let p = try AVAudioPlayer(contentsOf: URL(fileURLWithPath: path))
       p.delegate = shared
+      p.volume = shared.volume
       shared.player = p
       shared.pending = result
       p.prepareToPlay()
@@ -968,11 +981,18 @@ final class JunelsVoiceIO: NSObject, FlutterStreamHandler {
         }
       }
       if !engine.isRunning { try engine.start() }
+      player.volume = volume
       player.play()
     } catch {
       pending = nil
       result(FlutterError(code: "audio", message: error.localizedDescription, details: nil))
     }
+  }
+
+  private var volume: Float = 1
+  func setVolume(_ v: Float) {
+    volume = v
+    if attached { player.volume = v }
   }
 
   func stopPlay() {

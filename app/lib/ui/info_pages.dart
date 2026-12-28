@@ -22,6 +22,11 @@ const changelog = <(String, List<String>)>[
   ('1.233.1', [
     'Chat nutzt breite Fenster: Verlauf und Eingabefeld wachsen am Mac mit der Fensterbreite mit (bisher fest 820 breit) – links und rechts bleibt nur ein schmaler Rand. Bei sehr breiten Fenstern ist bei 1400 Schluss, damit Zeilen lesbar bleiben',
   ]),
+  ('1.240.0', [
+    'Gespräch: Belvin sagt „mhm“ oder „ja“, während du länger erzählst – in deinen Atempausen, nur mit Echo-Unterdrückung (abschaltbar unter „Kurze Rückmeldung“)',
+    'Hineinreden: Belvin wird sofort leiser und hört auf, wenn du weitersprichst. Ein „mhm“ oder „ja genau“ von dir bringt ihn nicht mehr aus dem Satz',
+    'Belvin antwortet früher. Hast du nur Luft geholt und sprichst weiter, nimmt er die angefangene Antwort zurück und hört den ganzen Satz',
+  ]),
   ('1.239.0', [
     'Ziele: Belvin sucht jetzt selbst, statt dir das Suchen aufzutragen. Bei Grundstück, Haus oder Wohnung öffnet er ImmoScout24.at und willhaben, filtert nach Preis, Fläche und Gegend und zeigt dir die passenden Anzeigen mit Link',
     'Kommt bei einem Ziel, im Chat oder im Team nur der Rat „such selbst auf der Webseite“ heraus, macht Belvin im Browser weiter, bis ein Ergebnis da ist oder er sagen kann, woran es hängt',
