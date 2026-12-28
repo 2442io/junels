@@ -40,6 +40,7 @@ export 'src/agent/tool.dart';
 export 'src/agent/output_view.dart';
 export 'src/catalog.dart';
 export 'src/device_profile.dart';
+export 'src/duplex_talk.dart';
 export 'src/documents/md_blocks.dart';
 export 'src/documents/pdf_writer.dart' show buildPdfDocument, buildSlidesPdf, ImageResolver, aiDisclaimer;
 export 'src/documents/pptx_writer.dart';

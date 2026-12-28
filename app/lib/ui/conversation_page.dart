@@ -18,6 +18,7 @@ import 'theme.dart';
 import '../state/app_controller.dart' show AppController, NetworkChoice;
 import '../state/app_scope.dart';
 import '../state/conversation_mode.dart';
+import '../state/duplex_voice.dart';
 import 'internet_menu.dart';
 import 'call_page.dart';
 import 'system_check.dart';
@@ -1029,6 +1030,7 @@ class ConversationOptions extends StatelessWidget {
                 value: st.voiceAhead,
                 onChanged: (v) => app.setVoiceOptions(ahead: v),
               ),
+              if (DuplexVoice.possible) _HaruTile(app: app),
               const SizedBox(height: 8),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
@@ -1064,6 +1066,46 @@ class ConversationOptions extends StatelessWidget {
               ),
       ],
     );
+  }
+}
+
+/// Versuch am Mac: ein Modell, das gleichzeitig hört und spricht.
+class _HaruTile extends StatelessWidget {
+  const _HaruTile({required this.app});
+  final AppController app;
+
+  @override
+  Widget build(BuildContext context) {
+    final d = app.conversation.duplex;
+    final dl = app.downloads[haruEntry.id];
+    final busy = dl?.active ?? false;
+    final t = Theme.of(context).textTheme;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        title: Text(tr('Reden wie am Telefon (Versuch)')),
+        subtitle: Text(tr('Haru-4B hört und spricht gleichzeitig und übernimmt die Plauderei. Fragen und Aufträge beantwortet weiterhin Belvin mit seinem Sprachmodell. Haru kann sich irren oder verhaspeln – verlass dich nicht auf das, was in der Plauderei gesagt wird.')),
+        value: app.settings.voiceDuplex && d.installed,
+        onChanged: d.installed ? (v) => app.setVoiceOptions(duplex: v) : null,
+      ),
+      if (busy) ...[
+        LinearProgressIndicator(value: (dl!.progress?.fraction ?? 0) > 0 ? dl.progress!.fraction : null),
+        TextButton(onPressed: dl.cancel.cancel, child: Text(tr('Abbrechen'))),
+      ] else if (!d.installed)
+        TextButton.icon(
+          onPressed: app.downloadHaru,
+          icon: const Icon(Icons.download),
+          label: Text('${tr('Haru-4B laden')} (${haruEntry.sizeLabel})'),
+        )
+      else
+        TextButton.icon(onPressed: app.removeHaru, icon: const Icon(Icons.delete_outline), label: Text(tr('Haru-4B löschen'))),
+      if (dl?.error != null) Text('${dl!.error}', style: t.bodySmall),
+      Text('Haru-4B © higurashi (Apache 2.0) · speech.cpp © Sakasegawa (MIT)', style: t.bodySmall),
+      ValueListenableBuilder<String?>(
+        valueListenable: d.note,
+        builder: (context, n, _) => n == null || !app.settings.voiceDuplex ? const SizedBox.shrink() : Text(n, style: t.bodySmall),
+      ),
+    ]);
   }
 }
 

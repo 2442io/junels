@@ -22,6 +22,9 @@ const changelog = <(String, List<String>)>[
   ('1.233.1', [
     'Chat nutzt breite Fenster: Verlauf und Eingabefeld wachsen am Mac mit der Fensterbreite mit (bisher fest 820 breit) – links und rechts bleibt nur ein schmaler Rand. Bei sehr breiten Fenstern ist bei 1400 Schluss, damit Zeilen lesbar bleiben',
   ]),
+  ('1.241.0', [
+    'Versuch am Mac (Apple-Chip, macOS 14): „Reden wie am Telefon“ – das Modell Haru-4B hört und spricht gleichzeitig und übernimmt die Plauderei in Belvins Stimme. Fragen und Aufträge beantwortet weiterhin Belvin. Einschalten in den Gesprächs-Einstellungen (Download 6,2 GB)',
+  ]),
   ('1.240.0', [
     'Gespräch: Belvin sagt „mhm“ oder „ja“, während du länger erzählst – in deinen Atempausen, nur mit Echo-Unterdrückung (abschaltbar unter „Kurze Rückmeldung“)',
     'Hineinreden: Belvin wird sofort leiser und hört auf, wenn du weitersprichst. Ein „mhm“ oder „ja genau“ von dir bringt ihn nicht mehr aus dem Satz',

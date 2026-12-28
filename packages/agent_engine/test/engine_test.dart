@@ -3173,6 +3173,33 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
     check(hits.length == 1 && used == 'Google News' && sw4.elapsed < const Duration(seconds: 30), 'Websuche bleibt im Zeitlimit (${sw4.elapsed.inSeconds} s)');
   });
 
+  await group('Reden wie am Telefon: wer antwortet?', () async {
+    for (final t in ['Na, wie geht es dir heute?', 'Hallo Belvin, wie geht’s?', 'Ich bin heute ein bisschen müde.', 'Das war ein schöner Abend gestern.', 'Haha, das ist gut.', 'Bist du da?', 'Guten Morgen Belvin']) {
+      check(!talkNeedsBelvin(t), 'Plauderei: $t');
+    }
+    for (final t in ['Wie wird das Wetter morgen?', 'Erinnere mich in 20 Minuten an den Kuchen', 'Such mir ein Grundstück', 'Was kostet die Aktie', 'Wer hat den Film gedreht',
+        'Mach mir eine Liste', 'Öffne Spotify', 'Belvin, übersetz das ins Englische', 'Was ist 17 mal 4', 'Schreib Anna eine Mail', 'Ich will nicht mehr leben', 'Ich habe zu viele Tabletten genommen', 'What is the capital of France']) {
+      check(talkNeedsBelvin(t), 'Belvin: $t');
+    }
+    final t0 = DateTime(2026, 12, 28, 10);
+    DuplexFrame f(double v, String text) => DuplexFrame(1, Float32List(3200)..fillRange(0, 3200, v), text, 0);
+    final g = DuplexGate();
+    check(g.add(f(0.2, 'mhm'), t0).length == 1, 'Während du redest: „mhm“ kommt sofort durch');
+    g.hold(t0);
+    check(g.add(f(0, ''), t0).isEmpty && g.add(f(0.2, 'Das'), t0).isEmpty && g.holding, 'Nach deinem Satz wird gewartet');
+    final out = g.release();
+    check(out.length == 1 && out.single.text == 'Das' && !g.holding, 'Plauderei: ohne die Stille davor abspielen');
+    g.hold(t0);
+    g.add(f(0.2, 'Paris'), t0);
+    g.close();
+    check(g.add(f(0.2, 'ist'), t0).isEmpty && g.release().isEmpty, 'Belvin übernimmt: Haru schweigt');
+    g.reopen();
+    check(g.add(f(0.2, 'Und'), t0).length == 1, 'Danach darf Haru wieder');
+    g.hold(t0);
+    g.add(f(0.2, 'a'), t0);
+    check(g.add(f(0.2, 'b'), t0.add(const Duration(seconds: 2))).length == 2, 'Erkennung hängt: nicht stumm bleiben');
+  });
+
   await group('Inserate: selbst auf den Portalen suchen', () async {
     const wish = 'Suche auf willhaben, ImmoScout24 und immowelt nach Grundstücken in Wien und Umgebung mit den Kriterien (>= 600m², <= € 150k, 1h Verkehrsanbindung)';
     final a = parseListing(wish)!;

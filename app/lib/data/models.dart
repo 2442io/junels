@@ -672,6 +672,7 @@ class AppSettings {
     this.voiceSmartTurn = true,
     this.voiceBackchannel = true,
     this.voiceAhead = true,
+    this.voiceDuplex = false,
     this.voiceModel = true,
     this.voiceModelId,
     this.pocketOffered = false,
@@ -790,7 +791,7 @@ class AppSettings {
   static const deviceKeys = [
     'contextSize', 'contextAuto', 'lastModelId', 'autoLoadLastModel', 'enabledTools', 'darkMode', 'uiStyle', 'designVersion', 'appLanguage', 'guard', 'sttModelId',
     'ttsVoiceId', 'systemVoice', 'sttLanguage', 'autoSpeak', 'sendAfterVoice', 'voiceManualEnd', 'voiceWakeWord',
-    'voiceBargeIn', 'voiceBargeLevel', 'voiceRate', 'routing', 'autoModel', 'hybridFirst', 'hybridDirect', 'hybridTarget', 'voicePauseMs', 'voiceSmartTurn', 'voiceBackchannel', 'voiceAhead', 'voiceModel', 'voiceModelId', 'pocketOffered', 'voiceHintsHidden', 'pocketVoice', 'voiceEnglish', 'voiceNearField',
+    'voiceBargeIn', 'voiceBargeLevel', 'voiceRate', 'routing', 'autoModel', 'hybridFirst', 'hybridDirect', 'hybridTarget', 'voicePauseMs', 'voiceSmartTurn', 'voiceBackchannel', 'voiceAhead', 'voiceDuplex', 'voiceModel', 'voiceModelId', 'pocketOffered', 'voiceHintsHidden', 'pocketVoice', 'voiceEnglish', 'voiceNearField',
     'voiceSmartVad', 'activeProfileId', 'allowedApps', 'modelSpeeds', 'heartbeat', 'fastModelId', 'strongModelId', 'subtaskModel', 'automationModel', 'voiceRouting', 'qualityLast', 'magnitudeOffered', 'computeViaMagnitude',
   ];
 
@@ -882,6 +883,7 @@ class AppSettings {
   List<Map<String, dynamic>> providers;
   bool voiceSmartTurn; // Gesprächsmodus: Satzende erkennen → schneller antworten, bei „und …“ länger warten
   bool voiceBackchannel; // kurze Rückmeldung („Okay, Moment.“), wenn die Antwort dauert
+  bool voiceDuplex; // Versuch am Mac: Haru-4B hört und spricht gleichzeitig, Belvin erledigt die Aufträge
   bool voiceAhead; // Gesprächsmodus: Wetter, Kurse, Nachrichten und Termine schon holen, während du noch sprichst
   bool voiceModel; // Gesprächsmodus: eigenes kleines Modell für schnelle Antworten (komplexe Fragen → Hauptmodell)
   String? voiceModelId; // gewähltes Gesprächsmodell (null = automatisch)
@@ -1039,6 +1041,7 @@ class AppSettings {
         'voiceSmartTurn': voiceSmartTurn,
         'voiceBackchannel': voiceBackchannel,
         'voiceAhead': voiceAhead,
+        'voiceDuplex': voiceDuplex,
         'voiceModel': voiceModel,
         'voiceModelId': voiceModelId,
         'pocketOffered': pocketOffered,
@@ -1163,6 +1166,7 @@ class AppSettings {
         voiceSmartTurn: j['voiceSmartTurn'] as bool? ?? true,
         voiceBackchannel: j['voiceBackchannel'] as bool? ?? true,
         voiceAhead: j['voiceAhead'] as bool? ?? true,
+        voiceDuplex: j['voiceDuplex'] as bool? ?? false,
         voiceModel: j['voiceModel'] as bool? ?? true,
         voiceModelId: j['voiceModelId'] as String?,
         pocketOffered: j['pocketOffered'] as bool? ?? false,

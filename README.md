@@ -116,6 +116,7 @@ packages/agent_engine/   Kern: llama.cpp + whisper.cpp über FFI, Agenten-Schlei
 scripts/                 setup, Builds, Tests, Plattform-Anpassung
 .github/workflows/       automatischer Build
 third_party/             llama.cpp b12522 + whisper.cpp (per scripts/fetch_llama.sh)
+                         speech.cpp für Haru-4B, nur Mac (per scripts/build_speech.sh; MIT, © 2026 Sakasegawa)
 ```
 
 Tests: `scripts/test_engine.sh [modell.gguf]`
