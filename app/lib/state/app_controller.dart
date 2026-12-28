@@ -10123,7 +10123,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           final g = (await _plainAsk(eng, 'Jemand hat „$ghost“ getippt. Eine Person dieses Namens ist nicht bekannt, vermutlich ein Tippfehler oder die Autokorrektur. '
                   'Seine letzten Nachrichten: $said\nWelcher Begriff war gemeint? Antworte nur mit dem Begriff, oder mit NEIN, wenn es keinen naheliegenden gibt.', maxTokens: 20))
               .replaceAll(RegExp(r'[„“".*]'), '').trim();
-          if (plausibleTypo(ghost, g)) meant = g;
+          if (looksLikeTypo(ghost, g)) meant = g;
         }
         appLog('Fakten', 'Antwort zurückgehalten: „$ghost“ steht in keiner Quelle${meant == null ? '' : ' – gemeint wohl „$meant“'}');
         answer

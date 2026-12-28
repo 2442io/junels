@@ -8,7 +8,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:agent_engine/agent_engine.dart' show modelCatalog, cleanModelText, ImapAccount, OutputView, bundledQuestions, answerQuestions;
+import 'package:agent_engine/agent_engine.dart' show modelCatalog, cleanModelText, ImapAccount, OutputView, bundledQuestions, answerQuestions, hideLinks;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;

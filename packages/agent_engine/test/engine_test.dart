@@ -3363,7 +3363,7 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
     for (final t in ['Welche Use Cases gibt es?', 'Nenne einen Agentic Use Case', 'Explain US case law', 'Ein USB Case für unterwegs', 'Wer ist Uwe Seeler?', 'Die Agentin kommt um 9', 'Uwe hat angerufen', 'Was ist „Uwe Case“?']) {
       check(fixGarbledTerm(t) == null, 'unverändert: $t (${fixGarbledTerm(t)})');
     }
-    check(plausibleTypo('Uwe Case', 'Use Case') && !plausibleTypo('Uwe Case', 'Rechtsanwalt') && !plausibleTypo('Uwe Case', 'NEIN'), 'Vorschlag muss ähnlich sein');
+    check(looksLikeTypo('Uwe Case', 'Use Case') && !looksLikeTypo('Uwe Case', 'Rechtsanwalt') && !looksLikeTypo('Uwe Case', 'NEIN'), 'Vorschlag muss ähnlich sein');
 
     const lie = 'Uwe Case ist ein deutscher Rechtsanwalt und Professor für Strafrecht. Er ist bekannt für seine Arbeit.';
     check(describedPeople(lie).join() == 'Uwe Case', 'Person erkannt: ${describedPeople(lie)}');

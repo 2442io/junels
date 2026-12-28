@@ -13,7 +13,7 @@ import 'network_tools.dart' show browserUserAgent, isPrivateHost;
 
 // ------------------------------------------------------------ 1. Vertipper
 
-int editDistance(String a, String b) {
+int letterDistance(String a, String b) {
   var prev = List<int>.generate(b.length + 1, (i) => i);
   for (var i = 1; i <= a.length; i++) {
     final cur = List<int>.filled(b.length + 1, i);
@@ -44,7 +44,7 @@ String? fixGarbledTerm(String text) {
       var ok = true;
       for (var k = 0; k < want.length && ok; k++) {
         final w = words[i + k].group(0)!.toLowerCase();
-        final d = editDistance(w, want[k]);
+        final d = letterDistance(w, want[k]);
         // nur ein Buchstabe daneben, gleicher Anfang, und zwischen den Wörtern nur Leerzeichen oder Bindestrich
         ok = d <= 1 && w[0] == want[k][0] && w != 'usb' &&
             (k == 0 || RegExp(r'^[ -]+$').hasMatch(t.substring(words[i + k - 1].end, words[i + k].start)));
@@ -64,9 +64,9 @@ String? fixGarbledTerm(String text) {
 }
 
 /// Vorschlag eines Modells, was gemeint war, nur annehmen, wenn er wirklich wie ein Vertipper aussieht.
-bool plausibleTypo(String typed, String meant) {
+bool looksLikeTypo(String typed, String meant) {
   final a = typed.toLowerCase().trim(), b = meant.toLowerCase().trim();
-  return b.length >= 4 && a != b && editDistance(a, b) <= 2;
+  return b.length >= 4 && a != b && letterDistance(a, b) <= 2;
 }
 
 // ------------------------------------------------------------ 2. Personen ohne Beleg
