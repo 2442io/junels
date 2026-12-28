@@ -39,8 +39,39 @@ class TeamRight {
   static String describe(Iterable<String> ids) => [for (final r in all) if (ids.contains(r.id)) r.what].join(', ');
 }
 
+/// Arbeitsweise eines Teams.
+enum TeamWay {
+  /// Mehrere Agenten: jeder arbeitet mit eigenem Profil und eigenem Kontext, die Leitung verteilt und fügt zusammen.
+  agents('Agenten', 'Mehrere Agenten', 'Jede Rolle arbeitet als eigener Agent mit eigenem Kontext. Gründlich bei großen Aufträgen, braucht aber mehr Zeit und Modellaufrufe.'),
+
+  /// Ein Agent mit Skills: die Leitung macht alles selbst und lädt je nach Bedarf die Anleitung einer Rolle.
+  skills('Skills', 'Ein Agent mit Skills', 'Die Leitung arbeitet allein in einem durchgehenden Gespräch und holt sich nur die Rollen, die der Auftrag braucht – jede als Skill mit Anleitung, Werkzeugen und Checkliste. Schneller, nichts geht zwischen Agenten verloren.'),
+
+  /// Je Rolle wählbar: eigener Agent oder Skill der Leitung.
+  mixed('Gemischt', 'Agenten mit Skills', 'Du legst je Rolle fest, ob sie ein eigener Agent ist oder ein Skill der Leitung. Die Leitung holt nur, wen der Auftrag braucht.');
+
+  const TeamWay(this.short, this.label, this.what);
+  final String short, label, what;
+  static TeamWay of(Object? id) => values.where((w) => w.name == id).firstOrNull ?? agents;
+}
+
 class TeamMember {
-  TeamMember({required this.profileId, this.duty = '', this.costume = '', List<String>? can}) : can = can ?? [];
+  TeamMember({required this.profileId, this.duty = '', this.costume = '', List<String>? can, this.asSkill = false, this.skillId = '', this.checklist = ''}) : can = can ?? [];
+
+  /// Nur bei „Agenten mit Skills“: Diese Rolle ist ein Skill der Leitung statt ein eigener Agent.
+  bool asSkill;
+
+  /// Fest zugeteilter Skill aus der Skill-Liste (Anleitung, Vorlage, Dateien) – leer = Belvin wählt passende selbst.
+  String skillId;
+
+  /// Checkliste dieser Rolle, ein Punkt je Zeile – wird vor dem Abgeben durchgegangen.
+  String checklist;
+  List<String> get checks => [
+        for (final l in checklist.split('\n'))
+          if (l.replaceFirst(RegExp(r'^\s*(?:[-*•]\s*)?(?:\[[ xX]?\]\s*)?'), '').trim() case final t when t.isNotEmpty) t,
+      ];
+
+  TeamMember clone() => TeamMember(profileId: profileId, duty: duty, costume: costume, can: [...can], asSkill: asSkill, skillId: skillId, checklist: checklist);
   final String profileId;
 
   /// Freigeschaltete Rechte (TeamRight.id): mail, whatsapp, calendar, files. Leer = nur nachschlagen.
@@ -53,12 +84,16 @@ class TeamMember {
   String costume;
 
   Map<String, Object> toJson() =>
-      {'profile': profileId, if (duty.isNotEmpty) 'duty': duty, if (costume.isNotEmpty) 'costume': costume, if (can.isNotEmpty) 'can': can};
+      {'profile': profileId, if (duty.isNotEmpty) 'duty': duty, if (costume.isNotEmpty) 'costume': costume, if (can.isNotEmpty) 'can': can,
+       if (asSkill) 'asSkill': true, if (skillId.isNotEmpty) 'skill': skillId, if (checklist.trim().isNotEmpty) 'checklist': checklist.trim()};
   factory TeamMember.fromJson(Map<String, dynamic> j) => TeamMember(
         profileId: '${j['profile'] ?? ''}',
         duty: '${j['duty'] ?? ''}',
         costume: '${j['costume'] ?? ''}',
         can: [for (final x in (j['can'] as List? ?? const [])) if (TeamRight.byId('$x') != null) '$x'],
+        asSkill: j['asSkill'] == true,
+        skillId: '${j['skill'] ?? ''}',
+        checklist: '${j['checklist'] ?? ''}',
       );
 }
 
@@ -74,15 +109,22 @@ class AgentTeam {
   AgentTeam clone(String id, String name) => AgentTeam(
         id: id,
         name: name,
-        members: [for (final m in members) TeamMember(profileId: m.profileId, duty: m.duty, costume: m.costume, can: [...m.can])],
+        members: [for (final m in members) m.clone()],
         review: review,
         leadId: leadId,
       )
+        ..way = way
         ..chain = chain
         ..briefing = briefing
         ..outcome = outcome;
 
   static const maxMembers = 8;
+
+  /// Arbeitsweise: mehrere Agenten, ein Agent mit Skills, oder gemischt
+  TeamWay way = TeamWay.agents;
+
+  /// Arbeitet diese Rolle als Skill der Leitung?
+  bool usesAsSkill(TeamMember m) => way == TeamWay.skills || (way == TeamWay.mixed && m.asSkill);
 
   final String id;
   String name;
@@ -157,6 +199,7 @@ class AgentTeam {
         'members': [for (final m in members) m.toJson()],
         'review': review,
         'chain': chain,
+        if (way != TeamWay.agents) 'way': way.name,
         if (briefing.trim().isNotEmpty) 'briefing': briefing.trim(),
         if (outcome.trim().isNotEmpty) 'outcome': outcome.trim(),
         if (leadId.isNotEmpty) 'lead': leadId,
@@ -192,6 +235,7 @@ class AgentTeam {
         review: j['review'] != false,
         leadId: '${j['lead'] ?? ''}',
       )
+        ..way = TeamWay.of(j['way'])
         ..chain = j['chain'] != false
         ..briefing = '${j['briefing'] ?? ''}'
         ..outcome = '${j['outcome'] ?? ''}'
@@ -293,7 +337,10 @@ enum TeamEnd {
 
 /// Was ein Mitglied gerade tut (für die Übersicht).
 class TeamSeat {
-  TeamSeat(this.profileId, this.name);
+  TeamSeat(this.profileId, this.name, {this.skill = false});
+
+  /// Lief als Skill der Leitung (nicht als eigener Agent)
+  final bool skill;
   final String profileId;
   final String name;
 
@@ -358,7 +405,7 @@ class TeamRun {
         if (reason.isNotEmpty) 'reason': _cut(reason, 500),
         'task': _cut(task, 1200),
         'seats': [
-          for (final s in seats) {'p': s.profileId, 'n': s.name, 's': s.state == 'arbeitet' || s.state == 'wartet' ? 'fehler' : s.state, if (s.task.isNotEmpty) 't': _cut(s.task, 400), if (s.hasReport) 'r': _cut(s.result.trim(), 6000), if (s.note.isNotEmpty) 'e': _cut(s.note, 300)}
+          for (final s in seats) {'p': s.profileId, 'n': s.name, if (s.skill) 'k': true, 's': s.state == 'arbeitet' || s.state == 'wartet' ? 'fehler' : s.state, if (s.task.isNotEmpty) 't': _cut(s.task, 400), if (s.hasReport) 'r': _cut(s.result.trim(), 6000), if (s.note.isNotEmpty) 'e': _cut(s.note, 300)}
         ],
         if (understood.isNotEmpty) 'understood': _cut(understood, 600),
         if (issues.isNotEmpty) 'issues': [for (final i in issues) _cut(i, 300)],
@@ -377,7 +424,7 @@ class TeamRun {
         '${j['task'] ?? ''}',
         [
           for (final s in (j['seats'] as List? ?? const []))
-            TeamSeat('${(s as Map)['p'] ?? ''}', '${s['n'] ?? ''}')
+            TeamSeat('${(s as Map)['p'] ?? ''}', '${s['n'] ?? ''}', skill: s['k'] == true)
               ..state = '${s['s'] ?? 'frei'}'
               ..task = '${s['t'] ?? ''}'
               ..result = '${s['r'] ?? ''}'
@@ -741,4 +788,81 @@ String dutyFromPrompt(String systemPrompt, {int max = 90}) {
 (String command, String task)? teamCommandOf(String input) {
   final m = RegExp(r'^/([a-z0-9][a-z0-9-]*)\b[ \t]*([\s\S]*)$', caseSensitive: false).firstMatch(input.trim());
   return m == null ? null : (m.group(1)!.toLowerCase(), m.group(2)!.trim());
+}
+
+
+// ------------------------------------------------------------------- Ein Agent mit Skills (Leitung holt Rollen nach Bedarf)
+
+/// Die Leitung entscheidet, welche Rollen dieser Auftrag wirklich braucht, und in welcher Reihenfolge.
+String teamHubPrompt(String teamName, List<(String name, String duty, bool skill)> roles, String task, {Map<String, String> rights = const {}}) => [
+      'Du leitest „$teamName“ und erledigst den Auftrag. Dafür kannst du Rollen heranziehen: '
+          'SKILL = du arbeitest den Teil selbst nach der Anleitung dieser Rolle; AGENT = ein eigener Agent arbeitet dir zu.',
+      'ROLLEN:',
+      for (final r in roles)
+        '- ${r.$1} (${r.$3 ? 'SKILL' : 'AGENT'})${r.$2.trim().isEmpty ? '' : ' – ${r.$2.trim()}'}${(rights[r.$1] ?? '').isEmpty ? '' : ' – darf: ${rights[r.$1]}'}',
+      '',
+      'AUFTRAG: ${task.trim()}',
+      '',
+      'Regeln: Nimm nur Rollen, ohne die das Ergebnis schlechter wäre – oft reichen ein bis drei. Reihenfolge = Reihenfolge der Arbeit; '
+          'wer auf etwas aufbaut, kommt danach. Schreib je Rolle, was sie liefern soll, mit allen Angaben, die sie braucht. '
+          'Soll etwas gesendet, eingetragen oder als Datei erstellt werden, gib das nur einer Rolle, die es darf.',
+      'Löse den Auftrag hier noch nicht.',
+      'Antworte NUR mit einer Zeile je Rolle: ihr Name, Doppelpunkt, was sie tun soll. Brauchst du keine Rolle, antworte nur: KEINE',
+    ].join('\n');
+
+/// Leitung braucht keine Rolle („KEINE“)
+bool teamNeedsNoRole(String reply) => RegExp(r'^\W*(keine( rollen?)?|none|no roles?)\W*$', caseSensitive: false).hasMatch(reply.trim());
+
+/// Ersatz, wenn die Auswahl der Leitung nicht lesbar war: Rollen, deren Name oder Zuständigkeit zum Auftrag passt
+/// (höchstens drei, die passendste zuerst). Leer = die Leitung macht es allein.
+List<int> teamRolesFor(String task, List<(String name, String duty)> roles) {
+  Set<String> stems(String t) => {
+        for (final w in t.toLowerCase().split(RegExp(r'[^\p{L}\d]+', unicode: true)))
+          if (w.length >= 5) w.substring(0, 5)
+      };
+  final want = stems(task);
+  final hit = [
+    for (var i = 0; i < roles.length; i++)
+      if (stems('${roles[i].$1} ${roles[i].$2}').intersection(want).length case final n when n > 0) (i, n)
+  ]..sort((a, b) => b.$2 != a.$2 ? b.$2 - a.$2 : a.$1 - b.$1);
+  return [for (final h in hit.take(3)) h.$1];
+}
+
+/// Checkliste als Teil der Anleitung
+String teamChecklist(List<String> checks) => checks.isEmpty
+    ? ''
+    : '\n\nCHECKLISTE (geh sie durch, bevor du abgibst; was nicht erfüllt ist, besserst du nach. Bleibt ein Punkt offen, sag in einer Zeile, welcher und warum):\n'
+        '${[for (final c in checks) '- [ ] $c'].join('\n')}';
+
+/// Anleitung einer Rolle, wenn die Leitung sie als Skill nutzt: derselbe Agent, dasselbe Gespräch, andere Arbeitsanweisung.
+String teamRoleSkill(String name, String duty, String instructions, {String rights = ''}) => [
+      '[SKILL „$name“ – für den nächsten Teil arbeitest du nach dieser Anleitung]',
+      if (duty.trim().isNotEmpty) 'Wofür: ${duty.trim()}',
+      if (instructions.trim().isNotEmpty) 'Anleitung:\n${instructions.trim()}',
+      '',
+      'Du bist weiterhin dieselbe Leitung und kennst alles, was in diesem Gespräch schon erarbeitet wurde – nutze es und wiederhole es nicht. '
+          'Erledige jetzt nur den genannten Teil, konkret, mit Namen, Zahlen und (wenn nachgeschlagen) Quellen mit vollständiger Adresse. '
+          'Frag nicht nach: Fehlt eine Angabe, triff eine vernünftige Annahme und nenne sie. Was du nicht prüfen konntest, sagst du offen. '
+          'Schick den Nutzer nie selbst auf eine Webseite zum Suchen.',
+      rights.isEmpty
+          ? 'Du darfst dabei nur nachschlagen – nichts senden, eintragen oder erstellen.'
+          : 'Du darfst dabei: $rights. Nachrichten sind Entwürfe – sie gehen erst raus, wenn der Nutzer sie freigibt.',
+    ].join('\n');
+
+/// Durchgehendes Gespräch der Leitung: Auftrag, dann jeder fertige Teil. Ältere Teile werden gekürzt, wenn es zu lang wird.
+List<(bool user, String text)> teamHubHistory(String task, Iterable<TeamSeat> done, {int maxChars = 14000}) {
+  final parts = [for (final s in done) if (s.hasReport) s];
+  if (parts.isEmpty) return const [];
+  final last = parts.length - 1;
+  final total = parts.fold<int>(0, (n, s) => n + s.result.length);
+  final each = total <= maxChars ? maxChars : (maxChars * 0.6 / parts.length).floor();
+  return [
+    (true, 'AUFTRAG (gesamt): ${task.trim()}'),
+    (false, 'Verstanden. Ich arbeite ihn Schritt für Schritt ab.'),
+    for (var i = 0; i < parts.length; i++) ...[
+      (true, '${parts[i].skill ? 'Nächster Teil' : 'Zuarbeit von Agent'} „${parts[i].name}“: ${parts[i].task}'),
+      // der letzte Teil darf länger bleiben – darauf wird meist aufgebaut
+      (false, TeamRun.cut(parts[i].result.trim(), i == last ? each * 2 : each)),
+    ],
+  ];
 }
