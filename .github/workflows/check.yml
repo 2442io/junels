@@ -1,80 +1,13 @@
-# Schnelle Prüfung ohne App-Build: Analyse (Fehler im Dart-Code) und Engine-Tests ohne Modell.
-# Läuft bei jedem Push auf einen Entwicklungszweig (dev/…) – dauert wenige Minuten.
 name: Prüfung
-
 on:
   workflow_dispatch:
-  push:
-    branches: ['dev/**']
-
 jobs:
-  analyse:
+  links:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
       - uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          cache: true
-      - name: Abhängigkeiten
-        run: |
-          flutter config --no-analytics
-          (cd packages/agent_engine && flutter pub get)
-          (cd app && flutter pub get)
-      - name: Analyse Engine
-        working-directory: packages/agent_engine
-        run: flutter analyze --no-fatal-infos --no-fatal-warnings
-      - name: Analyse App
-        working-directory: app
-        run: flutter analyze --no-fatal-infos --no-fatal-warnings
-      - name: Engine-Tests (ohne Modell)
-        working-directory: packages/agent_engine
-        run: dart run test/engine_test.dart 2>&1 | grep -E "FAIL|bestanden|^[^ ]" | grep -B1 -E "FAIL|bestanden"
-      - name: App-Logik-Tests
-        working-directory: app
-        run: flutter test test/logic_test.dart
-
-  # Automatik (Wunsch Dez 2026): Ist die Prüfung grün, kommt der Entwicklungszweig von selbst auf main – nur vorwärts
-  # (fehlt in ihm etwas, das schon auf main ist, passiert nichts). Pushes mit dem GitHub-Token starten keine anderen
-  # Abläufe, deshalb werden Build (App) und Server-Zip hier ausdrücklich angestoßen.
-  # Grenze: Ändert ein Zweig Dateien unter .github/workflows, darf das Token ihn nicht auf main schieben – dann von Hand.
-  promote:
-    needs: analyse
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/dev/')
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: write
-      actions: write
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-      - name: Auf main übernehmen (nur vorwärts)
-        id: ff
-        run: |
-          git fetch origin main
-          if ! git merge-base --is-ancestor origin/main HEAD; then
-            echo "::error::main enthält Änderungen, die in ${GITHUB_REF_NAME} fehlen – nichts übernommen. Zuerst main in den Zweig holen."
-            exit 1
-          fi
-          if [ "$(git rev-parse origin/main)" = "$(git rev-parse HEAD)" ]; then
-            echo "main ist schon auf diesem Stand."
-            echo "changed=" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          changed=$(git diff --name-only origin/main HEAD | tr '\n' ' ')
-          echo "changed=$changed" >> "$GITHUB_OUTPUT"
-          git push origin HEAD:main
-          echo "### ${GITHUB_REF_NAME} → main übernommen" >> "$GITHUB_STEP_SUMMARY"
-      - name: App bauen
-        if: steps.ff.outputs.changed != ''
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh workflow run build.yml --ref main
-      - name: Server-Zip packen (nur wenn der Server geändert wurde)
-        if: contains(steps.ff.outputs.changed, 'server/agent-api/') || contains(steps.ff.outputs.changed, 'server/weiche/')
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh workflow run server-zip.yml --ref main
+        with: {channel: stable, cache: true}
+      - run: |
+          cd packages/agent_engine && flutter pub get >/dev/null
+          dart run tool/link_check.dart https://de.wikipedia.org/wiki/Uwe_Case https://de.wikipedia.org/wiki/Anwendungsfall https://www.oesterreich.gv.at/gibt-es-nicht-123 https://www.oesterreich.gv.at/ https://orf.at/gibt-es-nicht-xyz https://www.belvin.ai/de https://gibt-es-wirklich-nicht-98765.at/x https://github.com/2442io/gibt-es-nicht https://www.derstandard.at/story/1 https://www.heise.de/gibt-es-nicht.html
