@@ -90,7 +90,7 @@ class ReviewNotes extends StatelessWidget {
         border: Border.all(color: (fixed ? c.mint : c.amber).withValues(alpha: 0.35)),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(fixed ? tr('Die Kontrolle hat das zurückgeschickt – Belvin hat nachgebessert:') : tr('Die Kontrolle sagt – bitte vor dem Freigeben ansehen:'),
+        Text(fixed ? tr('Die Kontrolle hat das gefunden, es ist berichtigt:') : tr('Die Kontrolle sagt – bitte ansehen:'),
             style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: fixed ? c.mint : c.amber)),
         const SizedBox(height: 4),
         for (final n in notes)

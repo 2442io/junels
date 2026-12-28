@@ -22,6 +22,12 @@ const changelog = <(String, List<String>)>[
   ('1.233.1', [
     'Chat nutzt breite Fenster: Verlauf und Eingabefeld wachsen am Mac mit der Fensterbreite mit (bisher fest 820 breit) – links und rechts bleibt nur ein schmaler Rand. Bei sehr breiten Fenstern ist bei 1400 Schluss, damit Zeilen lesbar bleiben',
   ]),
+  ('1.246.0', [
+    'Endkontrolle für jede Antwort, auch von Teams und Skills: Datumsangaben, Fristen, Wochentage, Rechnungen, Tabellensummen, doppelte Einträge, verlangte Anzahl, Preisgrenze und verlangte Quellen werden nach festen Regeln geprüft – ohne Modell',
+    'Eindeutige Fehler werden gleich berichtigt, z. B. „6 Monate im Voraus (Juni 2026)“ bei einem Termin im Mai 2027. Was sich nicht klären lässt, steht sichtbar unter der Antwort',
+    'Nachgeschlagene Antworten: Zahlen und Namen, die in keiner Fundstelle stehen, werden als nicht bestätigt genannt – jetzt auch bei Teams',
+    'Die Überarbeitung durch die Kontrolle wird verworfen, wenn sie neue, unbelegte Angaben enthält',
+  ]),
   ('1.245.0', [
     'Team-Ansicht im Chat: An jeder Team-Antwort zwischen „Antwort“ und „Team“ umschalten – auch während das Team arbeitet. Du siehst, wen die Leitung warum gerufen hat, wer als Agent oder Skill lief, welche Anleitung und Werkzeuge genutzt wurden und wie lange es dauerte',
     'Von dort in den Zwischenbericht jeder Rolle, in den Verlauf des Teams und zur Team-Seite',

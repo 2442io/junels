@@ -3384,6 +3384,56 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
     check(!isEngineChrome('https://www.google.com/maps/place/x') && !isEngineChrome('https://support.google.com/mail/1') && isEngineChrome('https://support.google.com/x', from: 'https://www.google.com/search?q=1'), 'Karten und echte Hilfeseiten bleiben');
   });
 
+  await group('Endkontrolle: Datum, Rechnung, Anzahl, Vorgaben', () async {
+    final now = DateTime(2026, 12, 28);
+    OutputCheck c(String task, String a, {String ev = '', bool linked = false}) => checkOutput(task, a, now: now, evidence: ev, linked: linked);
+    void silent(String task, String a, {String ev = ''}) {
+      final r = c(task, a, ev: ev);
+      check(r.clean && r.text == a, 'kein Fehlalarm: $a → ${r.fixed} ${r.open}');
+    }
+
+    // Umzugsplan aus der Praxis
+    const move = 'Anleitung für die Umzugsvorbereitung von Wien 1160 nach Salzburg. Offen: Im Mai 2027, 2 Personen und ein Hund.';
+    final m = c(move, '1. 6 Monate im Voraus (Juni 2026): Wohnung suchen\n2. **5 Monate im Voraus (Juli 2026):** Meldung\n3. 4 Monate im Voraus (August 2026): Angebote\n4. 1 Monat vorher (April 2027): Kartons');
+    check(m.text.contains('6 Monate im Voraus (sofort – November 2026 ist schon vorbei)') && m.text.contains('(Dezember 2026):**') && m.text.contains('(Januar 2027)') && m.text.contains('(April 2027)'), 'Umzugsplan: ${m.text}');
+    check(m.fixed.length == 3 && m.open.isEmpty, 'drei berichtigt: ${m.fixed} ${m.open}');
+    check(c(move, m.text).clean, 'zweiter Durchgang ändert nichts: ${c(move, m.text).fixed} ${c(move, m.text).open}');
+    check(c(move, '- März 2026: Kündigung schicken').open.single.contains('Vergangenheit'), 'Schritt in der Vergangenheit');
+    silent(move, '- Meldegesetz, Fassung von März 2026: Frist 3 Tage\n- 2 Monate vor dem Umzug (März 2027): kündigen\n- 2 Wochen vorher (Mitte April 2027): packen');
+    silent('Was ist 2026 passiert?', '- März 2026: Neues Modell\n- Juni 2026: Neues Gesetz');
+    check(c('Termin?', 'Am 31.2.2027 geht es los.').open.length == 1, '31. Februar');
+    check(c('Treffen am 5.5.2027 planen', 'Wir treffen uns am Montag, 5.5.2027.').text.contains('Mittwoch, 5.5.2027'), 'Wochentag berichtigt');
+    check(c('Wann?', 'Am Montag, 5. Mai 2027, geht es los.').open.length == 1, 'Wochentag unklar: melden');
+    silent('Wann?', 'Am Mittwoch, 5. Mai 2027, geht es los. On Wednesday, May 5, 2027 we start.');
+    check(c('Wann?', 'In 3 Wochen (5.3.2027) ist es so weit.').text.contains('18.1.2027'), 'in 3 Wochen: ${c('Wann?', 'In 3 Wochen (5.3.2027) ist es so weit.').text}');
+    check(c('Welcher Tag?', 'Heute ist der 14.6.2024.').text.contains('28.12.2026'), 'heute');
+    check(c('Wie lange?', 'Noch 20 Tage bis 31.12.2026.').text.contains('Noch 3 Tage'), 'Tage bis');
+    check(c('Urlaub', 'Vom 10.5.2027 bis 3.5.2027').open.length == 1, 'Ende vor Anfang');
+
+    check(c('Kosten?', 'Das macht 3 × 45 € = 125 € im Monat.').text.contains('= 135 €'), 'Multiplikation');
+    check(c('Kosten?', '20 % von 1.250,00 € = 300,00 €').text.contains('= 250,00 €'), 'Prozent: ${c('Kosten?', '20 % von 1.250,00 € = 300,00 €').text}');
+    check(c('Kosten?', '100 + 20 × 3 = 160').clean && !c('Kosten?', '100 + 20 × 3 = 360').clean, 'Punkt vor Strich');
+    silent('Kosten?', '- 90 m² × 12,50 € = 1.125 €\n- 1.500 + 250 = 1.750\n- 10 / 3 ≈ 3,3\n- 33,3 × 3 = 100\n- 1.5 * 4 = 6\n- 10–12 = 2\n- 2 + 3 = 5 €\n- a + 3 × 4 = 12');
+    silent('Code?', '```\nx = 3 + 4 = 9\n```\nhttps://x.at/?a=3+4=9');
+    const table = '| Posten | Kosten |\n|---|---|\n| Wagen | 300 € |\n| Kartons | 80 € |\n| **Gesamt** | **420 €** |';
+    check(c('Kosten?', table).open.single.contains('380'), 'Tabellensumme: ${c('Kosten?', table).open}');
+    silent('Kosten?', table.replaceAll('420', '380'));
+
+    final names = c('Welche lustigen Namen könnte man nehmen?', '1. Behörden-Buddy\n2. Verwaltungs-Virtuose\n3. Behörden-Buddy\n4. Formular-Freak\n5. Verwaltungs-Virtuose');
+    check(names.text == '1. Behörden-Buddy\n2. Verwaltungs-Virtuose\n3. Formular-Freak', 'Doppelte Namen: ${names.text}');
+    silent('Mach mir einen Trainingsplan', '1. Laufen\n2. Pause\n3. Liegestütze\n4. Pause');
+    check(c('Nenne mir 5 Ideen', '1. A\n2. B\n3. C').open.single.contains('5'), 'Anzahl');
+    silent('Nenne mir drei gute Ideen', '1. A\n2. B\n3. C');
+    check(c('Fernseher, nicht teurer als 800 Euro', '1. **Samsung S99H**\n   - Preis: 2.499 €\n2. **TCL**\n   - Preis: 649 €').open.single.contains('Samsung S99H'), 'Preisgrenze');
+    check(c('gib mir Quellen zu Use Cases', '1. "Use Case" - Wikipedia:\n2. "Use Case" - Justizministerium:').open.length == 1, 'Quellen ohne Adresse');
+    check(c('gib mir Quellen zu Use Cases', 'Hier sind einige Quellen, siehe unten bei den Karten.', linked: true).clean, 'Quellen stehen darunter');
+
+    final loose = openClaims('Die Strecke ist 450 km lang, der Umzug 2027 kostet 1.900 €.', 'Wien–Salzburg: 295 km. Kosten 1.900 €', now: now);
+    check([for (final f in loose) if (!f.confirmed) f.text].join() == '450', 'nicht belegt: $loose');
+    final ev = '${'Impressum und Navigation der Seite\n' * 200}Der Samsung S99H unterstützt Tizen und AirPlay';
+    check(relevantEvidence('Samsung S99H unterstützt Chromecast', ev, 500).contains('AirPlay'), 'passende Stelle der Belege');
+  });
+
   await group('Letzte Kontrolle: Vertipper, erfundene Personen, tote Links', () async {
     check(fixGarbledTerm('Welche Agentin US Case kannst du dir im Staatsumfeld für Bürger:innen vorstellen?') ==
         'Welche Agentic Use Case kannst du dir im Staatsumfeld für Bürger:innen vorstellen?', 'Agentin US Case');

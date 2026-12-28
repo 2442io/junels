@@ -2,6 +2,8 @@
 /// und gesammelte Rückfragen (alles auf einmal statt Stück für Stück). Du sprichst weiter nur mit Belvin.
 library;
 
+import 'output_check.dart';
+
 /// Eine Fachrolle: Spezialwissen und Regeln für eine Art von Auftrag.
 class CrewRole {
   const CrewRole(this.id, this.name, this.icon, this.what, this.brief, this.pattern);
@@ -91,11 +93,14 @@ CrewRole? crewById(String? id) => id == null ? null : crewRoles.where((r) => r.i
 // ------------------------------------------------------------------------------------------ Kontrolle
 
 /// Prompt für die Kontrolle: prüft das Ergebnis gegen Auftrag und Belege.
-String controlPrompt({required String task, required String result, String drafts = '', String evidence = '', CrewRole? role}) {
+String controlPrompt({required String task, required String result, String drafts = '', String evidence = '', CrewRole? role, DateTime? today}) {
   String cut(String s, int n) => s.length > n ? '${s.substring(0, n)} …' : s;
   return 'Du bist die KONTROLLE im Team von Belvin. Prüfe das ERGEBNIS, bevor der Nutzer es sieht.\n'
+      '${today == null ? '' : 'Heute ist der ${today.day}.${today.month}.${today.year}.\n'}'
       'Prüfe nur Konkretes:\n'
       '- Stimmt es mit den BELEGEN überein (Zahlen, Preise, Daten, Fristen, Namen)? Erfundenes oder Widersprüchliches?\n'
+      '- Behauptet es Eigenschaften, die der Auftrag verlangt (z. B. „unterstützt X“), ohne dass sie in den BELEGEN stehen?\n'
+      '- Sind Reihenfolge, Zeitangaben und Schlussfolgerungen logisch möglich?\n'
       '- Ist der AUFTRAG erfüllt (fehlt etwas Verlangtes, z. B. Datum, Betrag, Empfänger, Enddatum einer Aktion)?\n'
       '- Passen Ton und Anrede zum Empfänger? Stehen Platzhalter wie [Name] oder XX drin?\n'
       '${role == null ? '' : '- Regeln der Rolle ${role.name}: ${role.brief.replaceFirst(RegExp(r'^ROLLE [A-ZÄÖÜ]+: '), '')}\n'}'
@@ -103,7 +108,7 @@ String controlPrompt({required String task, required String result, String draft
       'AUFTRAG: ${cut(task, 800)}\n\n'
       'ERGEBNIS:\n${cut(result, 2600)}\n'
       '${drafts.isEmpty ? '' : '\nENTWÜRFE ZUR FREIGABE:\n${cut(drafts, 1500)}\n'}'
-      '${evidence.isEmpty ? '' : '\nBELEGE (aus Werkzeugen und Dokumenten):\n${cut(evidence, 2500)}\n'}'
+      '${evidence.isEmpty ? '' : '\nBELEGE (aus Werkzeugen und Dokumenten):\n${cut(relevantEvidence(result, evidence, 4000), 4000)}\n'}'
       '\nAntworte NUR mit „OK“ – oder mit „MÄNGEL:“ und darunter höchstens 3 Zeilen, je „- “ und ein kurzer, konkreter Punkt.';
 }
 

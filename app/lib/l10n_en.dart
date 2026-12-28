@@ -849,6 +849,8 @@ const enStrings = <String, String>{
   'Wetter, Kurse, Nachrichten und Termine holt Belvin, während du noch redest. Nur Lesen, und nur, wenn das Internet dafür schon freigegeben ist.':
       'Belvin fetches weather, stock prices, news and appointments while you are still talking. Read-only, and only if the internet is already allowed for it.',
   'Sofortbefehle': 'Instant commands',
+  'Die Kontrolle sagt – bitte ansehen:': 'The review says – please have a look:',
+  'Die Kontrolle hat das gefunden, es ist berichtigt:': 'The review found this, it has been corrected:',
   'Entscheidung der Leitung': 'The lead’s decision',
   'Die Leitung liest den Auftrag und entscheidet, wer gebraucht wird …': 'The lead reads the task and decides who is needed …',
   'Keine Rolle nötig – die Leitung hat es allein erledigt.': 'No role needed – the lead did it alone.',
