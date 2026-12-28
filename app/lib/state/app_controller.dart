@@ -3542,7 +3542,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       final may = TeamRight.toolsFor(can);
       // fest zugeteilter Skill zuerst, sonst wählt Belvin passende selbst
       final fixed = (m?.skillId ?? '').isEmpty ? null : skills.enabled.where((s) => s.id == m!.skillId).firstOrNull;
-      final fits = [?fixed, if (p.useTools && fixed == null) ...relevantSkills(skills.enabled, '$sub $duty', max: 2)];
+      final fits = [if (fixed != null) fixed, if (p.useTools && fixed == null) ...relevantSkills(skills.enabled, '$sub $duty', max: 2)];
       final canBrowse = !headless && deviceOnline && (remote == null || team.chain || hub != null);
       final own = !p.useTools
           ? const <AgentTool>[]
@@ -3728,7 +3728,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           await Future.wait([
             for (final i in parallel)
               () async {
-                final b = await remoteBackend(remote);
+                final b = await remoteBackend(remote!);
                 try {
                   await work(i, b);
                 } finally {
