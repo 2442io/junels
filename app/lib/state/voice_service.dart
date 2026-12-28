@@ -455,8 +455,81 @@ class SpeechOutput {
   static const _device = MethodChannel('junels/device');
   bool _nativeClips = true;
 
+  // ------------------------------------------------------------ Leiser werden, „mhm“
+
+  bool _ducked = false;
+
+  /// Sofort leiser, sobald du hineinredest – ob Belvin ganz aufhört, entscheidet sich einen Moment später.
+  void duck(bool on) {
+    if (_ducked == on) return;
+    _ducked = on;
+    _applyVolume();
+  }
+
+  void _applyVolume() {
+    final v = _ducked ? 0.12 : 1.0;
+    if (Platform.isMacOS && _nativeClips) {
+      unawaited(_device.invokeMethod<void>('clipVolume', {'volume': v}).catchError((_) {}));
+    } else {
+      unawaited(_player.setVolume(v).catchError((Object _) {}));
+    }
+  }
+
+  final _murmurs = <String, _Clip>{};
+  bool _murmurBusy = false;
+  AudioPlayer? _murmurPlayer;
+
+  String _murmurKey(String t) => '$voiceDir|${voiceName?.call() ?? ''}|$t';
+
+  /// Kurze Laute in der aktuellen Stimme vorab erzeugen, damit sie ohne Verzögerung kommen.
+  Future<void> prepareMurmurs(List<String> words) async {
+    if (_murmurBusy || voiceDir == null) return;
+    _murmurBusy = true;
+    try {
+      for (final w in words) {
+        final k = _murmurKey(w);
+        if (_murmurs.containsKey(k) || !_finished || _queue.isNotEmpty) continue;
+        final c = await _synth(w);
+        // misslungen oder auffällig lang (Stimme verhaspelt sich bei einem Laut): lieber nicht verwenden
+        if (c?.path != null && c!.seconds < 1.6) _murmurs[k] = c;
+      }
+    } catch (e) {
+      voiceLog('Kurze Laute nicht vorbereitet: $e');
+    } finally {
+      _murmurBusy = false;
+    }
+  }
+
+  /// Einen vorbereiteten Laut leise einwerfen, ohne die Sprachausgabe zu berühren. Rückgabe: Dauer oder null.
+  Duration? murmur(String word) {
+    final c = _murmurs[_murmurKey(word)];
+    if (c == null || speaking.value || !File(c.path!).existsSync()) return null;
+    if (Platform.isMacOS && _nativeClips) {
+      unawaited(_device.invokeMethod<bool>('playClip', {'path': c.path}).then((_) {}, onError: (_) {}));
+    } else {
+      unawaited(() async {
+        try {
+          final p = _murmurPlayer ??= _newPlayer();
+          if (Platform.isAndroid) {
+            await p.setAudioContext(AudioContext(
+              android: const AudioContextAndroid(contentType: AndroidContentType.speech, usageType: AndroidUsageType.media, audioFocus: AndroidAudioFocus.none),
+            ));
+          }
+          await p.play(DeviceFileSource(c.path!), volume: 0.6);
+        } catch (e) {
+          voiceLog('Kurzer Laut nicht abgespielt: $e');
+        }
+      }());
+    }
+    return Duration(milliseconds: (c.seconds * 1000).round());
+  }
+
+  /// Wann in dieser Antwort der erste Ton zu hören war (null = noch keiner)
+  DateTime? get firstSoundAt => firstSoundMs < 0 ? null : _answerStart.add(Duration(milliseconds: firstSoundMs));
+
   void stop() {
     _generation++;
+    duck(false);
     // Stimme rechnet noch am Satz → sofort abbrechen statt CPU für verworfenen Ton zu verbrauchen
     _piper?.stopNow();
     if (Platform.isMacOS && _nativeClips) unawaited(_device.invokeMethod<void>('stopClip').catchError((_) {}));
@@ -794,6 +867,7 @@ class SpeechOutput {
     stop();
     await _piper?.dispose();
     await _player.dispose();
+    await _murmurPlayer?.dispose();
   }
 }
 

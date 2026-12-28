@@ -2455,6 +2455,19 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
+  /// Gespräch: Eine Frage war noch nicht zu Ende gesprochen – sie und die angefangene Antwort wieder entfernen,
+  /// sobald der Lauf angehalten hat (die vollständige Frage kommt gleich).
+  Future<void> withdrawSince(Conversation? c, DateTime since) async {
+    if (c == null) return;
+    final gone = [for (final e in c.entries) if (!e.time.isBefore(since)) e];
+    for (var i = 0; i < 100 && running; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+    }
+    c.entries.removeWhere(gone.contains);
+    await storage.saveConversation(c);
+    notifyListeners();
+  }
+
   // --------------------------------------------------------- Wissensbasis
 
   /// Lädt eine Webseite (optional mit Unterseiten) in die Wissensbasis.

@@ -17,6 +17,7 @@ import 'package:flutter/foundation.dart';
 
 import '../data/models.dart' show Conversation, ChatEntry, newId;
 import 'app_controller.dart';
+import 'voice_flow.dart';
 import 'voice_service.dart';
 
 enum ConvState { off, listening, hearing, transcribing, thinking, speaking }
@@ -125,7 +126,12 @@ class ConversationMode {
 
   // ---- Flüssiger Sprecherwechsel: kurze Pause → schon erkennen; ist der Satz fertig, gleich antworten,
   // klingt er unfertig („… und“), noch bis zur eingestellten Sprechpause warten.
-  static const _shortEndMs = 450;
+  static const _shortEndMs = 320;
+  final _murmurClock = MurmurClock();
+  DateTime _murmurUntil = DateTime(2000); // so lange ist ein eigenes „mhm“ zu hören
+  Float32List? _lastPcm; // Ton der laufenden Frage – falls du nach einer Atempause weitersprichst
+  DateTime _turnAt = DateTime(2000);
+  Future<void>? _withdrawing;
   final _pending = <Float32List>[];
   int _pendingGen = 0;
   DateTime? _speechEndAt;
@@ -222,6 +228,7 @@ class ConversationMode {
       }
       final audio = all;
       _pending.clear();
+      _lastPcm = audio;
       unawaited(_handleUtterance(audio, pre: text, preMs: ms));
     }());
   }
@@ -433,6 +440,7 @@ class ConversationMode {
     _liveTimer = null;
     _pending.clear();
     _live.clear();
+    _lastPcm = null;
     _pendingGen++;
     app.onConsentAsk = null;
     app.feedTag = null;
@@ -600,6 +608,51 @@ class ConversationMode {
     _manualHeard = false;
     needsName.value = _wake && !_followOpen;
     state.value = ConvState.listening;
+    if (app.settings.voiceBackchannel) unawaited(app.voice.output.prepareMurmurs(MurmurClock.words(isEnglish)));
+  }
+
+  /// „Mhm“, während du länger redest – in einer Atempause, nur mit Echo-Unterdrückung und nur, wenn Belvin gemeint ist.
+  void _maybeMurmur() {
+    if (!app.settings.voiceBackchannel || !_smartTurn || !app.voice.mic.echoCancelling || (_wake && !_followOpen)) return;
+    if (state.value != ConvState.hearing || app.voice.output.speaking.value) return;
+    final before = _pending.fold<int>(0, (n, p) => n + p.length) * 1000 ~/ 16000;
+    final now = DateTime.now();
+    final i = _murmurClock.take(now: now, speechMs: before + _vad.utteranceMs, silenceMs: _vad.silenceMs);
+    if (i == null) return;
+    final d = app.voice.output.murmur(MurmurClock.words(isEnglish)[i]);
+    if (d != null) _murmurUntil = now.add(d + const Duration(milliseconds: 200));
+  }
+
+  /// Du hast nur Luft geholt und sprichst weiter: Belvin nimmt die angefangene Antwort zurück und hört den ganzen Satz.
+  bool _takeBack() {
+    final pcm = _lastPcm;
+    final s = state.value;
+    if (pcm == null || !_smartTurn || (s != ConvState.thinking && s != ConvState.speaking)) return false;
+    if (!stillSameThought(now: DateTime.now(), speechEnd: _speechEndAt, firstSound: app.voice.output.firstSoundAt)) return false;
+    voiceLog('Weitergesprochen – Antwort zurückgenommen, höre den ganzen Satz');
+    _lastPcm = null;
+    _turn++;
+    _bargedTurn = _turn;
+    waiting.value = false;
+    app.voice.output.stop();
+    if (app.running) app.stop(isEnglish ? 'you kept talking' : 'du hast weitergesprochen');
+    _withdrawing = app.withdrawSince(target, _turnAt);
+    // im Verlauf: die halbe Frage und den Anfang der Antwort entfernen
+    final l = [...turns.value];
+    while (l.isNotEmpty && !l.last.user && !l.last.earlier) {
+      l.removeLast();
+    }
+    if (l.isNotEmpty && l.last.user && !l.last.earlier) l.removeLast();
+    turns.value = l;
+    _agentIdx = null;
+    _speakingStarted = false;
+    agentText.value = '';
+    _pendingGen++;
+    _pending
+      ..clear()
+      ..add(pcm);
+    state.value = ConvState.hearing;
+    return true;
   }
 
   /// Absender-Modus: „Ich bin fertig, antworte jetzt.“
@@ -655,7 +708,9 @@ class ConversationMode {
     // Stufe „Wie leicht unterbreche ich Belvin“: leicht / normal / nur deutlich
     final lvl = app.settings.voiceBargeLevel;
     final margin = aec ? 8 : (Platform.isMacOS ? 18 : 12);
-    _vad.extraMarginDb = s == ConvState.speaking ? margin + (lvl == 'leicht' ? -3 : (lvl == 'deutlich' ? 6 : 0)) : 0;
+    _vad.extraMarginDb = s == ConvState.speaking
+        ? margin + (lvl == 'leicht' ? -3 : (lvl == 'deutlich' ? 6 : 0))
+        : (DateTime.now().isBefore(_murmurUntil) ? 6 : 0);
     final ev = _vad.add(frame);
     voiced.value = _vad.inSpeech;
 
@@ -684,11 +739,15 @@ class ConversationMode {
     if (_vad.inSpeech && !busy) {
       _live.add(Float32List.fromList(frame));
       if (_live.length > 1500) _live.removeAt(0);
+      _maybeMurmur();
     }
     if (ev == VadEvent.speechStart) {
       // Reinreden: erst bei anhaltender Stimme unterbrechen (ein Klacken oder Rest-Echo bricht nicht ab).
       // Mit Namens-Modus unterbrechen nur der Name, „Stopp“ oder ein Tipp.
-      if (busy && _autoBargeIn) _bargeSince = DateTime.now();
+      if (busy && (_autoBargeIn || s == ConvState.thinking)) {
+        _bargeSince = DateTime.now();
+        if (_autoBargeIn) app.voice.output.duck(true); // sofort leiser
+      }
       if (!busy) {
         _onSpeechResumed();
         _live.clear();
@@ -696,11 +755,18 @@ class ConversationMode {
       if (state.value != ConvState.transcribing && !busy) state.value = ConvState.hearing;
     }
     final since = _bargeSince;
-    if (since != null && busy && _vad.inSpeech &&
-        DateTime.now().difference(since).inMilliseconds >= _bargeMs) {
+    if (since != null && busy && _vad.inSpeech && _vad.voicedMs >= 200 && s == ConvState.thinking && _takeBack()) {
       _bargeSince = null;
-      _bargeIn('Stimme erkannt');
-      state.value = ConvState.hearing;
+    } else if (since != null && busy && _autoBargeIn && _vad.inSpeech && _vad.voicedMs >= _bargeMs) {
+      _bargeSince = null;
+      if (!_takeBack()) {
+        _bargeIn('Stimme erkannt');
+        state.value = ConvState.hearing;
+      }
+    } else if (since != null && !_vad.inSpeech && ev != VadEvent.speechEnd) {
+      // nur ein Geräusch: wieder normal laut
+      _bargeSince = null;
+      app.voice.output.duck(false);
     }
     if (ev == VadEvent.speechEnd) {
       _bargeSince = null;
@@ -720,6 +786,7 @@ class ConversationMode {
 
   /// Agent verstummt und hört zu; bisher Gesprochenes bleibt im Verlauf.
   void _bargeIn([String reason = 'Tipp']) {
+    _lastPcm = null;
     if (state.value == ConvState.speaking || state.value == ConvState.thinking) voiceLog('Antwort unterbrochen: $reason');
     _turn++;
     _bargedTurn = _turn;
@@ -742,14 +809,7 @@ class ConversationMode {
   }
 
   /// Wie lange Stimme anhalten muss, bis Reinreden unterbricht (je nach Stufe).
-  int get _bargeMs {
-    final aec = app.voice.mic.echoCancelling;
-    return switch (app.settings.voiceBargeLevel) {
-      'leicht' => aec ? 180 : 350,
-      'deutlich' => aec ? 450 : 900,
-      _ => aec ? 250 : 500,
-    };
-  }
+  int get _bargeMs => bargeVoicedMs(app.settings.voiceBargeLevel, echoCancelling: app.voice.mic.echoCancelling);
 
   /// Grund fürs Unterbrechen in Worten (steht im Chat unter „gestoppt“ und im Gesprächsverlauf).
   String _whyText(String reason) {
@@ -869,6 +929,7 @@ class ConversationMode {
     userText.value = text;
     agentText.value = '';
     _addUserTurn(text);
+    _turnAt = DateTime.now();
     app.nextAhead();
     state.value = ConvState.thinking;
     _turnFuture = _respond(text, myTurn, sttMs, audioMs);
@@ -877,7 +938,10 @@ class ConversationMode {
 
   /// Namens-Modus: Während der Agent spricht, unterbricht nur der Name („Belvin, stopp“).
   Future<void> _checkInterruptByName(Float32List pcm) async {
-    if (_nameCheckBusy || pcm.length < 16000 * 0.3) return;
+    if (_nameCheckBusy || pcm.length < 16000 * 0.3) {
+      app.voice.output.duck(false);
+      return;
+    }
     _nameCheckBusy = true;
     try {
       final sw = Stopwatch()..start();
@@ -888,12 +952,16 @@ class ConversationMode {
       final stop = (s == ConvState.speaking || s == ConvState.thinking) &&
           isStopCommand(text, agentName) &&
           withoutEcho(text, app.voice.output.recentSpoken(const Duration(seconds: 15))) != null;
-      final rest = stop ? '' : stripWakeName(text, agentName);
+      // Kurzer, aber echter Einwurf („Und morgen?“) unterbricht auch ohne Namen; „mhm“ und das eigene Echo nicht
+      final words = text.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).length;
+      final cut = !stop && _autoBargeIn && s == ConvState.speaking && !isBackchannel(text) && (words >= 2 || text.endsWith('?')) &&
+          withoutEcho(text, app.voice.output.recentSpoken(const Duration(seconds: 15))) != null;
+      final rest = stop ? '' : (stripWakeName(text, agentName) ?? (cut ? text : null));
       if (rest == null || (s != ConvState.speaking && s != ConvState.thinking)) {
         if (text.isNotEmpty) voiceLog('Während der Antwort gehört, ohne Namen – weiter: "$text"');
         return;
       }
-      _bargeIn('„$agentName“ gehört: "$text"');
+      _bargeIn(cut ? 'Stimme erkannt' : '„$agentName“ gehört: "$text"');
       if (rest.isEmpty || RegExp(r'^(stopp?|halt|ruhe|still|warte|danke)\W*$', caseSensitive: false).hasMatch(rest)) {
         _followUntil = DateTime.now().add(const Duration(seconds: 12));
         _startListening();
@@ -904,6 +972,7 @@ class ConversationMode {
       voiceLog('Namensprüfung fehlgeschlagen: $e');
     } finally {
       _nameCheckBusy = false;
+      app.voice.output.duck(false);
     }
   }
 
@@ -969,6 +1038,8 @@ class ConversationMode {
   }
 
   Future<void> _respond(String text, int myTurn, int sttMs, int audioMs) async {
+    await _withdrawing;
+    _withdrawing = null;
     // Läuft noch eine andere Antwort (z. B. aus dem Chat)? Erst beenden.
     if (app.running) {
       app.stop(isEnglish ? 'new spoken question' : 'neue Frage im Gespräch');
