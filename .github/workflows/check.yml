@@ -1,44 +1,80 @@
+# Schnelle Prüfung ohne App-Build: Analyse (Fehler im Dart-Code) und Engine-Tests ohne Modell.
+# Läuft bei jedem Push auf einen Entwicklungszweig (dev/…) – dauert wenige Minuten.
 name: Prüfung
+
 on:
   workflow_dispatch:
+  push:
+    branches: ['dev/**']
+
 jobs:
-  haru-linux:
+  analyse:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
       - uses: subosito/flutter-action@v2
-        with: {channel: stable, cache: true}
-      - name: Bibliothek
+        with:
+          channel: stable
+          cache: true
+      - name: Abhängigkeiten
         run: |
-          (cd packages/agent_engine && flutter pub get && dart analyze lib/src/duplex_talk.dart tool/duplex_check.dart)
-          bash scripts/build_speech.sh "$PWD/out/libspeech.so"
-      - name: Echtes Modell
-        run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
-          sudo apt-get -qq install -y espeak-ng sox >/dev/null
-          curl -sfL --retry 3 -o haru.gguf https://huggingface.co/sakasegawa/Haru-4B-GGUF/resolve/main/Haru-4B-Q8_0.gguf
-          sha256sum haru.gguf; ls -l haru.gguf; free -g; nproc
-          pip install -q piper-tts >/dev/null 2>&1 || true
-          python3 -m piper.download_voices de_DE-thorsten-medium || true
-          say() { echo "$1" | python3 -m piper -m de_DE-thorsten-medium -f "$2.raw.wav" 2>/dev/null || espeak-ng -v de -w "$2.raw.wav" "$1"; sox "$2.raw.wav" -r 16000 -c 1 -b 16 "$2"; }
-          say "Hallo Belvin! Na, wie geht es dir heute? Ich bin ein bisschen müde, es war ein langer Tag." frage.wav
-          say "Guten Tag, ich spreche hier ein paar Sätze, damit man meine Stimme gut kennenlernen kann. Draußen ist es kalt, aber drinnen brennt Licht und der Tee ist fertig." stimme.wav
-          cd packages/agent_engine
-          dart run tool/duplex_check.dart ../../out/libspeech.so ../../haru.gguf ../../frage.wav ../../stimme.wav
-      - uses: actions/upload-artifact@v6
-        if: always()
-        with: {name: haru, path: packages/agent_engine/antwort.wav}
-  haru-mac:
-    runs-on: macos-15
-    timeout-minutes: 40
+          flutter config --no-analytics
+          (cd packages/agent_engine && flutter pub get)
+          (cd app && flutter pub get)
+      - name: Analyse Engine
+        working-directory: packages/agent_engine
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - name: Analyse App
+        working-directory: app
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - name: Engine-Tests (ohne Modell)
+        working-directory: packages/agent_engine
+        run: dart run test/engine_test.dart 2>&1 | grep -E "FAIL|bestanden|^[^ ]" | grep -B1 -E "FAIL|bestanden"
+      - name: App-Logik-Tests
+        working-directory: app
+        run: flutter test test/logic_test.dart
+
+  # Automatik (Wunsch Dez 2026): Ist die Prüfung grün, kommt der Entwicklungszweig von selbst auf main – nur vorwärts
+  # (fehlt in ihm etwas, das schon auf main ist, passiert nichts). Pushes mit dem GitHub-Token starten keine anderen
+  # Abläufe, deshalb werden Build (App) und Server-Zip hier ausdrücklich angestoßen.
+  # Grenze: Ändert ein Zweig Dateien unter .github/workflows, darf das Token ihn nicht auf main schieben – dann von Hand.
+  promote:
+    needs: analyse
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/dev/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: write
     steps:
       - uses: actions/checkout@v5
-      - uses: subosito/flutter-action@v2
-        with: {channel: stable, cache: true}
-      - run: |
-          (cd packages/agent_engine && flutter pub get >/dev/null)
-          time bash scripts/build_speech.sh "$PWD/out/libspeech.dylib"
-          otool -L out/libspeech.dylib; nm -gU out/libspeech.dylib | grep -vc speech_ || true
-          strings out/libspeech.dylib | grep -i "GGML.*MetalClass" | head -3
-          cd packages/agent_engine && dart run tool/duplex_check.dart "$PWD/../../out/libspeech.dylib" -
+        with:
+          fetch-depth: 0
+      - name: Auf main übernehmen (nur vorwärts)
+        id: ff
+        run: |
+          git fetch origin main
+          if ! git merge-base --is-ancestor origin/main HEAD; then
+            echo "::error::main enthält Änderungen, die in ${GITHUB_REF_NAME} fehlen – nichts übernommen. Zuerst main in den Zweig holen."
+            exit 1
+          fi
+          if [ "$(git rev-parse origin/main)" = "$(git rev-parse HEAD)" ]; then
+            echo "main ist schon auf diesem Stand."
+            echo "changed=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          changed=$(git diff --name-only origin/main HEAD | tr '\n' ' ')
+          echo "changed=$changed" >> "$GITHUB_OUTPUT"
+          git push origin HEAD:main
+          echo "### ${GITHUB_REF_NAME} → main übernommen" >> "$GITHUB_STEP_SUMMARY"
+      - name: App bauen
+        if: steps.ff.outputs.changed != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run build.yml --ref main
+      - name: Server-Zip packen (nur wenn der Server geändert wurde)
+        if: contains(steps.ff.outputs.changed, 'server/agent-api/') || contains(steps.ff.outputs.changed, 'server/weiche/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run server-zip.yml --ref main

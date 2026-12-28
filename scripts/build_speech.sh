@@ -29,5 +29,6 @@ cp "$LIB" "$DEST"
 if [ "$(uname)" = Darwin ]; then
   install_name_tool -id "@rpath/$(basename "$DEST")" "$DEST"
   strip -x "$DEST" || true
+  codesign --force -s - "$DEST"
 fi
 echo "speech.cpp gebaut: $DEST ($(du -h "$DEST" | cut -f1))"

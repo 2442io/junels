@@ -41,6 +41,7 @@ import 'loose_ends.dart';
 import 'conversation_mode.dart';
 import 'browser_service.dart';
 import 'device_auth.dart';
+import 'duplex_voice.dart';
 import 'computer_use.dart';
 import 'device_bridge.dart';
 import 'guide.dart';
@@ -1839,6 +1840,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       bool? smartTurn,
       bool? backchannel,
       bool? ahead,
+      bool? duplex,
       bool? voiceModel,
       String? bargeLevel,
       double? rate}) async {
@@ -1856,6 +1858,10 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     if (smartTurn != null) settings.voiceSmartTurn = smartTurn;
     if (backchannel != null) settings.voiceBackchannel = backchannel;
     if (ahead != null) settings.voiceAhead = ahead;
+    if (duplex != null) {
+      settings.voiceDuplex = duplex;
+      if (!duplex) conversation.duplex.stop();
+    }
     if (smartVad != null) settings.voiceSmartVad = smartVad;
     if (agentName != null && agentName.trim().isNotEmpty) settings.agentName = agentName.trim();
     if (wakeWord != null) settings.voiceWakeWord = wakeWord;
@@ -1864,6 +1870,44 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     if (nearField != null) settings.voiceNearField = nearField;
     await storage.saveSettings(settings);
     conversation.applySettings();
+    if (duplex == true && conversation.active) unawaited(conversation.duplex.start());
+    notifyListeners();
+  }
+
+  /// Haru-4B laden (Versuch am Mac). Eigener Weg: Das Modell läuft nicht in llama.cpp und gehört nicht in die Modell-Liste.
+  Future<void> downloadHaru() async {
+    if (downloads[haruEntry.id]?.active ?? false) return;
+    final st = DownloadState(haruEntry);
+    downloads[haruEntry.id] = st;
+    notifyListeners();
+    unawaited(BackgroundWork.begin('dl-${haruEntry.id}', 'Lade ${haruEntry.name} herunter …'));
+    try {
+      if (freeDisk > 0 && freeDisk < haruEntry.sizeBytes * 1.1) throw Exception(tr('Zu wenig freier Speicherplatz.'));
+      Directory(conversation.duplex.modelPath).parent.createSync(recursive: true);
+      await _downloader.download(haruEntry.url, conversation.duplex.modelPath, cancel: st.cancel, onProgress: (p) {
+        st.progress = p;
+        notifyListeners();
+      });
+      downloads.remove(haruEntry.id);
+      appLog('Modelle', 'Haru-4B geladen');
+      await setVoiceOptions(duplex: true);
+    } catch (e) {
+      st.error = '$e';
+      appLog('Modelle', 'Haru-4B: $e', error: true);
+    } finally {
+      unawaited(BackgroundWork.end('dl-${haruEntry.id}'));
+      refreshFreeDisk();
+      notifyListeners();
+    }
+  }
+
+  Future<void> removeHaru() async {
+    settings.voiceDuplex = false;
+    await storage.saveSettings(settings);
+    await conversation.duplex.dispose();
+    final f = File(conversation.duplex.modelPath);
+    if (f.existsSync()) await f.delete();
+    refreshFreeDisk();
     notifyListeners();
   }
 

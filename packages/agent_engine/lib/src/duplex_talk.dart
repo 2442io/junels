@@ -96,6 +96,7 @@ class DuplexTalk {
   Completer<void>? _opening;
 
   void _on(dynamic m) {
+    if (_ended.isClosed) return;
     if (m is (int, Float32List, String, int)) {
       if (m.$1 != _talk) return;
       _heardMs = m.$4;

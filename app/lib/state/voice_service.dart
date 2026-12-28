@@ -475,6 +475,9 @@ class SpeechOutput {
     }
   }
 
+  /// Text als Datei in der aktuellen Stimme (ohne Abspielen), null = Gerätestimme.
+  Future<String?> render(String text) async => (await _synth(text))?.path;
+
   final _murmurs = <String, _Clip>{};
   bool _murmurBusy = false;
   AudioPlayer? _murmurPlayer;

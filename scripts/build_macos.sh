@@ -45,6 +45,10 @@ cat > "$HELP/Contents/Info.plist" <<PLIST
 PLIST
 echo "==> Belvin Helfer gebaut"
 
+# ---- Haru (hört und spricht gleichzeitig): eigene Bibliothek, wird nur geladen, wenn man den Versuch einschaltet.
+# Misslingt der Bau, erscheint die App trotzdem – der Schalter meldet dann, dass es hier nicht geht.
+bash "$ROOT/scripts/build_speech.sh" "$APP/Contents/Frameworks/libbelvinspeech.dylib" || echo "::warning::Haru-Bibliothek nicht gebaut"
+
 if [ -n "${DEVELOPER_ID:-}" ]; then
   echo "==> Signiere mit $DEVELOPER_ID"
   # Helfer zuerst und ohne Sandbox – nicht mit --deep (das gäbe ihm die Sandbox der App)

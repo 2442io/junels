@@ -583,6 +583,13 @@ enum JunelsDevice {
         // Läuft die Sprachverarbeitung (Gespräch), über dieselbe Audio-Engine spielen – nur dann kennt die
         // Echo-Unterdrückung den Ton und zieht ihn aus dem Mikrofon heraus
         if JunelsVoiceIO.shared.running { JunelsVoiceIO.shared.play(path, result) } else { JunelsAudio.play(path, result) }
+      case "talkPcm":
+        // Laufender Ton eines Modells, das gleichzeitig hört und spricht (24 kHz mono)
+        if let d = (a["pcm"] as? FlutterStandardTypedData)?.data { JunelsVoiceIO.shared.talk(d) }
+        result(nil)
+      case "talkStop":
+        JunelsVoiceIO.shared.talkStop()
+        result(nil)
       case "clipVolume":
         // Sofort leiser, wenn jemand hineinredet (und wieder lauter)
         let v = Float(a["volume"] as? Double ?? 1)
@@ -861,6 +868,10 @@ final class JunelsVoiceIO: NSObject, FlutterStreamHandler {
   static let shared = JunelsVoiceIO()
   private var engine = AVAudioEngine()
   private var player = AVAudioPlayerNode()
+  private var talker = AVAudioPlayerNode()
+  private let talkFormat = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 24000, channels: 1, interleaved: false)!
+  private var talkQueued = 0
+  private var talkRound = 0
   private var attached = false
   private var sink: FlutterEventSink?
   private var converter: AVAudioConverter?
@@ -916,7 +927,10 @@ final class JunelsVoiceIO: NSObject, FlutterStreamHandler {
         AVAudioVoiceProcessingOtherAudioDuckingConfiguration(enableAdvancedDucking: false, duckingLevel: .min)
     }
     engine.attach(player)
+    talker = AVAudioPlayerNode()
+    engine.attach(talker)
     attached = true
+    engine.connect(talker, to: engine.mainMixerNode, format: talkFormat)
     engine.connect(player, to: engine.mainMixerNode, format: nil)
     let inFormat = input.outputFormat(forBus: 0)
     guard inFormat.sampleRate > 0, let conv = AVAudioConverter(from: inFormat, to: outFormat) else {
@@ -934,6 +948,7 @@ final class JunelsVoiceIO: NSObject, FlutterStreamHandler {
 
   func stop() {
     stopPlay()
+    talkStop()
     if attached || running {
       engine.inputNode.removeTap(onBus: 0)
       engine.stop()
@@ -993,6 +1008,34 @@ final class JunelsVoiceIO: NSObject, FlutterStreamHandler {
   func setVolume(_ v: Float) {
     volume = v
     if attached { player.volume = v }
+  }
+
+  /// Ein Stück laufenden Ton anhängen. Beginnt eine Rede neu, kommt ein kurzer Vorlauf davor, damit es nicht stottert.
+  func talk(_ data: Data) {
+    guard running, attached else { return }
+    let n = data.count / MemoryLayout<Float>.size
+    let lead = talkQueued == 0 ? 1920 : 0 // 80 ms
+    guard n > 0, let buf = AVAudioPCMBuffer(pcmFormat: talkFormat, frameCapacity: AVAudioFrameCount(n + lead)), let ch = buf.floatChannelData else { return }
+    buf.frameLength = AVAudioFrameCount(n + lead)
+    for i in 0..<lead { ch[0][i] = 0 }
+    data.withUnsafeBytes { raw in
+      if let p = raw.bindMemory(to: Float.self).baseAddress { (ch[0] + lead).update(from: p, count: n) }
+    }
+    talkQueued += 1
+    let round = talkRound
+    talker.scheduleBuffer(buf, completionCallbackType: .dataPlayedBack) { [weak self] _ in
+      DispatchQueue.main.async {
+        guard let self = self, self.talkRound == round else { return }
+        self.talkQueued -= 1
+      }
+    }
+    if !talker.isPlaying { talker.play() }
+  }
+
+  func talkStop() {
+    talkRound += 1
+    talkQueued = 0
+    if attached { talker.stop() }
   }
 
   func stopPlay() {

@@ -89,6 +89,7 @@ class UsageStats {
 
   static const fastLabels = {
     'sofort': 'Sofortbefehle',
+    'haru': 'Plauderei (Haru)',
     'kalender': 'Termine',
     'wetter': 'Wetter',
     'kurs': 'Börsenkurse',

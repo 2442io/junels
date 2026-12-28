@@ -17,6 +17,7 @@ import 'package:flutter/foundation.dart';
 
 import '../data/models.dart' show Conversation, ChatEntry, newId;
 import 'app_controller.dart';
+import 'duplex_voice.dart';
 import 'voice_flow.dart';
 import 'voice_service.dart';
 
@@ -52,8 +53,52 @@ class VoiceTurn {
 class ConversationMode {
   ConversationMode(this.app) {
     agentText.addListener(_syncAgent);
+    duplex.onText = _haruSays;
   }
   final AppController app;
+
+  /// Versuch: Haru-4B plaudert, Belvin übernimmt Fragen und Aufträge (nur Mac)
+  late final duplex = DuplexVoice(app);
+  ChatEntry? _chatter; // laufender Haru-Beitrag im Chat
+
+  void _haruSays(String text) {
+    if (state.value == ConvState.thinking || state.value == ConvState.speaking) return;
+    var e = _chatter;
+    if (e == null) {
+      if (text.trim().isEmpty) return;
+      final c = target;
+      if (c == null) return;
+      e = _chatter = ChatEntry(role: 'assistant', text: '', fast: 'haru');
+      c.entries.add(e);
+      _agentIdx = null;
+      agentText.value = '';
+    }
+    e.text = '${e.text}$text'.replaceAll(RegExp(r'\s+'), ' ').trimLeft();
+    agentText.value = e.text;
+  }
+
+  /// Plauderei: dein Satz kommt in den Verlauf, Haru antwortet.
+  void _smallTalk(String text) {
+    userText.value = text;
+    _closeChatter();
+    _addUserTurn(text);
+    final c = target;
+    if (c != null) {
+      c.entries.add(ChatEntry(role: 'user', text: text));
+      c.updated = DateTime.now();
+      unawaited(app.storage.saveConversation(c));
+    }
+    if (duplex.gate.closed) unawaited(duplex.resume(asked: text));
+    duplex.release();
+    _startListening();
+  }
+
+  void _closeChatter() {
+    if (_chatter == null) return;
+    _chatter = null;
+    final c = target;
+    if (c != null) unawaited(app.storage.saveConversation(c));
+  }
 
   /// Verlauf dieses Gesprächs: was du gesagt hast und was Belvin geantwortet hat – zum Nachlesen und Scrollen.
   final turns = ValueNotifier<List<VoiceTurn>>(const []);
@@ -192,6 +237,7 @@ class ConversationMode {
 
   /// Äußerung (vorläufig) zu Ende: schon erkennen, dann je nach Satz gleich antworten oder kurz weiter zuhören.
   void _onShortEnd(Float32List pcm) {
+    duplex.hold();
     _speechEndAt = DateTime.now();
     _pending.add(pcm);
     _live.clear();
@@ -222,6 +268,7 @@ class ConversationMode {
       if (!soundsComplete(text) && waited < full) {
         // unfertig: noch zuhören – spricht der Nutzer weiter, wird angehängt
         _prepareAhead(text, paused: true);
+        duplex.release();
         state.value = ConvState.hearing;
         await Future<void>.delayed(Duration(milliseconds: full - waited));
         if (gen != _pendingGen || !active || _vad.inSpeech) return;
@@ -385,6 +432,7 @@ class ConversationMode {
     needsName.value = false;
     state.value = ConvState.listening;
     await app.voice.mic.start(_onFrame, echoCancel: true);
+    unawaited(duplex.start());
     // Manche Android-Geräte beenden die Aufnahme, wenn die Sprachausgabe läuft → neu starten
     _watchdog?.cancel();
     _watchdog = Timer.periodic(const Duration(seconds: 1), (_) => _checkMic());
@@ -452,6 +500,8 @@ class ConversationMode {
     app.voiceConsentHandler = null;
     answerConsent(NetworkChoice.deny);
     _turn++;
+    _closeChatter();
+    duplex.stop();
     state.value = ConvState.off;
     waiting.value = false;
     await app.voice.mic.stop();
@@ -590,6 +640,8 @@ class ConversationMode {
     if (s == ConvState.transcribing) voiceLog('Erkennung verworfen: Tipp');
     _bargeIn();
     app.voice.output.stop(); // auch Ton, der nach dem Antwortende noch läuft
+    duplex.silence();
+    if (duplex.active.value && duplex.gate.closed) unawaited(duplex.resume());
     // Was das Mikrofon während der Antwort aufgenommen hat (Nachhall der eigenen Stimme), nicht als neue Frage nehmen
     _vad.reset();
     _silero?.reset();
@@ -612,12 +664,14 @@ class ConversationMode {
     _manualBuf.clear();
     _manualHeard = false;
     needsName.value = _wake && !_followOpen;
+    if (duplex.gate.holding) duplex.release();
     state.value = ConvState.listening;
     if (app.settings.voiceBackchannel) unawaited(app.voice.output.prepareMurmurs(MurmurClock.words(isEnglish)));
   }
 
   /// „Mhm“, während du länger redest – in einer Atempause, nur mit Echo-Unterdrückung und nur, wenn Belvin gemeint ist.
   void _maybeMurmur() {
+    if (duplex.active.value) return; // Haru sagt selbst „mhm“
     if (!app.settings.voiceBackchannel || !_smartTurn || !app.voice.mic.echoCancelling || (_wake && !_followOpen)) return;
     if (state.value != ConvState.hearing || app.voice.output.speaking.value) return;
     final before = _pending.fold<int>(0, (n, p) => n + p.length) * 1000 ~/ 16000;
@@ -706,7 +760,8 @@ class ConversationMode {
   void _onFrame(Float32List frame) {
     if (!active || muted.value) return;
     final s = state.value;
-    if (s == ConvState.speaking || app.voice.output.speaking.value) _speakingUntil = DateTime.now();
+    duplex.hear(frame);
+    if (s == ConvState.speaking || app.voice.output.speaking.value || duplex.speaking) _speakingUntil = DateTime.now();
     // Während der Agent spricht, höhere Schwelle (Rest-Echo der eigenen Stimme).
     // Mit Echo-Unterdrückung reicht wenig, ohne (Mac-Ersatzweg) braucht es viel
     final aec = app.voice.mic.echoCancelling;
@@ -715,7 +770,7 @@ class ConversationMode {
     final margin = aec ? 8 : (Platform.isMacOS ? 18 : 12);
     _vad.extraMarginDb = s == ConvState.speaking
         ? margin + (lvl == 'leicht' ? -3 : (lvl == 'deutlich' ? 6 : 0))
-        : (DateTime.now().isBefore(_murmurUntil) ? 6 : 0);
+        : (duplex.speaking ? margin : (DateTime.now().isBefore(_murmurUntil) ? 6 : 0));
     final ev = _vad.add(frame);
     voiced.value = _vad.inSpeech;
 
@@ -882,7 +937,7 @@ class ConversationMode {
     // sagt („Ich meinte das Bundesrechenzentrum in Wien“), ist kein Echo.
     final startedAt = DateTime.now().subtract(Duration(milliseconds: audioMs + sttMs + 300));
     final overlap = _speakingUntil.isAfter(startedAt.subtract(const Duration(milliseconds: 1200)));
-    final own = overlap ? withoutEcho(text, app.voice.output.recentSpoken(const Duration(seconds: 12))) : text;
+    final own = overlap ? withoutEcho(text, [...app.voice.output.recentSpoken(const Duration(seconds: 12)), ...duplex.recent(const Duration(seconds: 12))]) : text;
     if (own == null) {
       voiceLog('Eigenes Echo ignoriert: "$text"');
       _startListening();
@@ -907,6 +962,11 @@ class ConversationMode {
         return;
       }
       if (rest != null) text = rest;
+    }
+    if (duplex.active.value && pendingSkill.value == null) {
+      if (isBackchannel(text)) return _startListening(); // „mhm“ hat Haru schon gehört
+      if (!isStopCommand(text, agentName) && !talkNeedsBelvin(text, name: agentName)) return _smallTalk(text);
+      if (isStopCommand(text, agentName)) duplex.silence();
     }
     await _startTurn(text, myTurn, sttMs, audioMs);
   }
@@ -937,8 +997,11 @@ class ConversationMode {
     _turnAt = DateTime.now();
     app.nextAhead();
     state.value = ConvState.thinking;
+    _closeChatter();
+    duplex.handOver();
     _turnFuture = _respond(text, myTurn, sttMs, audioMs);
     await _turnFuture;
+    if (duplex.active.value && myTurn == _turn && active) unawaited(duplex.resume(asked: text, answered: agentText.value));
   }
 
   /// Namens-Modus: Während der Agent spricht, unterbricht nur der Name („Belvin, stopp“).
