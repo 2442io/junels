@@ -2048,6 +2048,128 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
   });
 
   group('Agent-Teams (1.224)', () {
+    test('Arbeitsweise: speichern, klonen, ältere Teams bleiben Agenten', () {
+      final t = AgentTeam(id: 't1', name: 'Finanzen')..way = TeamWay.mixed;
+      t.add('p1');
+      t.add('p2');
+      t.members.first
+        ..asSkill = true
+        ..skillId = 'b-x'
+        ..checklist = '- [ ] Quelle dabei\n\n* Frist genannt';
+      final back = AgentTeam.fromJson((jsonDecode(jsonEncode(t.toJson())) as Map).cast()).clone('t2', 'Kopie');
+      expect(back.way, TeamWay.mixed);
+      expect((back.members.first.asSkill, back.members.first.skillId), (true, 'b-x'));
+      expect(back.members.first.checks, ['Quelle dabei', 'Frist genannt']);
+      expect([for (final m in back.members) back.usesAsSkill(m)], [true, false]);
+      expect([for (final m in (back..way = TeamWay.skills).members) back.usesAsSkill(m)], [true, true]);
+      expect([for (final m in (back..way = TeamWay.agents).members) back.usesAsSkill(m)], [false, false]);
+      expect(AgentTeam.fromJson({'id': 'alt', 'name': 'Alt'}).way, TeamWay.agents);
+      final seat = TeamRun.fromJson('t1', TeamRun('t1', 'x', [TeamSeat('p1', 'Zahlen', skill: true)]).toJson())!.seats.single;
+      expect(seat.skill, isTrue);
+    });
+
+    test('Leitung holt nur Rollen, die passen', () {
+      final p = teamHubPrompt('Finanzen', [('Zahlen', 'rechnen', true), ('Recht', '', false)], 'Kredit umschulden');
+      expect(p, allOf(contains('Zahlen (SKILL)'), contains('Recht (AGENT)'), contains('KEINE')));
+      expect(teamNeedsNoRole('**KEINE**'), isTrue);
+      expect(teamNeedsNoRole('Zahlen: Keine Annahmen treffen'), isFalse);
+      const roles = [('Zahlen', 'Ersparnis durchrechnen'), ('Recht', 'Verträge und Fristen prüfen'), ('Texte', 'schreiben')];
+      expect(teamRolesFor('Welche Fristen hat mein Vertrag?', roles), [1]);
+      expect(teamRolesFor('Hallo', roles), isEmpty);
+    });
+
+    test('Durchgehendes Gespräch der Leitung: wechselt sich ab und bleibt kurz genug', () {
+      TeamSeat s(String n, String r, {bool skill = true}) => TeamSeat(n, n, skill: skill)
+        ..task = 'Teil $n'
+        ..result = r;
+      expect(teamHubHistory('A', const []), isEmpty);
+      final h = teamHubHistory('A', [s('Zahlen', 'x' * 9000, skill: false), s('Recht', 'y' * 9000)], maxChars: 6000);
+      expect([for (final m in h) m.$1], [true, false, true, false, true, false]);
+      expect(h.fold<int>(0, (n, m) => n + m.$2.length), lessThan(6500));
+      expect(h[2].$2, contains('Zuarbeit von Agent „Zahlen“'));
+    });
+
+    testWidgets('Ein Agent mit Skills und gemischt: ganzer Lauf', (tester) async {
+      final old = PathProviderPlatform.instance;
+      PathProviderPlatform.instance = _TestPaths(Directory.systemTemp.createTempSync('belvin_hub').path);
+      addTearDown(() => PathProviderPlatform.instance = old);
+      final onError = FlutterError.onError;
+      FlutterError.onError = (d) => d.exception is MissingPluginException && '${d.exception}'.contains('audioplayers') ? null : onError?.call(d);
+      addTearDown(() => FlutterError.onError = onError);
+      final http = HttpOverrides.current;
+      HttpOverrides.global = null;
+      addTearDown(() => HttpOverrides.global = http);
+      await tester.runAsync(() async {
+        final asked = <List<Map<String, dynamic>>>[];
+        var plan = 'Recht: Prüfe die Frist.\nZahlen: Rechne die Ersparnis aus.';
+        final srv = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+        srv.listen((r) async {
+          final j = jsonDecode(await utf8.decoder.bind(r).join()) as Map;
+          final msgs = [for (final m in j['messages'] as List) (m as Map).cast<String, dynamic>()];
+          asked.add(msgs);
+          final all = msgs.map((m) => '${m['content']}').join('\n'), last = '${msgs.last['content']}';
+          final out = last.contains('ROLLEN:')
+              ? plan
+              : last.contains('Prüfe die Frist') ? 'FRISTERGEBNIS 14 Tage' : last.contains('Rechne die Ersparnis') ? 'ZAHLENERGEBNIS 1200' : 'Fertige Antwort mit allem, was wichtig ist.';
+          expect(all, isNotEmpty);
+          r.response.headers.contentType = ContentType('text', 'event-stream', charset: 'utf-8');
+          r.response.write('data: ${jsonEncode({'choices': [{'delta': {'content': out}, 'finish_reason': null}]})}\n\n');
+          r.response.write('data: ${jsonEncode({'choices': [{'delta': {}, 'finish_reason': 'stop'}]})}\n\ndata: [DONE]\n\n');
+          await r.response.close();
+        });
+        final app = AppController()..headless = true;
+        await app.init();
+        app.settings.providers = [
+          ProviderConfig(id: 'test', name: 'Test', kind: ProviderKind.compatible, baseUrl: 'http://127.0.0.1:${srv.port}/v1', model: 'test', onPrem: true).toJson()
+        ];
+        app.settings.subtaskModel = 'p:test';
+        for (final (id, name, prompt) in [('r1', 'Zahlen', 'ANLEITUNGZAHLEN'), ('r2', 'Recht', 'ANLEITUNGRECHT'), ('r3', 'Texte', 'ANLEITUNGTEXTE')]) {
+          app.profiles.add(AgentProfile(id: id, name: name, systemPrompt: prompt, useTools: false));
+        }
+        final team = AgentTeam(id: 'hub', name: 'Hub', review: false)..way = TeamWay.skills;
+        for (final id in ['r1', 'r2', 'r3']) {
+          team.add(id);
+        }
+        team.members[1].checklist = 'Frist mit Datum';
+        await app.runTeam(team, 'Soll ich den Kredit umschulden?');
+        var run = app.teamBoard.run!;
+        expect(run.end, TeamEnd.ok, reason: run.reason);
+        expect([for (final s in run.seats) s.state], ['fertig', 'fertig', 'frei'], reason: 'nur die gewählten Rollen arbeiten');
+        expect(asked.length, 4, reason: 'Auswahl, zwei Skills, Ergebnis');
+        String text(int i) => asked[i].map((m) => m['content']).join('\n');
+        expect(text(1), allOf(contains('ANLEITUNGRECHT'), contains('Frist mit Datum'), isNot(contains('ANLEITUNGZAHLEN'))));
+        expect(text(2), allOf(contains('ANLEITUNGZAHLEN'), contains('FRISTERGEBNIS'), isNot(contains('ANLEITUNGRECHT'))), reason: 'gleiches Gespräch, andere Anleitung');
+        expect([for (final m in asked[2]) m['role']], ['system', 'user', 'assistant', 'user', 'assistant', 'user']);
+        expect(app.current!.entries.last.text, contains('Fertige Antwort'));
+
+        // gemischt: Recht als eigener Agent, Zahlen als Skill
+        asked.clear();
+        team
+          ..way = TeamWay.mixed
+          ..members[0].asSkill = true;
+        await app.runTeam(team, 'Soll ich den Kredit umschulden?');
+        run = app.teamBoard.run!;
+        expect([for (final s in run.seats) s.skill], [true, false, false]);
+        expect(asked[1].where((m) => m['role'] == 'assistant'), isEmpty, reason: 'eigener Agent mit eigenem Kontext');
+        expect(text(2), contains('Zuarbeit von Agent „Recht“'));
+
+        // keine Rolle nötig: Leitung allein
+        asked.clear();
+        plan = 'KEINE';
+        await app.runTeam(team, 'Sag kurz Hallo');
+        run = app.teamBoard.run!;
+        expect(run.end, TeamEnd.ok, reason: run.reason);
+        expect(asked.length, 2);
+
+        // Rolle als Skill für den Chat
+        final s = app.saveRoleAsSkill(team.members[1]);
+        expect(s.instructions, allOf(contains('ANLEITUNGRECHT'), contains('Frist mit Datum')));
+        expect(app.skills.byCommand(s.command)?.name, 'Recht');
+        await srv.close(force: true);
+      });
+      FlutterError.onError = onError;
+    });
+
     test('Team: höchstens 8 Mitglieder, jedes Profil einmal, Befehl aus dem Namen', () {
       final t = AgentTeam(id: 't1', name: 'Finanzen & Recht');
       for (var i = 0; i < 10; i++) {

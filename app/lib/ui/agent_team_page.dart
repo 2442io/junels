@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import '../data/models.dart';
 import '../l10n.dart';
 import '../state/agent_teams.dart';
+import '../state/skills.dart' show Skill;
 import '../state/app_controller.dart';
 import '../state/app_scope.dart';
 import '../state/team_reports.dart';
@@ -196,6 +197,8 @@ class _AgentTeamPageState extends State<AgentTeamPage> {
                   members: [for (final m in members) (teamShownName(nameOf(m)), [app.teamDuty(m), if (m.can.isNotEmpty) '${tr('Darf')}: ${[for (final r in TeamRight.all) if (m.can.contains(r.id)) tr(r.label)].join(', ')}'].where((x) => x.isNotEmpty).join(' · '))],
                   run: run,
                   ids: [for (final m in members) m.profileId],
+                  way: team.way,
+                  asSkill: [for (final m in members) team.usesAsSkill(m)],
                   onReport: report,
                   review: team.review,
                   command: team.command,
@@ -231,12 +234,25 @@ class _AgentTeamPageState extends State<AgentTeamPage> {
                         ]),
                       ),
                     const SizedBox(height: 8),
+                    _WayPicker(
+                      way: team.way,
+                      locked: active,
+                      onChanged: (w) {
+                        team.way = w;
+                        // gemischt: ohne Auswahl wären alle Rollen Agenten – dann bliebe es beim Alten
+                        if (w == TeamWay.mixed && !team.members.any((m) => m.asSkill)) setState(() => _membersOpen = true);
+                        app.saveTeam(team);
+                      },
+                    ),
+                    const SizedBox(height: 10),
                     TextField(
                       controller: _task,
                       minLines: 2,
                       maxLines: 6,
                       decoration: InputDecoration(
-                        hintText: tr('Was soll das Team erledigen? Die Leitung verteilt, jedes Mitglied arbeitet mit seinem Profil.'),
+                        hintText: team.way == TeamWay.agents
+                            ? tr('Was soll das Team erledigen? Die Leitung verteilt, jedes Mitglied arbeitet mit seinem Profil.')
+                            : tr('Was soll erledigt werden? Die Leitung holt sich nur die Rollen, die der Auftrag braucht.'),
                       ),
                     ),
                     // Auftrag mit KI verbessern – mit Rückgängig
@@ -512,6 +528,12 @@ class _AgentTeamPageState extends State<AgentTeamPage> {
                     index: i,
                     name: teamShownName(app.profiles.where((p) => p.id == team.members[i].profileId).firstOrNull?.name ?? tr('(Profil gelöscht)')),
                     locked: active,
+                    way: team.way,
+                    skills: app.roleSkills,
+                    onSaveAsSkill: () {
+                      final s = app.saveRoleAsSkill(team.members[i]);
+                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${tr('Als Skill gespeichert')}: ${s.name} – ${tr('im Chat mit')} /${s.command}')));
+                    },
                     suggested: app.teamDuty(TeamMember(profileId: team.members[i].profileId)),
                     onEdit: () {
                       final p = app.profiles.where((p) => p.id == team.members[i].profileId).firstOrNull;
@@ -525,7 +547,8 @@ class _AgentTeamPageState extends State<AgentTeamPage> {
                   ),
                 ],
                 const SizedBox(height: 8),
-                SwitchListTile(
+                // Ein Agent mit Skills arbeitet immer in einem durchgehenden Gespräch – dort gibt es nichts einzustellen
+                if (team.way != TeamWay.skills) SwitchListTile(
                   contentPadding: const EdgeInsets.symmetric(horizontal: 4),
                   title: Text(tr('Aufeinander aufbauen')),
                   subtitle: Text(tr('Die Mitglieder arbeiten der Reihe nach, jedes sieht die Beiträge davor – die Reihenfolge der Mitglieder zählt. '
@@ -597,7 +620,16 @@ class _MemberRow extends StatefulWidget {
       required this.onChanged,
       required this.onRemove,
       required this.onEdit,
+      this.way = TeamWay.agents,
+      this.skills = const [],
+      this.onSaveAsSkill,
       this.suggested = ''});
+
+  final TeamWay way;
+
+  /// Skills, die man dieser Rolle fest zuteilen kann
+  final List<Skill> skills;
+  final VoidCallback? onSaveAsSkill;
 
   /// Zuständigkeit, die Belvin aus dem System-Prompt dieses Agents ableitet – gilt, solange das Feld leer ist.
   final String suggested;
@@ -614,6 +646,31 @@ class _MemberRow extends StatefulWidget {
 }
 
 class _MemberRowState extends State<_MemberRow> {
+  Future<void> _editChecklist() async {
+    final ctrl = TextEditingController(text: widget.member.checklist);
+    final v = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('${tr('Checkliste')}: ${widget.name}'),
+        content: SizedBox(
+          width: 460,
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(tr('Ein Punkt je Zeile. Belvin geht die Liste durch, bevor diese Rolle ihr Ergebnis abgibt.'), style: Theme.of(ctx).textTheme.bodySmall),
+            const SizedBox(height: 10),
+            TextField(controller: ctrl, autofocus: true, minLines: 4, maxLines: 10, decoration: InputDecoration(hintText: tr('Jede Zahl hat eine Quelle\nFristen mit Datum genannt\nRisiken stehen dabei'))),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Abbrechen'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text), child: Text(tr('Speichern'))),
+        ],
+      ),
+    );
+    if (v == null || !mounted) return;
+    setState(() => widget.member.checklist = v.trim());
+    widget.onChanged();
+  }
+
   late final _duty = TextEditingController(text: widget.member.duty);
 
   @override
@@ -662,6 +719,67 @@ class _MemberRowState extends State<_MemberRow> {
                   widget.onChanged();
                 },
               ),
+              // Agent oder Skill der Leitung – nur bei „Agenten mit Skills“ je Rolle wählbar
+              if (widget.way == TeamWay.mixed)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2, bottom: 6),
+                  child: Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                    Text(tr('Arbeitet als:'), style: Theme.of(context).textTheme.labelSmall?.copyWith(color: AppColors.of(context).muted)),
+                    for (final skill in const [false, true])
+                      ChoiceChip(
+                        avatar: Icon(skill ? Icons.auto_awesome : Icons.smart_toy_outlined, size: 15),
+                        label: Text(skill ? tr('Skill') : tr('Agent'), style: const TextStyle(fontSize: 11.5)),
+                        showCheckmark: false,
+                        visualDensity: VisualDensity.compact,
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        selected: m.asSkill == skill,
+                        onSelected: widget.locked
+                            ? null
+                            : (_) {
+                                m.asSkill = skill;
+                                widget.onChanged();
+                              },
+                      ),
+                  ]),
+                ),
+              // Fester Skill (Anleitung, Vorlage) und Checkliste dieser Rolle
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Wrap(spacing: 6, runSpacing: 4, children: [
+                  PopupMenuButton<String>(
+                    enabled: !widget.locked,
+                    tooltip: tr('Skill mit Anleitung und Vorlage fest zuteilen'),
+                    onSelected: (id) {
+                      m.skillId = id == '-' ? '' : id;
+                      widget.onChanged();
+                    },
+                    itemBuilder: (_) => [
+                      CheckedPopupMenuItem(value: '-', checked: m.skillId.isEmpty, child: Text(tr('Belvin wählt passende selbst'))),
+                      const PopupMenuDivider(),
+                      for (final s in widget.skills) CheckedPopupMenuItem(value: s.id, checked: m.skillId == s.id, child: Text(tr(s.name))),
+                    ],
+                    child: _RoleChip(
+                      icon: Icons.description_outlined,
+                      text: switch (widget.skills.where((s) => s.id == m.skillId).firstOrNull) {
+                        final s? => '${tr('Anleitung')}: ${tr(s.name)}',
+                        _ => '${tr('Anleitung')}: ${tr('automatisch')}',
+                      },
+                      on: m.skillId.isNotEmpty,
+                    ),
+                  ),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: widget.locked ? null : _editChecklist,
+                    child: _RoleChip(icon: Icons.checklist, text: m.checks.isEmpty ? tr('Checkliste') : '${tr('Checkliste')} (${m.checks.length})', on: m.checks.isNotEmpty),
+                  ),
+                  if (widget.onSaveAsSkill != null)
+                    InkWell(
+                      borderRadius: BorderRadius.circular(8),
+                      onTap: widget.locked ? null : widget.onSaveAsSkill,
+                      child: _RoleChip(icon: Icons.bookmark_add_outlined, text: tr('Als Skill speichern')),
+                    ),
+                ]),
+              ),
               // Darf ausführen: je Mitglied einzeln. Senden bleibt ein Entwurf, den du freigibst.
               Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
                 Text(tr('Darf:'), style: Theme.of(context).textTheme.labelSmall?.copyWith(color: AppColors.of(context).muted)),
@@ -695,6 +813,58 @@ class _MemberRowState extends State<_MemberRow> {
       ),
     );
   }
+}
+
+/// Kleine Schaltfläche in der Rollen-Zeile
+class _RoleChip extends StatelessWidget {
+  const _RoleChip({required this.icon, required this.text, this.on = false});
+  final IconData icon;
+  final String text;
+  final bool on;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), color: on ? c.violetSoft : null, border: Border.all(color: on ? c.violet : c.border)),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(icon, size: 14, color: on ? c.violet : c.muted),
+        const SizedBox(width: 5),
+        Flexible(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, color: on ? c.violet : c.muted))),
+      ]),
+    );
+  }
+}
+
+/// Arbeitsweise wählen: mehrere Agenten, ein Agent mit Skills, oder gemischt.
+class _WayPicker extends StatelessWidget {
+  const _WayPicker({required this.way, required this.locked, required this.onChanged});
+  final TeamWay way;
+  final bool locked;
+  final ValueChanged<TeamWay> onChanged;
+
+  static IconData icon(TeamWay w) => switch (w) {
+        TeamWay.agents => Icons.groups_outlined,
+        TeamWay.skills => Icons.auto_awesome,
+        TeamWay.mixed => Icons.hub_outlined,
+      };
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Wrap(spacing: 6, runSpacing: 6, children: [
+          for (final w in TeamWay.values)
+            ChoiceChip(
+              avatar: Icon(icon(w), size: 16),
+              label: Text(tr(w.label)),
+              showCheckmark: false,
+              selected: way == w,
+              onSelected: locked ? null : (_) => onChanged(w),
+            ),
+        ]),
+        const SizedBox(height: 4),
+        Text(tr(way.what), style: Theme.of(context).textTheme.bodySmall),
+      ]);
 }
 
 /// Briefing (deine Eckdaten) und gewünschtes Ergebnis des Teams – gespeichert, sobald du das Feld verlässt.
@@ -840,7 +1010,12 @@ String _no(int i) => (i + 1).toString().padLeft(2, '0');
 /// Die Team-Karte: Knoten-Diagramm (Leitung in der Mitte, Mitglieder 01–08 auf dem Ring), daneben je Mitglied eine
 /// Karte mit Zuständigkeit, Teilauftrag und Stand; darunter Kennzahlen, das Urteil des Prüfers und das Protokoll.
 class TeamMap extends StatelessWidget {
-  const TeamMap({super.key, required this.members, this.run, this.review = true, this.command = '', this.lead = '', this.ids, this.onReport});
+  const TeamMap({super.key, required this.members, this.run, this.review = true, this.command = '', this.lead = '', this.ids, this.onReport, this.way = TeamWay.agents, this.asSkill = const []});
+
+  final TeamWay way;
+
+  /// Je Mitglied: arbeitet es als Skill der Leitung?
+  final List<bool> asSkill;
 
   /// Agent-Profile der [members] – damit ein älterer Auftrag auch nach Änderungen am Team den richtigen zugeordnet wird
   final List<String>? ids;
@@ -902,6 +1077,7 @@ class TeamMap extends StatelessWidget {
           color: teamColor(context, i),
           name: members[i].$1,
           duty: members[i].$2,
+          kind: way == TeamWay.agents ? '' : (i < asSkill.length && asSkill[i] ? tr('Skill') : tr('Agent')),
           state: _state(i),
           task: _seat(i) < 0 ? '' : run!.seats[_seat(i)].task,
           hasReport: _seat(i) >= 0 && run!.seats[_seat(i)].hasReport,
@@ -912,7 +1088,7 @@ class TeamMap extends StatelessWidget {
       final left = [for (var i = 0; i < n; i++) if (i >= (n + 1) ~/ 2) i].reversed.toList(); // linke Hälfte des Rings, von oben
       final right = [for (var i = 0; i < n; i++) if (i < (n + 1) ~/ 2) i];
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        _TaskBar(task: run?.task ?? '', command: command, members: n, review: review),
+        _TaskBar(task: run?.task ?? '', command: command, members: n, review: review, way: way),
         const SizedBox(height: 10),
         if (wide)
           Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
@@ -942,7 +1118,8 @@ class TeamMap extends StatelessWidget {
 
 /// Kopfzeile: der Auftrag und woraus das Team besteht.
 class _TaskBar extends StatelessWidget {
-  const _TaskBar({required this.task, required this.command, required this.members, required this.review});
+  const _TaskBar({required this.task, required this.command, required this.members, required this.review, this.way = TeamWay.agents});
+  final TeamWay way;
   final String task, command;
   final int members;
   final bool review;
@@ -972,8 +1149,8 @@ class _TaskBar extends StatelessWidget {
       const SizedBox(height: 8),
       Wrap(spacing: 6, runSpacing: 6, children: [
         if (command.isNotEmpty) chip(Icons.terminal, '/$command'),
-        chip(Icons.hub_outlined, tr('Leitung verteilt')),
-        chip(Icons.group_outlined, '$members/${AgentTeam.maxMembers} ${tr('Agents')}'),
+        chip(_WayPicker.icon(way), tr(way.label)),
+        chip(Icons.group_outlined, '$members/${AgentTeam.maxMembers} ${way == TeamWay.agents ? tr('Agents') : tr('Rollen')}'),
         chip(review ? Icons.verified_outlined : Icons.remove_circle_outline, review ? tr('Prüfer ohne Vorwissen') : tr('ohne Prüfer')),
       ]),
     ]);
@@ -991,7 +1168,10 @@ class _TaskBar extends StatelessWidget {
     };
 
 class _MemberCard extends StatelessWidget {
-  const _MemberCard({required this.no, required this.color, required this.name, required this.duty, required this.state, required this.task, this.hasReport = false, this.onReport});
+  const _MemberCard({required this.no, required this.color, required this.name, required this.duty, required this.state, required this.task, this.kind = '', this.hasReport = false, this.onReport});
+
+  /// „Agent“ oder „Skill“ – leer, wenn alle Agenten sind
+  final String kind;
   final bool hasReport;
 
   /// Zwischenbericht öffnen – ein Tipp auf die ganze Karte genügt
@@ -1022,6 +1202,11 @@ class _MemberCard extends StatelessWidget {
             child: Text(name.toUpperCase(),
                 maxLines: 1, overflow: TextOverflow.ellipsis, style: t.labelSmall?.copyWith(fontWeight: FontWeight.w700, letterSpacing: 0.8, fontSize: 11)),
           ),
+          if (kind.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Text(kind, style: t.labelSmall?.copyWith(color: c.violet, fontSize: 10.5)),
+            ),
           if (label.isNotEmpty) Text(label, style: t.labelSmall?.copyWith(color: tone, fontSize: 10.5, fontWeight: FontWeight.w600)),
         ]),
         if (duty.isNotEmpty) ...[

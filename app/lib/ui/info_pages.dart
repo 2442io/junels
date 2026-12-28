@@ -22,6 +22,11 @@ const changelog = <(String, List<String>)>[
   ('1.233.1', [
     'Chat nutzt breite Fenster: Verlauf und Eingabefeld wachsen am Mac mit der Fensterbreite mit (bisher fest 820 breit) – links und rechts bleibt nur ein schmaler Rand. Bei sehr breiten Fenstern ist bei 1400 Schluss, damit Zeilen lesbar bleiben',
   ]),
+  ('1.243.0', [
+    'Teams: Arbeitsweise wählbar – „Mehrere Agenten“ (wie bisher), „Ein Agent mit Skills“ (die Leitung arbeitet allein und holt je nach Bedarf die passende Rolle als Skill) oder „Agenten mit Skills“ (je Rolle Agent oder Skill)',
+    'Jede Rolle kann eine Checkliste und einen festen Skill mit Anleitung und Vorlage bekommen',
+    'Rolle als eigenen Skill speichern – dann nutzt du sie auch ohne Team im Chat',
+  ]),
   ('1.242.0', [
     'Links werden aufgerufen, bevor du die fertige Antwort siehst: Gibt es die Seite nicht (404, „Dieser Artikel existiert nicht“), kommt der Link nicht in Antwort, Karten oder Quellen. Seiten, die sich nicht prüfen lassen, nennt Belvin',
     'Keine erfundenen Personen: Steht jemand in keiner Quelle, schlägt Belvin nach und sagt sonst ehrlich, dass er nichts gefunden hat. Gilt im Chat, im Gespräch und bei Teams',
