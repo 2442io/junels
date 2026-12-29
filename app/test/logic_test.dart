@@ -1,6 +1,7 @@
 // App-Logik-Tests: laufen bei jedem Build (CI). Ein Fehler hier stoppt die Veröffentlichung.
 // Geprüft wird das Verhalten, das im Alltag schon einmal kaputt war.
 
+import 'package:offline_agent/state/step_help.dart';
 import 'package:offline_agent/version.dart';
 import 'package:offline_agent/ui/info_pages.dart' show changelog;
 import 'package:offline_agent/state/spell.dart';
@@ -2771,5 +2772,45 @@ Bewerte, welche Funktionen wegkönnen.
     int n(String v) => v.split('.').fold(0, (a, x) => a * 1000 + int.parse(x));
     expect(changelog.first.$1, appVersion);
     expect(n(changelog[1].$1), lessThan(n(changelog.first.$1)));
+  });
+
+  group('Hilfe beim Umsetzen', () {
+    final text = 'Hier die **Anleitung**:\n\n## Vorher\n1. Kisten packen\n2. Halteverbot beantragen: bei der [Stadt](https://stadt.example/halteverbot)\n'
+        '   mindestens zwei Wochen vorher\n3. Strom ummelden\n${[for (var i = 4; i < 13; i++) '$i. Aufgabe Nummer $i'].join('\n')}\n'
+        '13. 1 Woche nach Umzug: Ummeldung am Gemeindeamt in Salzburg innerhalb der Frist vornehmen\n\nQuellen:\n1. a.example\n2. b.example';
+    final steps = helpStepsIn(text, task: 'Umzug planen');
+    test('liest die Schritte, nicht die Quellenliste', () {
+      expect(steps.length, 13);
+      expect(steps[1].text, contains('zwei Wochen vorher'));
+      expect(stepLinks(steps[1].text), ['https://stadt.example/halteverbot']);
+      expect(steps.last.nr, 13);
+      expect(helpStepsIn('Die besten Städte:\n1. Wien\n2. Graz\n3. Linz'), isEmpty);
+      expect(helpStepsIn('**Schritt 1: Konto anlegen**\n**Schritt 2: Code eingeben**\n**Schritt 3: Fertig**').length, 3);
+    });
+    test('erkennt, wobei geholfen werden soll', () {
+      expect(wantsStepHelp('Hilf mir bei Schritt 13', steps)?.step?.nr, 13);
+      expect(wantsStepHelp(stepHelpMessage(steps.last), steps)?.step?.nr, 13);
+      expect(wantsStepHelp(stepHelpMessage(steps[1], english: true), steps)?.step?.nr, 2);
+      expect(wantsStepHelp(stepHelpMessage(const HelpStep(14, 'Adresse bei der Bank ändern')), [...steps, const HelpStep(14, 'Adresse bei der Bank ändern')])?.step?.nr, 14);
+      expect(wantsStepHelp('/begleiten 3', steps)?.step?.nr, 3);
+      expect(wantsStepHelp('Kannst du mir die Ummeldung zeigen?', steps)?.step?.nr, 13);
+      final all = wantsStepHelp('Kannst du mir dabei helfen?', steps);
+      expect(all, isNotNull);
+      expect(all!.step, isNull);
+    });
+    test('lässt andere Nachrichten in Ruhe', () {
+      expect(wantsStepHelp('Erklär mir Schritt 3 genauer', steps), isNull);
+      expect(wantsStepHelp('Danke, passt', steps), isNull);
+      expect(wantsStepHelp('Zeig mir das Wetter', steps), isNull);
+      expect(wantsStepHelp('/begleiten https://amt.example Meldezettel', steps), isNull);
+      expect(wantsStepHelp('Hilf mir bei Schritt 3', const []), isNull);
+    });
+    test('liest die Antworten des Modells', () {
+      expect(searchFrom('SUCHE: Wohnsitz ummelden Stadt Salzburg'), 'Wohnsitz ummelden Stadt Salzburg');
+      expect(searchFrom('KEINE'), isNull);
+      expect(pickFrom('2', 5), 2);
+      expect(pickFrom('9', 5), 0);
+      expect(pickFrom('keine', 5), 0);
+    });
   });
 }

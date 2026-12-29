@@ -26,6 +26,7 @@ import 'package:offline_agent/ui/nav.dart' show ShellControls, ShellObserver;
 import 'package:offline_agent/data/models.dart';
 import 'package:offline_agent/state/app_controller.dart';
 import 'package:offline_agent/state/app_scope.dart';
+import 'package:offline_agent/state/notifications.dart';
 import 'package:offline_agent/ui/inbox_page.dart';
 import 'package:offline_agent/ui/sidebar.dart';
 import 'package:offline_agent/ui/skills_page.dart';
@@ -612,6 +613,24 @@ void main() {
     app.settings.uiStyle = 'begleiter';
     // Zustände fürs Startbild: eine Freigabe, ein Hinweis, eine neue Antwort
     final demo = [for (final c in app.conversations) if (c.entries.isNotEmpty && c.entries.last.role == 'assistant' && c.id != 'c5') c];
+    app.conversations.add(Conversation(id: 'anl', title: 'Team Bürgerbot: Umzug nach Salzburg')
+      ..entries.addAll([
+        ChatEntry(role: 'user', text: 'Schrittweise Anleitung für den Umzug von Wien nach Salzburg'),
+        ChatEntry(
+            role: 'assistant',
+            skill: 'Team Bürgerbot',
+            text: 'Hier ist eure Anleitung:\n\n${[
+              'Mietvertrag in Wien kündigen',
+              'Halteverbot für den Umzugstag beantragen',
+              'Internet und Strom ummelden',
+              for (var i = 4; i < 10; i++) 'Kisten packen, Raum $i',
+              'Schlüsselübergabe dokumentieren und Zählerstände fotografieren',
+              'Eine Woche nach dem Umzug: Ummeldung am Gemeindeamt in Salzburg innerhalb der Frist vornehmen',
+              'Tierarzt in Salzburg suchen und Hundesteuer anmelden',
+            ].indexed.map((x) => '${x.$1 + 1}. ${x.$2}').join('\n')}'),
+      ])
+      ..updated = DateTime.now().subtract(const Duration(days: 3))
+      ..seen = DateTime.now());
     if (demo.length >= 3) {
       demo[0].entries.last.actions.add({'status': 'pending', 'name': 'Studio Hernals', 'subject': 'Termin am Montag 17:20'});
       demo[1]
@@ -646,6 +665,10 @@ void main() {
       'b3b_menue_offen': (const Size(412, 900), home()),
       'b3c_menue_spaeter': (const Size(412, 900), home()),
       'b3d_menue_suche': (const Size(412, 900), home()),
+      'b3g_menue_wann': (const Size(412, 900), home()),
+      'b3h_menue_verschoben': (const Size(412, 900), home()),
+      'b33_anleitung': (const Size(412, 900), home(chat: 'anl')),
+      'b33b_schritte': (const Size(412, 900), home(chat: 'anl')),
       'b3e_menue_klein': (const Size(320, 568), home()),
       'b3f_menue_tablet': (const Size(900, 1000), home()),
       'b4_sache': (const Size(412, 900), home(chat: 'c5')),
@@ -665,6 +688,7 @@ void main() {
             return SoftBrowserBar(browser: app.browser, title: 'Studio Hernals – Termin buchen');
           })))),
       'b22_inbox': (const Size(412, 1000), const InboxPage()),
+      for (final k in ['b22b_erinnerung', 'b22c_erledigt', 'b22d_spaeter']) k: (const Size(412, 1100), const InboxPage()),
       'b23_team_freigaben': (const Size(412, 1000), const TeamPage()),
       'b24_wissen': (const Size(412, 1000), const KnowledgePage()),
       'b25_ablaeufe': (const Size(412, 1000), const FlowsPage()),
@@ -864,6 +888,10 @@ void main() {
     final sky = Conversation(id: 'c-himmel', title: 'Wetter heute');
     app.conversations.add(sky);
     final prep = <String, void Function()>{
+      for (final k in ['b33_anleitung', 'b33b_schritte'])
+        k: () {
+          app.settings.snoozed = {};
+        },
       for (final (k, st, full) in [('b20_gespraech', ConvState.speaking, true), ('b20b_gespraech_leer', ConvState.listening, false), ('b20c_gespraech_klein', ConvState.hearing, true)])
         k: () {
           final v = app.conversation;
@@ -960,6 +988,64 @@ void main() {
         await tester.ensureVisible(later);
         await tester.tap(later);
       },
+      for (final k in ['b22b_erinnerung', 'b22c_erledigt', 'b22d_spaeter'])
+        k: () async {
+          Future<void> go() async {
+            for (var i = 0; i < 6; i++) {
+              await tester.pump(const Duration(milliseconds: 100));
+            }
+          }
+
+          final n = app.notifier;
+          n.items.removeWhere((i) => i.id.startsWith('shot-'));
+          final a = InboxItem(id: 'shot-1', kind: NotifyKind.aktion, title: 'Termine überschneiden sich', body: '„Zahnarzt“ und „Team-Meeting“ um 14:00. Vorschlag: Team-Meeting auf 15:00.', at: DateTime.now());
+          final b = InboxItem(id: 'shot-2', kind: NotifyKind.erinnerung, title: 'Schirm einpacken', body: 'Ab 17 Uhr Regen in Wien.', at: DateTime.now());
+          n.items.insertAll(0, [a, b]);
+          n.markRead(b);
+          await go();
+          if (k == 'b22b_erinnerung') return;
+          final target = k == 'b22c_erledigt' ? find.text('Erledigt').hitTestable().first : find.text('Später').hitTestable().first;
+          await tester.tap(target);
+          await go();
+          if (k == 'b22d_spaeter') return;
+          final done = a.done || b.done;
+          await tester.tap(find.text('Rückgängig'));
+          await go();
+          // ignore: avoid_print
+          print('Bild-Erledigt: getippt $done, zurück ${!a.done && !b.done} ${done && !a.done && !b.done ? 'ok' : 'FEHLT error'}');
+          await tester.tap(find.text('Erledigt').hitTestable().first);
+          await go();
+        },
+      for (final k in ['b3g_menue_wann', 'b3h_menue_verschoben'])
+        k: () async {
+          await tester.tap(find.byTooltip('Schnellmenü – ziehen zum Verschieben').first);
+          Future<void> go() async {
+            for (var i = 0; i < 6; i++) {
+              await tester.pump(const Duration(milliseconds: 100));
+            }
+          }
+
+          Finder inSheet(String t) => find.descendant(of: find.byType(QuickSheet), matching: find.text(t));
+          await go();
+          final before = (nextThings(app, AppColors.slate).length, app.todoCount);
+          await tester.tap(inSheet('Später'));
+          await go();
+          if (k == 'b3g_menue_wann') return;
+          await tester.tap(inSheet('1 Std'));
+          await go();
+          final after = (nextThings(app, AppColors.slate).length, app.todoCount);
+          // ignore: avoid_print
+          print('Bild-Später: vorher $before, verschoben $after, gespeichert ${app.settings.snoozed.keys.toList()} ${after.$1 == before.$1 - 1 ? 'ok' : 'FEHLT error'}');
+          await tester.tap(inSheet('Rückgängig'));
+          await go();
+          final back = nextThings(app, AppColors.slate).length;
+          // ignore: avoid_print
+          print('Bild-Später zurück: $back ${back == before.$1 ? 'ok' : 'FEHLT error'}');
+          await tester.tap(inSheet('Später'));
+          await go();
+          await tester.tap(inSheet('1 Woche'));
+        },
+      'b33b_schritte': () => tester.tap(find.text('Hilf mir beim Umsetzen')),
       'b3d_menue_suche': () async {
         await tester.tap(find.byTooltip('Schnellmenü – ziehen zum Verschieben').first);
         for (var i = 0; i < 5; i++) {

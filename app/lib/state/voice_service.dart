@@ -313,6 +313,18 @@ class SpeechOutput {
     final text = normalizeForSpeech(sentence, language: language, markEnglish: _mixEnglish);
     if (text.trim().isEmpty) return;
     _spoken.add((DateTime.now(), sentence));
+    // Rechnet die Stimme kaum schneller, als sie spricht: beim ersten Satz schon am ersten Komma beginnen,
+    // statt still zu warten, bis der ganze Satz fertig ist
+    if (!wholeSentences && !speaking.value && _queue.isEmpty && firstSoundMs < 0 && voiceDir != null && msPerChar >= 58) {
+      final cut = RegExp(r'[,:;–](?=\s)').allMatches(text).where((m) => m.end >= 12 && text.length - m.end >= 8).firstOrNull;
+      if (cut != null) {
+        _queue.add(_QueueItem(text.substring(0, cut.end)));
+        _queue.add(_QueueItem(text.substring(cut.end).trim()));
+        _prefetch();
+        _kick();
+        return;
+      }
+    }
     final item = _QueueItem(text);
     // Nichts spielt und nichts liegt bereit: den Satz in Teilen erzeugen, damit der Ton sofort beginnt
     if (!wholeSentences && !speaking.value && _queue.every((q) => q.ready == null)) item.part = Completer<_Clip?>();
@@ -342,7 +354,7 @@ class SpeechOutput {
     final start = DateTime.now();
     var logged = false;
     // höchstens kurz warten – lieber eine kleine Pause später als lange Stille am Anfang
-    while (gen == _generation && DateTime.now().difference(start).inMilliseconds < 1500) {
+    while (gen == _generation && DateTime.now().difference(start).inMilliseconds < 700) {
       var ahead = current.seconds;
       var i = 0;
       for (; i < _queue.length; i++) {
@@ -616,7 +628,7 @@ class SpeechOutput {
         continue;
       }
       speaking.value = true;
-      if (clip != null) _markSound();
+      _markSound();
       if (clip == null) {
         await _speakSystem(item.text); // Piper nicht verfügbar → Systemstimme
       } else {

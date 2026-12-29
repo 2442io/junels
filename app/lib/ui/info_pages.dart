@@ -14,6 +14,14 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.250.0', [
+    'Schnellmenü: „Später“ fragt jetzt, wann – 5 oder 10 Minuten, 1 oder 5 Stunden, 1 Tag oder 1 Woche. Bis dahin ist die Sache weg von Karte, Startbild und Zahl, dann meldet sie sich mit einer Mitteilung. „Nur überspringen“ blättert wie bisher weiter',
+    'Hilfe beim Umsetzen: Unter einer Anleitung (z. B. von deinem Team) steht „Hilf mir beim Umsetzen“. Schritt wählen oder „Hilf mir bei Schritt 3“ schreiben – Belvin sucht die passende Seite und geht sie mit dir durch. Geht ein Schritt nicht online, bekommst du einen Entwurf oder eine Checkliste',
+    'Gespräch am Handy schneller: Rechnet deine Stimme dort zu lange, liest ab dem nächsten Gespräch eine Stimme vor, die sofort spricht. In den Gesprächs-Einstellungen kannst du deine gewählte Stimme trotzdem behalten',
+    'Wetter versteht jetzt Berge („am Hochkönig“, „auf der Rax“) und Nachfragen wie „Und morgen?“ – statt das Wetter für deinen Heimatort zu nennen',
+    'Benachrichtigungen: „Erledigt“ ist ein Knopf mit „Rückgängig“ statt eines Schiebers, daneben „Später“ mit Zeitauswahl',
+    'Behoben: In langen Anleitungen rutschte ab Punkt 10 der Punkt hinter der Zahl in die nächste Zeile',
+  ]),
   ('1.249.0', [
     'Gespräch am Handy neu: Was gesagt wurde, steht groß und frei lesbar oben. Belvin, Skill und Mikrofon sind unten beim Daumen, darunter „Unterbrechen“ und „Beenden“',
     'Begleiten am Handy neu: Ziel und Stand auf einen Blick, der Weg als Linie mit Häkchen. Bist du dran, wird es gelb',

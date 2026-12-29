@@ -464,7 +464,9 @@ Am Ende steht eine Liste, das Dringendste zuerst, mit je einem nächsten Schritt
 - Es fragt höchstens drei Angaben auf einmal und trägt sie ein; du siehst jeden Schritt.
 - 🔒 Sozialversicherungs-, Pass- und Kontonummern, Passwörter: trägst du selbst ein – Belvin hebt das Feld violett hervor und liest den Wert nie.
 - Anmeldung mit ID Austria, Unterschrift und Zahlung machst du selbst (Belvin übergibt).
-- Vor dem Absenden prüft Belvin offene Pflichtfelder und Fehlermeldungen und fragt dich.''',
+- Vor dem Absenden prüft Belvin offene Pflichtfelder und Fehlermeldungen und fragt dich.
+
+**Aus einer Anleitung heraus** (z. B. von deinem Team): Tipp darunter auf **Hilf mir beim Umsetzen** und wähle den Schritt – oder schreib „Hilf mir bei Schritt 3“. Belvin sucht die passende Seite selbst und geht sie mit dir durch. Geht ein Schritt nicht online, bekommst du etwas Fertiges dazu, etwa einen Entwurf oder eine Checkliste.''',
   ),
   HelpArticle(
     id: 'web-jobs',

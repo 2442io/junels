@@ -1,6 +1,9 @@
 // Mitte: Streaming-Chat mit aufklappbarem Thought Log und Eingabefeld.
 
+import '../state/guide.dart';
+import '../state/step_help.dart';
 import '../state/online_services.dart';
+import 'step_help_sheet.dart';
 import 'gadget_edit_page.dart';
 import 'mini_app_page.dart';
 import '../state/agent_teams.dart' show AgentTeam, TeamRun;
@@ -3251,7 +3254,26 @@ class _FollowUps extends StatelessWidget {
 
     // Aktionen: Belvin tut etwas (gelb umrandet, mit Funken)
     final actions = <(String, IconData, VoidCallback)>[];
-    for (final it in offloadItems(entry.text)) {
+    // Anleitung (z. B. vom Team): beim Umsetzen helfen – Belvin sucht die Seite und geht sie mit dir durch
+    final guideText = entry.helpStep != null || !(Guide.of(conv)?.active ?? false) ? app.guideTextIn(conv) : null;
+    if (guideText != null && conv != null && (identical(guideText.entry, entry) || entry.helpStep != null)) {
+      final done = app.helpedSteps(conv);
+      void help(HelpStep s) => AppScope.read(context).askStepHelp(s);
+      final working = Guide.of(conv)?.active ?? false;
+      final next = entry.helpStep == null || entry.helpStep == 0 || working ? null : guideText.steps.where((s) => s.nr > entry.helpStep! && !done.contains(s.nr)).firstOrNull;
+      if (next != null) actions.add(('${tr('Weiter mit Schritt')} ${next.nr}', Icons.explore_outlined, () => help(next)));
+      if (!working) {
+        actions.add((
+          entry.helpStep == null ? tr('Hilf mir beim Umsetzen') : (entry.helpStep == 0 ? tr('Schritt auswählen') : tr('Anderer Schritt')),
+          entry.helpStep == null ? Icons.explore_outlined : Icons.format_list_numbered,
+          () async {
+            final s = await pickHelpStep(context, guideText.steps, done: done);
+            if (s != null) help(s);
+          },
+        ));
+      }
+    }
+    for (final it in offloadItems(entry.text, max: actions.isEmpty ? 2 : 1)) {
       actions.add(('${tr('Übernimm')}: ${it.title}', Icons.auto_awesome, () => run(offloadPrompt(it, english: isEnglish))));
     }
     // Ziel-Chat: Coaching – abhaken, nächsten Schritt vorarbeiten, Mini-Schritt für heute

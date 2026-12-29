@@ -1321,6 +1321,16 @@ Future<void> main() async {
     check(parseWeatherAsk('Wetter in Wien Österreich am Dienstag', now: now)!.day == 2, 'Dienstag ab Sonntag = 2');
     check(parseWeatherAsk('Schreib eine Mail über das Wetter') == null, 'mehr als Wetter → Modell');
     check(parseWeatherAsk('Wie geht es dir?') == null, 'keine Wetterfrage');
+    final hk = parseWeatherAsk('Wie ist das Wetter aktuell am Hochkönig?', now: now)!;
+    check(hk.location == 'Hochkönig' && hk.onPeak && knownPeak(hk.location!) != null, 'Berg mit „am“ ist der Ort, nicht der Heimatort');
+    check(parseWeatherAsk('Schneit es morgen auf der Rax?', now: now)!.location == 'Rax', '„auf der Rax“');
+    for (final q in ['Wie wird das Wetter am Abend?', 'Regnet es am Dienstag?', 'Wie wird das Wetter am Wochenende?', 'Brauche ich am Nachmittag einen Schirm?', 'Regnet es beim Grillen am Samstag?', 'Regnet es morgen auf der Party?']) {
+      check(parseWeatherAsk(q, now: now)!.location == null, 'Zeitangabe ist kein Ort: $q');
+    }
+    check(parseWeatherAsk('wie ist das wetter am hochkönig', now: now)!.location == 'Hochkönig', 'Berg klein geschrieben');
+    check(weatherFollowUp('Und morgen?', 'Hochkönig', lastOnPeak: true, now: now)?.location == 'Hochkönig', '„Und morgen?“ bleibt beim Ort');
+    check(weatherFollowUp('Wie wird das Wetter dort am Samstag?', 'Graz', now: now)?.day == 6, '„dort“ meint den letzten Ort');
+    check(weatherFollowUp('Und morgen in Linz?', 'Graz', now: now) == null && weatherFollowUp('Danke dir', 'Graz', now: now) == null, 'neuer Ort oder anderes Thema');
     check(placeReply('Wien Österreich.') == 'Wien Österreich' && placeReply('Wie geht es dir?') == null, 'Ortsangabe erkannt');
     final asked = <String>[];
     Future<String> fakeGeo(Uri u) async {

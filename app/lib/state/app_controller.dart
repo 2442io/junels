@@ -49,6 +49,7 @@ import 'notifications.dart';
 import 'self_test.dart';
 import 'skill_tool.dart';
 import 'skills.dart';
+import 'step_help.dart';
 import 'agent_teams.dart';
 import 'transcriber.dart';
 import 'web_jobs.dart';
@@ -2229,7 +2230,23 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   /// Gewählte lokale Stimme wurde wegen Langsamkeit durch die Gerätestimme ersetzt.
-  bool get voiceTooSlow => false;
+  /// Text ist sofort da, die eigene Stimme müsste am Handy aber erst rechnen – dann liest eine vor, die sofort spricht.
+  /// Entscheidet das gemessene Tempo; „Gewählte Stimme trotzdem verwenden“ schaltet es ab.
+  bool get voiceTooSlow {
+    final id = settings.ttsVoiceId ?? '', p = ttsVoicePath;
+    if (settings.slowVoice == 'own' || !device.isMobile || p == null || id.startsWith('piper')) return false;
+    return (voice.output.speedByDir[p] ?? 0) > slowVoiceMs;
+  }
+
+  /// Ab so vielen ms Rechenzeit je Zeichen (Sprache dauert etwa 65) kommt der erste Ton spürbar nach dem Text.
+  static const slowVoiceMs = 50.0;
+
+  /// Stimme fürs Gespräch: die gewählte – oder am Handy eine schnelle (Piper, wenn geladen, sonst die des Geräts = null).
+  String? get talkVoicePath {
+    if (!voiceTooSlow) return ttsVoicePath;
+    final p = settings.installed[appLang == 'en' ? 'piper-en-amy' : 'piper-de-thorsten'];
+    return p != null && Directory(p).existsSync() ? p : null;
+  }
 
   /// Schnellere, ähnlich klingende Stimme, wenn die gewählte hier langsamer als Echtzeit ist.
   CatalogEntry? get fasterVoice {
@@ -2237,7 +2254,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     final p = ttsVoicePath;
     if (id == null || p == null) return null;
     final ms = voice.output.speedByDir[p] ?? 0;
-    if (ms < 85) return null; // deutsche Sprache ≈ 65 ms Ton je Zeichen → ab ~1,3× langsamer
+    if (ms < (device.isMobile ? slowVoiceMs : 85)) return null; // deutsche Sprache ≈ 65 ms Ton je Zeichen
     final alt = switch (id) {
       'pocket-de' => 'piper-de-thorsten',
       'pocket-en' => 'piper-en-amy',
@@ -2325,18 +2342,6 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     if (_slowVoiceHits == 3) appLog('Stimme', 'Pocket TTS rechnet hier langsam (${ms.round()} ms/Zeichen) – ${alt.name} wäre schneller (nur Vorschlag)');
   }
 
-  String? _voiceSwitchTo;
-
-  /// Vor einer neuen Antwort: vorgemerkten Stimmwechsel (Gerät zu langsam) anwenden.
-  void applyPendingVoiceSwitch() {
-    final id = _voiceSwitchTo;
-    if (id == null) return;
-    _voiceSwitchTo = null;
-    settings.ttsVoiceId = id;
-    unawaited(storage.saveSettings(settings));
-    notifyListeners();
-  }
-
   /// Neue Standardstimme (Pocket TTS) für diese Sprache, solange sie noch nicht eingerichtet ist.
   CatalogEntry? get newDefaultVoice {
     if (settings.pocketOffered || device.deviceClass == DeviceClass.s || device.isMobile) return null;
@@ -2366,7 +2371,6 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     if (settings.installed[e.id] != null) {
       settings.ttsVoiceId = e.id;
       await storage.saveSettings(settings);
-      if (conversation.active) voice.output.voiceDir = ttsVoicePath;
       appLog('Stimme', 'Neue Standardstimme ${e.name} eingerichtet');
       notifyListeners();
     }
@@ -2385,7 +2389,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   } // Gerätestimme wird nicht mehr automatisch gewählt (Puffern stattdessen)
 
   Future<void> markVoiceSlow(bool slow) async {
-    settings.slowVoice = slow ? (settings.ttsVoiceId ?? '') : '';
+    settings.slowVoice = slow ? '' : 'own';
     await storage.saveSettings(settings);
     notifyListeners();
   }
@@ -2822,7 +2826,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       if (loc.isEmpty) loc = settings.homeCity.trim();
       if (loc.isEmpty || !net('Wetter für „$loc“ abrufen (Open-Meteo)')) return null;
       return ('Wetter $loc', () async {
-        final p = await geocodePlace(_ahead.prepare, loc, lang: isEnglish ? 'en' : 'de');
+        final p = (w.onPeak ? knownPeak(loc) : null) ?? await geocodePlace(_ahead.prepare, loc, lang: isEnglish ? 'en' : 'de');
         if (p != null) await _ahead.prepare(Uri.https('api.open-meteo.com', '/v1/forecast', weatherQuery(p['latitude'], p['longitude'])));
       });
     }
@@ -2908,6 +2912,10 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<bool> _quickWeather(Conversation conv, String input, void Function(String, bool)? onAnswer) async {
     var ask = parseWeatherAsk(input);
+    // „Und morgen?“, „Wie wird es dort?“ – gemeint ist der Ort der letzten Wetter-Antwort, nicht der Heimatort
+    final before = conv.entries.reversed.take(4).where((e) => e.role == 'assistant').firstOrNull;
+    final lastCard = before?.fast == 'wetter' && DateTime.now().difference(before!.time).inMinutes < 30 ? before.weather : null;
+    if (lastCard != null) ask = weatherFollowUp(input, '${lastCard['place'] ?? ''}', lastOnPeak: lastCard['peak'] == true) ?? ask;
     final waiting = _weatherNeedsPlace.remove(conv.id);
     var newHome = false;
     if (ask == null && waiting != null) {
@@ -2952,7 +2960,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       return true;
     }
     try {
-      var place = await geocodePlace(_ahead.get, loc, lang: en ? 'en' : 'de');
+      var place = (ask.onPeak ? knownPeak(loc) : null) ?? await geocodePlace(_ahead.get, loc, lang: en ? 'en' : 'de');
       if (place == null && guessed && settings.homeCity.trim().isNotEmpty) {
         place = await geocodePlace(_ahead.get, settings.homeCity.trim(), lang: en ? 'en' : 'de');
       }
@@ -4695,8 +4703,195 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   List<Conversation> get activeGuides => [for (final c in conversations) if (Guide.of(c)?.active ?? false) c];
 
   /// Alles, was auf dich wartet – Zahl an Glocke und Seitenleiste.
+  /// Was auf später verschoben ist, zählt erst wieder, wenn seine Zeit da ist.
   int get todoCount =>
-      notifier.visible.where((i) => i.waiting).length + pendingApprovals.length + activeGuides.length + memory.pending.length;
+      notifier.visible.where((i) => i.waiting).length +
+      pendingApprovals.where((a) => !thingSnoozed(approvalId(a.$1, a.$2, a.$3))).length +
+      activeGuides.where((g) => !thingSnoozed('guide:${g.id}')).length +
+      openMemories.length;
+
+  /// Alles Offene, auch auf später Verschobenes (Liste der Benachrichtigungen).
+  int get openCount => notifier.visible.where((i) => i.waiting).length + pendingApprovals.length + activeGuides.length + memory.pending.length;
+
+  List<MemoryNote> get openMemories => [for (final n in memory.pending) if (!thingSnoozed('mem:${n.text}')) n];
+
+  // ------------------------------------------------------------- Später ansehen
+  /// Kennungen: ok:<Chat>:<Zeit>:<Nr> (Freigabe), guide:<Chat>, mood:<Chat>:… (Rückfrage, Fehler, neue Antwort), mem:<Text>
+  static String approvalId(Conversation c, ChatEntry e, int i) => 'ok:${c.id}:${e.time.microsecondsSinceEpoch}:$i';
+
+  static String? _snoozeConv(String id) {
+    if (id.startsWith('mem:')) return null;
+    final p = id.split(':');
+    return p.length < 2 || p[1].isEmpty ? null : p[1];
+  }
+
+  /// Bis wann verschoben? null = nicht (mehr). Tut sich im Chat etwas Neues, gilt die Verschiebung nicht mehr.
+  DateTime? snoozedUntil(String id) {
+    final s = settings.snoozed[id];
+    if (s is! Map) return null;
+    final until = DateTime.tryParse('${s['u']}'), at = DateTime.tryParse('${s['a']}');
+    if (until == null || at == null || !until.isAfter(DateTime.now())) return null;
+    final conv = _snoozeConv(id);
+    if (conv != null) {
+      final c = conversations.where((x) => x.id == conv).firstOrNull;
+      if (c == null || c.updated.isAfter(at)) return null;
+    }
+    return until;
+  }
+
+  bool thingSnoozed(String id) => settings.snoozed.isNotEmpty && snoozedUntil(id) != null;
+
+  /// Ist alles, was in diesem Chat wartet, auf später verschoben?
+  bool convSnoozed(Conversation c) {
+    if (settings.snoozed.isEmpty) return false;
+    final ok = [
+      for (final e in c.entries)
+        for (var i = 0; i < e.actions.length; i++)
+          if (e.actions[i]['status'] == 'pending') approvalId(c, e, i),
+    ];
+    if (ok.isNotEmpty) return ok.every(thingSnoozed);
+    return settings.snoozed.keys.any((k) => _snoozeConv(k) == c.id && thingSnoozed(k));
+  }
+
+  /// „Später“: verschwindet bis dahin von Karte, Startbild und Zahl – und meldet sich dann mit einer Mitteilung.
+  Future<void> snoozeThing(String id, String kind, String title, Duration d) async {
+    final now = DateTime.now(), when = now.add(d);
+    settings.snoozed = {...settings.snoozed, id: {'u': when.toIso8601String(), 'a': now.toIso8601String()}};
+    notifyListeners();
+    await storage.saveSettings(settings);
+    await BackgroundWork.notify(kind, title, conversationId: _snoozeConv(id), at: when, kind: 'aktion', id: 'snz-$id');
+  }
+
+  Future<void> unsnoozeThing(String id) async {
+    settings.snoozed = {...settings.snoozed}..remove(id);
+    notifyListeners();
+    await storage.saveSettings(settings);
+    await BackgroundWork.cancelNotify('snz-$id');
+  }
+
+  /// Abgelaufene Verschiebungen aufräumen; ist die Sache inzwischen erledigt, kommt auch keine Mitteilung mehr.
+  void _checkSnoozed() {
+    if (settings.snoozed.isEmpty) return;
+    bool gone(String id) {
+      if (id.startsWith('mem:')) return !memory.pending.any((n) => 'mem:${n.text}' == id);
+      if (id.startsWith('ok:')) return !pendingApprovals.any((a) => approvalId(a.$1, a.$2, a.$3) == id);
+      if (id.startsWith('guide:')) return !activeGuides.any((g) => 'guide:${g.id}' == id);
+      return false;
+    }
+
+    final keep = <String, dynamic>{};
+    for (final MapEntry(:key, :value) in settings.snoozed.entries) {
+      if (snoozedUntil(key) != null && !gone(key)) {
+        keep[key] = value;
+        continue;
+      }
+      final until = DateTime.tryParse('${(value as Map?)?['u']}');
+      if (until != null && until.isAfter(DateTime.now())) unawaited(BackgroundWork.cancelNotify('snz-$key'));
+    }
+    if (keep.length == settings.snoozed.length) return;
+    settings.snoozed = keep;
+    unawaited(storage.saveSettings(settings));
+    notifyListeners();
+  }
+
+  // ------------------------------------------------------------- Hilfe beim Umsetzen einer Anleitung
+  /// Letzte Anleitung in diesem Chat (z. B. vom Team): Antwort, Auftrag dazu und ihre Schritte.
+  ({ChatEntry entry, String task, List<HelpStep> steps})? guideTextIn(Conversation? c) {
+    if (c == null || isRoutineChat(c)) return null;
+    final from = math.max(0, c.entries.length - 24);
+    for (var i = c.entries.length - 1; i >= from; i--) {
+      final e = c.entries[i];
+      if (e.role != 'assistant' || e.helpStep != null || e.error != null || e.report != null || e.text.length < 60) continue;
+      final task = i > 0 && c.entries[i - 1].role == 'user' ? c.entries[i - 1].text : '';
+      final steps = helpStepsIn(cleanModelText(e.text), task: task);
+      if (steps.isNotEmpty) return (entry: e, task: task, steps: steps);
+    }
+    return null;
+  }
+
+  /// Bei welchen Schritten hat Belvin in diesem Chat schon geholfen?
+  Set<int> helpedSteps(Conversation c) => {for (final e in c.entries) if ((e.helpStep ?? 0) > 0) e.helpStep!};
+
+  /// Von der Team-Seite: im Chat des Auftrags helfen. Liegt der nur auf einem anderen Gerät, beginnt hier einer mit dem Ergebnis.
+  void helpFromTeam({required String chatId, required String teamName, required String task, required String result, required HelpStep step}) {
+    var c = conversations.where((x) => x.id == chatId).firstOrNull;
+    if (c != null && isLocked(c)) {
+      selectConversation(c);
+      return;
+    }
+    if (c == null || !(guideTextIn(c)?.steps.any((s) => s.nr == step.nr && s.text == step.text) ?? false)) {
+      c = Conversation(id: newId(), title: 'Team $teamName: ${task.length > 40 ? '${task.substring(0, 40)}…' : task}')
+        ..entries.addAll([ChatEntry(role: 'user', text: task), ChatEntry(role: 'assistant', text: result, skill: 'Team $teamName')]);
+      conversations.insert(0, c);
+    }
+    selectConversation(c);
+    askStepHelp(step);
+  }
+
+  /// Hilfe bei einem Schritt anfordern (Knopf unter der Anleitung).
+  void askStepHelp(HelpStep s) {
+    final msg = stepHelpMessage(s, english: isEnglish);
+    if (running || !canChat) {
+      pendingInput.value = msg;
+    } else {
+      unawaited(send(msg));
+    }
+  }
+
+  /// Kurze Frage ans Modell ohne Werkzeuge.
+  Future<String> _askShort(AgentBackend eng, String system, String user) async {
+    final buf = StringBuffer();
+    final prompt = skipThinking(await eng.formatChat([ChatMessage('system', system), ChatMessage('user', user)]));
+    await for (final ev in eng.generate(prompt, sampling: const SamplingParams(temperature: 0.1), maxTokens: 60)) {
+      if (ev is TokenEvent) buf.write(ev.text);
+    }
+    return cleanModelText(buf.toString()).trim();
+  }
+
+  /// Seite, auf der sich der Schritt erledigen lässt. null = geht nicht online oder nichts Passendes gefunden.
+  Future<String?> _findStepPage(HelpStep step, String task, ChatEntry source, ChatEntry answer, AgentBackend eng, ToolContext ctx) async {
+    final own = stepLinks(step.text);
+    if (own.isNotEmpty) return own.first;
+    final log = StepLog(step: 0)
+      ..tool = 'web_search'
+      ..thought = isEnglish ? 'I look for the page where you can do this step.' : 'Ich suche die Seite, auf der du diesen Schritt erledigen kannst.';
+    answer.steps.add(log);
+    notifyListeners();
+    final sw = Stopwatch()..start();
+    try {
+      final q = searchFrom(await _askShort(eng, stepSearchSystem, 'Auftrag: ${task.length > 500 ? task.substring(0, 500) : task}\nSchritt: ${step.text}'));
+      if (q == null) {
+        log.observation = isEnglish ? 'This step is not done online.' : 'Dieser Schritt geht nicht online.';
+        return null;
+      }
+      log.args = {'query': q};
+      if (_runner?.isStopped ?? false) return null;
+      await ctx.ensureNetwork('Websuche nach „$q“');
+      final (hits, _, errors) = await WebSearchTool.searchAllEngines(q, pageFetch);
+      final cand = <(String, String, String)>[
+        for (final h in hits.take(8)) (h.title, h.url, h.snippet),
+        for (final r in source.sources) if ((r.url ?? '').startsWith('http')) (r.label, r.url!, ''),
+      ].where((x) => Uri.tryParse(x.$2)?.host.isNotEmpty ?? false).take(12).toList();
+      if (cand.isEmpty) {
+        log.observation = isEnglish ? 'Nothing found (${errors.join('; ')})' : 'Nichts gefunden (${errors.join('; ')})';
+        return null;
+      }
+      final list = [
+        for (final (i, x) in cand.indexed) '${i + 1}. ${x.$1} – ${x.$2}${x.$3.isEmpty ? '' : '\n   ${x.$3.length > 160 ? x.$3.substring(0, 160) : x.$3}'}',
+      ].join('\n');
+      final n = pickFrom(await _askShort(eng, stepPickSystem, 'Schritt: ${step.text}\nAuftrag: ${task.length > 300 ? task.substring(0, 300) : task}\n\nTreffer:\n$list'), cand.length);
+      log.observation = n == 0 ? (isEnglish ? 'No matching page.' : 'Keine passende Seite dabei.') : '${cand[n - 1].$1}\n${cand[n - 1].$2}';
+      return n == 0 ? null : cand[n - 1].$2;
+    } on ToolException catch (e) {
+      log
+        ..observation = e.message
+        ..isError = true;
+      return null;
+    } finally {
+      log.durationMs = sw.elapsedMilliseconds;
+      notifyListeners();
+    }
+  }
 
   NotifySettings get notifySettings => NotifySettings.fromJson(settings.notifyPrefs);
   Future<void> saveNotifySettings(NotifySettings s) async {
@@ -9663,6 +9858,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
 
   void _checkSchedule() {
     if (!initialized || resting) return;
+    _checkSnoozed();
     unawaited(refreshNextEvent());
     unawaited(_checkEventWatch());
     unawaited(refreshSkyWeather());
@@ -10178,7 +10374,10 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       onAnswer?.call('', true);
       return;
     }
-    if (!voice && onAnswer == null && target == null && withDocs == null && attachments.isEmpty && _openPageOf(input)) return;
+    final stepHelp = voice || headless || noHistory || onAnswer != null || withDocs != null || attachments.isNotEmpty || (target ?? current) == null || running
+        ? null
+        : wantsStepHelp(input, guideTextIn(target ?? current)?.steps ?? const []);
+    if (stepHelp == null && !voice && onAnswer == null && target == null && withDocs == null && attachments.isEmpty && _openPageOf(input)) return;
     // Gespräch: nichts vorlesen, was nicht Antwort ist – keine Gedanken über Anweisungen, nichts aus dem
     // Systemprompt, kein Nachsprechen dessen, was du gerade gesagt hast
     if (voice && onAnswer != null) {
@@ -10192,7 +10391,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       junelsTaskCostume.value = wear;
     }
     // Vertippt oder von der Autokorrektur verdreht („US Case“, „Uwe Case“)? Richtig verstehen und es dazusagen
-    final meant = shown == null ? fixGarbledTerm(input) : null;
+    final meant = shown == null && stepHelp == null ? fixGarbledTerm(input) : null;
     if (meant != null) {
       appLog('Eingabe', 'Verstanden als: $meant');
       shown = input.trim();
@@ -10491,8 +10690,21 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     }
     final conv = target ?? _ensureConversation();
     _sendConv = conv;
+    // Hilfe bei einem Schritt der Anleitung in diesem Chat („Hilf mir bei Schritt 3“, „hilf mir dabei“)
+    final guideText = voice || headless || noHistory || onAnswer != null || withDocs != null || attachments.isNotEmpty ? null : guideTextIn(conv);
+    final wish = guideText == null ? null : wantsStepHelp(input, guideText.steps);
+    if (wish != null && wish.step == null) {
+      conv.entries
+        ..add(ChatEntry(role: 'user', text: input.trim(), shown: _shownFor(input)))
+        ..add(ChatEntry(role: 'assistant', text: isEnglish ? 'Gladly. Which step should I help you with?' : 'Gern. Bei welchem Schritt soll ich dir helfen?')..helpStep = 0);
+      conv.updated = DateTime.now(); if (identical(conv, current)) conv.seen = conv.updated;
+      await storage.saveConversation(conv);
+      notifyListeners();
+      return;
+    }
+    final help = wish?.step;
     // Sofortbefehl (Uhrzeit, Timer, Erinnerung, Musik, App öffnen, Rechnen, Termine): kein Sprachmodell nötig
-    if (!headless && !noHistory && !forceCloud && !forceStrong && (voice || onAnswer == null) && withDocs == null && attachments.isEmpty &&
+    if (help == null && !headless && !noHistory && !forceCloud && !forceStrong && (voice || onAnswer == null) && withDocs == null && attachments.isEmpty &&
         !isRoutineChat(conv) && !(Guide.of(conv)?.active ?? false) && skills.match(input) == null &&
         await _quickInstant(conv, input, onAnswer, voice: voice)) {
       return;
@@ -10530,7 +10742,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     // Amtsweg/Lebenslage ohne Adresse → Begleiten (offizielle Infos, dann gemeinsam durchs Formular)
     // „/team Auftrag“ geht immer an das Team, auch wenn ein Skill ähnlich heißt
     final toTeam = switch (teamCommandOf(input)) { final t? => teams.byCommand(t.$1) != null, _ => false };
-    final skillHit = toTeam ? null : skills.match(input) ??
+    final skillHit = toTeam || help != null ? null : skills.match(input) ??
         (voice ? skills.matchSpoken(input) : null) ??
         (wantsAmtsweg(input) && (skills.byCommand('begleiten')?.enabled ?? false) ? (skills.byCommand('begleiten')!, input) : null);
     final skill = skillHit?.$1;
@@ -10558,7 +10770,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     }
     // „Bau mir eine Mini-App / ein Gadget / einen Skill: <Anweisung>“ – ist das eine fertige Anweisung (Prompt), wird daraus
     // sofort ein Skill mit Eingaben. Er fragt erst beim Aufruf nach Webseite, Text …, statt jetzt danach zu fragen.
-    if (!voice && !headless && conv.id != feedId) {
+    if (help == null && !voice && !headless && conv.id != feedId) {
       final m = RegExp(r'^\s*(?:bau|erstell|mach|leg)\w*\s+(?:mir\s+)?(?:(?:eine?n?|ein)\s+)?(?:neue[sn]?\s+)?(mini-?app|gadget|skill)\s*[:\-–]\s*(.+)$',
               caseSensitive: false, dotAll: true)
           .firstMatch(input);
@@ -10660,23 +10872,23 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       return;
     }
     // „/teamname Auftrag“: ein Agent-Team übernimmt (auch aus Zeitplan und Ablauf)
-    if (skill == null && withDocs == null && attachments.isEmpty && await _quickTeam(conv, input, onAnswer)) return;
+    if (help == null && skill == null && withDocs == null && attachments.isEmpty && await _quickTeam(conv, input, onAnswer)) return;
     // Einfache Wetterfrage: direkt Open-Meteo, fertiger Satz – kein Sprachmodell, ~1 s statt Minuten
-    if (skill == null && !headless && withDocs == null && attachments.isEmpty && await _quickWeather(conv, input, onAnswer)) return;
+    if (help == null && skill == null && !headless && withDocs == null && attachments.isEmpty && await _quickWeather(conv, input, onAnswer)) return;
     // Gescannter Produkt-Barcode: direkt Open Food Facts + Abgleich mit der Meide-Liste – kein Sprachmodell
-    if (skill == null && !headless && withDocs == null && attachments.isEmpty && await _quickProduct(conv, input, onAnswer)) return;
+    if (help == null && skill == null && !headless && withDocs == null && attachments.isEmpty && await _quickProduct(conv, input, onAnswer)) return;
     // Grundstück, Haus, Wohnung gesucht: selbst auf den Portalen nachsehen
-    if (skill == null && !headless && !voice && onAnswer == null && withDocs == null && attachments.isEmpty && !isRoutineChat(conv) &&
+    if (help == null && skill == null && !headless && !voice && onAnswer == null && withDocs == null && attachments.isEmpty && !isRoutineChat(conv) &&
         !_longWork.contains(conv.id) && !(Guide.of(conv)?.active ?? false) && await _quickListings(conv, input)) return;
     if (!headless) _learnGraph(input);
-    if (skill == null && !headless && withDocs == null && attachments.isEmpty && await _quickGraph(conv, input, onAnswer)) return;
-    if (skill == null && !headless && withDocs == null && attachments.isEmpty && await _quickGoal(conv, input, onAnswer)) return;
-    if (skill == null && !headless && withDocs == null && attachments.isEmpty && await _quickLearned(conv, input, onAnswer)) return;
+    if (help == null && skill == null && !headless && withDocs == null && attachments.isEmpty && await _quickGraph(conv, input, onAnswer)) return;
+    if (help == null && skill == null && !headless && withDocs == null && attachments.isEmpty && await _quickGoal(conv, input, onAnswer)) return;
+    if (help == null && skill == null && !headless && withDocs == null && attachments.isEmpty && await _quickLearned(conv, input, onAnswer)) return;
     // Börsenkurs: direkt Yahoo Finance, fertiger Satz – kein Sprachmodell, keine Websuche
-    if (skill == null && !headless && withDocs == null && attachments.isEmpty && await _quickQuote(conv, input, onAnswer)) return;
+    if (help == null && skill == null && !headless && withDocs == null && attachments.isEmpty && await _quickQuote(conv, input, onAnswer)) return;
     notifier.doneFor(conv.id); // offene Aktionen dieses Chats gelten als erledigt, sobald du weitermachst
     // Begleit-Modus: Webseite gemeinsam erledigen (URL + „mach mit mir …“ oder laufende Begleitung)
-    final guideNow = !voice && !headless && onAnswer == null && (wantsGuide(input) || (Guide.of(conv)?.active ?? false));
+    final guideNow = help != null || !voice && !headless && onAnswer == null && (wantsGuide(input) || (Guide.of(conv)?.active ?? false));
     final guideCloud = guideNow && !forceCloud && await _guideWantsCloud(conv);
     runningConvId = conv.id;
     // Gespräch: ein Datei-Auftrag (auch als Zusage auf ein Angebot) geht ans Hauptmodell, nicht ans kleine Gesprächsmodell
@@ -10689,7 +10901,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     MiniApp? gadgetTarget;
     String gadgetChange = '';
     var gadgetNew = false;
-    if (!voice && !headless && skill == null && conv.id != feedId && attachments.isEmpty && withDocs == null) {
+    if (!voice && !headless && help == null && skill == null && conv.id != feedId && attachments.isEmpty && withDocs == null) {
       final byName = gadgetChangeByName(input);
       final named = byName == null ? null : miniApps.find(byName.$1);
       if (byName != null && named != null && named.custom) {
@@ -10774,7 +10986,9 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     final offer = isAffirmation(input) && !isThanksOnly(input) && lastAnswer.isNotEmpty
         ? lastAnswer.substring(math.max(0, lastAnswer.length - 400))
         : '';
-    final gateText = offer.isNotEmpty
+    final gateText = help != null
+        ? help.text
+        : offer.isNotEmpty
         ? '$prevUser $offer $input'
         : (looksLikeFollowUp(input) || designFollowUp ? '$prevUser $input' : input);
     var requiredTool = requiredToolFor(gateText,
@@ -10816,7 +11030,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     }
     // Begleitung: Browser + begleiten statt nur zusammenfassen
     if (guideNow && deviceOnline && !conv.internetOff) {
-      runTools = [for (final t in runTools) if (!const {'web_fetch', 'web_search', 'site_search', 'begleiten', 'browser'}.contains(t.name)) t];
+      // bei einem Schritt der Anleitung bleiben Suche und Nachlesen dabei – nicht jeder Schritt geht im Browser
+      runTools = [for (final t in runTools) if (!(help != null ? const {'begleiten', 'browser'} : const {'web_fetch', 'web_search', 'site_search', 'begleiten', 'browser'}).contains(t.name)) t];
       for (final name in const ['begleiten', 'browser']) {
         final t = activeTools.where((t) => t.name == name).firstOrNull;
         if (t != null) runTools = [...runTools, t];
@@ -10887,6 +11102,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         viaVoice: voice,
         files: [for (final d in docs) if (d.path != null && isImageFile(d.name)) d.path!]);
     final answer = ChatEntry(role: 'assistant', via: via, skill: skill?.name, view: view.isEmpty || OutputView.isFile(view) ? null : view);
+    answer.helpStep = help?.nr;
     answer.switchNote = _nextSwitchNote;
     _nextSwitchNote = null;
     if (inFeed && !noHistory && feedTag != null) {
@@ -10915,7 +11131,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       turnInput = 'Exakt berechnet (Rechner): $calc\n\nFrage des Nutzers: $turnInput\n'
           'Antworte kurz mit diesem Ergebnis.';
     }
-    if (guideNow && runTools.any((t) => t.name == 'begleiten')) {
+    if (help == null && guideNow && runTools.any((t) => t.name == 'begleiten')) {
       final g = Guide.of(conv);
       final newUrl = firstUrl(input);
       if (g != null && g.active && (newUrl == null || newUrl == g.url)) {
@@ -11075,12 +11291,35 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     var pilotDone = false;
     if (guideNow && runTools.any((t) => t.name == 'begleiten') && !runner.isStopped) {
       try {
-        pilotDone = await _runPilot(conv, input, answer, eng, ctx);
+        final page = help == null ? null : await _findStepPage(help, guideText!.task, guideText.entry, answer, eng, ctx);
+        if (help == null) {
+          pilotDone = await _runPilot(conv, input, answer, eng, ctx);
+        } else if (page != null && !runner.isStopped) {
+          final team = teams.byId('${guideText!.entry.team?['id'] ?? ''}');
+          pilotDone = await _runPilot(conv, input, answer, eng, ctx, startAt: page, goal: help.short, background: [
+            'Schritt ${help.nr} der Anleitung im Wortlaut: ${help.text}',
+            if (guideText.task.isNotEmpty) 'Ursprünglicher Auftrag: ${guideText.task.length > 400 ? guideText.task.substring(0, 400) : guideText.task}',
+            if ((team?.briefing ?? '').trim().isNotEmpty) 'Eckdaten: ${team!.briefing.trim()}',
+          ]);
+        }
       } catch (e) {
         appLog('Pilot', '$e', error: true);
       }
     }
-    if (!pilotDone && guideNow && runTools.any((t) => t.name == 'begleiten')) {
+    if (!pilotDone && help != null && !runner.isStopped) {
+      // Kein Fall für den Browser: trotzdem Arbeit abnehmen statt die Anleitung zu wiederholen
+      final briefing = teams.byId('${guideText!.entry.team?['id'] ?? ''}')?.briefing.trim() ?? '';
+      turnInput = '[HILFE BEIM UMSETZEN] Der Nutzer will Hilfe bei Schritt ${help.nr} einer Anleitung: „${help.text}“\n'
+          '${guideText.task.isEmpty ? '' : 'Auftrag dazu: ${guideText.task}\n'}${briefing.isEmpty ? '' : 'Eckdaten: $briefing\n'}'
+          'Eine Webseite, auf der sich der Schritt direkt erledigen lässt, wurde nicht gefunden – erfinde keine. Hilf konkret bei genau diesem Schritt und nimm Arbeit ab: '
+          'liefere etwas Fertiges (Entwurf für Brief oder Mail, ausgefüllte Checkliste, Text fürs Telefonat, Termin oder Erinnerung) und sag kurz, '
+          'was der Nutzer selbst tun muss. Wiederhole nicht die ganze Anleitung. Fehlt etwas Wichtiges, stell höchstens EINE Frage.\n\n'
+          'Nachricht des Nutzers: ${input.trim()}';
+      runTools = [for (final t in runTools) if (!const {'begleiten', 'browser'}.contains(t.name)) t];
+      runner = _makeRunner(eng, system, tools: runTools, requiredTool: requiredTool, conv: conv, interactive: !noHistory);
+      _runner = runner;
+    }
+    if (!pilotDone && help == null && guideNow && runTools.any((t) => t.name == 'begleiten')) {
       final g0 = Guide.of(conv);
       final url = firstUrl(input);
       if (url != null && !(g0 != null && g0.active && g0.url == url)) {
@@ -12181,18 +12420,23 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   /// Begleiten als autonome Schleife. false = hier nichts zu tun (kein Ziel/keine Adresse) → normaler Agent.
-  Future<bool> _runPilot(Conversation conv, String input, ChatEntry answer, AgentBackend eng, ToolContext ctx) async {
+  /// [startAt]: selbst gefundene Seite (Hilfe bei einem Schritt) mit [goal] und dem, was dazu schon bekannt ist.
+  Future<bool> _runPilot(Conversation conv, String input, ChatEntry answer, AgentBackend eng, ToolContext ctx,
+      {String? startAt, String? goal, List<String> background = const []}) async {
     var g = Guide.of(conv);
-    final url = firstUrl(input);
-    final said = input.replaceFirst(RegExp(r'^\s*/[a-z0-9äöüß-]+\s*', caseSensitive: false), '').trim();
+    final url = startAt ?? firstUrl(input);
+    final said = goal ?? input.replaceFirst(RegExp(r'^\s*/[a-z0-9äöüß-]+\s*', caseSensitive: false), '').trim();
     String? startUrl;
-    if (g == null || !g.active || (url != null && url != g.url)) {
+    if (startAt != null || g == null || !g.active || (url != null && url != g.url)) {
       if (url == null) return false;
       g = Guide(goal: said.isEmpty ? 'Vorgang auf ${Uri.tryParse(url)?.host ?? url}' : said, url: url);
+      g.history.addAll(background);
       startUrl = url;
       browser.stopWatch();
       _dataChoice.remove(conv.id);
     } else {
+      // gehört die Begleitung zu einem Schritt der Anleitung, geht es danach mit dem nächsten weiter
+      answer.helpStep ??= conv.entries.reversed.map((e) => e.helpStep).where((n) => (n ?? 0) > 0).firstOrNull;
       g.history.add('Nutzer: ${said.length > 400 ? '${said.substring(0, 400)}…' : said}');
       // Antwort auf die Frage nach einer persönlichen Angabe: in „Meine Daten“ hinterlegen (außer „nicht merken“)
       final asked = _dataAsk.remove(conv.id);

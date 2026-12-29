@@ -7,7 +7,10 @@ import 'dart:convert';
 import 'info_tools.dart';
 
 class WeatherAsk {
-  const WeatherAsk({this.location, this.day});
+  const WeatherAsk({this.location, this.day, this.onPeak = false});
+
+  /// „am Hochkönig“, „auf dem Schneeberg“: ein Berg, keine Ortschaft.
+  final bool onPeak;
 
   /// Ort aus der Frage (null = Heimatort).
   final String? location;
@@ -15,7 +18,7 @@ class WeatherAsk {
   /// Tage ab heute (0 = heute, 1 = morgen …); null = jetzt/allgemein.
   final int? day;
 
-  WeatherAsk withLocation(String l) => WeatherAsk(location: l, day: day);
+  WeatherAsk withLocation(String l) => WeatherAsk(location: l, day: day, onPeak: onPeak);
 }
 
 final _weatherWord = RegExp(
@@ -46,7 +49,55 @@ WeatherAsk? parseWeatherAsk(String text, {DateTime? now}) {
   final t = text.trim();
   if (t.isEmpty || t.length > 140 || !_weatherWord.hasMatch(t) || _moreThanWeather.hasMatch(t)) return null;
   if (t.startsWith('/')) return null;
-  return WeatherAsk(location: weatherPlaceIn(t), day: weatherDayIn(t, now: now));
+  final peak = weatherPeakIn(t);
+  return WeatherAsk(location: peak ?? weatherPlaceIn(t), day: weatherDayIn(t, now: now), onPeak: peak != null);
+}
+
+/// Berg oder Gegend mit „am“/„auf dem“ („am Hochkönig“, „auf der Rax“). Zeitangaben („am Abend“) zählen nicht.
+String? weatherPeakIn(String text) {
+  const no = {
+    'abend', 'nachmittag', 'vormittag', 'mittag', 'morgen', 'tag', 'nacht', 'wochenende', 'feiertag', 'heiligabend', 'silvester', 'neujahr', 'christtag',
+    'stefanitag', 'nikolaus', 'ersten', 'zweiten', 'dritten', 'letzten', 'ende', 'anfang', 'berg', 'see', 'meer', 'land', 'strand', 'himmel', 'balkon',
+    'weg', 'flughafen', 'bahnhof', 'handy', 'schirm', 'terrasse', 'straße', 'autobahn', 'piste', 'arbeitsweg', 'besten',
+  };
+  // Bekannte Berge auch klein geschrieben (Diktat) und mit „auf der“, „beim“, „vom“
+  for (final m in RegExp(r'\b(?:am|beim|vom|auf (?:dem|der|den)|at)\s+([a-zäöüßA-ZÄÖÜ]+)').allMatches(text)) {
+    if (_peaks.containsKey(m.group(1)!.toLowerCase())) return m.group(1)![0].toUpperCase() + m.group(1)!.substring(1);
+  }
+  // Sonst nur „am …“: „beim Grillen“ oder „auf der Party“ sind keine Orte, die man nachschlagen kann
+  for (final m in RegExp(r"\bam\s+([A-ZÄÖÜ][\wäöüßÄÖÜ-]+(?:\s+[A-ZÄÖÜ][\wäöüßÄÖÜ-]+)?)").allMatches(text)) {
+    final words = m.group(1)!.split(RegExp(r'\s+'));
+    if (no.contains(words.first.toLowerCase()) || _notPlaces.contains(words.first.toLowerCase())) continue;
+    if (words.length > 1 && (no.contains(words.last.toLowerCase()) || _notPlaces.contains(words.last.toLowerCase()))) words.removeLast();
+    return words.join(' ');
+  }
+  return null;
+}
+
+/// Bekannte Berge: Die Ortssuche kennt vor allem Ortschaften – „Schneeberg“ wäre dort eine Stadt in Sachsen.
+const _peaks = <String, (double, double)>{
+  'hochkönig': (47.420, 13.063), 'großglockner': (47.074, 12.694), 'grossglockner': (47.074, 12.694), 'großvenediger': (47.109, 12.346),
+  'dachstein': (47.475, 13.606), 'schneeberg': (47.767, 15.807), 'rax': (47.690, 15.750), 'ötscher': (47.861, 15.203), 'schöckl': (47.199, 15.466),
+  'untersberg': (47.722, 13.010), 'kitzsteinhorn': (47.188, 12.687), 'zugspitze': (47.421, 10.985), 'hochkar': (47.718, 14.917),
+  'patscherkofel': (47.209, 11.460), 'schafberg': (47.776, 13.434), 'traunstein': (47.872, 13.840),
+};
+
+Map<String, dynamic>? knownPeak(String name) {
+  final k = name.trim().toLowerCase();
+  final p = _peaks[k];
+  return p == null ? null : {'name': '${name.trim()[0].toUpperCase()}${name.trim().substring(1)}', 'latitude': p.$1, 'longitude': p.$2, 'feature_code': 'MT'};
+}
+
+/// „Wie wird es dort morgen?“, „Und morgen?“ nach einer Wetter-Antwort: gleicher Ort, neuer Tag. null = etwas anderes.
+WeatherAsk? weatherFollowUp(String text, String lastPlace, {bool lastOnPeak = false, DateTime? now}) {
+  final t = text.trim();
+  if (lastPlace.trim().isEmpty || t.length > 80 || _moreThanWeather.hasMatch(t)) return null;
+  final day = weatherDayIn(t, now: now);
+  final there = RegExp(r'\b(dort|da oben|dort oben|there|up there)\b', caseSensitive: false).hasMatch(t);
+  final short = day != null && RegExp(r'^(und|and|wie (ist|wird) es|was ist mit|how about)\b', caseSensitive: false).hasMatch(t) && t.split(RegExp(r'\s+')).length <= 6;
+  if (weatherPeakIn(t) != null || weatherPlaceIn(t) != null) return null;
+  if (!(there && (_weatherWord.hasMatch(t) || day != null)) && !short) return null;
+  return WeatherAsk(location: lastPlace, day: day, onPeak: lastOnPeak);
 }
 
 /// Tag aus der Frage: heute 0, morgen 1, übermorgen 2, Wochentag → nächster solcher Tag.
@@ -163,6 +214,8 @@ String _n(Object? v) => v == null ? '–' : (v as num).round().toString();
 /// Fertiger Satz zum Vorlesen (und Anzeigen) aus den Open-Meteo-Daten.
 String speakWeather(Map<String, dynamic> place, Map<String, dynamic> w, int? day, {bool english = false, DateTime? now}) {
   final name = place['name'] ?? '';
+  // „am Hochkönig“, aber „in Wien“
+  final where = place['feature_code'] == 'MT' ? (english ? 'at $name' : (const {'Rax', 'Zugspitze'}.contains(name) ? 'auf der $name' : 'am $name')) : 'in $name';
   final d = w['daily'] as Map<String, dynamic>?;
   final c = w['current'] as Map<String, dynamic>?;
   String text(int? code) {
@@ -193,13 +246,13 @@ String speakWeather(Map<String, dynamic> place, Map<String, dynamic> w, int? day
   final now0 = c == null
       ? ''
       : english
-          ? 'Right now in $name: ${_n(c['temperature_2m'])} degrees, ${text((c['weather_code'] as num?)?.toInt())}.'
-          : 'Gerade in $name: ${_n(c['temperature_2m'])} Grad, ${text((c['weather_code'] as num?)?.toInt())}.';
+          ? 'Right now $where: ${_n(c['temperature_2m'])} degrees, ${text((c['weather_code'] as num?)?.toInt())}.'
+          : 'Gerade $where: ${_n(c['temperature_2m'])} Grad, ${text((c['weather_code'] as num?)?.toInt())}.';
   if (day != null && day >= 0) {
     final part = dayPart(day);
     // Heute: erst wie es jetzt ist, dann der Ausblick für den Tag
     if (part.isNotEmpty && day == 0 && now0.isNotEmpty) return '$now0 ${english ? 'Today' : 'Über den Tag'}: $part.';
-    if (part.isNotEmpty) return '${label(day)} in $name: $part.';
+    if (part.isNotEmpty) return '${label(day)} $where: $part.';
   }
   final today = dayPart(0);
   final tomorrow = dayPart(1);
@@ -310,6 +363,7 @@ Map<String, Object?> weatherCardData(Map<String, dynamic> place, Map<String, dyn
   }
   return {
     'place': '${place['name'] ?? ''}',
+    if (place['feature_code'] == 'MT') 'peak': true,
     if (place['latitude'] != null) 'lat': place['latitude'],
     if (place['longitude'] != null) 'lon': place['longitude'],
     'day': (day ?? 0).clamp(0, days.isEmpty ? 0 : days.length - 1),

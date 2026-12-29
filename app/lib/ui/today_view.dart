@@ -101,7 +101,8 @@ class TodayPanel extends StatelessWidget {
     final work = <Conversation>[], news = <Conversation>[];
     for (final x in app.conversations) {
       if (AppController.isRoutineChat(x)) continue;
-      final h = app.hintFor(x);
+      // auf später verschoben: erst wieder oben, wenn es so weit ist
+      final h = app.convSnoozed(x) ? ChatHint.none : app.hintFor(x);
       if (h == ChatHint.action || h == ChatHint.question || h == ChatHint.error) {
         need.add(x);
       } else if (h == ChatHint.running || h == ChatHint.queued) {
@@ -126,7 +127,7 @@ class TodayPanel extends StatelessWidget {
     }
     // Karten zeigen höchstens drei je Art – der Rest steht unter „Früher“
     rest.insertAll(0, [...need.skip(3), ...work.skip(3), ...news.skip(3)]);
-    final waiting = app.notifier.visible.where((i) => i.waiting).length + app.memory.pending.length;
+    final waiting = app.notifier.visible.where((i) => i.waiting).length + app.openMemories.length;
     void open(Conversation x) {
       app.selectConversation(x);
       // Mac: falls gerade ein anderer Bereich offen ist, zurück zur Sache

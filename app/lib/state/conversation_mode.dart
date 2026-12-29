@@ -326,6 +326,9 @@ class ConversationMode {
   bool _sttSlow = false;
   int _turn = 0; // erhöht sich bei jeder neuen Runde/Unterbrechung
   bool _speakingStarted = false;
+
+  /// Stimme dieses Gesprächs – mitten im Gespräch wechselt sie nicht.
+  String? _voicePath;
   int _bargedTurn = -1;
 
   /// Die laufende Runde wurde unterbrochen (ihre Antwort wird verworfen)
@@ -422,7 +425,7 @@ class ConversationMode {
     // Neue Standardstimme (Pocket TTS): am Desktop einmalig automatisch einrichten
     if (!app.device.isMobile && app.newDefaultVoice != null) unawaited(app.adoptNewDefaultVoice());
     app.voice.output
-      ..voiceDir = app.ttsVoicePath
+      ..voiceDir = (_voicePath = app.talkVoicePath)
       ..systemVoice = app.settings.systemVoice
       ..slowSynth = 0
       ..language = _language == 'en' ? 'en' : 'de';
@@ -1117,9 +1120,8 @@ class ConversationMode {
       }
       voiceLog('Laufende Chat-Antwort für die Sprachfrage angehalten${app.running ? ' (noch nicht beendet)' : ''}');
     }
-    app.applyPendingVoiceSwitch();
     final out = app.voice.output
-      ..voiceDir = app.ttsVoicePath
+      ..voiceDir = _voicePath
       ..systemVoice = app.settings.systemVoice
       ..language = _language == 'en' ? 'en' : 'de';
     out.begin();

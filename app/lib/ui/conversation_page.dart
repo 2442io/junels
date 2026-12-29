@@ -132,10 +132,10 @@ class _ConversationPageState extends State<ConversationPage> {
     final scheme = Theme.of(context).colorScheme;
     final narrow = MediaQuery.sizeOf(context).width < 600;
     final soft = AppColors.isSoft(context);
-    final voiceName = app.ttsVoicePath == null
+    final voiceName = app.talkVoicePath == null
         ? (app.voiceTooSlow ? tr('Gerät (schneller)') : tr('System'))
         : (app.settings.ttsVoiceId ?? '').startsWith('pocket')
-            ? 'Pocket'
+            ? (app.voiceTooSlow ? 'Piper' : 'Pocket')
             : (app.settings.ttsVoiceId ?? '').startsWith('kokoro')
                 ? 'Kokoro'
                 : 'Piper';
@@ -752,7 +752,7 @@ class _ActionArea extends StatelessWidget {
   Widget? _offer(BuildContext context, AppController app) {
     String mb(int bytes) => '${bytes ~/ (1024 * 1024)} MB';
     final fv = app.fasterVoice;
-    if (fv != null && !app.voiceHintHidden('faster-voice:${fv.id}')) {
+    if (fv != null && !(app.voiceTooSlow && app.talkVoicePath != null) && !app.voiceHintHidden('faster-voice:${fv.id}')) {
       final busy = app.downloads.containsKey(fv.id);
       final installed = app.settings.installed[fv.id] != null;
       return _SwipeOffer(
@@ -762,7 +762,9 @@ class _ActionArea extends StatelessWidget {
           kind: _NoticeKind.ask,
           icon: Icons.record_voice_over_outlined,
           title: '${tr('Schnellere Stimme')}: ${fv.name}',
-          text: tr('Die Stimme rechnet auf diesem Gerät langsamer, als sie spricht – deshalb die kurze Pause vor der Antwort. Diese klingt ähnlich und ist 3–5× schneller.'),
+          text: app.voiceTooSlow
+              ? tr('Deine Stimme rechnet auf diesem Handy zu lange. Damit du nicht wartest, liest gerade die Stimme des Geräts vor. Diese klingt natürlicher und ist auch schnell.')
+              : tr('Die Stimme rechnet auf diesem Gerät langsamer, als sie spricht – deshalb die kurze Pause vor der Antwort. Diese klingt ähnlich und ist 3–5× schneller.'),
           onClose: () => app.hideVoiceHint('faster-voice:${fv.id}'),
           actions: [
             FilledButton(
@@ -959,10 +961,10 @@ class ConversationOptions extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
               if (app.voiceTooSlow) ...[
-                Text(tr('Gerätestimme aktiv'), style: t.titleMedium),
+                Text(tr('Schnelle Stimme aktiv'), style: t.titleMedium),
                 const SizedBox(height: 4),
                 Text(
-                  (tr('Die gewählte Stimme war auf diesem Gerät langsamer als Echtzeit (lange Pausen zwischen den Sätzen). ') + tr('Belvin spricht deshalb mit der Stimme des Geräts.')),
+                  tr('Deine Stimme rechnet auf diesem Handy zu lange – der Text wäre da, der Ton käme später. Deshalb liest im Gespräch eine schnelle Stimme vor.'),
                   style: t.bodySmall,
                 ),
                 TextButton(onPressed: () => app.markVoiceSlow(false), child: Text(tr('Gewählte Stimme trotzdem verwenden'))),

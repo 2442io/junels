@@ -10,8 +10,8 @@ import '../state/guide.dart';
 import '../state/notifications.dart';
 import 'nav.dart';
 import 'notify_style.dart';
-import 'slide_to_done.dart';
 import 'team_page.dart' show openTeam;
+import 'quick_sheet.dart' show snoozeChoices, snoozeTime;
 import 'theme.dart';
 import 'quick_nav.dart';
 import '../l10n.dart';
@@ -168,7 +168,7 @@ class _InboxPageState extends State<InboxPage> {
                 padding: const EdgeInsets.only(bottom: 4),
                 child: Text(
                   [
-                    if (app.todoCount > 0) '${app.todoCount} offen',
+                    if (app.openCount > 0) '${app.openCount} offen',
                     '${n.unread} ungelesen',
                   ].join(' · '),
                   style: t.labelMedium?.copyWith(color: c.muted),
@@ -211,7 +211,7 @@ class _InboxPageState extends State<InboxPage> {
                       icon: k.icon, color: k.colors(context).$1, soft: k.colors(context).$2),
               ]),
             ),
-            if (all.isEmpty && (_archive || app.todoCount == 0))
+            if (all.isEmpty && (_archive || app.openCount == 0))
               Padding(
                 padding: const EdgeInsets.only(top: 60),
                 child: Column(children: [
@@ -384,7 +384,7 @@ class _ItemTile extends StatelessWidget {
                     Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
                       if (item.target != null && item.waiting)
                         FilledButton.tonal(
-                          style: FilledButton.styleFrom(backgroundColor: c.violetSoft, foregroundColor: c.violet, visualDensity: VisualDensity.compact),
+                          style: FilledButton.styleFrom(backgroundColor: c.violetSoft, foregroundColor: c.violet, minimumSize: const Size(0, 44), shape: const StadiumBorder()),
                           onPressed: () {
                             n.markRead(item);
                             _leave(context);
@@ -392,26 +392,47 @@ class _ItemTile extends StatelessWidget {
                           },
                           child: Text(tr('Öffnen')),
                         ),
-                      if (item.kind == NotifyKind.erinnerung) ...[
-                        Icon(Icons.snooze, size: 16, color: c.muted),
-                        for (final (label, d) in [(tr('10 Min'), Duration(minutes: 10)), (tr('1 Std'), Duration(hours: 1)), (tr('Morgen'), Duration(hours: 24))])
-                          ActionChip(
-                            label: Text(label),
-                            visualDensity: VisualDensity.compact,
-                            onPressed: () {
-                              n.snooze(item, d);
-                              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Geschlummert: ${item.title} ($label)')));
-                            },
-                          ),
-                      ],
+                      // Tippen statt schieben: Beim Schieben ist oft die ganze Karte mitgewandert
+                      FilledButton.icon(
+                        style: FilledButton.styleFrom(minimumSize: const Size(0, 44), shape: const StadiumBorder()),
+                        onPressed: () {
+                          final (done, read) = (item.done, item.read);
+                          n.markDone(item);
+                          ScaffoldMessenger.of(context)
+                            ..hideCurrentSnackBar()
+                            ..showSnackBar(SnackBar(
+                              content: Text('${tr('Erledigt')}: ${item.title}', maxLines: 1, overflow: TextOverflow.ellipsis),
+                              action: SnackBarAction(label: tr('Rückgängig'), onPressed: () => n.undoDone(item, done: done, read: read)),
+                            ));
+                        },
+                        icon: const Icon(Icons.check, size: 18),
+                        label: Text(item.planned ? tr('Schon erledigt') : tr('Erledigt')),
+                      ),
+                      PopupMenuButton<Duration>(
+                        tooltip: tr('Wann soll ich dich erinnern?'),
+                        onSelected: (d) {
+                          final (due, at, read) = (item.due, item.at, item.read);
+                          n.snooze(item, d);
+                          ScaffoldMessenger.of(context)
+                            ..hideCurrentSnackBar()
+                            ..showSnackBar(SnackBar(
+                              content: Text('${tr('Kommt wieder:')} ${snoozeTime(DateTime.now().add(d))}'),
+                              action: SnackBarAction(label: tr('Rückgängig'), onPressed: () => n.unsnooze(item, due: due, at: at, read: read)),
+                            ));
+                        },
+                        itemBuilder: (_) => [for (final (label, d) in snoozeChoices) PopupMenuItem(value: d, child: Text(tr(label)))],
+                        child: Container(
+                          height: 44,
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          decoration: ShapeDecoration(shape: const StadiumBorder(), color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.14)),
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            Text(tr('Später'), style: t.labelLarge),
+                            const SizedBox(width: 4),
+                            const Icon(Icons.expand_more, size: 18),
+                          ]),
+                        ),
+                      ),
                     ]),
-                    const SizedBox(height: 8),
-                    SlideToDone(
-                      label: item.planned ? tr('Schon erledigt – schieben') : tr('Erledigt – schieben'),
-                      color: fg,
-                      soft: item.kind.colors(context).$2,
-                      onDone: () => n.markDone(item),
-                    ),
                   ],
                 ]),
               ),
@@ -448,13 +469,15 @@ class _TodoSection extends StatelessWidget {
     final total = waiting.length + approvals.length + guides.length + mem;
     final t = Theme.of(context).textTheme;
     final c = AppColors.of(context);
+    // im Schnellmenü auf später verschoben: hier steht, bis wann
+    String later(String id) => switch (app.snoozedUntil(id)) { final u? => ' · ${tr('verschoben bis')} ${snoozeTime(u)}', _ => '' };
     final cards = <Widget>[
       for (final (conv, entry, i) in approvals)
         _TodoCard(
           kind: NotifyKind.aktion,
           icon: Icons.fact_check_outlined,
           title: 'Freigabe: ${_actionLabel(entry.actions[i])}',
-          detail: 'Im Chat „${conv.title}“ – wartet auf „Ausführen“ oder „Senden“',
+          detail: 'Im Chat „${conv.title}“ – wartet auf „Ausführen“ oder „Senden“${later(AppController.approvalId(conv, entry, i))}',
           primary: (tr('Ansehen'), () {
             _leave(context);
             app.selectConversation(conv);
@@ -469,7 +492,7 @@ class _TodoSection extends StatelessWidget {
             kind: NotifyKind.aktion,
             icon: Icons.explore_outlined,
             title: 'Begleitung: ${g.goal}',
-            detail: cur >= 0 ? 'Schritt ${cur + 1}/${g.steps.length}: ${g.steps[cur].text}${g.steps[cur].you ? ' (du)' : ''}' : g.note,
+            detail: cur >= 0 ? 'Schritt ${cur + 1}/${g.steps.length}: ${g.steps[cur].text}${g.steps[cur].you ? ' (du)' : ''}${later('guide:${conv.id}')}' : '${g.note}${later('guide:${conv.id}')}',
             primary: (tr('Weitermachen'), () {
               _leave(context);
               app.selectConversation(conv);

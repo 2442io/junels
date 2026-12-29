@@ -435,6 +435,18 @@ class Notifier extends ChangeNotifier {
     _changed();
   }
 
+  /// „Rückgängig“ nach „Erledigt“.
+  void undoDone(InboxItem i, {required bool done, required bool read}) {
+    i
+      ..done = done
+      ..read = read;
+    final due = i.due;
+    if (due != null && due.isAfter(DateTime.now()) && i.nativeId != null) {
+      unawaited(BackgroundWork.notify(i.title, i.body, conversationId: i.target, at: due, kind: i.kind.name, id: i.nativeId));
+    }
+    _changed();
+  }
+
   void markDone(InboxItem i) {
     i
       ..done = true
@@ -454,6 +466,16 @@ class Notifier extends ChangeNotifier {
     _changed();
     await BackgroundWork.cancelNotify(i.nativeId!);
     await BackgroundWork.notify(i.title, i.body, conversationId: i.target, at: when, kind: i.kind.name, id: i.nativeId);
+  }
+
+  /// „Rückgängig“ nach dem Verschieben: wieder wie vorher.
+  void unsnooze(InboxItem i, {DateTime? due, required DateTime at, required bool read}) {
+    i
+      ..due = due
+      ..at = at
+      ..read = read;
+    if (i.nativeId != null) unawaited(BackgroundWork.cancelNotify(i.nativeId!));
+    _changed();
   }
 
   /// In Meldungen getipptes „Schlummern“/„Erledigt“ übernehmen (beim Start und wenn die App wieder vorne ist).

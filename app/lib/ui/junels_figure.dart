@@ -42,7 +42,7 @@ JunelsMood moodFromHints(Iterable<ChatHint> hints, {bool news = false}) {
 JunelsMood moodOf(AppController app) => moodFromHints(
       [
         for (final c in app.conversations)
-          if (!AppController.isRoutineChat(c)) app.hintFor(c),
+          if (!AppController.isRoutineChat(c) && !app.convSnoozed(c)) app.hintFor(c),
         // Mitteilungen, die auf dich warten (Freigaben, Erinnerungen), zählen wie eine Rückfrage – so wie auf dem Startbild
         if (app.todoCount > 0) ChatHint.action,
       ],

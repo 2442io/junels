@@ -7,11 +7,13 @@ import 'package:flutter/material.dart';
 
 import '../data/models.dart';
 import '../l10n.dart';
+import '../state/step_help.dart';
 import '../state/agent_teams.dart';
 import '../state/skills.dart' show Skill;
 import '../state/app_controller.dart';
 import '../state/app_scope.dart';
 import '../state/team_reports.dart';
+import 'step_help_sheet.dart';
 import 'markdown_lite.dart';
 import 'profile_editor.dart';
 import 'quick_nav.dart';
@@ -366,6 +368,27 @@ class _AgentTeamPageState extends State<AgentTeamPage> {
                       const SizedBox(height: 8),
                       MarkdownLite(run.result),
                       const SizedBox(height: 6),
+                      // Anleitung: beim Umsetzen helfen, im Chat dieses Auftrags
+                      if (run.end == TeamEnd.ok)
+                        if (helpStepsIn(run.result, task: run.task) case final steps when steps.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              FilledButton.icon(
+                                onPressed: () async {
+                                  final chat = app.conversations.where((x) => x.id == run.chatId).firstOrNull;
+                                  final s = await pickHelpStep(context, steps, done: chat == null ? const {} : app.helpedSteps(chat));
+                                  if (s == null || !context.mounted) return;
+                                  Navigator.of(context).popUntil((r) => r.isFirst);
+                                  app.helpFromTeam(chatId: run.chatId, teamName: team.name, task: run.task, result: run.result, step: s);
+                                },
+                                icon: const Icon(Icons.explore_outlined, size: 18),
+                                label: Text(tr('Hilf mir beim Umsetzen')),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(tr('Belvin sucht die passende Seite und geht sie mit dir durch.'), style: t.bodySmall),
+                            ]),
+                          ),
                       if (reports > 0)
                         Align(
                           alignment: Alignment.centerLeft,

@@ -161,7 +161,7 @@ List<MoodReason> moodReasons(AppController app, AppColors c, {int max = 4, bool 
   }
 
   for (final x in app.conversations) {
-    if (AppController.isRoutineChat(x)) continue;
+    if (AppController.isRoutineChat(x) || app.convSnoozed(x)) continue;
     final title = app.isLocked(x) ? tr('Privater Chat') : tr(x.title);
     switch (app.hintFor(x)) {
       case ChatHint.error:

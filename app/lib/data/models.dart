@@ -393,6 +393,9 @@ class ChatEntry {
   /// Anzeige statt [text] (z. B. Gadget-Aufruf: Name und Eingaben statt der ganzen Anweisung) – das Modell bekommt [text]
   String? shown;
 
+  /// Hilfe bei einem Schritt der Anleitung: seine Nummer (0 = noch nicht gewählt)
+  int? helpStep;
+
   /// Fachrolle, die den Auftrag bearbeitet hat (crewRoles: buero, finanzen, uebersetzung, recherche, text)
   String? crew;
 
@@ -428,6 +431,7 @@ class ChatEntry {
         if (team != null) 'team': team,
         if (apps != null && apps!.isNotEmpty) 'apps': apps,
         if (crew != null) 'crew': crew,
+        if (helpStep != null) 'helpStep': helpStep,
         if (shown != null) 'shown': shown,
         if (review != null) 'review': review,
         if (facts != null) 'facts': facts,
@@ -492,6 +496,7 @@ class ChatEntry {
         ..changes = j['changes'] == null ? null : [for (final x in (j['changes'] as List)) if (x is Map) x.map((k, v) => MapEntry('$k', '$v'))]
         ..apps = j['apps'] == null ? null : [for (final x in (j['apps'] as List)) '$x']
         ..crew = j['crew'] as String?
+        ..helpStep = (j['helpStep'] as num?)?.toInt()
         ..team = (j['team'] as Map?)?.cast<String, dynamic>()
         ..shown = j['shown'] as String?
         ..review = (j['review'] as Map?)?.cast<String, dynamic>()
@@ -791,7 +796,7 @@ class AppSettings {
   /// Ordner der Seitenleiste: Name → {pinned, icon, color}
   Map<String, Map<String, dynamic>> folderMeta = {};
   String systemVoice; // Stimme des Geräts: „Name|Locale“ (leer = Standard)
-  String slowVoice; // (veraltet) früher: Stimme zu langsam → Gerätestimme
+  String slowVoice; // 'own' = gewählte Stimme auch dann, wenn sie hier langsam rechnet
   /// Gemessenes Tempo der lokalen Stimmen (Ordner → ms je Zeichen), fürs Puffern beim Vorlesen.
   final Map<String, double> voiceSpeed;
 
@@ -925,6 +930,8 @@ class AppSettings {
   String junelsDockFull; // Platz der Figur auf Vollbild-Seiten (Gespräch, Anruf, Mitschrift): '' = links oben in der Kopfleiste, sonst "x,y"
   String junelsDock; // Platz der schwebenden Figur (Ergebnisse, Unterseiten): "x,y" mit x 0/1, y 0…1
   List<String> avoidIngredients; // Meide-Liste: beim Scannen von Produkten davor warnen (z. B. Magermilchpulver)
+  /// Auf später verschoben: Kennung → {u: bis wann, a: seit wann}
+  Map<String, dynamic> snoozed = {};
   Map<String, dynamic>? notifyPrefs; // Benachrichtigungen: Arten aus, Ruhezeit, Infos gesammelt
   String countryCode; // Landesvorwahl für WhatsApp (ohne +)
   List<Map<String, String>> watchFolders; // überwachte Ordner → Wissensbasis {id, name}
@@ -1076,6 +1083,7 @@ class AppSettings {
         'costumeByTask': costumeByTask,
         'teamRoles': teamRoles,
         'teamControl': teamControl,
+        if (snoozed.isNotEmpty) 'snoozed': snoozed,
         if (notifyPrefs != null) 'notifyPrefs': notifyPrefs,
         'countryCode': countryCode,
         'watchFolders': watchFolders,
@@ -1228,7 +1236,7 @@ class AppSettings {
         callTemplates: [
           for (final t in (j['callTemplates'] as List?) ?? const []) if (t is Map) Map<String, dynamic>.from(t),
         ],
-      ).._migrateTools((j['toolsVersion'] as num?)?.toInt() ?? 1);
+      )..snoozed = {...?(j['snoozed'] as Map?)?.cast<String, dynamic>()}.._migrateTools((j['toolsVersion'] as num?)?.toInt() ?? 1);
 
   static const toolsVersion = 23;
   static const deviceTools = ['weather', 'news', 'contacts_search', 'compose_email', 'compose_whatsapp', 'call_phone', 'calendar_add', 'calendar_list', 'file_search', 'file_rename', 'file_move'];

@@ -21,7 +21,10 @@ const _yellow = AppColors.call;
 
 /// Eine Sache, die auf dich wartet, mit dem einen Knopf dazu.
 class NextThing {
-  const NextThing(this.id, this.kind, this.title, this.action, {this.run, this.open});
+  const NextThing(this.id, this.kind, this.title, this.action, {this.run, this.open, this.item});
+
+  /// Mitteilung dahinter (hat ihr eigenes Schlummern).
+  final InboxItem? item;
 
   /// Merkt sich, was in dieser Runde schon auf „Später“ gestellt wurde.
   final String id;
@@ -51,10 +54,10 @@ List<NextThing> nextThings(AppController app, AppColors c) {
   final reasons = [for (final r in moodReasons(app, c, max: 99, todo: false)) if (!twice(r)) r];
   NextThing reason(MoodReason r) => NextThing('mood:${r.conv?.id ?? ''}:${r.title}:${r.sub}', r.sub, r.title, tr('Ansehen'), open: r.open);
   bool urgent(MoodReason r) => r.color == c.amber;
-  return [
+  final all = [
     for (final r in reasons.where(urgent)) reason(r),
     for (final (conv, entry, i) in app.pendingApprovals)
-      NextThing('ok:${conv.id}:${entry.time.microsecondsSinceEpoch}:$i', tr('Wartet auf deine Freigabe'),
+      NextThing(AppController.approvalId(conv, entry, i), tr('Wartet auf deine Freigabe'),
           app.isLocked(conv) ? tr('Privater Chat') : TeamPage.actionLabel(entry.actions[i]), tr('Ansehen'),
           open: (ctx) => toChat(ctx, conv.id)),
     for (final conv in app.activeGuides)
@@ -62,13 +65,34 @@ List<NextThing> nextThings(AppController app, AppColors c) {
           open: (ctx) => toChat(ctx, conv.id)),
     for (final i in app.notifier.visible.where((i) => i.waiting))
       i.kind == NotifyKind.erinnerung
-          ? NextThing('note:${i.id}', tr('Erinnerung'), i.title, tr('Erledigt'), run: () => app.notifier.markDone(i))
-          : NextThing('note:${i.id}', tr('Zu tun'), i.title, tr('Ansehen'), open: (ctx) => openSection(ctx, AppSection.inbox)),
+          ? NextThing('note:${i.id}', tr('Erinnerung'), i.title, tr('Erledigt'), run: () => app.notifier.markDone(i), item: i)
+          : NextThing('note:${i.id}', tr('Zu tun'), i.title, tr('Ansehen'), open: (ctx) => openSection(ctx, AppSection.inbox), item: i),
     for (final n in app.memory.pending)
       NextThing('mem:${n.text}', tr('Soll ich mir das merken?'), n.text, tr('Merken'), run: () => app.confirmMemory(n)),
     // was schiefging, danach was nur neu ist
     for (final r in reasons.where((r) => !urgent(r))) reason(r),
   ];
+  return [for (final t in all) if (!app.thingSnoozed(t.id)) t];
+}
+
+/// Auswahl hinter „Später“.
+const snoozeChoices = <(String, Duration)>[
+  ('5 Min', Duration(minutes: 5)),
+  ('10 Min', Duration(minutes: 10)),
+  ('1 Std', Duration(hours: 1)),
+  ('5 Std', Duration(hours: 5)),
+  ('1 Tag', Duration(days: 1)),
+  ('1 Woche', Duration(days: 7)),
+];
+
+/// „14:30“, „morgen 14:30“ oder „5.1. 14:30“.
+String snoozeTime(DateTime t) {
+  final now = DateTime.now();
+  final hm = '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+  final days = DateTime(t.year, t.month, t.day).difference(DateTime(now.year, now.month, now.day)).inHours;
+  if (days < 12) return hm;
+  if (days < 36) return '${tr('morgen')} $hm';
+  return '${t.day}.${t.month}. $hm';
 }
 
 /// Eine Kachel im Menü: ein Bereich mit seinen Zielen (oder ein Ziel, das gleich aufgeht).
@@ -127,6 +151,29 @@ class _QuickSheetState extends State<QuickSheet> {
   final _later = <String>{};
   int _open = -1;
 
+  /// Karte, bei der gerade „Wann wieder?“ gefragt wird.
+  String? _asking;
+
+  /// Zuletzt verschoben: Hinweis mit „Rückgängig“.
+  (String, VoidCallback)? _moved;
+
+  Future<void> _snooze(NextThing t, Duration d) async {
+    final i = t.item;
+    final text = '${tr('Kommt wieder:')} ${snoozeTime(DateTime.now().add(d))}';
+    VoidCallback undo;
+    if (i != null) {
+      final (due, at, read) = (i.due, i.at, i.read);
+      undo = () => app.notifier.unsnooze(i, due: due, at: at, read: read);
+    } else {
+      undo = () => app.unsnoozeThing(t.id);
+    }
+    setState(() {
+      _asking = null;
+      _moved = (text, undo);
+    });
+    await (i != null ? app.notifier.snooze(i, d) : app.snoozeThing(t.id, t.kind, t.title, d));
+  }
+
   AppController get app => widget.app;
   String get _q => _text.text.trim();
 
@@ -140,6 +187,7 @@ class _QuickSheetState extends State<QuickSheet> {
 
   void _back() {
     if (_open < 0 && _q.isEmpty) {
+      if (_asking != null) return setState(() => _asking = null);
       Navigator.pop(context);
       return;
     }
@@ -152,7 +200,7 @@ class _QuickSheetState extends State<QuickSheet> {
   Widget build(BuildContext context) {
     final mq = MediaQuery.of(context);
     return PopScope(
-      canPop: _open < 0 && _q.isEmpty,
+      canPop: _open < 0 && _q.isEmpty && _asking == null,
       onPopInvokedWithResult: (did, _) {
         if (!did) _back();
       },
@@ -204,6 +252,20 @@ class _QuickSheetState extends State<QuickSheet> {
   Widget _home(BuildContext context, List<_Tile> tiles) {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       _next(context),
+      if (_moved != null)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 4, 0),
+          child: Row(children: [
+            Expanded(child: Text(_moved!.$1, style: const TextStyle(fontSize: 14))),
+            TextButton(
+              onPressed: () {
+                _moved!.$2();
+                setState(() => _moved = null);
+              },
+              child: Text(tr('Rückgängig')),
+            ),
+          ]),
+        ),
       const SizedBox(height: 20),
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         _round(context, Icons.edit_outlined, tr('Schreiben'), 'write'),
@@ -231,7 +293,7 @@ class _QuickSheetState extends State<QuickSheet> {
     ]);
   }
 
-  /// Die gelbe Karte: genau eine Sache. „Später“ holt die nächste.
+  /// Die gelbe Karte: genau eine Sache. „Später“ fragt, wann sie wiederkommen soll, dann steht die nächste da.
   Widget _next(BuildContext context) {
     final c = AppColors.of(context);
     final all = nextThings(app, c);
@@ -256,7 +318,7 @@ class _QuickSheetState extends State<QuickSheet> {
         child: SlideTransition(position: Tween(begin: const Offset(0.06, 0), end: Offset.zero).animate(a), child: child),
       ),
       child: Container(
-        key: ValueKey('quick-${t.id}'),
+        key: ValueKey('quick-${t.id}${_asking == t.id ? '-wann' : ''}'),
         padding: const EdgeInsets.fromLTRB(20, 16, 18, 16),
         decoration: BoxDecoration(color: _yellow, borderRadius: BorderRadius.circular(28)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
@@ -271,7 +333,38 @@ class _QuickSheetState extends State<QuickSheet> {
           const SizedBox(height: 4),
           Text(t.title, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 19, height: 1.3, fontWeight: FontWeight.w600, color: _ink)),
           const SizedBox(height: 14),
-          Row(children: [
+          if (_asking == t.id) ...[
+            Text(tr('Wann soll ich dich erinnern?'), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: _ink)),
+            const SizedBox(height: 10),
+            for (var row = 0; row < 2; row++)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Row(children: [
+                  for (var k = 0; k < 3; k++) ...[
+                    if (k > 0) const SizedBox(width: 8),
+                    Expanded(child: _when(tr(snoozeChoices[row * 3 + k].$1), () => _snooze(t, snoozeChoices[row * 3 + k].$2))),
+                  ],
+                ]),
+              ),
+            Row(children: [
+              TextButton(
+                style: TextButton.styleFrom(foregroundColor: _ink, minimumSize: const Size(0, 44)),
+                onPressed: () => setState(() => _asking = null),
+                child: Text(tr('Zurück')),
+              ),
+              const Spacer(),
+              // nur weiterblättern, ohne Termin: beim nächsten Öffnen steht es wieder da
+              if (left.length > 1)
+                TextButton(
+                  style: TextButton.styleFrom(foregroundColor: _ink, minimumSize: const Size(0, 44)),
+                  onPressed: () => setState(() {
+                    _asking = null;
+                    _later.add(t.id);
+                  }),
+                  child: Text(tr('Nur überspringen')),
+                ),
+            ]),
+          ] else Row(children: [
             Expanded(
               child: FilledButton(
                 style: FilledButton.styleFrom(backgroundColor: _ink, foregroundColor: Colors.white, minimumSize: const Size.fromHeight(48), shape: const StadiumBorder()),
@@ -288,7 +381,10 @@ class _QuickSheetState extends State<QuickSheet> {
             FilledButton(
               style: FilledButton.styleFrom(
                   backgroundColor: _ink.withValues(alpha: 0.12), foregroundColor: _ink, elevation: 0, minimumSize: const Size(92, 48), shape: const StadiumBorder()),
-              onPressed: () => setState(() => _later.add(t.id)),
+              onPressed: () => setState(() {
+                _asking = t.id;
+                _moved = null;
+              }),
               child: Text(tr('Später'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
             ),
           ]),
@@ -296,6 +392,13 @@ class _QuickSheetState extends State<QuickSheet> {
       ),
     );
   }
+
+  Widget _when(String label, VoidCallback onTap) => FilledButton(
+        style: FilledButton.styleFrom(
+            backgroundColor: _ink.withValues(alpha: 0.12), foregroundColor: _ink, elevation: 0, padding: EdgeInsets.zero, minimumSize: const Size(0, 48), shape: const StadiumBorder()),
+        onPressed: onTap,
+        child: Text(label, maxLines: 1, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+      );
 
   Widget _round(BuildContext context, IconData icon, String label, String value, {bool main = false}) {
     final c = AppColors.of(context);

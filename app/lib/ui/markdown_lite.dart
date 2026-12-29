@@ -132,7 +132,11 @@ class MarkdownLite extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SizedBox(width: 18, child: Text(b.lang ?? '•', style: t.bodyMedium)),
+              // „13.“ braucht mehr Platz als „•“ – sonst rutscht der Punkt in die nächste Zeile
+              ConstrainedBox(
+                constraints: BoxConstraints(minWidth: (b.lang?.length ?? 1) > 2 ? 28 : 18),
+                child: Padding(padding: EdgeInsets.only(right: b.lang == null ? 0 : 4), child: Text(b.lang ?? '•', softWrap: false, style: t.bodyMedium)),
+              ),
               Expanded(child: _text(context, b.text, t.bodyMedium)),
             ],
           ),

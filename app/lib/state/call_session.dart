@@ -149,7 +149,7 @@ class CallSession {
           ..clear()
           ..add(ChatMessage('system', callSystemPrompt(brief, DateTime.now(), busy: busy, free: free)));
         final out = app.voice.output
-          ..voiceDir = app.ttsVoicePath
+          ..voiceDir = app.talkVoicePath
           ..systemVoice = app.settings.systemVoice
           ..wholeSentences = true
           ..language = _lang;
