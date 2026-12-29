@@ -43,8 +43,11 @@ Future<void> openConversation(BuildContext context, {bool inChat = false}) async
 }
 
 class ConversationPage extends StatefulWidget {
-  const ConversationPage({super.key, this.inChat = false});
+  const ConversationPage({super.key, this.inChat = false, this.preview = false});
   final bool inChat;
+
+  /// Nur anzeigen, ohne Mikrofon (für Bilder und Tests).
+  final bool preview;
 
   @override
   State<ConversationPage> createState() => _ConversationPageState();
@@ -59,6 +62,7 @@ class _ConversationPageState extends State<ConversationPage> {
     super.initState();
     ShellControls.immersive.value++;
     conv.turns.addListener(_onTurns);
+    if (widget.preview) return;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       try {
         await conv.start(inChat: widget.inChat);
@@ -127,6 +131,7 @@ class _ConversationPageState extends State<ConversationPage> {
     final app = AppScope.of(context);
     final scheme = Theme.of(context).colorScheme;
     final narrow = MediaQuery.sizeOf(context).width < 600;
+    final soft = AppColors.isSoft(context);
     final voiceName = app.ttsVoicePath == null
         ? (app.voiceTooSlow ? tr('Gerät (schneller)') : tr('System'))
         : (app.settings.ttsVoiceId ?? '').startsWith('pocket')
@@ -135,7 +140,7 @@ class _ConversationPageState extends State<ConversationPage> {
                 ? 'Kokoro'
                 : 'Piper';
     return Scaffold(
-      backgroundColor: scheme.surface,
+      backgroundColor: soft ? AppColors.of(context).well : scheme.surface,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         leadingWidth: immersiveLeadingWidth(context),
@@ -199,15 +204,18 @@ class _ConversationPageState extends State<ConversationPage> {
                   valueListenable: conv.turns,
                   builder: (context, turns, _) {
                     final empty = turns.isEmpty;
+                    void tapFigure() {
+                      if (st == ConvState.hearing || st == ConvState.listening) {
+                        conv.finishSpeaking();
+                      } else {
+                        _interrupt();
+                      }
+                    }
+
                     return Column(children: [
                       // 1 – Status: wer gerade dran ist. Ohne Verlauf groß, danach kompakt oben.
-                      _StatusHeader(state: st, conv: conv, large: empty, onTapFigure: () {
-                        if (st == ConvState.hearing || st == ConvState.listening) {
-                          conv.finishSpeaking();
-                        } else {
-                          _interrupt();
-                        }
-                      }),
+                      // Handy: Das Gesagte steht oben, Belvin und die Knöpfe unten beim Daumen.
+                      if (!soft) _StatusHeader(state: st, conv: conv, large: empty, onTapFigure: tapFigure),
                       // 2 – Dialog zum Nachlesen und Scrollen
                       Expanded(
                         child: empty
@@ -235,6 +243,15 @@ class _ConversationPageState extends State<ConversationPage> {
                       // 4 – Was dich zum Handeln einlädt: Rückfragen, Fehler, Vorschläge
                       _ActionArea(conv: conv, state: st),
                       // 5 – Steuerung
+                      if (soft)
+                        _VoiceStage(
+                          conv: conv,
+                          state: st,
+                          onTapFigure: tapFigure,
+                          onSkill: () => _pickSkill(context, conv),
+                          onInterrupt: _interrupt,
+                        )
+                      else
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                         child: Row(
@@ -288,8 +305,6 @@ class _StatusHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
-    final scheme = Theme.of(context).colorScheme;
-    final t = Theme.of(context).textTheme;
     final st = state;
     final figure = GestureDetector(
       onTap: onTapFigure,
@@ -298,6 +313,45 @@ class _StatusHeader extends StatelessWidget {
         builder: (context, lvl, _) => app.settings.uiStyle == 'begleiter' ? _FigureOrb(state: st, level: lvl) : _Orb(state: st, level: lvl),
       ),
     );
+    final status = _StatusText(conv: conv, state: st, center: large);
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 260),
+      curve: Curves.easeOut,
+      alignment: Alignment.topCenter,
+      child: large
+          ? Padding(
+              padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                SizedBox(height: 240, child: FittedBox(fit: BoxFit.scaleDown, child: figure)),
+                const SizedBox(height: 8),
+                status,
+              ]),
+            )
+          : Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: Row(children: [
+                SizedBox(width: 76, height: 76, child: FittedBox(fit: BoxFit.contain, child: figure)),
+                const SizedBox(width: 12),
+                Expanded(child: status),
+              ]),
+            ),
+    );
+  }
+}
+
+/// Zustand in einem Wort und der eine passende Hinweis dazu.
+class _StatusText extends StatelessWidget {
+  const _StatusText({required this.conv, required this.state, required this.center});
+  final ConversationMode conv;
+  final ConvState state;
+  final bool center;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final t = Theme.of(context).textTheme;
+    final st = state;
     final hint = ValueListenableBuilder<bool>(
       valueListenable: conv.needsName,
       builder: (context, need, _) {
@@ -315,7 +369,7 @@ class _StatusHeader extends StatelessWidget {
         };
         return h == null
             ? const SizedBox.shrink()
-            : Text(h, textAlign: large ? TextAlign.center : TextAlign.start, style: t.bodySmall?.copyWith(color: scheme.onSurfaceVariant));
+            : Text(h, textAlign: center ? TextAlign.center : TextAlign.start, style: t.bodySmall?.copyWith(color: scheme.onSurfaceVariant));
       },
     );
     // Stimme erkannt? – gehört zum Zustand, nicht zu den Technik-Details
@@ -342,35 +396,10 @@ class _StatusHeader extends StatelessWidget {
         ),
       ),
     ]);
-    return AnimatedSize(
-      duration: const Duration(milliseconds: 260),
-      curve: Curves.easeOut,
-      alignment: Alignment.topCenter,
-      child: large
-          ? Padding(
-              padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                SizedBox(height: 240, child: FittedBox(fit: BoxFit.scaleDown, child: figure)),
-                const SizedBox(height: 8),
-                label,
-                const SizedBox(height: 4),
-                hint,
-              ]),
-            )
-          : Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-              child: Row(children: [
-                SizedBox(width: 76, height: 76, child: FittedBox(fit: BoxFit.contain, child: figure)),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                    label,
-                    const SizedBox(height: 2),
-                    hint,
-                  ]),
-                ),
-              ]),
-            ),
+    return Column(
+      crossAxisAlignment: center ? CrossAxisAlignment.center : CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [label, SizedBox(height: center ? 4 : 2), hint],
     );
   }
 }
@@ -512,6 +541,23 @@ class _Bubble extends StatelessWidget {
     final t = Theme.of(context).textTheme;
     final user = turn.user;
     final dim = turn.earlier || live;
+    if (AppColors.isSoft(context)) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(6, 8, 6, 10),
+        child: Opacity(
+          opacity: dim ? 0.72 : 1,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(user ? tr('Du') : 'Belvin', style: TextStyle(fontSize: 13, color: user ? c.muted : c.mint)),
+            const SizedBox(height: 3),
+            SelectableText(
+              live ? '${turn.text.replaceAll(RegExp(r'\s*…$'), '')} …' : turn.text,
+              style: TextStyle(fontSize: user ? 18 : 21, height: 1.38, fontWeight: user ? FontWeight.w400 : FontWeight.w500, letterSpacing: 0, color: scheme.onSurface),
+            ),
+            if (turn.interrupted) Text(tr('unterbrochen'), style: TextStyle(fontSize: 13, color: c.muted)),
+          ]),
+        ),
+      );
+    }
     return Align(
       alignment: user ? Alignment.centerRight : Alignment.centerLeft,
       child: ConstrainedBox(
@@ -807,6 +853,39 @@ class _Notice extends StatelessWidget {
       _NoticeKind.ask => (c.amber, c.amberSoft),
       _NoticeKind.warn => (c.red, c.redSoft),
     };
+    if (AppColors.isSoft(context)) {
+      // eine Frage, die auf dich wartet, ist gelb – Vorschläge und Fehler bleiben ruhig
+      final call = kind == _NoticeKind.ask && onClose == null;
+      final ink = call ? AppColors.onCall : scheme.onSurface;
+      return Theme(
+        data: !call
+            ? Theme.of(context)
+            : Theme.of(context).copyWith(
+                filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(backgroundColor: ink, foregroundColor: Colors.white, minimumSize: const Size(64, 48), shape: const StadiumBorder())),
+                outlinedButtonTheme: OutlinedButtonThemeData(
+                    style: OutlinedButton.styleFrom(backgroundColor: ink.withValues(alpha: 0.12), foregroundColor: ink, side: BorderSide.none, minimumSize: const Size(64, 48), shape: const StadiumBorder())),
+                textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: ink, minimumSize: const Size(56, 48), shape: const StadiumBorder())),
+              ),
+        child: Container(
+          margin: const EdgeInsets.only(top: 6),
+          padding: EdgeInsets.fromLTRB(18, 14, onClose == null ? 18 : 8, 14),
+          decoration: BoxDecoration(color: call ? AppColors.call : scheme.surface, borderRadius: BorderRadius.circular(26)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if (!call) Padding(padding: const EdgeInsets.only(top: 1, right: 10), child: Icon(icon, size: 20, color: kind == _NoticeKind.warn ? c.red : c.mint)),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  if (title != null) Text(title!, style: TextStyle(fontSize: call ? 17 : 15, height: 1.3, fontWeight: FontWeight.w600, color: ink)),
+                  if (text != null) Text(text!, style: TextStyle(fontSize: 14, height: 1.4, color: ink)),
+                ]),
+              ),
+              if (onClose != null) IconButton(tooltip: tr('Ausblenden'), iconSize: 20, onPressed: onClose, icon: const Icon(Icons.close)),
+            ]),
+            if (actions.isNotEmpty) ...[const SizedBox(height: 10), Wrap(spacing: 8, runSpacing: 6, children: actions.reversed.toList())],
+          ]),
+        ),
+      );
+    }
     return Container(
       margin: const EdgeInsets.only(top: 6),
       decoration: BoxDecoration(
@@ -1271,7 +1350,8 @@ class _RoundButton extends StatelessWidget {
 /// Design „Begleiter“: Im Gespräch steht dir Belvin selbst gegenüber – die Figur statt eines Kreises.
 /// Der Ring zeigt deinen echten Pegel, die Farbe den Zustand (grün hört/spricht, gelb versteht und denkt).
 class _FigureOrb extends StatelessWidget {
-  const _FigureOrb({required this.state, required this.level});
+  const _FigureOrb({required this.state, required this.level, this.wave = true});
+  final bool wave;
   final ConvState state;
   final double level;
 
@@ -1296,9 +1376,165 @@ class _FigureOrb extends StatelessWidget {
           height: ring,
           decoration: BoxDecoration(shape: BoxShape.circle, color: c.mint.withValues(alpha: hearing ? 0.14 : 0.07)),
         ),
-        if (state == ConvState.speaking) LevelWave(level: 0.55 + 0.45 * level.clamp(0.0, 1.0), color: c.mint.withValues(alpha: 0.35)),
+        if (wave && state == ConvState.speaking) LevelWave(level: 0.55 + 0.45 * level.clamp(0.0, 1.0), color: c.mint.withValues(alpha: 0.35)),
         JunelsFigure(mood: mood, size: 150),
       ]),
     );
   }
+}
+
+/// Handy: Belvin in der Mitte, links Skill, rechts Mikrofon, darunter seine Stimme als Linie und die zwei großen Knöpfe.
+class _VoiceStage extends StatelessWidget {
+  const _VoiceStage({required this.conv, required this.state, required this.onTapFigure, required this.onSkill, required this.onInterrupt});
+  final ConversationMode conv;
+  final ConvState state;
+  final VoidCallback onTapFigure, onSkill, onInterrupt;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context);
+    final c = AppColors.of(context);
+    final tall = MediaQuery.sizeOf(context).height >= 720;
+    Widget pill(String label, VoidCallback? onTap, {bool light = false}) => Expanded(
+          child: FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: light ? Colors.white : c.raised,
+              foregroundColor: light ? AppColors.onCall : Colors.white,
+              disabledBackgroundColor: c.raised.withValues(alpha: 0.4),
+              disabledForegroundColor: Colors.white.withValues(alpha: 0.55),
+              minimumSize: const Size(0, 56),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              shape: const StadiumBorder(),
+            ),
+            onPressed: onTap,
+            child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+          ),
+        );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 6, 18, 16),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Row(children: [
+          SizedBox(width: 72, child: _RoundButton(icon: Icons.auto_awesome, label: tr('Skill'), onTap: onSkill)),
+          Expanded(
+            child: GestureDetector(
+              onTap: onTapFigure,
+              child: SizedBox(
+                height: tall ? 150 : 104,
+                child: FittedBox(
+                  child: ValueListenableBuilder<double>(valueListenable: conv.level, builder: (context, l, _) => _FigureOrb(state: state, level: l, wave: false)),
+                ),
+              ),
+            ),
+          ),
+          SizedBox(
+            width: 72,
+            child: ValueListenableBuilder<bool>(
+              valueListenable: conv.muted,
+              builder: (context, m, _) => _RoundButton(icon: m ? Icons.mic_off : Icons.mic, label: m ? tr('Stumm') : tr('Mikrofon'), onTap: conv.toggleMute, active: !m),
+            ),
+          ),
+        ]),
+        _StatusText(conv: conv, state: state, center: true),
+        if (tall)
+          ValueListenableBuilder<double>(
+            valueListenable: conv.level,
+            builder: (context, l, _) => VoiceLine(
+              color: c.mint,
+              level: switch (state) {
+                ConvState.speaking => 0.75,
+                ConvState.hearing || ConvState.listening => conv.muted.value ? 0.04 : 0.1 + 0.9 * l.clamp(0.0, 1.0),
+                ConvState.thinking || ConvState.transcribing => 0.22,
+                ConvState.off => 0.04,
+              },
+            ),
+          ),
+        const SizedBox(height: 12),
+        // Unterbrechen geht nur, wenn es etwas zu unterbrechen gibt (spricht, denkt, erkennt, Ton läuft nach)
+        ValueListenableBuilder<bool>(
+          valueListenable: app.voice.output.speaking,
+          builder: (context, _, __) => Row(children: [
+            pill(tr('Unterbrechen'), conv.canInterrupt ? onInterrupt : null),
+            const SizedBox(width: 10),
+            pill(tr('Beenden'), () => Navigator.of(context).pop(), light: true),
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
+/// Die Stimme als feine, ruhige Linie. Steht still, wenn das Gerät „Bewegung reduzieren“ verlangt.
+class VoiceLine extends StatefulWidget {
+  const VoiceLine({super.key, required this.level, required this.color});
+  final double level;
+  final Color color;
+
+  @override
+  State<VoiceLine> createState() => _VoiceLineState();
+}
+
+class _VoiceLineState extends State<VoiceLine> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: const Duration(seconds: 12));
+  double _shown = 0.04;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _c.stop();
+    } else if (!_c.isAnimating) {
+      _c.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => RepaintBoundary(
+        child: SizedBox(
+          height: 56,
+          width: double.infinity,
+          child: AnimatedBuilder(
+            animation: _c,
+            builder: (context, _) {
+              _shown += (widget.level - _shown) * 0.12;
+              return CustomPaint(painter: _VoiceLinePainter(_c.value * 2 * math.pi, _shown, widget.color));
+            },
+          ),
+        ),
+      );
+}
+
+class _VoiceLinePainter extends CustomPainter {
+  const _VoiceLinePainter(this.t, this.level, this.color);
+  final double t, level;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    for (var k = 0; k < 4; k++) {
+      final path = Path();
+      for (var x = 0.0; x <= size.width; x += 3) {
+        final u = x / size.width;
+        final env = math.pow(math.sin(math.pi * u), 2.2);
+        // ganze Umläufe je Runde, damit die Linie beim Wiederholen nicht springt
+        final y = size.height / 2 + env * level * (size.height / 2 - 3) * (1 - k * 0.2) * math.sin(u * (9 + k * 1.3) + t * (6 + k) + k * 0.6);
+        x == 0 ? path.moveTo(x, y) : path.lineTo(x, y);
+      }
+      canvas.drawPath(
+          path,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = k == 0 ? 2.2 : 1.2
+            ..strokeCap = StrokeCap.round
+            ..color = color.withValues(alpha: 0.95 - k * 0.22));
+    }
+  }
+
+  @override
+  bool shouldRepaint(_VoiceLinePainter old) => old.t != t || old.level != level || old.color != color;
 }

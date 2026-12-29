@@ -232,6 +232,29 @@ ThemeData softTheme(ThemeData from) {
   return t.copyWith(textTheme: from.textTheme, chipTheme: t.chipTheme.copyWith(labelStyle: from.chipTheme.labelStyle));
 }
 
+/// Setzt am Handy die weiche Gestaltung für alle Seiten. Der Aufbau bleibt beim Drehen derselbe, damit nichts neu beginnt.
+class PhoneSoft extends StatelessWidget {
+  const PhoneSoft({super.key, required this.on, required this.child});
+  final bool on;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    return Theme(data: on && MediaQuery.sizeOf(context).width < 700 ? softTheme(t) : t, child: child);
+  }
+}
+
+/// Darstellungen, die ihr gewohntes Aussehen behalten (Team-Rad, Wissensnetz, Ablauf-Karte).
+class KeepLook extends StatelessWidget {
+  const KeepLook({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      Theme(data: AppColors.isSoft(context) ? slateTheme(Theme.of(context)) : Theme.of(context), child: child);
+}
+
 ThemeData? _soft;
 
 /// Das unveränderte Begleiter-Thema – für Darstellungen, die so bleiben, wie sie sind (Team-Rad).

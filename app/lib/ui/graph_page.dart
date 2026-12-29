@@ -238,7 +238,9 @@ class _GraphPageState extends State<GraphPage> with SingleTickerProviderStateMix
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => KeepLook(child: Builder(builder: _build));
+
+  Widget _build(BuildContext context) {
     final app = AppScope.of(context);
     final g = app.graph;
     _scheduleLayout(g);

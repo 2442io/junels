@@ -196,15 +196,8 @@ class TeamPage extends StatelessWidget {
           ]),
           actions: [
             TextButton(onPressed: () => app.updateAction(entry, i, {'status': 'discarded'}), child: Text(tr('Verwerfen'))),
-            TextButton(onPressed: () => _open(context, conv), child: Text(tr('Ansehen'))),
-            FilledButton.icon(
-              icon: const Icon(Icons.check, size: 18),
-              label: Text(tr('Freigeben')),
-              onPressed: () async {
-                final msg = await app.runAction(entry, i, approval: 'In der Team-Übersicht freigegeben');
-                if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr(msg))));
-              },
-            ),
+            // freigegeben wird im Chat, dort steht der ganze Entwurf
+            FilledButton(onPressed: () => _open(context, conv), child: Text(tr('Ansehen'))),
           ],
         ),
       label(tr('Läuft gerade'), trailing: runningIds.length + guides.length == 0 ? null : '${runningIds.length + guides.length}'),

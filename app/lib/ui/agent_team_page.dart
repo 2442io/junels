@@ -1076,7 +1076,9 @@ class TeamMap extends StatelessWidget {
   String _state(int i) => _seat(i) < 0 ? '' : run!.seats[_seat(i)].state;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => KeepLook(child: Builder(builder: _build));
+
+  Widget _build(BuildContext context) {
     final c = AppColors.of(context);
     final n = members.length;
     final hub = AspectRatio(

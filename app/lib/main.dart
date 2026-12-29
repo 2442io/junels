@@ -78,13 +78,13 @@ class OfflineAgentApp extends StatelessWidget {
               navigatorObservers: [_shellObserver],
               // Schnellmenü als schwebender Knopf rechts unten – mit einer Hand erreichbar (Handy, Unterseiten)
               // Meldungen („Danke für die Bewertung.“) kommen oben im Kopf und verschwinden von selbst
-              builder: (context, child) => KeyboardInsetGuard(
+              builder: (context, child) => PhoneSoft(on: style == 'begleiter', child: KeyboardInsetGuard(
                 child: Stack(fit: StackFit.expand, children: [
                   TopMessenger(child: QuickFabLayer(child: child ?? const SizedBox())),
                   const TopNoticeLayer(),
                   const TourLayer(),
                 ]),
-              ),
+              )),
               home: const JunelsStage(child: HomeShell()),
             ),
           ),

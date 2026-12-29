@@ -682,10 +682,9 @@ class TodayPanel extends StatelessWidget {
     final pending = x.entries.expand((e) => e.actions).where((a) => a['status'] == 'pending').firstOrNull;
     final who = pending == null ? '' : ((pending['name'] ?? '').isNotEmpty ? pending['name']! : (pending['to'] ?? ''));
     final err = h == ChatHint.error;
-    final entry = pending == null ? null : x.entries.firstWhere((e) => e.actions.contains(pending));
     final body = (pending?['body'] ?? '').replaceAll(RegExp(r'\s+'), ' ').trim();
     final lastText = x.entries.lastOrNull?.text ?? '';
-    final messenger = ScaffoldMessenger.maybeOf(context);
+    // Freigaben nur ansehen: Bevor etwas hinausgeht, soll die Vorschau im Chat zu sehen sein
     void answer(String text) {
       // gleich hier antworten – Belvin arbeitet in der Sache weiter, du bleibst auf dem Startbild
       app.send(text, target: x);
@@ -706,14 +705,6 @@ class TodayPanel extends StatelessWidget {
                 ].join(' · ')
               : snippet(x, max: compact ? 70 : 120),
       actions: [
-        if (!locked && pending != null && entry != null)
-          (
-            tr('Freigeben'),
-            () async {
-              final msg = await app.runAction(entry, entry.actions.indexOf(pending), approval: 'Du hast auf dem Startbild „Freigeben“ getippt');
-              messenger?.showSnackBar(SnackBar(content: Text(tr(msg))));
-            }
-          ),
         if (!locked && pending == null && h == ChatHint.question && app.canChat && yesNoQuestion(lastText)) ...[
           (tr('Ja'), () => answer(tr('Ja'))),
           (tr('Nein'), () => answer(tr('Nein'))),

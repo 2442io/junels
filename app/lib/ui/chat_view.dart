@@ -1480,10 +1480,7 @@ class _AssistantMessage extends StatelessWidget {
           ),
         if (team != null) TeamTabs(entry: entry, run: team.run, live: live),
         // das Team-Rad behält sein gewohntes Aussehen
-        if (onTeam)
-          AppColors.isSoft(context)
-              ? Theme(data: slateTheme(Theme.of(context)), child: TeamRunView(run: team.run, team: team.team))
-              : TeamRunView(run: team.run, team: team.team),
+        if (onTeam) KeepLook(child: TeamRunView(run: team.run, team: team.team)),
         if (hasWay && live && team == null)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),

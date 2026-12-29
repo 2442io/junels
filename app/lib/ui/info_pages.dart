@@ -22,6 +22,13 @@ const changelog = <(String, List<String>)>[
   ('1.233.1', [
     'Chat nutzt breite Fenster: Verlauf und Eingabefeld wachsen am Mac mit der Fensterbreite mit (bisher fest 820 breit) – links und rechts bleibt nur ein schmaler Rand. Bei sehr breiten Fenstern ist bei 1400 Schluss, damit Zeilen lesbar bleiben',
   ]),
+  ('1.249.0', [
+    'Gespräch am Handy neu: Was gesagt wurde, steht groß und frei lesbar oben. Belvin, Skill und Mikrofon sind unten beim Daumen, darunter „Unterbrechen“ und „Beenden“',
+    'Begleiten am Handy neu: Ziel und Stand auf einen Blick, der Weg als Linie mit Häkchen. Bist du dran, wird es gelb',
+    'Alle übrigen Seiten am Handy haben jetzt dieselben weichen Flächen ohne Umrandungen. Team-Rad, Wissensnetz und Ablauf-Karte bleiben, wie sie waren',
+    'Freigaben: Auf dem Startbild und bei „Team & Freigaben“ steht „Ansehen“. Du siehst immer den ganzen Entwurf, bevor etwas hinausgeht',
+    'Behoben: Beim Drehen des Handys bleibt der getippte Text erhalten',
+  ]),
   ('1.248.0', [
     'Startbild und Chat am Handy sind ruhiger: weiche Flächen statt umrandeter Kästchen. Nur die eine Sache, die dich als Erstes braucht, ist gelb – wie im Schnellmenü',
     'Was eine Antwort von dir braucht, steht vor dem, was nur schiefging',
