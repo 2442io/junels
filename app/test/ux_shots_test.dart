@@ -373,6 +373,8 @@ Future<void> _shot(WidgetTester tester, String name, Size size, Widget home, {bo
       darkTheme: _withEmoji(slate ? buildTheme(Brightness.dark, slate: true) : buildTheme(Brightness.dark)),
       themeMode: warm ? ThemeMode.light : ThemeMode.dark,
       navigatorKey: slate ? ShellControls.navigatorKey : null,
+      // blendet wie in der App die schwebende Figur aus, solange ein Blatt offen ist
+      navigatorObservers: [if (slate) ShellObserver()],
       // wie in der App: Seitenleiste (Mac) und schwebende Figur liegen über dem Navigator
       builder: slate ? (context, child) => QuickFabLayer(child: child ?? const SizedBox()) : null,
       home: KeyedSubtree(key: ValueKey(name), child: home),
@@ -888,18 +890,23 @@ void main() {
         for (final (tile, n) in [('Extensions', 0), ('Gespräch', 1), ('Wissen', 2), ('Teams', 3), ('Einstellungen', 4)]) {
           await tester.ensureVisible(find.text(tile).last);
           await tester.tap(find.text(tile).last);
-          await tester.pump(const Duration(milliseconds: 300));
+          for (var i = 0; i < 4; i++) {
+            await tester.pump(const Duration(milliseconds: 100));
+          }
           for (final t in menuGroups(app)[n].targets) {
             // ignore: avoid_print
             print('Bild-Ziel $tile / ${t.title}: ${find.descendant(of: find.byType(QuickSheet), matching: find.text(t.title)).evaluate().isNotEmpty ? 'ok' : 'FEHLT error'}');
           }
           await tester.tap(find.byTooltip('Schnellmenü schließen'));
-          await tester.pump(const Duration(milliseconds: 300));
+          for (var i = 0; i < 4; i++) {
+            await tester.pump(const Duration(milliseconds: 100));
+          }
         }
         // ignore: avoid_print
         print('Bild-Wartend: ${nextThings(app, AppColors.slate).map((x) => '${x.kind} | ${x.title} | ${x.action}').join(' ;; ')}');
-        await tester.ensureVisible(find.text('Später'));
-        await tester.tap(find.text('Später'));
+        final later = find.descendant(of: find.byType(QuickSheet), matching: find.text('Später'));
+        await tester.ensureVisible(later);
+        await tester.tap(later);
       },
       'b3d_menue_suche': () async {
         await tester.tap(find.byTooltip('Schnellmenü – ziehen zum Verschieben').first);

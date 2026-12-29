@@ -72,7 +72,10 @@ List<NextThing> nextThings(AppController app, AppColors c) {
 
 /// Eine Kachel im Menü: ein Bereich mit seinen Zielen (oder ein Ziel, das gleich aufgeht).
 class _Tile {
-  const _Tile(this.icon, this.title, this.sub, this.targets);
+  const _Tile(this.icon, this.title, this.sub, this.targets, {this.now});
+
+  /// Kurze Zeile, wenn etwas ansteht – sonst sagt es der Hinweis des Ziels.
+  final String? now;
   final IconData icon;
   final String title, sub;
   final List<MenuTarget> targets;
@@ -80,7 +83,7 @@ class _Tile {
   bool get news => targets.any((t) => t.badge != null);
 
   /// Gibt es etwas Neues, sagt die Kachel, was – sonst, was drinsteckt.
-  String get line => targets.where((t) => t.badge != null && (t.hint ?? '').isNotEmpty).map((t) => t.hint!).firstOrNull ?? sub;
+  String get line => now ?? targets.where((t) => t.badge != null && (t.hint ?? '').isNotEmpty).map((t) => t.hint!).firstOrNull ?? sub;
 }
 
 List<_Tile> _tiles(AppController app) {
@@ -95,9 +98,11 @@ List<_Tile> _tiles(AppController app) {
   return [
     _Tile(g[0].icon, tr('Extensions'), tr('Skills, Gadgets, Ziele'), g[0].targets),
     _Tile(g[1].icon, tr('Gespräch'), tr('Reden, anrufen lassen'), g[1].targets),
-    _Tile(g[2].icon, tr('Wissen'), tr('Dokumente, Gedächtnis'), g[2].targets),
+    _Tile(g[2].icon, tr('Wissen'), tr('Dokumente, Gedächtnis'), g[2].targets,
+        now: app.memory.pending.isNotEmpty ? '${app.memory.pending.length} ${tr('zum Merken')}' : null),
     // Team zuerst, dann Benachrichtigungen und Verlauf
-    _Tile(Icons.groups_outlined, tr('Teams'), tr('Freigaben, Mitteilungen'), [g[3].targets[1], g[3].targets[0], g[3].targets[2]]),
+    _Tile(Icons.groups_outlined, tr('Teams'), tr('Freigaben, Mitteilungen'), [g[3].targets[1], g[3].targets[0], g[3].targets[2]],
+        now: app.pendingApprovals.isNotEmpty ? '${app.pendingApprovals.length} ${tr('auf dein OK')}' : null),
     _Tile(Icons.memory, tr('Modell'), model == null ? tr('Kein Modell geladen') : [model, state].where((s) => s.isNotEmpty).join(', '),
         [MenuTarget(Icons.memory, tr('Modell'), (c) => openSettings(c, section: 'models'))]),
     _Tile(g[4].icon, tr('Einstellungen'), '${tr('Version')} $appVersion', g[4].targets),
