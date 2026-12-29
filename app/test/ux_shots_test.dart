@@ -17,7 +17,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:offline_agent/ui/quick_menu.dart' show menuGroups;
 import 'package:offline_agent/ui/quick_nav.dart' show QuickFabLayer;
 import 'package:offline_agent/ui/quick_sheet.dart' show QuickSheet, nextThings;
-import 'package:offline_agent/ui/nav.dart' show ShellControls;
+import 'package:offline_agent/ui/nav.dart' show ShellControls, ShellObserver;
 import 'package:offline_agent/data/models.dart';
 import 'package:offline_agent/state/app_controller.dart';
 import 'package:offline_agent/state/app_scope.dart';
