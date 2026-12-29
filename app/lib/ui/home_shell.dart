@@ -401,6 +401,14 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   Widget build(BuildContext context) {
+    // Handy im Design „Begleiter“: Startbild und Chat ohne Umrandungen
+    if (AppScope.of(context).settings.uiStyle == 'begleiter' && MediaQuery.sizeOf(context).width < 700) {
+      return Theme(data: softTheme(Theme.of(context)), child: Builder(builder: _content));
+    }
+    return _content(context);
+  }
+
+  Widget _content(BuildContext context) {
     final app = AppScope.of(context);
     if (!app.initialized) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
@@ -726,7 +734,17 @@ class _TitleBar extends StatelessWidget {
                 const SizedBox(width: 6),
                 Flexible(child: MonoText(label, size: 11)),
               ]),
-            ],
+            ] else if (AppColors.isSoft(context))
+              // was hier gerade geschieht – auch wenn du nach oben gescrollt hast
+              ValueListenableBuilder(
+                valueListenable: app.pendingDecision,
+                builder: (context, d, _) {
+                  final waits = app.runningHere && d != null || (app.current?.entries.any((e) => e.actions.any((a) => a['status'] == 'pending')) ?? false);
+                  if (!waits && !app.runningHere) return const SizedBox.shrink();
+                  return Text(waits ? tr('Wartet auf deine Freigabe') : tr('Belvin arbeitet daran'),
+                      maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, height: 1.35, color: waits ? AppColors.call : c.mint));
+                },
+              ),
           ] else ...[
           const SizedBox(height: 2),
           Row(children: [

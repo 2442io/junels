@@ -22,6 +22,11 @@ const changelog = <(String, List<String>)>[
   ('1.233.1', [
     'Chat nutzt breite Fenster: Verlauf und Eingabefeld wachsen am Mac mit der Fensterbreite mit (bisher fest 820 breit) – links und rechts bleibt nur ein schmaler Rand. Bei sehr breiten Fenstern ist bei 1400 Schluss, damit Zeilen lesbar bleiben',
   ]),
+  ('1.248.0', [
+    'Startbild und Chat am Handy sind ruhiger: weiche Flächen statt umrandeter Kästchen. Nur die eine Sache, die dich als Erstes braucht, ist gelb – wie im Schnellmenü',
+    'Was eine Antwort von dir braucht, steht vor dem, was nur schiefging',
+    'Freigaben im Chat heben sich klar ab, und unter dem Titel steht, ob Belvin arbeitet oder auf dich wartet',
+  ]),
   ('1.247.0', [
     'Neues Schnellmenü am Handy: Oben steht die eine Sache, die als Nächstes auf dich wartet. „Später“ zeigt die nächste, Erinnerungen und Merkvorschläge erledigst du gleich dort',
     'Darunter Schreiben, Sprechen, Agent und Scannen, dann sechs Bereiche. Ein Tipp öffnet den Bereich im Menü, der Pfeil führt zurück',

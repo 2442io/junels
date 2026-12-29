@@ -81,6 +81,38 @@ class AppColors extends ThemeExtension<AppColors> {
     dots: Color(0xFF6F7786),
   );
 
+  /// „Begleiter“ am Handy (Startbild und Chat): dieselben Töne, aber Flächen statt Umrandungen –
+  /// Ränder haben die Farbe des Hintergrunds und verschwinden.
+  static const soft = AppColors(
+    canvas: Color(0xFF565D6C),
+    panel: Color(0xFF5D6473),
+    raised: Color(0xFF727A8A),
+    border: Color(0xFF565D6C),
+    borderStrong: Color(0xFF727A8A),
+    muted: Color(0xFFE8EBF0),
+    faint: Color(0xFFC9CED8),
+    mint: Color(0xFFB4D9C9),
+    mintSoft: Color(0xFF5E7D72),
+    amber: Color(0xFFF2D595),
+    amberSoft: Color(0xFF7A715A),
+    red: Color(0xFFFFB4B4),
+    redSoft: Color(0xFF80606A),
+    blue: Color(0xFFC6D6F4),
+    blueSoft: Color(0xFF5F6F90),
+    violet: Color(0xFFD6C8FA),
+    violetSoft: Color(0xFF6E6894),
+    dots: Color(0xFF6F7786),
+  );
+
+  /// Gilt hier die weiche Gestaltung ohne Umrandungen?
+  static bool isSoft(BuildContext context) => identical(Theme.of(context).extension<AppColors>(), soft);
+
+  /// Gelb für die eine Sache, die dich braucht, und die Schrift darauf.
+  static const call = Color(0xFFF2D595), onCall = Color(0xFF23272F);
+
+  /// Dunklere Mulde für Eingabe und Suche.
+  Color get well => Color.alphaBlend(Colors.black.withValues(alpha: 0.22), canvas);
+
   static const dark = AppColors(
     canvas: Color(0xFF18191C),
     panel: Color(0xFF1E1F23),
@@ -194,10 +226,26 @@ abstract final class Ui {
   }
 }
 
-ThemeData buildTheme(Brightness b, {bool warm = false, bool slate = false}) {
+/// Startbild und Chat am Handy ohne Umrandungen. Schrift und Größen kommen aus dem laufenden Thema.
+ThemeData softTheme(ThemeData from) {
+  final t = _soft ??= buildTheme(Brightness.dark, slate: true, soft: true);
+  return t.copyWith(textTheme: from.textTheme, chipTheme: t.chipTheme.copyWith(labelStyle: from.chipTheme.labelStyle));
+}
+
+ThemeData? _soft;
+
+/// Das unveränderte Begleiter-Thema – für Darstellungen, die so bleiben, wie sie sind (Team-Rad).
+ThemeData slateTheme(ThemeData from) {
+  final t = _slate ??= buildTheme(Brightness.dark, slate: true);
+  return t.copyWith(textTheme: from.textTheme, chipTheme: t.chipTheme.copyWith(labelStyle: from.chipTheme.labelStyle));
+}
+
+ThemeData? _slate;
+
+ThemeData buildTheme(Brightness b, {bool warm = false, bool slate = false, bool soft = false}) {
   if (slate) b = Brightness.dark;
   final dark = b == Brightness.dark;
-  final c = slate ? AppColors.slate : (dark ? AppColors.dark : (warm ? AppColors.warm : AppColors.light));
+  final c = soft ? AppColors.soft : slate ? AppColors.slate : (dark ? AppColors.dark : (warm ? AppColors.warm : AppColors.light));
   final surface = slate ? const Color(0xFF646C7C) : dark ? const Color(0xFF222328) : Colors.white;
   final onSurface = slate ? const Color(0xFFF5F6F8) : dark ? const Color(0xFFECEDEF) : (warm ? const Color(0xFF1D2433) : const Color(0xFF16171A));
   final scheme = ColorScheme(
@@ -334,7 +382,8 @@ ThemeData buildTheme(Brightness b, {bool warm = false, bool slate = false}) {
         shape: stadium,
         padding: btnPad,
         foregroundColor: onSurface,
-        side: BorderSide(color: c.borderStrong),
+        backgroundColor: soft ? onSurface.withValues(alpha: 0.14) : null,
+        side: soft ? BorderSide.none : BorderSide(color: c.borderStrong),
         textStyle: tt.labelLarge,
       ),
     ),

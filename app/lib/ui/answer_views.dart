@@ -261,7 +261,7 @@ class OutputViewMenu extends StatelessWidget {
         decoration: BoxDecoration(
           color: active ? scheme.primaryContainer : scheme.surface,
           borderRadius: BorderRadius.circular(99),
-          border: Border.all(color: active ? scheme.primary.withValues(alpha: 0.5) : c.border),
+          border: AppColors.isSoft(context) ? null : Border.all(color: active ? scheme.primary.withValues(alpha: 0.5) : c.border),
         ),
         child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
           Icon(outputViewIcon(view), size: 18, color: active ? scheme.primary : scheme.onSurface),

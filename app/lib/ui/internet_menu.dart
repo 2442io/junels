@@ -42,7 +42,7 @@ class InternetMenu extends StatelessWidget {
         decoration: BoxDecoration(
           color: mode == InternetMode.allowed ? c.amberSoft : scheme.surface,
           borderRadius: BorderRadius.circular(99),
-          border: Border.all(color: mode == InternetMode.allowed ? c.amber.withValues(alpha: 0.5) : c.border),
+          border: AppColors.isSoft(context) ? null : Border.all(color: mode == InternetMode.allowed ? c.amber.withValues(alpha: 0.5) : c.border),
         ),
         child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
           Icon(offline ? Icons.wifi_off : iconFor(mode), size: 18, color: color),
@@ -184,7 +184,7 @@ class AiModeMenu extends StatelessWidget {
         decoration: BoxDecoration(
           color: scheme.surface,
           borderRadius: BorderRadius.circular(99),
-          border: Border.all(color: own != null ? color.withValues(alpha: 0.6) : c.border),
+          border: AppColors.isSoft(context) ? null : Border.all(color: own != null ? color.withValues(alpha: 0.6) : c.border),
         ),
         child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
           Icon(iconFor(effective), size: 18, color: color),

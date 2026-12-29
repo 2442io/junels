@@ -644,6 +644,8 @@ void main() {
       'b3e_menue_klein': (const Size(320, 568), home()),
       'b3f_menue_tablet': (const Size(900, 1000), home()),
       'b4_sache': (const Size(412, 900), home(chat: 'c5')),
+      'b4a_freigabe': (const Size(412, 900), home(chat: demo[0].id)),
+      'b1b_start_klein': (const Size(320, 640), home()),
       'b4b_tippen': (const Size(412, 900), home()),
       'b4c_suchen': (const Size(412, 900), home()),
       'b5_einstellungen': (const Size(412, 1100), const SettingsPage()),

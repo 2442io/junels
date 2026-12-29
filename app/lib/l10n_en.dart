@@ -1548,6 +1548,7 @@ const enStrings = <String, String>{
   'Version': 'Version',
   'Begleitung läuft': 'Guidance running',
   'Soll ich mir das merken?': 'Shall I remember this?',
+  'Belvin arbeitet daran': 'Belvin is working on it',
   'auf dein OK': 'awaiting your OK',
   'zum Merken': 'to remember',
   '1 Schritt überfällig': '1 step overdue',

@@ -915,9 +915,9 @@ class _LiveStatusState extends State<_LiveStatus> {
           margin: const EdgeInsets.only(top: 6, bottom: 8),
           padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
           decoration: BoxDecoration(
-            color: slow ? c.amberSoft.withValues(alpha: 0.6) : c.panel,
-            borderRadius: BorderRadius.circular(Ui.r),
-            border: Border.all(color: slow ? c.amber.withValues(alpha: 0.35) : c.border),
+            color: AppColors.isSoft(context) ? Theme.of(context).colorScheme.surface : (slow ? c.amberSoft.withValues(alpha: 0.6) : c.panel),
+            borderRadius: BorderRadius.circular(AppColors.isSoft(context) ? 24 : Ui.r),
+            border: AppColors.isSoft(context) ? null : Border.all(color: slow ? c.amber.withValues(alpha: 0.35) : c.border),
           ),
           child: Row(children: [
             d != null
@@ -1110,7 +1110,7 @@ class _UserBubble extends StatelessWidget {
               decoration: BoxDecoration(
                 color: AppColors.of(context).raised,
                 border: Border.all(color: AppColors.of(context).border),
-                borderRadius: BorderRadius.circular(18).copyWith(bottomRight: const Radius.circular(6)),
+                borderRadius: BorderRadius.circular(AppColors.isSoft(context) ? 22 : 18).copyWith(bottomRight: const Radius.circular(6)),
               ),
               child: Text.rich(
                   TextSpan(children: [
@@ -1473,7 +1473,11 @@ class _AssistantMessage extends StatelessWidget {
             ),
           ),
         if (team != null) TeamTabs(entry: entry, run: team.run, live: live),
-        if (onTeam) TeamRunView(run: team.run, team: team.team),
+        // das Team-Rad behält sein gewohntes Aussehen
+        if (onTeam)
+          AppColors.isSoft(context)
+              ? Theme(data: slateTheme(Theme.of(context)), child: TeamRunView(run: team.run, team: team.team))
+              : TeamRunView(run: team.run, team: team.team),
         if (hasWay && live && team == null)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
@@ -2095,7 +2099,7 @@ class _InputBarState extends State<_InputBar> {
               decoration: BoxDecoration(
                 color: on ? c.mint.withValues(alpha: 0.18) : Colors.transparent,
                 borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: on ? c.mint : c.border),
+                border: AppColors.isSoft(context) ? null : Border.all(color: on ? c.mint : c.border),
               ),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 Icon(icon, size: 15, color: on ? c.mint : c.muted),
@@ -2149,9 +2153,9 @@ class _InputBarState extends State<_InputBar> {
             height: 66,
             padding: const EdgeInsets.symmetric(horizontal: 9),
             decoration: BoxDecoration(
-              color: c.raised,
+              color: AppColors.isSoft(context) ? c.well : c.raised,
               borderRadius: BorderRadius.circular(33),
-              border: Border.all(color: scheme.onSurface.withValues(alpha: 0.18)),
+              border: AppColors.isSoft(context) ? null : Border.all(color: scheme.onSurface.withValues(alpha: 0.18)),
             ),
             child: Row(children: [
               // links: Belvin selbst – zeigt den Stand, Antippen öffnet das Schnellmenü
@@ -2750,10 +2754,12 @@ class _InputBarState extends State<_InputBar> {
                       animation: _focus,
                       builder: (context, child) => Container(
                         decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.surface,
-                          borderRadius: BorderRadius.circular(22),
-                          border: Border.all(color: _focus.hasFocus ? c.mint.withValues(alpha: 0.55) : c.borderStrong, width: _focus.hasFocus ? 1.4 : 1),
-                          boxShadow: [
+                          color: AppColors.isSoft(context) ? c.well : Theme.of(context).colorScheme.surface,
+                          borderRadius: BorderRadius.circular(AppColors.isSoft(context) ? 30 : 22),
+                          border: AppColors.isSoft(context)
+                              ? null
+                              : Border.all(color: _focus.hasFocus ? c.mint.withValues(alpha: 0.55) : c.borderStrong, width: _focus.hasFocus ? 1.4 : 1),
+                          boxShadow: AppColors.isSoft(context) ? null : [
                             BoxShadow(
                                 color: Colors.black.withValues(alpha: Theme.of(context).brightness == Brightness.dark ? 0.25 : 0.06),
                                 blurRadius: 18,
@@ -2846,17 +2852,27 @@ class _ActionCardState extends State<ActionCard> {
     final pending = status == 'pending';
     final direct = mail && app.settings.smtpReady && (a['to'] ?? '').contains('@');
     final body = a['body'] ?? '';
+    final soft = AppColors.isSoft(context);
     return Container(
       margin: const EdgeInsets.only(top: 10),
       decoration: BoxDecoration(
-        color: pending ? scheme.secondaryContainer.withValues(alpha: 0.55) : scheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: pending ? scheme.secondary.withValues(alpha: 0.5) : scheme.outlineVariant),
+        color: soft ? scheme.surface : (pending ? scheme.secondaryContainer.withValues(alpha: 0.55) : scheme.surfaceContainerHigh),
+        borderRadius: BorderRadius.circular(soft ? 26 : 16),
+        border: soft ? null : Border.all(color: pending ? scheme.secondary.withValues(alpha: 0.5) : scheme.outlineVariant),
       ),
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+      padding: soft ? const EdgeInsets.fromLTRB(18, 16, 18, 14) : const EdgeInsets.fromLTRB(14, 12, 14, 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (soft && pending)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Row(children: [
+                Container(width: 8, height: 8, decoration: const BoxDecoration(color: AppColors.call, shape: BoxShape.circle)),
+                const SizedBox(width: 8),
+                Text(tr('Wartet auf deine Freigabe'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: AppColors.call)),
+              ]),
+            ),
           Row(children: [
             Icon(appAct ? Icons.apps : (mail ? Icons.mail_outline : Icons.chat_outlined), size: 20, color: scheme.onSecondaryContainer),
             const SizedBox(width: 8),
@@ -2892,6 +2908,7 @@ class _ActionCardState extends State<ActionCard> {
             const SizedBox(height: 10),
             Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
               FilledButton.icon(
+                style: soft ? FilledButton.styleFrom(backgroundColor: AppColors.call, foregroundColor: AppColors.onCall, minimumSize: const Size(0, 48)) : null,
                 onPressed: _busy
                     ? null
                     : () async {
@@ -3123,9 +3140,9 @@ class _DecisionSlot extends StatelessWidget {
           margin: const EdgeInsets.only(bottom: 10),
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: c.raised,
-            borderRadius: BorderRadius.circular(Ui.r + 2),
-            border: Border.all(color: c.amber.withValues(alpha: 0.55), width: 1.5),
+            color: AppColors.isSoft(context) ? Theme.of(context).colorScheme.surface : c.raised,
+            borderRadius: BorderRadius.circular(AppColors.isSoft(context) ? 26 : Ui.r + 2),
+            border: AppColors.isSoft(context) ? null : Border.all(color: c.amber.withValues(alpha: 0.55), width: 1.5),
           ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -3153,7 +3170,10 @@ class _DecisionSlot extends StatelessWidget {
             ]),
             const SizedBox(height: 12),
             Wrap(spacing: 8, runSpacing: 8, children: [
-              FilledButton(onPressed: () => d.answer(NetworkChoice.once), child: Text(tr('Einmal erlauben'))),
+              FilledButton(
+                  style: AppColors.isSoft(context) ? FilledButton.styleFrom(backgroundColor: AppColors.call, foregroundColor: AppColors.onCall) : null,
+                  onPressed: () => d.answer(NetworkChoice.once),
+                  child: Text(tr('Einmal erlauben'))),
               OutlinedButton(onPressed: () => d.answer(NetworkChoice.chat), child: Text(tr('Für diesen Chat'))),
               if (!cloud && onlineServiceOf(d.text) != null)
                 OutlinedButton.icon(
@@ -3263,7 +3283,7 @@ class _FollowUps extends StatelessWidget {
         for (final (label, icon, onTap) in actions.take(4))
           ActionChip(
             avatar: Icon(icon, size: 16, color: c.amber),
-            side: BorderSide(color: c.amber.withValues(alpha: 0.6)),
+            side: AppColors.isSoft(context) ? BorderSide.none : BorderSide(color: c.amber.withValues(alpha: 0.6)),
             label: Text(label),
             tooltip: tr('Belvin erledigt das jetzt'),
             onPressed: onTap,
@@ -3640,7 +3660,7 @@ class _RoundRow extends StatelessWidget {
       padding: const EdgeInsets.only(top: 6),
       child: Material(
         color: scheme.surface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: c.border)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppColors.isSoft(context) ? 23 : 16), side: BorderSide(color: c.border)),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,

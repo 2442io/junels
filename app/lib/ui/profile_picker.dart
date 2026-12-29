@@ -365,7 +365,7 @@ class ProfileChip extends StatelessWidget {
           decoration: BoxDecoration(
             color: own ? scheme.primaryContainer : scheme.surface,
             borderRadius: BorderRadius.circular(99),
-            border: Border.all(color: own ? scheme.primary.withValues(alpha: 0.5) : c.border),
+            border: AppColors.isSoft(context) ? null : Border.all(color: own ? scheme.primary.withValues(alpha: 0.5) : c.border),
           ),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Icon(Icons.badge_outlined, size: 18, color: own ? scheme.primary : scheme.onSurface),
