@@ -922,6 +922,8 @@ void main() {
     };
     final steps = <String, Future<void> Function()>{
       'b3_menue': () => tester.tap(find.byTooltip('Schnellmenü – ziehen zum Verschieben').first),
+      for (final (k, st) in [('b20_gespraech', ConvState.speaking), ('b20b_gespraech_leer', ConvState.listening), ('b20c_gespraech_klein', ConvState.hearing)])
+        k: () async => app.conversation.state.value = st,
       'b3e_menue_klein': () => tester.tap(find.byTooltip('Schnellmenü – ziehen zum Verschieben').first),
       'b3f_menue_tablet': () => tester.tap(find.byTooltip('Schnellmenü – ziehen zum Verschieben').first),
       'b3c_menue_spaeter': () async {

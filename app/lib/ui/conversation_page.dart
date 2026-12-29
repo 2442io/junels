@@ -153,6 +153,7 @@ class _ConversationPageState extends State<ConversationPage> {
               : TextButton.icon(onPressed: _toText, icon: const Icon(Icons.keyboard_outlined, size: 18), label: Text(tr('Als Text weiter'))),
           // KI-Modus (Gerät, Cloud, Hybrid …) und Internet auch im Gespräch umschaltbar
           AiModeMenu(compact: narrow, target: app.conversation.target),
+          if (soft) const SizedBox(width: 6),
           const InternetMenu(compact: true),
           // Seltenes in ein Menü statt in die Leiste
           PopupMenuButton<String>(

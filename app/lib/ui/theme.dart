@@ -356,7 +356,7 @@ ThemeData buildTheme(Brightness b, {bool warm = false, bool slate = false, bool 
       centerTitle: false,
       // Design „Begleiter“: Unterseiten tragen ihren Titel so wie der Start „Belvin“
       titleTextStyle: slate ? tt.titleMedium?.copyWith(fontSize: 19, fontWeight: FontWeight.w700, letterSpacing: -0.3) : tt.titleMedium?.copyWith(fontSize: 17),
-      shape: Border(bottom: borderSide),
+      shape: soft ? const Border() : Border(bottom: borderSide),
     ),
     cardTheme: CardThemeData(
       elevation: 0,
@@ -527,9 +527,11 @@ class SectionLabel extends StatelessWidget {
       padding: padding,
       child: Row(children: [
         Expanded(
-          child: Text(text.toUpperCase(),
+          child: Text(identical(c, AppColors.soft) ? text : text.toUpperCase(),
               // Design „Begleiter“: Abschnittstitel wie im Faden („FRÜHER“)
-              style: identical(c, AppColors.slate)
+              style: identical(c, AppColors.soft)
+                  ? TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.muted, fontFamily: Ui.font)
+                  : identical(c, AppColors.slate)
                   ? TextStyle(fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 0.7, color: c.muted, fontFamily: Ui.font)
                   : TextStyle(fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: 1.3, color: c.faint, fontFamily: Ui.font)),
         ),
@@ -607,7 +609,7 @@ class Panel extends StatelessWidget {
     final c = AppColors.of(context);
     final scheme = Theme.of(context).colorScheme;
     // Design „Begleiter“: Flächen mit Standard-Radius werden so rund wie die Karten im Faden
-    final r = BorderRadius.circular(radius == Ui.r && identical(c, AppColors.slate) ? Ui.rCard : radius);
+    final r = BorderRadius.circular(radius == Ui.r && (identical(c, AppColors.slate) || identical(c, AppColors.soft)) ? Ui.rCard : radius);
     return Padding(
       padding: margin,
       child: Material(

@@ -297,11 +297,11 @@ class _ItemTile extends StatelessWidget {
         margin: const EdgeInsets.only(bottom: 8),
         decoration: BoxDecoration(
           color: Theme.of(context).colorScheme.surface,
-          borderRadius: BorderRadius.circular(Ui.r),
-          border: Border(left: BorderSide(color: fg, width: 4), top: BorderSide(color: c.border), right: BorderSide(color: c.border), bottom: BorderSide(color: c.border)),
+          borderRadius: BorderRadius.circular(AppColors.isSoft(context) ? Ui.rCard : Ui.r),
+          border: AppColors.isSoft(context) ? null : Border(left: BorderSide(color: fg, width: 4), top: BorderSide(color: c.border), right: BorderSide(color: c.border), bottom: BorderSide(color: c.border)),
         ),
         child: InkWell(
-          borderRadius: BorderRadius.circular(Ui.r),
+          borderRadius: BorderRadius.circular(AppColors.isSoft(context) ? Ui.rCard : Ui.r),
           onTap: () {
             n.markRead(item);
             final target = item.target;
@@ -540,8 +540,8 @@ class _TodoCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(Ui.r),
-        border: Border(left: BorderSide(color: fg, width: 4), top: BorderSide(color: c.border), right: BorderSide(color: c.border), bottom: BorderSide(color: c.border)),
+        borderRadius: BorderRadius.circular(AppColors.isSoft(context) ? Ui.rCard : Ui.r),
+        border: AppColors.isSoft(context) ? null : Border(left: BorderSide(color: fg, width: 4), top: BorderSide(color: c.border), right: BorderSide(color: c.border), bottom: BorderSide(color: c.border)),
       ),
       padding: const EdgeInsets.fromLTRB(12, 10, 10, 8),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
