@@ -57,6 +57,39 @@ Set<String> topicStems(String text) => {
         else if (w.length >= 4 && !_common.contains(w.length > 5 ? w.substring(0, 5) : w)) w.length > 5 ? w.substring(0, 5) : w
     };
 
+/// Gleiches gleich nennen: „TV“ und „Fernseher“, „Vergleich“ und „Test“.
+String _sameWords(String t) => t
+    .replaceAll(RegExp(r'\b(smart-?\s?)?tvs?\b|\btelevisions?\b|\bfernseh\w*', caseSensitive: false), ' Fernseher ')
+    .replaceAll(RegExp(r'\b(handys?|smartphones?|phones?)\b', caseSensitive: false), ' Smartphone ')
+    .replaceAll(RegExp(r'\b(notebooks?|laptops?)\b', caseSensitive: false), ' Laptop ')
+    .replaceAll(RegExp(r'\b(e-?bikes?|elektrofahrr\w*|pedelecs?)\b', caseSensitive: false), ' Elektrorad ');
+
+final _judging = RegExp(r'\b(tests?|test\w*|vergleich\w*|reviews?|erfahrung\w*|bewertung\w*|preise?|kosten|angebote?|infos?|informationen|liste|tabelle|ergebnisse?|links?|seiten?|quellen?)\b', caseSensitive: false);
+
+/// Worum es geht: die ersten beiden Hauptwörter der Bitte („Fernseher“), ohne „Test“, „Preis“ und den Befehl davor.
+Set<String> _mainTopic(String text) {
+  final t = _sameWords(text.replaceFirst(RegExp(r'^\s*/\S+\s*'), '').replaceAll(RegExp(r'https?://\S+'), ' ')).replaceAll(_judging, ' ');
+  final out = <String>{};
+  for (final m in RegExp(r'(?<![\p{L}\d])(\p{Lu}[\p{L}\d-]{2,}|(?=[\p{L}\d]*\d)(?=[\p{L}\d]*\p{L})[\p{L}\d]{3,})', unicode: true).allMatches(t)) {
+    final s = topicStems(m.group(0)!);
+    if (s.isEmpty || RegExp(r'^(wie|was|wer|wo|wann|warum|welch\w*|suche?|such|finde?|zeig\w*|kannst|bitte|gib|nenn\w*|recherchier\w*)$', caseSensitive: false).hasMatch(m.group(0)!)) continue;
+    out.addAll(s);
+    if (out.length >= 2) break;
+  }
+  return out;
+}
+
+/// Passt ein Treffer zur Suche? Er muss den Gegenstand nennen oder zwei andere Begriffe daraus.
+/// Ohne erkennbares Thema passt alles.
+bool fitsTopic(String title, String note, {required String query, String question = ''}) {
+  final main = {..._mainTopic(question), ..._mainTopic(query)};
+  if (main.isEmpty) return true;
+  final got = topicStems(_sameWords('$title $note'));
+  if (got.intersection(main).isNotEmpty) return true;
+  final want = topicStems(_sameWords('$query $question').replaceAll(_judging, ' '));
+  return got.intersection(want).length >= 2;
+}
+
 final _pageLine = RegExp(r'^Seite: (.*) \((https?://\S+)\)\s*$', multiLine: true);
 
 /// Seite, die ein Browser-Schritt gezeigt hat: (Titel, Adresse)

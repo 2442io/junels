@@ -945,11 +945,13 @@ class SkillLibrary extends ChangeNotifier {
     return slug;
   }
   /// Frühere bzw. zweite Namen von Basis-Skills
-  static const commandAliases = {'amtsweg': 'begleiten', 'amtswege': 'begleiten', 'amtsweg-lotse': 'begleiten'};
+  static const commandAliases = {'amtsweg': 'begleiten', 'amtswege': 'begleiten', 'amtsweg-lotse': 'begleiten', 'research': 'recherche', 'recherchiere': 'recherche'};
 
   Skill? byCommand(String cmd) {
     final c = commandAliases[cmd.toLowerCase()] ?? cmd.toLowerCase();
-    return enabled.where((s) => s.command == c).firstOrNull ??
+    // ein eigener Skill mit genau diesem Namen geht vor
+    return enabled.where((s) => s.command == cmd.toLowerCase()).firstOrNull ??
+        enabled.where((s) => s.command == c).firstOrNull ??
         enabled.where((s) => s.command.startsWith(c) || Skill.slugify(s.name) == c).firstOrNull;
   }
 
@@ -1125,7 +1127,10 @@ class SkillLibrary extends ChangeNotifier {
       final task = (t.substring(0, m.start) + s.name + t.substring(m.end)).replaceAll(RegExp(r'\s{2,}'), ' ').trim();
       return (s, task);
     }
-    final low = t.toLowerCase();
+    // Ein Befehl, den es nicht gibt, soll keinen anderen Skill auslösen
+    if (cmd != null) return null;
+    // „Google Chromecast“ ist ein Gerät, kein Wunsch nach der Google-Suche
+    final low = t.toLowerCase().replaceAll(RegExp(r'google[ -](chromecast|tv|pixel\w*|home|nest|maps|play|drive|docs|kalender|assistant|fotos)'), r' ');
     Skill? best;
     var bestScore = 0;
     for (final s in _own.where((s) => s.enabled && s.auto && !s.runsFlow)) {

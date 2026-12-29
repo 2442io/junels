@@ -3,6 +3,7 @@
 
 import 'package:flutter/material.dart';
 
+import '../data/models.dart' show Conversation;
 import '../l10n.dart';
 import '../state/app_controller.dart';
 import '../state/guide.dart';
@@ -22,7 +23,10 @@ const _yellow = AppColors.call;
 
 /// Eine Sache, die auf dich wartet, mit dem einen Knopf dazu.
 class NextThing {
-  const NextThing(this.id, this.kind, this.title, this.action, {this.run, this.open, this.item});
+  const NextThing(this.id, this.kind, this.title, this.action, {this.run, this.open, this.item, this.drop});
+
+  /// Loswerden statt erledigen: (Beschriftung, was passiert, Rückgängig – null = keines).
+  final (String, VoidCallback, VoidCallback?)? drop;
 
   /// Mitteilung dahinter (hat ihr eigenes Schlummern).
   final InboxItem? item;
@@ -60,22 +64,29 @@ List<NextThing> nextThings(AppController app, AppColors c) {
     for (final (conv, entry, i) in app.pendingApprovals)
       NextThing(AppController.approvalId(conv, entry, i), tr('Wartet auf deine Freigabe'),
           app.isLocked(conv) ? tr('Privater Chat') : TeamPage.actionLabel(entry.actions[i]), tr('Ansehen'),
-          open: (ctx) => toChat(ctx, conv.id)),
+          open: (ctx) => toChat(ctx, conv.id),
+          drop: (tr('Verwerfen'), () => app.updateAction(entry, i, {'status': 'discarded'}), () => app.updateAction(entry, i, {'status': 'pending'}))),
     for (final conv in app.activeGuides)
-      NextThing('guide:${conv.id}', tr('Begleitung läuft'), app.isLocked(conv) ? tr('Privater Chat') : Guide.of(conv)!.goal, tr('Weitermachen'),
-          open: (ctx) => toChat(ctx, conv.id)),
+      NextThing('guide:${conv.id}', tr(app.isRunningIn(conv.id) ? 'Begleitung läuft' : 'Angefangene Begleitung'), app.isLocked(conv) ? tr('Privater Chat') : Guide.of(conv)!.goal, tr('Weitermachen'),
+          open: (ctx) => toChat(ctx, conv.id),
+          drop: _endGuide(app, conv)),
     for (final i in app.notifier.visible.where((i) => i.waiting))
       i.kind == NotifyKind.erinnerung
           ? NextThing('note:${i.id}', tr('Erinnerung'), i.title, tr('Erledigt'), run: () => app.notifier.markDone(i), item: i)
           : NextThing('note:${i.id}', tr('Zu tun'), i.title, tr('Ansehen'), open: (ctx) => openSection(ctx, AppSection.inbox), item: i),
     for (final n in app.memory.pending)
-      NextThing('mem:${n.text}', tr('Soll ich mir das merken?'), n.text, tr('Merken'), run: () => app.confirmMemory(n)),
+      NextThing('mem:${n.text}', tr('Soll ich mir das merken?'), n.text, tr('Merken'), run: () => app.confirmMemory(n), drop: (tr('Nicht merken'), () => app.removeMemory(n), null)),
     if (app.updateId != null)
       NextThing(app.updateId!, tr('Update verfügbar'), 'Belvin ${app.updates.available.value!.version}', tr('Zum Update'), open: openUpdates),
     // was schiefging, danach was nur neu ist
     for (final r in reasons.where((r) => !urgent(r))) reason(r),
   ];
   return [for (final t in all) if (!app.thingSnoozed(t.id)) t];
+}
+
+(String, VoidCallback, VoidCallback?) _endGuide(AppController app, Conversation conv) {
+  final kept = conv.guide;
+  return (tr('Begleitung beenden'), () => app.endGuide(conv), kept == null ? null : () => app.restoreGuide(conv, kept));
 }
 
 /// Auswahl hinter „Später“.
@@ -158,7 +169,7 @@ class _QuickSheetState extends State<QuickSheet> {
   String? _asking;
 
   /// Zuletzt verschoben: Hinweis mit „Rückgängig“.
-  (String, VoidCallback)? _moved;
+  (String, VoidCallback?)? _moved;
 
   Future<void> _snooze(NextThing t, Duration d) async {
     final i = t.item;
@@ -260,9 +271,9 @@ class _QuickSheetState extends State<QuickSheet> {
           padding: const EdgeInsets.fromLTRB(20, 4, 4, 0),
           child: Row(children: [
             Expanded(child: Text(_moved!.$1, style: const TextStyle(fontSize: 14))),
-            TextButton(
+            if (_moved!.$2 != null) TextButton(
               onPressed: () {
-                _moved!.$2();
+                _moved!.$2!();
                 setState(() => _moved = null);
               },
               child: Text(tr('Rückgängig')),
@@ -397,6 +408,19 @@ class _QuickSheetState extends State<QuickSheet> {
               child: Text(tr('Später'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
             ),
           ]),
+          if (_asking != t.id && t.drop != null)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                style: TextButton.styleFrom(foregroundColor: _ink, minimumSize: const Size(0, 44), padding: const EdgeInsets.only(right: 12)),
+                onPressed: () {
+                  final (label, act, undo) = t.drop!;
+                  act();
+                  setState(() => _moved = ('$label ✓', undo));
+                },
+                child: Text(t.drop!.$1, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600)),
+              ),
+            ),
         ]),
       ),
     );

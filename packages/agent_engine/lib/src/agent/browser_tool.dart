@@ -631,7 +631,7 @@ class BrowserTool extends AgentTool {
       case 'locate' || 'standort':
         return _locate(d, target);
       case 'collect' || 'sammeln':
-        final r = await _collect(d, int.tryParse(target.replaceAll(RegExp(r'[^0-9]'), '')) ?? 3, text.toLowerCase());
+        final r = await _collect(d, int.tryParse(target.replaceAll(RegExp(r'[^0-9]'), '')) ?? 3, text.toLowerCase(), ctx.userRequest);
         ctx.answerNow = true;
         return r;
       case 'download' || 'herunterladen':
@@ -936,7 +936,8 @@ class BrowserTool extends AgentTool {
   }
 
   /// Ergebnisliste über mehrere Seiten sammeln (optional mit Detailseiten) → Tabelle
-  Future<String> _collect(BrowserDriver d, int pages, String mode) async {
+  Future<String> _collect(BrowserDriver d, int pages, String mode, [String question = '']) async {
+    final clock = Stopwatch()..start();
     pages = pages.clamp(1, 10);
     final details = mode.contains('detail');
     final onlyNew = mode.contains('neu') || mode.contains('new');
@@ -961,11 +962,21 @@ class BrowserTool extends AgentTool {
     }
     var list = items;
     var newNote = '';
+    // Trefferseite einer Suchmaschine: Anzeigen, Navigation und Doppeltes raus, bevor etwas geöffnet wird
+    if (isSearchEngine(start)) {
+      final searched = Uri.tryParse(start)?.queryParameters['q'] ?? '';
+      final titles = <String>{};
+      final fits = [for (final i in items) if (fitsTopic(i.title, i.summary, query: searched, question: question) && titles.add(i.title.toLowerCase().trim())) i];
+      if (fits.isNotEmpty) {
+        if (fits.length < items.length) newNote = '${items.length - fits.length} unpassende oder doppelte Treffer weggelassen.';
+        list = fits;
+      }
+    }
     final store = seen;
     if (onlyNew && store != null) {
       final key = Uri.tryParse(start)?.replace(fragment: '').toString() ?? start;
       final old = await store.load(key);
-      list = [for (final i in items) if (!old.contains(i.link)) i];
+      list = [for (final i in list) if (!old.contains(i.link)) i];
       await store.save(key, {...old, ...items.map((i) => i.link)});
       newNote = old.isEmpty
           ? 'Erster Durchlauf: alle ${items.length} Einträge gemerkt – ab jetzt kommen nur neue.'
@@ -975,6 +986,8 @@ class BrowserTool extends AgentTool {
     final facts = <String, Map<String, dynamic>>{};
     if (details && list.isNotEmpty) {
       for (final i in list.take(8)) {
+        // nur so viele Seiten, wie ins Zeitlimit passen – sonst wäre alles verloren und der Browser liefe trotzdem weiter
+        if (clock.elapsed > const Duration(seconds: 12)) break;
         try {
           await d.open(Uri.parse(i.link));
           await d.settle();

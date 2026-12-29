@@ -4799,7 +4799,17 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       ];
 
   /// Laufende Begleitungen (Webseiten gemeinsam erledigen).
-  List<Conversation> get activeGuides => [for (final c in conversations) if (Guide.of(c)?.active ?? false) c];
+  List<Conversation> get activeGuides => [for (final c in conversations) if ((Guide.of(c)?.active ?? false) && !guideResting(c)) c];
+
+  /// Seit einem Tag nichts passiert: Die Begleitung ruht. Im Chat geht sie weiter, sie drängt sich aber nicht mehr auf.
+  bool guideResting(Conversation c) => !isRunningIn(c.id) && DateTime.now().difference(c.updated) > const Duration(hours: 24);
+
+  /// „Rückgängig“ nach dem Beenden.
+  Future<void> restoreGuide(Conversation c, Map<String, dynamic> guide) async {
+    c.guide = guide;
+    await storage.saveConversation(c);
+    notifyListeners();
+  }
 
   /// Alles, was auf dich wartet – Zahl an Glocke und Seitenleiste.
   /// Was auf später verschoben ist, zählt erst wieder, wenn seine Zeit da ist.
@@ -10954,7 +10964,9 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     // Amtsweg/Lebenslage ohne Adresse → Begleiten (offizielle Infos, dann gemeinsam durchs Formular)
     // „/team Auftrag“ geht immer an das Team, auch wenn ein Skill ähnlich heißt
     final toTeam = switch (teamCommandOf(input)) { final t? => teams.byCommand(t.$1) != null, _ => false };
-    final skillHit = toTeam || help != null ? null : skills.match(input) ??
+    // Mehrere Dinge nachschlagen: kein selbst gewählter Skill dazwischen (außer du nennst den Ort: „auf Amazon“)
+    final plainItems = !input.trimLeft().startsWith('/') && itemSearch(input) != null && !RegExp(r'\b(auf|bei|in|on) (google|amazon|geizhals|willhaben|ebay)', caseSensitive: false).hasMatch(input);
+    final skillHit = toTeam || help != null || plainItems ? null : skills.match(input) ??
         (voice ? skills.matchSpoken(input) : null) ??
         (wantsAmtsweg(input) && (skills.byCommand('begleiten')?.enabled ?? false) ? (skills.byCommand('begleiten')!, input) : null);
     final skill = skillHit?.$1;

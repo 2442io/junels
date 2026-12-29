@@ -61,9 +61,12 @@ class WebSearchTool extends AgentTool {
     await ctx.ensureNetwork('Websuche nach „$q“');
     final (found, used, errors) = await searchAllEngines(q, fetcher);
     // amtliche Seiten des Landes zuerst, Seiten aus anderen Ländern ans Ende
-    final hits = land.isEmpty || !(isOfficialTopic(ctx.userRequest) || isOfficialTopic(q))
+    var hits = land.isEmpty || !(isOfficialTopic(ctx.userRequest) || isOfficialTopic(q))
         ? found
         : [for (var r = 0; r < 3; r++) for (final h in found) if (countryRank(h.url, land) == r) h];
+    // Nicht alles, was eine Suchmaschine liefert, gehört zur Frage: nur Passendes lesen, Unpassendes weglassen
+    final fits = [for (final h in hits) if (fitsTopic(h.title, h.snippet, query: q, question: ctx.userRequest)) h];
+    if (fits.length >= 3) hits = fits;
     if (hits.isEmpty) {
       return 'Websuche ohne Ergebnis (${errors.join('; ')}). '
           'Sag dem Nutzer den Grund und erfinde keine Treffer oder Links. Für Produkte/Preise kann site_search (z. B. geizhals) helfen.';
@@ -71,7 +74,7 @@ class WebSearchTool extends AgentTool {
     String fmt(SearchHit h) =>
         '- ${h.title}\n${h.snippet.isEmpty ? '' : '  ${h.snippet}\n'}${h.image.isEmpty ? '' : '  Bild: ${h.image}\n'}  Link: ${h.url}';
     // Die besten Treffer gleich lesen: spart dem Modell eine (am Handy minutenlange) Runde web_fetch
-    final excerpts = await autoRead(hits, q, fetcher);
+    final excerpts = await autoRead(fits.isEmpty ? hits : fits, q, fetcher);
     return [
       if (excerpts.isEmpty)
         'Treffer ($used) – lies die passendsten mit web_fetch, bevor du antwortest. Der Nutzer sieht die Treffer als Karten.'

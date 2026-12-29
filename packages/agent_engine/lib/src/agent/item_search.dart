@@ -13,19 +13,28 @@ List<String> numberedItems(String text) {
     final m = RegExp('(?<!\\d)$n[.)]\\s*(?=\\p{Lu}|\\d*\\p{Lu})', unicode: true).allMatches(text, from).firstOrNull;
     if (m == null) break;
     final rest = text.substring(m.end);
-    final name = rest.split(RegExp(r'\s*(?:[•\n;|↗]|: | – | - |, )')).first.replaceAll(RegExp(r'[*_`]'), '').trim();
+    final name = _nameOf(rest);
     if (name.length < 2 || name.length > 70) break;
     out.add(name);
     from = m.end;
   }
-  return out;
+  if (out.length >= 2) return out;
+  // Häkchen- oder Punktliste: „[ ] TCL C7L Fernseher - Preis: …“
+  final list = [
+    for (final m in RegExp(r'^[ \t]*(?:[-*•][ \t]+(?:\[[ xX]?\][ \t]*)?|\[[ xX]?\][ \t]*)(.+)$', multiLine: true).allMatches(text)) _nameOf(m.group(1)!),
+  ].where((n) => n.length >= 2 && n.length <= 70).toList();
+  // einfache Punkte nur, wenn es Dinge mit Modellnamen sind – „- Preis“ ist kein Eintrag zum Nachschlagen
+  final ticks = RegExp(r'^[ \t]*(?:[-*•][ \t]+)?\[[ xX]?\]', multiLine: true).hasMatch(text);
+  return list.length >= 2 && (ticks || list.every((n) => RegExp(r'\d').hasMatch(n))) ? list : out;
 }
+
+String _nameOf(String rest) => rest.split(RegExp(r'\s*(?:[•\n;|↗]|: | – | - |, )')).first.replaceAll(RegExp(r'[*_`]'), '').trim();
 
 /// Mehrere benannte Dinge nachzuschlagen? (Thema, Einträge) – null, wenn es keine solche Bitte ist.
 /// [earlier]: frühere Nachrichten des Nutzers, für „such nochmal nach Testberichten für die Fernseher“.
 ({String topic, List<String> items})? itemSearch(String input, [List<String> earlier = const []]) {
   var items = numberedItems(input);
-  final start = items.isEmpty ? -1 : input.indexOf(RegExp(r'1[.)]'));
+  final start = items.isEmpty ? -1 : input.indexOf(RegExp(r'(?:1[.)]|[-*•]|\[[ xX]?\])\s*[^\n]{0,8}' + RegExp.escape(items.first)));
   final head = start > 0 ? input.substring(0, start) : input;
   if (head.trim().isEmpty || head.length > 400 || !wantsWebSearch(head)) return null;
   if (items.length < 2) {
@@ -47,7 +56,11 @@ bool hitNames(String item, SearchHit h) {
   final hay = flat('${h.title} ${h.snippet} ${h.url}');
   final words = item.split(RegExp(r'\s+'));
   final codes = words.where((w) => RegExp(r'\d').hasMatch(w)).map(flat).where((w) => w.length >= 2).toList();
-  if (codes.isNotEmpty) return codes.every(hay.contains);
+  if (codes.isNotEmpty) {
+    // „TCL C7L 55C7L“: eine der Modellnummern genügt; reine Zahlen („iPhone 15“) müssen immer stimmen
+    final models = codes.where((c) => RegExp(r'\p{L}', unicode: true).hasMatch(c));
+    return codes.where((c) => !models.contains(c)).every(hay.contains) && (models.isEmpty || models.any(hay.contains));
+  }
   return words.map(flat).where((w) => w.length >= 3).every(hay.contains);
 }
 

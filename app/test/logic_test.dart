@@ -2777,6 +2777,14 @@ Bewerte, welche Funktionen wegkönnen.
     expect(n(changelog[1].$1), lessThan(n(changelog.first.$1)));
   });
 
+  test('Skill-Befehle: /research und Google-Geräte', () async {
+    final s = SkillLibrary(File('${Directory.systemTemp.createTempSync('sk').path}/skills.json'));
+    s.upsert(Skill(id: 'u-1', name: 'google suche', slug: 'suche', when: 'Wenn ich etwas auf Google suche', instructions: 'x', auto: true));
+    expect(s.match('/research suche mir Tests für Fernseher mit Google Chromecast')?.$1.id, 'b-recherche');
+    expect(s.match('/gibtsnicht suche etwas auf Google'), isNull);
+    expect(s.match('suche mir einen Fernseher mit Google Chromecast'), isNull);
+    expect(s.match('suche auf Google nach Laufjacken')?.$1.id, 'u-1');
+  });
   test('Gespräch: Name und Links', () {
     expect(ConversationMode.stripWakeName('Bellben. Hörst du mich?', 'Belvin'), 'Hörst du mich?');
     expect(ConversationMode.stripWakeName('Berlin ist schön, sagt sie', 'Junels'), isNull);

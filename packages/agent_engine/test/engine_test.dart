@@ -804,6 +804,23 @@ Future<void> main() async {
     check(short == '### Anweisungen\nkurz\n\n### Nutzer\nHallo\n\n### Assistent\n', 'kurze Fragen unverändert');
   });
 
+  await group('Nur passende Treffer', () async {
+    const ask = '/research suche mir Tests für Fernseher die man für Filme, Zocken mit Playstation und Switch 2 nutzen kann. Entweder mit Google Chromecast oder Titan von Samsung. nicht teurer als 800 Euro Max 55 Zoll größe.';
+    const q = 'Tests für Fernseher Filme Playstation Switch 2 Google Chromecast Titan Samsung unter 800 Euro 55 Zoll';
+    bool fit(String t, [String n = '']) => fitsTopic(t, n, query: q, question: ask);
+    for (final t in ['55-Zoll-Fernseher im Test: Die 40 besten TVs in 2026', 'Der beste TV für unter 900 Euro: Das ist unser Preistipp', 'The 5 Best 55-INCH TVs Review 2026', 'Gaming-Fernseher-Test: Top-TVs für Playstation, Xbox und ...']) {
+      check(fit(t), 'passt: $t');
+    }
+    for (final t in ['Drei Jahrzehnte Klimaschutz: Jede Entscheidung zählt', 'Vollständige Liste ansehen', 'Datenschutzerklärung', 'Die besten Kopfhörer im Test']) {
+      check(!fit(t), 'passt nicht: $t');
+    }
+    check(!fit('Samsung GQ55QN80H Wenn du Preisinformationen erhalten möchtest, rufe die Website auf Amazon.de'), 'Shop-Anzeige statt Test');
+    check(fitsTopic('Großglockner – Wikipedia', '', query: 'Wie hoch ist der Großglockner', question: 'Wie hoch ist der Großglockner?'), 'normale Frage bleibt unberührt');
+    check(fitsTopic('irgendwas', '', query: 'q'), 'ohne Thema passt alles');
+    final chk = itemSearch('Suche Tests für:\n[ ] TCL C7L 55C7L Fernseher - Preis: 752,00 € (Amazon.de)\n[ ] Samsung GQ55QN80H - Preis: Nicht angegeben (Amazon.de)\n[ ] Philips The One 55PQS9001 - Preis: Nicht angegeben (Cyberport.at)');
+    check(chk?.items.join('|') == 'TCL C7L 55C7L Fernseher|Samsung GQ55QN80H|Philips The One 55PQS9001' && chk?.topic == 'tests', 'Häkchenliste je Eintrag: $chk');
+  });
+
   await group('Werkzeuge und lange Aufträge', () async {
     // wie im echten Lauf: langer Systemtext, Werkzeuge am Ende, lange Nachricht
     final tools = [WebSearchTool(), WebFetchTool(), CalculatorTool(), DateTimeTool()];

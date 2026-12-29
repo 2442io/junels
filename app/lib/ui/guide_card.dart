@@ -103,7 +103,7 @@ class _GuideCardState extends State<GuideCard> {
               ? (app.browser.activity.isNotEmpty ? 'Belvin ${app.browser.activity}' : tr('Belvin arbeitet daran'))
               : yours
                   ? tr('Du bist dran')
-                  : tr('Begleitung läuft');
+                  : tr(app.guideResting(conv) ? 'Begleitung ruht' : 'Begleitung läuft');
       return Container(
         margin: EdgeInsets.fromLTRB(Ui.sidePad(context, column: Ui.chatWidth(context)), 6, Ui.sidePad(context, column: Ui.chatWidth(context)), 6),
         padding: const EdgeInsets.fromLTRB(20, 12, 8, 12),

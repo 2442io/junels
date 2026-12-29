@@ -691,6 +691,7 @@ void main() {
       'b3d_menue_suche': (const Size(412, 900), home()),
       'b3g_menue_wann': (const Size(412, 900), home()),
       'b3h_menue_verschoben': (const Size(412, 900), home()),
+      'b3i_menue_weg': (const Size(412, 900), home()),
       'b33_anleitung': (const Size(412, 900), home(chat: 'anl')),
       'b33b_schritte': (const Size(412, 900), home(chat: 'anl')),
       'b3e_menue_klein': (const Size(320, 568), home()),
@@ -1105,6 +1106,43 @@ void main() {
           await go();
           addTearDown(() => n.items.removeWhere((i) => i.id.startsWith('shot-')));
         },
+      'b3i_menue_weg': () async {
+        Future<void> go() async {
+          for (var i = 0; i < 6; i++) {
+            await tester.pump(const Duration(milliseconds: 100));
+          }
+        }
+
+        await tester.tap(find.byTooltip('Schnellmenü – ziehen zum Verschieben').first);
+        await go();
+        Finder inSheet(String t) => find.descendant(of: find.byType(QuickSheet), matching: find.text(t));
+        final first = nextThings(app, AppColors.slate).first;
+        final before = nextThings(app, AppColors.slate).length;
+        await tester.tap(inSheet(first.drop!.$1));
+        await go();
+        final after = nextThings(app, AppColors.slate).length;
+        await tester.tap(inSheet('Rückgängig'));
+        await go();
+        final undone = nextThings(app, AppColors.slate).length;
+        // Begleitungen: beenden, zurückholen, ruhen lassen
+        final conv = app.conversations.firstWhere((c) => c.id == 'c8');
+        final old = conv.guide;
+        conv.guide = Guide(goal: 'Rentenrechner ausfüllen', url: 'https://example.com').toJson();
+        final kept = conv.guide!, stamp = conv.updated, n = app.activeGuides.length;
+        await tester.runAsync(() => app.endGuide(conv));
+        final ended = app.activeGuides.length;
+        await tester.runAsync(() => app.restoreGuide(conv, kept));
+        final back = app.activeGuides.length;
+        conv.updated = DateTime.now().subtract(const Duration(days: 2));
+        final resting = app.activeGuides.length;
+        conv.updated = stamp;
+        app.refreshUi();
+        await go();
+        final ok = undone == before && after == before - 1 && ended == n - 1 && back == n && resting == n - 1;
+        // ignore: avoid_print
+        print('Bild-Loswerden: ${first.drop!.$1} $before→$after→$undone, Begleitung $n→$ended→$back, ruht $resting ${ok ? 'ok' : 'FEHLT error'}');
+        addTearDown(() => conv.guide = old);
+      },
       for (final k in ['b3g_menue_wann', 'b3h_menue_verschoben'])
         k: () async {
           await tester.tap(find.byTooltip('Schnellmenü – ziehen zum Verschieben').first);

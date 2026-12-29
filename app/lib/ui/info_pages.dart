@@ -14,6 +14,12 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.255.0', [
+    'Gelbe Karte im Schnellmenü: Begleitungen lassen sich dort beenden, Freigaben verwerfen und Merk-Vorschläge ablehnen. Beenden und Verwerfen mit „Rückgängig“',
+    'Begleitungen, bei denen seit einem Tag nichts passiert ist, ruhen: Sie zählen nicht mehr mit und tauchen nicht mehr auf. Im Chat geht es jederzeit weiter',
+    'Recherche: Belvin öffnet nur noch Treffer, die zu deiner Suche passen. Werbung, Doppeltes und Fremdes lässt er weg',
+    '/research ist jetzt dasselbe wie /recherche. Vorher sprang ein anderer Skill ein, der sich durch Google geklickt hat',
+  ]),
   ('1.254.0', [
     'Behoben: „Mir steht kein Browser-Werkzeug zur Verfügung“. Lange Aufträge über die 2442 API kamen ohne Werkzeugliste an. Aufträge, die suchen oder etwas bedienen, macht jetzt das Modell am Gerät',
     'Listen nachschlagen: „Suche Testberichte für diese neun Fernseher“ sucht jeden Eintrag einzeln und sagt dazu, wo nichts zu finden war',
