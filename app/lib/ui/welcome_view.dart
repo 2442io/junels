@@ -128,6 +128,52 @@ class _WelcomeViewState extends State<WelcomeView> {
       ..showSnackBar(SnackBar(content: Text(tr('Im Eingabefeld – anpassen und senden')), duration: const Duration(seconds: 2)));
   }
 
+  Widget _newChat(BuildContext context, bool noModel) {
+    final c = AppColors.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const JunelsFigure(mood: JunelsMood.idle, size: 76, greet: true, playful: true),
+            const SizedBox(height: 18),
+            Text(tr('Was kann ich für dich tun?'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, height: 1.25)),
+            const SizedBox(height: 22),
+            if (noModel || !app.canChat)
+              FilledButton.icon(
+                onPressed: () => openSystemCheck(context),
+                icon: const Icon(Icons.speed_outlined, size: 18),
+                label: Text(tr('Systemcheck & Modell laden')),
+              )
+            else
+              Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
+                for (final t in _topics)
+                  Material(
+                    color: scheme.surface,
+                    shape: const StadiumBorder(),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () => _insert(t.ideas.first.prompt),
+                      child: Container(
+                        height: 46,
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          Icon(t.ideas.first.icon, size: 18, color: c.mint),
+                          const SizedBox(width: 8),
+                          Text(t.ideas.first.title, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600)),
+                        ]),
+                      ),
+                    ),
+                  ),
+              ]),
+          ]),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
@@ -138,6 +184,8 @@ class _WelcomeViewState extends State<WelcomeView> {
     // Design „Begleiter“: das Startbild zeigt deine Sachen statt Kacheln; Ideen liegen im Schnellmenü.
     // Am Mac genauso: der Faden steht in der Mitte, links bleibt nur die Symbolleiste.
     if (app.settings.uiStyle == 'begleiter' && !widget.ideas) {
+      // Neuer Chat: leer. Was wartet, läuft und neu ist, steht nur auf dem Dashboard
+      if (!app.atDashboard) return _newChat(context, noModel);
       final desk = MediaQuery.sizeOf(context).width >= 1100;
       return LayoutBuilder(builder: (context, box) {
         final panel = TodayPanel(app: app, greet: greet, onAll: () => SachenBrowser.focusRequest.value++);

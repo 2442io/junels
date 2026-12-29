@@ -16,7 +16,7 @@ import 'team_page.dart' show openTeam;
 
 /// Ziel → (Name für Menschen, Beschreibung für das Modell)
 const appTargets = <String, (String, String)>{
-  'start': ('Startseite', 'Wetter, Karten, Eingabefeld'),
+  'start': ('Dashboard', 'Startseite/Übersicht: was wartet, läuft und neu ist, Wetter'),
   'inbox': ('Benachrichtigungen', 'Ergebnisse, Freigaben, Meldungen'),
   'extensions': ('Extensions', 'alles an einem Ort: Skills, Automatisierung, Gadgets (Mini-Apps), Code scannen – suchen und filtern'),
   'skills': ('Skills', 'Skills mit Eingaben, geplante Skills, Beobachtungen, Abläufe, „Im Blick“ (Mac)'),

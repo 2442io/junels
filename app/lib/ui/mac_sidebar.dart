@@ -250,7 +250,7 @@ class _MacSidebarState extends State<MacSidebar> {
                       ),
                     ),
                   ),
-                row(Icons.home_outlined, tr('Startbild'), on: home, onTap: () => _home(app)),
+                row(Icons.space_dashboard_outlined, tr('Dashboard'), on: home, onTap: () => _home(app)),
                 const SizedBox(height: 4),
                 Expanded(child: ListView(padding: EdgeInsets.zero, children: items)),
                 if (!soft) Divider(height: 1, color: c.border),

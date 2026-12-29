@@ -301,7 +301,7 @@ class _QuickSheetState extends State<QuickSheet> {
       const SizedBox(height: 10),
       // Zurück zum Startbild und zu den Benachrichtigungen – immer an derselben Stelle, in Daumennähe
       Row(children: [
-        Expanded(flex: 4, child: _pill(context, Icons.home_outlined, tr('Startseite'), 'home')),
+        Expanded(flex: 4, child: _pill(context, Icons.space_dashboard_outlined, tr('Dashboard'), 'home')),
         const SizedBox(width: 10),
         Expanded(flex: 6, child: _pill(context, app.bellCount > 0 ? Icons.notifications_active : Icons.notifications_none, tr('Benachrichtigungen'), 'inbox', count: app.bellCount)),
       ]),

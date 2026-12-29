@@ -137,6 +137,9 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
+  /// Das Dashboard ist offen (kein Chat, auch kein neuer leerer).
+  bool get atDashboard => current == null;
+
   void goHome() {
     current = null;
     notifyListeners();
@@ -1045,7 +1048,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       final c = current;
       if (since != null && !running && c != null && c.entries.isNotEmpty &&
           DateTime.now().difference(since) >= idleNewChat && DateTime.now().difference(c.updated) >= idleNewChat) {
-        newConversation();
+        settings.uiStyle == 'begleiter' ? goHome() : newConversation();
       }
     }
   }

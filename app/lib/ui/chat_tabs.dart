@@ -1,4 +1,4 @@
-// Reiter über dem Chat (Begleiter, Mac und Handy): „Übersicht“ und die letzten Sachen als ruhige Pillen,
+// Reiter über dem Chat (Begleiter, Mac und Handy): „Dashboard“ und die letzten Sachen als ruhige Pillen,
 // darunter die Ordner-Leiste – beides immer erreichbar.
 
 import 'package:flutter/material.dart';
@@ -29,14 +29,15 @@ class _ChatTabsState extends State<ChatTabs> {
     final c = AppColors.of(context);
     final cur = app.current;
     final narrow = MediaQuery.sizeOf(context).width < 700;
-    final home = cur == null || (cur.entries.isEmpty && !cur.private);
+    final home = app.atDashboard;
     if (cur != null && !home) ChatTabs.hidden.remove(cur.id);
     final list = [
       for (final x in app.conversations)
         if (x.id != AppController.feedId && !AppController.isRoutineChat(x) && x.entries.isNotEmpty && !ChatTabs.hidden.contains(x.id)) x
     ]..sort((a, b) => a.pinned == b.pinned ? b.updated.compareTo(a.updated) : (a.pinned ? -1 : 1));
     var tabs = list.take(10).toList();
-    if (cur != null && !home && !tabs.contains(cur)) tabs = [...tabs.take(9), cur];
+    // ein neuer, leerer Chat steht vorne; sonst kommt der offene dazu, falls er fehlt
+    if (cur != null && !home && !tabs.contains(cur)) tabs = cur.entries.isEmpty ? [cur, ...tabs.take(9)] : [...tabs.take(9), cur];
 
     Color? dot(Conversation x) => switch (app.hintFor(x)) {
           ChatHint.error => c.red,
@@ -55,8 +56,8 @@ class _ChatTabsState extends State<ChatTabs> {
             _TabPill(
               on: home,
               icon: Icons.space_dashboard_outlined,
-              label: narrow ? null : tr('Übersicht'),
-              tooltip: tr('Übersicht'),
+              label: narrow && !home ? null : tr('Dashboard'),
+              tooltip: tr('Dashboard'),
               onTap: () {
                 MacSidebar.active.value = null;
                 app.goHome();

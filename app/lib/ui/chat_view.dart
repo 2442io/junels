@@ -2069,6 +2069,8 @@ class _InputBarState extends State<_InputBar> {
 
   /// Die Sache, an der man vom Startbild aus weitermachen könnte (die zuletzt bewegte, nicht privat).
   Conversation? _lastSache(AppController app) {
+    // Ein neuer Chat bleibt ein neuer Chat: „Weiter in …“ gibt es nur auf dem Dashboard
+    if (!app.atDashboard) return null;
     if (app.settings.uiStyle != 'begleiter') return null;
     final cur = app.current;
     if (cur != null && (cur.entries.isNotEmpty || cur.private || cur.id == AppController.feedId)) return null; // man ist schon in einer Sache
@@ -3004,11 +3006,12 @@ class _ActionCardState extends State<ActionCard> {
                 onPressed: _busy
                     ? null
                     : () async {
+                        // auf dem Dashboard ist die Karte danach weg – die Meldung kommt trotzdem
+                        final messenger = ScaffoldMessenger.maybeOf(context);
                         setState(() => _busy = true);
                         final msg = await app.runAction(widget.entry, widget.index);
-                        if (!context.mounted) return;
-                        setState(() => _busy = false);
-                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+                        if (mounted) setState(() => _busy = false);
+                        messenger?.showSnackBar(SnackBar(content: Text(msg)));
                       },
                 icon: _busy
                     ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))

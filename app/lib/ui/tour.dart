@@ -36,7 +36,7 @@ const tourSteps = <TourStep>[
       anchor: TourAnchor.seat, mood: JunelsMood.listening),
   TourStep('Meine Farben', 'Grün: alles gut oder fertig. Gelb: ich brauche dich (Freigabe, Rückfrage). Violett: ich habe eine Info für dich. Rot: Achtung, etwas ging schief oder ist riskant. Tipp mich an für das Schnellmenü – oder zieh mich, wohin du willst.',
       mood: JunelsMood.ask),
-  TourStep('Dein Startbild', 'Oben das Wetter, darunter deine Sachen als Karten: was auf dich wartet, was gerade läuft und was neu ist. „Weiter in …“ bringt dich zurück in die letzte Sache.',
+  TourStep('Dein Dashboard', 'Oben das Wetter, darunter Karten: was auf dich wartet, was gerade läuft und was neu ist. Antworten, freigeben oder verschieben kannst du direkt auf der Karte. „Weiter in …“ bringt dich zurück in die letzte Sache.',
       anchor: TourAnchor.top, mood: JunelsMood.info, go: 'start'),
   TourStep('Ergebnisse und Benachrichtigungen', 'Was ich von selbst erledige – Morgen-Übersicht, Beobachtungen, geplante Aufgaben – landet hier und nie mitten in deinen Chats. Oben das, was auf dich wartet; jedes Ergebnis öffnest du als eigenen Chat.',
       wear: JunelsWear.detective, mood: JunelsMood.info, since: '1.203.0', go: 'inbox'),

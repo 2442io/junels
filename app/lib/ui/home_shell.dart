@@ -418,8 +418,8 @@ class _HomeShellState extends State<HomeShell> {
         _navTick = app.navTick;
         _all = false; // eine Sache wurde gewählt oder neu angelegt
       }
-      final cur = app.current;
-      final inChat = cur != null && (cur.entries.isNotEmpty || cur.private);
+      // auch ein neuer, leerer Chat ist ein Chat – das Dashboard steht nur für sich
+      final inChat = !app.atDashboard;
       final placesHome = companion && !inChat;
 
       void toggleFocus() {
@@ -518,7 +518,7 @@ class _HomeShellState extends State<HomeShell> {
         leading: desktop || _focus
             ? null
             : companion
-                ? IconButton(tooltip: tr('Zurück zur Startseite'), icon: const Icon(Icons.arrow_back), onPressed: app.goHome)
+                ? IconButton(tooltip: tr('Zurück zum Dashboard'), icon: const Icon(Icons.arrow_back), onPressed: app.goHome)
                 : IconButton(
                 tooltip: tr('Menü'),
                 icon: ValueListenableBuilder(
@@ -535,8 +535,8 @@ class _HomeShellState extends State<HomeShell> {
       final chatArea = Row(children: [
         Expanded(
           child: Column(children: [
-            // Mac: Reiter „Übersicht“ + letzte Sachen über dem Chat
-            // Begleiter (Mac und Handy): Reiter „Übersicht“ + letzte Sachen über dem Chat
+            // Mac: Reiter „Dashboard“ + letzte Sachen über dem Chat
+            // Begleiter (Mac und Handy): Reiter „Dashboard“ + letzte Sachen über dem Chat
             if (!_focus && app.settings.uiStyle == 'begleiter')
               // im Browser-Vollbild treten die Reiter zurück
               ListenableBuilder(
@@ -671,7 +671,7 @@ class _TitleBar extends StatelessWidget {
     };
     final route = app.routingLabel;
     // Startbild (Begleiter): oben steht die Suche über alle Sachen statt „Belvin“
-    final atHome = app.settings.uiStyle == 'begleiter' && (app.current == null || (app.current!.entries.isEmpty && !app.current!.private));
+    final atHome = app.settings.uiStyle == 'begleiter' && app.atDashboard;
     if (atHome && app.canChat && app.status != EngineStatus.loading && app.status != EngineStatus.error) return const HomeSearchField();
     return InkWell(
       borderRadius: BorderRadius.circular(8),
@@ -682,7 +682,7 @@ class _TitleBar extends StatelessWidget {
         children: [
           // Design „Begleiter“: Solange keine Sache offen ist, steht hier Belvin selbst
           Builder(builder: (context) {
-            final home = app.settings.uiStyle == 'begleiter' && (app.current == null || (app.current!.entries.isEmpty && !app.current!.private));
+            final home = app.settings.uiStyle == 'begleiter' && app.atDashboard;
             final conv = app.current;
             final title = Text(home ? 'Belvin' : app.isLocked(conv) ? tr('Privater Chat') : tr(conv?.title ?? 'Neuer Chat'),
                 style: t.titleMedium?.copyWith(fontSize: 16.5), overflow: TextOverflow.ellipsis);

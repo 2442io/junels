@@ -52,6 +52,7 @@ import 'package:offline_agent/ui/flows_page.dart';
 import 'package:offline_agent/ui/help_page.dart';
 import 'package:offline_agent/ui/junels_figure.dart';
 import 'package:offline_agent/ui/home_shell.dart';
+import 'package:offline_agent/ui/board_view.dart';
 import 'package:offline_agent/ui/today_view.dart';
 import 'package:offline_agent/ui/top_notice.dart';
 import 'package:offline_agent/ui/knowledge_page.dart';
@@ -684,6 +685,9 @@ void main() {
     final shots = <String, (Size, Widget)>{
       'b1_start': (const Size(412, 900), home()),
       'b8_skills_seite': (const Size(412, 900), home()),
+      for (final k in ['b50_neuer_chat', 'b51_antworten', 'b52_freigeben', 'b53_spaeter', 'b54_erledigt']) k: (Size(412, k == 'b50_neuer_chat' ? 900 : 1300), home()),
+      'b55_mac_neu': (const Size(1440, 900), home()),
+      'b56_mac_dashboard': (const Size(1440, 1500), home()),
       'b2_alle': (const Size(412, 2200), home()), // ganzes Startbild: Karten, Suche, Themen-Reiter, Liste
       'b3_menue': (const Size(412, 900), home()),
       'b3b_menue_offen': (const Size(412, 900), home()),
@@ -1105,6 +1109,44 @@ void main() {
           await tester.tap(find.text('Erledigt').hitTestable().first);
           await go();
           addTearDown(() => n.items.removeWhere((i) => i.id.startsWith('shot-')));
+        },
+      for (final k in ['b50_neuer_chat', 'b55_mac_neu'])
+        k: () async {
+          app.newConversation();
+          for (var i = 0; i < 8; i++) {
+            await tester.pump(const Duration(milliseconds: 100));
+          }
+          final n = find.byType(BoardCard).evaluate().length;
+          // ignore: avoid_print
+          print('Bild-Neu: Karten im neuen Chat $n ${n == 0 && find.textContaining('Weiter in').evaluate().isEmpty && find.text('Was kann ich für dich tun?').evaluate().isNotEmpty ? 'ok' : 'FEHLT error'}');
+        },
+      for (final (k, what, then) in [('b51_antworten', 'Antworten', 'Deine Antwort'), ('b52_freigeben', 'Freigeben', 'Bearbeiten'), ('b53_spaeter', 'Später', '1 Std'), ('b54_erledigt', 'Gelesen', 'Rückgängig')])
+        k: () async {
+          final q = app.conversations.firstWhere((c) => c.id == 'umz');
+          if (k == 'b51_antworten') {
+            q.entries.last.text = 'Drei Firmen haben geantwortet. Für welchen Tag soll ich anfragen?';
+            q.updated = DateTime.now();
+            q.seen = DateTime.now().subtract(const Duration(hours: 1));
+            app.refreshUi();
+          }
+          Future<void> go() async {
+            for (var i = 0; i < 8; i++) {
+              await tester.pump(const Duration(milliseconds: 100));
+            }
+          }
+
+          await go();
+          final before = find.byType(BoardCard).evaluate().length;
+          final btn = find.descendant(of: find.byType(BoardCard), matching: find.text(what)).first;
+          await tester.ensureVisible(btn);
+          await go();
+          await tester.tap(btn);
+          await go();
+          final after = find.byType(BoardCard).evaluate().length;
+          // ignore: avoid_print
+          print('Bild-Dashboard: $what → $then, Karten $before→$after ${find.text(then).evaluate().isNotEmpty ? 'ok' : 'FEHLT error'}');
+          if (k == 'b54_erledigt') await tester.tap(find.text('Rückgängig'));
+          if (k == 'b54_erledigt') q.seen = DateTime.now();
         },
       'b3i_menue_weg': () async {
         Future<void> go() async {

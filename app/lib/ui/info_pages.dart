@@ -14,6 +14,13 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.256.0', [
+    'Aus der Übersicht wird das Dashboard: „Wartet auf dich“, „Läuft gerade“ und „Neu für dich“',
+    'Jede Karte sagt, woher sie kommt: Skill, Automatisch, Ablauf, Beobachtung, Team, Agent, Begleitung, Erinnerung oder Gedächtnis',
+    'Direkt auf der Karte antworten, freigeben, verschieben, beenden oder als gelesen markieren. Bei Freigaben siehst du vorher den ganzen Entwurf',
+    'Ein neuer Chat ist jetzt wirklich leer. Offene Sachen stehen nur noch auf dem Dashboard',
+    'Von dir gestoppte Antworten melden sich nicht mehr als offen',
+  ]),
   ('1.255.0', [
     'Gelbe Karte im Schnellmenü: Begleitungen lassen sich dort beenden, Freigaben verwerfen und Merk-Vorschläge ablehnen. Beenden und Verwerfen mit „Rückgängig“',
     'Begleitungen, bei denen seit einem Tag nichts passiert ist, ruhen: Sie zählen nicht mehr mit und tauchen nicht mehr auf. Im Chat geht es jederzeit weiter',

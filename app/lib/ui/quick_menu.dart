@@ -332,7 +332,7 @@ class QuickRail extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 12),
       decoration: BoxDecoration(border: Border(right: BorderSide(color: c.border))),
       child: Column(children: [
-        btn(Icons.home_outlined, tr('Zum Faden'), on: home, onTap: onHome),
+        btn(Icons.space_dashboard_outlined, tr('Dashboard'), on: home, onTap: onHome),
         const SizedBox(height: 6),
         for (final g in groups.take(groups.length - 1)) ...[group(g), const SizedBox(height: 6)],
         const Spacer(),

@@ -607,7 +607,8 @@ enum ChatHint { none, running, queued, action, question, answer, error }
 /// [deciding]: der laufende Chat wartet auf eine Entscheidung (Internet/Cloud).
 ChatHint chatHint(Conversation c, {bool running = false, bool queued = false, bool deciding = false, bool selected = false}) {
   if (deciding) return ChatHint.action;
-  if (c.guide?['state'] == 'aktiv') return ChatHint.action;
+  // seit einem Tag unberührt: die Begleitung ruht und zählt nicht mehr
+  if (c.guide?['state'] == 'aktiv' && !running && DateTime.now().difference(c.updated) <= const Duration(hours: 24)) return ChatHint.action;
   for (final e in c.entries) {
     if (e.actions.any((a) => a['status'] == 'pending')) return ChatHint.action;
   }
@@ -619,6 +620,8 @@ ChatHint chatHint(Conversation c, {bool running = false, bool queued = false, bo
   if (last.error != null) return ChatHint.error;
   if (last.cloudOffer) return ChatHint.action;
   final t = last.text.trimRight();
+  // selbst gestoppt: daran ist nichts neu und nichts offen
+  if (t.startsWith('_(gestoppt: von dir') || t.startsWith('_(stopped: by you')) return ChatHint.none;
   if (t.endsWith('?')) return ChatHint.question;
   if (t.isNotEmpty || last.files.isNotEmpty) return ChatHint.answer;
   return ChatHint.none;

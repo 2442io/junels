@@ -11,6 +11,8 @@ import '../data/models.dart';
 import '../l10n.dart';
 import '../state/app_controller.dart';
 import '../state/app_scope.dart';
+import '../state/board.dart';
+import 'board_view.dart';
 import 'chat_style.dart';
 import 'guardrails_page.dart';
 import 'first_task.dart' show openFirstTask;
@@ -97,89 +99,25 @@ class TodayPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
-    final need = <Conversation>[], rest = <Conversation>[];
-    int running, fresh;
-    final work = <Conversation>[], news = <Conversation>[];
-    for (final x in app.conversations) {
-      if (AppController.isRoutineChat(x)) continue;
-      // auf später verschoben: erst wieder oben, wenn es so weit ist
-      final h = app.convSnoozed(x) ? ChatHint.none : app.hintFor(x);
-      if (h == ChatHint.action || h == ChatHint.question || h == ChatHint.error) {
-        need.add(x);
-      } else if (h == ChatHint.running || h == ChatHint.queued) {
-        work.add(x);
-      } else if (h == ChatHint.answer) {
-        news.add(x);
-      } else if (x.entries.isNotEmpty || x.private) {
-        rest.add(x);
-      }
-    }
-    running = work.length;
-    fresh = news.length;
-    for (final l in [need, work, news, rest]) {
-      l.sort((a, b) => b.updated.compareTo(a.updated));
-    }
+    final items = boardItems(app);
+    List<BoardItem> group(BoardGroup g) => [for (final i in items) if (i.group == g) i];
+    final need = group(BoardGroup.need), work = group(BoardGroup.work), fresh = group(BoardGroup.fresh);
     final soft = AppColors.isSoft(context);
-    // was eine Antwort braucht, steht vor dem, was nur schiefging
-    if (soft) {
-      final errors = need.where((x) => app.hintFor(x) == ChatHint.error).toList();
-      need.removeWhere(errors.contains);
-      need.addAll(errors);
-    }
-    // Karten zeigen höchstens drei je Art – der Rest steht unter „Früher“
-    rest.insertAll(0, [...need.skip(3), ...work.skip(3), ...news.skip(3)]);
-    final waiting = app.notifier.visible.where((i) => i.waiting).length + app.openMemories.length;
     void open(Conversation x) {
       app.selectConversation(x);
       // Mac: falls gerade ein anderer Bereich offen ist, zurück zur Sache
       context.getInheritedWidgetOfExactType<ShellNav>()?.go(AppSection.chat);
     }
 
-    final total = need.length + work.length + news.length + rest.length;
-    final cards = <Widget>[
-      for (final (i, x) in need.take(3).indexed) _swipe(context, x, _needCard(context, x, () => open(x), hero: soft && i == 0)),
-      if (waiting > 0)
-        SacheCard(
-          tone: c.amber,
-          kicker: tr('Braucht dich'),
-          title: waiting == 1 ? tr('Eine Mitteilung wartet') : '$waiting ${tr('Mitteilungen warten')}',
-          sub: tr('Erinnerungen, Freigaben und Gedächtnis-Einträge'),
-          action: tr('Ansehen'),
-          strong: true,
-          hero: soft && need.isEmpty,
-          compact: compact,
-          onTap: () => openSection(context, AppSection.inbox),
-        ),
-      for (final (i, x) in work.take(3).indexed)
-        SacheCard(
-          figureSeat: i == 0,
-          path: app.isLocked(x) ? const [] : stepPath(x),
-          sites: app.isLocked(x) ? const [] : stepSites(x),
-          tone: c.mint,
-          kicker: app.hintFor(x) == ChatHint.queued ? tr('Wartet') : tr('Arbeitet'),
-          title: app.isLocked(x) ? tr('Privater Chat') : tr(x.title),
-          sub: app.isLocked(x) ? '' : stepLine(x),
-          busy: app.hintFor(x) == ChatHint.running && stepPath(x).isEmpty,
-          compact: compact,
-          selected: app.current?.id == x.id,
-          onTap: () => open(x),
-        ),
-      for (final x in news.take(3))
-        _swipe(
-          context,
-          x,
-          SacheCard(
-            check: true,
-            tone: c.violet,
-            kicker: tr('Neu für dich'),
-            title: app.isLocked(x) ? tr('Privater Chat') : tr(x.title),
-            sub: app.isLocked(x) ? '' : snippet(x, max: compact ? 70 : 120),
-            compact: compact,
-            selected: app.current?.id == x.id,
-            onTap: () => open(x),
-          ),
-        ),
-    ];
+    Widget card(BoardItem i, int n) {
+      BoardCard make([VoidCallback? more]) => BoardCard(
+          app: app, item: i, hero: soft && i.group == BoardGroup.need && n == 0 && !i.error, compact: compact, figureSeat: i.group == BoardGroup.work && n == 0, onMore: more);
+      final x = i.conv;
+      return x == null || i.busy || app.isLocked(x) ? make() : _swipe(context, x, make);
+    }
+
+    // Hinweise von Belvin selbst (Morgen, Tagesrückblick, Vorschlag)
+    final cards = <Widget>[];
     final now = clock();
     final feedConv = app.conversations.where((x) => x.id == AppController.feedId).firstOrNull;
     ChatEntry? briefing;
@@ -229,12 +167,12 @@ class TodayPanel extends StatelessWidget {
       // Abends: was heute fertig wurde – nur gezählt, was wirklich in deinen Sachen steht
       final done = [
         for (final x in doneToday(app.conversations.where((x) => !AppController.isRoutineChat(x)), now: now))
-          if (!app.isLocked(x) && !need.contains(x) && !work.contains(x)) x,
+          if (!app.isLocked(x) && (app.hintFor(x) == ChatHint.none || app.hintFor(x) == ChatHint.answer)) x,
       ];
       final auto = feedConv == null ? 0 : feedConv.entries.where((e) => e.role == 'assistant' && e.error == null && _sameDay(e.time, now)).length;
       if (done.isNotEmpty || auto > 0) {
         final names = [for (final x in done.take(3)) tr(x.title)];
-        cards.insert(need.take(3).length + (waiting > 0 ? 1 : 0), SacheCard(
+        cards.add(SacheCard(
           check: true,
           tone: c.mint,
           kicker: tr('Dein Tag'),
@@ -261,32 +199,11 @@ class TodayPanel extends StatelessWidget {
     if (tip != null) cards.add(tip);
     // Sehr knappes Werkzeug-Budget: sagen, warum Aufträge abbrechen
     final tight = app.tightBudget;
-    if (tight != null) {
-      cards.insert(
-          0,
-          SacheCard(
-            tone: c.amber,
-            kicker: tr('Hinweis'),
-            title: '${tr('Dein Werkzeug-Budget steht auf')} $tight ${tr(tight == 1 ? 'Aufruf je Auftrag' : 'Aufrufe je Auftrag')}',
-            sub: tr('Damit bricht Belvin die meisten Aufträge ab. Üblich sind 10 bis 25.'),
-            compact: compact,
-            actions: [
-              (tr('Ändern'), () => openGuardrails(context)),
-              (tr('So lassen'), () => app.dismissTip('budget')),
-            ],
-            onTap: () => openGuardrails(context),
-          ));
-    }
-    // Erste Schritte, solange noch etwas offen ist
     final first = app.firstSteps;
-    if (first.isNotEmpty) {
-      // Handy: Läuft schon ein Modell, steht die eine gelbe Sache davor
-      final hero = cards.isNotEmpty && need.length + waiting > 0 && !first.any((s) => s.$1 == 'model' && !s.$2);
-      final at = soft && hero ? need.take(3).length + (waiting > 0 ? 1 : 0) : 0;
-      cards.insert(at.clamp(0, cards.length), FirstStepsCard(app: app, steps: first));
-    }
+    final needsModel = first.any((s) => s.$1 == 'model' && !s.$2);
+    Widget gap(Widget w) => Padding(padding: const EdgeInsets.only(top: 12), child: w);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _header(context, need.length + waiting, running, fresh),
+      _header(context, items.length),
       if (!app.canChat && !first.any((s) => s.$1 == 'model')) ...[
         const SizedBox(height: 14),
         Align(
@@ -298,12 +215,31 @@ class TodayPanel extends StatelessWidget {
           ),
         ),
       ],
+      if (tight != null)
+        gap(SacheCard(
+          tone: c.amber,
+          kicker: tr('Hinweis'),
+          title: '${tr('Dein Werkzeug-Budget steht auf')} $tight ${tr(tight == 1 ? 'Aufruf je Auftrag' : 'Aufrufe je Auftrag')}',
+          sub: tr('Damit bricht Belvin die meisten Aufträge ab. Üblich sind 10 bis 25.'),
+          compact: compact,
+          actions: [
+            (tr('Ändern'), () => openGuardrails(context)),
+            (tr('So lassen'), () => app.dismissTip('budget')),
+          ],
+          onTap: () => openGuardrails(context),
+        )),
+      // Ohne Modell geht nichts: dann stehen die ersten Schritte ganz oben
+      if (first.isNotEmpty && (needsModel || need.isEmpty)) gap(FirstStepsCard(app: app, steps: first)),
+      BoardSection(key: const ValueKey('need'), title: tr('Wartet auf dich'), items: need, card: card),
+      if (first.isNotEmpty && !needsModel && need.isNotEmpty) gap(FirstStepsCard(app: app, steps: first)),
+      BoardSection(key: const ValueKey('work'), title: tr('Läuft gerade'), items: work, card: card),
+      BoardSection(key: const ValueKey('fresh'), title: tr('Neu für dich'), items: fresh, card: card, first: 3),
       if (cards.isNotEmpty) const SizedBox(height: 14),
       for (final (i, w) in cards.indexed) Padding(padding: const EdgeInsets.only(bottom: 10), child: Appear(delay: i * 70, child: w)),
-      // Alle Sachen auf derselben Seite: Suche, Themen-Reiter, Liste (ohne die Karten oben noch einmal)
-      if (total > 0 || app.conversations.isNotEmpty) ...[
+      // Alle Sachen auf derselben Seite: Suche, Themen-Reiter, Liste
+      if (app.conversations.isNotEmpty) ...[
         const SizedBox(height: 10),
-        SachenBrowser(app: app, shown: {for (final x in [...need.take(3), ...work.take(3), ...news.take(3)]) x.id}, row: _row),
+        SachenBrowser(app: app, shown: {for (final i in items) if (i.conv != null) i.conv!.id}, row: _row),
       ],
     ]);
   }
@@ -341,8 +277,8 @@ class TodayPanel extends StatelessWidget {
   }
 
   /// Kopf des Startbilds: der Himmel von heute (Wetter, falls du es heute schon geholt hast – sonst nur die Tageszeit),
-  /// Datum und drei Zähler statt eines Begrüßungssatzes.
-  Widget _header(BuildContext context, int need, int running, int fresh) {
+  /// Datum und der nächste Termin.
+  Widget _header(BuildContext context, int total) {
     final c = AppColors.of(context);
     final now = clock();
     var w = latestWeather(app.conversations, now: now);
@@ -357,24 +293,6 @@ class TodayPanel extends StatelessWidget {
     final date = '${tr(_days[now.weekday - 1])}, ${now.day}${isEnglish ? '' : '.'} ${tr(_months[now.month - 1])}';
     const ink = Colors.white;
     final soft = Colors.white.withValues(alpha: 0.82);
-    Widget count(int n, String one, String many, Color col, IconData icon) => AppColors.isSoft(context)
-        ? Padding(
-            padding: const EdgeInsets.fromLTRB(4, 3, 8, 3),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Container(width: 8, height: 8, decoration: BoxDecoration(color: col, shape: BoxShape.circle)),
-              const SizedBox(width: 7),
-              Text('$n ${n == 1 ? one : many}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-            ]),
-          )
-        : Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-          decoration: BoxDecoration(color: col.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(18), border: Border.all(color: col.withValues(alpha: 0.7))),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(icon, size: 15, color: col),
-            const SizedBox(width: 6),
-            Text('$n ${n == 1 ? one : many}', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: col)),
-          ]),
-        );
     final night = now.hour < 6 || now.hour >= 20;
     final ev = app.nextEvent;
     final event = ev == null || !ev.end.isAfter(now) || !_sameDay(ev.begin, now) ? null : ev;
@@ -457,17 +375,11 @@ class TodayPanel extends StatelessWidget {
         ]),
       ),
       const SizedBox(height: 12),
-      if (need + running + fresh == 0)
+      if (total == 0)
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4),
           child: Text(tr('Alles erledigt. Sag oder schreib, was du brauchst.'), style: TextStyle(fontSize: 15, color: c.muted)),
-        )
-      else
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          if (need > 0) count(need, tr('wartet auf dich'), tr('warten auf dich'), c.amber, Icons.front_hand_outlined),
-          if (running > 0) count(running, tr('läuft'), tr('laufen'), c.mint, Icons.autorenew),
-          if (fresh > 0) count(fresh, tr('neu'), tr('neu'), c.violet, Icons.mark_chat_unread_outlined),
-        ]),
+        ),
       if (auto != null)
         Padding(
           padding: const EdgeInsets.only(top: 6),
@@ -510,7 +422,8 @@ class TodayPanel extends StatelessWidget {
       if (identical(e, skip) && app.feedUnread == 1) return null;
       return SacheCard(
         tone: c.violet,
-        kicker: tr('Ist mir aufgefallen'),
+        kicker: tr('Neues Ergebnis'),
+        badge: boardFromLabel(boardFrom(app.feed, entry: e).$1, boardFrom(app.feed, entry: e).$2),
         title: line.isEmpty ? tr('Es gibt ein neues Ergebnis.') : (line.length > 90 ? '${line.substring(0, 90)} …' : line),
         sub: app.feedUnread == 1 ? tr('Aus deinen Beobachtungen und geplanten Aufgaben') : '${app.feedUnread} ${tr('neue Ergebnisse aus Beobachtungen und geplanten Aufgaben')}',
         strong: true,
@@ -520,7 +433,7 @@ class TodayPanel extends StatelessWidget {
             app.openFeed();
             context.getInheritedWidgetOfExactType<ShellNav>()?.go(AppSection.chat);
           }),
-          (tr('Später'), app.markFeedSeen),
+          (tr('Gelesen'), app.markFeedSeen),
         ],
         onTap: () {
           app.openFeed();
@@ -592,7 +505,7 @@ class TodayPanel extends StatelessWidget {
 
   /// Karte zum Wischen: nach rechts = archivieren (unter „Früher“), nach links = verschieben, archivieren oder löschen.
   /// Lange drücken öffnet dieselbe Auswahl.
-  Widget _swipe(BuildContext context, Conversation x, Widget card) {
+  Widget _swipe(BuildContext context, Conversation x, Widget Function(VoidCallback more) card) {
     final c = AppColors.of(context);
     final messenger = ScaffoldMessenger.maybeOf(context);
     void archive() {
@@ -673,51 +586,7 @@ class TodayPanel extends StatelessWidget {
         }
         return menu();
       },
-      child: GestureDetector(onLongPress: menu, child: card),
-    );
-  }
-
-  Widget _needCard(BuildContext context, Conversation x, VoidCallback open, {bool hero = false}) {
-    final c = AppColors.of(context);
-    final h = app.hintFor(x);
-    final locked = app.isLocked(x);
-    final pending = x.entries.expand((e) => e.actions).where((a) => a['status'] == 'pending').firstOrNull;
-    final who = pending == null ? '' : ((pending['name'] ?? '').isNotEmpty ? pending['name']! : (pending['to'] ?? ''));
-    final err = h == ChatHint.error;
-    final body = (pending?['body'] ?? '').replaceAll(RegExp(r'\s+'), ' ').trim();
-    final lastText = x.entries.lastOrNull?.text ?? '';
-    // Freigaben nur ansehen: Bevor etwas hinausgeht, soll die Vorschau im Chat zu sehen sein
-    void answer(String text) {
-      // gleich hier antworten – Belvin arbeitet in der Sache weiter, du bleibst auf dem Startbild
-      app.send(text, target: x);
-    }
-
-    return SacheCard(
-      tone: err ? c.red : c.amber,
-      kicker: err ? tr('Hinweis') : tr('Braucht dich'),
-      title: locked ? tr('Privater Chat') : tr(x.title),
-      sub: locked
-          ? ''
-          : pending != null
-              ? [
-                  tr('Freigabe'),
-                  if (who.isNotEmpty) '${tr('an')} $who',
-                  if ((pending['subject'] ?? '').isNotEmpty) pending['subject']!,
-                  if (body.isNotEmpty && !compact) body.length > 90 ? '${body.substring(0, 90)} …' : body,
-                ].join(' · ')
-              : snippet(x, max: compact ? 70 : 120),
-      actions: [
-        if (!locked && pending == null && h == ChatHint.question && app.canChat && yesNoQuestion(lastText)) ...[
-          (tr('Ja'), () => answer(tr('Ja'))),
-          (tr('Nein'), () => answer(tr('Nein'))),
-        ],
-      ],
-      action: err || pending != null ? tr('Ansehen') : tr('Antworten'),
-      strong: true,
-      hero: hero,
-      compact: compact,
-      selected: app.current?.id == x.id,
-      onTap: open,
+      child: GestureDetector(onLongPress: menu, onSecondaryTap: menu, child: card(menu)),
     );
   }
 
@@ -1073,9 +942,21 @@ class SacheCard extends StatelessWidget {
     this.busy = false,
     this.compact = false,
     this.selected = false,
+    this.badge,
+    this.onMore,
+    this.below,
   });
   final Color tone;
   final String kicker, title, sub;
+
+  /// Herkunft: Skill, Automatisch, Team, Agent …
+  final (IconData, String)? badge;
+
+  /// „⋯“ oben rechts.
+  final VoidCallback? onMore;
+
+  /// Aufgeklappt statt der Knöpfe: Antwortfeld, Freigabe, „Wann wieder?“.
+  final Widget? below;
   final String? action;
 
   /// Antworten mit einem Tipp: der erste Knopf ist der Hauptknopf.
@@ -1124,12 +1005,32 @@ class SacheCard extends StatelessWidget {
                 Container(width: 7, height: 7, decoration: BoxDecoration(color: tone, shape: BoxShape.circle)),
                 const SizedBox(width: 7),
               ],
-              if (soft)
+              if (badge != null)
+                Expanded(
+                  child: Text.rich(
+                    TextSpan(children: [
+                      TextSpan(text: kicker, style: const TextStyle(fontWeight: FontWeight.w600)),
+                      const TextSpan(text: '   '),
+                      WidgetSpan(alignment: PlaceholderAlignment.middle, child: Padding(padding: const EdgeInsets.only(right: 4), child: Icon(badge!.$1, size: 15, color: hero ? ink : c.muted))),
+                      TextSpan(text: badge!.$2, style: TextStyle(color: hero ? ink : c.muted)),
+                    ]),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 13, color: ink),
+                  ),
+                )
+              else if (soft)
                 Text(kicker, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: ink))
               else
                 Text(kicker.toUpperCase(), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.7, color: tone)),
               // ohne Weg (noch kein Schritt): die Figur setzt sich oben rechts auf die Karte
-              if (figureSeat && path.isEmpty) ...[const Spacer(), SizedBox(key: JunelsSeat.card, width: 34, height: 34)],
+              if (figureSeat && path.isEmpty) ...[if (badge == null) const Spacer(), SizedBox(key: JunelsSeat.card, width: 34, height: 34)],
+              if (onMore != null)
+                SizedBox(
+                  width: 40,
+                  height: 32,
+                  child: IconButton(tooltip: tr('Mehr'), padding: EdgeInsets.zero, icon: Icon(Icons.more_horiz, size: 20, color: hero ? ink : c.muted), onPressed: onMore),
+                ),
             ]),
             SizedBox(height: figureSeat && path.isEmpty ? 0 : 6),
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1167,6 +1068,7 @@ class SacheCard extends StatelessWidget {
               SizedBox(height: busy ? 8 : 4),
               Text(sub, maxLines: compact ? 1 : 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: compact ? 12.5 : 13.5, height: 1.4, color: hero ? ink : c.muted)),
             ],
+            if (below != null) Padding(padding: const EdgeInsets.only(top: 12), child: below),
             if (action != null || actions.isNotEmpty) ...[
               const SizedBox(height: 12),
               Wrap(spacing: 8, runSpacing: 8, children: [

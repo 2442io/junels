@@ -51,6 +51,7 @@ import 'package:offline_agent/state/conversation_mode.dart';
 import 'package:offline_agent/state/guardrails.dart';
 import 'package:offline_agent/state/call_session.dart';
 import 'package:offline_agent/ui/settings_page.dart';
+import 'package:offline_agent/state/board.dart';
 import 'package:offline_agent/ui/today_view.dart';
 import 'package:offline_agent/ui/junels_figure.dart';
 import 'package:offline_agent/l10n.dart';
@@ -2777,6 +2778,25 @@ Bewerte, welche Funktionen wegkönnen.
     expect(n(changelog[1].$1), lessThan(n(changelog.first.$1)));
   });
 
+  test('Dashboard: Herkunft, Titel und Frage', () {
+    Conversation chat(ChatEntry a, {String user = 'Frage', String id = 'x'}) => Conversation(id: id, title: 't')..entries.addAll([ChatEntry(role: 'user', text: user), a]);
+    ChatEntry e({String? skill, String? originId, String? origin}) => ChatEntry(role: 'assistant', text: 'ok', skill: skill, originId: originId, origin: origin);
+    expect(boardFrom(chat(e())), (BoardFrom.chat, ''));
+    expect(boardFrom(chat(e(skill: 'Recherche'))), (BoardFrom.skill, 'Recherche'));
+    expect(boardFrom(chat(e(skill: 'Team Umzug'))), (BoardFrom.team, 'Umzug'));
+    expect(boardFrom(chat(e(), user: '/buergerbot wie beantrage ich Kindergeld')), (BoardFrom.skill, 'buergerbot'));
+    expect(boardFrom(chat(e(originId: 'prompt:1', origin: '⏱ Tech-News'))), (BoardFrom.auto, 'Tech-News'));
+    expect(boardFrom(chat(e(originId: 'watch:1', origin: '👁 Nvidia'))), (BoardFrom.watch, 'Nvidia'));
+    final x = chat(e());
+    x.entries.last.steps.add(StepLog(step: 1, tool: 'web_search'));
+    expect(boardFrom(x).$1, BoardFrom.agent);
+    expect(boardFrom(x..guide = {'state': 'aktiv'}).$1, BoardFrom.guide);
+    expect(boardTitle('/buergerbot wie beantrage ich Kindergeld...'), 'Wie beantrage ich Kindergeld...');
+    expect(boardTitle('Meine Mutter möchte in Pension gehen'), 'Meine Mutter möchte in Pension gehen');
+    expect(boardQuestion('Ich habe drei Studios gefunden.\n\n**Soll ich** den Termin buchen?'), 'Soll ich den Termin buchen?');
+    final stop = chat(ChatEntry(role: 'assistant', text: '_(gestoppt: von dir (Stopp-Knopf))_'))..updated = DateTime(2026, 1, 2)..seen = DateTime(2026, 1, 1);
+    expect(chatHint(stop), ChatHint.none);
+  });
   test('Skill-Befehle: /research und Google-Geräte', () async {
     final s = SkillLibrary(File('${Directory.systemTemp.createTempSync('sk').path}/skills.json'));
     s.upsert(Skill(id: 'u-1', name: 'google suche', slug: 'suche', when: 'Wenn ich etwas auf Google suche', instructions: 'x', auto: true));
