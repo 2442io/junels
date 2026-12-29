@@ -21,6 +21,7 @@ import 'mcp_page.dart';
 import '../state/voice_service.dart' show appLog;
 import 'markdown_lite.dart';
 import 'quick_nav.dart';
+import 'theme.dart' show KeepLook;
 
 Future<void> openGraph(BuildContext context) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const GraphPage()));
 
