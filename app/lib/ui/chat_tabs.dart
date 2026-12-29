@@ -47,7 +47,7 @@ class _ChatTabsState extends State<ChatTabs> {
         };
 
     return Container(
-      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.border.withValues(alpha: 0.6)))),
+      decoration: BoxDecoration(border: AppColors.isSoft(context) ? null : Border(bottom: BorderSide(color: c.border.withValues(alpha: 0.6)))),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(10, 8, 6, 0),
@@ -62,7 +62,7 @@ class _ChatTabsState extends State<ChatTabs> {
                 app.goHome();
               },
             ),
-            Container(width: 1, height: 20, margin: const EdgeInsets.symmetric(horizontal: 6), color: c.border),
+            if (AppColors.isSoft(context)) const SizedBox(width: 4) else Container(width: 1, height: 20, margin: const EdgeInsets.symmetric(horizontal: 6), color: c.border),
             Expanded(
               child: HScroll(children: [
                 for (final x in tabs)
@@ -137,9 +137,9 @@ class _TabPillState extends State<_TabPill> {
           padding: EdgeInsets.only(left: 12, right: widget.onClose == null ? 12 : 4),
           decoration: BoxDecoration(
             color: on ? scheme.surface : (_hover ? scheme.surface.withValues(alpha: 0.45) : Colors.transparent),
-            borderRadius: BorderRadius.circular(11),
+            borderRadius: BorderRadius.circular(AppColors.isSoft(context) ? 17 : 11),
             border: Border.all(color: on ? c.border : Colors.transparent),
-            boxShadow: on ? [BoxShadow(color: Colors.black.withValues(alpha: 0.18), blurRadius: 10, offset: const Offset(0, 3))] : null,
+            boxShadow: on && !AppColors.isSoft(context) ? [BoxShadow(color: Colors.black.withValues(alpha: 0.18), blurRadius: 10, offset: const Offset(0, 3))] : null,
           ),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             if (widget.icon != null) Icon(widget.icon, size: 16, color: on ? c.mint : c.muted),

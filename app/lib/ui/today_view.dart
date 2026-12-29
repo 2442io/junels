@@ -117,6 +117,13 @@ class TodayPanel extends StatelessWidget {
     for (final l in [need, work, news, rest]) {
       l.sort((a, b) => b.updated.compareTo(a.updated));
     }
+    final soft = AppColors.isSoft(context);
+    // was eine Antwort braucht, steht vor dem, was nur schiefging
+    if (soft) {
+      final errors = need.where((x) => app.hintFor(x) == ChatHint.error).toList();
+      need.removeWhere(errors.contains);
+      need.addAll(errors);
+    }
     // Karten zeigen höchstens drei je Art – der Rest steht unter „Früher“
     rest.insertAll(0, [...need.skip(3), ...work.skip(3), ...news.skip(3)]);
     final waiting = app.notifier.visible.where((i) => i.waiting).length + app.memory.pending.length;
@@ -128,7 +135,7 @@ class TodayPanel extends StatelessWidget {
 
     final total = need.length + work.length + news.length + rest.length;
     final cards = <Widget>[
-      for (final x in need.take(3)) _swipe(context, x, _needCard(context, x, () => open(x))),
+      for (final (i, x) in need.take(3).indexed) _swipe(context, x, _needCard(context, x, () => open(x), hero: soft && i == 0)),
       if (waiting > 0)
         SacheCard(
           tone: c.amber,
@@ -137,6 +144,7 @@ class TodayPanel extends StatelessWidget {
           sub: tr('Erinnerungen, Freigaben und Gedächtnis-Einträge'),
           action: tr('Ansehen'),
           strong: true,
+          hero: soft && need.isEmpty,
           compact: compact,
           onTap: () => openSection(context, AppSection.inbox),
         ),
@@ -269,7 +277,12 @@ class TodayPanel extends StatelessWidget {
     }
     // Erste Schritte, solange noch etwas offen ist
     final first = app.firstSteps;
-    if (first.isNotEmpty) cards.insert(0, FirstStepsCard(app: app, steps: first));
+    if (first.isNotEmpty) {
+      // Handy: Läuft schon ein Modell, steht die eine gelbe Sache davor
+      final hero = cards.isNotEmpty && need.length + waiting > 0 && !first.any((s) => s.$1 == 'model' && !s.$2);
+      final at = soft && hero ? need.take(3).length + (waiting > 0 ? 1 : 0) : 0;
+      cards.insert(at.clamp(0, cards.length), FirstStepsCard(app: app, steps: first));
+    }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _header(context, need.length + waiting, running, fresh),
       if (!app.canChat && !first.any((s) => s.$1 == 'model')) ...[
@@ -342,7 +355,16 @@ class TodayPanel extends StatelessWidget {
     final date = '${tr(_days[now.weekday - 1])}, ${now.day}${isEnglish ? '' : '.'} ${tr(_months[now.month - 1])}';
     const ink = Colors.white;
     final soft = Colors.white.withValues(alpha: 0.82);
-    Widget count(int n, String one, String many, Color col, IconData icon) => Container(
+    Widget count(int n, String one, String many, Color col, IconData icon) => AppColors.isSoft(context)
+        ? Padding(
+            padding: const EdgeInsets.fromLTRB(4, 3, 8, 3),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Container(width: 8, height: 8, decoration: BoxDecoration(color: col, shape: BoxShape.circle)),
+              const SizedBox(width: 7),
+              Text('$n ${n == 1 ? one : many}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+            ]),
+          )
+        : Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
           decoration: BoxDecoration(color: col.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(18), border: Border.all(color: col.withValues(alpha: 0.7))),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -653,7 +675,7 @@ class TodayPanel extends StatelessWidget {
     );
   }
 
-  Widget _needCard(BuildContext context, Conversation x, VoidCallback open) {
+  Widget _needCard(BuildContext context, Conversation x, VoidCallback open, {bool hero = false}) {
     final c = AppColors.of(context);
     final h = app.hintFor(x);
     final locked = app.isLocked(x);
@@ -699,6 +721,7 @@ class TodayPanel extends StatelessWidget {
       ],
       action: err || pending != null ? tr('Ansehen') : tr('Antworten'),
       strong: true,
+      hero: hero,
       compact: compact,
       selected: app.current?.id == x.id,
       onTap: open,
@@ -825,14 +848,14 @@ class FirstStepsCard extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 14, 10, 8),
-      decoration: BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(Ui.rCard), border: Border.all(color: c.mint.withValues(alpha: 0.75))),
+      decoration: BoxDecoration(color: AppColors.isSoft(context) ? scheme.surface : c.panel, borderRadius: BorderRadius.circular(AppColors.isSoft(context) ? 26 : Ui.rCard), border: AppColors.isSoft(context) ? null : Border.all(color: c.mint.withValues(alpha: 0.75))),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           const JunelsFigure(mood: JunelsMood.idle, size: 40, greet: true, playful: true),
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(tr('LOS GEHT’S'), style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, letterSpacing: 0.8, color: c.mint)),
+              if (!AppColors.isSoft(context)) Text(tr('LOS GEHT’S'), style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, letterSpacing: 0.8, color: c.mint)),
               const SizedBox(height: 2),
               Text(open == 1 ? tr('Noch ein Schritt, dann arbeite ich für dich') : '${tr('Noch')} $open ${tr('Schritte, dann arbeite ich für dich')}',
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: scheme.onSurface)),
@@ -1053,6 +1076,7 @@ class SacheCard extends StatelessWidget {
     this.sites = const [],
     this.check = false,
     this.strong = false,
+    this.hero = false,
     this.busy = false,
     this.compact = false,
     this.selected = false,
@@ -1079,6 +1103,9 @@ class SacheCard extends StatelessWidget {
   /// Hervorgehoben (Rand in der Zustandsfarbe): Belvin braucht dich.
   final bool strong;
 
+  /// Handy: die eine gelbe Karte – wie im Schnellmenü.
+  final bool hero;
+
   /// Laufender Balken: Belvin arbeitet gerade daran.
   final bool busy;
   final bool compact, selected;
@@ -1088,9 +1115,11 @@ class SacheCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     final scheme = Theme.of(context).colorScheme;
+    final soft = AppColors.isSoft(context);
+    final ink = hero ? AppColors.onCall : scheme.onSurface;
     return Material(
-      color: strong ? Color.alphaBlend(tone.withValues(alpha: 0.10), scheme.surface) : (selected ? Color.alphaBlend(c.mint.withValues(alpha: 0.12), scheme.surface) : scheme.surface),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22), side: BorderSide(color: strong ? tone : c.border)),
+      color: hero ? AppColors.call : strong && !soft ? Color.alphaBlend(tone.withValues(alpha: 0.10), scheme.surface) : (selected ? Color.alphaBlend(c.mint.withValues(alpha: 0.12), scheme.surface) : scheme.surface),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(soft ? 26 : 22), side: soft ? BorderSide.none : BorderSide(color: strong ? tone : c.border)),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
@@ -1098,9 +1127,14 @@ class SacheCard extends StatelessWidget {
           padding: EdgeInsets.fromLTRB(16, compact ? 11 : 14, 16, compact ? 12 : 14),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              Container(width: 7, height: 7, decoration: BoxDecoration(color: tone, shape: BoxShape.circle)),
-              const SizedBox(width: 7),
-              Text(kicker.toUpperCase(), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.7, color: tone)),
+              if (!hero) ...[
+                Container(width: 7, height: 7, decoration: BoxDecoration(color: tone, shape: BoxShape.circle)),
+                const SizedBox(width: 7),
+              ],
+              if (soft)
+                Text(kicker, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: ink))
+              else
+                Text(kicker.toUpperCase(), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.7, color: tone)),
               // ohne Weg (noch kein Schritt): die Figur setzt sich oben rechts auf die Karte
               if (figureSeat && path.isEmpty) ...[const Spacer(), SizedBox(key: JunelsSeat.card, width: 34, height: 34)],
             ]),
@@ -1111,7 +1145,7 @@ class SacheCard extends StatelessWidget {
                   padding: const EdgeInsets.only(right: 8, top: 1),
                   child: Appear(pop: true, delay: 250, child: Icon(Icons.check_rounded, size: 21, color: tone)),
                 ),
-              Expanded(child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: compact ? 14.5 : 16.5, fontWeight: FontWeight.w600, height: 1.3, color: scheme.onSurface))),
+              Expanded(child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: compact ? 14.5 : (hero ? 19 : 16.5), fontWeight: FontWeight.w600, height: 1.3, color: ink))),
             ]),
             if (path.isNotEmpty) StepPath(steps: path, tone: tone, figureSeat: figureSeat),
             if (sites.isNotEmpty)
@@ -1138,25 +1172,25 @@ class SacheCard extends StatelessWidget {
             ],
             if (sub.isNotEmpty) ...[
               SizedBox(height: busy ? 8 : 4),
-              Text(sub, maxLines: compact ? 1 : 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: compact ? 12.5 : 13.5, height: 1.4, color: c.muted)),
+              Text(sub, maxLines: compact ? 1 : 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: compact ? 12.5 : 13.5, height: 1.4, color: hero ? ink : c.muted)),
             ],
             if (action != null || actions.isNotEmpty) ...[
               const SizedBox(height: 12),
               Wrap(spacing: 8, runSpacing: 8, children: [
                 for (final (i, a) in [...actions, if (action != null) (action!, onTap)].indexed)
                   Material(
-                    color: i == 0 ? tone : Colors.transparent,
-                    shape: StadiumBorder(side: BorderSide(color: i == 0 ? tone : c.borderStrong)),
+                    color: soft ? (hero && i == 0 ? ink : ink.withValues(alpha: hero ? 0.12 : 0.16)) : (i == 0 ? tone : Colors.transparent),
+                    shape: StadiumBorder(side: soft ? BorderSide.none : BorderSide(color: i == 0 ? tone : c.borderStrong)),
                     clipBehavior: Clip.antiAlias,
                     child: InkWell(
                       onTap: a.$2,
                       child: Container(
-                        height: 40,
+                        height: soft ? 46 : 40,
                         constraints: const BoxConstraints(minWidth: 64),
                         padding: const EdgeInsets.symmetric(horizontal: 18),
                         child: Center(
                           widthFactor: 1,
-                          child: Text(a.$1, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: i == 0 ? const Color(0xFF2A2208) : scheme.onSurface)),
+                          child: Text(a.$1, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: soft ? (hero && i == 0 ? Colors.white : ink) : (i == 0 ? const Color(0xFF2A2208) : scheme.onSurface))),
                         ),
                       ),
                     ),
@@ -1538,7 +1572,7 @@ class HomeSearchField extends StatelessWidget {
             decoration: InputDecoration(
               isDense: true,
               filled: true,
-              fillColor: scheme.surface,
+              fillColor: AppColors.isSoft(context) ? c.well : scheme.surface,
               contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               prefixIcon: Icon(Icons.search, size: 20, color: c.muted),
               hintText: tr('Sachen durchsuchen …'),
@@ -1598,7 +1632,8 @@ class FolderBar extends StatelessWidget {
         Widget chip({required String label, required bool on, Widget? lead, String? count, VoidCallback? onTap, VoidCallback? onMenu, String? dropFolder, bool dropTop = false}) {
           Widget pill(bool hot) => Material(
                 color: hot ? c.mint.withValues(alpha: 0.28) : (on ? c.mint.withValues(alpha: 0.18) : Colors.transparent),
-                shape: StadiumBorder(side: BorderSide(color: on || hot ? c.mint.withValues(alpha: 0.7) : c.border.withValues(alpha: 0.7))),
+                shape: StadiumBorder(
+                    side: AppColors.isSoft(context) ? BorderSide.none : BorderSide(color: on || hot ? c.mint.withValues(alpha: 0.7) : c.border.withValues(alpha: 0.7))),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
                   onTap: onTap,

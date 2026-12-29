@@ -16,8 +16,8 @@ import 'settings_page.dart' show openSettings;
 import 'team_page.dart' show TeamPage;
 import 'theme.dart';
 
-const _ink = Color(0xFF23272F);
-const _yellow = Color(0xFFF2D595);
+const _ink = AppColors.onCall;
+const _yellow = AppColors.call;
 
 /// Eine Sache, die auf dich wartet, mit dem einen Knopf dazu.
 class NextThing {
@@ -50,7 +50,7 @@ List<NextThing> nextThings(AppController app, AppColors c) {
   bool twice(MoodReason r) => r.color == c.amber && r.conv != null && listed.contains(r.conv!.id);
   final reasons = [for (final r in moodReasons(app, c, max: 99, todo: false)) if (!twice(r)) r];
   NextThing reason(MoodReason r) => NextThing('mood:${r.conv?.id ?? ''}:${r.title}:${r.sub}', r.sub, r.title, tr('Ansehen'), open: r.open);
-  bool urgent(MoodReason r) => r.color != c.violet;
+  bool urgent(MoodReason r) => r.color == c.amber;
   return [
     for (final r in reasons.where(urgent)) reason(r),
     for (final (conv, entry, i) in app.pendingApprovals)
@@ -66,6 +66,7 @@ List<NextThing> nextThings(AppController app, AppColors c) {
           : NextThing('note:${i.id}', tr('Zu tun'), i.title, tr('Ansehen'), open: (ctx) => openSection(ctx, AppSection.inbox)),
     for (final n in app.memory.pending)
       NextThing('mem:${n.text}', tr('Soll ich mir das merken?'), n.text, tr('Merken'), run: () => app.confirmMemory(n)),
+    // was schiefging, danach was nur neu ist
     for (final r in reasons.where((r) => !urgent(r))) reason(r),
   ];
 }
@@ -404,7 +405,7 @@ class _QuickSheetState extends State<QuickSheet> {
     return Container(
       margin: const EdgeInsets.fromLTRB(14, 0, 14, 12),
       padding: const EdgeInsets.fromLTRB(10, 7, 8, 7),
-      decoration: BoxDecoration(color: Color.alphaBlend(Colors.black.withValues(alpha: 0.22), c.canvas), borderRadius: BorderRadius.circular(34)),
+      decoration: BoxDecoration(color: c.well, borderRadius: BorderRadius.circular(34)),
       child: Row(children: [
         JunelsButton(app: app, size: 50, tooltip: tr('Schnellmenü schließen'), onTap: _back),
         const SizedBox(width: 6),
