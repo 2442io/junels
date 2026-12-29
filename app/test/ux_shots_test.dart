@@ -726,6 +726,7 @@ void main() {
       'b5_einstellungen': (const Size(412, 1100), const SettingsPage()),
       'b7_skills': (const Size(412, 1100), const SkillsPage()),
       if (busy != null) 'b6_arbeitet': (const Size(412, 900), home(chat: busy.id)),
+      'b43_link': (const Size(412, 260), const Scaffold(body: SafeArea(child: Padding(padding: EdgeInsets.all(16), child: Column(children: [VoiceLinkRow(label: 'Pflanzen | BAUHAUS Österreich', url: 'https://www.bauhaus.at/pflanzen/c/10001095')]))))),
       'b22e_update': (const Size(412, 1000), const InboxPage()),
       'b3i_menue_update': (const Size(412, 900), home()),
       'b40b_team_laeuft': (const Size(412, 900), home(chat: 'umz')),

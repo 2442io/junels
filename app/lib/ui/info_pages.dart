@@ -14,6 +14,13 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.253.0', [
+    'Haru-4B ist am Mac jetzt fester Teil des Gesprächs, kein Versuch mehr. Solange ihr redet, brauchst du Belvins Namen nicht zu sagen; erst nach zwei Minuten Stille wieder',
+    'Links im Gespräch: „Gib mir den Link“ zeigt die gefundene Seite zum Antippen und Kopieren. Belvin nimmt nur Adressen, die er wirklich gefunden hat, und versteht auch „Ul“ oder „Uhrlein“ als URL',
+    'Fragen, ob etwas giftig oder verträglich ist, schlägt Belvin immer nach. Entwarnung gibt er nur, wenn eine Quelle sie ausdrücklich gibt',
+    'Behoben: Plaudereien standen im Verlauf als einzelne Karten neben dem Gespräch und in falscher Reihenfolge. Jetzt bleibt alles beisammen, mit der Uhrzeit, zu der du gesprochen hast',
+    'Behoben: „Bauhaus“ löste die Suche nach Häusern aus, und kam vom Modell keine Antwort, blieb es dabei',
+  ]),
   ('1.252.0', [
     'Behoben: Fragen zu Pension, Steuer und Behörden beantwortet Belvin für dein Land. Er schlägt bei amtlichen Stellen nach, und eine Antwort mit Regeln aus einem anderen Land bekommst du nicht mehr zu sehen',
     'Anhalten und Umlenken: Neben „Abbrechen“ steht jetzt „Anhalten“. Danach geht es weiter wie bisher – oder du schreibst, was sich ändert, und Belvin arbeitet damit weiter. Gilt im Chat, beim Begleiten und für Teams',

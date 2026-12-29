@@ -2912,6 +2912,50 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
+  // --------------------------------------------------------------- „Gib mir den Link“
+  /// Belvin hat die Seite schon gefunden: Adresse aus den Fundstellen dieses Gesprächs nennen – nie eine erfundene.
+  Future<bool> _quickLink(Conversation conv, String input, void Function(String, bool)? onAnswer, {bool voice = false}) async {
+    final id = conv.id == feedId ? feedTag?.id : null;
+    if (conv.id == feedId && id == null) return false;
+    final mine = [for (final e in conv.entries) if (id == null || e.originId == id) e];
+    final said = [for (final e in mine) if (e.role == 'user') e.text];
+    if (!wantsLink(input, before: said.lastOrNull ?? '')) return false;
+    final found = <(String, String)>[];
+    for (final e in mine.reversed.take(16)) {
+      for (final s in e.sources) {
+        if ((s.url ?? '').startsWith('http')) found.add((s.label, s.url!));
+      }
+      for (final c in e.cards) {
+        if ((c['link'] ?? '').startsWith('http')) found.add((c['title'] ?? '', c['link']!));
+      }
+    }
+    if (found.isEmpty) return false;
+    final topic = said.reversed.take(4).join(' ');
+    final hits = pickLinks(found, input, topic, countryFor('$input $topic', homeCountry));
+    if (hits.isEmpty) return false;
+    String host(String u) => Uri.parse(u).host.replaceFirst('www.', '');
+    String label((String, String) l) => l.$1.trim().isEmpty || l.$1.startsWith('http') ? host(l.$2) : l.$1.replaceAll(RegExp(r'[\[\]]'), '').trim();
+    final en = isEnglish;
+    final text = '${en ? 'Here is the link' : 'Hier ist der Link'}: [${label(hits.first)}](${hits.first.$2})\n\n${hits.first.$2}'
+        '${hits.length < 2 ? '' : '\n\n${en ? 'Also found' : 'Außerdem gefunden'}:\n${[for (final h in hits.skip(1)) '- [${label(h)}](${h.$2})'].join('\n')}'}';
+    final now = DateTime.now();
+    conv.entries
+      ..add(ChatEntry(role: 'user', text: input.trim(), viaVoice: voice, time: voice ? voiceSpokenAt : null))
+      ..add(ChatEntry(role: 'assistant', text: text, fast: 'link'));
+    conv.updated = now;
+    if (identical(conv, current)) conv.seen = now;
+    if (id != null) tagVoice(conv, voiceSpokenAt ?? now);
+    await storage.saveConversation(conv);
+    notifyListeners();
+    appLog('Agent', 'Link aus den Fundstellen: ${hits.first.$2}');
+    onAnswer?.call(
+        voice
+            ? (en ? 'Here is the link to ${host(hits.first.$2)}. You can tap or copy it here in the conversation.' : 'Hier ist der Link zu ${host(hits.first.$2)}. Du kannst ihn hier im Gespräch antippen oder kopieren.')
+            : text,
+        true);
+    return true;
+  }
+
   // --------------------------------------------------------------- Wetter-Schnellantwort
 
   /// Chat wartet auf den Ort für eine Wetterfrage (Frage ohne Ort und ohne Heimatort).
@@ -5215,6 +5259,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     confirm: (text) async =>
         await askInChat('computer', text, () async => NetworkChoice.deny) != NetworkChoice.deny,
     unattended: () {
+      if (conversation.active) return false; // im Gespräch bist du dabei, auch wenn es in den Ergebnissen steht
       final c = conversations.where((c) => c.id == runningConvId).firstOrNull;
       return headless || (c != null && isRoutineChat(c));
     },
@@ -5240,6 +5285,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       return null;
     },
     unattended: () {
+      if (conversation.active) return false;
       final c = conversations.where((c) => c.id == runningConvId).firstOrNull;
       return c != null && isRoutineChat(c);
     },
@@ -10235,6 +10281,24 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   /// Herkunft für Gespräche, die in der Sammlung laufen (Gesprächsmodus ohne offenen Chat)
   ({String origin, String id})? feedTag;
 
+  /// Beginn deines letzten gesprochenen Satzes (Zeit im Verlauf).
+  DateTime? voiceSpokenAt;
+
+  /// Schnellantworten (Wetter, Kurs, Link …) gehören auch zum laufenden Gespräch, nicht als lose Karten daneben.
+  void tagVoice(Conversation c, DateTime from) {
+    final tag = feedTag;
+    if (tag == null) return;
+    var changed = false;
+    for (final e in c.entries.reversed.take(12)) {
+      if (e.originId != null || e.time.isBefore(from.subtract(const Duration(seconds: 1)))) continue;
+      e
+        ..origin = tag.origin
+        ..originId = tag.id;
+      changed = true;
+    }
+    if (changed) unawaited(storage.saveConversation(c));
+  }
+
   /// Filter der Sammlung (originId-Präfix wie 'flow:', 'prompt:', 'voice:', 'watch:', 'mcp') – null = alles
   final feedFilter = ValueNotifier<String?>(null);
 
@@ -10723,7 +10787,9 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     try {
       final res = await _links.checkAll(urls);
       final dead = {for (final e in res.entries) if (e.value == LinkState.dead) e.key};
-      final open = [for (final u in inText) if (res[u] == LinkState.unknown) Uri.parse(u).host.replaceFirst('www.', '')].toSet();
+      // Aus der Suche: Die Seite gibt es, sie lässt nur keine automatische Prüfung zu – kein Grund für einen Hinweis
+      final known = {for (final s in answer.sources) if (s.url != null) SourceRef.sameUrlKey(s.url!), for (final c in answer.cards) if (c['link'] != null) SourceRef.sameUrlKey(c['link']!)};
+      final open = [for (final u in inText) if (res[u] == LinkState.unknown && !known.contains(SourceRef.sameUrlKey(u))) Uri.parse(u).host.replaceFirst('www.', '')].toSet();
       final gone = [for (final u in inText) if (dead.contains(u)) u];
       answer.text = withoutLinks(answer.text, dead);
       answer.cards = [for (final c in answer.cards) if (!dead.contains(c['link'])) c];
@@ -11012,6 +11078,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     // „/teamname Auftrag“: ein Agent-Team übernimmt (auch aus Zeitplan und Ablauf)
     if (help == null && skill == null && withDocs == null && attachments.isEmpty && await _quickTeam(conv, input, onAnswer)) return;
     // Einfache Wetterfrage: direkt Open-Meteo, fertiger Satz – kein Sprachmodell, ~1 s statt Minuten
+    if (help == null && skill == null && !headless && withDocs == null && attachments.isEmpty && await _quickLink(conv, input, onAnswer, voice: voice)) return;
     if (help == null && skill == null && !headless && withDocs == null && attachments.isEmpty && await _quickWeather(conv, input, onAnswer)) return;
     // Gescannter Produkt-Barcode: direkt Open Food Facts + Abgleich mit der Meide-Liste – kein Sprachmodell
     if (help == null && skill == null && !headless && withDocs == null && attachments.isEmpty && await _quickProduct(conv, input, onAnswer)) return;
@@ -11238,6 +11305,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         text: input.trim(),
         attachments: docs.map((d) => d.name).toList(),
         viaVoice: voice,
+        time: voice ? voiceSpokenAt : null,
         files: [for (final d in docs) if (d.path != null && isImageFile(d.name)) d.path!]);
     final answer = ChatEntry(role: 'assistant', via: via, skill: skill?.name, view: view.isEmpty || OutputView.isFile(view) ? null : view);
     answer.helpStep = help?.nr;
@@ -11250,7 +11318,12 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           ..originId = feedTag!.id;
       }
     }
-    conv.entries..add(user)..add(answer);
+    // Im Gespräch kann Haru schon ein „Mhm“ gesagt haben, bevor die Frage erkannt war – die Frage steht trotzdem davor
+    var at = conv.entries.length;
+    while (voice && voiceSpokenAt != null && at > 0 && conv.entries[at - 1].fast == 'haru' && conv.entries[at - 1].time.isAfter(voiceSpokenAt!)) {
+      at--;
+    }
+    conv.entries..insert(at, user)..add(answer);
     if (inFeed) trimFeed();
     _runningAnswer = answer;
     _noteEntries.clear();
@@ -11545,6 +11618,20 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         appLog('Agent', 'Such-Wunsch erkannt – suche direkt: $q');
       }
     }
+    // Amtliches, Giftiges, Links: nie aus dem Gedächtnis – auch nicht im Gespräch
+    final risky = needsSafetySource(gateText);
+    if (!pilotDone && direct == null && calc == null && docs.isEmpty && skill == null && !guideNow && !runner.isStopped &&
+        deviceOnline && !conv.internetOff && !_recentlyDenied(conv) && (risky || needsOfficialSource(gateText) || wantsLink(gateText))) {
+      final search = activeTools.where((t) => t.name == 'web_search').firstOrNull;
+      if (search != null) {
+        // „Sind die giftig?“ – gemeint sind die Dinge aus der letzten Aufzählung
+        final things = risky ? listedThings([for (final m in history.reversed.take(6)) if (m.role == 'assistant') m.content].join('\n')).take(7).toList() : const <String>[];
+        final q = [searchQueryFrom(input, [for (final m in history) if (m.role == 'user') m.content]), for (final t in things) if (!input.contains(t)) t].join(' ');
+        direct = (search, {'query': q});
+        appLog('Agent', 'Muss nachgeschlagen werden – suche direkt: $q');
+      }
+    }
+    if (risky) turnInput = '$turnInput\n\n${safetyRule(homeCountry)}';
     // Faktenfrage (Filme, Personen, Jahre, Zahlen) oder Widerspruch („das stimmt nicht“): nachschlagen, nicht aus dem Gedächtnis.
     // Ohne Freigabe fürs Internet wird bei Faktenfragen nicht extra gefragt – die Antwort ist dann als ungeprüft gekennzeichnet.
     // Im Gespräch bleibt es bei der schnellen Antwort, außer du widersprichst.
@@ -11919,6 +12006,14 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         }
       }
       // Gespräch: nie stumm bleiben – kam vom Modell nichts Brauchbares, das ehrlich sagen
+      if (voice && answer.error == null && answer.text.trim().isEmpty && answer.reaction == null && answer.files.isEmpty && !runner.isStopped) {
+        try {
+          final last = [for (final m in history.length > 6 ? history.sublist(history.length - 6) : history) if (m.role != 'system') '${m.role == 'user' ? 'Nutzer' : 'Belvin'}: ${m.content}'].join('\n');
+          answer.text = cleanSpokenAnswer(cleanModelText(await _plainAsk(eng, 'Gespräch bisher:\n$last\nNutzer: ${input.trim()}\n\n'
+              'Antworte als Belvin in ein bis zwei Sätzen auf die letzte Nachricht. Weißt du etwas nicht, sag das.', maxTokens: 160)), userInput: input).trim();
+          appLog('Gespräch', answer.text.isEmpty ? 'Zweiter Versuch ebenfalls leer' : 'Leere Antwort – zweiter Versuch hat geklappt');
+        } catch (_) {}
+      }
       if (voice && answer.error == null && answer.text.trim().isEmpty && answer.reaction == null && answer.files.isEmpty) {
         appLog('Gespräch', 'Modell gab keine Antwort (${via ?? 'Modell'}) – sage es dem Nutzer');
         answer.text = isEnglish

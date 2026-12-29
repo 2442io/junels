@@ -68,23 +68,58 @@ class ConversationMode {
       if (text.trim().isEmpty) return;
       final c = target;
       if (c == null) return;
-      e = _chatter = ChatEntry(role: 'assistant', text: '', fast: 'haru');
+      e = _chatter = _tag(ChatEntry(role: 'assistant', text: '', fast: 'haru'));
       c.entries.add(e);
       _agentIdx = null;
       agentText.value = '';
     }
     e.text = '${e.text}$text'.replaceAll(RegExp(r'\s+'), ' ').trimLeft();
     agentText.value = e.text;
+    _keepOpen();
+  }
+
+  /// Wann du den laufenden Satz begonnen hast – diese Zeit steht im Verlauf, nicht die der fertigen Antwort.
+  DateTime _spokenAt = DateTime.now();
+
+  /// Gehört zu diesem Gespräch: ohne Kennung stünde jede Plauder-Zeile als eigene Karte bei den Ergebnissen
+  /// und Belvin wüsste bei der nächsten Frage nichts davon.
+  ChatEntry _tag(ChatEntry e) {
+    final tag = app.feedTag;
+    if (_inFeed && tag != null) {
+      e
+        ..origin = tag.origin
+        ..originId = tag.id;
+    }
+    return e;
+  }
+
+  /// Mitten im Gespräch mit Haru braucht es keinen Namen – erst nach zwei Minuten Stille wieder.
+  void _keepOpen() {
+    if (!duplex.active.value) return;
+    final until = DateTime.now().add(const Duration(minutes: 2));
+    if (until.isAfter(_followUntil)) _followUntil = until;
+    if (needsName.value) needsName.value = false;
   }
 
   /// Plauderei: dein Satz kommt in den Verlauf, Haru antwortet.
   void _smallTalk(String text) {
     userText.value = text;
-    _closeChatter();
-    _addUserTurn(text);
+    // Hat Haru schon zu antworten begonnen, bevor dein Satz erkannt war: dein Satz gehört davor, die Antwort läuft weiter
+    final early = _chatter;
+    final running = early != null && early.time.isAfter(_spokenAt) && _agentIdx != null;
+    if (running) {
+      turns.value = [...turns.value]..insert(_agentIdx!, VoiceTurn(user: true, text: text));
+      _agentIdx = _agentIdx! + 1;
+    } else {
+      _closeChatter();
+      _addUserTurn(text);
+    }
+    _keepOpen();
     final c = target;
     if (c != null) {
-      c.entries.add(ChatEntry(role: 'user', text: text));
+      final mine = _tag(ChatEntry(role: 'user', text: text, time: _spokenAt, viaVoice: true));
+      final at = running ? c.entries.indexOf(early) : -1;
+      at < 0 ? c.entries.add(mine) : c.entries.insert(at, mine);
       c.updated = DateTime.now();
       unawaited(app.storage.saveConversation(c));
     }
@@ -435,7 +470,7 @@ class ConversationMode {
     needsName.value = false;
     state.value = ConvState.listening;
     await app.voice.mic.start(_onFrame, echoCancel: true);
-    unawaited(duplex.start());
+    unawaited(duplex.start().then((_) => _keepOpen()));
     // Manche Android-Geräte beenden die Aufnahme, wenn die Sprachausgabe läuft → neu starten
     _watchdog?.cancel();
     _watchdog = Timer.periodic(const Duration(seconds: 1), (_) => _checkMic());
@@ -931,7 +966,7 @@ class ConversationMode {
       _startListening();
       return;
     }
-    text = collapseRepeats(text)
+    text = fixHeardUrl(collapseRepeats(text))
         // „Regenbogen ? ? ?“ → „Regenbogen?“
         .replaceAllMapped(RegExp(r'\s*([?!.])(?:\s*[?!.])+'), (m) => m.group(1)!)
         .replaceAllMapped(RegExp(r'\s+([?!.,])'), (m) => m.group(1)!);
@@ -939,6 +974,7 @@ class ConversationMode {
     // Nur prüfen, wenn du gesprochen hast, während (oder kurz nachdem) Belvin sprach – wer später ähnliche Wörter
     // sagt („Ich meinte das Bundesrechenzentrum in Wien“), ist kein Echo.
     final startedAt = DateTime.now().subtract(Duration(milliseconds: audioMs + sttMs + 300));
+    _spokenAt = startedAt;
     final overlap = _speakingUntil.isAfter(startedAt.subtract(const Duration(milliseconds: 1200)));
     final own = overlap ? withoutEcho(text, [...app.voice.output.recentSpoken(const Duration(seconds: 12)), ...duplex.recent(const Duration(seconds: 12))]) : text;
     if (own == null) {
@@ -950,7 +986,8 @@ class ConversationMode {
     text = own;
     if (_wake) {
       final rest = stripWakeName(text, agentName);
-      if (rest == null && !_followOpen) {
+      // „Hörst du mich?“ meint immer Belvin – sonst redet man gegen eine Wand
+      if (rest == null && !_followOpen && !RegExp(r'hörst du mich|bist du (noch )?da\b|ich höre? dich nicht|can you hear me|are you (still )?there', caseSensitive: false).hasMatch(text)) {
         voiceLog('Ohne „$agentName“ – ignoriert: "$text"');
         // sichtbar machen, warum nichts passiert
         error.value = 'Gehört: „$text“ – sag „$agentName, …“ davor oder tipp auf den Kreis';
@@ -997,7 +1034,8 @@ class ConversationMode {
     userText.value = text;
     agentText.value = '';
     _addUserTurn(text);
-    _turnAt = DateTime.now();
+    _turnAt = _spokenAt;
+    app.voiceSpokenAt = _spokenAt;
     app.nextAhead();
     state.value = ConvState.thinking;
     _closeChatter();
@@ -1067,10 +1105,14 @@ class ConversationMode {
     return prev[b.length];
   }
 
+  static String _sound(String s) => s.replaceAll(RegExp('[vwfp]'), 'b').replaceAll('ph', 'b').replaceAllMapped(RegExp(r'(.)\1+'), (m) => m.group(1)!);
+
   static bool _nameLike(String w, String n) {
     if (w.isEmpty) return false;
     if (w == n || w.startsWith(n)) return true;
     if (n.length >= 4 && w.length >= 3 && _lev(w, n) <= (n.length >= 6 ? 2 : 1)) return true;
+    // gleich klingend: „Bellben“ für „Belvin“
+    if (n.length >= 5 && w.length >= 5 && w.length <= n.length + 2 && _lev(_sound(w), _sound(n)) <= 1) return true;
     return false;
   }
 
@@ -1095,6 +1137,14 @@ class ConversationMode {
   }
 
   DateTime? _since;
+
+  /// Adressen aus Belvins letzter Antwort – zum Antippen und Kopieren im Gespräch.
+  List<(String, String)> get lastLinks {
+    final since = _since;
+    final e = target?.entries.lastWhere((e) => e.role == 'assistant' && e.fast != 'haru', orElse: () => ChatEntry(role: 'assistant'));
+    if (since == null || e == null || e.time.isBefore(since)) return const [];
+    return linkPairs(e.text);
+  }
 
   /// Dateien, die der Agent in diesem Gespräch zuletzt erstellt hat (zum Antippen auf der Gesprächsseite).
   List<String> get lastFiles {
@@ -1264,6 +1314,8 @@ class ConversationMode {
     }
     // Kurz danach geht eine Folgefrage auch ohne Namen
     _followUntil = DateTime.now().add(const Duration(seconds: 20));
+    _keepOpen();
+    if (_inFeed) app.tagVoice(app.feed, _spokenAt);
     if (myTurn == _turn && active) {
       _speakingStarted = false;
       _startListening();
@@ -1285,6 +1337,17 @@ class ConversationMode {
       out.add(p);
     }
     return out.join(' ');
+  }
+
+  /// Markdown-Links und nackte Adressen eines Textes: (Beschriftung, Adresse).
+  static List<(String, String)> linkPairs(String text) {
+    final out = <(String, String)>[];
+    for (final m in RegExp(r'\[([^\]]+)\]\((https?://[^)\s]+)\)|(https?://[^\s)\]]+)').allMatches(text)) {
+      final url = (m.group(2) ?? m.group(3)!).replaceFirst(RegExp(r'[.,;:!?]+$'), '');
+      if (out.any((x) => x.$2 == url)) continue;
+      out.add((m.group(1) ?? Uri.tryParse(url)?.host.replaceFirst('www.', '') ?? url, url));
+    }
+    return out;
   }
 
   static bool _isFiller(String t) {

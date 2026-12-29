@@ -691,7 +691,7 @@ class AppSettings {
     this.voiceSmartTurn = true,
     this.voiceBackchannel = true,
     this.voiceAhead = true,
-    this.voiceDuplex = false,
+    this.voiceDuplex = true,
     this.voiceModel = true,
     this.voiceModelId,
     this.pocketOffered = false,
@@ -902,7 +902,7 @@ class AppSettings {
   List<Map<String, dynamic>> providers;
   bool voiceSmartTurn; // Gesprächsmodus: Satzende erkennen → schneller antworten, bei „und …“ länger warten
   bool voiceBackchannel; // kurze Rückmeldung („Okay, Moment.“), wenn die Antwort dauert
-  bool voiceDuplex; // Versuch am Mac: Haru-4B hört und spricht gleichzeitig, Belvin erledigt die Aufträge
+  bool voiceDuplex; // Mac mit Apple-Chip, sobald geladen: Haru-4B hört und spricht gleichzeitig, Belvin erledigt die Aufträge
   bool voiceAhead; // Gesprächsmodus: Wetter, Kurse, Nachrichten und Termine schon holen, während du noch sprichst
   bool voiceModel; // Gesprächsmodus: eigenes kleines Modell für schnelle Antworten (komplexe Fragen → Hauptmodell)
   String? voiceModelId; // gewähltes Gesprächsmodell (null = automatisch)
@@ -1192,7 +1192,7 @@ class AppSettings {
         voiceSmartTurn: j['voiceSmartTurn'] as bool? ?? true,
         voiceBackchannel: j['voiceBackchannel'] as bool? ?? true,
         voiceAhead: j['voiceAhead'] as bool? ?? true,
-        voiceDuplex: j['voiceDuplex'] as bool? ?? false,
+        voiceDuplex: j['voiceDuplex'] as bool? ?? true,
         voiceModel: j['voiceModel'] as bool? ?? true,
         voiceModelId: j['voiceModelId'] as String?,
         pocketOffered: j['pocketOffered'] as bool? ?? false,

@@ -2777,6 +2777,11 @@ Bewerte, welche Funktionen wegkönnen.
     expect(n(changelog[1].$1), lessThan(n(changelog.first.$1)));
   });
 
+  test('Gespräch: Name und Links', () {
+    expect(ConversationMode.stripWakeName('Bellben. Hörst du mich?', 'Belvin'), 'Hörst du mich?');
+    expect(ConversationMode.stripWakeName('Berlin ist schön, sagt sie', 'Junels'), isNull);
+    expect(ConversationMode.linkPairs('Hier: [BAUHAUS](https://www.bauhaus.at/pflanzen)\n\nhttps://www.bauhaus.at/pflanzen'), [('BAUHAUS', 'https://www.bauhaus.at/pflanzen')]);
+  });
   group('Vorher/Nachher', () {
     test('Rückfragen der Werkzeuge', () {
       final (a, rest) = parseChanges('→ Mo 4.1. 14:00–15:00 Team-Meeting  ⇒  Mo 4.1. 15:00–16:00 Team-Meeting\n✕ Fr 8.1. 19:00–21:00 Abendessen – absagen\n\nNicht gefunden: „Zahnarzt“');

@@ -8,7 +8,7 @@ import 'dart:math' as math;
 import '../state/native_files.dart';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show HapticFeedback;
+import 'package:flutter/services.dart' show Clipboard, ClipboardData, HapticFeedback;
 
 import 'nav.dart' show ShellControls;
 import 'junels_figure.dart';
@@ -453,6 +453,7 @@ class _Dialog extends StatelessWidget {
     final lastAgent = turns.lastIndexWhere((x) => !x.user && !x.earlier);
     final firstNew = turns.indexWhere((x) => !x.earlier);
     final files = conv.lastFiles;
+    final links = conv.lastLinks.take(3).toList();
     return ValueListenableBuilder<String>(
       valueListenable: conv.userText,
       builder: (context, live, _) {
@@ -492,6 +493,7 @@ class _Dialog extends StatelessWidget {
                         ),
                     ]),
                   ),
+                for (final (label, url) in links) VoiceLinkRow(label: label, url: url),
                 const Align(alignment: Alignment.centerLeft, child: AiNotice(compact: true)),
               ],
             ],
@@ -526,6 +528,49 @@ class _Dialog extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+/// Link aus der Antwort: antippen öffnet, daneben kopieren.
+class VoiceLinkRow extends StatelessWidget {
+  const VoiceLinkRow({required this.label, required this.url});
+  final String label, url;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(2, 6, 2, 2),
+      child: Material(
+        color: Theme.of(context).colorScheme.surface,
+        borderRadius: BorderRadius.circular(24),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => NativeFiles.openUrl(url),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 8, 6, 8),
+            child: Row(children: [
+              Icon(Icons.open_in_new, size: 20, color: c.mint),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600)),
+                  Text(url, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: c.muted)),
+                ]),
+              ),
+              IconButton(
+                tooltip: tr('Link kopieren'),
+                icon: const Icon(Icons.copy, size: 20),
+                onPressed: () async {
+                  await Clipboard.setData(ClipboardData(text: url));
+                  if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Link kopiert'))));
+                },
+              ),
+            ]),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -1165,8 +1210,8 @@ class _HaruTile extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       SwitchListTile(
         contentPadding: EdgeInsets.zero,
-        title: Text(tr('Reden wie am Telefon (Versuch)')),
-        subtitle: Text(tr('Haru-4B hört und spricht gleichzeitig und übernimmt die Plauderei. Fragen und Aufträge beantwortet weiterhin Belvin mit seinem Sprachmodell. Haru kann sich irren oder verhaspeln – verlass dich nicht auf das, was in der Plauderei gesagt wird.')),
+        title: Text(tr('Reden wie am Telefon')),
+        subtitle: Text(tr('Haru-4B hört und spricht gleichzeitig und übernimmt die Plauderei. Fragen und Aufträge beantwortet weiterhin Belvin mit seinem Sprachmodell. Haru kann sich irren oder verhaspeln – verlass dich nicht auf das, was in der Plauderei gesagt wird. Solange ihr redet, brauchst du den Namen nicht zu sagen.')),
         value: app.settings.voiceDuplex && d.installed,
         onChanged: d.installed ? (v) => app.setVoiceOptions(duplex: v) : null,
       ),

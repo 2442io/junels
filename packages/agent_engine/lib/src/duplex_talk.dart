@@ -417,6 +417,10 @@ bool talkNeedsBelvin(String text, {String name = 'Belvin'}) {
           r"freust du dich|magst du|langweilst du|hast du gut|how are you|how's it going|what's up|are you there|can you hear me|do you like)\b")
       .hasMatch(t) && words.length <= 12) return false;
   if (t.contains('?')) return true;
+  if (RegExp(r'\b(urls?|links?|adresse|webseite|website|internet)\b').hasMatch(t)) return true;
+  // „Ich möchte genau …“, „ich brauche …“ ist ein Auftrag – außer jemand will nur reden oder schlafen
+  if (RegExp(r'\bich (möchte|will|brauche|brauch|bräuchte|hätte gern\w*|suche|need|want)\b|\bi (need|want|would like)\b').hasMatch(t) &&
+      !RegExp(r'\b(reden|plaudern|quatschen|schlafen|ins bett|ruhe|talk|chat|sleep)\b').hasMatch(t)) return true;
   if (RegExp(r'\d').hasMatch(t)) return true;
   if (RegExp(r'\b(wer|was|wann|wo|wohin|woher|warum|wieso|weshalb|wozu|womit|wie viele?|wie lange|wie weit|wie hoch|wie wird|wie ist|wie macht|wie kann|welche[rsnm]?|'
           r'kannst du|könntest du|würdest du|weißt du|kennst du|gibt es|gibt.s|hast du .*(gefunden|gemacht|geschickt)|ist es|stimmt es|soll ich|'

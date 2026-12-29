@@ -490,6 +490,21 @@ Future<void> main() async {
         'Antwort berücksichtigt den Kommentar');
   });
 
+  await group('Link und Sicherheit', () async {
+    check(fixHeardUrl('Kannst du mir einen Uhrlein blenden, dass ich direkt draufklicken kann?') == 'Kannst du mir einen URL einblenden, dass ich direkt draufklicken kann?', '„Uhrlein blenden“ → URL einblenden');
+    check(fixHeardUrl('Aber ich möchte genau den exakten Ul zum Onlineshop haben.').contains('exakten URL') && fixHeardUrl('Ich hab noch immer keinen Urlen.').contains('keinen URL'), '„Ul“, „Urlen“ → URL');
+    check(fixHeardUrl('Wir fahren in den Urlaub nach Ulm') == 'Wir fahren in den Urlaub nach Ulm', 'Urlaub und Ulm bleiben');
+    check(wantsLink('Wo ist der URL? Ich hab den URL noch nicht.') && wantsLink('Kannst du mir den zeigen?', before: 'Ich hab noch immer keinen URL.') && !wantsLink('Kannst du mir den zeigen?', before: 'Schöne Blumen'), 'Link-Wunsch');
+    const found = [('Pflanzen, Blumen & Gewächse online kaufen | BAUHAUS', 'https://www.bauhaus.info/pflanzen/c/10001095'), ('Pflanzen | BAUHAUS Österreich', 'https://www.bauhaus.at/pflanzen/c/10001095')];
+    check(pickLinks(found, 'Kannst du mir den URL für die Bauhausseite zum Onlineshop geben, damit ich die Blumen einkaufen kann?', 'Pflanzen beim Bauhaus', 'at').first.$2.contains('bauhaus.at'), 'gefundene Seite, österreichische zuerst');
+    check(pickLinks(found, 'Gib mir den Link zu Hornbach', '', 'at').isEmpty, 'anderer Laden: neu suchen');
+    check(talkNeedsBelvin('Aber ich möchte genau den exakten URL zum Onlineshop haben.') && talkNeedsBelvin('Ich hab noch immer keinen URL.') && !talkNeedsBelvin('Ich möchte heute nur ein bisschen plaudern.'), 'Link-Wunsch geht an Belvin, nicht an die Plauderei');
+    const dog = 'Ähm, jetzt habe ich aber einen Hund und ich möchte nicht, dass die Pflanzen giftig sind. Kannst mir nochmal überprüfen, ob die Pflanzen giftig wären?';
+    check(needsSafetySource(dog) && ToolRouter.requiredToolFor(dog) == 'web_search' && !needsSafetySource('Welche Blumen mögen viel Sonne?'), 'Giftig? → nachschlagen');
+    check(listedThings('Ich empfehle dir Sonnenblumen, Petunien und Lavendel.').join('|') == 'Sonnenblumen|Petunien|Lavendel', 'gemeinte Pflanzen aus der Aufzählung');
+    check(!ToolRouter.triggers['inserate']!.hasMatch('mach mir eine online-einkaufsliste für das bauhaus zum kaufen') && ToolRouter.triggers['inserate']!.hasMatch('ich suche ein haus in graz'), 'Bauhaus ist kein Haus');
+  });
+
   await group('Richtiges Land', () async {
     const q = 'Meine Mutter möchte in Pension gehen 2027 in Österreich was sind die nächsten Schritte?';
     check(countryFor(q, 'de') == 'at' && countryFor('Wann kann ich in Pension gehen?', 'at') == 'at', 'genanntes Land geht vor, sonst das eigene');

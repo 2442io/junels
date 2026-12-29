@@ -3,6 +3,7 @@
 library;
 
 import '../agent/country.dart';
+import '../agent/link_wish.dart';
 import '../agent/fact_check.dart';
 
 /// Kurzbeschreibung eines Werkzeugs für die Auswahl (Name reicht für eingebaute Werkzeuge).
@@ -48,7 +49,7 @@ class ToolRouter {
     // „Was ist Snaff.ai?“, „Was kann Mouse Bot?“: unbekannter Name → nachschlagen statt erfinden
     if (asksAboutName(text)) return 'web_search';
     // Pension, Steuer, Behörde: nur amtliche Angaben zählen, auch bei „Meine Mutter möchte …“
-    if (needsOfficialSource(text)) return 'web_search';
+    if (needsOfficialSource(text) || needsSafetySource(text) || wantsLink(text)) return 'web_search';
     // Filme, Personen, Jahre, Zahlen: nachschlagen statt aus dem Gedächtnis
     if (needsLookup(text)) return 'web_search';
     return null;
@@ -118,7 +119,7 @@ class ToolRouter {
   /// das Werkzeug zu sehen. Für „Hi“ oder normale Fragen gibt es gar keine Werkzeuge –
   /// dann antwortet das Modell direkt (ein Durchlauf statt Agenten-Schleife).
   static final triggers = <String, RegExp>{
-    'inserate': RegExp(r'grundst[üu]ck|baugrund|bauland|immobilie|inserat|(haus|häuser|wohnung\w*) .*(kauf|miet|such|find)|(kauf|miet|such|find)\w* .*(haus|häuser|wohnung)'),
+    'inserate': RegExp(r'grundst[üu]ck|baugrund|bauland|immobilie|inserat|\b(haus|häuser|wohnung\w*)\b .*(kauf|miet|such|find)|(kauf|miet|such|find)\w* .*\b(haus|häuser|wohnung\w*)\b'),
     'browser': RegExp(r'browser|https?://|flug|flüge|flight|\bvols?\b|vuelos?|voli\b|hotel|unterkunft|zimmer frei|bahn|zugticket|train|billet|ticket|reservier|buchen|booking|verfügbar|'
         r'tarif|\bprix\b|price|prezz|precio|günstigst|cheapest|moins cher|'
         r'\b[a-z0-9-]+\.(at|de|com|ch|li|net|org|io|eu|info|fyi|app|dev|ai|co|shop)\b|öffne\w* .*(seite|webseite|website)|geh\w* auf|navigier|klick|surf|'
@@ -215,7 +216,7 @@ class ToolRouter {
     if (tool.name == 'weather' && (triggers['generate_image']?.hasMatch(t) ?? false) && !_weatherExplicit.hasMatch(t)) return false;
     final trig = triggers[tool.name];
     if (trig != null && trig.hasMatch(t)) return true;
-    if ((tool.name == 'web_search' || tool.name == 'web_fetch') && needsOfficialSource(t)) return true;
+    if ((tool.name == 'web_search' || tool.name == 'web_fetch') && (needsOfficialSource(t) || needsSafetySource(t) || wantsLink(t))) return true;
     if (tool.name == 'web_search' && needsLookup(t)) return true;
     if (trig == null) {
       if (tool.name == 'look_at_image' && hasImages) return true;
