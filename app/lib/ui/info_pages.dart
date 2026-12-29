@@ -14,6 +14,12 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.251.0', [
+    'Mac und Tablet im neuen Design: weiche Flächen statt Kästchen, dasselbe Schnellmenü wie am Handy. Team-Rad, Wissensnetz und Ablauf-Karte bleiben, wie sie waren',
+    'Benachrichtigungen: Liegt eine neue Version bereit, steht sie ganz oben – mit einem Tipp zum Update',
+    'Schnellmenü: eigener Knopf für die Benachrichtigungen, mit Zahl',
+    'Vorschläge unter der Antwort nur noch, wenn sie passen – nach dem Wetter zum Beispiel „Und morgen?“ statt „Gib mir ein Beispiel“',
+  ]),
   ('1.250.0', [
     'Schnellmenü: „Später“ fragt jetzt, wann – 5 oder 10 Minuten, 1 oder 5 Stunden, 1 Tag oder 1 Woche. Bis dahin ist die Sache weg von Karte, Startbild und Zahl, dann meldet sie sich mit einer Mitteilung. „Nur überspringen“ blättert wie bisher weiter',
     'Hilfe beim Umsetzen: Unter einer Anleitung (z. B. von deinem Team) steht „Hilf mir beim Umsetzen“. Schritt wählen oder „Hilf mir bei Schritt 3“ schreiben – Belvin sucht die passende Seite und geht sie mit dir durch. Geht ein Schritt nicht online, bekommst du einen Entwurf oder eine Checkliste',

@@ -1,5 +1,6 @@
 // Mitte: Streaming-Chat mit aufklappbarem Thought Log und Eingabefeld.
 
+import '../state/answer_suggestions.dart';
 import '../state/guide.dart';
 import '../state/step_help.dart';
 import '../state/online_services.dart';
@@ -1293,8 +1294,8 @@ class _AssistantMessage extends StatelessWidget {
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
                 color: scheme.errorContainer,
-                border: Border.all(color: scheme.error.withValues(alpha: 0.35)),
-                borderRadius: BorderRadius.circular(Ui.r),
+                border: AppColors.isSoft(context) ? null : Border.all(color: scheme.error.withValues(alpha: 0.35)),
+                borderRadius: BorderRadius.circular(AppColors.isSoft(context) ? 22 : 12),
               ),
               child: Row(children: [
                 Icon(Icons.error_outline, color: scheme.error, size: 20),
@@ -3203,24 +3204,6 @@ class _FollowUps extends StatelessWidget {
   const _FollowUps({required this.entry});
   final ChatEntry entry;
 
-  /// Vorschläge, die nur ins Eingabefeld kommen (du kannst sie noch ändern).
-  List<String> _suggest({required bool hasActions}) {
-    final text = entry.text;
-    final out = <String>[];
-    final web = entry.sources.any((r) => r.kind == 'web');
-    if (RegExp(r'\d+[.,]?\d*\s?€|EUR\b|Preis', caseSensitive: false).hasMatch(text) && web) {
-      out.add(tr('Sag mir Bescheid, wenn der Preis fällt.'));
-    }
-    if (text.contains('|') && text.contains('---')) out.add(tr('Mach daraus ein Dokument zum Herunterladen.'));
-    if (web) out.add(tr('Such noch genauer dazu.'));
-    if (hasActions) return out;
-    // Fragen am Ende der Antwort beantwortet man lieber selbst – keine Floskeln dazu
-    if (text.trimRight().endsWith('?')) return out;
-    if (out.length < 2) out.add(tr('Was wäre der nächste Schritt?'));
-    if (out.length < 2 && text.length < 700) out.add(tr('Gib mir ein Beispiel.'));
-    return out;
-  }
-
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
@@ -3302,7 +3285,13 @@ class _FollowUps extends StatelessWidget {
         actions.add((tr('Was hält mich auf?'), Icons.psychology_alt_outlined, () => run(goalCoachChatPrompt(goal, DateTime.now()))));
       }
     }
-    final items = _suggest(hasActions: actions.isNotEmpty).take(actions.isEmpty ? 3 : (4 - actions.length).clamp(0, 2)).toList();
+    // Vorschläge nur mit erkennbarem Anlass (state/answer_suggestions.dart)
+    final at = conv?.entries.indexOf(entry) ?? -1;
+    final question = at > 0 && conv!.entries[at - 1].role == 'user' ? conv.entries[at - 1].text : '';
+    final items = followUpsFor(question: question, text: entry.text, fast: entry.fast ?? '', web: entry.sources.any((r) => r.kind == 'web'))
+        .take(actions.isEmpty ? 2 : (4 - actions.length).clamp(0, 2))
+        .toList();
+    if (actions.isEmpty && items.isEmpty) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(top: 10),
       child: Wrap(spacing: 8, runSpacing: 8, children: [
@@ -3317,8 +3306,8 @@ class _FollowUps extends StatelessWidget {
         for (final f in items)
           ActionChip(
             avatar: Icon(Icons.subdirectory_arrow_right, size: 16, color: c.mint),
-            label: Text(f),
-            onPressed: () => AppScope.read(context).pendingInput.value = f,
+            label: Text(f.text),
+            onPressed: () => f.ask ? run(f.text) : AppScope.read(context).pendingInput.value = f.text,
           ),
       ]),
     );

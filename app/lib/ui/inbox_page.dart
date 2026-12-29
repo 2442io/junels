@@ -13,6 +13,7 @@ import 'notify_style.dart';
 import 'team_page.dart' show openTeam;
 import 'quick_sheet.dart' show snoozeChoices, snoozeTime;
 import 'theme.dart';
+import 'update_page.dart' show openUpdates;
 import 'quick_nav.dart';
 import '../l10n.dart';
 
@@ -38,7 +39,7 @@ class HubTabs extends StatelessWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
-    final n = app.notifier.unread + app.todoCount;
+    final n = app.notifier.unread + app.todoCount + (app.updateId == null ? 0 : 1);
     return TabBar(tabs: [
       Tab(
           height: 46,
@@ -162,7 +163,7 @@ class _InboxPageState extends State<InboxPage> {
               ),
             ],
           ),
-          body: ListView(padding: const EdgeInsets.fromLTRB(12, 8, 12, 24), children: [
+          body: ListView(padding: EdgeInsets.fromLTRB(Ui.sidePad(context), 8, Ui.sidePad(context), 24), children: [
             if (!_archive)
               Padding(
                 padding: const EdgeInsets.only(bottom: 4),
@@ -174,6 +175,8 @@ class _InboxPageState extends State<InboxPage> {
                   style: t.labelMedium?.copyWith(color: c.muted),
                 ),
               ),
+            // Neue Version: hier steht sie und von hier geht es gleich zum Update
+            if (!_archive && app.updates.available.value != null) UpdateNotice(app: app),
             // Ergebnisse (was von selbst lief) gehören hierher – oben als eigene Zeile
             if (!_archive)
               Card(
@@ -241,6 +244,42 @@ class _InboxPageState extends State<InboxPage> {
           ]),
         );
       },
+    );
+  }
+}
+
+/// Gelbe Karte oben in den Benachrichtigungen: Eine neue Version liegt bereit.
+class UpdateNotice extends StatelessWidget {
+  const UpdateNotice({super.key, required this.app});
+  final AppController app;
+
+  @override
+  Widget build(BuildContext context) {
+    final info = app.updates.available.value!;
+    // „1.251.0: Mac im neuen Design …“ – die Versionsnummer steht schon im Titel
+    final what = info.notes.split('\n').first.replaceFirst(RegExp(r'^[\d.]+:\s*'), '').trim();
+    return Container(
+      margin: const EdgeInsets.only(top: 4, bottom: 10),
+      padding: const EdgeInsets.fromLTRB(20, 14, 14, 14),
+      decoration: BoxDecoration(color: AppColors.call, borderRadius: BorderRadius.circular(26)),
+      child: Row(children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('${tr('Neue Version')} ${info.version}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.onCall)),
+            if (what.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 3),
+                child: Text(what, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5, height: 1.35, color: AppColors.onCall)),
+              ),
+          ]),
+        ),
+        const SizedBox(width: 12),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: AppColors.onCall, foregroundColor: Colors.white, minimumSize: const Size(0, 46), shape: const StadiumBorder()),
+          onPressed: () => openUpdates(context),
+          child: Text(tr('Zum Update')),
+        ),
+      ]),
     );
   }
 }

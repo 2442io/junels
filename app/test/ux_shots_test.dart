@@ -27,6 +27,7 @@ import 'package:offline_agent/data/models.dart';
 import 'package:offline_agent/state/app_controller.dart';
 import 'package:offline_agent/state/app_scope.dart';
 import 'package:offline_agent/state/notifications.dart';
+import 'package:offline_agent/state/update_service.dart';
 import 'package:offline_agent/ui/inbox_page.dart';
 import 'package:offline_agent/ui/sidebar.dart';
 import 'package:offline_agent/ui/skills_page.dart';
@@ -382,7 +383,7 @@ Future<void> _shot(WidgetTester tester, String name, Size size, Widget home, {bo
       // blendet wie in der App die schwebende Figur aus, solange ein Blatt offen ist
       navigatorObservers: [if (slate) ShellObserver()],
       // wie in der App: Seitenleiste (Mac) und schwebende Figur liegen über dem Navigator
-      builder: slate ? (context, child) => PhoneSoft(on: true, child: QuickFabLayer(child: child ?? const SizedBox())) : null,
+      builder: slate ? (context, child) => SoftLook(on: true, child: QuickFabLayer(child: child ?? const SizedBox())) : null,
       home: KeyedSubtree(key: ValueKey(name), child: home),
     ),
   ));
@@ -409,6 +410,8 @@ Future<void> _shot(WidgetTester tester, String name, Size size, Widget home, {bo
   if (after != null) {
     // geöffnete Blätter wieder schließen – sonst liegen sie über den nächsten Bildern
     tester.state<NavigatorState>(find.byType(Navigator).first).popUntil((r) => r.isFirst);
+    // Meldungen des vorigen Bildes nicht mitnehmen
+    tester.state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger).first).clearSnackBars();
     for (var i = 0; i < 4; i++) {
       await tester.pump(const Duration(milliseconds: 120));
     }
@@ -702,7 +705,20 @@ void main() {
       'b5_einstellungen': (const Size(412, 1100), const SettingsPage()),
       'b7_skills': (const Size(412, 1100), const SkillsPage()),
       if (busy != null) 'b6_arbeitet': (const Size(412, 900), home(chat: busy.id)),
+      'b22e_update': (const Size(412, 1000), const InboxPage()),
+      'b3i_menue_update': (const Size(412, 900), home()),
       'b9_mac': (const Size(1440, 900), home()),
+      'b9b_mac_menue': (const Size(1440, 900), home()),
+      'b9c_mac_inbox': (const Size(1440, 900), const InboxPage()),
+      'b9d_mac_freigabe': (const Size(1440, 900), home(chat: demo[0].id)),
+      'b9e_mac_einstellungen': (const Size(1440, 900), const SettingsPage()),
+      'b9f_mac_skills': (const Size(1440, 900), const SkillsPage()),
+      'b9g_mac_gespraech': (const Size(1440, 900), const ConversationPage(preview: true)),
+      'b9h_mac_begleiten': (const Size(1440, 900), home(chat: 'c8')),
+      'b9i_mac_team': (const Size(1440, 900), const TeamPage()),
+      'b9j_mac_wissen': (const Size(1440, 900), const KnowledgePage()),
+      if (busy != null) 'b9k_mac_arbeitet': (const Size(1440, 900), home(chat: busy.id)),
+      'b9l_mac_wetter': (const Size(1440, 900), home(chat: 'c7')),
       'b10_mac_sache': (const Size(1440, 900), home(chat: 'c5')),
       // Startbild nach Tageszeit: morgens (Regen, Termin, Morgen-Übersicht), abends (Schnee, Rückblick), mittags (Sonne)
       'b11_morgen': (const Size(412, 1000), home()),
@@ -956,6 +972,11 @@ void main() {
       },
     };
     final steps = <String, Future<void> Function()>{
+      'b22e_update': () async {
+        app.updates.available.value = UpdateInfo('1.300.0', 999, '1.300.0: Mac im neuen Design, Benachrichtigungen zeigen Updates', '2027-01-02 10:00', '', '', 0);
+        await tester.pump();
+      },
+      for (final k in ['b3i_menue_update', 'b9b_mac_menue']) k: () => tester.tap(find.byTooltip('Schnellmenü – ziehen zum Verschieben').first),
       'b3_menue': () => tester.tap(find.byTooltip('Schnellmenü – ziehen zum Verschieben').first),
       for (final (k, st) in [('b20_gespraech', ConvState.speaking), ('b20b_gespraech_leer', ConvState.listening), ('b20c_gespraech_klein', ConvState.hearing)])
         k: () async => app.conversation.state.value = st,
@@ -973,7 +994,7 @@ void main() {
           for (var i = 0; i < 4; i++) {
             await tester.pump(const Duration(milliseconds: 100));
           }
-          for (final t in menuGroups(app)[n].targets) {
+          for (final t in menuGroups(app)[n].targets.where((t) => t.title != 'Benachrichtigungen')) { // eigener Knopf im Menü
             // ignore: avoid_print
             print('Bild-Ziel $tile / ${t.title}: ${find.descendant(of: find.byType(QuickSheet), matching: find.text(t.title)).evaluate().isNotEmpty ? 'ok' : 'FEHLT error'}');
           }
@@ -1015,6 +1036,7 @@ void main() {
           print('Bild-Erledigt: getippt $done, zurück ${!a.done && !b.done} ${done && !a.done && !b.done ? 'ok' : 'FEHLT error'}');
           await tester.tap(find.text('Erledigt').hitTestable().first);
           await go();
+          addTearDown(() => n.items.removeWhere((i) => i.id.startsWith('shot-')));
         },
       for (final k in ['b3g_menue_wann', 'b3h_menue_verschoben'])
         k: () async {

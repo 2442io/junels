@@ -15,6 +15,7 @@ import 'scan.dart';
 import 'settings_page.dart' show openSettings;
 import 'team_page.dart' show TeamPage;
 import 'theme.dart';
+import 'update_page.dart' show openUpdates;
 
 const _ink = AppColors.onCall;
 const _yellow = AppColors.call;
@@ -69,6 +70,8 @@ List<NextThing> nextThings(AppController app, AppColors c) {
           : NextThing('note:${i.id}', tr('Zu tun'), i.title, tr('Ansehen'), open: (ctx) => openSection(ctx, AppSection.inbox), item: i),
     for (final n in app.memory.pending)
       NextThing('mem:${n.text}', tr('Soll ich mir das merken?'), n.text, tr('Merken'), run: () => app.confirmMemory(n)),
+    if (app.updateId != null)
+      NextThing(app.updateId!, tr('Update verfügbar'), 'Belvin ${app.updates.available.value!.version}', tr('Zum Update'), open: openUpdates),
     // was schiefging, danach was nur neu ist
     for (final r in reasons.where((r) => !urgent(r))) reason(r),
   ];
@@ -125,8 +128,8 @@ List<_Tile> _tiles(AppController app) {
     _Tile(g[1].icon, tr('Gespräch'), tr('Reden, anrufen lassen'), g[1].targets),
     _Tile(g[2].icon, tr('Wissen'), tr('Dokumente, Gedächtnis'), g[2].targets,
         now: app.memory.pending.isNotEmpty ? '${app.memory.pending.length} ${tr('zum Merken')}' : null),
-    // Team zuerst, dann Benachrichtigungen und Verlauf
-    _Tile(Icons.groups_outlined, tr('Teams'), tr('Freigaben, Mitteilungen'), [g[3].targets[1], g[3].targets[0], g[3].targets[2]],
+    // Benachrichtigungen haben im Menü ihren eigenen Knopf
+    _Tile(Icons.groups_outlined, tr('Teams'), tr('Freigaben, Verlauf'), [g[3].targets[1], g[3].targets[2]],
         now: app.pendingApprovals.isNotEmpty ? '${app.pendingApprovals.length} ${tr('auf dein OK')}' : null),
     _Tile(Icons.memory, tr('Modell'), model == null ? tr('Kein Modell geladen') : [model, state].where((s) => s.isNotEmpty).join(', '),
         [MenuTarget(Icons.memory, tr('Modell'), (c) => openSettings(c, section: 'models'))]),
@@ -284,10 +287,16 @@ class _QuickSheetState extends State<QuickSheet> {
           ]),
         ),
       ],
-      const SizedBox(height: 8),
-      // Was auf dieser Seite geht – und der Weg zurück zum Startbild
-      Wrap(alignment: WrapAlignment.center, spacing: 4, children: [
-        _link(context, Icons.home_outlined, tr('Startseite'), 'home'),
+      const SizedBox(height: 10),
+      // Zurück zum Startbild und zu den Benachrichtigungen – immer an derselben Stelle, in Daumennähe
+      Row(children: [
+        Expanded(flex: 4, child: _pill(context, Icons.home_outlined, tr('Startseite'), 'home')),
+        const SizedBox(width: 10),
+        Expanded(flex: 6, child: _pill(context, app.bellCount > 0 ? Icons.notifications_active : Icons.notifications_none, tr('Benachrichtigungen'), 'inbox', count: app.bellCount)),
+      ]),
+      // Was es nur auf dieser Seite gibt
+      if (widget.here.isNotEmpty) const SizedBox(height: 6),
+      if (widget.here.isNotEmpty) Wrap(alignment: WrapAlignment.center, spacing: 4, children: [
         for (final a in widget.here) _link(context, a.icon, a.label, a),
       ]),
     ]);
@@ -448,6 +457,30 @@ class _QuickSheetState extends State<QuickSheet> {
       ),
     );
   }
+
+  Widget _pill(BuildContext context, IconData icon, String label, Object value, {int count = 0}) => Material(
+        color: _soft(context),
+        borderRadius: BorderRadius.circular(26),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => _pick(value),
+          child: Container(
+            height: 52,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            alignment: Alignment.center,
+            // kleine Handys und große Schrift: lieber etwas kleiner als abgeschnitten
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(icon, size: 20, color: AppColors.of(context).mint),
+                const SizedBox(width: 8),
+                Text(label, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600)),
+                if (count > 0) ...[const SizedBox(width: 8), menuBadge(context, count > 99 ? '99+' : '$count')],
+              ]),
+            ),
+          ),
+        ),
+      );
 
   Widget _link(BuildContext context, IconData icon, String label, Object value) => TextButton.icon(
         style: TextButton.styleFrom(foregroundColor: AppColors.of(context).mint, minimumSize: const Size(0, 44), shape: const StadiumBorder()),

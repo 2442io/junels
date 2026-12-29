@@ -382,8 +382,10 @@ class _PageFabState extends State<PageFab> implements PageActionHandle {
 
   @override
   Widget build(BuildContext context) {
-    final inMenu = AppScope.of(context).settings.uiStyle == 'begleiter' && MediaQuery.sizeOf(context).width < 700;
-    if (inMenu) return const SizedBox.shrink();
-    return FloatingActionButton.extended(heroTag: null, onPressed: widget.onPressed, icon: Icon(widget.icon), label: Text(widget.label));
+    final companion = AppScope.of(context).settings.uiStyle == 'begleiter';
+    if (companion && MediaQuery.sizeOf(context).width < 700) return const SizedBox.shrink();
+    final fab = FloatingActionButton.extended(heroTag: null, onPressed: widget.onPressed, icon: Icon(widget.icon), label: Text(widget.label));
+    // links unten sitzt die Figur – der Knopf steht daneben, nicht darunter
+    return companion ? Padding(padding: const EdgeInsets.only(left: 64), child: fab) : fab;
   }
 }

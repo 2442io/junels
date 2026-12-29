@@ -213,7 +213,7 @@ class _ConversationPageState extends State<ConversationPage> {
                       }
                     }
 
-                    return Column(children: [
+                    return Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 860), child: Column(children: [
                       // 1 – Status: wer gerade dran ist. Ohne Verlauf groß, danach kompakt oben.
                       // Handy: Das Gesagte steht oben, Belvin und die Knöpfe unten beim Daumen.
                       if (!soft) _StatusHeader(state: st, conv: conv, large: empty, onTapFigure: tapFigure),
@@ -286,7 +286,7 @@ class _ConversationPageState extends State<ConversationPage> {
                           ],
                         ),
                       ),
-                    ]);
+                    ])));
                   },
                 ),
               ),

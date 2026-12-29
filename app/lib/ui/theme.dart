@@ -1,6 +1,8 @@
 // Design-System von Belvin: Graphit-Flächen, Mint als Akzent, feine Ränder,
 // Inter für Text, JetBrains Mono für Kennungen und Zahlen.
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../l10n.dart';
@@ -217,6 +219,9 @@ abstract final class Ui {
   static const mono = 'JetBrainsMono';
   static const font = 'Inter';
 
+  /// Seitlicher Rand, damit Listen in breiten Fenstern nicht über die ganze Breite laufen.
+  static double sidePad(BuildContext context, {double min = 12, double column = 860}) => math.max(min, (MediaQuery.sizeOf(context).width - column) / 2);
+
   /// Breite der Chat-Spalte (Verlauf und Eingabe): am Handy und in schmalen Fenstern wie bisher 820,
   /// in breiten Fenstern wächst sie mit – links und rechts bleibt nur ein schmaler Rand (Seitenleiste abgezogen).
   static double chatWidth(BuildContext context) => chatWidthFor(MediaQuery.sizeOf(context).width);
@@ -232,16 +237,16 @@ ThemeData softTheme(ThemeData from) {
   return t.copyWith(textTheme: from.textTheme, chipTheme: t.chipTheme.copyWith(labelStyle: from.chipTheme.labelStyle));
 }
 
-/// Setzt am Handy die weiche Gestaltung für alle Seiten. Der Aufbau bleibt beim Drehen derselbe, damit nichts neu beginnt.
-class PhoneSoft extends StatelessWidget {
-  const PhoneSoft({super.key, required this.on, required this.child});
+/// Setzt im Design „Begleiter“ die weiche Gestaltung für alle Seiten – Handy, Tablet und Mac.
+class SoftLook extends StatelessWidget {
+  const SoftLook({super.key, required this.on, required this.child});
   final bool on;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
-    return Theme(data: on && MediaQuery.sizeOf(context).width < 700 ? softTheme(t) : t, child: child);
+    return Theme(data: on ? softTheme(t) : t, child: child);
   }
 }
 

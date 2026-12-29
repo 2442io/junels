@@ -959,6 +959,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       if (!headless && settings.mcpServe) unawaited(mcpServe.start());
       if (!headless && settings.computeHost) unawaited(startComputeHost());
       if (!headless) unawaited(Future<void>.delayed(const Duration(seconds: 8), detectMagnitude));
+      updates.available.addListener(notifyListeners); // Glocke, Benachrichtigungen und Schnellmenü zeigen das Update
       if (!headless) unawaited(updates.init());
       if (!headless) unawaited(_initDevice());
       McpOAuth.onTokens = (_) => unawaited(_saveMcp());
@@ -4713,6 +4714,12 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   /// Alles Offene, auch auf später Verschobenes (Liste der Benachrichtigungen).
   int get openCount => notifier.visible.where((i) => i.waiting).length + pendingApprovals.length + activeGuides.length + memory.pending.length;
 
+  /// Kennung des Updates, das bereitliegt (fürs Verschieben) – null, wenn alles aktuell ist.
+  String? get updateId => updates.available.value == null ? null : 'update:${updates.available.value!.version}';
+
+  /// Die Zahl an der Glocke: was wartet, neue Ergebnisse und ein bereitliegendes Update.
+  int get bellCount => todoCount + feedUnread + (updateId != null && !thingSnoozed(updateId!) ? 1 : 0);
+
   List<MemoryNote> get openMemories => [for (final n in memory.pending) if (!thingSnoozed('mem:${n.text}')) n];
 
   // ------------------------------------------------------------- Später ansehen
@@ -4720,7 +4727,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   static String approvalId(Conversation c, ChatEntry e, int i) => 'ok:${c.id}:${e.time.microsecondsSinceEpoch}:$i';
 
   static String? _snoozeConv(String id) {
-    if (id.startsWith('mem:')) return null;
+    if (id.startsWith('mem:') || id.startsWith('update:')) return null;
     final p = id.split(':');
     return p.length < 2 || p[1].isEmpty ? null : p[1];
   }
@@ -4774,6 +4781,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     if (settings.snoozed.isEmpty) return;
     bool gone(String id) {
       if (id.startsWith('mem:')) return !memory.pending.any((n) => 'mem:${n.text}' == id);
+      if (id.startsWith('update:')) return updates.available.value == null || updateId != id;
       if (id.startsWith('ok:')) return !pendingApprovals.any((a) => approvalId(a.$1, a.$2, a.$3) == id);
       if (id.startsWith('guide:')) return !activeGuides.any((g) => 'guide:${g.id}' == id);
       return false;

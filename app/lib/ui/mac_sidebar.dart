@@ -18,7 +18,7 @@ import 'theme.dart';
 class MacSidebar extends StatefulWidget {
   const MacSidebar({super.key});
 
-  static const wide = 236.0, narrow = 64.0;
+  static const wide = 272.0, narrow = 64.0;
 
   /// eingeklappt (nur Symbole)
   static final collapsed = ValueNotifier<bool>(false);
@@ -80,6 +80,7 @@ class _MacSidebarState extends State<MacSidebar> {
     final app = AppScope.of(context);
     final c = AppColors.of(context);
     final scheme = Theme.of(context).colorScheme;
+    final soft = AppColors.isSoft(context);
     final groups = menuGroups(app);
     return ValueListenableBuilder<bool>(
       valueListenable: MacSidebar.collapsed,
@@ -106,25 +107,26 @@ class _MacSidebarState extends State<MacSidebar> {
                         if ((hint ?? '').isNotEmpty) Text(hint!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, color: hintColor ?? c.amber)),
                       ]),
                     ),
+                    if (badge != null) Padding(padding: const EdgeInsets.only(left: 6, right: 4), child: menuBadge(context, badge)),
                     if (trailing != null) trailing,
                   ]);
             return Tooltip(
               message: small ? label : '',
               waitDuration: const Duration(milliseconds: 400),
               child: InkWell(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(soft ? 21 : 12),
                 onTap: onTap,
                 child: Container(
                   height: (hint ?? '').isNotEmpty && !small ? (sub ? 44 : 50) : (sub ? 36 : 42),
                   margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
                   padding: const EdgeInsets.symmetric(horizontal: 6),
-                  decoration: BoxDecoration(color: on ? c.mint.withValues(alpha: 0.14) : Colors.transparent, borderRadius: BorderRadius.circular(12)),
+                  decoration: BoxDecoration(color: on ? c.mint.withValues(alpha: 0.14) : Colors.transparent, borderRadius: BorderRadius.circular(soft ? 21 : 12)),
                   child: Stack(clipBehavior: Clip.none, children: [
                     Positioned.fill(child: content),
-                    if (badge != null)
+                    if (badge != null && small)
                       Positioned(
-                        right: small ? -2 : 4,
-                        top: small ? 0 : 11,
+                        right: -2,
+                        top: 0,
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                           decoration: BoxDecoration(color: c.amber, borderRadius: BorderRadius.circular(9)),
@@ -175,7 +177,7 @@ class _MacSidebarState extends State<MacSidebar> {
               continue;
             }
             final open = _open.contains(i);
-            items.add(row(g.icon, g.title,
+            items.add(row(g.icon, g.icon == Icons.notifications_none ? tr('Benachrichtigungen') : g.title,
                 on: !open && g.targets.any((t) => t.title == active),
                 badge: open ? null : g.badge,
                 onTap: () => setState(() => open ? _open.remove(i) : _open.add(i)),
@@ -197,7 +199,7 @@ class _MacSidebarState extends State<MacSidebar> {
             duration: const Duration(milliseconds: 200),
             curve: Curves.easeOutCubic,
             width: small ? MacSidebar.narrow : MacSidebar.wide,
-            decoration: BoxDecoration(color: scheme.surface.withValues(alpha: 0.35), border: Border(right: BorderSide(color: c.border))),
+            decoration: BoxDecoration(color: scheme.surface.withValues(alpha: 0.35), border: soft ? null : Border(right: BorderSide(color: c.border))),
             child: SafeArea(
               right: false,
               child: Column(children: [
@@ -251,7 +253,7 @@ class _MacSidebarState extends State<MacSidebar> {
                 row(Icons.home_outlined, tr('Startbild'), on: home, onTap: () => _home(app)),
                 const SizedBox(height: 4),
                 Expanded(child: ListView(padding: EdgeInsets.zero, children: items)),
-                Divider(height: 1, color: c.border),
+                if (!soft) Divider(height: 1, color: c.border),
                 const SizedBox(height: 6),
                 Tooltip(
                   message: small ? '${app.loadedModel?.displayName ?? tr('Kein Modell geladen')} · v$appVersion' : '',

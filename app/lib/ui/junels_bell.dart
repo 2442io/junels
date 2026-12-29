@@ -22,12 +22,13 @@ class JunelsBell extends StatelessWidget {
       builder: (context, _) {
         final c = AppColors.of(context);
         final mood = moodOf(app);
-        final n = app.todoCount + app.feedUnread;
+        final n = app.bellCount;
         final active = n > 0 || mood == JunelsMood.warn || mood == JunelsMood.ask || mood == JunelsMood.info;
         final color = active ? JunelsFigure.colorOf(mood == JunelsMood.idle || mood == JunelsMood.done ? JunelsMood.info : mood, c) : Theme.of(context).colorScheme.onSurface;
         final tip = [
           if (app.todoCount > 0) '${app.todoCount} ${tr('warten auf dich')}',
           if (app.feedUnread > 0) '${app.feedUnread} ${tr('neue Ergebnisse')}',
+          if (app.updateId != null) tr('Update verfügbar'),
         ].join(' · ');
         return IconButton(
           tooltip: tip.isEmpty ? tr('Benachrichtigungen') : tip,

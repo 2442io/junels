@@ -63,6 +63,7 @@ class MenuGroup {
 List<MenuGroup> menuGroups(AppController app) {
   MenuTarget sec(AppSection s, {String? badge}) => MenuTarget(s.icon, s.title, (c) => openSection(c, s), badge: badge);
   final todo = app.todoCount;
+  final update = app.updateId != null;
   final results = app.feedUnread;
   final pending = app.memory.pending.length;
   return [
@@ -100,8 +101,8 @@ List<MenuGroup> menuGroups(AppController app) {
     // Benachrichtigungen und Verlauf: eine Seite mit zwei Reitern unter der Glocke (im Schnellmenü oben als Glocke)
     MenuGroup(Icons.notifications_none, tr('Benachrichtigungen & Verlauf'), tr('Was auf dich wartet, was Belvin erledigt hat – und alles davor'), [
       MenuTarget(Icons.notifications_none, tr('Benachrichtigungen'), (c) => openSection(c, AppSection.inbox),
-          badge: todo + results > 0 ? '${todo + results}' : null,
-          hint: [if (todo > 0) '$todo ${tr('warten auf dich')}', if (results > 0) '$results ${tr('neue Ergebnisse')}'].join(' · ')),
+          badge: app.bellCount > 0 ? '${app.bellCount}' : null,
+          hint: [if (update) tr('Update verfügbar'), if (todo > 0) '$todo ${tr('warten auf dich')}', if (results > 0) '$results ${tr('neue Ergebnisse')}'].join(' · ')),
       MenuTarget(Icons.groups_outlined, tr('Team & Freigaben'), openTeam,
           badge: app.pendingApprovals.isEmpty ? null : '${app.pendingApprovals.length}',
           hint: tr('Was läuft, was auf dein OK wartet, was die Kontrolle sagt')),
@@ -260,285 +261,19 @@ Future<Object?> _phoneSheet(BuildContext context, AppController app, List<PageAc
       builder: (_) => QuickSheet(app: app, here: here),
     );
 
-/// Breite Fenster (Mac, Tablet): das bisherige Blatt.
-Future<Object?> _wideSheet(BuildContext context, AppController app, List<PageActionHandle> here) {
-  // Benachrichtigungen stehen oben als Glocke – unten nicht noch einmal
-  final groups = [for (final g in menuGroups(app)) if (g.icon != Icons.notifications_none) g];
-  final search = TextEditingController();
-  var query = '';
-  var open = -1;
-  final reasons = moodReasons(app, AppColors.of(context));
-  return showModalBottomSheet<Object>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    showDragHandle: true,
-    builder: (ctx) => StatefulBuilder(builder: (ctx, setState) {
-      final c = AppColors.of(ctx);
-      return SafeArea(
-        child: Center(
-          heightFactor: 1,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                // Kopfzeile: Startseite · Benachrichtigungen · Version (nur Symbole)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: Row(children: [
-                    IconButton.filledTonal(
-                      tooltip: tr('Zur Startseite'),
-                      onPressed: () => Navigator.pop(ctx, 'home'),
-                      icon: const Icon(Icons.home_outlined),
-                    ),
-                    const SizedBox(width: 6),
-                    Badge(
-                      isLabelVisible: app.todoCount + app.feedUnread > 0,
-                      label: Text('${app.todoCount + app.feedUnread}'),
-                      child: IconButton.filledTonal(
-                        tooltip: tr('Benachrichtigungen'),
-                        onPressed: () => Navigator.pop(ctx, 'inbox'),
-                        icon: const Icon(Icons.notifications_none),
-                      ),
-                    ),
-                    const Spacer(),
-                    Tooltip(
-                      message: tr('Versionen & Update'),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(12),
-                        onTap: () => Navigator.pop(ctx, 'version'),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                          decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: c.amber.withValues(alpha: 0.6))),
-                          child: Row(mainAxisSize: MainAxisSize.min, children: [
-                            Text('v$appVersion', style: TextStyle(fontFamily: Ui.mono, fontSize: 11.5, color: c.amber, fontWeight: FontWeight.w600)),
-                            if (app.updates.available.value != null) ...[const SizedBox(width: 6), menuBadge(ctx, '1')],
-                          ]),
-                        ),
-                      ),
-                    ),
-                  ]),
-                ),
-                // Suche über alles: Menü & Einstellungen, Hilfe, Chats, Wissen
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: TextField(
-                    controller: search,
-                    onChanged: (v) => setState(() => query = v),
-                    textInputAction: TextInputAction.search,
-                    onSubmitted: (_) {
-                      final h = quickSearch(app, groups, query);
-                      if (h.isNotEmpty) Navigator.pop(ctx, h.first);
-                    },
-                    decoration: InputDecoration(
-                      isDense: true,
-                      prefixIcon: const Icon(Icons.search, size: 20),
-                      hintText: tr('Suchen – Hilfe, Wissen, Chats, Einstellungen …'),
-                      suffixIcon: query.isEmpty ? null : IconButton(icon: const Icon(Icons.close, size: 18), onPressed: () => setState(() {
-                            search.clear();
-                            query = '';
-                          })),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
-                    ),
-                  ),
-                ),
-                if (query.trim().isNotEmpty) ...[
-                  for (final h in quickSearch(app, groups, query))
-                    ListTile(
-                      dense: true,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 6),
-                      leading: Icon(h.icon, size: 20, color: c.mint),
-                      title: Text(h.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15)),
-                      subtitle: Text(h.where, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: c.muted)),
-                      onTap: () => Navigator.pop(ctx, h),
-                    ),
-                  ListTile(
-                    dense: true,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 6),
-                    leading: Icon(Icons.manage_search, size: 20, color: c.muted),
-                    title: Text('${tr('Im Verlauf suchen')}: „${query.trim()}“', style: const TextStyle(fontSize: 15)),
-                    onTap: () => Navigator.pop(ctx, 'history'),
-                  ),
-                ] else ...[
-                // Die Wege zu Belvin – schreiben, Agent/Team wählen, sprechen, Code scannen
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: Row(children: [
-                    Expanded(
-                      child: FilledButton.tonalIcon(
-                        style: FilledButton.styleFrom(
-                            minimumSize: const Size.fromHeight(52), padding: const EdgeInsets.symmetric(horizontal: 8), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18))),
-                        onPressed: () => Navigator.pop(ctx, 'write'),
-                        icon: const Icon(Icons.edit_outlined, size: 20),
-                        label: Text(tr('Schreiben'), maxLines: 1, overflow: TextOverflow.ellipsis),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    // Agent und Teams: auswählen, bearbeiten, einem Team einen Auftrag geben
-                    Expanded(
-                      child: FilledButton.tonalIcon(
-                        style: FilledButton.styleFrom(
-                            minimumSize: const Size.fromHeight(52), padding: const EdgeInsets.symmetric(horizontal: 8), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18))),
-                        onPressed: () => Navigator.pop(ctx, 'agent'),
-                        icon: const Icon(Icons.badge_outlined, size: 20),
-                        label: Text(tr('Agent'), maxLines: 1, overflow: TextOverflow.ellipsis),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                            minimumSize: const Size.fromHeight(52), padding: const EdgeInsets.symmetric(horizontal: 8), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18))),
-                        onPressed: () => Navigator.pop(ctx, 'talk'),
-                        icon: const Icon(Icons.graphic_eq, size: 20),
-                        label: Text(tr('Sprechen'), maxLines: 1, overflow: TextOverflow.ellipsis),
-                      ),
-                    ),
-                    // Kamera: Barcode oder QR-Code scannen (Produkt → Zutaten, Warnung vor der Meide-Liste)
-                    if (canScanCodes) ...[
-                      const SizedBox(width: 8),
-                      Tooltip(
-                        message: tr('Code scannen'),
-                        child: OutlinedButton(
-                          style: OutlinedButton.styleFrom(
-                              minimumSize: const Size(52, 52), padding: EdgeInsets.zero, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18))),
-                          onPressed: () => Navigator.pop(ctx, 'scan'),
-                          child: const Icon(Icons.qr_code_scanner, size: 22),
-                        ),
-                      ),
-                    ],
-                  ]),
-                ),
-                // Modell: Überschrift „Modell“, darunter klein, welches
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: Material(
-                    color: Theme.of(ctx).colorScheme.onSurface.withValues(alpha: 0.05),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: c.border)),
-                    clipBehavior: Clip.antiAlias,
-                    child: ListTile(
-                      dense: true,
-                      leading: Icon(Icons.memory, color: switch (app.status) {
-                        EngineStatus.ready => c.mint,
-                        EngineStatus.loading => c.amber,
-                        EngineStatus.error => c.red,
-                        _ => c.faint,
-                      }),
-                      title: Text(tr('Modell'), style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600)),
-                      subtitle: Text(
-                          '${app.loadedModel?.displayName ?? tr('Kein Modell geladen')}${switch (app.status) {
-                            EngineStatus.ready => ' · ${tr('bereit')}',
-                            EngineStatus.loading => ' · ${tr('lädt …')}',
-                            EngineStatus.error => ' · ${tr('Fehler')}',
-                            _ => '',
-                          }}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 12, color: c.muted)),
-                      trailing: Icon(Icons.chevron_right, size: 20, color: c.muted),
-                      onTap: () => Navigator.pop(ctx, 'model'),
-                    ),
-                  ),
-                ),
-                // Was es nur auf dieser Seite gibt („Neu“ …)
-                if (here.isNotEmpty) ...[
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(6, 0, 6, 8),
-                    child: Text(tr('Auf dieser Seite').toUpperCase(), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.7, color: c.muted)),
-                  ),
-                  for (final a in here)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Material(
-                        color: c.mint.withValues(alpha: 0.14),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: c.mint)),
-                        clipBehavior: Clip.antiAlias,
-                        child: ListTile(
-                          dense: true,
-                          leading: Icon(a.icon, color: c.mint, size: 22),
-                          title: Text(a.label, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600)),
-                          onTap: () => Navigator.pop(ctx, a),
-                        ),
-                      ),
-                    ),
-                  const SizedBox(height: 6),
-                ],
-                // Warum Belvin gerade rot, gelb oder violett ist – und was zu tun ist
-                if (reasons.isNotEmpty) ...[
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(6, 0, 6, 8),
-                    child: Text(tr('Das ist gerade los').toUpperCase(), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.7, color: c.muted)),
-                  ),
-                  for (final r in reasons)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Material(
-                        color: Color.alphaBlend(r.color.withValues(alpha: 0.10), Theme.of(ctx).colorScheme.surface),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: r.color)),
-                        clipBehavior: Clip.antiAlias,
-                        child: ListTile(
-                          dense: true,
-                          leading: Icon(r.icon, color: r.color, size: 22),
-                          title: Text(r.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
-                          subtitle: r.sub.isEmpty ? null : Text(r.sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: c.muted)),
-                          trailing: Icon(Icons.chevron_right, size: 20, color: c.muted),
-                          onTap: () => Navigator.pop(ctx, r),
-                        ),
-                      ),
-                    ),
-                  const SizedBox(height: 6),
-                ],
-                for (var i = 0; i < groups.length; i++) ...[
-                  if (i > 0) Divider(height: 1, color: c.border),
-                  ListTile(
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    leading: Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(color: Theme.of(ctx).colorScheme.onSurface.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(12)),
-                      child: Icon(groups[i].icon, size: 20, color: c.mint),
-                    ),
-                    title: Text(groups[i].title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-                    // steht eine Zahl dran, sagt die Zeile, was dahinter steckt
-                    subtitle: Builder(builder: (_) {
-                      final hint = [for (final t in groups[i].targets) if (t.badge != null && (t.hint ?? '').isNotEmpty) t.hint!].join(' · ');
-                      return Text(hint.isEmpty ? groups[i].sub : hint,
-                          maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: hint.isEmpty ? c.muted : c.amber, fontWeight: hint.isEmpty ? null : FontWeight.w600));
-                    }),
-                    trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                      if (groups[i].badge != null) menuBadge(ctx, groups[i].badge!),
-                      const SizedBox(width: 6),
-                      Icon(groups[i].targets.length == 1 ? Icons.chevron_right : (open == i ? Icons.expand_less : Icons.expand_more), size: 20, color: c.muted),
-                    ]),
-                    onTap: () => groups[i].targets.length == 1 ? Navigator.pop(ctx, groups[i].targets.single) : setState(() => open = open == i ? -1 : i),
-                  ),
-                  if (open == i)
-                    Padding(
-                      padding: const EdgeInsets.only(left: 52, bottom: 6),
-                      child: Column(children: [
-                        for (final t in groups[i].targets)
-                          ListTile(
-                            dense: true,
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 6),
-                            leading: Icon(t.icon, size: 19, color: c.muted),
-                            title: Text(t.title, style: const TextStyle(fontSize: 15)),
-                            subtitle: t.badge == null || (t.hint ?? '').isEmpty ? null : Text(t.hint!, style: TextStyle(fontSize: 12, color: c.amber)),
-                            trailing: t.badge == null ? null : menuBadge(ctx, t.badge!),
-                            onTap: () => Navigator.pop(ctx, t),
-                          ),
-                      ]),
-                    ),
-                ],
-                ],
-              ]),
-            ),
-          ),
-        ),
-      );
-    }),
-  );
-}
+/// Breite Fenster (Mac, Tablet): dasselbe Menü als schwebende Karte.
+Future<Object?> _wideSheet(BuildContext context, AppController app, List<PageActionHandle> here) => showDialog<Object>(
+      context: context,
+      builder: (ctx) => Dialog(
+        alignment: Alignment.bottomCenter,
+        insetPadding: const EdgeInsets.all(24),
+        backgroundColor: AppColors.of(ctx).canvas,
+        elevation: 12,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(38)),
+        clipBehavior: Clip.antiAlias,
+        child: SizedBox(width: 540, child: Padding(padding: const EdgeInsets.only(top: 18), child: QuickSheet(app: app, here: here))),
+      ),
+    );
 
 /// Mac: das Schnellmenü als schmale Symbolleiste. Eine Zeile mit mehreren Zielen öffnet ein kleines Menü.
 class QuickRail extends StatelessWidget {

@@ -2,6 +2,8 @@
 // Geprüft wird das Verhalten, das im Alltag schon einmal kaputt war.
 
 import 'package:offline_agent/state/step_help.dart';
+import 'package:offline_agent/state/follow_ups.dart';
+import 'package:offline_agent/state/answer_suggestions.dart';
 import 'package:offline_agent/version.dart';
 import 'package:offline_agent/ui/info_pages.dart' show changelog;
 import 'package:offline_agent/state/spell.dart';
@@ -34,7 +36,6 @@ import 'package:offline_agent/state/memory_store.dart';
 import 'package:offline_agent/state/automation.dart';
 import 'package:offline_agent/state/guide.dart';
 import 'package:offline_agent/state/goals.dart';
-import 'package:offline_agent/state/follow_ups.dart';
 import 'package:offline_agent/ui/tour.dart';
 import 'package:offline_agent/state/recipes.dart';
 import 'package:offline_agent/state/notifications.dart';
@@ -2774,6 +2775,21 @@ Bewerte, welche Funktionen wegkönnen.
     expect(n(changelog[1].$1), lessThan(n(changelog.first.$1)));
   });
 
+  group('Vorschläge unter der Antwort', () {
+    List<String> f(String q, String a, {String fast = '', bool web = false}) => [for (final x in followUpsFor(question: q, text: a, fast: fast, web: web)) x.text];
+    test('Wetter: nur Wetter-Fragen', () {
+      expect(f('Wie ist das Wetter am Hochkönig?', 'Gerade am Hochkönig: -4 Grad.', fast: 'wetter'), ['Und morgen?', 'Und am Wochenende?']);
+      expect(f('Und morgen?', 'Morgen am Hochkönig: Schnee.', fast: 'wetter'), ['Und am Wochenende?']);
+      expect(f('Wie wird das Wetter?', 'Für welchen Ort? Zum Beispiel: Wien.', fast: 'wetter'), isEmpty);
+      expect(f('Regnet es heute in Graz?', 'Ja, am Nachmittag.', web: true), ['Und morgen?', 'Und am Wochenende?']);
+    });
+    test('keine Floskeln ohne Anlass', () {
+      expect(f('Wie spät ist es?', 'Es ist 14:30.', fast: 'sofort'), isEmpty);
+      expect(f('Danke', 'Gern!'), isEmpty);
+      expect(f('Was kostet das E-Bike?', 'Es kostet 1.999 €.', web: true), ['Sag mir Bescheid, wenn der Preis fällt.']);
+      expect(f('Erklär mir Photovoltaik', 'x' * 1500), ['Fass das in drei Sätzen zusammen.']);
+    });
+  });
   group('Hilfe beim Umsetzen', () {
     final text = 'Hier die **Anleitung**:\n\n## Vorher\n1. Kisten packen\n2. Halteverbot beantragen: bei der [Stadt](https://stadt.example/halteverbot)\n'
         '   mindestens zwei Wochen vorher\n3. Strom ummelden\n${[for (var i = 4; i < 13; i++) '$i. Aufgabe Nummer $i'].join('\n')}\n'
