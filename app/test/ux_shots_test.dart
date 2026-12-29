@@ -14,6 +14,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/painting.dart' show debugDisableShadows;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:offline_agent/ui/conversation_page.dart';
+import 'package:offline_agent/state/conversation_mode.dart';
+import 'package:offline_agent/state/guide.dart';
+import 'package:offline_agent/ui/team_page.dart';
+import 'package:offline_agent/ui/browser_panel.dart' show SoftBrowserBar;
 import 'package:offline_agent/ui/quick_menu.dart' show menuGroups;
 import 'package:offline_agent/ui/quick_nav.dart' show QuickFabLayer;
 import 'package:offline_agent/ui/quick_sheet.dart' show QuickSheet, nextThings;
@@ -376,7 +381,7 @@ Future<void> _shot(WidgetTester tester, String name, Size size, Widget home, {bo
       // blendet wie in der App die schwebende Figur aus, solange ein Blatt offen ist
       navigatorObservers: [if (slate) ShellObserver()],
       // wie in der App: Seitenleiste (Mac) und schwebende Figur liegen über dem Navigator
-      builder: slate ? (context, child) => QuickFabLayer(child: child ?? const SizedBox()) : null,
+      builder: slate ? (context, child) => PhoneSoft(on: true, child: QuickFabLayer(child: child ?? const SizedBox())) : null,
       home: KeyedSubtree(key: ValueKey(name), child: home),
     ),
   ));
@@ -648,6 +653,28 @@ void main() {
       'b1b_start_klein': (const Size(320, 640), home()),
       'b4b_tippen': (const Size(412, 900), home()),
       'b4c_suchen': (const Size(412, 900), home()),
+      'b20_gespraech': (const Size(412, 900), const ConversationPage(preview: true)),
+      'b20b_gespraech_leer': (const Size(412, 900), const ConversationPage(preview: true)),
+      'b20c_gespraech_klein': (const Size(320, 640), const ConversationPage(preview: true)),
+      'b21_begleiten': (const Size(412, 900), home(chat: 'c8')),
+      'b21b_begleiten_klein': (const Size(320, 640), home(chat: 'c8')),
+      'b21c_du_bist_dran': (const Size(360, 420), Scaffold(body: SafeArea(child: Builder(builder: (_) {
+            app.browser
+              ..activity = 'füllt das Formular aus'
+              ..handOverMessage = 'Bitte melde dich an. Passwörter gibst nur du ein.';
+            return SoftBrowserBar(browser: app.browser, title: 'Studio Hernals – Termin buchen');
+          })))),
+      'b22_inbox': (const Size(412, 1000), const InboxPage()),
+      'b23_team_freigaben': (const Size(412, 1000), const TeamPage()),
+      'b24_wissen': (const Size(412, 1000), const KnowledgePage()),
+      'b25_ablaeufe': (const Size(412, 1000), const FlowsPage()),
+      'b26_ablauf': (const Size(412, 1000), const FlowEditor(id: 'f1')),
+      'b27_modelle': (const Size(412, 1000), const SettingsPage(initial: 'models')),
+      'b28_skill': (const Size(412, 1000), SkillEditor(skill: app.skills.byId('u-amazon'))),
+      'b29_updates': (const Size(412, 1000), const UpdatePage()),
+      'b30_hilfe': (const Size(412, 1000), const HelpPage()),
+      'b31_tresor': (const Size(412, 1000), const VaultPage()),
+      'b32_team_handy': (const Size(412, 900), Scaffold(body: SingleChildScrollView(padding: const EdgeInsets.all(14), child: TeamMap(members: const [('Recherche', 'Suchen'), ('Zahlen', 'Rechnen'), ('Texte', 'Schreiben')])))),
       'b5_einstellungen': (const Size(412, 1100), const SettingsPage()),
       'b7_skills': (const Size(412, 1100), const SkillsPage()),
       if (busy != null) 'b6_arbeitet': (const Size(412, 900), home(chat: busy.id)),
@@ -837,6 +864,27 @@ void main() {
     final sky = Conversation(id: 'c-himmel', title: 'Wetter heute');
     app.conversations.add(sky);
     final prep = <String, void Function()>{
+      for (final (k, st, full) in [('b20_gespraech', ConvState.speaking, true), ('b20b_gespraech_leer', ConvState.listening, false), ('b20c_gespraech_klein', ConvState.hearing, true)])
+        k: () {
+          final v = app.conversation;
+          v.state.value = st;
+          v.turns.value = !full
+              ? const []
+              : const [
+                  VoiceTurn(user: true, text: 'Bereite den Workshop am Donnerstag vor. Nimm die Notizen vom letzten Mal.'),
+                  VoiceTurn(user: false, text: 'Hab sie gefunden. Letztes Mal kamen die Fragen zu kurz. Soll ich diesmal mehr Zeit einplanen?'),
+                ];
+          v.consentPrompt.value = k == 'b20c_gespraech_klein' ? 'Wetter für Donnerstag nachsehen' : null;
+        },
+      for (final k in ['b21_begleiten', 'b21b_begleiten_klein'])
+        k: () {
+          app.conversations.firstWhere((c) => c.id == 'c8').guide = (Guide(goal: 'Friseurtermin am Montag zwischen 17 und 18 Uhr', url: 'https://example.com')
+                ..setPlan('Drei Studios vergleichen\nHaarschnitt wählen\nMontag, 17:20 wählen\nKontaktdaten eintragen\nTermin bestätigen (du)')
+                ..steps[0].status = 'erledigt'
+                ..steps[1].status = 'erledigt'
+                ..steps[2].status = 'aktiv')
+              .toJson();
+        },
       'b11_morgen': () {
         TodayPanel.clock = () => at(8, 10);
         // nur noch das Wetter dieser Bilder zählt
@@ -881,6 +929,8 @@ void main() {
     };
     final steps = <String, Future<void> Function()>{
       'b3_menue': () => tester.tap(find.byTooltip('Schnellmenü – ziehen zum Verschieben').first),
+      for (final (k, st) in [('b20_gespraech', ConvState.speaking), ('b20b_gespraech_leer', ConvState.listening), ('b20c_gespraech_klein', ConvState.hearing)])
+        k: () async => app.conversation.state.value = st,
       'b3e_menue_klein': () => tester.tap(find.byTooltip('Schnellmenü – ziehen zum Verschieben').first),
       'b3f_menue_tablet': () => tester.tap(find.byTooltip('Schnellmenü – ziehen zum Verschieben').first),
       'b3c_menue_spaeter': () async {

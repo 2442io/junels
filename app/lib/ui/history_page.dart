@@ -176,7 +176,7 @@ class _HistoryPageState extends State<HistoryPage> {
         lastDay = d;
         rows.add(Padding(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 6),
-          child: Text(d.toUpperCase(), style: TextStyle(fontSize: 12, letterSpacing: 0.8, fontWeight: FontWeight.w600, color: c.muted)),
+          child: Text(AppColors.isSoft(context) ? d : d.toUpperCase(), style: TextStyle(fontSize: AppColors.isSoft(context) ? 14 : 12, letterSpacing: AppColors.isSoft(context) ? 0 : 0.8, fontWeight: FontWeight.w600, color: c.muted)),
         ));
       }
       final (label, icon) = historyKinds[i.kind]!;

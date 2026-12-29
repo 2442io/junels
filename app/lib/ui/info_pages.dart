@@ -14,13 +14,12 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
-  ('1.233.2', [
-    'Behoben: Team brach mit „Kein Mitglied hat einen Beitrag geliefert“ ab. Antwortete ein Agent in einem eigenen JSON-Format (etwa weil sein Prompt ein Schema vorgibt), hielt Belvin das für einen Tool-Aufruf ohne Namen und drehte sich bis zum Schrittlimit im Kreis. Solche Antworten gelten jetzt als Antwort – auch im normalen Chat',
-    'Team: Liefert ein Mitglied im Agent-Lauf nichts, antwortet es in einem zweiten Versuch direkt als Text. Wen die Leitung bei der Verteilung auslässt, arbeitet aus Sicht seiner Zuständigkeit mit – „nicht beteiligt“ gibt es nicht mehr',
-    'Im Protokoll steht zu Beginn jedes Team-Laufs, wo gerechnet wird (Gerät oder Cloud/eigener Server) und warum',
-  ]),
-  ('1.233.1', [
-    'Chat nutzt breite Fenster: Verlauf und Eingabefeld wachsen am Mac mit der Fensterbreite mit (bisher fest 820 breit) – links und rechts bleibt nur ein schmaler Rand. Bei sehr breiten Fenstern ist bei 1400 Schluss, damit Zeilen lesbar bleiben',
+  ('1.249.0', [
+    'Gespräch am Handy neu: Was gesagt wurde, steht groß und frei lesbar oben. Belvin, Skill und Mikrofon sind unten beim Daumen, darunter „Unterbrechen“ und „Beenden“',
+    'Begleiten am Handy neu: Ziel und Stand auf einen Blick, der Weg als Linie mit Häkchen. Bist du dran, wird es gelb',
+    'Alle übrigen Seiten am Handy haben jetzt dieselben weichen Flächen ohne Umrandungen. Team-Rad, Wissensnetz und Ablauf-Karte bleiben, wie sie waren',
+    'Freigaben: Auf dem Startbild und bei „Team & Freigaben“ steht „Ansehen“. Du siehst immer den ganzen Entwurf, bevor etwas hinausgeht',
+    'Behoben: Beim Drehen des Handys bleibt der getippte Text erhalten. Die Tour „nur letzte Version“ zeigt wieder die neueste Version',
   ]),
   ('1.248.0', [
     'Startbild und Chat am Handy sind ruhiger: weiche Flächen statt umrandeter Kästchen. Nur die eine Sache, die dich als Erstes braucht, ist gelb – wie im Schnellmenü',
@@ -110,6 +109,14 @@ const changelog = <(String, List<String>)>[
   ('1.233.3', [
     'Englische Oberfläche: Viele Stellen, die noch deutsch waren, sind jetzt übersetzt – Skills und Zeitpläne, Abläufe, Beobachtungen, Web-Jobs, der Bericht nach dem Begleiten und der KI-Hinweis',
     'Lange Beschriftungen in den kleinen Plaketten (z. B. Skill-Name unter einer Antwort) laufen am Handy nicht mehr über den Rand',
+  ]),
+  ('1.233.2', [
+    'Behoben: Team brach mit „Kein Mitglied hat einen Beitrag geliefert“ ab. Antwortete ein Agent in einem eigenen JSON-Format (etwa weil sein Prompt ein Schema vorgibt), hielt Belvin das für einen Tool-Aufruf ohne Namen und drehte sich bis zum Schrittlimit im Kreis. Solche Antworten gelten jetzt als Antwort – auch im normalen Chat',
+    'Team: Liefert ein Mitglied im Agent-Lauf nichts, antwortet es in einem zweiten Versuch direkt als Text. Wen die Leitung bei der Verteilung auslässt, arbeitet aus Sicht seiner Zuständigkeit mit – „nicht beteiligt“ gibt es nicht mehr',
+    'Im Protokoll steht zu Beginn jedes Team-Laufs, wo gerechnet wird (Gerät oder Cloud/eigener Server) und warum',
+  ]),
+  ('1.233.1', [
+    'Chat nutzt breite Fenster: Verlauf und Eingabefeld wachsen am Mac mit der Fensterbreite mit (bisher fest 820 breit) – links und rechts bleibt nur ein schmaler Rand. Bei sehr breiten Fenstern ist bei 1400 Schluss, damit Zeilen lesbar bleiben',
   ]),
   ('1.233.0', [
     'Team-Briefing: Je Team ein festes Feld mit deinen Eckdaten (Horizont, Budget, Land, Vorlieben). Leitung und jedes Mitglied bekommen es bei jedem Auftrag mit – niemand muss nachfragen oder raten',

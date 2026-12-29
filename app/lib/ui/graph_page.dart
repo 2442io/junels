@@ -21,6 +21,7 @@ import 'mcp_page.dart';
 import '../state/voice_service.dart' show appLog;
 import 'markdown_lite.dart';
 import 'quick_nav.dart';
+import 'theme.dart' show KeepLook;
 
 Future<void> openGraph(BuildContext context) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const GraphPage()));
 
@@ -238,7 +239,9 @@ class _GraphPageState extends State<GraphPage> with SingleTickerProviderStateMix
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => KeepLook(child: Builder(builder: _build));
+
+  Widget _build(BuildContext context) {
     final app = AppScope.of(context);
     final g = app.graph;
     _scheduleLayout(g);

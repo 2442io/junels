@@ -68,7 +68,7 @@ An der Antwort steht klein, welche Rolle gearbeitet hat.
 
 **Rückfragen gesammelt** – fehlt etwas, fragt Belvin alles auf einmal. Unter der Antwort steht dann ein kleines Formular: ausfüllen, „Antworten“ – leere Felder entscheidet Belvin selbst.
 
-**Team & Freigaben** (Schnellmenü → **Teams**, am Mac Benachrichtigungen & Verlauf, oder in den Benachrichtigungen bei „Zu tun“): was gerade läuft, was auf dein OK wartet – mit dem Urteil der Kontrolle und dem Knopf **Freigeben** –, und was in den letzten 7 Tagen fertig wurde. Nichts geht raus ohne dein OK.
+**Team & Freigaben** (Schnellmenü → **Teams**, am Mac Benachrichtigungen & Verlauf, oder in den Benachrichtigungen bei „Zu tun“): was gerade läuft, was auf dein OK wartet – mit dem Urteil der Kontrolle und dem Knopf **Ansehen** (freigegeben wird im Chat, wo der ganze Entwurf steht) –, und was in den letzten 7 Tagen fertig wurde. Nichts geht raus ohne dein OK.
 
 Kontrolle und Fachrollen lassen sich dort oder unter Einstellungen → KI → Agent abschalten. Die Kontrolle braucht etwas Rechenzeit – am Handy prüft sie nur echte Arbeitsergebnisse (Entwürfe, Dateien, längere Ausarbeitungen), nicht Plaudern oder kurze Antworten.''',
   ),

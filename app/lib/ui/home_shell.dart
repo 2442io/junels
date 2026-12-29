@@ -401,14 +401,6 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   Widget build(BuildContext context) {
-    // Handy im Design „Begleiter“: Startbild und Chat ohne Umrandungen
-    if (AppScope.of(context).settings.uiStyle == 'begleiter' && MediaQuery.sizeOf(context).width < 700) {
-      return Theme(data: softTheme(Theme.of(context)), child: Builder(builder: _content));
-    }
-    return _content(context);
-  }
-
-  Widget _content(BuildContext context) {
     final app = AppScope.of(context);
     if (!app.initialized) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));

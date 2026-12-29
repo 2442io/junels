@@ -2,6 +2,7 @@
 
 import 'package:flutter/material.dart';
 
+import '../l10n.dart';
 import '../state/app_scope.dart';
 import '../state/guide.dart';
 import 'theme.dart';
@@ -69,6 +70,144 @@ class _GuideCardState extends State<GuideCard> {
             ? 'Schritt ${cur + 1}/$total · ${g.steps[cur].text}'
             : (g.history.isNotEmpty && g.steps.isNotEmpty ? g.steps.last.text : g.goal);
     final piloted = g.history.isNotEmpty;
+
+    void showPage() {
+      if (!app.browser.expanded) app.browser.toggleExpanded();
+      app.browser.show();
+    }
+
+    Future<void> toggleWatch() async {
+      final m = ScaffoldMessenger.of(context);
+      app.settings.browserShowActions = !app.settings.browserShowActions;
+      await app.saveSettingsNow();
+      if (!mounted) return;
+      setState(() {});
+      m.showSnackBar(SnackBar(
+          content: Text(app.settings.browserShowActions
+              ? tr('Zusehen: Du siehst Mauszeiger, Klicks und Tippen im Browser.')
+              : tr('Nur Schritte: Belvin arbeitet schneller im Hintergrund und meldet sich, wenn du etwas tun musst.'))));
+    }
+
+    Future<void> saveTemplate() async {
+      final m = ScaffoldMessenger.of(context);
+      final r = await app.saveGuideTemplate(conv);
+      m.showSnackBar(SnackBar(content: Text(r)));
+    }
+
+    // Handy: Ziel und Stand auf einen Blick, der Weg als Linie, ein Hauptknopf – Seltenes im Menü
+    if (AppColors.isSoft(context)) {
+      final yours = g.active && cur >= 0 && g.steps[cur].you;
+      final state = !g.active
+          ? tr('Geschafft')
+          : busy
+              ? (app.browser.activity.isNotEmpty ? 'Belvin ${app.browser.activity}' : tr('Belvin arbeitet daran'))
+              : yours
+                  ? tr('Du bist dran')
+                  : tr('Begleitung läuft');
+      return Container(
+        margin: const EdgeInsets.fromLTRB(12, 6, 12, 6),
+        padding: const EdgeInsets.fromLTRB(20, 12, 8, 12),
+        decoration: BoxDecoration(color: scheme.surface, borderRadius: BorderRadius.circular(26)),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            Expanded(
+              child: InkWell(
+                onTap: () => setState(() => _open = !_open),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Text(
+                      [state, if (total > 0) piloted ? '$total ${total == 1 ? tr('Schritt') : tr('Schritte')}' : '${g.done} ${tr('von')} $total'].join(' · '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 13, color: yours && !busy ? AppColors.call : c.mint)),
+                  const SizedBox(height: 2),
+                  Text(_open || cur < 0 ? g.goal : g.steps[cur].text,
+                      maxLines: _open ? 2 : 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 17, height: 1.3, fontWeight: FontWeight.w600)),
+                ]),
+              ),
+            ),
+            IconButton(tooltip: _open ? tr('Weg ausblenden') : tr('Weg zeigen'), icon: Icon(_open ? Icons.expand_less : Icons.expand_more), onPressed: () => setState(() => _open = !_open)),
+            PopupMenuButton<String>(
+              tooltip: tr('Mehr'),
+              onSelected: (v) => switch (v) {
+                'watch' => toggleWatch(),
+                'template' => saveTemplate(),
+                _ => app.endGuide(conv),
+              },
+              itemBuilder: (_) => [
+                CheckedPopupMenuItem(value: 'watch', checked: app.settings.browserShowActions, child: Text(tr('Zusehen'))),
+                PopupMenuItem(value: 'template', child: Text(tr('Als Vorlage'))),
+                PopupMenuItem(value: 'end', child: Text(g.active ? tr('Beenden') : tr('Schließen'))),
+              ],
+            ),
+          ]),
+          if (_open) ...[
+            const SizedBox(height: 10),
+            ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: (MediaQuery.sizeOf(context).height * 0.26).clamp(120.0, 240.0)),
+              child: SingleChildScrollView(
+                // immer beim jetzigen Schritt: Erledigtes liegt darüber
+                reverse: cur < 0 || cur > total - 4,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  for (var i = 0; i < total; i++)
+                    IntrinsicHeight(
+                      child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        SizedBox(
+                          width: 24,
+                          child: Column(children: [
+                            Container(
+                              width: 22,
+                              height: 22,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: switch (g.steps[i].status) { 'erledigt' => c.mint, 'aktiv' => g.steps[i].you ? AppColors.call : Colors.white, _ => c.raised },
+                              ),
+                              child: g.steps[i].status == 'erledigt'
+                                  ? const Icon(Icons.check, size: 15, color: Color(0xFF16261F))
+                                  : Text('${i + 1}', style: TextStyle(fontSize: 12, height: 1, fontWeight: FontWeight.w600, color: g.steps[i].status == 'aktiv' ? AppColors.onCall : Colors.white)),
+                            ),
+                            if (i < total - 1) Expanded(child: Container(width: 2, color: g.steps[i].status == 'erledigt' ? c.mint : c.raised)),
+                          ]),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Padding(
+                            padding: EdgeInsets.only(bottom: i < total - 1 ? 14 : 2, right: 10),
+                            child: Text(g.steps[i].you ? '${g.steps[i].text} (${tr('du')})' : g.steps[i].text,
+                                style: TextStyle(fontSize: 15, height: 1.4, fontWeight: g.steps[i].status == 'aktiv' ? FontWeight.w600 : FontWeight.w400, color: g.steps[i].status == 'erledigt' ? c.muted : scheme.onSurface)),
+                          ),
+                        ),
+                      ]),
+                    ),
+                ]),
+              ),
+            ),
+          ],
+          if (watch != null || g.note.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 8, right: 10),
+              child: Row(children: [
+                Expanded(child: Text(watch != null ? 'Belvin ${watch.label}' : g.note, style: const TextStyle(fontSize: 14, height: 1.4))),
+                if (watch != null) TextButton(onPressed: app.browser.stopWatch, child: Text(tr('Stopp'))),
+              ]),
+            ),
+          if (_open && (g.active || app.browser.created))
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Wrap(spacing: 8, runSpacing: 6, children: [
+                if (g.active)
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                        backgroundColor: yours ? AppColors.call : c.mint, foregroundColor: yours ? AppColors.onCall : const Color(0xFF16261F), minimumSize: const Size(112, 46), shape: const StadiumBorder()),
+                    onPressed: busy ? null : () => app.send('Weiter mit dem nächsten Schritt.'),
+                    child: Text(yours ? tr('Erledigt, weiter') : tr('Weiter')),
+                  ),
+                if (app.browser.created) OutlinedButton(style: OutlinedButton.styleFrom(minimumSize: const Size(92, 46), shape: const StadiumBorder()), onPressed: showPage, child: Text(tr('Seite ansehen'))),
+              ]),
+            ),
+        ]),
+      );
+    }
 
     return Material(
       color: scheme.surface,

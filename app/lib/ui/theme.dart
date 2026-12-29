@@ -232,6 +232,29 @@ ThemeData softTheme(ThemeData from) {
   return t.copyWith(textTheme: from.textTheme, chipTheme: t.chipTheme.copyWith(labelStyle: from.chipTheme.labelStyle));
 }
 
+/// Setzt am Handy die weiche Gestaltung für alle Seiten. Der Aufbau bleibt beim Drehen derselbe, damit nichts neu beginnt.
+class PhoneSoft extends StatelessWidget {
+  const PhoneSoft({super.key, required this.on, required this.child});
+  final bool on;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    return Theme(data: on && MediaQuery.sizeOf(context).width < 700 ? softTheme(t) : t, child: child);
+  }
+}
+
+/// Darstellungen, die ihr gewohntes Aussehen behalten (Team-Rad, Wissensnetz, Ablauf-Karte).
+class KeepLook extends StatelessWidget {
+  const KeepLook({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      Theme(data: AppColors.isSoft(context) ? slateTheme(Theme.of(context)) : Theme.of(context), child: child);
+}
+
 ThemeData? _soft;
 
 /// Das unveränderte Begleiter-Thema – für Darstellungen, die so bleiben, wie sie sind (Team-Rad).
@@ -333,7 +356,7 @@ ThemeData buildTheme(Brightness b, {bool warm = false, bool slate = false, bool 
       centerTitle: false,
       // Design „Begleiter“: Unterseiten tragen ihren Titel so wie der Start „Belvin“
       titleTextStyle: slate ? tt.titleMedium?.copyWith(fontSize: 19, fontWeight: FontWeight.w700, letterSpacing: -0.3) : tt.titleMedium?.copyWith(fontSize: 17),
-      shape: Border(bottom: borderSide),
+      shape: soft ? const Border() : Border(bottom: borderSide),
     ),
     cardTheme: CardThemeData(
       elevation: 0,
@@ -504,9 +527,11 @@ class SectionLabel extends StatelessWidget {
       padding: padding,
       child: Row(children: [
         Expanded(
-          child: Text(text.toUpperCase(),
+          child: Text(identical(c, AppColors.soft) ? text : text.toUpperCase(),
               // Design „Begleiter“: Abschnittstitel wie im Faden („FRÜHER“)
-              style: identical(c, AppColors.slate)
+              style: identical(c, AppColors.soft)
+                  ? TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.muted, fontFamily: Ui.font)
+                  : identical(c, AppColors.slate)
                   ? TextStyle(fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 0.7, color: c.muted, fontFamily: Ui.font)
                   : TextStyle(fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: 1.3, color: c.faint, fontFamily: Ui.font)),
         ),
@@ -584,7 +609,7 @@ class Panel extends StatelessWidget {
     final c = AppColors.of(context);
     final scheme = Theme.of(context).colorScheme;
     // Design „Begleiter“: Flächen mit Standard-Radius werden so rund wie die Karten im Faden
-    final r = BorderRadius.circular(radius == Ui.r && identical(c, AppColors.slate) ? Ui.rCard : radius);
+    final r = BorderRadius.circular(radius == Ui.r && (identical(c, AppColors.slate) || identical(c, AppColors.soft)) ? Ui.rCard : radius);
     return Padding(
       padding: margin,
       child: Material(

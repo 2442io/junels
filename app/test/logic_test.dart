@@ -1,6 +1,8 @@
 // App-Logik-Tests: laufen bei jedem Build (CI). Ein Fehler hier stoppt die Veröffentlichung.
 // Geprüft wird das Verhalten, das im Alltag schon einmal kaputt war.
 
+import 'package:offline_agent/version.dart';
+import 'package:offline_agent/ui/info_pages.dart' show changelog;
 import 'package:offline_agent/state/spell.dart';
 import 'package:offline_agent/ui/chat_view.dart';
 import 'package:offline_agent/ui/team_chat_view.dart';
@@ -2763,5 +2765,11 @@ Bewerte, welche Funktionen wegkönnen.
         }
       }
     });
+  });
+
+  test('Neuigkeiten: neueste Version steht oben', () {
+    int n(String v) => v.split('.').fold(0, (a, x) => a * 1000 + int.parse(x));
+    expect(changelog.first.$1, appVersion);
+    expect(n(changelog[1].$1), lessThan(n(changelog.first.$1)));
   });
 }
