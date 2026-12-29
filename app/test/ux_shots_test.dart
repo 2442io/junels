@@ -18,6 +18,7 @@ import 'package:offline_agent/ui/conversation_page.dart';
 import 'package:offline_agent/state/conversation_mode.dart';
 import 'package:offline_agent/state/guide.dart';
 import 'package:offline_agent/ui/team_page.dart';
+import 'package:offline_agent/ui/browser_panel.dart' show SoftBrowserBar;
 import 'package:offline_agent/ui/quick_menu.dart' show menuGroups;
 import 'package:offline_agent/ui/quick_nav.dart' show QuickFabLayer;
 import 'package:offline_agent/ui/quick_sheet.dart' show QuickSheet, nextThings;
@@ -657,6 +658,12 @@ void main() {
       'b20c_gespraech_klein': (const Size(320, 640), const ConversationPage(preview: true)),
       'b21_begleiten': (const Size(412, 900), home(chat: 'c8')),
       'b21b_begleiten_klein': (const Size(320, 640), home(chat: 'c8')),
+      'b21c_du_bist_dran': (const Size(360, 420), Scaffold(body: SafeArea(child: Builder(builder: (_) {
+            app.browser
+              ..activity = 'füllt das Formular aus'
+              ..handOverMessage = 'Bitte melde dich an. Passwörter gibst nur du ein.';
+            return SoftBrowserBar(browser: app.browser, title: 'Studio Hernals – Termin buchen');
+          })))),
       'b22_inbox': (const Size(412, 1000), const InboxPage()),
       'b23_team_freigaben': (const Size(412, 1000), const TeamPage()),
       'b24_wissen': (const Size(412, 1000), const KnowledgePage()),
