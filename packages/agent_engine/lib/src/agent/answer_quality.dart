@@ -13,6 +13,7 @@ final _denial = RegExp(
     r'\b(keinen|keine|kein)\b[^.\n]{0,40}\b(zugriff|zugang)\b[^.\n]{0,40}(internet|web|portal|datenbank|echtzeit|live)|'
     r'\b(bin|als)\b[^.\n]{0,40}\b(großes|reines|textbasiertes) sprachmodell|keine live-aktionen|'
     r'(bin|ich bin) kein(e)? (live-)?(webbrowser|browser|suchmaschine|autonomer agent|agent)|'
+    r'\bmir\b[^.\n]{0,80}\b(kein\w*|fehl\w*)\b[^.\n]{0,60}(werkzeuge?n?|suchfunktion|tools?)\b|\bfehlen (die |mir )?(benötigten |nötigen )?(werkzeuge|tools)\b|(websuche|recherche|suche) ist (leider )?nicht möglich|'
     r'keine externen aktionen|kein echtzeit-web|nicht in echtzeit|'
     r"i (am|'m) (just |only )?(a |an )?(large )?language model|i (can't|cannot|can not|don't have the ability to) (browse|search|access the internet))",
     caseSensitive: false);

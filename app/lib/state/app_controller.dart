@@ -8425,6 +8425,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       bool forceStrong = false,
       bool voice = false,
       bool guideCloud = false,
+      bool needsTools = false,
       String? routing}) async {
     // Ein bestimmtes Modell als Vorgabe (Skill): 'p:<Anbieter>' oder 'm:<lokales Modell>'
     if (routing != null && (routing.startsWith('p:') || routing.startsWith('m:'))) {
@@ -8456,6 +8457,13 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     if (r == 'hybrid' && settings.hybridDirect && deviceOnline && !voice && !conv.private) {
       final a = assessTask(input, docChars: docChars, previousComplex: _complexConv[conv.id] ?? false);
       final p = toCloud ? cloudProvider : onPremProvider;
+      // Die 2442 API beantwortet kurze Fragen, sie kann keine Werkzeuge bedienen: Suchen, Browser, Dateien macht das Modell am Gerät
+      if ((forceStrong || a.complex) && p != null && p.kind == ProviderKind.api2442 && needsTools && (loadedModel != null || modelPair != null)) {
+        _complexConv[conv.id] = true;
+        appLog('Modellwahl', 'Hybrid: aufwendig ($a), braucht Werkzeuge → bleibt am Gerät statt ${p.name}');
+        final (e, v) = await _localFor(conv, input, docChars: docChars, forceStrong: true, voice: voice);
+        if (e != null) return (e, v, false);
+      }
       if ((forceStrong || a.complex) && p != null) {
         _complexConv[conv.id] = true;
         appLog('Modellwahl', 'Hybrid: aufwendig ($a) → ${toCloud ? 'Cloud' : 'On-Prem'} · ${p.name}');
@@ -11141,7 +11149,12 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     // Vorgabe: Skill vor Gesprächs-Modell (Voice) – ein gerufener Skill behält sein eigenes Modell
     final pin = (skill?.model ?? '').isNotEmpty ? skill!.model : (voice ? settings.voiceRouting : '');
     if (pin == 'strong') forceStrong = true;
+    // Mehrere Dinge nachzuschlagen („Testberichte für diese neun Fernseher“)?
+    final manyItems = help == null && (skill == null || skill.tools.isEmpty || skill.tools.contains('web_search'))
+        ? itemSearch(input, [for (final e in conv.entries) if (e.role == 'user') e.text])
+        : null;
     final (eng0, via, usedCloud) = await _backendFor(conv,
+        needsTools: manyItems != null || wantsWebSearch(input) || (skill?.tools.isNotEmpty ?? false) || requiredToolFor(input) != null,
         routing: pin.isEmpty || pin == 'strong' ? null : pin,
         guideCloud: guideCloud,
         forceCloud: forceCloud,
@@ -11617,6 +11630,16 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         direct = (search, {'query': q});
         appLog('Agent', 'Such-Wunsch erkannt – suche direkt: $q');
       }
+    }
+    // Je Eintrag eine eigene Suche – auch bei einem Such-Skill
+    if (manyItems != null && !pilotDone && calc == null && docs.isEmpty && !guideNow && !runner.isStopped && deviceOnline && !conv.internetOff &&
+        skill?.internet != 'block' && !_recentlyDenied(conv) && settings.enabledTools.contains('web_search')) {
+      final many = ItemSearchTool(manyItems.items, manyItems.topic, perItem: eng.contextSize < 10000 ? 1 : 3, onProgress: (n, of) {
+        statusMessage = isEnglish ? 'Searching: $n of $of' : 'Suche: $n von $of';
+        notifyListeners();
+      });
+      direct = (many, {'query': manyItems.topic, 'je Eintrag': manyItems.items.join(', ')});
+      appLog('Agent', 'Suche je Eintrag: „${manyItems.topic}“ für ${manyItems.items.join(', ')}');
     }
     // Amtliches, Giftiges, Links: nie aus dem Gedächtnis – auch nicht im Gespräch
     final risky = needsSafetySource(gateText);
@@ -12131,6 +12154,11 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     }
     // Skills (/befehl), Begleiten und Anhänge brauchen den vollen Ablauf (Browser, Dateien) → einzeln
     if (input.startsWith('/') || wantsGuide(input) || attachments.isNotEmpty || isLocked(conv)) return false;
+    // Suchen und Werkzeuge gehen nicht über die 2442 API: lieber kurz warten, als „kann ich nicht“ zu hören
+    if ((_sideProvider(conv) ?? cloudProvider)?.kind == ProviderKind.api2442 && (wantsWebSearch(input) || requiredToolFor(input) != null)) {
+      statusMessage = isEnglish ? 'Waits until the running answer is finished' : 'Wartet, bis die laufende Antwort fertig ist';
+      return false;
+    }
     var p = _sideProvider(conv);
     var cloud = p != null && !p.onPrem;
     if (p == null && routingOf(conv) == 'hybrid' && cloudProvider != null && deviceOnline) {

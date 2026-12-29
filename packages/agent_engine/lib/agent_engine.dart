@@ -84,5 +84,6 @@ export 'src/mcp_serve.dart';
 export 'src/harness/routing.dart';
 export 'src/agent/country.dart';
 export 'src/agent/link_wish.dart';
+export 'src/agent/item_search.dart';
 export 'src/harness/eval.dart';
 export 'src/harness/harness.dart';

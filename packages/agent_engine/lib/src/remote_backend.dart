@@ -461,6 +461,39 @@ class RemoteBackend implements AgentBackend {
     }
   }
 
+  static const _toolHead = 'Verfügbare Tools:';
+
+  /// Anweisungen mit Werkzeugen auf [max] Zeichen: Antwortformat und jedes Werkzeug bleiben (Name, Angaben, Zweck in wenigen
+  /// Worten), der allgemeine Teil davor füllt, was übrig ist.
+  static String compactInstructions(String sys, int max) {
+    final t = sys.indexOf(_toolHead);
+    if (t < 0 || sys.length <= max) return sys;
+    var f = sys.lastIndexOf('Du arbeitest in Schritten', t);
+    if (f < 0) f = t;
+    final after = sys.indexOf('\nRegeln:', t);
+    final tools = [
+      for (final l in sys.substring(t + _toolHead.length, after < 0 ? sys.length : after).split('\n'))
+        if (RegExp(r'^- (\w+): (.*)$').firstMatch(l.trim()) case final m?)
+          (
+            m.group(1)!,
+            [for (final a in RegExp(r'"(\w+)": ').allMatches(m.group(2)!.contains('Argumente:') ? m.group(2)!.split('Argumente:').last : '')) a.group(1)!].join(', '),
+            m.group(2)!.split(RegExp(r'Argumente:|(?<=[a-zäöü)])[.;] ')).first.trim(),
+          ),
+    ];
+    String list(int words) => [for (final (n, a, d) in tools) '- $n($a)${words == 0 ? '' : ': ${d.split(' ').take(words).join(' ')}'}'].join('\n');
+    const have = 'Diese Werkzeuge HAST du, die App führt sie für dich aus. Sag nie, dir fehle eines. Zum Suchen: web_search.';
+    final format = sys.substring(f, t).split('\n').where((l) => l.startsWith('Du arbeitest') || l.startsWith('Tool aufrufen') || l.startsWith('Fertig')).join('\n');
+    for (final words in const [10, 5, 0]) {
+      final core = '$format\n$_toolHead\n${list(words)}\n$have';
+      if (core.length <= max || words == 0) {
+        final room = max - core.length - 20;
+        final head = sys.substring(0, f).trim();
+        return '${room < 80 ? '' : '${head.length > room ? '${head.substring(0, room - 2)} …' : head}\n\n'}$core';
+      }
+    }
+    return sys;
+  }
+
   /// Verlauf als eine Frage, höchstens [limit] Zeichen: Anweisungen gekürzt, letzte Nachricht vollständig(er),
   /// ältere Nachrichten von hinten her, so viel Platz bleibt.
   static String fitQuestion(List<(String, String)> parts, String tail, int limit) {
@@ -477,8 +510,11 @@ class RemoteBackend implements AgentBackend {
     final rest = sys == null ? parts : parts.sublist(1);
     if (rest.isEmpty) return block(sys!, budget - 30) + tail;
     final last = rest.last;
-    final lastText = block(last, (budget * 0.45).floor());
-    final sysText = sys == null ? '' : block(sys, math.min(sys.$2.length, (budget * 0.35).floor()));
+    // Mit Werkzeugen: Die Liste steht am Ende der Anweisungen und fiele beim Kürzen weg – dann glaubt das Modell, es hätte keine
+    final withTools = sys != null && sys.$2.contains(_toolHead);
+    final sysMax = (budget * (withTools ? 0.55 : 0.35)).floor();
+    final lastText = block(last, (budget * (withTools ? 0.4 : 0.45)).floor());
+    final sysText = sys == null ? '' : block((sys.$1, withTools ? compactInstructions(sys.$2, sysMax - 30) : sys.$2), math.min(sys.$2.length, sysMax));
     var room = budget - lastText.length - sysText.length;
     final middle = <String>[];
     for (final p in rest.reversed.skip(1)) {

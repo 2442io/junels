@@ -14,6 +14,11 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.254.0', [
+    'Behoben: „Mir steht kein Browser-Werkzeug zur Verfügung“. Lange Aufträge über die 2442 API kamen ohne Werkzeugliste an. Aufträge, die suchen oder etwas bedienen, macht jetzt das Modell am Gerät',
+    'Listen nachschlagen: „Suche Testberichte für diese neun Fernseher“ sucht jeden Eintrag einzeln und sagt dazu, wo nichts zu finden war',
+    'Gespräch am Mac: Scheitert der Start der Echo-Unterdrückung, versucht Belvin es noch einmal. Bisher blieb Haru dann bis zum Neustart aus',
+  ]),
   ('1.253.0', [
     'Haru-4B ist am Mac jetzt fester Teil des Gesprächs, kein Versuch mehr. Solange ihr redet, brauchst du Belvins Namen nicht zu sagen; erst nach zwei Minuten Stille wieder',
     'Links im Gespräch: „Gib mir den Link“ zeigt die gefundene Seite zum Antippen und Kopieren. Belvin nimmt nur Adressen, die er wirklich gefunden hat, und versteht auch „Ul“ oder „Uhrlein“ als URL',

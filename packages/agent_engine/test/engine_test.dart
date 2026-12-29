@@ -804,6 +804,25 @@ Future<void> main() async {
     check(short == '### Anweisungen\nkurz\n\n### Nutzer\nHallo\n\n### Assistent\n', 'kurze Fragen unverändert');
   });
 
+  await group('Werkzeuge und lange Aufträge', () async {
+    // wie im echten Lauf: langer Systemtext, Werkzeuge am Ende, lange Nachricht
+    final tools = [WebSearchTool(), WebFetchTool(), CalculatorTool(), DateTimeTool()];
+    final sys = '${'Du bist Belvin. ' * 200}\n${AgentRunner(engine: ScriptedBackend(const []), systemPrompt: 'Sei hilfreich. ' * 150, tools: tools).buildSystemPrompt(ToolContext())}';
+    final q = RemoteBackend.fitQuestion([('Anweisungen', sys), ('Nutzer', 'Suche Testberichte. ${'Beschreibung ' * 300}')], 'JSON\n### Assistent\n', 3900);
+    check(q.length <= 3900 && tools.every((t) => q.contains('- ${t.name}(')) && q.contains('web_search(query)') && q.contains('Tool aufrufen: {'), 'Werkzeuge und Format überstehen das Kürzen (${q.length})');
+    const tv = 'Suche mir Testberichte für die folgenden Fernseher:\n1.Samsung S99H•Bild: Samsung S99H Produktbild ↗•Beschreibung: Samsung S99H ist ein 55-Zoll-Fernseher mit 4K-Auflösung. Er unterstützt Samsung Titan.•Preis: Nicht bestätigt•Stromsparmöglichkeiten: Nicht bestätigt2.Panasonic Z95B•Bild: Panasonic Z95B Produktbild•Preis: Nicht bestätigt3.LG OLED G6•Bild: x';
+    check(numberedItems(tv).join('|') == 'Samsung S99H|Panasonic Z95B|LG OLED G6', 'Einträge: ${numberedItems(tv)}');
+    final a = itemSearch(tv)!;
+    check(a.topic == 'testberichte fernseher', 'Thema: ${a.topic}');
+    check(itemSearch('Suche nochmals nach Testberichten für die Fernseher', [tv])?.items.length == 3, 'Nachfrage meint die Liste davor');
+    check(itemSearch('Danke, super', [tv]) == null && itemSearch('Schreib mir: 1. Eier 2. Milch') == null, 'keine Suche');
+    check(hitNames('Samsung S99H', SearchHit('Samsung GQ65S99H im Test', 'https://x.at', '')) && !hitNames('LG OLED G6', SearchHit('LG OLED G5 Test', 'https://x.at', '')), 'nur das genannte Modell');
+    check(deniesCapability('Ich kann keine Testberichte finden, da mir derzeit kein Browser-Werkzeug zur Verfügung steht.') &&
+        deniesCapability('Eine erneute Websuche ist nicht möglich, da mir keine Suchfunktion verfügbar ist.') &&
+        deniesCapability('Zur Ausführung der Google-Suche fehlen die benötigten Werkzeuge (Browser/Suchfunktion).') &&
+        !deniesCapability('Für das Regal brauchst du kein Werkzeug.'), 'Absage erkannt');
+  });
+
   await group('Formulare (Begleiten)', () async {
     final f = <String, dynamic>{
       'title': 'Meldezettel – Anmeldung',

@@ -10,7 +10,7 @@ import 'dart:math' as math;
 import 'package:agent_engine/agent_engine.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart' show rootBundle, MethodChannel, EventChannel, MissingPluginException;
+import 'package:flutter/services.dart' show rootBundle, MethodChannel, EventChannel, MissingPluginException, PlatformException;
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:record/record.dart';
 import 'package:sherpa_onnx/sherpa_onnx.dart' as sherpa;
@@ -79,7 +79,17 @@ class MicStream {
 
   Future<bool> _startNative(void Function(Float32List frame16k) onFrame) async {
     try {
-      await _device.invokeMethod<bool>('voiceStart');
+      // Gleich nach einem Gerätewechsel (Kopfhörer, Aufwachen) lehnt macOS den ersten Start oft ab – kurz warten und noch einmal
+      for (var i = 0;; i++) {
+        try {
+          await _device.invokeMethod<bool>('voiceStart');
+          break;
+        } on PlatformException catch (e) {
+          if (i >= 2) rethrow;
+          voiceLog('Mac-Sprachverarbeitung: Start ${i + 1} abgelehnt (${e.message}) – neuer Versuch');
+          await Future<void>.delayed(Duration(milliseconds: 500 + i * 700));
+        }
+      }
       lastFrameAt = DateTime.now();
       _nsub = _micEvents.receiveBroadcastStream().listen((d) {
         if (d is! Float32List) return;
@@ -93,7 +103,7 @@ class MicStream {
     } on MissingPluginException {
       _nativeAec = false;
     } catch (e) {
-      _nativeAec = false;
+      // nur dieses Mal – beim nächsten Gespräch wird es wieder versucht
       voiceLog('Mac-Sprachverarbeitung nicht verfügbar: $e – nehme die normale Aufnahme');
     }
     return false;
