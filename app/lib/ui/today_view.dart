@@ -848,14 +848,14 @@ class FirstStepsCard extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 14, 10, 8),
-      decoration: BoxDecoration(color: c.panel, borderRadius: BorderRadius.circular(Ui.rCard), border: AppColors.isSoft(context) ? null : Border.all(color: c.mint.withValues(alpha: 0.75))),
+      decoration: BoxDecoration(color: AppColors.isSoft(context) ? scheme.surface : c.panel, borderRadius: BorderRadius.circular(AppColors.isSoft(context) ? 26 : Ui.rCard), border: AppColors.isSoft(context) ? null : Border.all(color: c.mint.withValues(alpha: 0.75))),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           const JunelsFigure(mood: JunelsMood.idle, size: 40, greet: true, playful: true),
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(tr('LOS GEHT’S'), style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, letterSpacing: 0.8, color: c.mint)),
+              if (!AppColors.isSoft(context)) Text(tr('LOS GEHT’S'), style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, letterSpacing: 0.8, color: c.mint)),
               const SizedBox(height: 2),
               Text(open == 1 ? tr('Noch ein Schritt, dann arbeite ich für dich') : '${tr('Noch')} $open ${tr('Schritte, dann arbeite ich für dich')}',
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: scheme.onSurface)),

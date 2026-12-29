@@ -742,7 +742,7 @@ class _TitleBar extends StatelessWidget {
                   final waits = app.runningHere && d != null || (app.current?.entries.any((e) => e.actions.any((a) => a['status'] == 'pending')) ?? false);
                   if (!waits && !app.runningHere) return const SizedBox.shrink();
                   return Text(waits ? tr('Wartet auf deine Freigabe') : tr('Belvin arbeitet daran'),
-                      maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, height: 1.35, color: waits ? AppColors.call : c.mint));
+                      maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, height: 1.35, fontWeight: FontWeight.w400, letterSpacing: 0, color: waits ? AppColors.call : c.mint));
                 },
               ),
           ] else ...[

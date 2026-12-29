@@ -1060,11 +1060,14 @@ class _UserBubble extends StatelessWidget {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Row(children: [
                     if (entry.viaVoice) Padding(padding: const EdgeInsets.only(right: 5), child: Icon(Icons.mic, size: 13, color: c.faint)),
-                    Text(tr('Dein Auftrag').toUpperCase(), style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: 0.7, color: c.faint)),
+                    if (AppColors.isSoft(context))
+                      Text(tr('Dein Auftrag'), style: TextStyle(fontSize: 13, color: c.muted))
+                    else
+                      Text(tr('Dein Auftrag').toUpperCase(), style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: 0.7, color: c.faint)),
                     if (entry.reaction != null) Padding(padding: const EdgeInsets.only(left: 8), child: Text(entry.reaction!, style: const TextStyle(fontSize: 14))),
                   ]),
                   const SizedBox(height: 3),
-                  Text(entry.shown ?? entry.text, style: TextStyle(fontSize: 15, height: 1.4, color: c.muted)),
+                  Text(entry.shown ?? entry.text, style: TextStyle(fontSize: 15, height: 1.4, color: AppColors.isSoft(context) ? scheme.onSurface : c.muted)),
                   if (app.isQueued(entry)) Text(tr('⏳ wartet auf die laufende Antwort'), style: TextStyle(fontSize: 12, color: c.faint)),
                 ]),
               ),
@@ -1460,6 +1463,9 @@ class _AssistantMessage extends StatelessWidget {
                 ? (c.mint, tr('Schreibt'))
                 : (c.mint, tr('Ergebnis'));
     final say = live ? sayLine(entry) : '';
+    // Handy: Die Antwort steht frei auf dem Grund. Nur was dich braucht, bekommt eine Zeile oder eine Karte.
+    final soft = AppColors.isSoft(context);
+    final showKicker = !soft || (tone != c.mint && !pending);
     return Padding(
       padding: const EdgeInsets.only(top: 10, bottom: 10),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -1543,17 +1549,18 @@ class _AssistantMessage extends StatelessWidget {
         if (hasBody && !onTeam)
           Appear(
             child: Container(
-              padding: const EdgeInsets.fromLTRB(16, 13, 14, 8),
-              decoration: BoxDecoration(
+              padding: soft ? const EdgeInsets.symmetric(horizontal: 4) : const EdgeInsets.fromLTRB(16, 13, 14, 8),
+              decoration: soft ? null : BoxDecoration(
                 color: tone == c.mint ? scheme.surface : Color.alphaBlend(tone.withValues(alpha: 0.08), scheme.surface),
                 borderRadius: BorderRadius.circular(22),
                 border: Border.all(color: tone.withValues(alpha: tone == c.mint ? 0.55 : 1)),
               ),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Row(children: [
+                if (showKicker) Row(children: [
                   Container(width: 7, height: 7, decoration: BoxDecoration(color: tone, shape: BoxShape.circle)),
                   const SizedBox(width: 7),
-                  Text(kicker.toUpperCase(), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.7, color: tone)),
+                  Text(soft ? kicker : kicker.toUpperCase(),
+                      style: TextStyle(fontSize: soft ? 13 : 11, fontWeight: soft ? FontWeight.w500 : FontWeight.w700, letterSpacing: soft ? 0 : 0.7, color: tone)),
                 ]),
                 inner,
               ]),
