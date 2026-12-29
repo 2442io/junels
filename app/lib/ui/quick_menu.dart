@@ -1,4 +1,4 @@
-// Schnellmenü im Design „Begleiter“: sechs Zeilen statt vieler Kacheln.
+// Schnellmenü im Design „Begleiter“: Bereiche und Ziele. Das Blatt selbst steht in quick_sheet.dart.
 // Am Handy öffnet es der Knopf links in der Eingabeleiste; am Mac steht es als schmale Symbolleiste am Rand.
 
 import 'package:flutter/material.dart';
@@ -23,6 +23,7 @@ import 'history_page.dart';
 import 'recipes_page.dart';
 import 'tour.dart';
 import 'profile_picker.dart';
+import 'quick_sheet.dart';
 import 'scan.dart';
 import 'settings_page.dart' show openSettings;
 import 'sidebar.dart';
@@ -75,7 +76,7 @@ List<MenuGroup> menuGroups(AppController app) {
       if (canScanCodes) MenuTarget(Icons.qr_code_scanner, tr('Code scannen'), (c) => scanCodeAndAsk(c)),
       MenuTarget(Icons.flag_outlined, tr('Ziele'), openGoals,
           badge: app.goals.overdueCount() > 0 ? '${app.goals.overdueCount()}' : null,
-          hint: app.goals.overdueCount() > 0 ? '${app.goals.overdueCount()} ${tr('Schritte überfällig')}' : null),
+          hint: switch (app.goals.overdueCount()) { 0 => null, 1 => tr('1 Schritt überfällig'), final n => '$n ${tr('Schritte überfällig')}' }),
       MenuTarget(Icons.route_outlined, tr('Gelernte Wege'), openRecipes),
       sec(AppSection.prompts),
       MenuTarget(Icons.lightbulb_outline, tr('Ideen zum Ausprobieren'), openIdeas),
@@ -124,7 +125,7 @@ List<MenuGroup> menuGroups(AppController app) {
   ];
 }
 
-Widget _badge(BuildContext context, String n) {
+Widget menuBadge(BuildContext context, String n) {
   final c = AppColors.of(context);
   // feste eigene Breite: in einer Listenzeile darf die Plakette nicht die ganze Zeile füllen
   return UnconstrainedBox(
@@ -140,7 +141,10 @@ Widget _badge(BuildContext context, String n) {
 
 /// Warum die Figur gerade rot, gelb oder violett ist – mit dem Weg dorthin.
 class MoodReason {
-  const MoodReason(this.color, this.icon, this.title, this.sub, this.open);
+  const MoodReason(this.color, this.icon, this.title, this.sub, this.open, {this.conv});
+
+  /// Der Chat, um den es geht (falls es einer ist).
+  final Conversation? conv;
   final Color color;
   final IconData icon;
   final String title, sub;
@@ -148,7 +152,7 @@ class MoodReason {
 }
 
 /// Die Gründe hinter dem Zustand der Figur (höchstens vier, Wichtigstes zuerst).
-List<MoodReason> moodReasons(AppController app, AppColors c) {
+List<MoodReason> moodReasons(AppController app, AppColors c, {int max = 4, bool todo = true}) {
   final warn = <MoodReason>[], ask = <MoodReason>[], info = <MoodReason>[];
   void openConv(BuildContext context, Conversation x) {
     Navigator.of(context).popUntil((r) => r.isFirst);
@@ -161,18 +165,18 @@ List<MoodReason> moodReasons(AppController app, AppColors c) {
     final title = app.isLocked(x) ? tr('Privater Chat') : tr(x.title);
     switch (app.hintFor(x)) {
       case ChatHint.error:
-        warn.add(MoodReason(c.red, Icons.error_outline, title, app.isLocked(x) ? tr('Etwas hat nicht geklappt') : TodayPanel.snippet(x, max: 70), (ctx) => openConv(ctx, x)));
+        warn.add(MoodReason(c.red, Icons.error_outline, title, app.isLocked(x) ? tr('Etwas hat nicht geklappt') : TodayPanel.snippet(x, max: 70), (ctx) => openConv(ctx, x), conv: x));
       case ChatHint.action:
-        ask.add(MoodReason(c.amber, Icons.touch_app_outlined, title, tr('wartet auf deine Freigabe'), (ctx) => openConv(ctx, x)));
+        ask.add(MoodReason(c.amber, Icons.touch_app_outlined, title, tr('wartet auf deine Freigabe'), (ctx) => openConv(ctx, x), conv: x));
       case ChatHint.question:
-        ask.add(MoodReason(c.amber, Icons.help_outline, title, tr('Belvin hat eine Rückfrage'), (ctx) => openConv(ctx, x)));
+        ask.add(MoodReason(c.amber, Icons.help_outline, title, tr('Belvin hat eine Rückfrage'), (ctx) => openConv(ctx, x), conv: x));
       case ChatHint.answer:
-        info.add(MoodReason(c.violet, Icons.mark_chat_unread_outlined, title, tr('neue Antwort'), (ctx) => openConv(ctx, x)));
+        info.add(MoodReason(c.violet, Icons.mark_chat_unread_outlined, title, tr('neue Antwort'), (ctx) => openConv(ctx, x), conv: x));
       default:
         break;
     }
   }
-  if (app.todoCount > 0) {
+  if (todo && app.todoCount > 0) {
     ask.add(MoodReason(c.amber, Icons.notifications_active_outlined, app.todoCount == 1 ? tr('Eine Mitteilung wartet') : '${app.todoCount} ${tr('Mitteilungen warten')}',
         tr('Erinnerungen, Freigaben und Gedächtnis-Einträge'), (ctx) => openSection(ctx, AppSection.inbox)));
   }
@@ -183,20 +187,88 @@ List<MoodReason> moodReasons(AppController app, AppColors c) {
       openSection(ctx, AppSection.chat);
     }));
   }
-  return [...warn, ...ask, ...info].take(4).toList();
+  return [...warn, ...ask, ...info].take(max).toList();
 }
 
 /// Schnellmenü als Blatt von unten (Handy und Unterseiten).
 Future<void> showQuickMenu(BuildContext context) async {
   final app = AppScope.read(context);
+  // vor dem Öffnen merken: danach liegt das Blatt oben und keine Seite ist mehr „aktuell“
+  final here = ShellControls.activeActions;
+  final picked = await (MediaQuery.sizeOf(context).width >= 700 ? _wideSheet(context, app, here) : _phoneSheet(context, app, here));
+  if (!context.mounted || picked == null) return;
+  if (picked == 'inbox') return openSection(context, AppSection.inbox);
+  if (picked == 'history') return openHistory(context);
+  if (picked == 'model') return openSettings(context, section: 'models');
+  if (picked == 'version') return openUpdates(context);
+  if (picked is QuickHit) return picked.open(context);
+  if (picked is NextThing) return picked.open?.call(context);
+  if (picked is QuickAsk) {
+    openSection(context, AppSection.chat);
+    app.newConversation();
+    if (app.canChat) {
+      app.send(picked.text);
+    } else {
+      // noch kein Modell: der Text geht nicht verloren, er wartet im Eingabefeld
+      app.pendingInput.value = picked.text;
+    }
+    return;
+  }
+  if (picked == 'home') {
+    Navigator.of(context).popUntil((r) => r.isFirst);
+    app.goHome();
+    return;
+  }
+  if (picked == 'agent') {
+    // erst zum Chat (dort gilt der gewählte Agent), dann das Agent-Blatt
+    final nav = Navigator.of(context);
+    nav.popUntil((r) => r.isFirst);
+    await openProfilePicker(ShellControls.navigatorKey.currentContext ?? nav.context);
+    return;
+  }
+  if (picked == 'scan') {
+    // app ist oben schon gelesen – nicht vom (womöglich schon geschlossenen) Kontext abhängen
+    Navigator.of(context).popUntil((r) => r.isFirst);
+    await scanWithApp(app);
+    return;
+  }
+  if (picked is PageActionHandle) picked.run();
+  if (picked == 'write' || picked == 'talk') {
+    final nav = Navigator.of(context);
+    nav.popUntil((r) => r.isFirst);
+    if (picked == 'write') {
+      WidgetsBinding.instance.addPostFrameCallback((_) => ShellControls.openInput?.call());
+    } else {
+      final ctx = ShellControls.navigatorKey.currentContext ?? nav.context;
+      if (ctx.mounted) openConversation(ctx, inChat: app.current != null && app.current!.entries.isNotEmpty && app.current!.id != AppController.feedId);
+    }
+    return;
+  }
+  if (picked is MoodReason) picked.open(context);
+  if (picked is MenuTarget) picked.open(context);
+}
+
+/// Handy: das weiche Blatt mit der einen Sache oben (quick_sheet.dart).
+Future<Object?> _phoneSheet(BuildContext context, AppController app, List<PageActionHandle> here) => showModalBottomSheet<Object>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      backgroundColor: AppColors.of(context).canvas,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(34))),
+      clipBehavior: Clip.antiAlias,
+      builder: (_) => QuickSheet(app: app, here: here),
+    );
+
+/// Breite Fenster (Mac, Tablet): das bisherige Blatt.
+Future<Object?> _wideSheet(BuildContext context, AppController app, List<PageActionHandle> here) {
   // Benachrichtigungen stehen oben als Glocke – unten nicht noch einmal
   final groups = [for (final g in menuGroups(app)) if (g.icon != Icons.notifications_none) g];
   final search = TextEditingController();
   var query = '';
   var open = -1;
   final reasons = moodReasons(app, AppColors.of(context));
-  final here = ShellControls.activeActions;
-  final picked = await showModalBottomSheet<Object>(
+  return showModalBottomSheet<Object>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
@@ -241,7 +313,7 @@ Future<void> showQuickMenu(BuildContext context) async {
                           decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: c.amber.withValues(alpha: 0.6))),
                           child: Row(mainAxisSize: MainAxisSize.min, children: [
                             Text('v$appVersion', style: TextStyle(fontFamily: Ui.mono, fontSize: 11.5, color: c.amber, fontWeight: FontWeight.w600)),
-                            if (app.updates.available.value != null) ...[const SizedBox(width: 6), _badge(ctx, '1')],
+                            if (app.updates.available.value != null) ...[const SizedBox(width: 6), menuBadge(ctx, '1')],
                           ]),
                         ),
                       ),
@@ -435,7 +507,7 @@ Future<void> showQuickMenu(BuildContext context) async {
                           maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: hint.isEmpty ? c.muted : c.amber, fontWeight: hint.isEmpty ? null : FontWeight.w600));
                     }),
                     trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                      if (groups[i].badge != null) _badge(ctx, groups[i].badge!),
+                      if (groups[i].badge != null) menuBadge(ctx, groups[i].badge!),
                       const SizedBox(width: 6),
                       Icon(groups[i].targets.length == 1 ? Icons.chevron_right : (open == i ? Icons.expand_less : Icons.expand_more), size: 20, color: c.muted),
                     ]),
@@ -452,7 +524,7 @@ Future<void> showQuickMenu(BuildContext context) async {
                             leading: Icon(t.icon, size: 19, color: c.muted),
                             title: Text(t.title, style: const TextStyle(fontSize: 15)),
                             subtitle: t.badge == null || (t.hint ?? '').isEmpty ? null : Text(t.hint!, style: TextStyle(fontSize: 12, color: c.amber)),
-                            trailing: t.badge == null ? null : _badge(ctx, t.badge!),
+                            trailing: t.badge == null ? null : menuBadge(ctx, t.badge!),
                             onTap: () => Navigator.pop(ctx, t),
                           ),
                       ]),
@@ -466,44 +538,6 @@ Future<void> showQuickMenu(BuildContext context) async {
       );
     }),
   );
-  if (!context.mounted || picked == null) return;
-  if (picked == 'inbox') return openSection(context, AppSection.inbox);
-  if (picked == 'history') return openHistory(context);
-  if (picked is QuickHit) return picked.open(context);
-  if (picked == 'home') {
-    Navigator.of(context).popUntil((r) => r.isFirst);
-    app.goHome();
-    return;
-  }
-  if (picked == 'agent') {
-    // erst zum Chat (dort gilt der gewählte Agent), dann das Agent-Blatt
-    final nav = Navigator.of(context);
-    nav.popUntil((r) => r.isFirst);
-    await openProfilePicker(ShellControls.navigatorKey.currentContext ?? nav.context);
-    return;
-  }
-  if (picked == 'scan') {
-    // app ist oben schon gelesen – nicht vom (womöglich schon geschlossenen) Kontext abhängen
-    Navigator.of(context).popUntil((r) => r.isFirst);
-    await scanWithApp(app);
-    return;
-  }
-  if (picked == 'model') return openSettings(context, section: 'models');
-  if (picked == 'version') return openUpdates(context);
-  if (picked is PageActionHandle) picked.run();
-  if (picked == 'write' || picked == 'talk') {
-    final nav = Navigator.of(context);
-    nav.popUntil((r) => r.isFirst);
-    if (picked == 'write') {
-      WidgetsBinding.instance.addPostFrameCallback((_) => ShellControls.openInput?.call());
-    } else {
-      final ctx = ShellControls.navigatorKey.currentContext ?? nav.context;
-      if (ctx.mounted) openConversation(ctx, inChat: app.current != null && app.current!.entries.isNotEmpty && app.current!.id != AppController.feedId);
-    }
-    return;
-  }
-  if (picked is MoodReason) picked.open(context);
-  if (picked is MenuTarget) picked.open(context);
 }
 
 /// Mac: das Schnellmenü als schmale Symbolleiste. Eine Zeile mit mehreren Zielen öffnet ein kleines Menü.
@@ -531,7 +565,7 @@ class QuickRail extends StatelessWidget {
                 decoration: BoxDecoration(color: on ? c.mint.withValues(alpha: 0.16) : Colors.transparent, borderRadius: BorderRadius.circular(12)),
                 child: Icon(icon, size: 20, color: on ? c.mint : Theme.of(context).colorScheme.onSurface),
               ),
-              if (badge != null) Positioned(right: -2, top: -2, child: _badge(context, badge)),
+              if (badge != null) Positioned(right: -2, top: -2, child: menuBadge(context, badge)),
             ]),
           ),
         );
@@ -550,7 +584,7 @@ class QuickRail extends StatelessWidget {
                     Icon(t.icon, size: 18, color: c.muted),
                     const SizedBox(width: 12),
                     Expanded(child: Text(t.title)),
-                    if (t.badge != null) _badge(context, t.badge!),
+                    if (t.badge != null) menuBadge(context, t.badge!),
                   ]),
                 ),
             ],

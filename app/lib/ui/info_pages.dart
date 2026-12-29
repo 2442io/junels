@@ -22,6 +22,11 @@ const changelog = <(String, List<String>)>[
   ('1.233.1', [
     'Chat nutzt breite Fenster: Verlauf und Eingabefeld wachsen am Mac mit der Fensterbreite mit (bisher fest 820 breit) – links und rechts bleibt nur ein schmaler Rand. Bei sehr breiten Fenstern ist bei 1400 Schluss, damit Zeilen lesbar bleiben',
   ]),
+  ('1.247.0', [
+    'Neues Schnellmenü am Handy: Oben steht die eine Sache, die als Nächstes auf dich wartet. „Später“ zeigt die nächste, Erinnerungen und Merkvorschläge erledigst du gleich dort',
+    'Darunter Schreiben, Sprechen, Agent und Scannen, dann sechs Bereiche. Ein Tipp öffnet den Bereich im Menü, der Pfeil führt zurück',
+    'Ein Feld für alles: Tippen durchsucht Menü, Hilfe, Chats und Wissen, Senden fragt Belvin',
+  ]),
   ('1.246.0', [
     'Endkontrolle für jede Antwort, auch von Teams und Skills: Datumsangaben, Fristen, Wochentage, Rechnungen, Tabellensummen, doppelte Einträge, verlangte Anzahl, Preisgrenze und verlangte Quellen werden nach festen Regeln geprüft – ohne Modell',
     'Eindeutige Fehler werden gleich berichtigt, z. B. „6 Monate im Voraus (Juni 2026)“ bei einem Termin im Mai 2027. Was sich nicht klären lässt, steht sichtbar unter der Antwort',

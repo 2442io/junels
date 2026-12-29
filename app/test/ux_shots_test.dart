@@ -14,7 +14,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/painting.dart' show debugDisableShadows;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:offline_agent/ui/quick_menu.dart' show menuGroups;
 import 'package:offline_agent/ui/quick_nav.dart' show QuickFabLayer;
+import 'package:offline_agent/ui/quick_sheet.dart' show QuickSheet, nextThings;
 import 'package:offline_agent/ui/nav.dart' show ShellControls;
 import 'package:offline_agent/data/models.dart';
 import 'package:offline_agent/state/app_controller.dart';
@@ -635,6 +637,10 @@ void main() {
       'b2_alle': (const Size(412, 2200), home()), // ganzes Startbild: Karten, Suche, Themen-Reiter, Liste
       'b3_menue': (const Size(412, 900), home()),
       'b3b_menue_offen': (const Size(412, 900), home()),
+      'b3c_menue_spaeter': (const Size(412, 900), home()),
+      'b3d_menue_suche': (const Size(412, 900), home()),
+      'b3e_menue_klein': (const Size(320, 568), home()),
+      'b3f_menue_tablet': (const Size(900, 1000), home()),
       'b4_sache': (const Size(412, 900), home(chat: 'c5')),
       'b4b_tippen': (const Size(412, 900), home()),
       'b4c_suchen': (const Size(412, 900), home()),
@@ -871,6 +877,37 @@ void main() {
     };
     final steps = <String, Future<void> Function()>{
       'b3_menue': () => tester.tap(find.byTooltip('Schnellmenü – ziehen zum Verschieben').first),
+      'b3e_menue_klein': () => tester.tap(find.byTooltip('Schnellmenü – ziehen zum Verschieben').first),
+      'b3f_menue_tablet': () => tester.tap(find.byTooltip('Schnellmenü – ziehen zum Verschieben').first),
+      'b3c_menue_spaeter': () async {
+        await tester.tap(find.byTooltip('Schnellmenü – ziehen zum Verschieben').first);
+        for (var i = 0; i < 5; i++) {
+          await tester.pump(const Duration(milliseconds: 120));
+        }
+        // jedes Ziel des Menüs muss über eine Kachel erreichbar sein
+        for (final (tile, n) in [('Extensions', 0), ('Gespräch', 1), ('Wissen', 2), ('Teams', 3), ('Einstellungen', 4)]) {
+          await tester.ensureVisible(find.text(tile).last);
+          await tester.tap(find.text(tile).last);
+          await tester.pump(const Duration(milliseconds: 300));
+          for (final t in menuGroups(app)[n].targets) {
+            // ignore: avoid_print
+            print('Bild-Ziel $tile / ${t.title}: ${find.descendant(of: find.byType(QuickSheet), matching: find.text(t.title)).evaluate().isNotEmpty ? 'ok' : 'FEHLT error'}');
+          }
+          await tester.tap(find.byTooltip('Schnellmenü schließen'));
+          await tester.pump(const Duration(milliseconds: 300));
+        }
+        // ignore: avoid_print
+        print('Bild-Wartend: ${nextThings(app, AppColors.slate).map((x) => '${x.kind} | ${x.title} | ${x.action}').join(' ;; ')}');
+        await tester.ensureVisible(find.text('Später'));
+        await tester.tap(find.text('Später'));
+      },
+      'b3d_menue_suche': () async {
+        await tester.tap(find.byTooltip('Schnellmenü – ziehen zum Verschieben').first);
+        for (var i = 0; i < 5; i++) {
+          await tester.pump(const Duration(milliseconds: 120));
+        }
+        await tester.enterText(find.descendant(of: find.byType(QuickSheet), matching: find.byType(TextField)), 'team');
+      },
       'b3b_menue_offen': () async {
         await tester.tap(find.byTooltip('Schnellmenü – ziehen zum Verschieben').first);
         for (var i = 0; i < 5; i++) {

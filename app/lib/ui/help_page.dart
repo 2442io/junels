@@ -68,7 +68,7 @@ An der Antwort steht klein, welche Rolle gearbeitet hat.
 
 **Rückfragen gesammelt** – fehlt etwas, fragt Belvin alles auf einmal. Unter der Antwort steht dann ein kleines Formular: ausfüllen, „Antworten“ – leere Felder entscheidet Belvin selbst.
 
-**Team & Freigaben** (Schnellmenü → Benachrichtigungen & Verlauf, oder in den Benachrichtigungen bei „Zu tun“): was gerade läuft, was auf dein OK wartet – mit dem Urteil der Kontrolle und dem Knopf **Freigeben** –, und was in den letzten 7 Tagen fertig wurde. Nichts geht raus ohne dein OK.
+**Team & Freigaben** (Schnellmenü → **Teams**, am Mac Benachrichtigungen & Verlauf, oder in den Benachrichtigungen bei „Zu tun“): was gerade läuft, was auf dein OK wartet – mit dem Urteil der Kontrolle und dem Knopf **Freigeben** –, und was in den letzten 7 Tagen fertig wurde. Nichts geht raus ohne dein OK.
 
 Kontrolle und Fachrollen lassen sich dort oder unter Einstellungen → KI → Agent abschalten. Die Kontrolle braucht etwas Rechenzeit – am Handy prüft sie nur echte Arbeitsergebnisse (Entwürfe, Dateien, längere Ausarbeitungen), nicht Plaudern oder kurze Antworten.''',
   ),
@@ -115,7 +115,7 @@ Eine Anweisung, die beim Start nach Webseite, Text … fragt, ist ein **Skill mi
     summary: 'Skills, Automatisierung, Gadgets (Mini-Apps) und Code scannen an einem Ort – durchsuchen und filtern.',
     keywords: 'extensions erweiterungen gadgets gadget galerie code scannen skills automatisierung automatik store appstore app-store teilen team bibliothek übernehmen installieren update fassung',
     open: 'gallery',
-    body: '''**Extensions** (Schnellmenü ganz oben, am Mac in der Leiste) sammeln alles, was Belvin zusätzlich kann: **Skills**, **Automatisierung** (geplant, beobachtet, Abläufe), **Gadgets** und **Werkzeuge** wie *Code scannen*, *Ziele* oder *Vorlagen*. Oben legst du Neues an, darunter suchst du über alles und filterst nach Art. „Verwalten ›“ führt in die ausführliche Seite.
+    body: '''**Extensions** (im Schnellmenü, am Mac in der Leiste) sammeln alles, was Belvin zusätzlich kann: **Skills**, **Automatisierung** (geplant, beobachtet, Abläufe), **Gadgets** und **Werkzeuge** wie *Code scannen*, *Ziele* oder *Vorlagen*. Oben legst du Neues an, darunter suchst du über alles und filterst nach Art. „Verwalten ›“ führt in die ausführliche Seite.
 
 Die **Gadgets** (früher „Galerie“) öffnest du über Extensions → Gadgets oder **Dokumente → Gadgets**:
 
@@ -175,7 +175,7 @@ Das Ergebnis kommt über den Abgleich auf alle Geräte und in die Benachrichtigu
     title: 'Geführte Tour',
     summary: 'Belvin führt dich durch die App und springt dabei in die Bereiche.',
     keywords: 'tour führung rundgang neuigkeiten neu version was ist neu zeigen',
-    body: '''Schnellmenü → **Geführte Tour**: die ganze Tour, nur die Neuigkeiten der letzten Version oder alles seit deiner letzten Tour. Belvin öffnet dabei die echten Bereiche – du kannst dich dort umsehen, scrollen und antippen, die Sprechblase bleibt stehen. **Weiter** springt zum nächsten Bereich, **Beenden** bringt dich zur Startseite zurück.
+    body: '''Schnellmenü → **Einstellungen** → **Geführte Tour**: die ganze Tour, nur die Neuigkeiten der letzten Version oder alles seit deiner letzten Tour. Belvin öffnet dabei die echten Bereiche – du kannst dich dort umsehen, scrollen und antippen, die Sprechblase bleibt stehen. **Weiter** springt zum nächsten Bereich, **Beenden** bringt dich zur Startseite zurück.
 
 Du kannst Belvin auch einfach fragen: „Zeig mir die Gadgets“ oder „Wo finde ich die Dokumente?“ – dann öffnet Belvin den Bereich.''',
   ),
