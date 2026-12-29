@@ -932,6 +932,9 @@ class AppSettings {
   List<String> avoidIngredients; // Meide-Liste: beim Scannen von Produkten davor warnen (z. B. Magermilchpulver)
   /// Auf später verschoben: Kennung → {u: bis wann, a: seit wann}
   Map<String, dynamic> snoozed = {};
+
+  /// Geführter erster Auftrag: Chat, in dem er läuft ('' = keiner).
+  String firstTask = '';
   Map<String, dynamic>? notifyPrefs; // Benachrichtigungen: Arten aus, Ruhezeit, Infos gesammelt
   String countryCode; // Landesvorwahl für WhatsApp (ohne +)
   List<Map<String, String>> watchFolders; // überwachte Ordner → Wissensbasis {id, name}
@@ -1084,6 +1087,7 @@ class AppSettings {
         'teamRoles': teamRoles,
         'teamControl': teamControl,
         if (snoozed.isNotEmpty) 'snoozed': snoozed,
+        if (firstTask.isNotEmpty) 'firstTask': firstTask,
         if (notifyPrefs != null) 'notifyPrefs': notifyPrefs,
         'countryCode': countryCode,
         'watchFolders': watchFolders,
@@ -1236,7 +1240,7 @@ class AppSettings {
         callTemplates: [
           for (final t in (j['callTemplates'] as List?) ?? const []) if (t is Map) Map<String, dynamic>.from(t),
         ],
-      )..snoozed = {...?(j['snoozed'] as Map?)?.cast<String, dynamic>()}.._migrateTools((j['toolsVersion'] as num?)?.toInt() ?? 1);
+      )..snoozed = {...?(j['snoozed'] as Map?)?.cast<String, dynamic>()}..firstTask = j['firstTask'] as String? ?? ''.._migrateTools((j['toolsVersion'] as num?)?.toInt() ?? 1);
 
   static const toolsVersion = 23;
   static const deviceTools = ['weather', 'news', 'contacts_search', 'compose_email', 'compose_whatsapp', 'call_phone', 'calendar_add', 'calendar_list', 'file_search', 'file_rename', 'file_move'];

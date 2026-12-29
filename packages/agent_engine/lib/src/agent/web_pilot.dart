@@ -191,6 +191,7 @@ class WebPilot {
     this.onThinking,
     this.isStopped,
     this.userNotes,
+    this.hold,
     this.confirmSubmit,
     this.maxSteps = 18,
     this.maxPageChars = 7000,
@@ -217,6 +218,9 @@ class WebPilot {
 
   /// Nachrichten, die der Nutzer während der Arbeit geschrieben hat (werden abgeholt und in den Verlauf übernommen)
   final List<String> Function()? userNotes;
+
+  /// Angehalten? Wartet, bis es weitergeht. true = der Nutzer hat inzwischen etwas anderes gesagt (neu überlegen).
+  final Future<bool> Function()? hold;
 
   /// Vor einem verbindlichen Klick (buchen, bestellen, absenden …) den Nutzer fragen. true = er stimmt zu.
   /// Diese Sperre liegt im Gerüst, nicht im Ermessen des Modells.
@@ -498,6 +502,7 @@ class WebPilot {
     var hint = '';
     var n = 0;
     while (n < maxSteps) {
+      await hold?.call();
       if (isStopped?.call() ?? false) return PilotOutcome('stopp', '', n);
       _notes(history);
       onThinking?.call(n + 1);
@@ -527,6 +532,9 @@ class WebPilot {
           return PilotOutcome(plain ? 'frage' : 'fehler', plain ? t : '', n);
         }
       }
+      // Angehalten, während das Modell überlegte: nichts ausführen, bevor es weitergeht – mit neuer Vorgabe neu überlegen
+      if (await hold?.call() ?? false) continue;
+      if (isStopped?.call() ?? false) return PilotOutcome('stopp', '', n);
       n++;
       hint = '';
       switch (d.action) {

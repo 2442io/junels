@@ -31,6 +31,7 @@ import 'update_page.dart';
 import 'top_notice.dart';
 import 'tour.dart';
 import 'junels_bell.dart';
+import 'change_view.dart' show confirmChange;
 import 'chat_tabs.dart';
 import 'gadget_tester.dart' show testGadgetPage;
 import 'theme.dart';
@@ -310,22 +311,7 @@ class _HomeShellState extends State<HomeShell> {
     }
   }
 
-  Future<bool> _confirm(String title, String detail) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
-        icon: const Icon(Icons.help_outline),
-        title: Text(title),
-        content: Text(detail),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Nein'))),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Ja, ausführen'))),
-        ],
-      ),
-    );
-    return ok ?? false;
-  }
+  Future<bool> _confirm(String title, String detail) => confirmChange(context, title, detail);
 
   /// Freigabe je Website: Nein / Einmal / Immer auf dieser Seite
   Future<String> _choice(String title, String detail) async {

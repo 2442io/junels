@@ -71,7 +71,10 @@ class ToolContext {
   /// Wartezeit auf die Antwort des Nutzers („Internet erlauben?“) – zählt weder für Werkzeug-Zeitlimits noch fürs Zeitbudget.
   final Stopwatch _asking = Stopwatch();
   int _asks = 0;
-  Duration get waited => _asking.elapsed;
+  Duration get waited => _asking.elapsed + held;
+
+  /// Zeit, in der der Nutzer den Auftrag angehalten hat – zählt ebenfalls nicht als Arbeitszeit.
+  Duration held = Duration.zero;
   bool get waiting => _asking.isRunning;
 
   /// Wirft [ToolException], wenn der Nutzer den Zugriff ablehnt.
@@ -95,6 +98,9 @@ class ToolContext {
   /// Aktion als Entwurf vorschlagen (E-Mail, WhatsApp): Die App zeigt eine Karte mit „Senden“,
   /// der Nutzer gibt mit einem Tipp frei. null = keine Karten möglich (dann direkt öffnen).
   final void Function(Map<String, String> action)? propose;
+
+  /// Land des Nutzers (at, de, ch) – die Websuche ergänzt es bei Fragen zu Recht und Behörden.
+  String country = '';
 
   /// Ursprüngliche Bitte des Nutzers (setzt der Agent; z. B. „… mit Bildern“).
   String userRequest = '';

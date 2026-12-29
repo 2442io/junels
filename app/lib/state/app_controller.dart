@@ -319,6 +319,12 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     return steps.every((s) => s.$2) ? const [] : steps;
   }
 
+  /// Geführter erster Auftrag: in diesem Chat zeigt eine Karte, was gerade passiert ('' = beenden).
+  void setFirstTask(String chatId) {
+    settings.firstTask = chatId;
+    unawaited(saveSettingsNow());
+  }
+
   /// Sehr knappes Werkzeug-Budget (1–4 Aufrufe je Auftrag): damit bricht Belvin die meisten Aufträge ab.
   int? get tightBudget {
     final n = guard.maxToolCalls;
@@ -3340,6 +3346,51 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
+  // ---- Laufende Aufgabe anhalten und umlenken (Chat, Begleiten, Team)
+  /// Das Team, das gerade im angezeigten Chat arbeitet.
+  TeamRun? get teamHere {
+    final r = teamBoard.run;
+    return r != null && r.phase != TeamPhase.done && r.chatId.isNotEmpty && r.chatId == current?.id ? r : null;
+  }
+
+  bool _pilotPaused = false;
+  bool get _mainHere => running && runningConvId != null && runningConvId == current?.id;
+  bool get canPauseHere => teamHere != null || (_mainHere && (_pilotRunning || (_runner?.isActive ?? false)));
+  bool get pausedHere => teamHere?.paused ?? (_mainHere && (_pilotRunning ? _pilotPaused : (_runner?.isPaused ?? false)));
+
+  void pauseHere() {
+    if (teamHere != null) return pauseTeam();
+    if (!canPauseHere) return;
+    _pilotRunning ? _pilotPaused = true : _runner?.pause();
+    appLog('Agent', 'angehalten');
+    notifyListeners();
+  }
+
+  void resumeHere() {
+    if (teamHere != null) return resumeTeam();
+    _pilotPaused = false;
+    _runner?.resume();
+    appLog('Agent', 'arbeitet weiter');
+    notifyListeners();
+  }
+
+  /// Neue Vorgabe ans laufende Team: Wer gerade arbeitet, bekommt sie sofort, alle danach mit ihrem Auftrag.
+  void _steerTeam(TeamRun run, Conversation conv, String text) {
+    run.notes.add(text);
+    for (final r in _teamRunners) {
+      r.addNote(text);
+    }
+    final i = conv.entries.lastIndexWhere((e) => e.role == 'assistant');
+    conv.entries.insert(i < 0 ? conv.entries.length : i, ChatEntry(role: 'user', text: text));
+    appLog('Team', 'Neue Vorgabe während der Arbeit: $text');
+    if (run.paused) {
+      resumeTeam();
+    } else {
+      teamBoard.touch();
+      notifyListeners();
+    }
+  }
+
   void resumeTeam() {
     final r = teamBoard.run;
     if (r == null) return;
@@ -3475,6 +3526,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       ..device = sync.config.deviceName
       ..chatId = c.id
       ..way = team.way
+      ..land = isOfficialTopic('$task ${team.briefing}') ? countryRule(countryFor(task, homeCountry)) : ''
       ..lead = leadProfile == null ? '' : teamShownName(leadProfile.name);
     running0 = run;
     answer.team = {'id': team.id, 'run': run.id};
@@ -3562,7 +3614,9 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         if (const {'pdf', 'pptx', 'docx', 'xlsx', 'image', 'file'}.contains(a.kind) && !answer.files.contains(a.content)) answer.files.add(a.content);
         notifyListeners();
       },
-    )..userRequest = task;
+    )
+      ..userRequest = task
+      ..country = homeCountry;
 
     // [hub]: Die Rolle läuft als Skill der Leitung – gleiches Gespräch, gleiche Leitung, dazu die Anleitung und nur die
     // Werkzeuge dieser Rolle. [m] null = die Leitung arbeitet ganz ohne Rolle.
@@ -3612,7 +3666,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       _teamRunners.add(r);
       var out = '';
       try {
-        await for (final ev in r.run(history: hub ?? const [], userInput: sub, context: ctx)) {
+        await for (final ev in r.run(history: hub ?? const [], userInput: '$sub${run.extraText}', context: ctx)) {
           if (ev is FinalAnswer) out = ev.text;
           // im Log nachvollziehbar, ob ein Mitglied wirklich nachgeschlagen hat und ob es geklappt hat
           if (ev is ToolResult) {
@@ -3993,7 +4047,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   /// Anfrage ans Modell ohne Werkzeuge (Leitung, Prüfer, Mitglieder ohne Werkzeuge).
   Future<String> _teamAsk(AgentBackend eng, String system, String user, {int maxTokens = 900, double temperature = 0.3, List<ChatMessage> history = const []}) async {
     final buf = StringBuffer();
-    final msgs = [if (system.trim().isNotEmpty) ChatMessage('system', system), ...history, ChatMessage('user', user)];
+    final msgs = [if (system.trim().isNotEmpty) ChatMessage('system', system), ...history, ChatMessage('user', '$user${teamBoard.run?.extraText ?? ''}')];
     await for (final ev in eng.generate(skipThinking(await eng.formatChat(msgs)), sampling: SamplingParams(temperature: temperature), maxTokens: maxTokens)) {
       if (ev is TokenEvent) buf.write(ev.text);
       if (_teamStop) break;
@@ -6884,6 +6938,22 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     return msg;
   }
 
+  /// Vorherige Fassung desselben Entwurfs in diesem Chat (gleiche Art, gleicher Empfänger, anderer Text).
+  String? previousDraft(ChatEntry entry, Map<String, String> a) {
+    final conv = conversations.where((c) => c.entries.contains(entry)).firstOrNull;
+    if (conv == null) return null;
+    String who(Map<String, String> x) => ((x['to'] ?? '').isNotEmpty ? x['to']! : x['name'] ?? '').trim().toLowerCase();
+    for (var i = conv.entries.indexOf(entry) - 1; i >= 0; i--) {
+      for (final x in conv.entries[i].actions.reversed) {
+        if (x['type'] != a['type'] || who(x) != who(a) || (x['body'] ?? '').trim().isEmpty) continue;
+        // schon verschickt = eine andere Nachricht, keine frühere Fassung
+        if (x['status'] == 'sent' || x['status'] == 'opened' || x['body'] == a['body']) return null;
+        return x['body'];
+      }
+    }
+    return null;
+  }
+
   Future<void> updateAction(ChatEntry entry, int index, Map<String, String> changes) async {
     entry.actions[index].addAll(changes);
     final conv = conversations.where((c) => c.entries.contains(entry)).firstOrNull;
@@ -9656,6 +9726,20 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
+  /// Verschiebe-Vorschlag zu einer Mitteilung (solange die App ihn noch kennt): Kennung, Titel und Vorher/Nachher.
+  ({String id, String detail})? moveProposal(InboxItem i) {
+    if (i.source != 'watch:event') return null;
+    for (final MapEntry(:key, value: h) in _eventHints.entries) {
+      final e = h.event, to = h.moveTo;
+      if (h.kind != 'conflict' || e == null || to == null || h.title != i.title || h.body != i.body) continue;
+      final moved = CalendarEvent(e.title, to, to.add(e.end.difference(e.begin)), allDay: e.allDay, location: e.location);
+      return (id: key, detail: '→ ${formatEvent(e)}  ⇒  ${formatEvent(moved)}');
+    }
+    return null;
+  }
+
+  Future<void> acceptMove(String id) => _eventHintAction('calmove', id);
+
   /// Antwort auf einen Wächter-Hinweis aus der Mitteilung
   Future<void> _eventHintAction(String what, String id) async {
     final h = _eventHints[id];
@@ -10528,11 +10612,49 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         : {'ok': false, 'notes': [...open, if (before?['fixed'] == false) ...earlier], 'fixed': false};
   }
 
+  /// Land des Nutzers laut Einstellungen (Vorwahl): at, de, ch oder ''.
+  String get homeCountry => countryOfDialCode(settings.countryCode);
+
+  /// Nennt die Antwort Stellen aus dem falschen Land (z. B. „Deutsche Rentenversicherung“ für Österreich)?
+  /// Mit Fundstellen wird sie einmal neu geschrieben, ohne Fundstellen zurückgehalten – falsche Regeln schaden mehr als keine.
+  Future<void> _countryCheck(AgentBackend? eng, Conversation conv, String input, ChatEntry answer, String evidence) async {
+    final said = [for (final e in conv.entries) if (e.role == 'user') e.text].reversed.take(2).join(' ');
+    final q = '$input $said';
+    final land = countryFor(q, homeCountry);
+    final bad = foreignTraces(answer.text, q, land);
+    if (bad.isEmpty) return;
+    final name = countryNames[land]!;
+    appLog('Fakten', 'Falsches Land: ${bad.take(5).join(', ')} – gefragt war $name', error: true);
+    if (eng != null && evidence.trim().length > 400) {
+      final proof = evidence.length > 6000 ? evidence.substring(0, 6000) : evidence;
+      final again = cleanModelText(await _plainAsk(eng,
+              'Frage: $input\n\nFUNDSTELLEN:\n$proof\n\n${countryRule(land)}\n'
+              'Beantworte die Frage neu und nur mit den Fundstellen. Nicht vorkommen dürfen: ${bad.take(5).join(', ')}. Schreib nur die Antwort.',
+              maxTokens: 900))
+          .trim();
+      if (again.length > 80 && foreignTraces(again, q, land).isEmpty) {
+        answer.text = again;
+        appLog('Fakten', 'Antwort für $name neu geschrieben');
+        return;
+      }
+    }
+    final place = officialPlace(q, land);
+    answer
+      ..text = isEnglish
+          ? 'My draft contained rules from another country (${bad.take(3).join(', ')}). They do not apply in $name, so I am not showing it.'
+              '${place == null ? '' : ' The right place is [${place.$1}](${place.$2}).'} Allow internet access for this chat and I will look it up there.'
+          : 'Mein Entwurf enthielt Regeln aus einem anderen Land (${bad.take(3).join(', ')}). Die gelten in $name nicht, darum zeige ich ihn nicht.'
+              '${place == null ? '' : ' Zuständig ist: [${place.$1}](${place.$2}).'} Gib das Internet für diesen Chat frei, dann schlage ich dort nach.'
+      ..facts = null;
+    answer.cards = [];
+  }
+
   Future<void> _truthGate(AgentBackend? eng, Conversation conv, String input, ChatEntry answer,
       {String extra = '', bool voice = false, bool routine = false}) async {
     if (answer.error != null || answer.reaction != null || answer.text.trim().isEmpty) return;
     try {
       final evidence = [for (final st in answer.steps) if (st.isError != true) st.observation ?? '', extra].join('\n');
+      if (!voice && answer.files.isEmpty) await _countryCheck(eng, conv, input, answer, evidence);
       await _outputCheck(eng, input, answer, evidence, voice: voice);
       // Nachgeschlagen: Zahlen und Namen, die in keiner Fundstelle stehen, werden genannt
       if (answer.facts == null && !voice && answer.files.isEmpty && _lookedUp(answer)) {
@@ -10634,6 +10756,12 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       List<Attachment>? withDocs,
       bool forceCloud = false,
       bool forceStrong = false}) async {
+    // Hier arbeitet gerade ein Team: Der Text lenkt es um, statt daneben eine eigene Antwort zu beginnen
+    final team = teamHere;
+    if (team != null && target == null && !voice && onAnswer == null && withDocs == null && attachments.isEmpty && input.trim().isNotEmpty && !input.trim().startsWith('/')) {
+      _steerTeam(team, current!, input.trim());
+      return;
+    }
     // In diesem Chat läuft schon eine parallele Antwort (der Hauptlauf ist frei): nicht doppelt antworten – vormerken
     final busyConv = target ?? current;
     if (!running && busyConv != null && _side.containsKey(busyConv.id)) {
@@ -10653,7 +10781,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       // Im selben Chat: als Kommentar an den laufenden Auftrag geben – der Agent berücksichtigt ihn sofort
       final r = _runner, ans = _runningAnswer, here = current;
       if (!voice && onAnswer == null && r != null && ans != null && here != null && runningConvId == here.id &&
-          withDocs == null && attachments.isEmpty && (_pilotRunning || (!wantsRecheck(input) && r.addNote(input.trim())))) {
+          withDocs == null && attachments.isEmpty && (_pilotRunning || ((pausedHere || !wantsRecheck(input)) && r.addNote(input.trim())))) {
         if (_pilotRunning) {
           // Web-Pilot: die Nachricht geht direkt in den Verlauf; wartet er gerade auf dich, macht er damit weiter
           _pilotNotes.add(input.trim());
@@ -10664,6 +10792,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         here.entries.insert(i < 0 ? here.entries.length : i, note);
         _noteEntries.add(note);
         appLog('Agent', 'Kommentar während der Arbeit: ${input.trim()}');
+        // angehalten und umgelenkt: mit der neuen Vorgabe geht es gleich weiter
+        if (pausedHere) resumeHere();
         notifyListeners();
         return;
       }
@@ -11234,6 +11364,11 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       turnInput = '$turnInput\n\n[Du hattest vorhin gefragt, ob du ins Internet darfst – der Nutzer hat Nein gesagt. '
           'Frag nicht noch einmal, antworte mit deinem eigenen Wissen.]';
     }
+    // Recht, Pension, Steuer, Behörde: dem Modell sagen, welches Land gilt
+    if (isOfficialTopic(gateText)) {
+      final rule = countryRule(countryFor(gateText, homeCountry));
+      if (rule.isNotEmpty) turnInput = '$turnInput\n\n$rule';
+    }
     if (voice) turnInput = '$turnInput\n\n${voiceTurnHint()}';
     // Guardrails: Themen (nur allgemein oder gar nicht)
     final gLevel = guardLevelFor(conv);
@@ -11293,6 +11428,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       },
     );
     ctx.userRequest = gateText.trim();
+    ctx.country = homeCountry;
 
     // Begleiten: Der Web-Pilot erledigt es selbstständig – das Modell entscheidet jeden Schritt im Browser,
     // bis das Ziel erreicht ist oder es den Nutzer braucht (Frage, Anmeldung, Bestätigung).
@@ -12000,6 +12136,9 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         notifyListeners();
       },
     );
+    ctx
+      ..userRequest = input
+      ..country = homeCountry;
     unawaited(() async {
       var agentMode = false;
       try {
@@ -12009,7 +12148,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
             first: first,
             again: mk,
             history: history,
-            input: input,
+            input: isOfficialTopic(input) ? '$input\n\n${countryRule(countryFor(input, homeCountry))}'.trim() : input,
             context: ctx,
             options: HarnessOptions(
               source: 'chat',
@@ -12489,6 +12628,13 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         // im Modus „Nur Schritte“ schickt der Browser dabei selbst eine Mitteilung
         handOver: (m) => browser.handOver('🙋 $m'),
         isStopped: () => _pilotStop,
+        hold: () async {
+          if (!_pilotPaused) return false;
+          while (_pilotPaused && !_pilotStop) {
+            await Future<void>.delayed(const Duration(milliseconds: 150));
+          }
+          return _pilotNotes.isNotEmpty;
+        },
         confirmSubmit: (button, summary) async {
           // Bist du gerade nicht in der App, kommt die Frage als Mitteilung mit „Ja“/„Nein“ – Belvin wartet im Hintergrund
           final away = WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed;
@@ -12586,6 +12732,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       return true;
     } finally {
       _pilotRunning = false;
+      _pilotPaused = false;
     }
   }
 

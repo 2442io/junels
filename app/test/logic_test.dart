@@ -2,6 +2,8 @@
 // Geprüft wird das Verhalten, das im Alltag schon einmal kaputt war.
 
 import 'package:offline_agent/state/step_help.dart';
+import 'package:offline_agent/state/changes.dart';
+import 'package:offline_agent/ui/first_task.dart';
 import 'package:offline_agent/state/follow_ups.dart';
 import 'package:offline_agent/state/answer_suggestions.dart';
 import 'package:offline_agent/version.dart';
@@ -2775,6 +2777,30 @@ Bewerte, welche Funktionen wegkönnen.
     expect(n(changelog[1].$1), lessThan(n(changelog.first.$1)));
   });
 
+  group('Vorher/Nachher', () {
+    test('Rückfragen der Werkzeuge', () {
+      final (a, rest) = parseChanges('→ Mo 4.1. 14:00–15:00 Team-Meeting  ⇒  Mo 4.1. 15:00–16:00 Team-Meeting\n✕ Fr 8.1. 19:00–21:00 Abendessen – absagen\n\nNicht gefunden: „Zahnarzt“');
+      expect([for (final x in a) (x.before, x.after)], [('Mo 4.1. 14:00–15:00 Team-Meeting', 'Mo 4.1. 15:00–16:00 Team-Meeting'), ('Fr 8.1. 19:00–21:00 Abendessen', '')]);
+      expect(rest, 'Nicht gefunden: „Zahnarzt“');
+      final (b, _) = parseChanges('„scan1.pdf“\n→ „Rechnung Jänner.pdf“');
+      expect((b.single.before, b.single.after), ('scan1.pdf', 'Rechnung Jänner.pdf'));
+      expect(parseChanges('Darf ich das ausführen?').$1, isEmpty);
+    });
+    test('Wortvergleich', () {
+      final d = wordDiff('Ich komme heute um 18 Uhr.', 'Ich komme heute erst um 19 Uhr.')!;
+      expect([for (final x in d) if (x.$1 == DiffKind.added) x.$2.trim()], ['erst', '19']);
+      expect([for (final x in d) if (x.$1 == DiffKind.removed) x.$2.trim()], ['18']);
+      expect([for (final x in d) if (x.$1 != DiffKind.removed) x.$2].join(), 'Ich komme heute erst um 19 Uhr.');
+    });
+  });
+  test('Geführter Auftrag: Stand', () {
+    ChatEntry e(String role) => ChatEntry(role: role, text: 'x');
+    expect(firstTaskStage(running: true, asking: true, last: e('user')), FirstTaskStage.ask);
+    expect(firstTaskStage(running: true, asking: false, last: e('assistant')), FirstTaskStage.work);
+    expect(firstTaskStage(running: false, asking: false, last: e('assistant')..actions.add({'status': 'pending'})), FirstTaskStage.approve);
+    expect(firstTaskStage(running: false, asking: false, last: e('assistant')..error = 'x'), FirstTaskStage.failed);
+    expect(firstTaskStage(running: false, asking: false, last: e('assistant')), FirstTaskStage.done);
+  });
   group('Vorschläge unter der Antwort', () {
     List<String> f(String q, String a, {String fast = '', bool web = false}) => [for (final x in followUpsFor(question: q, text: a, fast: fast, web: web)) x.text];
     test('Wetter: nur Wetter-Fragen', () {

@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'link_context.dart';
+import 'country.dart';
 import 'tool.dart';
 
 List<AgentTool> networkTools() => [WebSearchTool(), WebFetchTool()];
@@ -42,8 +43,11 @@ class WebSearchTool extends AgentTool {
 
   @override
   Future<String> run(Map<String, dynamic> args, ToolContext ctx) async {
-    final q = (args['query'] ?? '').toString().trim();
-    if (q.isEmpty) throw ToolException('query ist leer');
+    final asked = (args['query'] ?? '').toString().trim();
+    if (asked.isEmpty) throw ToolException('query ist leer');
+    // Recht, Pension, Steuer …: immer im richtigen Land suchen
+    final land = countryFor('${ctx.userRequest} $asked', ctx.country);
+    final q = countryQuery(asked, ctx.userRequest, land);
     // Schleifenbremse: dieselbe Suche nochmal oder mehr als 2 Suchen pro Antwort bringen nichts Neues
     final done = _searches[ctx] ??= <String>[];
     final key = simplifyQuery(q).toLowerCase();
@@ -55,7 +59,11 @@ class WebSearchTool extends AgentTool {
     }
     done.add(key);
     await ctx.ensureNetwork('Websuche nach „$q“');
-    final (hits, used, errors) = await searchAllEngines(q, fetcher);
+    final (found, used, errors) = await searchAllEngines(q, fetcher);
+    // amtliche Seiten des Landes zuerst, Seiten aus anderen Ländern ans Ende
+    final hits = land.isEmpty || !(isOfficialTopic(ctx.userRequest) || isOfficialTopic(q))
+        ? found
+        : [for (var r = 0; r < 3; r++) for (final h in found) if (countryRank(h.url, land) == r) h];
     if (hits.isEmpty) {
       return 'Websuche ohne Ergebnis (${errors.join('; ')}). '
           'Sag dem Nutzer den Grund und erfinde keine Treffer oder Links. Für Produkte/Preise kann site_search (z. B. geizhals) helfen.';

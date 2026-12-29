@@ -13,6 +13,7 @@ import '../state/app_controller.dart';
 import '../state/app_scope.dart';
 import 'chat_style.dart';
 import 'guardrails_page.dart';
+import 'first_task.dart' show openFirstTask;
 import 'floating_junels.dart' show junelsFloating;
 import 'junels_figure.dart';
 import 'nav.dart';
@@ -819,7 +820,7 @@ class FirstStepsCard extends StatelessWidget {
   static (String, String) textOf(String id) => switch (id) {
         'model' => ('Modell laden', 'Der Systemcheck schlägt eines vor, das zu diesem Gerät passt.'),
         'data' => ('Meine Daten hinterlegen', 'Name, E-Mail, Adresse – dann füllt Belvin Formulare selbst aus. Bleibt verschlüsselt auf diesem Gerät.'),
-        _ => ('Ersten Auftrag geben', 'Zum Beispiel: „Such mir die drei besten Angebote für …“'),
+        _ => ('Ersten Auftrag geben', 'Belvin führt dich durch: Du siehst jeden Schritt, und nichts geht hinaus ohne dein OK.'),
       };
 
   @override
@@ -834,7 +835,7 @@ class FirstStepsCard extends StatelessWidget {
         case 'data':
           openMyData(context);
         default:
-          ShellControls.openInput?.call();
+          openFirstTask(context);
       }
     }
 

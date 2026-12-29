@@ -12,6 +12,7 @@ import 'nav.dart';
 import 'notify_style.dart';
 import 'team_page.dart' show openTeam;
 import 'quick_sheet.dart' show snoozeChoices, snoozeTime;
+import 'change_view.dart' show confirmChange;
 import 'theme.dart';
 import 'update_page.dart' show openUpdates;
 import 'quick_nav.dart';
@@ -430,6 +431,17 @@ class _ItemTile extends StatelessWidget {
                             app.openConversationById(item.target!);
                           },
                           child: Text(tr('Öffnen')),
+                        ),
+                      // Überschneidung: den Vorschlag gleich hier ansehen und annehmen
+                      if (app.moveProposal(item) case final p?)
+                        FilledButton.tonal(
+                          style: FilledButton.styleFrom(backgroundColor: c.violetSoft, foregroundColor: c.violet, minimumSize: const Size(0, 44), shape: const StadiumBorder()),
+                          onPressed: () async {
+                            if (!await confirmChange(context, tr('Termin ändern?'), p.detail)) return;
+                            await app.acceptMove(p.id);
+                            n.markDone(item);
+                          },
+                          child: Text(tr('Vorschlag ansehen')),
                         ),
                       // Tippen statt schieben: Beim Schieben ist oft die ganze Karte mitgewandert
                       FilledButton.icon(

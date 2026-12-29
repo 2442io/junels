@@ -382,6 +382,16 @@ class TeamRun {
 
   /// Angehalten: läuft nach „Weiter“ an derselben Stelle fort
   bool paused = false;
+
+  /// Neue Vorgaben von dir während der Arbeit
+  final notes = <String>[];
+
+  /// Welches Land gilt (nur bei Recht, Pension, Steuer …)
+  String land = '';
+  String get extraText => '${land.isEmpty || phase == TeamPhase.done ? '' : '\n\n$land'}$notesText';
+  String get notesText => notes.isEmpty || phase == TeamPhase.done
+      ? ''
+      : '\n\n[WICHTIG – neue Vorgabe des Nutzers während der Arbeit, sie geht dem ursprünglichen Auftrag vor: ${notes.map((n) => '„$n“').join(' · ')}]';
   final String teamId;
   final String task;
   final List<TeamSeat> seats;

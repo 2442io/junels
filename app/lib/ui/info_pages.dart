@@ -14,6 +14,14 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.252.0', [
+    'Behoben: Fragen zu Pension, Steuer und Behörden beantwortet Belvin für dein Land. Er schlägt bei amtlichen Stellen nach, und eine Antwort mit Regeln aus einem anderen Land bekommst du nicht mehr zu sehen',
+    'Anhalten und Umlenken: Neben „Abbrechen“ steht jetzt „Anhalten“. Danach geht es weiter wie bisher – oder du schreibst, was sich ändert, und Belvin arbeitet damit weiter. Gilt im Chat, beim Begleiten und für Teams',
+    'Vorher und Nachher: Bevor Belvin einen Termin oder eine Datei ändert, siehst du beides. Überarbeitete Entwürfe zeigen unter „Was ist anders?“ jede Änderung',
+    'Entwürfe sagen vor dem Tippen, was der Knopf auslöst: gleich verschicken oder nur öffnen',
+    'Überschneiden sich Termine, lässt sich der Verschiebe-Vorschlag direkt in den Benachrichtigungen ansehen und annehmen',
+    'Geführter erster Auftrag für den Einstieg, jederzeit unter Einstellungen › Geführter Auftrag',
+  ]),
   ('1.251.0', [
     'Mac und Tablet im neuen Design: weiche Flächen statt Kästchen, dasselbe Schnellmenü wie am Handy. Team-Rad, Wissensnetz und Ablauf-Karte bleiben, wie sie waren',
     'Benachrichtigungen: Liegt eine neue Version bereit, steht sie ganz oben – mit einem Tipp zum Update',

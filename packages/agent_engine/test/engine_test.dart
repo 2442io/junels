@@ -490,6 +490,69 @@ Future<void> main() async {
         'Antwort berücksichtigt den Kommentar');
   });
 
+  await group('Richtiges Land', () async {
+    const q = 'Meine Mutter möchte in Pension gehen 2027 in Österreich was sind die nächsten Schritte?';
+    check(countryFor(q, 'de') == 'at' && countryFor('Wann kann ich in Pension gehen?', 'at') == 'at', 'genanntes Land geht vor, sonst das eigene');
+    check(countryFor('Pension in Österreich und Deutschland im Vergleich', 'at') == '', 'Vergleich: kein einzelnes Land');
+    check(ToolRouter.requiredToolFor(q) == 'web_search', '„Meine Mutter …“: wird nachgeschlagen');
+    for (final x in ['Wie spät ist es?', 'Schreib eine Kündigung für meinen Mietvertrag', 'Suche eine Pension am Wörthersee', 'Wie steuere ich das Licht?']) {
+      check(!needsOfficialSource(x), 'keine Amtsfrage: $x');
+    }
+    const wrong = 'Berechnen Sie die geplante Rente mit dem Rentenrechner der Deutschen Rentenversicherung (DRV).';
+    check(foreignTraces(wrong, q, 'at').length == 2, 'deutsche Stellen werden erkannt');
+    check(foreignTraces('Den Antrag stellst du bei der Pensionsversicherungsanstalt (PV).', q, 'at').isEmpty, 'österreichische Antwort passt');
+    check(foreignTraces(wrong, 'Rente in Deutschland beantragen', 'de').isEmpty, 'in Deutschland passt sie');
+    check(countryQuery('Alterspension Frauen 2027', q, 'at').endsWith('Österreich') && countryQuery('Rezept Gulasch', 'Gulasch kochen', 'at') == 'Rezept Gulasch', 'Suche mit Land, nur wo es zählt');
+    check(countryRank('https://www.oesterreich.gv.at/x', 'at') == 0 && countryRank('https://www.deutsche-rentenversicherung.de/x', 'at') == 2 && countryRank('https://www.pv.at/x', 'at') == 0, 'amtliche Seiten zuerst');
+  });
+
+  await group('Anhalten und umlenken', () async {
+    Future<void> tick([int ms = 250]) => Future<void>.delayed(Duration(milliseconds: ms));
+    final tool = _SlowTool();
+    final b = ScriptedBackend([
+      '{"thought": "Ich suche.", "action": "slow", "args": {"q": "Hotels Wien"}}',
+      '{"thought": "fertig", "final_answer": "Hotels in Graz: A, B"}',
+    ]);
+    final r = AgentRunner(engine: b, systemPrompt: 'Test', tools: [tool], maxSteps: 4);
+    final ctx = ToolContext();
+    final ev = <AgentEvent>[];
+    final done = r.run(history: const [], userInput: 'Suche Hotels in Wien', context: ctx).forEach(ev.add);
+    await tool.started.future;
+    r.pause();
+    tool.release.complete();
+    await tick();
+    check(r.isPaused && b.prompts.length == 1 && ev.whereType<AgentFinished>().isEmpty, 'angehalten: kein weiterer Schritt');
+    r.addNote('doch lieber Graz');
+    r.resume();
+    await done;
+    check(b.prompts.last.contains('doch lieber Graz') && ev.whereType<FinalAnswer>().single.text.contains('Graz'), 'geht mit neuer Vorgabe weiter');
+    check(ctx.waited >= const Duration(milliseconds: 200), 'Pause zählt nicht als Arbeitszeit');
+
+    final slow = _SlowBackend(['Entwurf mit vielen Details …', 'Neu geschrieben.']);
+    final chat = AgentRunner(engine: slow, systemPrompt: 'Test', tools: const []);
+    final ev2 = <AgentEvent>[];
+    final d2 = chat.run(history: const [], userInput: 'Erzähl etwas', context: ToolContext()).forEach(ev2.add);
+    await slow.firstToken.future;
+    chat.pause();
+    await tick();
+    check(slow.stops == 1 && slow.prompts.length == 1, 'Ausgabe steht');
+    chat.resume();
+    await d2;
+    check(ev2.whereType<FinalAnswer>().single.text == 'Neu geschrieben.' && !chat.isActive, 'schreibt nach „Weiter“ neu');
+
+    final tool3 = _SlowTool();
+    final r3 = AgentRunner(engine: ScriptedBackend(['{"thought": "x", "action": "slow", "args": {"q": "a"}}']), systemPrompt: 'Test', tools: [tool3], maxSteps: 4);
+    final ev3 = <AgentEvent>[];
+    final d3 = r3.run(history: const [], userInput: 'x', context: ToolContext()).forEach(ev3.add);
+    await tool3.started.future;
+    r3.pause();
+    tool3.release.complete();
+    await tick();
+    r3.stop();
+    await d3;
+    check(ev3.whereType<AgentFinished>().single.reason == AgentStopReason.stopped, 'Abbrechen beendet auch einen angehaltenen Auftrag');
+  });
+
   await group('Agent: Tool-Ablauf (gescriptet)', () async {
     final backend = ScriptedBackend([
       '{"thought": "Ich rechne.", "action": "calculator", "args": {"expression": "17*23"}}',

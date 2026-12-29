@@ -82,5 +82,6 @@ export 'src/http_call.dart';
 export 'src/platforms.dart';
 export 'src/mcp_serve.dart';
 export 'src/harness/routing.dart';
+export 'src/agent/country.dart';
 export 'src/harness/eval.dart';
 export 'src/harness/harness.dart';

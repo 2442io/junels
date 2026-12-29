@@ -186,6 +186,36 @@ class AgentRunner {
     return true;
   }
 
+  // ---- Anhalten und weiterarbeiten
+  bool _paused = false;
+  bool get isPaused => _paused && !_finished && !_stopped;
+
+  /// Läuft noch (dann lässt er sich anhalten).
+  bool get isActive => !_finished && !_stopped;
+
+  /// Anhalten: Eine laufende Ausgabe bricht ab und beginnt nach [resume] neu, ein laufendes Werkzeug darf fertig werden.
+  void pause() {
+    if (_finished || _stopped || _paused) return;
+    _paused = true;
+    if (_generating) {
+      _noteInterrupt = true;
+      engine.stop();
+    }
+  }
+
+  void resume() => _paused = false;
+
+  Future<void> _hold(ToolContext ctx) async {
+    if (!_paused) return;
+    final sw = Stopwatch()..start();
+    final before = ctx.held;
+    while (_paused && !_stopped) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      ctx.held = before + sw.elapsed;
+    }
+    ctx.held = before + sw.elapsed;
+  }
+
   /// Wartende Kommentare als Nachrichten für das Modell (und als Ereignis für die Oberfläche).
   List<ChatMessage> _takeNotes(int step, void Function(AgentEvent) emit) {
     if (_notes.isEmpty) return const [];
@@ -327,7 +357,12 @@ class AgentRunner {
     FinishReason reason = FinishReason.done;
     String? error;
     var looped = false;
-    for (var round = 0; round < 4; round++) {
+    for (var round = 0; round < 30; round++) {
+      await _hold(ctx);
+      if (_stopped) {
+        reason = FinishReason.stopped;
+        break;
+      }
       extra.addAll(_takeNotes(1, emit));
       final prompt = await _fitPrompt(
         system: messages.first.content,
@@ -364,6 +399,9 @@ class AgentRunner {
       // Kommentar kam während der Ausgabe: bisherigen Entwurf behalten und mit Kommentar überarbeiten
       if ((_noteInterrupt || _notes.isNotEmpty) && !_stopped && reason != FinishReason.error) {
         _noteInterrupt = false;
+        await _hold(ctx);
+        // nur angehalten, nichts Neues: von vorn schreiben
+        if (_notes.isEmpty) continue;
         final draft = cleanModelText(raw.toString()).trim();
         if (draft.isNotEmpty) extra.add(ChatMessage('assistant', draft));
         continue;
@@ -419,6 +457,7 @@ class AgentRunner {
     var metaRetries = 0;
 
     for (var step = 1; step <= maxSteps + 1; step++) {
+      await _hold(ctx);
       if (_stopped) {
         emit(AgentFinished(AgentStopReason.stopped));
         return;

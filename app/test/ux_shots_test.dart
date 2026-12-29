@@ -27,6 +27,8 @@ import 'package:offline_agent/data/models.dart';
 import 'package:offline_agent/state/app_controller.dart';
 import 'package:offline_agent/state/app_scope.dart';
 import 'package:offline_agent/state/notifications.dart';
+import 'package:offline_agent/ui/change_view.dart';
+import 'package:offline_agent/ui/first_task.dart';
 import 'package:offline_agent/state/update_service.dart';
 import 'package:offline_agent/ui/inbox_page.dart';
 import 'package:offline_agent/ui/sidebar.dart';
@@ -634,6 +636,25 @@ void main() {
       ])
       ..updated = DateTime.now().subtract(const Duration(days: 3))
       ..seen = DateTime.now());
+    // Team bei der Arbeit (zum Anhalten) und ein überarbeiteter Entwurf
+    app.conversations.add(Conversation(id: 'umz', title: 'Team Umzug: Angebote vergleichen')
+      ..entries.addAll([ChatEntry(role: 'user', text: 'Vergleicht drei Umzugsfirmen in Salzburg'), ChatEntry(role: 'assistant', skill: 'Team Umzug')])
+      ..updated = DateTime.now().subtract(const Duration(days: 4))
+      ..seen = DateTime.now());
+    app.teamBoard.show(TeamRun('t-umz', 'Vergleicht drei Umzugsfirmen in Salzburg', const [])
+      ..chatId = 'umz'
+      ..phase = TeamPhase.work);
+    app.conversations.add(Conversation(id: 'ent', title: 'Nachricht an Lisa')
+      ..entries.addAll([
+        ChatEntry(role: 'user', text: 'Schreib Lisa, dass ich heute um 18 Uhr komme'),
+        ChatEntry(role: 'assistant', text: 'Hier ist der Entwurf.')
+          ..actions.add({'status': 'discarded', 'type': 'whatsapp', 'name': 'Lisa', 'body': 'Hallo Lisa, ich komme heute um 18 Uhr zu dir. Bis dann!'}),
+        ChatEntry(role: 'user', text: 'Doch erst um 19 Uhr, und frag, ob ich Wein mitbringen soll'),
+        ChatEntry(role: 'assistant', text: 'Ich habe den Entwurf geändert.')
+          ..actions.add({'status': 'pending', 'type': 'whatsapp', 'name': 'Lisa', 'body': 'Hallo Lisa, ich komme heute erst um 19 Uhr zu dir. Soll ich Wein mitbringen? Bis dann!'}),
+      ])
+      ..updated = DateTime.now().subtract(const Duration(days: 5))
+      ..seen = DateTime.now());
     if (demo.length >= 3) {
       demo[0].entries.last.actions.add({'status': 'pending', 'name': 'Studio Hernals', 'subject': 'Termin am Montag 17:20'});
       demo[1]
@@ -707,6 +728,13 @@ void main() {
       if (busy != null) 'b6_arbeitet': (const Size(412, 900), home(chat: busy.id)),
       'b22e_update': (const Size(412, 1000), const InboxPage()),
       'b3i_menue_update': (const Size(412, 900), home()),
+      'b40b_team_laeuft': (const Size(412, 900), home(chat: 'umz')),
+      'b40_angehalten': (const Size(412, 900), home(chat: 'umz')),
+      'b40c_mac_angehalten': (const Size(1440, 900), home(chat: 'umz')),
+      'b41_vorher': (const Size(412, 700), home()),
+      'b41b_entwurf': (const Size(412, 900), home(chat: 'ent')),
+      'b42_erster': (const Size(412, 900), home()),
+      'b42b_begleitet': (const Size(412, 900), home(chat: 'ent')),
       'b9_mac': (const Size(1440, 900), home()),
       'b9b_mac_menue': (const Size(1440, 900), home()),
       'b9c_mac_inbox': (const Size(1440, 900), const InboxPage()),
@@ -972,6 +1000,44 @@ void main() {
       },
     };
     final steps = <String, Future<void> Function()>{
+      for (final k in ['b40_angehalten', 'b40c_mac_angehalten'])
+        k: () async {
+          if (!app.pausedHere) await tester.tap(find.text('Anhalten'));
+          await tester.pump(const Duration(milliseconds: 200));
+          final shown = find.text('Umlenken').evaluate().isNotEmpty && app.pausedHere;
+          // eine neue Vorgabe lässt das Team weiterarbeiten und steht im Verlauf
+          await tester.runAsync(() => app.send('Doch lieber nach Graz'));
+          await tester.pump(const Duration(milliseconds: 200));
+          final on = !app.pausedHere && app.teamHere!.notes.contains('Doch lieber nach Graz') && app.current!.entries.any((e) => e.role == 'user' && e.text == 'Doch lieber nach Graz');
+          // ignore: avoid_print
+          print('Bild-Umlenken: angehalten $shown, weiter $on ${shown && on ? 'ok' : 'FEHLT error'}');
+          app.current!.entries.removeWhere((e) => e.text == 'Doch lieber nach Graz');
+          app.teamHere!.notes.clear();
+          app.pauseHere();
+          await tester.pump(const Duration(milliseconds: 200));
+        },
+      'b41_vorher': () async {
+        final ctx = ShellControls.navigatorKey.currentState!.overlay!.context;
+        confirmChange(ctx, '2 Termine ändern?', '→ Mo 4.1. 14:00–15:00 Team-Meeting  ⇒  Mo 4.1. 15:00–16:00 Team-Meeting\n✕ Fr 8.1. 19:00–21:00 Abendessen – absagen').ignore();
+        await tester.pump();
+      },
+      'b41b_entwurf': () async {
+        await tester.ensureVisible(find.text('Was ist anders?').last);
+        await tester.tap(find.text('Was ist anders?').last);
+        await tester.pump();
+      },
+      'b42_erster': () async {
+        openFirstTask(ShellControls.navigatorKey.currentState!.overlay!.context).ignore();
+        for (var i = 0; i < 5; i++) {
+          await tester.pump(const Duration(milliseconds: 120));
+        }
+        await tester.tap(find.text('Etwas vorbereiten'));
+      },
+      'b42b_begleitet': () async {
+        app.settings.firstTask = 'ent';
+        app.refreshUi();
+        await tester.pump();
+      },
       'b22e_update': () async {
         app.updates.available.value = UpdateInfo('1.300.0', 999, '1.300.0: Mac im neuen Design, Benachrichtigungen zeigen Updates', '2027-01-02 10:00', '', '', 0);
         await tester.pump();

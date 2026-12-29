@@ -563,7 +563,11 @@ class FileMoveTool extends _DeviceTool {
     final path = (args['path'] ?? '').toString();
     final folder = (args['folder'] ?? '').toString();
     if (path.isEmpty || folder.isEmpty) throw ToolException('path und folder nötig');
-    if (!await device.confirm('Datei verschieben?', '„${path.split('/').last}“\n→ $folder')) {
+    // Vorher/Nachher mit dem Ordner, sonst sieht man nicht, was sich ändert
+    final parts = path.split('/'), file = parts.last;
+    final from = parts.length > 1 ? parts[parts.length - 2] : '';
+    final to = folder.split('/').where((x) => x.isNotEmpty).lastOrNull ?? folder;
+    if (!await device.confirm('Datei verschieben?', '→ $from/$file  ⇒  $to/$file\n$folder')) {
       return 'Der Nutzer hat das Verschieben abgelehnt.';
     }
     final p = await device.fileMove(path, folder);

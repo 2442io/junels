@@ -38,6 +38,8 @@ import 'answer_views.dart';
 import 'profile_picker.dart';
 import 'skills_page.dart';
 import 'internet_menu.dart';
+import 'change_view.dart' show DraftDiff;
+import 'first_task.dart' show FirstTaskGuide;
 import 'nav.dart' show ShellControls;
 import 'quick_nav.dart';
 import 'job_panel.dart';
@@ -247,6 +249,9 @@ class _ChatViewState extends State<ChatView> {
                     ),
                 ]),
         ),
+        // bleibt über der Eingabe stehen, damit man es beim Lesen immer sieht (beim Tippen macht es Platz)
+        if (MediaQuery.viewInsetsOf(context).bottom < 40)
+          Center(heightFactor: 1, child: ConstrainedBox(constraints: BoxConstraints(maxWidth: Ui.chatWidth(context)), child: const FirstTaskGuide())),
         _InputBar(onSent: () => _scrollToBottom(force: true)),
       ],
     );
@@ -891,7 +896,9 @@ class _LiveStatusState extends State<_LiveStatus> {
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
     final loading = app.status == EngineStatus.loading;
-    final active = app.runningHere || loading || app.warming;
+    final team = app.teamHere;
+    final paused = app.pausedHere;
+    final active = app.runningHere || loading || app.warming || team != null;
     if (!active) {
       _tick?.cancel();
       _tick = null;
@@ -900,12 +907,16 @@ class _LiveStatusState extends State<_LiveStatus> {
     _tick ??= Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) setState(() {});
     });
-    final since = app.runningHere ? app.runStartedHere : (loading ? app.loadStarted : null);
+    final since = team?.started ?? (app.runningHere ? app.runStartedHere : (loading ? app.loadStarted : null));
     return ValueListenableBuilder<ChatDecision?>(
       valueListenable: app.pendingDecision,
       builder: (context, d, _) {
         final last = app.current?.entries.lastOrNull;
-        final label = loading
+        final label = paused
+            ? tr('Angehalten')
+            : team != null
+            ? tr('Das Team arbeitet')
+            : loading
             ? tr('Modell wird geladen')
             : app.runningHere
                 ? (last == null ? tr('Agent arbeitet') : _phase(last, d != null))
@@ -923,28 +934,68 @@ class _LiveStatusState extends State<_LiveStatus> {
             borderRadius: BorderRadius.circular(AppColors.isSoft(context) ? 24 : Ui.r),
             border: AppColors.isSoft(context) ? null : Border.all(color: slow ? c.amber.withValues(alpha: 0.35) : c.border),
           ),
-          child: Row(children: [
-            d != null
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            paused
+                ? Icon(Icons.pause_circle_outline, size: 18, color: c.amber)
+                : d != null
                 ? Icon(Icons.front_hand_outlined, size: 16, color: col)
                 : SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: col)),
             const SizedBox(width: 10),
-            Flexible(
-              child: Text(label, style: t.bodyMedium?.copyWith(fontWeight: FontWeight.w600), overflow: TextOverflow.ellipsis),
+            Expanded(
+              child: Text.rich(
+                TextSpan(children: [
+                  TextSpan(text: label, style: t.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
+                  if (since != null && !paused) TextSpan(text: '  ${formatDuration(secs * 1000)}', style: t.labelSmall?.copyWith(color: c.muted, fontFamily: Ui.mono)),
+                ]),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
-            if (since != null) ...[
-              const SizedBox(width: 8),
-              Text('· ${formatDuration(secs * 1000)}', style: t.labelSmall?.copyWith(color: c.muted, fontFamily: Ui.mono)),
-            ],
-            const Spacer(),
-            if (app.runningHere)
+            if (app.canPauseHere && !paused && d == null)
               TextButton.icon(
-                style: TextButton.styleFrom(foregroundColor: c.red, visualDensity: VisualDensity.compact),
+                style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.onSurface, minimumSize: const Size(0, 44)),
+                onPressed: app.pauseHere,
+                icon: const Icon(Icons.pause, size: 18),
+                label: Text(tr('Anhalten')),
+              ),
+            // am Handy nur als Symbol, damit zu lesen bleibt, was gerade geschieht
+            if ((app.runningHere || team != null) && !paused && app.canPauseHere && d == null && MediaQuery.sizeOf(context).width < 600)
+              IconButton(tooltip: tr('Abbrechen'), onPressed: app.stop, icon: Icon(Icons.stop_circle_outlined, size: 22, color: c.red))
+            else if (app.runningHere || team != null)
+              TextButton.icon(
+                style: TextButton.styleFrom(foregroundColor: c.red, minimumSize: const Size(0, 44)),
                 onPressed: app.stop,
                 icon: const Icon(Icons.stop_circle_outlined, size: 18),
                 label: Text(tr('Abbrechen')),
               )
             else
               const SizedBox(height: 36),
+          ]),
+          // Angehalten: weiter wie bisher – oder mit einer neuen Vorgabe
+          if (paused) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 2, 8, 10),
+              child: Text(tr('Soll es anders weitergehen? Schreib unten, was sich ändert. Was schon da ist, bleibt erhalten.'), style: t.bodyMedium?.copyWith(height: 1.35)),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(0, 0, 8, 8),
+              child: Wrap(spacing: 8, runSpacing: 8, children: [
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(backgroundColor: AppColors.call, foregroundColor: AppColors.onCall, minimumSize: const Size(0, 46), shape: const StadiumBorder()),
+                  onPressed: () => ShellControls.openInput?.call(),
+                  icon: const Icon(Icons.alt_route, size: 18),
+                  label: Text(tr('Umlenken')),
+                ),
+                FilledButton.tonalIcon(
+                  style: FilledButton.styleFrom(minimumSize: const Size(0, 46), shape: const StadiumBorder()),
+                  onPressed: app.resumeHere,
+                  icon: const Icon(Icons.play_arrow, size: 18),
+                  label: Text(tr('Weiter wie bisher')),
+                ),
+              ]),
+            ),
+          ],
           ]),
         );
       },
@@ -2716,7 +2767,9 @@ class _InputBarState extends State<_InputBar> {
                       decoration: InputDecoration(
                         hintText: !ready
                             ? tr('Zuerst ein Modell laden oder einen Anbieter einrichten')
-                            : app.runningHere
+                            : app.pausedHere
+                                ? tr('Was soll Belvin anders machen?')
+                            : app.runningHere || app.teamHere != null
                                 ? (app.sideHere ? tr('Nächste Frage – wird nach dieser Antwort beantwortet …') : tr('Kommentar ergänzen – der Agent berücksichtigt ihn sofort …'))
                                 : (!app.canChat || app.warming
                                     ? tr('Modell lädt … du kannst schon schreiben und senden')
@@ -2845,6 +2898,7 @@ class ActionCard extends StatefulWidget {
 
 class _ActionCardState extends State<ActionCard> {
   bool _busy = false;
+  bool _diff = false;
   bool _open = false;
 
   @override
@@ -2861,6 +2915,8 @@ class _ActionCardState extends State<ActionCard> {
     final direct = mail && app.settings.smtpReady && (a['to'] ?? '').contains('@');
     final body = a['body'] ?? '';
     final soft = AppColors.isSoft(context);
+    // Hat Belvin den Entwurf überarbeitet? Dann lässt sich zeigen, was anders ist
+    final old = pending && !appAct ? app.previousDraft(widget.entry, a) : null;
     return Container(
       margin: const EdgeInsets.only(top: 10),
       decoration: BoxDecoration(
@@ -2905,8 +2961,36 @@ class _ActionCardState extends State<ActionCard> {
           const SizedBox(height: 6),
           GestureDetector(
             onTap: () => setState(() => _open = !_open),
-            child: Text(body, style: t.bodyMedium, maxLines: _open ? null : 4, overflow: _open ? null : TextOverflow.ellipsis),
+            child: old != null && _diff
+                ? DraftDiff(before: old, after: body)
+                : Text(body, style: t.bodyMedium, maxLines: _open ? null : 4, overflow: _open ? null : TextOverflow.ellipsis),
           ),
+          if (old != null)
+            TextButton.icon(
+              style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4), minimumSize: const Size(0, 40)),
+              onPressed: () => setState(() => _diff = !_diff),
+              icon: Icon(_diff ? Icons.notes : Icons.difference_outlined, size: 18),
+              label: Text(_diff ? tr('Nur die neue Fassung') : tr('Was ist anders?')),
+            ),
+          // Was der Knopf auslöst – vor dem Tippen, nicht danach
+          if (pending)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Padding(padding: const EdgeInsets.only(top: 1), child: Icon(direct ? Icons.outbox_outlined : Icons.info_outline, size: 16, color: soft ? AppColors.of(context).muted : scheme.onSurfaceVariant)),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    appAct
+                        ? tr('Belvin öffnet die App und führt das aus.')
+                        : direct
+                            ? tr('Geht sofort über dein Mail-Konto hinaus und lässt sich nicht zurückholen.')
+                            : tr('Öffnet nur den fertigen Text. Abschicken tust du dort selbst.'),
+                    style: t.bodySmall?.copyWith(color: soft ? AppColors.of(context).muted : null),
+                  ),
+                ),
+              ]),
+            ),
           if ((a['error'] ?? '').isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 6),

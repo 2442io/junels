@@ -13,6 +13,7 @@ import 'call_page.dart';
 import 'conversation_page.dart';
 import 'nav.dart';
 import 'goals_page.dart';
+import 'first_task.dart' show openFirstTask;
 import 'documents_page.dart' show openDocuments;
 import 'extensions_page.dart' show openSkillsManager;
 import 'gallery_page.dart' show openGallery;
@@ -122,6 +123,7 @@ List<MenuGroup> menuGroups(AppController app) {
       MenuTarget(Icons.dashboard_outlined, tr('Artefakte & Metriken'), (c) => ShellControls.openRight?.call()),
       sec(AppSection.help),
       MenuTarget(Icons.tour_outlined, tr('Geführte Tour'), (c) => chooseTour(c, app)),
+      MenuTarget(Icons.flag_circle_outlined, tr('Geführter Auftrag'), openFirstTask, hint: tr('Einmal Schritt für Schritt mitgehen')),
     ]),
   ];
 }
