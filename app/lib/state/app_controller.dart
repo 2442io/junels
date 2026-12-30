@@ -51,6 +51,7 @@ import 'skill_tool.dart';
 import 'skills.dart';
 import 'step_help.dart';
 import 'agent_teams.dart';
+import 'team_check.dart';
 import 'transcriber.dart';
 import 'web_jobs.dart';
 import 'run_stats.dart';
@@ -3586,7 +3587,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         ..rootId = root
         ..parentId = '${basedOn['id'] ?? ''}'
         ..version = (chain.isEmpty ? ((basedOn['v'] as num?)?.toInt() ?? 1) : ((chain.last['v'] as num?)?.toInt() ?? 1)) + 1;
-      leadTask = '$task${teamVersionContext(run.version, '${basedOn['result'] ?? ''}', previousEnd: TeamEnd.of(basedOn['end']))}';
+      leadTask = '$task${teamVersionContext(run.version, '${basedOn['result'] ?? ''}', previousEnd: TeamEnd.of(basedOn['end']))}${teamOpenPoints(basedOn)}';
     }
     teamBoard.show(run);
     // Im Hintergrund weiterlaufen (am Handy als Vordergrunddienst) – am Ende gibt es eine Mitteilung
@@ -3613,7 +3614,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     }
 
     // Briefing (deine Eckdaten) und gewünschtes Ergebnis des Teams gelten für Leitung, Mitglieder und Prüfer
-    final frame = teamFrame(team.briefing, team.outcome);
+    var frame = teamFrame(team.briefing, team.outcome);
     _teamStop = false;
     var stepNo = 0;
     void log(String thought, String observation, {bool error = false}) {
@@ -3753,6 +3754,26 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         await gate();
         run.place = remote == null ? (isEnglish ? 'on this device' : 'am Gerät') : remote.name;
         appLog('Team', '${team.name}: rechnet ${remote == null ? 'am Gerät' : 'bei ${remote.name}'} (Modellwahl: $mode${sm.isEmpty ? '' : ', Teilaufgaben: $sm'}), ${team.chain ? 'aufeinander aufbauend' : 'jedes für sich'}');
+        // 0. Bestandsaufnahme: die genannten Seiten und den Markt nachlesen, bevor jemand Vorschläge macht
+        final maySearch = deviceOnline && !c.internetOff && (teamNet || c.internetAllowed || members.any((m) => profileOf(m).internet == true));
+        final said = '$task\n${team.briefing}';
+        final room = remote == null ? 5000 : 14000;
+        var ground = const <TeamSource>[];
+        if (maySearch) {
+          phase(TeamPhase.look, isEnglish ? 'Team ${team.name}: checking what already exists …' : 'Team ${team.name}: sieht nach, was es schon gibt …');
+          final sites = namedSites(said);
+          final queries = parseLook(await _teamAsk(eng, '', teamLookPrompt(task, team.briefing, DateTime.now()), maxTokens: 160, temperature: 0.1));
+          await gate();
+          ground = await _teamLook(sites, queries, gate: gate);
+          if (ground.isNotEmpty) {
+            frame += teamGroundText(ground, maxChars: room);
+            proof.add(sourcesText(ground, maxChars: 40000));
+            run.sources = [for (final g in ground) [g.title, g.url]];
+            log(isEnglish ? 'What already exists' : 'Bestandsaufnahme: was es schon gibt', sourcesText(ground, maxChars: 6000));
+          } else if (sites.isNotEmpty || queries.isNotEmpty) {
+            log(isEnglish ? 'What already exists' : 'Bestandsaufnahme: was es schon gibt', isEnglish ? 'Nothing readable found.' : 'Nichts Lesbares gefunden.', error: true);
+          }
+        }
         // 1. Leitung verteilt (ein Mitglied: der ganze Auftrag geht an es)
         final onDemand = team.way != TeamWay.agents; // Rollen nur, wenn der Auftrag sie braucht
         appLog('Team', '${team.name}: Arbeitsweise „${team.way.label}“${team.way == TeamWay.mixed ? ' (${run.seats.where((s) => s.skill).length} Skills, ${run.seats.where((s) => !s.skill).length} Agenten)' : ''}');
@@ -3856,7 +3877,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
             // Als Skill sieht die Leitung ihr ganzes bisheriges Gespräch; beim ersten Teil steht der Gesamtauftrag dabei
             final hub = seat.skill ? hubSoFar() : null;
             seat.result = await memberWork(b, members[i],
-                hub == null ? '$sub$prior' : (hub.isEmpty && sub != task ? 'AUFTRAG (gesamt): $leadTask$frame\n\nDein nächster Teil als „${seat.name}“: $sub' : sub),
+                hub == null ? '$sub$prior${teamGroundText(ground, maxChars: remote == null ? 3000 : 12000)}' : (hub.isEmpty && sub != task ? 'AUFTRAG (gesamt): $leadTask$frame\n\nDein nächster Teil als „${seat.name}“: $sub' : sub),
                 hub: hub, seat: seat);
             if (seat.result.isNotEmpty) finished.add(seat);
             seat.state = seat.result.isEmpty ? 'fehler' : 'fertig';
@@ -3922,19 +3943,36 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           final ruled = checkOutput(task, result, now: DateTime.now(), evidence: proof.join('\n'), english: isEnglish);
           result = ruled.text;
           corrected.addAll(ruled.fixed);
-          final verdict = (understood: seen.understood, issues: [...ruled.open, ...seen.issues].take(6).toList());
+          // Der Prüfer sieht selbst nach: Gibt es das schon – beim genannten Produkt oder bei anderen? Stimmt die wichtigste Behauptung?
+          final (found, look) = await _teamProbe(eng, task, result, said, ground, maySearch, room, gate);
+          final first = await _teamJudge(eng, task, result, found: found, look: look, wanted: team.outcome, evidence: proof.join('\n'), said: said);
+          await gate();
+          final verdict = (understood: seen.understood, issues: {...ruled.open, ...issuesFrom(first.exists), ...seen.issues, ...first.issues}.take(8).toList());
           run
             ..understood = verdict.understood
             ..issues = verdict.issues;
+          var check = first;
           if (verdict.issues.isNotEmpty) {
             phase(TeamPhase.revise, isEnglish ? 'Team ${team.name}: revising …' : 'Team ${team.name}: Leitung bessert nach …');
-            final better = await _teamAsk(eng, leadSystem, teamRevisePrompt('$task$frame', result, verdict.issues, parts), maxTokens: 1800);
+            final better = await _teamAsk(eng, leadSystem, teamRevisePrompt('$task$frame', result, verdict.issues, parts, found: found), maxTokens: 2200);
             await gate();
             if (better.length > 40) {
               result = better;
               run.fixed = true;
+              // Punkte gelten für das, was du bekommst – also nach dem Nachbessern noch einmal bewerten
+              phase(TeamPhase.review, isEnglish ? 'Team ${team.name}: scoring …' : 'Team ${team.name}: Prüfer bewertet …');
+              check = await _teamJudge(eng, task, result, found: found, look: look, wanted: team.outcome, evidence: '${proof.join('\n')}\n$found', said: said);
+              await gate();
             }
           }
+          run.checks = [check.toJson()];
+          log(isEnglish ? 'Reviewer looked it up himself' : 'Gegenprüfung mit eigener Recherche',
+              [
+                if (check.score != null) '${isEnglish ? 'Score' : 'Punkte'}: ${check.score}/100',
+                if (first.exists.isNotEmpty) 'Gibt es schon:\n${first.exists.map((x) => '- $x').join('\n')}',
+                if (first.learn.isNotEmpty) 'Von anderen lernen:\n${first.learn.map((x) => '- $x').join('\n')}',
+                look.isEmpty ? (isEnglish ? 'Checked without the web.' : 'Ohne Internet geprüft.') : 'Gelesen:\n${look.map((x) => '- ${x.url}').join('\n')}',
+              ].join('\n'));
           answer.review = verdict.issues.isEmpty ? (corrected.isEmpty ? {'ok': true} : {'ok': false, 'notes': corrected, 'fixed': true}) : {'ok': false, 'notes': verdict.issues, 'fixed': run.fixed};
           log(isEnglish ? 'Fresh-eyes reviewer (sees only task and result)' : 'Prüfer ohne Vorwissen (sieht nur Auftrag und Ergebnis)',
               '${verdict.understood.isEmpty ? '' : 'Verstanden: ${verdict.understood}\n'}'
@@ -3983,6 +4021,200 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   /// Browser für Team-Mitglieder: lesen, suchen, blättern – nichts absenden, keine Daten eintragen, nicht anmelden.
+  /// Seiten und Suchen nachlesen: genannte Seiten samt Funktions-/Preisseiten, dazu die besten Treffer je Suche.
+  Future<List<TeamSource>> _teamLook(List<String> sites, List<String> queries, {Future<void> Function()? gate}) async {
+    final out = <TeamSource>[];
+    Future<(String, List<String>)> page(Uri u) async {
+      var text = '';
+      var links = const <String>[];
+      try {
+        final html = await _ahead.get(u).timeout(const Duration(seconds: 12));
+        text = htmlToText(html.replaceAll(RegExp(r'<(script|style|nav|footer)[^>]*>.*?</\1>', dotAll: true, caseSensitive: false), ' ')).trim();
+        links = [for (final m in RegExp(r'''<a\s[^>]*href=["']([^"'#]+)''', caseSensitive: false).allMatches(html)) m.group(1)!];
+      } catch (e) {
+        appLog('Team', 'Nachlesen: $u – $e', error: true);
+      }
+      // Seiten, die ihren Inhalt erst im Browser aufbauen
+      if (text.length < 400 && !headless && settings.enabledTools.contains('browser')) {
+        try {
+          await browser.show();
+          await browser.open(u).timeout(const Duration(seconds: 25));
+          Object? v = await browser.eval("JSON.stringify({t:(document.body?document.body.innerText:'').slice(0,9000),l:Array.prototype.slice.call(document.links).map(function(a){return a.href}).slice(0,200)})");
+          for (var i = 0; i < 3 && v is String; i++) {
+            v = jsonDecode(v);
+          }
+          if (v is Map && '${v['t'] ?? ''}'.trim().length > text.length) {
+            text = '${v['t']}'.trim();
+            links = [for (final l in (v['l'] as List? ?? const [])) '$l'];
+          }
+        } catch (e) {
+          appLog('Team', 'Nachlesen im Browser: $u – $e', error: true);
+        } finally {
+          browser.hide();
+        }
+      }
+      return (text, links);
+    }
+
+    for (final s in sites) {
+      final home = Uri.tryParse(s);
+      if (home == null) continue;
+      final (text, links) = await page(home);
+      await gate?.call();
+      if (text.length < 80) continue;
+      out.add(TeamSource(home.host, '$home', text));
+      for (final u in featurePages(links, home)) {
+        final (sub, _) = await page(u);
+        await gate?.call();
+        if (sub.length >= 200) out.add(TeamSource('${home.host}${u.path}', '$u', sub));
+      }
+    }
+    final own = {for (final s in sites) Uri.tryParse(s)?.host.replaceFirst('www.', '')};
+    for (final q in queries) {
+      try {
+        final (hits, _, _) = await WebSearchTool.searchAllEngines(q, _ahead.get).timeout(const Duration(seconds: 25));
+        final top = [for (final h in hits) if (!isJunkLink(h.url, h.title) && !own.contains(Uri.tryParse(h.url)?.host.replaceFirst('www.', ''))) h].take(5).toList();
+        final texts = await WebSearchTool.autoRead(top, q, _ahead.get);
+        for (final h in top) {
+          if (out.any((x) => x.url == h.url)) continue;
+          final ex = texts.where((t) => t.startsWith('Auszug aus ${h.url}')).firstOrNull;
+          out.add(TeamSource(h.title, h.url, ex == null ? h.snippet : '${h.snippet} ${ex.substring(ex.indexOf('\n') + 1)}', query: q));
+        }
+      } catch (e) {
+        appLog('Team', 'Marktsuche „$q“: $e', error: true);
+      }
+      await gate?.call();
+    }
+    appLog('Team', 'Bestandsaufnahme: ${sites.length} Seite(n), ${queries.length} Suche(n) → ${out.length} Quellen');
+    return out;
+  }
+
+  /// Der Prüfer nennt aus Auftrag und Ergebnis, wonach er selbst nachsehen will, und liest es nach.
+  Future<(String, List<TeamSource>)> _teamProbe(AgentBackend eng, String task, String result, String said, List<TeamSource> ground, bool maySearch, int room, Future<void> Function()? gate) async {
+    if (!maySearch) return ('', const <TeamSource>[]);
+    final queries = parseLook(await _teamAsk(eng, '', teamProbePrompt(task, result), maxTokens: 160, temperature: 0.1));
+    await gate?.call();
+    // genannte Seiten hat die Bestandsaufnahme schon gelesen – sonst jetzt
+    final pages = [for (final g in ground) if (g.query.isEmpty) g];
+    final fresh = await _teamLook(pages.isEmpty ? namedSites(said) : const [], queries, gate: gate);
+    final all = [...pages, ...fresh];
+    return (sourcesText(all, maxChars: room), all);
+  }
+
+  Future<TeamCheck> _teamJudge(AgentBackend eng, String task, String result,
+      {required String found, required List<TeamSource> look, required String wanted, String evidence = '', String said = '', (int, int)? known}) async {
+    final v = parseJudge(await _teamAsk(eng, '', teamJudgePrompt(task, result, found: found, wanted: wanted, today: DateTime.now()), maxTokens: 900, temperature: 0.0), found: found);
+    var (claims, proven) = known ?? (0, 0);
+    if (known == null) {
+      final list = openClaims(result, evidence, said: said, now: DateTime.now());
+      claims = list.length;
+      proven = list.where((f) => f.confirmed).length;
+    }
+    return TeamCheck(
+      at: DateTime.now(),
+      marks: capProof(v.marks, claims, proven),
+      exists: v.exists,
+      learn: v.learn,
+      issues: v.issues,
+      looked: [for (final x in look) x.url],
+      claims: claims,
+      proven: proven,
+      ownSites: look.where((x) => x.query.isEmpty).length,
+    );
+  }
+
+  /// Was gerade mit einem gespeicherten Ergebnis geschieht: (Lauf, „prüft“ | „vergleicht“) – für die Ergebnis-Seite.
+  final teamBusy = ValueNotifier<(String, String)?>(null);
+
+  /// Das ganze Ergebnis eines Laufs: aus dem Chat des Auftrags, sonst die gespeicherte Fassung.
+  String teamResultText(Map<String, dynamic> run) {
+    final chat = conversations.where((x) => x.id == run['chat']).firstOrNull;
+    final e = chat?.entries.where((e) => e.team?['run'] == run['id'] && e.text.trim().isNotEmpty).firstOrNull;
+    return e?.text ?? '${run['result'] ?? ''}';
+  }
+
+  /// Modell wie beim Team-Lauf: Cloud/eigener Server je nach Einstellung, sonst das Gerät.
+  Future<T> _withTeamModel<T>(String key, Conversation? conv, Future<T> Function(AgentBackend eng, bool local) body) {
+    final sm = settings.subtaskModel;
+    final mode = sm.isEmpty ? (conv?.routing ?? settings.routing) : sm;
+    final remote = sm.startsWith('p:')
+        ? (providerById(sm.substring(2)) ?? cloudProvider)
+        : switch (mode) {
+            'cloud' => cloudProvider,
+            'onprem' => onPremProvider,
+            _ => mode.startsWith('hybrid') && deviceOnline && conv != null && !conv.private ? escalationProvider(conv) : null,
+          };
+    return _exclusive(key, () async {
+      _teamStop = false;
+      if (remote == null && !await _ensureEngine()) throw StateError(isEnglish ? 'No model loaded.' : 'Kein Modell geladen.');
+      final AgentBackend eng = remote == null ? engine! : await remoteBackend(remote);
+      try {
+        return await body(eng, remote == null);
+      } finally {
+        if (eng is RemoteBackend) eng.close();
+      }
+    });
+  }
+
+  void _saveTeamRun(AgentTeam team, Map<String, dynamic> run) {
+    // derselbe Lauf an seinem Platz – die Reihenfolge im Verlauf bleibt
+    final i = team.history.indexWhere((h) => h['id'] == run['id']);
+    if (i < 0) return;
+    team.history[i] = run;
+    teams.upsert(team);
+    _syncInboxSoon();
+  }
+
+  /// „Nochmal prüfen“: Der Prüfer liest ein gespeichertes Ergebnis mit frischer Recherche und bewertet es neu.
+  /// null = fertig, sonst der Grund, warum es nicht ging.
+  Future<String?> recheckTeamRun(AgentTeam team, String runId) async {
+    final h = team.history.where((h) => h['id'] == runId).firstOrNull;
+    if (h == null || teamBusy.value != null) return null;
+    final conv = conversations.where((x) => x.id == h['chat']).firstOrNull;
+    final task = '${h['task'] ?? ''}', said = '$task\n${team.briefing}';
+    final result = teamResultText(h);
+    teamBusy.value = (runId, 'check');
+    try {
+      final net = deviceOnline && !(conv?.internetOff ?? false);
+      final check = await _withTeamModel('team-check', conv, (eng, local) async {
+        final (found, look) = await _teamProbe(eng, task, result, said, const [], net, local ? 5000 : 14000, null);
+        final old = checksOf(h).lastOrNull;
+        return _teamJudge(eng, task, result, found: found, look: look, wanted: team.outcome, evidence: found, said: said, known: old == null ? null : (old.claims, old.proven));
+      });
+      if (_teamStop) return isEnglish ? 'Stopped.' : 'Gestoppt.';
+      if (check.marks.isEmpty && check.issues.isEmpty) return isEnglish ? 'The reviewer gave no readable verdict. Please try again.' : 'Der Prüfer hat kein lesbares Urteil geliefert. Versuch es noch einmal.';
+      _saveTeamRun(team, {...h, 'checks': [...(h['checks'] as List? ?? const []), check.toJson()].reversed.take(10).toList().reversed.toList()});
+      appLog('Team', '${team.name}: v${h['v'] ?? 1} erneut geprüft – ${check.score ?? '–'}/100, ${check.exists.length} schon vorhanden, ${check.looked.length} Quellen');
+      return null;
+    } catch (e) {
+      appLog('Team', 'Nochmal prüfen: $e', error: true);
+      return e is StateError ? e.message : '$e';
+    } finally {
+      teamBusy.value = null;
+    }
+  }
+
+  /// Zwei Versionen vom Modell vergleichen lassen; das Urteil bleibt an der neueren gespeichert.
+  Future<String?> compareTeamRuns(AgentTeam team, String olderId, String newerId) async {
+    final a = team.history.where((h) => h['id'] == olderId).firstOrNull, b = team.history.where((h) => h['id'] == newerId).firstOrNull;
+    if (a == null || b == null || teamBusy.value != null) return null;
+    final conv = conversations.where((x) => x.id == b['chat']).firstOrNull;
+    teamBusy.value = (newerId, 'compare');
+    try {
+      final text = await _withTeamModel('team-vergleich', conv,
+          (eng, _) => _teamAsk(eng, '', teamComparePrompt('${b['task'] ?? ''}', 'v${a['v'] ?? 1}', teamResultText(a), 'v${b['v'] ?? 1}', teamResultText(b)), maxTokens: 900, temperature: 0.1));
+      if (_teamStop) return isEnglish ? 'Stopped.' : 'Gestoppt.';
+      if (text.length < 20) return isEnglish ? 'The model returned no comparison.' : 'Das Modell hat keinen Vergleich geliefert.';
+      _saveTeamRun(team, {...b, 'cmp': {...(b['cmp'] as Map? ?? const {}), olderId: text}});
+      return null;
+    } catch (e) {
+      appLog('Team', 'Vergleich: $e', error: true);
+      return e is StateError ? e.message : '$e';
+    } finally {
+      teamBusy.value = null;
+    }
+  }
+
   late final BrowserTool _teamBrowser = BrowserTool(() => headless ? null : browser, allow: teamMayBrowse);
 
   // ------------------------------------------------------------ Selbst weitermachen statt zurückgeben

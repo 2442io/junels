@@ -82,6 +82,8 @@ class _MacSidebarState extends State<MacSidebar> {
     final scheme = Theme.of(context).colorScheme;
     final soft = AppColors.isSoft(context);
     final groups = menuGroups(app);
+    final team = agentTeamTarget(app);
+    final findIn = [...groups, MenuGroup(team.icon, team.title, tr('Teams, Ergebnisse, Versionen, Punkte'), [team])];
     return ValueListenableBuilder<bool>(
       valueListenable: MacSidebar.collapsed,
       builder: (context, small, _) => ListenableBuilder(
@@ -140,7 +142,7 @@ class _MacSidebarState extends State<MacSidebar> {
           }
 
           final items = <Widget>[];
-          final hits = small ? const <(MenuTarget, String?)>[] : sidebarSearch(app, groups, _q);
+          final hits = small ? const <(MenuTarget, String?)>[] : sidebarSearch(app, findIn, _q);
           if (_q.trim().isNotEmpty && !small) {
             if (hits.isEmpty) {
               items.add(Padding(
@@ -235,7 +237,7 @@ class _MacSidebarState extends State<MacSidebar> {
                       focusNode: _focus,
                       onChanged: (v) => setState(() => _q = v),
                       onSubmitted: (_) {
-                        final h = sidebarSearch(app, groups, _q);
+                        final h = sidebarSearch(app, findIn, _q);
                         if (h.isEmpty) return;
                         _clearSearch();
                         _run(h.first.$1);
@@ -251,6 +253,7 @@ class _MacSidebarState extends State<MacSidebar> {
                     ),
                   ),
                 row(Icons.space_dashboard_outlined, tr('Dashboard'), on: home, onTap: () => _home(app)),
+                row(team.icon, team.title, on: active == team.title, hint: team.hint, onTap: () => _run(team)),
                 const SizedBox(height: 4),
                 Expanded(child: ListView(padding: EdgeInsets.zero, children: items)),
                 if (!soft) Divider(height: 1, color: c.border),

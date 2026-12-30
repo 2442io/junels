@@ -18,6 +18,8 @@ import 'markdown_lite.dart';
 import 'profile_editor.dart';
 import 'quick_nav.dart';
 import 'team_report_page.dart';
+import 'team_results_page.dart';
+import '../state/team_check.dart' show scoreOf;
 import 'theme.dart';
 
 Future<void> openAgentTeam(BuildContext context, String teamId) =>
@@ -55,7 +57,10 @@ Future<String?> _askName(BuildContext context, String title, String initial) {
 }
 
 class AgentTeamPage extends StatefulWidget {
-  const AgentTeamPage({super.key, required this.teamId, this.viewId});
+  const AgentTeamPage({super.key, required this.teamId, this.viewId, this.againId});
+
+  /// Lauf, der gleich als neue Version vorbereitet wird (Auftrag steht schon im Feld)
+  final String? againId;
 
   /// Lauf aus dem Verlauf, der zuerst zu sehen ist (null = der letzte)
   final String? viewId;
@@ -74,7 +79,7 @@ class _AgentTeamPageState extends State<AgentTeamPage> {
   late String? _viewId = widget.viewId;
 
   /// Lauf, aus dem die nächste Beauftragung als neue Version entsteht
-  String? _basedOnId;
+  late String? _basedOnId = widget.againId;
   bool _improving = false;
   String? _beforeImprove; // Auftrag vor „Mit KI verbessern“ – für Rückgängig
   String? _improveNote;
@@ -108,6 +113,15 @@ class _AgentTeamPageState extends State<AgentTeamPage> {
         _improveNote = tr('Verbessert – lies den Auftrag durch, bevor du auf „Los“ tippst.');
       }
     });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.againId != null) {
+      final h = AppScope.read(context).teams.byId(widget.teamId)?.history.where((h) => h['id'] == widget.againId).firstOrNull;
+      _task.text = '${h?['task'] ?? ''}';
+    }
   }
 
   @override
@@ -389,6 +403,23 @@ class _AgentTeamPageState extends State<AgentTeamPage> {
                               Text(tr('Belvin sucht die passende Seite und geht sie mit dir durch.'), style: t.bodySmall),
                             ]),
                           ),
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Row(children: [
+                          ScoreRing(scoreOf(run.toJson()), size: 40),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: OutlinedButton.icon(
+                                onPressed: () => openTeamTopic(context, teamId: team.id, rootId: run.rootId.isEmpty ? run.id : run.rootId, runId: run.id),
+                                icon: const Icon(Icons.fact_check_outlined, size: 18),
+                                label: Text(tr('Prüfung, Versionen, Vergleich')),
+                              ),
+                            ),
+                          ),
+                        ]),
+                      ),
                       if (reports > 0)
                         Align(
                           alignment: Alignment.centerLeft,
@@ -589,7 +620,7 @@ class _AgentTeamPageState extends State<AgentTeamPage> {
                 ),
                 SwitchListTile(
                   contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-                  title: Text(tr('Prüfer ohne Vorwissen')),
+                  title: Text(tr('Unabhängiger Prüfer')),
                   subtitle: Text(tr('Liest am Ende nur Auftrag und Ergebnis – nicht das Gespräch und nicht die Zwischenschritte. '
                       'Versteht er es nicht oder findet er Mängel, bessert die Leitung einmal nach. Kostet einen bis zwei Modellaufrufe mehr.')),
                   value: team.review,
@@ -1113,7 +1144,7 @@ class TeamMap extends StatelessWidget {
           n: n,
           colors: [for (var i = 0; i < n; i++) teamColor(context, i)],
           states: [for (var i = 0; i < n; i++) _state(i)],
-          leadBusy: const {TeamPhase.plan, TeamPhase.merge, TeamPhase.revise}.contains(run?.phase),
+          leadBusy: const {TeamPhase.look, TeamPhase.plan, TeamPhase.merge, TeamPhase.revise}.contains(run?.phase),
           ink: c.muted,
           faint: c.border,
           panel: c.panel,
@@ -1202,7 +1233,7 @@ class _TaskBar extends StatelessWidget {
         if (command.isNotEmpty) chip(Icons.terminal, '/$command'),
         chip(_WayPicker.icon(way), tr(way.label)),
         chip(Icons.group_outlined, '$members/${AgentTeam.maxMembers} ${way == TeamWay.agents ? tr('Agents') : tr('Rollen')}'),
-        chip(review ? Icons.verified_outlined : Icons.remove_circle_outline, review ? tr('Prüfer ohne Vorwissen') : tr('ohne Prüfer')),
+        chip(review ? Icons.verified_outlined : Icons.remove_circle_outline, review ? tr('Unabhängiger Prüfer') : tr('ohne Prüfer')),
       ]),
     ]);
   }
@@ -1343,7 +1374,7 @@ class _Scoreboard extends StatelessWidget {
             Row(children: [
               Icon(Icons.verified_outlined, size: 15, color: verdict?.$2 ?? c.muted),
               const SizedBox(width: 6),
-              Expanded(child: Text(tr('Prüfer ohne Vorwissen'), style: t.labelMedium?.copyWith(fontWeight: FontWeight.w700))),
+              Expanded(child: Text(tr('Unabhängiger Prüfer'), style: t.labelMedium?.copyWith(fontWeight: FontWeight.w700))),
               Text(verdict?.$1 ?? tr('liest …'), style: t.labelSmall?.copyWith(color: verdict?.$2 ?? c.amber, fontWeight: FontWeight.w600)),
             ]),
             if (r.understood.isNotEmpty) ...[
@@ -1377,7 +1408,9 @@ class _RunLog extends StatelessWidget {
     final c = AppColors.of(context);
     final t = Theme.of(context).textTheme;
     final rows = <(Color, String, String, String, Color, int?)>[
-      (c.muted, tr('Leitung'), tr('Auftrag verteilt'), run.phase == TeamPhase.plan ? tr('läuft') : tr('fertig'), run.phase == TeamPhase.plan ? c.amber : c.mint, null),
+      if (run.phase == TeamPhase.look || run.sources.isNotEmpty)
+        (c.muted, tr('Leitung'), tr('nachgesehen, was es schon gibt'), run.phase == TeamPhase.look ? tr('läuft') : tr('fertig'), run.phase == TeamPhase.look ? c.amber : c.mint, null),
+      if (run.phase != TeamPhase.look) (c.muted, tr('Leitung'), tr('Auftrag verteilt'), run.phase == TeamPhase.plan ? tr('läuft') : tr('fertig'), run.phase == TeamPhase.plan ? c.amber : c.mint, null),
       for (var i = 0; i < run.seats.length; i++)
         if (run.seats[i].task.isNotEmpty)
           (
@@ -1589,6 +1622,7 @@ class _PhaseStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     final steps = <(TeamPhase, String)>[
+      (TeamPhase.look, tr('Nachsehen')),
       (TeamPhase.plan, tr('Verteilen')),
       (TeamPhase.work, tr('Arbeiten')),
       (TeamPhase.merge, tr('Zusammenfügen')),

@@ -18,6 +18,8 @@ import 'documents_page.dart' show openDocuments;
 import 'extensions_page.dart' show openSkillsManager;
 import 'gallery_page.dart' show openGallery;
 import 'team_page.dart' show openTeam;
+import 'team_results_page.dart' show openTeamResults;
+import '../state/agent_teams.dart' show TeamPhase;
 import 'help_page.dart' show helpArticles, openHelp;
 import 'mac_sidebar.dart' show sidebarSearch;
 import 'history_page.dart';
@@ -61,6 +63,10 @@ class MenuGroup {
 }
 
 /// Die sechs Zeilen – alles, was früher in Menü, Werkzeuge und Startkacheln lag.
+/// „Agent-Team“: ein eigener Punkt in der Leiste am Mac und die erste Zeile unter „Teams“ im Schnellmenü.
+MenuTarget agentTeamTarget(AppController app) => MenuTarget(Icons.groups_outlined, tr('Agent-Team'), openTeamResults,
+    hint: app.teamBoard.run != null && app.teamBoard.run!.phase != TeamPhase.done ? tr('arbeitet gerade') : null);
+
 List<MenuGroup> menuGroups(AppController app) {
   MenuTarget sec(AppSection s, {String? badge}) => MenuTarget(s.icon, s.title, (c) => openSection(c, s), badge: badge);
   final todo = app.todoCount;

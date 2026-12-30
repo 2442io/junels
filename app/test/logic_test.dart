@@ -52,6 +52,7 @@ import 'package:offline_agent/state/guardrails.dart';
 import 'package:offline_agent/state/call_session.dart';
 import 'package:offline_agent/ui/settings_page.dart';
 import 'package:offline_agent/state/board.dart';
+import 'package:offline_agent/state/team_check.dart';
 import 'package:offline_agent/ui/today_view.dart';
 import 'package:offline_agent/ui/junels_figure.dart';
 import 'package:offline_agent/l10n.dart';
@@ -495,18 +496,6 @@ void main() {
       expect(TodayPanel.when(DateTime(2026, 12, 11, 9, 5), now: now), '09:05');
       expect(TodayPanel.when(DateTime(2026, 12, 10, 23, 50), now: now), 'gestern');
       expect(TodayPanel.when(DateTime(2026, 12, 3, 8, 0), now: now), '03.12.');
-    });
-    test('Tippen auf dem Startbild: weiter in der letzten Sache nur, wenn sie frisch ist oder auf etwas wartet', () {
-      final now = DateTime(2026, 12, 12, 10, 0);
-      Conversation conv(Duration ago, {bool private = false}) => Conversation(id: 'x', title: 'E-Bikes', private: private)
-        ..entries.add(ChatEntry(role: 'assistant', text: 'b'))
-        ..updated = now.subtract(ago);
-      expect(suggestContinue(conv(const Duration(minutes: 3)), ChatHint.none, now: now), isTrue);
-      expect(suggestContinue(conv(const Duration(hours: 2)), ChatHint.none, now: now), isFalse);
-      expect(suggestContinue(conv(const Duration(hours: 2)), ChatHint.question, now: now), isTrue);
-      expect(suggestContinue(conv(const Duration(hours: 2)), ChatHint.running, now: now), isTrue);
-      expect(suggestContinue(conv(const Duration(minutes: 1), private: true), ChatHint.none, now: now), isFalse);
-      expect(suggestContinue(Conversation(id: 'y', title: 'leer')..updated = now, ChatHint.none, now: now), isFalse);
     });
     test('Figur: Arbeit zuerst, sonst Warnung vor Rückfrage vor Information', () {
       expect(moodFromHints(const []), JunelsMood.idle);
@@ -2493,7 +2482,7 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
       expect(r.device, 'Android');
       expect(r.chatId, 'c9');
       expect(TeamRun.fromJson('t1', null), isNull);
-      expect((TeamRun('t', 'x' * 5000, [])..result = 'y' * 9000).toJson()['result'].toString().length, lessThan(6100));
+      expect((TeamRun('t', 'x' * 5000, [])..result = 'y' * 20000).toJson()['result'].toString().length, lessThan(16100));
     });
 
     test('Verteilung der Leitung: mehrzeilig, Überschriften, Namen mit Sonderzeichen', () {
@@ -2563,8 +2552,8 @@ Bewerte, welche Funktionen wegkönnen.
       expect(b2.version, 2);
       expect(b2.rootId, 'r1');
       expect(b2.reason, 'Du hast das Team gestoppt.');
-      expect('${back.history.last['result']}'.length, lessThan(1600)); // ältere gekürzt, das volle steht im Chat
-      for (var i = 0; i < 30; i++) {
+      expect('${back.history.last['result']}'.length, lessThan(8100)); // ältere bleiben lesbar und vergleichbar
+      for (var i = 0; i < 50; i++) {
         t.addRun(TeamRun('t1', 'A$i', [], id: 'x$i').toJson());
       }
       expect(t.history.length, AgentTeam.maxHistory);
@@ -2756,7 +2745,7 @@ Bewerte, welche Funktionen wegkönnen.
           ));
           expect(tester.takeException(), isNull);
           expect(find.text('PROTOKOLL'), findsOneWidget);
-          expect(find.text('Prüfer ohne Vorwissen'), findsWidgets);
+          expect(find.text('Unabhängiger Prüfer'), findsWidgets);
           if (n > 0) expect(find.text('AGENT 0'), findsOneWidget);
         }
       }
@@ -2776,6 +2765,74 @@ Bewerte, welche Funktionen wegkönnen.
     int n(String v) => v.split('.').fold(0, (a, x) => a * 1000 + int.parse(x));
     expect(changelog.first.$1, appVersion);
     expect(n(changelog[1].$1), lessThan(n(changelog.first.$1)));
+  });
+
+  test('Agent-Team: Bestandsaufnahme', () {
+    expect(namedSites('Neue Features für snaff.ai, siehe https://www.snaff.ai/monitor. Mail an a@example.com, z.B. rtb.li'), ['https://snaff.ai', 'https://rtb.li']);
+    expect(namedSites('Rechne 3.5 mal 2 und lies notizen.md'), isEmpty);
+    expect(parseLook('SUCHE: „GEO Checker Alternativen“\n- SUCHE: AI visibility tools Vergleich\nSonst nichts'), ['GEO Checker Alternativen', 'AI visibility tools Vergleich']);
+    expect(parseLook('KEINE'), isEmpty);
+    final pages = featurePages(['/preise', '/features#top', '/features', 'https://anderswo.at/features', '/logo-feature.png', '/impressum', '/'], Uri.parse('https://snaff.ai/'));
+    expect([for (final p in pages) p.path], ['/features', '/preise']);
+    final src = [const TeamSource('snaff.ai', 'https://snaff.ai', 'Prüft Webseiten auf KI-Zitierbarkeit.'), const TeamSource('Anbieter X', 'https://x.example.com/geo', 'GEO-Monitoring', query: 'GEO Tools')];
+    expect(teamGroundText(src), allOf(contains('gibt es schon'), contains('https://x.example.com/geo'), contains('SUCHE „GEO Tools“')));
+    expect(teamGroundText(const []), isEmpty);
+  });
+
+  test('Agent-Team: Urteil und Punkte', () {
+    const found = 'SEITE snaff.ai (https://snaff.ai/monitor): Monitoring\n- X (https://x.example.com/geo): Berichte';
+    final j = parseJudge('''
+VORHANDEN:
+- Laufendes Monitoring – https://snaff.ai/monitor
+- Erfundenes – https://erfunden.example.com/a
+LERNEN:
+- X: wöchentliche Berichte (https://x.example.com/geo)
+**MÄNGEL:**
+- Keine Preise genannt
+PUNKTE:
+Auftrag: 6 – Teile fehlen
+Belege: 8/10 – viele Quellen
+Neu: 2 – das meiste gibt es
+Umsetzbar: 7 – klar
+Klar: 9 – gut lesbar''', found: found);
+    expect(j.exists.first, contains('https://snaff.ai/monitor'));
+    expect(j.exists.last, isNot(contains('erfunden.example.com')));
+    expect(j.learn.single, contains('x.example.com'));
+    expect(j.issues, ['Keine Preise genannt']);
+    expect(j.marks['belege'], (8, 'viele Quellen'));
+    final capped = capProof(j.marks, 10, 3);
+    expect(capped['belege']!.$1, 3);
+    final k = TeamCheck(at: DateTime(2026, 12, 30), marks: capped, exists: j.exists, looked: ['https://snaff.ai/monitor'], claims: 10, proven: 3);
+    // (6*3 + 3*2 + 2*2 + 7*2 + 9*1) / 10
+    expect(k.score, 51);
+    expect(TeamCheck.fromJson(jsonDecode(jsonEncode(k.toJson())))!.score, 51);
+    // ohne Recherche: kein Urteil darüber, was es schon gibt
+    final blind = parseJudge('VORHANDEN:\n- etwas\nMÄNGEL: keine\nPUNKTE:\nAuftrag: 7 – ok\nBelege: 5 – ok\nNeu: 9 – toll\nKlar: 8 – ok');
+    expect(blind.exists, isEmpty);
+    expect(blind.issues, isEmpty);
+    expect(blind.marks.containsKey('neu'), isFalse);
+    expect(TeamCheck(at: DateTime(2026), marks: {'klar': (9, '')}).score, isNull);
+  });
+
+  test('Agent-Team: Versionen und Vergleich', () {
+    final t = AgentTeam(id: 't', name: 'Produkt');
+    Map<String, dynamic> run(String id, String root, int v, int day, {int? n}) => {
+          'id': id, 'root': root, 'v': v, 'task': 'Ideen', 'result': 'x' * 7000, 'started': DateTime(2026, 12, day).toIso8601String(), 'finished': DateTime(2026, 12, day).toIso8601String(),
+          if (n != null) 'checks': [TeamCheck(at: DateTime(2026, 12, day), marks: {'auftrag': (n, ''), 'belege': (n, ''), 'klar': (n, '')}, issues: ['Preise fehlen']).toJson()],
+        };
+    t..addRun(run('a', 'a', 1, 20, n: 5))..addRun(run('c', 'c', 1, 21))..addRun(run('b', 'a', 2, 28, n: 8));
+    final topics = teamTopics([t]);
+    expect([for (final x in topics) x.rootId], ['a', 'c']);
+    expect(topics.first.runs.length, 2);
+    expect(topics.first.score, 80);
+    // ältere Ergebnisse bleiben ganz erhalten, Punkte überstehen Speichern und Laden
+    final back = AgentTeam.fromJson(jsonDecode(jsonEncode(t.toJson())));
+    expect('${back.versionsOf('a').first['result']}'.length, 7000);
+    expect(scoreOf(back.versionsOf('a').first), 50);
+    expect(TeamRun.fromJson('t', back.versionsOf('a').last)!.checks.length, 1);
+    expect(teamOpenPoints(back.versionsOf('a').first), contains('Preise fehlen'));
+    final d = lineDiff('# Ideen\nA bleibt\nB fällt weg', '# Ideen\nA bleibt\nC kommt dazu');
+    expect([for (final x in d) x.$1], [DiffKind.same, DiffKind.same, DiffKind.removed, DiffKind.added]);
   });
 
   test('Dashboard: Herkunft, Titel und Frage', () {

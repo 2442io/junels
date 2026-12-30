@@ -140,7 +140,7 @@ List<_Tile> _tiles(AppController app) {
     _Tile(g[2].icon, tr('Wissen'), tr('Dokumente, Gedächtnis'), g[2].targets,
         now: app.memory.pending.isNotEmpty ? '${app.memory.pending.length} ${tr('zum Merken')}' : null),
     // Benachrichtigungen haben im Menü ihren eigenen Knopf
-    _Tile(Icons.groups_outlined, tr('Teams'), tr('Freigaben, Verlauf'), [g[3].targets[1], g[3].targets[2]],
+    _Tile(Icons.groups_outlined, tr('Teams'), tr('Ergebnisse, Freigaben'), [agentTeamTarget(app), g[3].targets[1], g[3].targets[2]],
         now: app.pendingApprovals.isNotEmpty ? '${app.pendingApprovals.length} ${tr('auf dein OK')}' : null),
     _Tile(Icons.memory, tr('Modell'), model == null ? tr('Kein Modell geladen') : [model, state].where((s) => s.isNotEmpty).join(', '),
         [MenuTarget(Icons.memory, tr('Modell'), (c) => openSettings(c, section: 'models'))]),
@@ -546,7 +546,7 @@ class _QuickSheetState extends State<QuickSheet> {
       ]);
 
   Widget _results(BuildContext context) {
-    final hits = quickSearch(app, menuGroups(app), _q);
+    final hits = quickSearch(app, [...menuGroups(app), MenuGroup(Icons.groups_outlined, tr('Agent-Team'), tr('Teams, Ergebnisse, Versionen, Punkte'), [agentTeamTarget(app)])], _q);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       _title(context, tr('Treffer')),
       const SizedBox(height: 4),

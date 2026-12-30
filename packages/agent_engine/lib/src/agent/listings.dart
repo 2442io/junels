@@ -376,10 +376,23 @@ String listingAnswer(ListingAsk a, ListingResult r, {int max = 12}) {
   return b.toString().trim();
 }
 
+/// Endet die Antwort damit, dass sie die eigentliche Arbeit nur ankündigt („… führe ich nun eine direkte Suche durch.“)?
+bool announcesOnly(String answer) {
+  final t = answer.trim();
+  if (t.endsWith('?') || RegExp(r'\]\(https?://').allMatches(t).length >= 3) return false;
+  final lines = t.split(RegExp(r'\n+'));
+  final last = lines.last.toLowerCase();
+  return RegExp(r'\b(führe|starte|beginne|suche|durchsuche|öffne|recherchiere|prüfe|werde) ich (nun|jetzt|gleich|als nächstes|daher|deshalb|dir jetzt)\b|'
+          r'\bich (führe|starte|beginne|suche|durchsuche|öffne|recherchiere|werde) (nun|jetzt|gleich|als nächstes|dir jetzt|dafür jetzt)\b|'
+          r"\bi('ll| will| am going to) now (search|look|open|start)|\blet me (search|look|open) ")
+      .hasMatch(last);
+}
+
 /// Schiebt die Antwort die Arbeit zurück („Du musst selbst auf den Plattformen suchen“)?
 /// [strict] für den Chat: nur der ausdrückliche Rat, es selbst zu tun. Liefert die Antwort Treffer (Tabelle oder mehrere
 /// Links), ist ein „prüf das direkt auf der Seite“ in Ordnung.
 bool handsBack(String answer, {bool strict = false}) {
+  if (announcesOnly(answer)) return true;
   final t = answer.toLowerCase();
   if (RegExp(r'^\s*\|.*\|', multiLine: true).allMatches(t).length >= 3 || RegExp(r'\]\(https?://').allMatches(t).length >= 3) return false;
   const site = r'(platt?form|portal|webseite|website|browser|online)';

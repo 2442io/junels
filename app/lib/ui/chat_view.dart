@@ -49,6 +49,7 @@ import 'theme.dart';
 import 'junels_figure.dart';
 import 'quick_menu.dart';
 import 'today_view.dart';
+import 'guide_stage.dart' show ChatDense;
 import 'weather_card.dart';
 import 'prompt_editor.dart';
 import 'system_check.dart';
@@ -73,6 +74,7 @@ class _ChatViewState extends State<ChatView> {
   /// und wieder an (ganz nach unten scrollen oder Knopf „Zum Ende“).
   bool _stickToBottom = true;
   bool _userScrolling = false;
+  final _inputKey = GlobalKey();
 
   bool _nearBottom() {
     if (!_scroll.hasClients) return true;
@@ -153,6 +155,20 @@ class _ChatViewState extends State<ChatView> {
         Expanded(child: _FeedView(key: ValueKey(app.feedFilter.value), app: app)),
       ]);
       return feed; // Belvin schwebt global darüber (siehe QuickFabLayer)
+    }
+
+    // Begleiten: darüber stehen Schritte oder Seite – hier nur Stand, Entscheidung und Eingabe
+    if (ChatDense.of(context)) {
+      return Column(mainAxisSize: MainAxisSize.min, children: [
+        const Flexible(
+          child: SingleChildScrollView(
+            reverse: true,
+            padding: EdgeInsets.symmetric(horizontal: 16),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [_DecisionSlot(), _LiveStatus()]),
+          ),
+        ),
+        _InputBar(key: _inputKey, onSent: () => _scrollToBottom(force: true)),
+      ]);
     }
 
     return Column(
@@ -252,7 +268,7 @@ class _ChatViewState extends State<ChatView> {
         // bleibt über der Eingabe stehen, damit man es beim Lesen immer sieht (beim Tippen macht es Platz)
         if (MediaQuery.viewInsetsOf(context).bottom < 40)
           Center(heightFactor: 1, child: ConstrainedBox(constraints: BoxConstraints(maxWidth: Ui.chatWidth(context)), child: const FirstTaskGuide())),
-        _InputBar(onSent: () => _scrollToBottom(force: true)),
+        _InputBar(key: _inputKey, onSent: () => _scrollToBottom(force: true)),
       ],
     );
   }
@@ -2042,7 +2058,7 @@ class _MicButton extends StatelessWidget {
 }
 
 class _InputBar extends StatefulWidget {
-  const _InputBar({required this.onSent});
+  const _InputBar({super.key, required this.onSent});
   final VoidCallback onSent;
 
   @override
@@ -2064,7 +2080,7 @@ class _InputBarState extends State<_InputBar> {
     widget.onSent();
   }
 
-  // Startbild: null = der Vorschlag gilt, true = an der letzten Sache weitermachen, false = neue Sache
+  // Dashboard: neue Sache, außer du wählst „Weiter in …“ (true)
   bool? _into;
 
   /// Die Sache, an der man vom Startbild aus weitermachen könnte (die zuletzt bewegte, nicht privat).
@@ -2141,7 +2157,8 @@ class _InputBarState extends State<_InputBar> {
   /// Zeile über dem Eingabefeld auf dem Startbild: „Neue Sache“ oder „Weiter in …“.
   Widget _target(BuildContext context, AppController app, Conversation last) {
     final c = AppColors.of(context);
-    final into = _into ?? suggestContinue(last, app.hintFor(last));
+    // Von selbst immer eine neue Sache; fortgesetzt wird nur, was du antippst
+    final into = _into ?? false;
     Widget chip(String label, bool on, bool value, IconData icon) => Flexible(
           child: InkWell(
             borderRadius: BorderRadius.circular(18),
@@ -2415,7 +2432,7 @@ class _InputBarState extends State<_InputBar> {
     _ctrl.clear();
     // Startbild: je nach Wahl an der letzten Sache weitermachen statt eine neue zu beginnen
     final last = _lastSache(app);
-    if (last != null && (_into ?? suggestContinue(last, app.hintFor(last)))) app.selectConversation(last);
+    if (last != null && (_into ?? false)) app.selectConversation(last);
     app.send(text);
     _afterSend();
   }

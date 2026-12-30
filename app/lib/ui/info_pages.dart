@@ -14,6 +14,18 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.257.0', [
+    'Begleiten neu geordnet: oben Ziel und Stand, darunter groß die Schritte, die Seite oder der Chat. Bist du dran, steht das gelb ganz oben',
+    'Begleiten am Mac: links Plan und Gespräch, rechts die Webseite',
+    'Was du am Dashboard schreibst, beginnt immer eine neue Sache. Fortgesetzt wird nur, wenn du „Weiter in …“ antippst',
+    'Unter Antworten stehen keine fremden Shop-Angebote mehr, etwa Ohrstecker bei der Suche nach einem Fernseher',
+    'Kündigt eine Antwort eine Suche nur an, führt Belvin sie jetzt auch durch',
+    'Agent-Team hat am Mac einen eigenen Punkt in der linken Leiste, im Schnellmenü steht es unter „Teams“',
+    'Das Team sieht zuerst nach, was es schon gibt: Es liest die genannte Seite samt Funktions- und Preisseiten und sucht nach Anbietern am Markt',
+    'Der Prüfer sucht jetzt selbst im Web. Er sagt, was es schon gibt, was sich von anderen lernen lässt und was fehlt. Danach bessert das Team nach',
+    'Punkte von 0 bis 100 nach fünf festen Kriterien: Auftrag erfüllt, Belegt, Neu statt schon da, Umsetzbar, Verständlich',
+    'Alle Team-Ergebnisse auf einer Seite: suchen, ansehen, nochmal prüfen, als neue Version beauftragen und Versionen nebeneinander vergleichen',
+  ]),
   ('1.256.0', [
     'Aus der Übersicht wird das Dashboard: „Wartet auf dich“, „Läuft gerade“ und „Neu für dich“',
     'Jede Karte sagt, woher sie kommt: Skill, Automatisch, Ablauf, Beobachtung, Team, Agent, Begleitung, Erinnerung oder Gedächtnis',

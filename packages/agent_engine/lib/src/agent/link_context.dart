@@ -98,6 +98,8 @@ final _pageLine = RegExp(r'^Seite: (.*) \((https?://\S+)\)\s*$', multiLine: true
   return m == null ? null : (title: m.group(1)!.trim(), url: m.group(2)!);
 }
 
+final _shops = RegExp(r'(^|\.)(amazon|ebay|otto|mediamarkt|saturn|zalando|cyberport|aliexpress|temu)\.', caseSensitive: false);
+
 /// Karten eines Werkzeug-Schritts, die zur Frage oder zur Antwort passen.
 /// Nachrichten, Shop-Suche und gescannte Produkte wurden schon gezielt gesucht – dort fällt nur Unrat weg.
 List<ResultCard> contextCards(String observation, {required String tool, required String asked, String answer = ''}) {
@@ -109,6 +111,12 @@ List<ResultCard> contextCards(String observation, {required String tool, require
   if (!const {'browser', 'web_search', 'web_fetch'}.contains(tool) || items.isEmpty) return items;
   final want = topicStems(asked), said = topicStems(answer);
   if (want.isEmpty) return items;
+  // Shops zeigen auf Start- und Aktionsseiten irgendetwas („Angebote, die bald enden“): nur, was den gesuchten Gegenstand nennt
+  final shopPage = page != null && _shops.hasMatch(Uri.parse(page.url).host);
+  if (shopPage || (page == null && items.every((c) => _shops.hasMatch(Uri.tryParse(c.link)?.host ?? '')))) {
+    final q = asked.replaceAll(RegExp(r'\b(amazon|ebay|otto|mediamarkt|saturn|zalando|cyberport|willhaben|geizhals|idealo|aliexpress|temu)(\.\w+)?\b', caseSensitive: false), ' ');
+    return [for (final c in items) if (fitsTopic(c.title, c.note, query: q)) c];
+  }
   // Du hast die Seite selbst genannt, oder die ganze Seite handelt vom Thema: ihre Einträge gehören dazu
   if (page != null && !isSearchEngine(page.url)) {
     final host = Uri.parse(page.url).host.replaceFirst('www.', '');

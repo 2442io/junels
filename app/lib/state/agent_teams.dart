@@ -151,7 +151,7 @@ class AgentTeam {
   /// Verlauf der Aufträge, neuester zuerst (höchstens [maxHistory]) – wird mit dem Team abgeglichen, damit Team-Karte
   /// und Verlauf auf allen Geräten denselben Stand zeigen. Das volle Ergebnis steht jeweils im Chat des Auftrags.
   final List<Map<String, dynamic>> history = [];
-  static const maxHistory = 20;
+  static const maxHistory = 40;
 
   /// Der letzte Lauf
   Map<String, dynamic>? get last => history.firstOrNull;
@@ -208,9 +208,9 @@ class AgentTeam {
         if (history.isNotEmpty)
           'history': [
             for (var i = 0; i < history.length; i++)
-              // nur der neueste Lauf trägt das lange Ergebnis mit – die älteren gekürzt (voll im Chat)
+              // Ergebnisse bleiben lesbar und vergleichbar (sehr lange stehen ganz im Chat)
               // Zwischenberichte: bei den letzten drei Aufträgen voll, davor gekürzt
-              i == 0 ? history[i] : {..._withReports(history[i], i < 3 ? 6000 : 1200), 'result': TeamRun.cut('${history[i]['result'] ?? ''}', 1500)},
+              i == 0 ? history[i] : {..._withReports(history[i], i < 3 ? 6000 : 1200), 'result': TeamRun.cut('${history[i]['result'] ?? ''}', 8000)},
           ],
       };
 
@@ -322,7 +322,7 @@ class TeamLibrary extends ChangeNotifier {
 
 // ------------------------------------------------------------------- Lauf: Stand für die Team-Runde
 
-enum TeamPhase { plan, work, merge, review, revise, done }
+enum TeamPhase { look, plan, work, merge, review, revise, done }
 
 /// Wie ein Lauf geendet hat
 enum TeamEnd {
@@ -402,6 +402,12 @@ class TeamRun {
   List<String> issues = const [];
   bool fixed = false;
   String result = '';
+
+  /// Prüfungen mit Punkten (TeamCheck.toJson), älteste zuerst – „Nochmal prüfen“ hängt eine an
+  List<Map<String, dynamic>> checks = [];
+
+  /// Bestandsaufnahme vor der Arbeit: gelesene Seiten [Titel, Adresse]
+  List<List<String>> sources = [];
   DateTime started = DateTime.now();
   DateTime? finished;
 
@@ -435,7 +441,9 @@ class TeamRun {
         if (understood.isNotEmpty) 'understood': _cut(understood, 600),
         if (issues.isNotEmpty) 'issues': [for (final i in issues) _cut(i, 300)],
         if (fixed) 'fixed': true,
-        'result': _cut(result, 6000),
+        'result': _cut(result, 16000),
+        if (checks.isNotEmpty) 'checks': checks,
+        if (sources.isNotEmpty) 'sources': sources,
         'started': started.toIso8601String(),
         'finished': (finished ?? DateTime.now()).toIso8601String(),
         if (device.isNotEmpty) 'device': device,
@@ -474,6 +482,8 @@ class TeamRun {
       ..issues = [for (final i in (j['issues'] as List? ?? const [])) '$i']
       ..fixed = j['fixed'] == true
       ..result = '${j['result'] ?? ''}'
+      ..checks = [for (final x in (j['checks'] as List? ?? const [])) (x as Map).cast<String, dynamic>()]
+      ..sources = [for (final x in (j['sources'] as List? ?? const [])) if (x is List) [for (final y in x) '$y']]
       ..device = '${j['device'] ?? ''}'
       ..chatId = '${j['chat'] ?? ''}'
       ..way = TeamWay.of(j['way'])
@@ -489,6 +499,7 @@ class TeamRun {
 /// Bericht, wenn ein Lauf nicht fertig wurde: warum, wie weit er kam, wer was geliefert hat – und was schon vorliegt.
 String teamStopReport(TeamRun run, {required bool stopped, required String reason, bool english = false}) {
   final phase = switch (run.phase) {
+    TeamPhase.look => english ? 'while checking what already exists' : 'bei der Bestandsaufnahme',
     TeamPhase.plan => english ? 'assigning the task' : 'beim Verteilen des Auftrags',
     TeamPhase.work => english ? 'while the members were working' : 'während die Mitglieder arbeiteten',
     TeamPhase.merge => english ? 'while combining the contributions' : 'beim Zusammenfügen der Beiträge',
@@ -785,7 +796,7 @@ String goldfishPrompt(String task, String result, {String drafts = '', DateTime?
 final _none = RegExp(r'^(keine?r?|nichts|none|no issues|–|-)\.?$', caseSensitive: false);
 
 /// Leitung bessert nach den Mängeln des Prüfers nach.
-String teamRevisePrompt(String task, String result, List<String> issues, List<(String name, String part)> parts) => [
+String teamRevisePrompt(String task, String result, List<String> issues, List<(String name, String part)> parts, {String found = ''}) => [
       'Ein Prüfer ohne Vorwissen hat deine Antwort gelesen und Mängel gefunden. Bessere sie nach.',
       'AUFTRAG: ${task.trim()}',
       '',
@@ -797,6 +808,7 @@ String teamRevisePrompt(String task, String result, List<String> issues, List<(S
       '',
       'BEITRÄGE DES TEAMS (nur daraus darfst du ergänzen):',
       for (final p in parts) '### ${p.$1}\n${p.$2.trim()}\n',
+      if (found.isNotEmpty) 'VOM PRÜFER SELBST NACHGELESEN (daraus darfst du auch ergänzen, mit Adresse):\n$found\n',
       'Regeln: Behebe genau diese Mängel. Was die Beiträge nicht hergeben, erfindest du nicht – sag stattdessen offen, dass es offen ist. '
           'Gib NUR die verbesserte Antwort aus.',
     ].join('\n');

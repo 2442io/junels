@@ -10,6 +10,8 @@ import '../state/app_controller.dart';
 import '../state/team_reports.dart';
 import 'agent_team_page.dart' show AgentTeamPage, teamColor, teamSeatLabel;
 import 'team_report_page.dart';
+import 'team_results_page.dart' show openTeamTopic;
+import '../state/team_check.dart' show scoreOf;
 import 'theme.dart';
 
 /// Gewählte Ansicht je Antwort: true = Team, false = Antwort; ohne Wahl: Team, solange es läuft
@@ -130,7 +132,7 @@ class _TeamRunViewState extends State<TeamRunView> {
     final used = [for (var i = 0; i < run.seats.length; i++) if (run.seats[i].task.isNotEmpty) i]
       ..sort((a, b) => (run.seats[a].order == 0 ? 99 : run.seats[a].order).compareTo(run.seats[b].order == 0 ? 99 : run.seats[b].order));
     final free = [for (final s in run.seats) if (s.task.isEmpty) s.name];
-    final planning = run.phase == TeamPhase.plan;
+    final planning = run.phase == TeamPhase.plan || run.phase == TeamPhase.look;
     Widget head(String s) => Padding(
           padding: const EdgeInsets.only(top: 12, bottom: 6),
           child: Text(s.toUpperCase(), style: TextStyle(fontFamily: Ui.mono, fontSize: 10.5, letterSpacing: 1.1, fontWeight: FontWeight.w700, color: c.muted)),
@@ -171,7 +173,7 @@ class _TeamRunViewState extends State<TeamRunView> {
           ),
         // ---------------------------------------------------- Prüfer
         if (run.understood.isNotEmpty || run.issues.isNotEmpty) ...[
-          head(tr('Prüfer ohne Vorwissen')),
+          head(tr('Unabhängiger Prüfer')),
           if (run.understood.isNotEmpty) Text('${tr('So verstanden')}: ${run.understood}', style: t.bodySmall),
           if (run.issues.isEmpty)
             Text(tr('Keine Mängel gefunden.'), style: t.bodySmall?.copyWith(color: c.mint))
@@ -188,6 +190,15 @@ class _TeamRunViewState extends State<TeamRunView> {
         const SizedBox(height: 10),
         if (team != null)
           Wrap(spacing: 8, runSpacing: 6, children: [
+            if (run.phase == TeamPhase.done && team.history.any((h) => h['id'] == run.id))
+              FilledButton.icon(
+                onPressed: () => openTeamTopic(context, teamId: team.id, rootId: run.rootId.isEmpty ? run.id : run.rootId, runId: run.id),
+                icon: const Icon(Icons.fact_check_outlined, size: 17),
+                label: Text([
+                  tr('Prüfung & Versionen'),
+                  if (scoreOf(team.history.firstWhere((h) => h['id'] == run.id)) case final p?) '$p/100',
+                ].join(' · ')),
+              ),
             OutlinedButton.icon(
               onPressed: () => setState(() => _history = !_history),
               icon: Icon(_history ? Icons.expand_less : Icons.history, size: 17),

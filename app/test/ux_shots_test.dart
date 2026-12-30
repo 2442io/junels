@@ -52,6 +52,10 @@ import 'package:offline_agent/ui/flows_page.dart';
 import 'package:offline_agent/ui/help_page.dart';
 import 'package:offline_agent/ui/junels_figure.dart';
 import 'package:offline_agent/ui/home_shell.dart';
+import 'package:offline_agent/ui/team_results_page.dart';
+import 'package:offline_agent/state/team_check.dart';
+import 'package:offline_agent/ui/mac_sidebar.dart';
+import 'package:offline_agent/ui/guide_stage.dart';
 import 'package:offline_agent/ui/board_view.dart';
 import 'package:offline_agent/ui/today_view.dart';
 import 'package:offline_agent/ui/top_notice.dart';
@@ -678,6 +682,26 @@ void main() {
       app.running = true;
       app.runningConvId = busy.id;
     }
+    // Ergebnisse eines Teams: zwei Versionen mit Punkten und ein ungeprüfter Auftrag
+    {
+      TeamCheck k(int day, List<int> n, {List<String>? ex, List<String>? le, List<String>? iss}) => TeamCheck(
+          at: DateTime(2026, 12, day, 18, 20),
+          marks: {for (var i = 0; i < 5; i++) teamMarks[i].$1: (n[i], 'Begründung des Prüfers in einem Satz.')},
+          exists: ex, learn: le, issues: iss, looked: ['https://example.com/a', 'https://example.com/b', 'https://example.org/c'], claims: 12, proven: 9);
+      Map<String, dynamic> r(String id, String root, int v, int day, String task, String res, [TeamCheck? c]) => {
+            'id': id, 'root': root, 'v': v, 'task': task, 'result': res, 'started': DateTime(2026, 12, day, 18).toIso8601String(), 'finished': DateTime(2026, 12, day, 18, 9).toIso8601String(),
+            'seats': [{'p': 'x', 'n': 'Recherche', 's': 'fertig', 't': 'Suchen', 'r': 'Bericht'}],
+            'sources': [['example.com', 'https://example.com/a']],
+            if (c != null) 'checks': [c.toJson()],
+          };
+      const task = 'Welche neuen Funktionen braucht unser Rezept-Planer, damit Familien ihn täglich nutzen?';
+      final t = AgentTeam(id: 'shot-team', name: 'Produkt');
+      t
+        ..addRun(r('s1', 's1', 1, 27, task, '## Empfehlung\n1. Einkaufsliste aus Rezepten\n2. Wochenplan mit Vorschlägen\n3. Bewertung nach jedem Essen', k(27, [6, 5, 2, 7, 8], ex: ['Einkaufsliste aus Rezepten – schon auf example.com/a'], iss: ['Preise der Mitbewerber fehlen'])))
+        ..addRun(r('s3', 's3', 1, 28, 'Name und Slogan für die Rezept-App', '## Vorschlag\nDrei Namen mit Begründung.'))
+        ..addRun(r('s2', 's1', 2, 29, task, '## Empfehlung\n1. Resteplaner: Was heute weg muss\n2. Wochenplan mit Vorschlägen\n3. Kinder stimmen über das Essen ab', k(29, [8, 7, 7, 8, 9], ex: ['Wochenplan mit Vorschlägen – schon auf example.com/a'], le: ['Beispiel-Anbieter: teilt den Plan mit der ganzen Familie (https://example.org/c)'], iss: ['Aufwand für den Resteplaner ist nur geschätzt'])));
+      app.teams.teams.add(t);
+    }
     Widget home({String? chat}) => Builder(builder: (_) {
           app.current = chat == null ? null : app.conversations.firstWhere((c) => c.id == chat);
           return const JunelsStage(child: HomeShell());
@@ -749,6 +773,15 @@ void main() {
       'b9f_mac_skills': (const Size(1440, 900), const SkillsPage()),
       'b9g_mac_gespraech': (const Size(1440, 900), const ConversationPage(preview: true)),
       'b9h_mac_begleiten': (const Size(1440, 900), home(chat: 'c8')),
+      'b60_team': (const Size(412, 1000), const TeamResultsPage()),
+      'b61_team_ergebnis': (const Size(412, 1500), const TeamTopicPage(teamId: 'shot-team', rootId: 's1')),
+      'b62_team_vergleich': (const Size(412, 1300), const TeamTopicPage(teamId: 'shot-team', rootId: 's1', compare: true)),
+      'b63_mac_team': (const Size(1440, 1000), const TeamResultsPage()),
+      'b64_mac_leiste': (const Size(1440, 900), home()),
+      'b21c_begleiten_seite': (const Size(412, 900), home(chat: 'c8')),
+      'b21d_begleiten_du': (const Size(412, 900), home(chat: 'c8')),
+      'b9m_mac_begleiten_seite': (const Size(1440, 900), home(chat: 'c8')),
+      'b9n_mac_begleiten_plan': (const Size(1440, 900), home(chat: 'c8')),
       'b9i_mac_team': (const Size(1440, 900), const TeamPage()),
       'b9j_mac_wissen': (const Size(1440, 900), const KnowledgePage()),
       if (busy != null) 'b9k_mac_arbeitet': (const Size(1440, 900), home(chat: busy.id)),
@@ -954,13 +987,28 @@ void main() {
                 ];
           v.consentPrompt.value = k == 'b20c_gespraech_klein' ? 'Wetter für Donnerstag nachsehen' : null;
         },
-      for (final k in ['b21_begleiten', 'b21b_begleiten_klein'])
+      for (final k in ['b21_begleiten', 'b21b_begleiten_klein', 'b21c_begleiten_seite', 'b21d_begleiten_du', 'b9m_mac_begleiten_seite', 'b9n_mac_begleiten_plan'])
         k: () {
+          final page = k == 'b21c_begleiten_seite' || k == 'b9m_mac_begleiten_seite';
+          GuideStage.pageForShots = Container(
+              color: const Color(0xFFF3F4F6),
+              alignment: Alignment.center,
+              child: const Text('Webseite', style: TextStyle(color: Color(0xFF3A4150), fontSize: 24)));
+          app.browser
+            ..expanded = page
+            ..title = 'Termin buchen – Studio Hernals';
+          app.conversations.firstWhere((c) => c.id == 'c8').updated = DateTime.now();
           app.conversations.firstWhere((c) => c.id == 'c8').guide = (Guide(goal: 'Friseurtermin am Montag zwischen 17 und 18 Uhr', url: 'https://example.com')
                 ..setPlan('Drei Studios vergleichen\nHaarschnitt wählen\nMontag, 17:20 wählen\nKontaktdaten eintragen\nTermin bestätigen (du)')
                 ..steps[0].status = 'erledigt'
                 ..steps[1].status = 'erledigt'
-                ..steps[2].status = 'aktiv')
+                ..steps[2].status = k == 'b21d_begleiten_du' ? 'erledigt' : 'aktiv'
+                ..steps[3].status = k == 'b21d_begleiten_du' ? 'erledigt' : 'offen'
+                ..steps[4].status = k == 'b21d_begleiten_du' ? 'aktiv' : 'offen'
+                ..log.addAll([
+                  {'n': '1', 'was': '„Haarschnitt“ gewählt', 'warum': 'Steht in deinem Auftrag', 'ergebnis': '3 Studios gefunden', 'art': 'wahl'},
+                  {'n': '2', 'was': 'Studio Hernals geöffnet', 'warum': 'Einziges mit freiem Termin um 17 Uhr', 'ergebnis': 'Kalender ist offen', 'art': 'schritt'},
+                ]))
               .toJson();
         },
       'b11_morgen': () {
@@ -1006,6 +1054,16 @@ void main() {
       },
     };
     final steps = <String, Future<void> Function()>{
+      'b21_begleiten': () async {
+        final n = find.byType(GuideSteps).evaluate().length;
+        await tester.tap(find.descendant(of: find.byType(GuideHeader), matching: find.text('Chat')));
+        await tester.pump(const Duration(milliseconds: 400));
+        final chat = find.byType(GuideSteps).evaluate().isEmpty;
+        await tester.tap(find.descendant(of: find.byType(GuideHeader), matching: find.text('Schritte')));
+        await tester.pump(const Duration(milliseconds: 400));
+        // ignore: avoid_print
+        print('Bild-Begleiten: Schritte $n, Chat $chat ${n == 1 && chat && find.byType(GuideSteps).evaluate().length == 1 ? 'ok' : 'FEHLT error'}');
+      },
       for (final k in ['b40_angehalten', 'b40c_mac_angehalten'])
         k: () async {
           if (!app.pausedHere) await tester.tap(find.text('Anhalten'));
@@ -1148,6 +1206,15 @@ void main() {
           if (k == 'b54_erledigt') await tester.tap(find.text('Rückgängig'));
           if (k == 'b54_erledigt') q.seen = DateTime.now();
         },
+      'b64_mac_leiste': () async {
+        await tester.tap(find.descendant(of: find.byType(MacSidebar), matching: find.text('Agent-Team')));
+        for (var i = 0; i < 10; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        final open = find.byType(TeamResultsPage).evaluate().isNotEmpty;
+        // ignore: avoid_print
+        print('Bild-Team: Punkt in der Leiste öffnet Ergebnisse ${open ? 'ok' : 'FEHLT error'}');
+      },
       'b3i_menue_weg': () async {
         Future<void> go() async {
           for (var i = 0; i < 6; i++) {
@@ -1244,6 +1311,8 @@ void main() {
     final failed = <String>[];
     for (final e in shots.entries) {
       try {
+        GuideStage.pageForShots = null;
+        app.browser.expanded = false;
         prep[e.key]?.call();
         await _shot(tester, e.key, e.value.$1, e.value.$2, slate: true, after: steps[e.key]);
         // ignore: avoid_print

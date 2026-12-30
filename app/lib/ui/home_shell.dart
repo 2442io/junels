@@ -11,9 +11,8 @@ import 'package:flutter/material.dart';
 
 import '../state/app_controller.dart';
 import '../state/app_scope.dart';
-import 'browser_panel.dart';
 import 'chat_view.dart';
-import 'guide_card.dart';
+import 'guide_stage.dart';
 import 'inspector.dart';
 import 'prompt_editor.dart';
 import 'conversation_page.dart';
@@ -541,10 +540,9 @@ class _HomeShellState extends State<HomeShell> {
               // im Browser-Vollbild treten die Reiter zurück
               ListenableBuilder(
                 listenable: app.browser,
-                builder: (context, _) => app.browser.full && app.browser.visible && app.browser.expanded ? const SizedBox.shrink() : const ChatTabs(),
+                builder: (context, _) => app.browser.full && app.browser.visible && app.browser.expanded || (compact && GuideStage.takesOver(app)) ? const SizedBox.shrink() : const ChatTabs(),
               ),
-            ListenableBuilder(listenable: app.browser, builder: (context, _) => const GuideCard()),
-            Expanded(child: BrowserDock(browser: app.browser, child: const ChatView())),
+            const Expanded(child: GuideStage(child: ChatView())),
           ]),
         ),
         if (!compact && _inspectorVisible && !_focus) ...[

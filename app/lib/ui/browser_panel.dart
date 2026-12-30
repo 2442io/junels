@@ -30,10 +30,10 @@ class BrowserDock extends StatelessWidget {
           final open = show && browser.expanded;
           final full = open && browser.full;
           // Vollbild: die Seite füllt alles bis auf eine schmale Leiste (der Chat bleibt erhalten, nur ausgeblendet)
-          final pageH = full ? (c.maxHeight - _FullBar.height - 1).clamp(0.0, double.infinity) : open ? c.maxHeight * 0.48 : 0.0;
+          final pageH = full ? (c.maxHeight - FullBrowserBar.height - 1).clamp(0.0, double.infinity) : open ? c.maxHeight * 0.48 : 0.0;
           return Column(
             children: [
-              if (show) full ? _FullBar(browser: browser) : _Bar(browser: browser),
+              if (show) full ? FullBrowserBar(browser: browser) : _Bar(browser: browser),
               SizedBox(
                 key: const ValueKey('browser-page'),
                 height: pageH,
@@ -57,8 +57,8 @@ class BrowserDock extends StatelessWidget {
 }
 
 /// Leiste im Vollbild: was Belvin gerade tut, Übergabe/Weiter, zurück zum Chat.
-class _FullBar extends StatelessWidget {
-  const _FullBar({required this.browser});
+class FullBrowserBar extends StatelessWidget {
+  const FullBrowserBar({super.key, required this.browser});
   final BrowserService browser;
   static const height = 56.0;
 
@@ -110,14 +110,14 @@ class _FullBar extends StatelessWidget {
 }
 
 /// Handy: eine Zeile, die sagt, was geschieht. Bist du dran, wird sie gelb.
-extension on _FullBar {
+extension on FullBrowserBar {
   Widget _soft(BuildContext context, String host, String? hand) {
     final c = AppColors.of(context);
     final ink = hand != null ? AppColors.onCall : Colors.white;
     return Material(
       color: hand != null ? AppColors.call : c.well,
       child: SizedBox(
-        height: _FullBar.height,
+        height: FullBrowserBar.height,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(18, 0, 6, 0),
           child: Row(children: [
@@ -264,15 +264,20 @@ class _Bar extends StatelessWidget {
 }
 
 /// Handy: Was Belvin auf der Seite tut, als ruhige Fläche. Nur wenn du dran bist, steht darunter eine gelbe Karte.
+String browserLabel(BrowserService b) => b.title.isNotEmpty ? b.title : (Uri.tryParse(b.url)?.host ?? '').replaceFirst('www.', '');
+
 class SoftBrowserBar extends StatelessWidget {
-  const SoftBrowserBar({super.key, required this.browser, required this.title});
+  const SoftBrowserBar({super.key, required this.browser, required this.title, this.hand = true});
+
+  /// „Du bist dran“ hier zeigen (nicht, wenn der Begleit-Plan das schon tut)
+  final bool hand;
   final BrowserService browser;
   final String title;
 
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
-    final hand = browser.handOverMessage;
+    final hand = this.hand ? browser.handOverMessage : null;
     final watch = browser.watch;
     return Material(
       color: c.canvas,

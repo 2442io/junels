@@ -1421,14 +1421,6 @@ String formatDuration(int ms) {
   return '${s ~/ 3600} h ${(s % 3600) ~/ 60} min';
 }
 
-/// Tippen auf dem Startbild: neue Sache oder an der letzten weitermachen?
-/// Vorschlag „weiter“, wenn die letzte Sache erst vor Kurzem bewegt wurde oder noch läuft bzw. auf eine Antwort wartet.
-bool suggestContinue(Conversation last, ChatHint hint, {DateTime? now, Duration fresh = const Duration(minutes: 10)}) {
-  if (last.private || last.entries.isEmpty) return false;
-  if (hint == ChatHint.question || hint == ChatHint.running || hint == ChatHint.queued) return true;
-  return (now ?? DateTime.now()).difference(last.updated) <= fresh;
-}
-
 /// Startbild, ein Feld für alles: frühere Sachen und Skills, die zum Getippten passen (höchstens drei bzw. zwei).
 /// Titel-Treffer am Wortanfang zuerst, dann die zuletzt bewegten.
 (List<Conversation>, List<T>) startMatches<T>(String query, List<Conversation> convs, List<T> skills, {String Function(T)? skillName}) {

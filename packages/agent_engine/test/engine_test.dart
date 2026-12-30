@@ -804,6 +804,20 @@ Future<void> main() async {
     check(short == '### Anweisungen\nkurz\n\n### Nutzer\nHallo\n\n### Assistent\n', 'kurze Fragen unverändert');
   });
 
+  await group('Shop-Karten und Ankündigungen', () async {
+    const ask = 'Suche auf Amazon einen Fernseher für Filme, Zocken mit Playstation und Switch 2, maximal 600 Euro, maximal 55 Zoll';
+    const obs = 'Seite: Amazon.de: Günstige Preise für Elektronik & Foto, Filme, Musik (https://www.amazon.de/)\nTreffer:\n'
+        '- Swarovski Birthstone Ohrstecker November\n  Link: https://www.amazon.de/dp/B0A1\n  43 % Rabatt\n'
+        '- deuter Streamer 2.0 Trinksystem\n  Link: https://www.amazon.de/dp/B0A2\n  30 % Rabatt\n'
+        '- Hisense 55 Zoll 4K Smart TV\n  Link: https://www.amazon.de/dp/B0A3\n  Preis: 429 €\n';
+    final got = [for (final c in contextCards(obs, tool: 'browser', asked: ask)) c.title];
+    check(got.length == 1 && got.single.startsWith('Hisense'), 'fremde Angebote fallen weg: $got');
+    check(announcesOnly('Da die Karten keine relevanten TV-Angebote enthielten, führe ich nun eine direkte Suche durch.'), 'Ankündigung erkannt');
+    check(handsBack('Ich suche jetzt auf Amazon.', strict: true), 'Ankündigung zählt als nicht erledigt');
+    check(!announcesOnly('Ich habe drei Fernseher gefunden. Der Hisense ist am günstigsten.'), 'fertige Antwort bleibt');
+    check(!announcesOnly('Soll ich jetzt suchen?'), 'Frage bleibt Frage');
+  });
+
   await group('Nur passende Treffer', () async {
     const ask = '/research suche mir Tests für Fernseher die man für Filme, Zocken mit Playstation und Switch 2 nutzen kann. Entweder mit Google Chromecast oder Titan von Samsung. nicht teurer als 800 Euro Max 55 Zoll größe.';
     const q = 'Tests für Fernseher Filme Playstation Switch 2 Google Chromecast Titan Samsung unter 800 Euro 55 Zoll';
