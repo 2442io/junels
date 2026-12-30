@@ -2779,6 +2779,24 @@ Bewerte, welche Funktionen wegkönnen.
     expect(teamGroundText(const []), isEmpty);
   });
 
+  test('Agent-Team: eigene Produkte, Kürzen, Gerede, Nachfragen', () {
+    final home = Uri.parse('https://2442.io/');
+    const text = 'Wir bauen snaff.ai und Blastified. Folge uns auf LinkedIn.';
+    final own = linkedProducts(['https://www.snaff.ai/', 'https://blastified.ai/x', 'https://linkedin.com/in/x', '/impressum', 'https://fremd.example.com'], home, text);
+    expect([for (final u in own) u.host], ['www.snaff.ai', 'blastified.ai']);
+    expect([for (final u in sitesInResult('Empfehlung: „Snaff Pulse“ für Agenturen', own)) u.host], ['www.snaff.ai']);
+    expect(sitesInResult('Ein Kalender für Vereine', own), isEmpty);
+    final parts = fitTeamParts([('A', 'a' * 5000), ('B', 'kurz'), ('C', 'c' * 5000)], 1700);
+    expect(parts.length, 3);
+    expect(parts[1].$2, 'kurz');
+    expect(parts.fold<int>(0, (n, p) => n + p.$2.length), lessThan(1710));
+    final body = '**Empfehlung:** ${'Text ' * 80}';
+    expect(stripReviseTalk('Hier ist die überarbeitete Antwort. Der Entwurf wies drei Mängel auf:\n1. x\n\n***\n\n$body'), body.trim());
+    expect(stripReviseTalk('## Empfehlung\nA\n\n---\n$body'), startsWith('## Empfehlung'));
+    expect(refersToEarlier('Die vom Team beschriebenen Inhalte sind meiner Meinung nach unter https://www.snaff.ai/features enthalten bitte um Analyse.'), isTrue);
+    expect(refersToEarlier('Analysiere https://www.snaff.ai/features'), isFalse);
+  });
+
   test('Agent-Team: Urteil und Punkte', () {
     const found = 'SEITE snaff.ai (https://snaff.ai/monitor): Monitoring\n- X (https://x.example.com/geo): Berichte';
     final j = parseJudge('''

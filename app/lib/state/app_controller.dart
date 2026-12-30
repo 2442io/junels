@@ -3638,7 +3638,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         : switch (mode) {
             'cloud' => cloudProvider,
             'onprem' => onPremProvider,
-            _ => mode.startsWith('hybrid') && deviceOnline && !c.private ? escalationProvider(c) : null,
+            _ => mode.startsWith('hybrid') && deviceOnline && !c.private ? _teamTarget(escalationProvider(c)) : null,
           };
     const allowed = {'web_search', 'web_fetch', 'site_search', 'weather', 'news', 'knowledge_search', 'search_history', 'wissensnetz', 'calendar_list', 'calculator', 'datetime'};
     // Entwürfe (Mail, WhatsApp) landen wie im Chat als „Freigeben“ an der Antwort, erstellte Dateien ebenso
@@ -3677,7 +3677,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       final may = TeamRight.toolsFor(can);
       // fest zugeteilter Skill zuerst, sonst wählt Belvin passende selbst
       final fixed = (m?.skillId ?? '').isEmpty ? null : skills.enabled.where((s) => s.id == m!.skillId).firstOrNull;
-      final fits = [if (fixed != null) fixed, if (p.useTools && fixed == null) ...relevantSkills(skills.enabled, '$sub $duty', max: 2)];
+      final fits = [if (fixed != null) fixed, if (p.useTools && fixed == null) ...relevantSkills(skills.enabled, '$sub $duty'.replaceAll(RegExp(r'\b(agent\w*|team\w*|rolle\w*|definition\w*|lead)\b', caseSensitive: false), ' '), max: 2)];
       final canBrowse = !headless && deviceOnline && (remote == null || team.chain || hub != null);
       final own = !p.useTools
           ? const <AgentTool>[]
@@ -3757,7 +3757,11 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         // 0. Bestandsaufnahme: die genannten Seiten und den Markt nachlesen, bevor jemand Vorschläge macht
         final maySearch = deviceOnline && !c.internetOff && (teamNet || c.internetAllowed || members.any((m) => profileOf(m).internet == true));
         final said = '$task\n${team.briefing}';
-        final room = remote == null ? 5000 : 14000;
+        final short = _shortAsk(remote);
+        final room = _teamRoom(eng, short);
+        final partsMax = short ? 1700 : (eng.contextSize * 1.4).round().clamp(5000, 60000);
+        final plainFrame = frame; // ohne Bestandsaufnahme (für Anfragen, in die sie nicht mehr passt)
+        _teamLinks.clear();
         var ground = const <TeamSource>[];
         if (maySearch) {
           phase(TeamPhase.look, isEnglish ? 'Team ${team.name}: checking what already exists …' : 'Team ${team.name}: sieht nach, was es schon gibt …');
@@ -3877,7 +3881,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
             // Als Skill sieht die Leitung ihr ganzes bisheriges Gespräch; beim ersten Teil steht der Gesamtauftrag dabei
             final hub = seat.skill ? hubSoFar() : null;
             seat.result = await memberWork(b, members[i],
-                hub == null ? '$sub$prior${teamGroundText(ground, maxChars: remote == null ? 3000 : 12000)}' : (hub.isEmpty && sub != task ? 'AUFTRAG (gesamt): $leadTask$frame\n\nDein nächster Teil als „${seat.name}“: $sub' : sub),
+                hub == null ? '$sub$prior${teamGroundText(ground, maxChars: short ? 900 : room)}' : (hub.isEmpty && sub != task ? 'AUFTRAG (gesamt): $leadTask$frame\n\nDein nächster Teil als „${seat.name}“: $sub' : sub),
                 hub: hub, seat: seat);
             if (seat.result.isNotEmpty) finished.add(seat);
             seat.state = seat.result.isEmpty ? 'fehler' : 'fertig';
@@ -3923,7 +3927,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         if (parts.isEmpty) throw StateError(isEnglish ? 'No member delivered a contribution.' : 'Kein Mitglied hat einen Beitrag geliefert.');
         // 3. Leitung fügt zusammen (ein einziger Beitrag ist schon die Antwort)
         phase(TeamPhase.merge, onDemand ? (isEnglish ? 'Team ${team.name}: writing the result …' : 'Team ${team.name}: Leitung schreibt das Ergebnis …') : isEnglish ? 'Team ${team.name}: putting it together …' : 'Team ${team.name}: Leitung fügt zusammen …');
-        var result = parts.length == 1 ? parts.first.$2 : await _teamAsk(eng, leadSystem, teamMergePrompt('$leadTask$frame', parts), maxTokens: 1800);
+        var result = parts.length == 1 ? parts.first.$2 : await _teamAsk(eng, leadSystem, teamMergePrompt('$leadTask${short ? plainFrame : frame}', fitTeamParts(parts, partsMax)), maxTokens: 1800);
         await gate();
         if (result.isEmpty) result = [for (final p in parts) '**${p.$1}**\n${p.$2}'].join('\n\n');
         final corrected = <String>[];
@@ -3937,7 +3941,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
                 '${a['type']} an ${(a['name'] ?? '').isNotEmpty ? a['name'] : a['to'] ?? ''}'
                     '${(a['subject'] ?? '').isEmpty ? '' : ' · Betreff: ${a['subject']}'}\n${a['body'] ?? ''}',
           ].join('\n---\n');
-          final seen = parseGoldfish(await _teamAsk(eng, '', goldfishPrompt(task, result, drafts: drafts, today: DateTime.now(), wanted: team.outcome), maxTokens: 450, temperature: 0.1));
+          final seen = parseGoldfish(await _teamAsk(eng, '', goldfishPrompt(task, short ? TeamRun.cut(result, 2200) : result, drafts: drafts, today: DateTime.now(), wanted: team.outcome), maxTokens: 450, temperature: 0.1));
           await gate();
           // Feste Regeln (Datum, Rechnung, Anzahl …) zählen immer – auch wenn der Prüfer nichts gefunden hat
           final ruled = checkOutput(task, result, now: DateTime.now(), evidence: proof.join('\n'), english: isEnglish);
@@ -3954,7 +3958,9 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           var check = first;
           if (verdict.issues.isNotEmpty) {
             phase(TeamPhase.revise, isEnglish ? 'Team ${team.name}: revising …' : 'Team ${team.name}: Leitung bessert nach …');
-            final better = await _teamAsk(eng, leadSystem, teamRevisePrompt('$task$frame', result, verdict.issues, parts, found: found), maxTokens: 2200);
+            final better = stripReviseTalk(await _teamAsk(eng, leadSystem,
+                short ? teamRevisePrompt(task, TeamRun.cut(result, 1700), verdict.issues.take(4).toList(), const [], found: TeamRun.cut(found, 600)) : teamRevisePrompt('$task$frame', result, verdict.issues, fitTeamParts(parts, partsMax ~/ 2), found: found),
+                maxTokens: 2200));
             await gate();
             if (better.length > 40) {
               result = better;
@@ -4021,8 +4027,24 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   /// Browser für Team-Mitglieder: lesen, suchen, blättern – nichts absenden, keine Daten eintragen, nicht anmelden.
+  /// Die 2442 API nimmt nur kurze Fragen (rund 3.900 Zeichen). Beiträge von acht Agents passen da nicht hinein –
+  /// am Mac rechnet das Team deshalb mit dem Modell am Gerät.
+  ProviderConfig? _teamTarget(ProviderConfig? p) {
+    if (!_shortAsk(p) || !Platform.isMacOS || (loadedModel == null && modelPair == null)) return p;
+    appLog('Team', '${p!.name} nimmt nur kurze Fragen – das Team rechnet am Gerät');
+    return null;
+  }
+
+  static bool _shortAsk(ProviderConfig? p) => p?.kind == ProviderKind.api2442;
+
+  /// Wie viel Nachgelesenes in eine Anfrage passt (Zeichen).
+  static int _teamRoom(AgentBackend eng, bool short) => short ? 1300 : eng.contextSize.clamp(2800, 14000);
+
+  /// Seiten, auf die die gelesenen Seiten verweisen (eigene Produkte) – der Prüfer liest die, um die es im Ergebnis geht.
+  final _teamLinks = <Uri>[];
+
   /// Seiten und Suchen nachlesen: genannte Seiten samt Funktions-/Preisseiten, dazu die besten Treffer je Suche.
-  Future<List<TeamSource>> _teamLook(List<String> sites, List<String> queries, {Future<void> Function()? gate}) async {
+  Future<List<TeamSource>> _teamLook(List<String> sites, List<String> queries, {Future<void> Function()? gate, bool products = true}) async {
     final out = <TeamSource>[];
     Future<(String, List<String>)> page(Uri u) async {
       var text = '';
@@ -4068,6 +4090,14 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         await gate?.call();
         if (sub.length >= 200) out.add(TeamSource('${home.host}${u.path}', '$u', sub));
       }
+      // verweist die Seite auf eigene Produkte, gehören die zum Bestand
+      if (!products) continue;
+      for (final u in linkedProducts(links, home, text)) {
+        _teamLinks.add(u);
+        final (sub, _) = await page(u);
+        await gate?.call();
+        if (sub.length >= 200) out.add(TeamSource(u.host, '$u', sub));
+      }
     }
     final own = {for (final s in sites) Uri.tryParse(s)?.host.replaceFirst('www.', '')};
     for (final q in queries) {
@@ -4095,15 +4125,20 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     final queries = parseLook(await _teamAsk(eng, '', teamProbePrompt(task, result), maxTokens: 160, temperature: 0.1));
     await gate?.call();
     // genannte Seiten hat die Bestandsaufnahme schon gelesen – sonst jetzt
-    final pages = [for (final g in ground) if (g.query.isEmpty) g];
-    final fresh = await _teamLook(pages.isEmpty ? namedSites(said) : const [], queries, gate: gate);
-    final all = [...pages, ...fresh];
+    var pages = [for (final g in ground) if (g.query.isEmpty) g];
+    if (pages.isEmpty) pages = await _teamLook(namedSites(said), const [], gate: gate);
+    // Heißt der Vorschlag „Snaff Pulse“, muss snaff.ai samt Funktionsseite gelesen werden
+    final about = [for (final u in sitesInResult(result, _teamLinks)) if (pages.where((p) => Uri.parse(p.url).host == u.host).length < 2) '$u'];
+    final fresh = await _teamLook(about, queries, gate: gate, products: false);
+    // das, worum es geht, zuerst – falls gekürzt werden muss
+    final own = [for (final f in fresh) if (f.query.isEmpty) f];
+    final all = [...own, for (final p in pages) if (!own.any((o) => o.url == p.url)) p, for (final f in fresh) if (f.query.isNotEmpty) f];
     return (sourcesText(all, maxChars: room), all);
   }
 
   Future<TeamCheck> _teamJudge(AgentBackend eng, String task, String result,
       {required String found, required List<TeamSource> look, required String wanted, String evidence = '', String said = '', (int, int)? known}) async {
-    final v = parseJudge(await _teamAsk(eng, '', teamJudgePrompt(task, result, found: found, wanted: wanted, today: DateTime.now()), maxTokens: 900, temperature: 0.0), found: found);
+    final v = parseJudge(await _teamAsk(eng, '', teamJudgePrompt(task, eng is RemoteBackend && _shortAsk(eng.config) ? TeamRun.cut(result, 1300) : result, found: found, wanted: wanted, today: DateTime.now()), maxTokens: 900, temperature: 0.0), found: found);
     var (claims, proven) = known ?? (0, 0);
     if (known == null) {
       final list = openClaims(result, evidence, said: said, now: DateTime.now());
@@ -4142,7 +4177,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         : switch (mode) {
             'cloud' => cloudProvider,
             'onprem' => onPremProvider,
-            _ => mode.startsWith('hybrid') && deviceOnline && conv != null && !conv.private ? escalationProvider(conv) : null,
+            _ => mode.startsWith('hybrid') && deviceOnline && conv != null && !conv.private ? _teamTarget(escalationProvider(conv)) : null,
           };
     return _exclusive(key, () async {
       _teamStop = false;
@@ -4168,6 +4203,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   /// „Nochmal prüfen“: Der Prüfer liest ein gespeichertes Ergebnis mit frischer Recherche und bewertet es neu.
   /// null = fertig, sonst der Grund, warum es nicht ging.
   Future<String?> recheckTeamRun(AgentTeam team, String runId) async {
+    _teamLinks.clear();
     final h = team.history.where((h) => h['id'] == runId).firstOrNull;
     if (h == null || teamBusy.value != null) return null;
     final conv = conversations.where((x) => x.id == h['chat']).firstOrNull;
@@ -4176,8 +4212,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     teamBusy.value = (runId, 'check');
     try {
       final net = deviceOnline && !(conv?.internetOff ?? false);
-      final check = await _withTeamModel('team-check', conv, (eng, local) async {
-        final (found, look) = await _teamProbe(eng, task, result, said, const [], net, local ? 5000 : 14000, null);
+      final check = await _withTeamModel('team-check', conv, (eng, _) async {
+        final (found, look) = await _teamProbe(eng, task, result, said, const [], net, _teamRoom(eng, eng is RemoteBackend && _shortAsk(eng.config)), null);
         final old = checksOf(h).lastOrNull;
         return _teamJudge(eng, task, result, found: found, look: look, wanted: team.outcome, evidence: found, said: said, known: old == null ? null : (old.claims, old.proven));
       });
@@ -4325,9 +4361,17 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Anfrage ans Modell ohne Werkzeuge (Leitung, Prüfer, Mitglieder ohne Werkzeuge).
   Future<String> _teamAsk(AgentBackend eng, String system, String user, {int maxTokens = 900, double temperature = 0.3, List<ChatMessage> history = const []}) async {
+    final out = await _teamAskOnce(eng, system, user, maxTokens: maxTokens, temperature: temperature, history: history);
+    if (out.isNotEmpty || _teamStop) return out;
+    appLog('Team', 'Leere Antwort vom Modell – frage noch einmal', error: true);
+    return _teamAskOnce(eng, system, user, maxTokens: maxTokens * 2, temperature: temperature, history: history);
+  }
+
+  Future<String> _teamAskOnce(AgentBackend eng, String system, String user, {int maxTokens = 900, double temperature = 0.3, List<ChatMessage> history = const []}) async {
     final buf = StringBuffer();
     final msgs = [if (system.trim().isNotEmpty) ChatMessage('system', system), ...history, ChatMessage('user', '$user${teamBoard.run?.extraText ?? ''}')];
-    await for (final ev in eng.generate(skipThinking(await eng.formatChat(msgs)), sampling: SamplingParams(temperature: temperature), maxTokens: maxTokens)) {
+    await for (final ev in eng.generate(skipThinking(await eng.formatChat(msgs)), sampling: SamplingParams(temperature: temperature), // Cloud-Modelle, die erst nachdenken, brauchen dafür Platz – sonst kommt eine leere Antwort zurück
+        maxTokens: eng is RemoteBackend ? math.max(maxTokens, 3000) : maxTokens)) {
       if (ev is TokenEvent) buf.write(ev.text);
       if (_teamStop) break;
     }
@@ -11968,7 +12012,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         final what = tool.name == 'browser'
             ? 'Die Seite wurde im eingebauten Browser geöffnet; das ist ihr Inhalt (der Nutzer sieht die Einträge als Karten)'
             : 'Ergebnis (${tool.title})';
-        turnInput = '$turnInput\n\n---\n$what:\n${cut < 0 ? out : out.substring(0, cut)}';
+        final earlier = before != null && before.text.trim().length > 80 && refersToEarlier(input) ? '\n\n---\nDarauf bezieht sich der Nutzer (Antwort davor in diesem Chat):\n${TeamRun.cut(before.text.trim(), 1800)}' : '';
+        turnInput = '$turnInput$earlier\n\n---\n$what:\n${cut < 0 ? out : out.substring(0, cut)}';
         // Anweisung in den Systemtext – im Nutzer-Text plappern kleine Modelle sie sonst nach
         runner = _makeRunner(
             eng,

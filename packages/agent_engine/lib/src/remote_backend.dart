@@ -513,8 +513,9 @@ class RemoteBackend implements AgentBackend {
     // Mit Werkzeugen: Die Liste steht am Ende der Anweisungen und fiele beim Kürzen weg – dann glaubt das Modell, es hätte keine
     final withTools = sys != null && sys.$2.contains(_toolHead);
     final sysMax = (budget * (withTools ? 0.55 : 0.35)).floor();
-    final lastText = block(last, (budget * (withTools ? 0.4 : 0.45)).floor());
     final sysText = sys == null ? '' : block((sys.$1, withTools ? compactInstructions(sys.$2, sysMax - 30) : sys.$2), math.min(sys.$2.length, sysMax));
+    // nur eine Nachricht: Sie bekommt allen Platz, den die Anweisungen übrig lassen
+    final lastText = block(last, rest.length == 1 && !withTools ? budget - sysText.length - 20 : (budget * (withTools ? 0.4 : 0.45)).floor());
     var room = budget - lastText.length - sysText.length;
     final middle = <String>[];
     for (final p in rest.reversed.skip(1)) {

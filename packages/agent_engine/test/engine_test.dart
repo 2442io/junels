@@ -801,6 +801,8 @@ Future<void> main() async {
     check(q.length <= 3900, 'passt in die Grenze: ${q.length}');
     check(q.startsWith('### Anweisungen\nAAA') && q.endsWith('### Assistent\n') && q.contains('Beobachtung:'), 'Anweisungen, letzte Nachricht, Schluss');
     final short = RemoteBackend.fitQuestion([('Anweisungen', 'kurz'), ('Nutzer', 'Hallo')], '### Assistent\n', 3900);
+    final one = RemoteBackend.fitQuestion([('Anweisungen', 'kurz'), ('Nutzer', 'x' * 9000)], '### Assistent\n', 3900);
+    check(one.length <= 3900 && one.length > 3700, 'einzelne lange Nachricht nutzt den ganzen Platz: ${one.length}');
     check(short == '### Anweisungen\nkurz\n\n### Nutzer\nHallo\n\n### Assistent\n', 'kurze Fragen unverändert');
   });
 

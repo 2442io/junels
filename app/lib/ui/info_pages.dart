@@ -14,6 +14,12 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.258.0', [
+    'Agent-Team am Mac rechnet mit dem Modell am Gerät statt über die 2442 API: Die nimmt nur kurze Fragen, dadurch gingen die meisten Beiträge verloren',
+    'Das Team liest auch die eigenen Produkte, auf die eine Seite verweist, und prüft einen Vorschlag gegen deren Funktionsseite',
+    'Team-Ergebnisse beginnen mit dem Ergebnis, nicht mit einer Erklärung, was am Entwurf falsch war',
+    'Nachfragen wie „die vom Team beschriebenen Inhalte“ kennen die Antwort davor',
+  ]),
   ('1.257.0', [
     'Begleiten neu geordnet: oben Ziel und Stand, darunter groß die Schritte, die Seite oder der Chat. Bist du dran, steht das gelb ganz oben',
     'Begleiten am Mac: links Plan und Gespräch, rechts die Webseite',

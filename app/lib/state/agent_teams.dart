@@ -810,7 +810,7 @@ String teamRevisePrompt(String task, String result, List<String> issues, List<(S
       for (final p in parts) '### ${p.$1}\n${p.$2.trim()}\n',
       if (found.isNotEmpty) 'VOM PRÜFER SELBST NACHGELESEN (daraus darfst du auch ergänzen, mit Adresse):\n$found\n',
       'Regeln: Behebe genau diese Mängel. Was die Beiträge nicht hergeben, erfindest du nicht – sag stattdessen offen, dass es offen ist. '
-          'Gib NUR die verbesserte Antwort aus.',
+          'Gib NUR die verbesserte Antwort aus: kein Wort über Prüfer, Mängel, Entwurf oder was du geändert hast, und nichts über dein Training.',
     ].join('\n');
 
 /// Zuständigkeit aus dem System-Prompt eines Agents ableiten, solange du keine eigene Zeile geschrieben hast:

@@ -67,6 +67,81 @@ List<Uri> featurePages(Iterable<String> hrefs, Uri home, {int max = 4}) {
   return [for (final (_, u) in found.take(max)) u];
 }
 
+/// Eigene Produkte, auf die eine Seite verweist („snaff.ai“ auf 2442.io): fremde Adressen, deren Name auch im Text steht.
+List<Uri> linkedProducts(Iterable<String> hrefs, Uri home, String text, {int max = 3}) {
+  final low = text.toLowerCase();
+  final out = <Uri>[], seen = <String>{home.host.replaceFirst('www.', '')};
+  for (final h in hrefs) {
+    final u = Uri.tryParse(h.trim());
+    if (u == null || !u.isScheme('https') && !u.isScheme('http')) continue;
+    final host = u.host.toLowerCase().replaceFirst('www.', '');
+    if (_elsewhere.hasMatch(host) || !seen.add(host)) continue;
+    if (!low.contains(host) && !RegExp('\\b${RegExp.escape(siteStem(host))}\\b').hasMatch(low)) continue;
+    out.add(Uri(scheme: 'https', host: u.host, path: '/'));
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
+final _elsewhere = RegExp(r'(^|\.)(facebook|instagram|linkedin|xing|twitter|x|youtube|youtu|tiktok|pinterest|google|apple|github|gitlab|medium|whatsapp|t|wikipedia|cloudflare|mastodon|threads|reddit)\.[a-z.]+$');
+
+/// „snaff.ai“ → „snaff“, „app.snaff.ai“ → „snaff“.
+String siteStem(String host) {
+  final p = host.replaceFirst('www.', '').split('.');
+  return p.length < 2 ? host : p[p.length - 2];
+}
+
+/// Bekannte Seiten, um die es im Ergebnis geht: Heißt der Vorschlag „Snaff Pulse“, muss der Prüfer snaff.ai lesen.
+List<Uri> sitesInResult(String result, Iterable<Uri> known, {int max = 2}) {
+  final low = result.toLowerCase();
+  final out = <Uri>[], seen = <String>{};
+  for (final u in [...known, for (final s in namedSites(result)) Uri.parse(s)]) {
+    final stem = siteStem(u.host);
+    if (stem.length < 4 || !RegExp('\\b${RegExp.escape(stem)}').hasMatch(low) || _elsewhere.hasMatch(u.host) || !seen.add(stem)) continue;
+    out.add(u);
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
+/// Beiträge so kürzen, dass alle zusammen in [max] Zeichen passen – kurze bleiben ganz, keiner fällt weg.
+List<(String, String)> fitTeamParts(List<(String, String)> parts, int max) {
+  if (parts.fold(0, (n, p) => n + p.$2.length) <= max) return parts;
+  var left = max, open = parts.length;
+  final order = [for (var i = 0; i < parts.length; i++) i]..sort((a, b) => parts[a].$2.length.compareTo(parts[b].$2.length));
+  final cut = <int, String>{};
+  for (final i in order) {
+    final share = left ~/ open--;
+    cut[i] = TeamRun.cut(parts[i].$2.trim(), share < 80 ? 80 : share);
+    left -= cut[i]!.length;
+  }
+  return [for (var i = 0; i < parts.length; i++) (parts[i].$1, cut[i]!)];
+}
+
+/// Gerede über das Nachbessern am Anfang („Der Entwurf wies drei Mängel auf …“) weglassen – du willst nur das Ergebnis.
+String stripReviseTalk(String text) {
+  final t = text.trim();
+  final talk = RegExp(r'\b(mängel|entwurf\w*|überarbeitet\w*|korrigiert\w*|prüfer\w*|nachgebessert\w*|revised|reviewer)\b', caseSensitive: false);
+  final line = RegExp(r'^\s*(?:\*{3,}|-{3,}|_{3,})\s*$', multiLine: true).firstMatch(t);
+  if (line != null && line.start < t.length * 0.6 && talk.hasMatch(t.substring(0, line.start))) {
+    final rest = t.substring(line.end).trim();
+    if (rest.length > 200) return rest;
+  }
+  // nur ein einleitender Satz
+  final first = RegExp(r'^[^\n]{0,220}\n+').firstMatch(t);
+  if (first != null && !first.group(0)!.startsWith('#') && RegExp(r'^(hier ist|here is|gerne|das ist)\b', caseSensitive: false).hasMatch(t) && talk.hasMatch(first.group(0)!) && t.length - first.end > 200) {
+    return t.substring(first.end).trim();
+  }
+  return t;
+}
+
+/// Bezieht sich die Nachricht auf etwas, das weiter oben im Chat steht („die vom Team beschriebenen Inhalte“)?
+bool refersToEarlier(String input) => RegExp(
+        r'\b(vom|des|das|dein\w*) team\b|\b(oben|vorhin|zuvor|vorig\w*|letzte[nr]?) (beschrieb\w*|genannt\w*|erwähnt\w*|antwort|ergebnis|vorschl\w*|bericht)|\bobig\w*|'
+        r'\b(beschriebene?n?|genannte?n?|erwähnte?n?|vorgeschlagene?n?|empfohlene?n?) (inhalt\w*|punkt\w*|funktion\w*|feature\w*|produkt\w*|vorschl\w*|idee\w*|empfehlung\w*)|\bdeine[rn]? (antwort|empfehlung|vorschl\w*|bericht|liste)\b',
+        caseSensitive: false)
+    .hasMatch(input);
+
 /// Etwas Nachgelesenes: Seite oder Suchtreffer.
 class TeamSource {
   const TeamSource(this.title, this.url, this.text, {this.query = ''});
