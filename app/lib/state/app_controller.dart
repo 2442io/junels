@@ -1453,6 +1453,13 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
+  /// Schnellmenü geöffnet bzw. Hinweis darauf gezeigt: Zeitpunkt merken (ohne die Oberfläche neu zu bauen).
+  void noteMenu({bool opened = false}) {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    opened ? settings.menuOpenAt = now : settings.menuHintAt = now;
+    unawaited(storage.saveSettings(settings));
+  }
+
   /// Platz der schwebenden Figur merken.
   void setJunelsDock(String v) {
     settings.junelsDock = v;

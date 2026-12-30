@@ -2,6 +2,7 @@
 // Geprüft wird das Verhalten, das im Alltag schon einmal kaputt war.
 
 import 'package:offline_agent/state/computer_use.dart';
+import 'package:offline_agent/state/menu_hint.dart';
 import 'package:offline_agent/state/app_control.dart';
 import 'package:offline_agent/state/step_help.dart';
 import 'package:offline_agent/state/changes.dart';
@@ -2964,6 +2965,29 @@ Klar: 9 – gut lesbar''', found: found);
       expect(pickFrom('9', 5), 0);
       expect(pickFrom('keine', 5), 0);
     });
+  });
+
+  test('Hinweis aufs Schnellmenü: selten und mit Anlass', () {
+    final now = DateTime(2026, 12, 30, 12);
+    int ago(int days) => now.subtract(Duration(days: days)).millisecondsSinceEpoch;
+    HintKind? due({int open = 0, int shown = 0, bool detour = false, int waiting = 0}) =>
+        menuHintDue(now: now, lastOpen: open, lastShown: shown, detour: detour, waiting: waiting);
+    expect(due(), HintKind.menu); // das allererste Mal
+    expect(due(open: ago(1)), isNull); // benutzt es ohnehin
+    expect(due(open: ago(1), detour: true), HintKind.detour);
+    expect(due(open: ago(1), waiting: 3), isNull);
+    expect(due(open: ago(3), waiting: 3), HintKind.waiting);
+    expect(due(open: ago(8)), HintKind.menu);
+    expect(due(open: ago(30), shown: ago(6), detour: true, waiting: 3), isNull); // höchstens einmal pro Woche
+    expect(due(shown: ago(8)), HintKind.menu);
+    MenuHint.opened(now);
+    MenuHint.visited('Wissen', nested: true, now: now.add(const Duration(seconds: 5)));
+    expect(MenuHint.detour, isNull); // kam aus dem Menü
+    MenuHint.visited('Wissen', nested: false, now: now.add(const Duration(hours: 1)));
+    expect(MenuHint.detour, isNull);
+    MenuHint.visited('Wissen', nested: true, now: now.add(const Duration(hours: 1)));
+    expect(MenuHint.detour, 'Wissen');
+    MenuHint.opened(now);
   });
 
   group('Mac bedienen', () {

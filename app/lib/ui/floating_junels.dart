@@ -9,6 +9,7 @@ import 'package:flutter/scheduler.dart';
 import '../l10n.dart';
 import '../state/app_controller.dart';
 import '../state/app_scope.dart';
+import '../state/menu_hint.dart';
 import 'junels_figure.dart';
 import 'nav.dart';
 import 'theme.dart';
@@ -185,7 +186,11 @@ class _FloatingJunelsState extends State<FloatingJunels> with SingleTickerProvid
                     color: onSeat ? Colors.transparent : scheme.surface,
                     shape: CircleBorder(side: BorderSide(color: onSeat ? Colors.transparent : AppColors.of(context).borderStrong)),
                     elevation: onSeat ? 0 : (_drag != null ? 10 : 4),
-                    child: JunelsButton(app: widget.app, size: size, tooltip: tr('Schnellmenü – ziehen zum Verschieben'), onTap: widget.onTap),
+                    child: ValueListenableBuilder<HintPhase>(
+                      valueListenable: MenuHint.phase,
+                      builder: (context, hint, _) => JunelsButton(
+                          app: widget.app, size: size, pointing: onSeat && hint != HintPhase.none, tooltip: tr('Schnellmenü – ziehen zum Verschieben'), onTap: widget.onTap),
+                    ),
                   ),
                   if (widget.badge != null) Positioned(right: -4, top: -4, child: IgnorePointer(child: widget.badge!)),
                 ]),

@@ -704,6 +704,9 @@ class AppSettings {
     this.voiceNearField = true,
     this.voiceSmartVad = true,
     this.homeCity = '',
+    this.menuHint = true,
+    this.menuHintAt = 0,
+    this.menuOpenAt = 0,
     this.junelsDock = '',
     this.junelsDockFull = '',
     this.junelsCostume = '',
@@ -931,6 +934,8 @@ class AppSettings {
   String tourVersion; // bis zu welcher Version die geführte Tour gezeigt/übersprungen wurde (leer = noch nie)
   String junelsCostume; // gewähltes Kostüm der Figur (leer = nach Jahreszeit und Wetter)
   String junelsDockFull; // Platz der Figur auf Vollbild-Seiten (Gespräch, Anruf, Mitschrift): '' = links oben in der Kopfleiste, sonst "x,y"
+  bool menuHint; // ab und zu zeigen, dass das Schnellmenü in Belvin steckt
+  int menuHintAt, menuOpenAt; // zuletzt gezeigt / Schnellmenü zuletzt geöffnet (ms, 0 = nie)
   String junelsDock; // Platz der schwebenden Figur (Ergebnisse, Unterseiten): "x,y" mit x 0/1, y 0…1
   List<String> avoidIngredients; // Meide-Liste: beim Scannen von Produkten davor warnen (z. B. Magermilchpulver)
   /// Auf später verschoben: Kennung → {u: bis wann, a: seit wann}
@@ -1079,6 +1084,9 @@ class AppSettings {
         'voiceSmartVad': voiceSmartVad,
         'homeCity': homeCity,
         'avoidIngredients': avoidIngredients,
+        'menuHint': menuHint,
+        'menuHintAt': menuHintAt,
+        'menuOpenAt': menuOpenAt,
         'junelsDock': junelsDock,
         'junelsDockFull': junelsDockFull,
         'junelsCostume': junelsCostume,
@@ -1205,6 +1213,9 @@ class AppSettings {
         voiceNearField: j['voiceNearField'] as bool? ?? true,
         voiceSmartVad: j['voiceSmartVad'] as bool? ?? true,
         homeCity: j['homeCity'] as String? ?? '',
+        menuHint: j['menuHint'] as bool? ?? true,
+        menuHintAt: (j['menuHintAt'] as num?)?.toInt() ?? 0,
+        menuOpenAt: (j['menuOpenAt'] as num?)?.toInt() ?? 0,
         junelsDock: j['junelsDock'] as String? ?? '',
         junelsDockFull: j['junelsDockFull'] as String? ?? '',
         junelsCostume: j['junelsCostume'] as String? ?? '',

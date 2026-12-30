@@ -26,6 +26,7 @@ import 'package:offline_agent/ui/nav.dart' show ShellControls, ShellObserver;
 import 'package:offline_agent/data/models.dart';
 import 'package:offline_agent/state/app_controller.dart';
 import 'package:offline_agent/state/duplex_voice.dart';
+import 'package:offline_agent/state/menu_hint.dart';
 import 'package:offline_agent/state/app_scope.dart';
 import 'package:offline_agent/state/notifications.dart';
 import 'package:offline_agent/ui/change_view.dart';
@@ -809,6 +810,8 @@ void main() {
       'b56_mac_dashboard': (const Size(1440, 1500), home()),
       'b2_alle': (const Size(412, 2200), home()), // ganzes Startbild: Karten, Suche, Themen-Reiter, Liste
       'b3_menue': (const Size(412, 900), home()),
+      for (final (k, size) in [('b71_hinweis', const Size(412, 900)), ('b71b_hinweis_wartet', const Size(360, 700)), ('b72_mac_hinweis', const Size(1440, 900)), ('b72b_mac_belvin', const Size(1440, 900))])
+        k: (size, home()),
       'b3b_menue_offen': (const Size(412, 900), home()),
       'b3c_menue_spaeter': (const Size(412, 900), home()),
       'b3d_menue_suche': (const Size(412, 900), home()),
@@ -1206,6 +1209,24 @@ void main() {
         await tester.pump();
       },
       for (final k in ['b3i_menue_update', 'b9b_mac_menue']) k: () => tester.tap(find.byTooltip('Schnellmenü – ziehen zum Verschieben').first),
+      'b71_hinweis': () async => MenuHint.phase.value = HintPhase.text,
+      'b71b_hinweis_wartet': () async {
+        MenuHint.kind = HintKind.waiting;
+        MenuHint.waiting = 2;
+        MenuHint.phase.value = HintPhase.text;
+      },
+      'b72_mac_hinweis': () async {
+        MenuHint.kind = HintKind.menu;
+        MenuHint.phase.value = HintPhase.text;
+      },
+      'b72b_mac_belvin': () async {
+        await tester.tap(find.descendant(of: find.byType(MacSidebar), matching: find.text('Belvin')).first);
+        for (var i = 0; i < 12; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        // ignore: avoid_print
+        print('Bild-Belvin: Leiste öffnet Schnellmenü ${find.byType(QuickSheet).evaluate().isNotEmpty && !MenuHint.visible ? 'ok' : 'FEHLT error'}');
+      },
       'b3_menue': () => tester.tap(find.byTooltip('Schnellmenü – ziehen zum Verschieben').first),
       for (final (k, st) in [('b20_gespraech', ConvState.speaking), ('b20b_gespraech_leer', ConvState.listening), ('b20c_gespraech_klein', ConvState.hearing)])
         k: () async => app.conversation.state.value = st,
@@ -1223,7 +1244,7 @@ void main() {
           for (var i = 0; i < 4; i++) {
             await tester.pump(const Duration(milliseconds: 100));
           }
-          for (final t in menuGroups(app)[n].targets.where((t) => t.title != 'Benachrichtigungen')) { // eigener Knopf im Menü
+          for (final t in menuGroups(app)[n].targets.where((t) => t.title != 'Benachrichtigungen' && t.title != 'Verlauf')) { // eigener Knopf im Menü
             // ignore: avoid_print
             print('Bild-Ziel $tile / ${t.title}: ${find.descendant(of: find.byType(QuickSheet), matching: find.text(t.title)).evaluate().isNotEmpty ? 'ok' : 'FEHLT error'}');
           }

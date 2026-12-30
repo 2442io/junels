@@ -23,6 +23,9 @@ import 'package:flutter/services.dart';
 import '../data/models.dart';
 import '../state/app_controller.dart';
 import '../state/app_scope.dart';
+import '../state/menu_hint.dart';
+import 'menu_hint.dart';
+import 'tour.dart' show tourRun;
 import 'team_page.dart' show CrewBadge, ReviewNotes;
 import '../state/follow_ups.dart';
 import '../state/goals.dart' show goalCoachChatPrompt;
@@ -2204,6 +2207,55 @@ class _InputBarState extends State<_InputBar> {
     });
   }
 
+  Timer? _hintCheck, _hintStep;
+
+  /// Nur wenn wirklich nichts los ist: leeres Feld auf der Startseite, keine Arbeit, kein Mikrofon, keine Tour, kein Dialog.
+  bool _hintFits(AppController app) =>
+      app.settings.uiStyle == 'begleiter' &&
+      app.settings.menuHint &&
+      app.settings.junelsDock.isEmpty &&
+      app.settings.tourVersion.isNotEmpty &&
+      app.canChat &&
+      !app.running &&
+      !app.conversation.active &&
+      app.voice.phase.value == VoicePhase.idle &&
+      !JunelsSeat.away.value &&
+      _ctrl.text.isEmpty &&
+      // am Mac hat das leere Feld oft von selbst den Cursor – das ist noch kein Schreiben
+      (!_focus.hasFocus || Platform.isMacOS) &&
+      ShellControls.popup.value == 0 &&
+      ShellControls.pages.value <= 1 &&
+      tourRun.value == null &&
+      WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
+      JunelsSeat.bar.currentContext != null;
+
+  void _maybeHint() {
+    if (!mounted || MenuHint.visible) return;
+    final app = AppScope.read(context);
+    if (!_hintFits(app)) return;
+    final kind = menuHintDue(
+        now: DateTime.now(), lastOpen: app.settings.menuOpenAt, lastShown: app.settings.menuHintAt, detour: MenuHint.detour != null, waiting: app.todoCount);
+    if (kind == null) return;
+    app.noteMenu();
+    MenuHint.kind = kind;
+    MenuHint.waiting = app.todoCount;
+    MenuHint.phase.value = HintPhase.dots;
+    _hintStep = Timer(const Duration(milliseconds: 750), () {
+      if (!mounted || !MenuHint.visible) return;
+      if (!_hintFits(app)) return _hintOff();
+      MenuHint.phase.value = HintPhase.text;
+      _hintStep = Timer(const Duration(milliseconds: 4200), () {
+        MenuHint.detour = null;
+        _hintOff();
+      });
+    });
+  }
+
+  void _hintOff() {
+    _hintStep?.cancel();
+    MenuHint.hide();
+  }
+
   void _focusChanged() {
     if (!mounted) return;
     if (_focus.hasFocus) {
@@ -2247,8 +2299,12 @@ class _InputBarState extends State<_InputBar> {
                     height: 48,
                     alignment: Alignment.centerLeft,
                     padding: const EdgeInsets.symmetric(horizontal: 14),
-                    child: Text(app.canChat ? tr('Schreib oder sprich …') : (app.modelComing ? tr('Modell lädt … du kannst schon schreiben') : tr('Wähle ein Modell, um zu starten.')),
+                    child: ValueListenableBuilder<HintPhase>(
+                      valueListenable: MenuHint.phase,
+                      builder: (context, hint, child) => hint == HintPhase.none ? child! : MenuHintLine(phase: hint),
+                      child: Text(app.canChat ? tr('Schreib oder sprich …') : (app.modelComing ? tr('Modell lädt … du kannst schon schreiben') : tr('Wähle ein Modell, um zu starten.')),
                         maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15.5, color: c.muted)),
+                    ),
                   ),
                 ),
               ),
@@ -2280,6 +2336,13 @@ class _InputBarState extends State<_InputBar> {
       _spellLater();
     });
     _focus.addListener(_focusChanged);
+    _focus.addListener(_hintOff);
+    _ctrl.addListener(_hintOff);
+    ShellControls.popup.addListener(_hintOff);
+    // Hinweis aufs Schnellmenü: kurz nach dem Start und dann ab und zu nachsehen, ob einer fällig ist
+    if (!WidgetsBinding.instance.runtimeType.toString().contains('Test')) {
+      _hintCheck = Timer.periodic(const Duration(seconds: 12), (_) => _maybeHint());
+    }
   }
 
   @override
@@ -2377,6 +2440,9 @@ class _InputBarState extends State<_InputBar> {
 
   @override
   void dispose() {
+    _hintCheck?.cancel();
+    _hintStep?.cancel();
+    ShellControls.popup.removeListener(_hintOff);
     _spellTimer?.cancel();
     _pending?.removeListener(_takePending);
     _ctrl.dispose();
@@ -2852,7 +2918,16 @@ class _InputBarState extends State<_InputBar> {
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          field,
+                          ValueListenableBuilder<HintPhase>(
+                            valueListenable: MenuHint.phase,
+                            builder: (context, hint, child) => Stack(children: [
+                              // der Platzhalter macht dem Hinweis Platz
+                              Opacity(opacity: hint == HintPhase.none ? 1 : 0, child: child),
+                              if (hint != HintPhase.none)
+                                Positioned(left: 14, right: 14, top: 10, height: 28, child: IgnorePointer(child: MenuHintLine(phase: hint, fontSize: 14.5))),
+                            ]),
+                            child: field,
+                          ),
                           if (_typos.isNotEmpty) _typoBar(c),
                           Padding(
                             padding: const EdgeInsets.fromLTRB(4, 0, 6, 6),

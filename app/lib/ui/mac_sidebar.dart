@@ -10,6 +10,7 @@ import '../state/app_scope.dart';
 import '../version.dart';
 import 'junels_figure.dart';
 import 'nav.dart';
+import 'quick_nav.dart' show showQuickNav;
 import 'quick_menu.dart';
 import 'settings_page.dart' show SettingsEntry, settingsParts, settingsEntries, settingsHubFor, openSettings;
 import 'system_check.dart';
@@ -211,9 +212,27 @@ class _MacSidebarState extends State<MacSidebar> {
                   child: Row(children: [
                     const SizedBox(width: 12),
                     if (!small) ...[
-                      const SizedBox(width: 30, height: 30, child: JunelsFigure(mood: JunelsMood.idle, size: 30)),
-                      const SizedBox(width: 10),
-                      const Expanded(child: Text('Belvin', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700))),
+                      // auch dieser Belvin öffnet das Schnellmenü
+                      Expanded(
+                        child: Tooltip(
+                          message: tr('Schnellmenü'),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(21),
+                            onTap: () {
+                              final ctx = _nav;
+                              if (ctx != null) showQuickNav(ctx);
+                            },
+                            child: const SizedBox(
+                              height: 44,
+                              child: Row(children: [
+                                SizedBox(width: 30, height: 30, child: JunelsFigure(mood: JunelsMood.idle, size: 30)),
+                                SizedBox(width: 10),
+                                Expanded(child: Text('Belvin', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700))),
+                              ]),
+                            ),
+                          ),
+                        ),
+                      ),
                     ],
                     IconButton(
                       tooltip: small ? tr('Leiste aufklappen') : tr('Leiste einklappen'),

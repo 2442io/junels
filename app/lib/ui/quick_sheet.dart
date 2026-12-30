@@ -10,6 +10,7 @@ import '../state/guide.dart';
 import '../state/notifications.dart';
 import '../version.dart';
 import 'junels_figure.dart';
+import 'menu_hint.dart';
 import 'nav.dart';
 import 'quick_menu.dart';
 import 'scan.dart';
@@ -140,7 +141,7 @@ List<_Tile> _tiles(AppController app) {
     _Tile(g[2].icon, tr('Wissen'), tr('Dokumente, Gedächtnis'), g[2].targets,
         now: app.memory.pending.isNotEmpty ? '${app.memory.pending.length} ${tr('zum Merken')}' : null),
     // Benachrichtigungen haben im Menü ihren eigenen Knopf
-    _Tile(Icons.groups_outlined, tr('Teams'), tr('Ergebnisse, Freigaben'), [agentTeamTarget(app), g[3].targets[1], g[3].targets[2]],
+    _Tile(Icons.groups_outlined, tr('Teams'), tr('Ergebnisse, Freigaben'), [agentTeamTarget(app), g[3].targets[1]],
         now: app.pendingApprovals.isNotEmpty ? '${app.pendingApprovals.length} ${tr('auf dein OK')}' : null),
     _Tile(Icons.memory, tr('Modell'), model == null ? tr('Kein Modell geladen') : [model, state].where((s) => s.isNotEmpty).join(', '),
         [MenuTarget(Icons.memory, tr('Modell'), (c) => openSettings(c, section: 'models'))]),
@@ -150,7 +151,10 @@ List<_Tile> _tiles(AppController app) {
 
 /// Inhalt des Schnellmenüs. Schließt mit dem gewählten Ziel (siehe showQuickMenu).
 class QuickSheet extends StatefulWidget {
-  const QuickSheet({super.key, required this.app, required this.here});
+  const QuickSheet({super.key, required this.app, required this.here, this.fly = false});
+
+  /// Aus dem Hinweis geöffnet: Belvins Punkte fliegen auf die Kacheln.
+  final bool fly;
   final AppController app;
 
   /// Aktionen der Seite, von der aus das Menü geöffnet wurde.
@@ -163,6 +167,8 @@ class QuickSheet extends StatefulWidget {
 class _QuickSheetState extends State<QuickSheet> {
   final _text = TextEditingController();
   final _later = <String>{};
+  final _belvin = GlobalKey();
+  final _tileKeys = [for (var i = 0; i < 6; i++) GlobalKey()];
   int _open = -1;
 
   /// Karte, bei der gerade „Wann wieder?“ gefragt wird.
@@ -235,7 +241,7 @@ class _QuickSheetState extends State<QuickSheet> {
                 heightFactor: 1,
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 520),
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  child: Stack(children: [Column(mainAxisSize: MainAxisSize.min, children: [
                     Flexible(
                       child: AnimatedSize(
                         duration: const Duration(milliseconds: 220),
@@ -248,7 +254,7 @@ class _QuickSheetState extends State<QuickSheet> {
                       ),
                     ),
                     _input(context),
-                  ]),
+                  ]), if (widget.fly) Positioned.fill(child: MenuDotsFlight(start: _belvin, tiles: _tileKeys))]),
                 ),
               ),
             ),
@@ -282,6 +288,7 @@ class _QuickSheetState extends State<QuickSheet> {
         ),
       const SizedBox(height: 20),
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        _round(context, Icons.space_dashboard_outlined, tr('Dashboard'), 'home'),
         _round(context, Icons.edit_outlined, tr('Schreiben'), 'write'),
         _round(context, Icons.graphic_eq, tr('Sprechen'), 'talk', main: true),
         _round(context, Icons.badge_outlined, tr('Agent'), 'agent'),
@@ -292,18 +299,18 @@ class _QuickSheetState extends State<QuickSheet> {
         if (i > 0) const SizedBox(height: 10),
         IntrinsicHeight(
           child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Expanded(child: _tile(context, tiles[i], i)),
+            Expanded(key: _tileKeys[i], child: _tile(context, tiles[i], i)),
             const SizedBox(width: 10),
-            Expanded(child: _tile(context, tiles[i + 1], i + 1)),
+            Expanded(key: _tileKeys[i + 1], child: _tile(context, tiles[i + 1], i + 1)),
           ]),
         ),
       ],
       const SizedBox(height: 10),
-      // Zurück zum Startbild und zu den Benachrichtigungen – immer an derselben Stelle, in Daumennähe
+      // Benachrichtigungen und Verlauf nebeneinander wie am Mac – immer an derselben Stelle, in Daumennähe
       Row(children: [
-        Expanded(flex: 4, child: _pill(context, Icons.space_dashboard_outlined, tr('Dashboard'), 'home')),
-        const SizedBox(width: 10),
         Expanded(flex: 6, child: _pill(context, app.bellCount > 0 ? Icons.notifications_active : Icons.notifications_none, tr('Benachrichtigungen'), 'inbox', count: app.bellCount)),
+        const SizedBox(width: 10),
+        Expanded(flex: 4, child: _pill(context, Icons.manage_search, tr('Verlauf'), 'history')),
       ]),
       // Was es nur auf dieser Seite gibt
       if (widget.here.isNotEmpty) const SizedBox(height: 6),
@@ -449,7 +456,11 @@ class _QuickSheetState extends State<QuickSheet> {
               child: Icon(icon, size: 25, color: main ? const Color(0xFF16261F) : null),
             ),
             const SizedBox(height: 7),
-            Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+            // fünf Knöpfe auf einem schmalen Handy: Beschriftungen berühren sich nicht
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500))),
+            ),
           ]),
         ),
       ),
@@ -567,7 +578,7 @@ class _QuickSheetState extends State<QuickSheet> {
       padding: const EdgeInsets.fromLTRB(10, 7, 8, 7),
       decoration: BoxDecoration(color: c.well, borderRadius: BorderRadius.circular(34)),
       child: Row(children: [
-        JunelsButton(app: app, size: 50, tooltip: tr('Schnellmenü schließen'), onTap: _back),
+        JunelsButton(key: _belvin, app: app, size: 50, tooltip: tr('Schnellmenü schließen'), onTap: _back),
         const SizedBox(width: 6),
         Expanded(
           child: TextField(

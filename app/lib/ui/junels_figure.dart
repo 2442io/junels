@@ -112,7 +112,7 @@ JunelsWear? costumeForRequest(String text) {
 
 /// Wie die Figur im Himmel aussieht – nach Wetter, Jahreszeit und Festtag.
 class JunelsLook {
-  const JunelsLook({this.wear = JunelsWear.none, this.shades = false, this.windy = false});
+  const JunelsLook({this.wear = JunelsWear.none, this.shades = false, this.windy = false, this.pointing = false});
   final JunelsWear wear;
 
   /// Sonnenbrille (Sonne am Tag).
@@ -120,6 +120,10 @@ class JunelsLook {
 
   /// Der Wind zerrt an ihr.
   final bool windy;
+
+  /// Hinweis aufs Schnellmenü: Ihr Punkt (oder die Bommel) ist gerade unterwegs, sie schaut hinterher.
+  final bool pointing;
+  JunelsLook point(bool on) => on == pointing ? this : JunelsLook(wear: wear, shades: shades, windy: windy, pointing: on);
 
   /// Festtage und Jahreszeit berücksichtigen (für die zeitlosen Bilder der Webseite abschaltbar).
   static bool seasonal = true;
@@ -428,6 +432,10 @@ class _FigurePainter extends CustomPainter {
         break;
     }
 
+    if (look.pointing) {
+      rot += 0.08;
+      lookX = 3;
+    }
     if (look.windy) {
       // Wind von links: sie lehnt sich dagegen und wird ein Stück verblasen, Luftstriche ziehen vorbei
       rot += 0.15 + 0.05 * wave(0.7);
@@ -524,7 +532,7 @@ class _FigurePainter extends CustomPainter {
           Paint()..color = cream,
         );
         canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(8.5, 20, 43, 8), const Radius.circular(4)), Paint()..color = straw);
-        canvas.drawCircle(const Offset(30, 8), 5, fill);
+        if (!look.pointing) canvas.drawCircle(const Offset(30, 8), 5, fill);
       case JunelsWear.santa:
         // rote Zipfelmütze, der Zipfel fällt nach rechts; weißer Rand und weiße Bommel
         canvas.drawPath(
@@ -538,7 +546,7 @@ class _FigurePainter extends CustomPainter {
           Paint()..color = const Color(0xFFD9423B),
         );
         canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(8, 19.5, 44, 8.5), const Radius.circular(4.2)), Paint()..color = cream);
-        canvas.drawCircle(const Offset(52.5, 22.5), 4.4, Paint()..color = cream);
+        if (!look.pointing) canvas.drawCircle(const Offset(52.5, 22.5), 4.4, Paint()..color = cream);
       case JunelsWear.bunny:
         for (final (x, a) in [(20.0, -0.16), (40.0, 0.16)]) {
           canvas.save();
@@ -898,7 +906,7 @@ class _FigurePainter extends CustomPainter {
     }
     canvas.restore();
     // mit Kopfbedeckung gibt es keinen frei schwebenden Punkt
-    if (wear != JunelsWear.none) return;
+    if (wear != JunelsWear.none || look.pointing) return;
 
     // Der schwebende Punkt spielt mit
     var px = 42.0, py = 8.0, pr = 4.5;
@@ -951,7 +959,7 @@ class _FigurePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_FigurePainter old) => old.t != t || old.g != g || old.gesture != gesture || old.mood != mood || old.color != color || old.look.wear != look.wear || old.look.shades != look.shades || old.look.windy != look.windy;
+  bool shouldRepaint(_FigurePainter old) => old.t != t || old.g != g || old.gesture != gesture || old.mood != mood || old.color != color || old.look.wear != look.wear || old.look.shades != look.shades || old.look.windy != look.windy || old.look.pointing != look.pointing;
 }
 
 /// Die Plätze der Figur: ihr Sitz in der Eingabe und – solange sie arbeitet – der aktuelle Schritt auf der Karte.
@@ -1134,7 +1142,10 @@ JunelsLook todayLook(AppController app) {
 
 /// Die Figur als Knopf – immer links in der Eingabe; Antippen öffnet das Schnellmenü.
 class JunelsButton extends StatelessWidget {
-  const JunelsButton({super.key, required this.app, required this.onTap, this.size = 48, this.tooltip, this.seat = false});
+  const JunelsButton({super.key, required this.app, required this.onTap, this.size = 48, this.tooltip, this.seat = false, this.pointing = false});
+
+  /// Zeigt gerade auf das Schnellmenü (siehe menu_hint.dart).
+  final bool pointing;
   final AppController app;
   final VoidCallback onTap;
   final double size;
@@ -1173,10 +1184,10 @@ class JunelsButton extends StatelessWidget {
                     builder: (context, away, _) => AnimatedOpacity(
                       opacity: away ? 0 : 1,
                       duration: const Duration(milliseconds: 120),
-                      child: Center(child: JunelsFigure(mood: moodOf(app), size: size * 0.92, look: todayLook(app))),
+                      child: Center(child: JunelsFigure(mood: moodOf(app), size: size * 0.92, look: todayLook(app).point(pointing))),
                     ),
                   )
-                : Center(child: JunelsFigure(mood: moodOf(app), size: size * 0.92, look: todayLook(app))),
+                : Center(child: JunelsFigure(mood: moodOf(app), size: size * 0.92, look: todayLook(app).point(pointing))),
           ),
         ),
       );

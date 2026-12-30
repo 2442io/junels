@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../data/models.dart';
 import 'today_view.dart';
 import '../l10n.dart';
+import '../state/menu_hint.dart';
 import '../state/app_controller.dart';
 import '../state/app_scope.dart';
 import '../version.dart';
@@ -204,7 +205,10 @@ Future<void> showQuickMenu(BuildContext context) async {
   final app = AppScope.read(context);
   // vor dem Öffnen merken: danach liegt das Blatt oben und keine Seite ist mehr „aktuell“
   final here = ShellControls.activeActions;
-  final picked = await (MediaQuery.sizeOf(context).width >= 700 ? _wideSheet(context, app, here) : _phoneSheet(context, app, here));
+  final fly = MenuHint.visible; // die Punkte aus dem Hinweis fliegen auf ihre Kacheln
+  MenuHint.opened(DateTime.now());
+  app.noteMenu(opened: true);
+  final picked = await (MediaQuery.sizeOf(context).width >= 700 ? _wideSheet(context, app, here, fly) : _phoneSheet(context, app, here, fly));
   if (!context.mounted || picked == null) return;
   if (picked == 'inbox') return openSection(context, AppSection.inbox);
   if (picked == 'history') return openHistory(context);
@@ -258,7 +262,7 @@ Future<void> showQuickMenu(BuildContext context) async {
 }
 
 /// Handy: das weiche Blatt mit der einen Sache oben (quick_sheet.dart).
-Future<Object?> _phoneSheet(BuildContext context, AppController app, List<PageActionHandle> here) => showModalBottomSheet<Object>(
+Future<Object?> _phoneSheet(BuildContext context, AppController app, List<PageActionHandle> here, bool fly) => showModalBottomSheet<Object>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
@@ -266,11 +270,11 @@ Future<Object?> _phoneSheet(BuildContext context, AppController app, List<PageAc
       backgroundColor: AppColors.of(context).canvas,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(34))),
       clipBehavior: Clip.antiAlias,
-      builder: (_) => QuickSheet(app: app, here: here),
+      builder: (_) => QuickSheet(app: app, here: here, fly: fly),
     );
 
 /// Breite Fenster (Mac, Tablet): dasselbe Menü als schwebende Karte.
-Future<Object?> _wideSheet(BuildContext context, AppController app, List<PageActionHandle> here) => showDialog<Object>(
+Future<Object?> _wideSheet(BuildContext context, AppController app, List<PageActionHandle> here, bool fly) => showDialog<Object>(
       context: context,
       builder: (ctx) => Dialog(
         alignment: Alignment.bottomCenter,
@@ -279,7 +283,7 @@ Future<Object?> _wideSheet(BuildContext context, AppController app, List<PageAct
         elevation: 12,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(38)),
         clipBehavior: Clip.antiAlias,
-        child: SizedBox(width: 540, child: Padding(padding: const EdgeInsets.only(top: 18), child: QuickSheet(app: app, here: here))),
+        child: SizedBox(width: 540, child: Padding(padding: const EdgeInsets.only(top: 18), child: QuickSheet(app: app, here: here, fly: fly))),
       ),
     );
 

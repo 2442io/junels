@@ -588,6 +588,17 @@ class SettingsBody extends StatelessWidget {
           group(tr('Eingabe'), [
             SwitchListTile(
               contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+              secondary: const Icon(Icons.apps_rounded),
+              title: Text(tr('Hinweis aufs Schnellmenü')),
+              subtitle: Text(tr('Belvin zeigt höchstens einmal pro Woche kurz, dass sein Menü in ihm steckt')),
+              value: app.settings.menuHint,
+              onChanged: (v) async {
+                app.settings.menuHint = v;
+                await app.saveSettingsNow();
+              },
+            ),
+            SwitchListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 12),
               secondary: const Icon(Icons.spellcheck),
               title: Text(tr('Tippfehler erkennen und beim Senden korrigieren')),
               subtitle: Text(app.settings.spellIgnore.isEmpty

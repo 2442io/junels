@@ -14,6 +14,7 @@ import 'settings_page.dart';
 import 'tasks_page.dart';
 import 'watchlist_page.dart';
 import '../l10n.dart';
+import '../state/menu_hint.dart';
 
 enum AppSection {
   chat('Chat', Icons.forum_outlined),
@@ -125,6 +126,7 @@ void openSection(BuildContext context, AppSection s, {bool fromDrawer = false}) 
     final sc = Scaffold.maybeOf(context);
     if (sc?.isDrawerOpen ?? false) sc!.closeDrawer();
   }
+  if (s != AppSection.chat && s != AppSection.inbox) MenuHint.visited(s == AppSection.knowledge ? tr('Wissen') : s.title, nested: ShellControls.pages.value > 1, now: DateTime.now());
   final nav = context.getInheritedWidgetOfExactType<ShellNav>();
   if (nav != null && nav.embedded) {
     nav.go(s);

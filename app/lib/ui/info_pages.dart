@@ -14,6 +14,11 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.261.0', [
+    'Belvin zeigt ab und zu, dass sein Menü in ihm steckt: Sein Punkt teilt sich in sechs Punkte, im leeren Eingabefeld steht kurz „Tipp mich an: dein Menü“. Höchstens einmal pro Woche, nie während du schreibst, sprichst oder Belvin arbeitet. Abschaltbar unter Einstellungen › Darstellung',
+    'Schnellmenü: Verlauf steht jetzt neben den Benachrichtigungen statt unter „Teams“, Dashboard oben bei Schreiben und Sprechen',
+    'Mac: Auch der Belvin links oben in der Leiste öffnet das Schnellmenü',
+  ]),
   ('1.260.0', [
     'Haru-4B steht jetzt am Mac auch bei den Modellen: im Systemcheck und unter Einstellungen › Modelle, mit Laden, Ein/Aus und Löschen. Bisher war es nur in den Gesprächs-Einstellungen zu finden',
     'Bilder ansehen und Klicken am Bild gehen am Mac auch, wenn dein Sprachmodell keine Bilder sieht, etwa Qwen 4. Dann schaut Qwen3-Omni, sofern es fürs Gespräch eingerichtet ist',
