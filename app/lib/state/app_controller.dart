@@ -1894,7 +1894,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
-  /// Haru-4B laden (Versuch am Mac). Eigener Weg: Das Modell läuft nicht in llama.cpp und gehört nicht in die Modell-Liste.
+  /// Haru-4B laden (nur Mac). Eigener Weg, weil das Modell nicht in llama.cpp läuft; angezeigt wird es bei den Modellen wie die anderen.
   Future<void> downloadHaru() async {
     if (downloads[haruEntry.id]?.active ?? false) return;
     final st = DownloadState(haruEntry);
@@ -6780,10 +6780,20 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<String> _visionQuery(List<String> imagePaths, String question) async {
-    final eng = engine;
-    final mm = visionPath;
+    var eng = engine;
+    var mm = visionPath;
+    // Sieht das Sprachmodell keine Bilder (z. B. Qwen 4), schaut Qwen3-Omni, wenn es daneben fürs Gespräch eingerichtet ist
+    if ((eng == null || !modelSupportsVision || mm == null) && omniInstalled && voiceRole == 'omni' && !_omniHearing) {
+      if (voiceResident?.catalogId != omniId || voiceEngine == null) await prepareVoiceModel(force: true);
+      if (voiceResident?.catalogId == omniId && voiceEngine != null) {
+        eng = voiceEngine;
+        mm = settings.installed['mmproj:$omniId'];
+        _touchVoiceModel(idle: !conversation.active);
+        appLog('Bilder', 'Qwen3-Omni sieht das Bild an');
+      }
+    }
     if (eng == null) throw ToolException('Kein Modell geladen.');
-    if (!modelSupportsVision || mm == null) throw ToolException(visionHint);
+    if (mm == null || (identical(eng, engine) && !modelSupportsVision)) throw ToolException(visionHint);
     await eng.loadVision(mm);
     final marker = LlamaEngine.imageMarker;
     final prompt = await eng.formatChat([

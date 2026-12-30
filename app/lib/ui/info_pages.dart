@@ -14,6 +14,10 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.260.0', [
+    'Haru-4B steht jetzt am Mac auch bei den Modellen: im Systemcheck und unter Einstellungen › Modelle, mit Laden, Ein/Aus und Löschen. Bisher war es nur in den Gesprächs-Einstellungen zu finden',
+    'Bilder ansehen und Klicken am Bild gehen am Mac auch, wenn dein Sprachmodell keine Bilder sieht, etwa Qwen 4. Dann schaut Qwen3-Omni, sofern es fürs Gespräch eingerichtet ist',
+  ]),
   ('1.259.0', [
     'Mac bedienen: Belvin prüft jeden Knopf direkt vor dem Klick noch einmal. Ist inzwischen ein anderes Fenster offen oder heißt der Knopf anders, klickt es nicht',
     'Mac bedienen: Nach jedem Klick schaut Belvin, ob sich etwas getan hat. Wenn nicht, sagt es das und klickt nicht blind ein zweites Mal',

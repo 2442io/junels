@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 
 import '../state/app_controller.dart';
 import '../state/app_scope.dart';
+import '../state/duplex_voice.dart';
 import 'model_import.dart';
 import 'quick_nav.dart';
 import 'setups_page.dart';
@@ -47,6 +48,20 @@ class SystemCheckPage extends StatelessWidget {
               const SizedBox(height: 4),
               const _CustomUrlField(),
               const SizedBox(height: 20),
+              if (DuplexVoice.possible) ...[
+                Row(children: [
+                  const Icon(Icons.forum_outlined, size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(tr('Gesprächsmodell (optional)'), style: Theme.of(context).textTheme.titleMedium)),
+                ]),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(28, 2, 0, 8),
+                  child: Text(tr('Redet im Gespräch mit dir wie am Telefon. Fragen und Aufträge beantwortet weiterhin dein Sprachmodell.'),
+                      style: Theme.of(context).textTheme.bodySmall),
+                ),
+                const HaruModelCard(),
+                const SizedBox(height: 16),
+              ],
               _KindSection(
                 app: app,
                 kind: ModelKind.image,
@@ -290,6 +305,66 @@ class _KindSection extends StatelessWidget {
         ),
         for (final r in recs) _EntryTile(app: app, rec: r),
       ],
+    );
+  }
+}
+
+/// Haru-4B bei den Modellen (Systemcheck, Einstellungen): laden, ein- und ausschalten, löschen.
+class HaruModelCard extends StatelessWidget {
+  const HaruModelCard({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context);
+    final t = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+    final installed = app.conversation.duplex.installed;
+    final dl = app.downloads[haruEntry.id];
+    final busy = dl?.active ?? false;
+    final part = dl?.progress?.fraction;
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  Text(haruEntry.name, style: t.titleSmall),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                    decoration: BoxDecoration(color: scheme.primary.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(6)),
+                    child: Text(tr('Nur im Gespräch'), style: t.labelSmall?.copyWith(color: scheme.primary)),
+                  ),
+                  if (installed) const Icon(Icons.check_circle, size: 16, color: Colors.green),
+                ]),
+                const SizedBox(height: 2),
+                Text('${tr('Hört und spricht gleichzeitig, in Belvins Stimme.')} ${haruEntry.sizeLabel}',
+                    style: t.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+              ]),
+            ),
+            const SizedBox(width: 8),
+            if (busy) ...[
+              SizedBox(width: 100, child: LinearProgressIndicator(value: (part ?? 0) > 0 ? part : null)),
+              IconButton(tooltip: tr('Abbrechen'), icon: const Icon(Icons.close), onPressed: dl!.cancel.cancel),
+            ] else if (installed) ...[
+              Switch(value: app.settings.voiceDuplex, onChanged: (v) => app.setVoiceOptions(duplex: v)),
+              IconButton(tooltip: tr('Haru-4B löschen'), icon: const Icon(Icons.delete_outline), onPressed: app.removeHaru),
+            ] else
+              FilledButton.tonalIcon(
+                onPressed: app.downloadHaru,
+                icon: Icon(dl?.error != null ? Icons.refresh : Icons.download, size: 18),
+                label: Text(dl?.error != null ? tr('Fortsetzen') : tr('Laden')),
+              ),
+          ]),
+          if (!busy && dl?.error != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(dl!.error!, style: t.bodySmall?.copyWith(color: scheme.error)),
+            ),
+        ]),
+      ),
     );
   }
 }

@@ -20,7 +20,7 @@ const haruEntry = CatalogEntry(
   id: 'haru-4b',
   kind: ModelKind.llm,
   name: 'Haru-4B',
-  description: 'Hört und spricht gleichzeitig (Versuch)',
+  description: 'Hört und spricht gleichzeitig',
   url: 'https://huggingface.co/sakasegawa/Haru-4B-GGUF/resolve/main/Haru-4B-Q8_0.gguf',
   fileName: 'Haru-4B-Q8_0.gguf',
   sizeBytes: 6623102720,
@@ -59,7 +59,8 @@ class DuplexVoice {
     return _said.isEmpty ? const [] : [_said.map((e) => e.$2).join()];
   }
 
-  static bool get possible => Platform.isMacOS && Abi.current() == Abi.macosArm64;
+  static bool get possible => forShots || (Platform.isMacOS && Abi.current() == Abi.macosArm64);
+  static bool forShots = false;
 
   static String get _library => '${File(Platform.resolvedExecutable).parent.parent.path}/Frameworks/libbelvinspeech.dylib';
 

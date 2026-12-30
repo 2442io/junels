@@ -25,6 +25,7 @@ import 'package:offline_agent/ui/quick_sheet.dart' show QuickSheet, nextThings;
 import 'package:offline_agent/ui/nav.dart' show ShellControls, ShellObserver;
 import 'package:offline_agent/data/models.dart';
 import 'package:offline_agent/state/app_controller.dart';
+import 'package:offline_agent/state/duplex_voice.dart';
 import 'package:offline_agent/state/app_scope.dart';
 import 'package:offline_agent/state/notifications.dart';
 import 'package:offline_agent/ui/change_view.dart';
@@ -119,6 +120,89 @@ String _img(String n) => '${Directory.current.path}/test/assets/demo/$n.jpg';
 
 ChatEntry _a(String text, {List<StepLog>? steps, String? via, int ms = 4200, List<Map<String, String>>? cards}) =>
     ChatEntry(role: 'assistant', text: text, steps: steps, via: via, durationMs: ms, tokensPerSecond: 38.4, cards: cards);
+
+/// Ergebnisse eines Teams: zwei Versionen mit Punkten und ein ungeprüfter Auftrag
+void _teamDemo({List<String> why = const [
+  'Alle drei Vorschläge gehen auf Familien ein.',
+  'Zwei Zahlen haben keine Fundstelle.',
+  'Der Wochenplan steht schon auf der eigenen Seite.',
+  'Schritte und Aufwand sind genannt.',
+  'Kurz und ohne Fachwörter.',
+]}) {
+  TeamCheck k(int day, List<int> n, {List<String>? ex, List<String>? le, List<String>? iss}) => TeamCheck(
+      at: DateTime(2026, 12, day, 18, 20),
+      marks: {for (var i = 0; i < 5; i++) teamMarks[i].$1: (n[i], _t(why[i]))},
+      exists: [for (final x in ex ?? const <String>[]) _t(x)], learn: [for (final x in le ?? const <String>[]) _t(x)], issues: [for (final x in iss ?? const <String>[]) _t(x)], looked: ['https://example.com/a', 'https://example.com/b', 'https://example.org/c'], claims: 12, proven: 9);
+  Map<String, dynamic> r(String id, String root, int v, int day, String task, String res, [TeamCheck? c]) => {
+        'id': id, 'root': root, 'v': v, 'task': _t(task), 'result': _t(res), 'started': DateTime(2026, 12, day, 18).toIso8601String(), 'finished': DateTime(2026, 12, day, 18, 9).toIso8601String(),
+        'seats': [{'p': 'x', 'n': _t('Recherche'), 's': 'fertig', 't': _t('Suchen'), 'r': _t('Bericht')}],
+        'sources': [['example.com', 'https://example.com/a']],
+        if (c != null) 'checks': [c.toJson()],
+      };
+  const task = 'Welche neuen Funktionen braucht unser Rezept-Planer, damit Familien ihn täglich nutzen?';
+  final t = AgentTeam(id: 'shot-team', name: _t('Produkt'));
+  t
+    ..addRun(r('s1', 's1', 1, 27, task, '## Empfehlung\n1. Einkaufsliste aus Rezepten\n2. Wochenplan mit Vorschlägen\n3. Bewertung nach jedem Essen', k(27, [6, 5, 2, 7, 8], ex: ['Einkaufsliste aus Rezepten – schon auf example.com/a'], iss: ['Preise der Mitbewerber fehlen'])))
+    ..addRun(r('s3', 's3', 1, 28, 'Name und Slogan für die Rezept-App', '## Vorschlag\nDrei Namen mit Begründung.'))
+    ..addRun(r('s2', 's1', 2, 29, task, '## Empfehlung\n1. Resteplaner: Was heute weg muss\n2. Wochenplan mit Vorschlägen\n3. Kinder stimmen über das Essen ab', k(29, [8, 7, 7, 8, 9], ex: ['Wochenplan mit Vorschlägen – schon auf example.com/a'], le: ['Beispiel-Anbieter: teilt den Plan mit der ganzen Familie (https://example.org/c)'], iss: ['Aufwand für den Resteplaner ist nur geschätzt'])));
+  app.teams.teams.add(t);
+}
+
+/// Buchungsseite für die Bilder vom Begleiten
+Widget _bookingPage() => ColoredBox(
+      color: const Color(0xFFF3F4F6),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Studio Hernals', style: TextStyle(color: Color(0xFF1F2733), fontSize: 26, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 4),
+              Text(_t('Haarschnitt · 45 Minuten · 29 €'), style: const TextStyle(color: Color(0xFF5B6675), fontSize: 15)),
+              const SizedBox(height: 20),
+              Text(_t('Freie Termine am Montag'), style: const TextStyle(color: Color(0xFF1F2733), fontSize: 16, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 10),
+              Wrap(spacing: 10, runSpacing: 10, children: [
+                for (final (z, on) in const [('09:40', false), ('11:00', false), ('14:20', false), ('17:20', true), ('18:40', false)])
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                    decoration: BoxDecoration(color: on ? const Color(0xFF2F6B57) : Colors.white, borderRadius: BorderRadius.circular(14)),
+                    child: Text(z, style: TextStyle(color: on ? Colors.white : const Color(0xFF1F2733), fontSize: 15, fontWeight: FontWeight.w600)),
+                  ),
+              ]),
+            ]),
+          ),
+        ),
+      ),
+    );
+
+/// Laufende Begleitung für die Bilder der Webseite
+void _guideChat() {
+  if (app.conversations.any((c) => c.id == 'c8g')) return;
+  app.conversations.removeWhere((c) => c.id == 'c8');
+  app.conversations.insert(
+      0,
+      Conversation(id: 'c8g', title: _t('Friseurtermin buchen'))
+        ..updated = DateTime.now()
+        ..guide = _guideDemo().toJson()
+        ..entries.addAll([
+          ChatEntry(role: 'user', text: _t('/begleiten Buche mir einen Friseurtermin am Montag zwischen 17 und 18 Uhr in 1170 Wien')),
+          ChatEntry(role: 'assistant', text: _t('Studio Hernals hat am Montag um 17:20 Uhr frei. Ich nehme den Termin und frage dich, bevor ich buche.')),
+        ]));
+  app.running = true;
+  app.runningConvId = 'c8g';
+}
+
+Guide _guideDemo() => Guide(goal: _t('Friseurtermin am Montag zwischen 17 und 18 Uhr'), url: 'https://example.com')
+  ..setPlan(_t('Drei Studios vergleichen\nHaarschnitt wählen\nMontag, 17:20 wählen\nKontaktdaten eintragen\nTermin bestätigen (du)'))
+  ..steps[0].status = 'erledigt'
+  ..steps[1].status = 'erledigt'
+  ..steps[2].status = 'aktiv'
+  ..log.addAll([
+    {'n': '1', 'was': _t('„Haarschnitt“ gewählt'), 'warum': _t('Steht in deinem Auftrag'), 'ergebnis': _t('3 Studios gefunden'), 'art': 'wahl'},
+    {'n': '2', 'was': _t('Studio Hernals geöffnet'), 'warum': _t('Einziges mit freiem Termin um 17 Uhr'), 'ergebnis': _t('Kalender ist offen'), 'art': 'schritt'},
+  ]);
 
 Future<void> _demo() async {
   app.settings
@@ -581,6 +665,24 @@ void main() {
       'm_desktop_pilot': (const Size(1440, 900), chat('c8')),
       'm_desktop': (const Size(1440, 900), chat('c6')),
       'm_desktop_cards': (const Size(1440, 900), chat('c5')),
+      'm_talk': (const Size(400, 860), const ConversationPage(preview: true)),
+      'm_guide': (const Size(400, 860), Builder(builder: (_) {
+        _guideChat();
+        app.browser.expanded = false;
+        return chat('c8g');
+      })),
+      'm_desktop_guide': (const Size(1440, 900), Builder(builder: (_) {
+        _guideChat();
+        GuideStage.pageForShots = _bookingPage();
+        app.browser
+          ..expanded = true
+          ..title = _t('Termin buchen – Studio Hernals');
+        return chat('c8g');
+      })),
+      'm_team': (const Size(400, 860), Builder(builder: (_) {
+        if (!app.teams.teams.any((t) => t.id == 'shot-team')) _teamDemo();
+        return const TeamTopicPage(teamId: 'shot-team', rootId: 's1');
+      })),
     };
     // Vorwärmen: Kartenbilder einmal laden, damit sie in allen Bildern sichtbar sind
     for (final id in ['c6', 'c5', 'c1']) {
@@ -595,7 +697,16 @@ void main() {
     }
     for (final e in shots.entries) {
       try {
-        await _shot(tester, '${e.key}_$lang', e.value.$1, e.value.$2, slate: true, dpr: 2, after: e.key == 'm_quick' ? () => tester.tap(find.byTooltip(tr('Schnellmenü – ziehen zum Verschieben')).first) : null);
+        await _shot(tester, '${e.key}_$lang', e.value.$1, e.value.$2, slate: true, dpr: 2, after: switch (e.key) {
+          'm_quick' => () => tester.tap(find.byTooltip(tr('Schnellmenü – ziehen zum Verschieben')).first),
+          'm_talk' => () async => app.conversation
+            ..state.value = ConvState.speaking
+            ..turns.value = [
+              VoiceTurn(user: true, text: _t('Bereite den Workshop am Donnerstag vor. Nimm die Notizen vom letzten Mal.')),
+              VoiceTurn(user: false, text: _t('Hab sie gefunden. Letztes Mal kamen die Fragen zu kurz. Soll ich diesmal mehr Zeit einplanen?')),
+            ],
+          _ => null,
+        });
         // ignore: avoid_print
         print('Bild: ${e.key}_$lang');
       } catch (err) {
@@ -604,6 +715,9 @@ void main() {
       }
       FlutterError.onError = FlutterError.presentError;
     }
+    GuideStage.pageForShots = null;
+    app.browser.expanded = false;
+    app.conversation.state.value = ConvState.off;
     TodayPanel.clock = DateTime.now;
     tester.view.resetPhysicalSize();
     tester.view.resetDevicePixelRatio();
@@ -682,26 +796,7 @@ void main() {
       app.running = true;
       app.runningConvId = busy.id;
     }
-    // Ergebnisse eines Teams: zwei Versionen mit Punkten und ein ungeprüfter Auftrag
-    {
-      TeamCheck k(int day, List<int> n, {List<String>? ex, List<String>? le, List<String>? iss}) => TeamCheck(
-          at: DateTime(2026, 12, day, 18, 20),
-          marks: {for (var i = 0; i < 5; i++) teamMarks[i].$1: (n[i], 'Begründung des Prüfers in einem Satz.')},
-          exists: ex, learn: le, issues: iss, looked: ['https://example.com/a', 'https://example.com/b', 'https://example.org/c'], claims: 12, proven: 9);
-      Map<String, dynamic> r(String id, String root, int v, int day, String task, String res, [TeamCheck? c]) => {
-            'id': id, 'root': root, 'v': v, 'task': task, 'result': res, 'started': DateTime(2026, 12, day, 18).toIso8601String(), 'finished': DateTime(2026, 12, day, 18, 9).toIso8601String(),
-            'seats': [{'p': 'x', 'n': 'Recherche', 's': 'fertig', 't': 'Suchen', 'r': 'Bericht'}],
-            'sources': [['example.com', 'https://example.com/a']],
-            if (c != null) 'checks': [c.toJson()],
-          };
-      const task = 'Welche neuen Funktionen braucht unser Rezept-Planer, damit Familien ihn täglich nutzen?';
-      final t = AgentTeam(id: 'shot-team', name: 'Produkt');
-      t
-        ..addRun(r('s1', 's1', 1, 27, task, '## Empfehlung\n1. Einkaufsliste aus Rezepten\n2. Wochenplan mit Vorschlägen\n3. Bewertung nach jedem Essen', k(27, [6, 5, 2, 7, 8], ex: ['Einkaufsliste aus Rezepten – schon auf example.com/a'], iss: ['Preise der Mitbewerber fehlen'])))
-        ..addRun(r('s3', 's3', 1, 28, 'Name und Slogan für die Rezept-App', '## Vorschlag\nDrei Namen mit Begründung.'))
-        ..addRun(r('s2', 's1', 2, 29, task, '## Empfehlung\n1. Resteplaner: Was heute weg muss\n2. Wochenplan mit Vorschlägen\n3. Kinder stimmen über das Essen ab', k(29, [8, 7, 7, 8, 9], ex: ['Wochenplan mit Vorschlägen – schon auf example.com/a'], le: ['Beispiel-Anbieter: teilt den Plan mit der ganzen Familie (https://example.org/c)'], iss: ['Aufwand für den Resteplaner ist nur geschätzt'])));
-      app.teams.teams.add(t);
-    }
+    _teamDemo();
     Widget home({String? chat}) => Builder(builder: (_) {
           app.current = chat == null ? null : app.conversations.firstWhere((c) => c.id == chat);
           return const JunelsStage(child: HomeShell());
@@ -746,6 +841,10 @@ void main() {
       'b24_wissen': (const Size(412, 1000), const KnowledgePage()),
       'b25_ablaeufe': (const Size(412, 1000), const FlowsPage()),
       'b26_ablauf': (const Size(412, 1000), const FlowEditor(id: 'f1')),
+      'b70_haru': (const Size(860, 1500), Builder(builder: (_) {
+            DuplexVoice.forShots = true;
+            return const SystemCheckPage();
+          })),
       'b27_modelle': (const Size(412, 1000), const SettingsPage(initial: 'models')),
       'b28_skill': (const Size(412, 1000), SkillEditor(skill: app.skills.byId('u-amazon'))),
       'b29_updates': (const Size(412, 1000), const UpdatePage()),
@@ -1325,6 +1424,9 @@ void main() {
       FlutterError.onError = FlutterError.presentError;
     }
     TopNotice.hide();
+    GuideStage.pageForShots = null;
+    app.browser.expanded = false;
+    app.conversation.state.value = ConvState.off;
     TodayPanel.clock = DateTime.now;
     tester.view.resetPhysicalSize();
     tester.view.resetDevicePixelRatio();

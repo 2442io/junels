@@ -14,6 +14,7 @@ import 'package:flutter/material.dart';
 import '../data/models.dart';
 import '../state/app_controller.dart';
 import '../state/app_scope.dart';
+import '../state/duplex_voice.dart';
 import '../version.dart';
 import 'device_page.dart';
 import 'info_pages.dart';
@@ -767,6 +768,10 @@ class _ModelSection extends StatelessWidget {
                 if (ok == true) await app.deleteModel(m);
               },
             ),
+        ],
+        if (DuplexVoice.possible) ...[
+          const SizedBox(height: 8),
+          const HaruModelCard(),
         ],
         const SizedBox(height: 12),
         Row(
