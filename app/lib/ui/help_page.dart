@@ -663,7 +663,7 @@ Den Ablauf einschalten nicht vergessen. Belvin muss laufen – am Mac genügt es
     icon: Icons.mouse_outlined,
     title: 'Mac bedienen lassen (Beta)',
     summary: 'Belvin liest Fenster freigegebener Apps, klickt und tippt – wie ein Assistent am Mac.',
-    keywords: 'computer use bedienen klicken tippen fenster helfer bedienungshilfen bildschirmaufnahme automatisieren',
+    keywords: 'computer use nummern zahlen bedienen klicken tippen fenster helfer bedienungshilfen bildschirmaufnahme automatisieren',
     body: '''**Einschalten (einmalig)**
 1. Einstellungen → Erweiterungen → **Mac bedienen (Beta)**.
 2. Oben im Kasten „Belvin Helfer“ auf **Helfer starten** tippen. macOS fragt nach zwei Freigaben für „Belvin Helfer“: **Bedienungshilfen** (klicken und tippen) und **Bildschirmaufnahme** (nur für Bildschirmfotos). In den Systemeinstellungen beide einschalten – die Knöpfe daneben öffnen die richtige Stelle.
@@ -674,13 +674,18 @@ Danach startet der Helfer von selbst, sobald Belvin eine App bedienen soll – d
 
 **So arbeitet Belvin**
 - Es liest das Fenster als Liste von Knöpfen und Feldern mit Nummern und wählt dann gezielt „klick 12“ oder „tipp in 7“. Das ist schneller und genauer als Bildschirmfotos.
-- Nur wenn eine App keine solche Liste liefert, macht es ein Bildschirmfoto und lässt es vom Bildmodell beschreiben.
-- Oben am Bildschirm steht „Belvin steuert den Mac“. **Esc bricht sofort ab.**
+- Direkt vor jedem Klick prüft es das Ziel noch einmal, danach, ob sich etwas getan hat. Hat sich das Fenster geändert, klickt es nicht.
+- Knöpfe drückt es möglichst ohne deine Maus. Der grüne Zeiger zeigt, wo es arbeitet. Braucht es die Maus doch kurz, stellt es sie danach zurück. Tippst du selbst, wartet es.
+- Nur wenn eine App keine solche Liste liefert, macht es ein Bildschirmfoto und lässt das Bildmodell die Stelle suchen. Vor so einem Klick fragt es immer.
+- Oben am Bildschirm steht „Belvin arbeitet hier“. **Esc bricht sofort ab.**
+
+**Mit Nummern klicken**
+Sag oder schreib „Zeig Nummern“: An den Knöpfen des vorderen Fensters stehen 30 Sekunden lang Nummern. „Klick 2“ drückt den Knopf, „Nummern ausblenden“ räumt auf. Das geht ohne Sprachmodell, die App muss freigegeben sein.
 
 **Schutz**
 - Nur Apps mit „Bildschirm bedienen“ – Bank-, Bezahl- und Shopping-Apps nie.
 - Passwörter, PINs, TANs, Karten- und Kontonummern tippt Belvin nie.
-- Vor Senden, Kaufen, Löschen, Bestätigen und der Eingabetaste fragt Belvin nach.
+- Vor Senden, Kaufen, Löschen, Bestätigen und der Eingabetaste fragt Belvin nach. Im Gespräch sagst du dazu die Zahl, die oben am Bildschirm steht, etwa „Erlauben 47“.
 - Nicht in Prozessen oder geplanten Aufgaben – nur, wenn du selbst dabei bist.
 
 **Warum ein eigener Helfer?**

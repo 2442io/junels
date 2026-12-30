@@ -1,6 +1,8 @@
 // App-Logik-Tests: laufen bei jedem Build (CI). Ein Fehler hier stoppt die Veröffentlichung.
 // Geprüft wird das Verhalten, das im Alltag schon einmal kaputt war.
 
+import 'package:offline_agent/state/computer_use.dart';
+import 'package:offline_agent/state/app_control.dart';
 import 'package:offline_agent/state/step_help.dart';
 import 'package:offline_agent/state/changes.dart';
 import 'package:offline_agent/ui/first_task.dart';
@@ -2963,4 +2965,113 @@ Klar: 9 – gut lesbar''', found: found);
       expect(pickFrom('keine', 5), 0);
     });
   });
+
+  group('Mac bedienen', () {
+    late _FakeHelper h;
+    late ComputerTool tool;
+    late List<String> asked;
+    var yes = true;
+    var seen = <String>[];
+    setUp(() {
+      h = _FakeHelper();
+      asked = [];
+      yes = true;
+      seen = [];
+      tool = ComputerTool(
+        helper: h,
+        allowed: () => [AllowedApp(name: 'Notizen', id: 'com.apple.Notes', computer: true)],
+        confirm: (t) async {
+          asked.add(t);
+          return yes;
+        },
+        unattended: () => false,
+        describeImage: (p, q) async => seen.removeAt(0),
+        tempDir: () async => Directory.systemTemp,
+        supported: () => true,
+      );
+    });
+    Future<String> run(String aktion, {String app = '', int nr = 0, String text = ''}) =>
+        tool.run({'aktion': aktion, 'app': app, 'nr': nr, 'text': text}, ToolContext(requestNetwork: (_) async => true));
+
+    test('meldet fehlende Wirkung und klickt nicht blind noch einmal', () async {
+      await run('lesen', app: 'Notizen');
+      expect(await run('klicken', nr: 1), startsWith('Geklickt: [1] Knopf „Neu“.'));
+      h.effect = 'nein';
+      expect(await run('klicken', nr: 1), contains('KEINE SICHTBARE WIRKUNG'));
+      final before = h.log.where((c) => c == 'click').length;
+      await expectLater(run('klicken', nr: 1), throwsA(isA<ToolException>()));
+      expect(h.log.where((c) => c == 'click').length, before);
+    });
+    test('geändertes Ziel: nichts geklickt, neuer Stand', () async {
+      await run('lesen', app: 'Notizen');
+      h.error = 'Das Ziel hat sich seit dem Lesen geändert – nichts geklickt. Lies das Fenster neu und entscheide dann.';
+      await expectLater(run('klicken', nr: 1), throwsA(predicate((e) => '$e'.contains('Neuer Stand') && '$e'.contains('„Neu“'))));
+    });
+    test('Tasten gehen nur an die freigegebene App', () async {
+      await run('lesen', app: 'Notizen');
+      await run('taste', text: 'tab');
+      expect(h.last['app'], 'com.apple.Notes');
+    });
+    test('Klick am Bild: Nahaufnahme rechnet um, fragt immer', () async {
+      seen = ['{"x": 500, "y": 300}', '{"x": 250, "y": 500}'];
+      final out = await run('bildklick', app: 'Notizen', text: 'blauer Knopf');
+      expect(asked, hasLength(1));
+      expect(h.last['x'], closeTo(400 + 0.25 * 200, .01));
+      expect(h.last['y'], closeTo(200 + 0.5 * 200, .01));
+      expect(out, contains('am Bild'));
+    });
+    test('Klick am Bild: nicht gefunden oder abgelehnt heißt nicht geklickt', () async {
+      seen = ['NEIN'];
+      await expectLater(run('bildklick', app: 'Notizen', text: 'x'), throwsA(isA<ToolException>()));
+      seen = ['{"x": 500, "y": 300}', 'NEIN'];
+      await expectLater(run('bildklick', app: 'Notizen', text: 'x'), throwsA(isA<ToolException>()));
+      seen = ['{"x": 500, "y": 300}', '[500, 500]'];
+      yes = false;
+      await expectLater(run('bildklick', app: 'Notizen', text: 'x'), throwsA(isA<ToolException>()));
+      expect(h.log, isNot(contains('clickat')));
+    });
+    test('Nummern: zeigen, klicken, bei Heiklem fragen', () async {
+      expect(await tool.showNumbers(), startsWith('3 Nummern in „Notizen“'));
+      expect(tool.numbersVisible, isTrue);
+      expect(await tool.clickNumber(2), '„Neu“ angeklickt.');
+      expect(asked, isEmpty);
+      expect(tool.numbersVisible, isFalse);
+      h.label = 'Löschen';
+      yes = false;
+      expect(await tool.clickNumber(2), 'Nicht geklickt.');
+      h.front = 'com.other';
+      expect(await tool.showNumbers(), contains('nicht freigegeben'));
+    });
+    test('liest Stellen aus Bildmodell-Antworten', () {
+      expect(parsePoint('{"x": 420, "y": 77}'), (420, 77));
+      expect(parsePoint('```json\n[{"bbox_2d": [100, 200, 300, 400], "label": "OK"}]\n```'), (200, 300));
+      expect(parsePoint('[{"box_2d": [200, 100, 400, 300]}]'), (200, 300));
+      expect(parsePoint('{"point_2d": [12, 34]}'), (12, 34));
+      expect(parsePoint('{"x": 0.5, "y": 0.25}'), (500, 250));
+      expect(parsePoint('NEIN'), isNull);
+      expect(parsePoint('{"x": 1400, "y": 20}'), isNull);
+    });
+  });
+}
+
+class _FakeHelper extends ComputerHelper {
+  final log = <String>[];
+  Map<String, Object?> last = {};
+  String effect = 'ja', label = 'Neu', front = 'com.apple.Notes';
+  String? error;
+  @override
+  Future<Map<String, dynamic>> call(String cmd, [Map<String, Object?> args = const {}]) async {
+    log.add(cmd);
+    if (cmd != 'read') last = args;
+    if (cmd == 'click' && error != null) throw ToolException(error!);
+    return switch (cmd) {
+      'apps' => {'ok': true, 'apps': [{'id': 'com.apple.Notes'}]},
+      'read' => {'ok': true, 'title': 'Notizen', 'text': '[1] Knopf „Neu“\n[2] Textfeld'},
+      'crop' => {'ok': true, 'left': 400, 'top': 200, 'width': 200, 'height': 200},
+      'front' => {'ok': true, 'id': front, 'name': 'Andere'},
+      'numbers' => {'ok': true, 'count': 3},
+      'number' => {'ok': true, 'label': label, 'effect': effect},
+      _ => {'ok': true, 'effect': effect},
+    };
+  }
 }

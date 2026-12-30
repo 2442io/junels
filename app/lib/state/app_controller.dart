@@ -2664,8 +2664,13 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
 
   // --------------------------------------------------------------- Sofortbefehle (ohne Sprachmodell)
 
-  InstantCommand? _instantOf(String input) =>
-      parseInstant(input, appNames: [for (final a in allowedApps) a.name], name: settings.agentName);
+  InstantCommand? _instantOf(String input) {
+    final c = parseInstant(input, appNames: [for (final a in allowedApps) a.name], name: settings.agentName);
+    // Nummern am Fenster: nur am Mac mit freigegebenen Apps; „Klick 2“ nur, solange welche zu sehen sind
+    if (c?.kind == InstantKind.numbers && !(ComputerHelper.supported && screenApps.isNotEmpty)) return null;
+    if (c?.kind == InstantKind.clickNumber && !(ComputerHelper.supported && computerTool.numbersVisible)) return null;
+    return c;
+  }
 
   bool _toolOn(String name) => activeTools.any((t) => t.name == name);
 
@@ -2797,6 +2802,16 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           appLog('Sofort', 'App-Steuerung ging nicht direkt ($e) – weiter mit dem Modell');
           return false;
         }
+      case InstantKind.numbers || InstantKind.clickNumber:
+        String text;
+        try {
+          text = c.kind == InstantKind.clickNumber
+              ? await computerTool.clickNumber(int.parse(c.arg))
+              : (c.arg == 'zeigen' ? await computerTool.showNumbers() : await computerTool.hideNumbers());
+        } on ToolException catch (e) {
+          text = e.message;
+        }
+        return reply(text, 'Nummern');
       case InstantKind.openPage:
         return false; // schon in send() erledigt; im Gespräch bleibt der Bildschirm stehen
     }
@@ -5545,8 +5560,13 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   late final ComputerTool computerTool = ComputerTool(
     helper: computerHelper,
     allowed: () => allowedApps,
-    confirm: (text) async =>
-        await askInChat('computer', text, () async => NetworkChoice.deny) != NetworkChoice.deny,
+    confirm: (text) async => conversation.active
+        ? await conversation.askAllow(text, show: (t) async {
+            try {
+              await computerHelper.call('banner', {'text': t});
+            } catch (_) {}
+          })
+        : await askInChat('computer', text, () async => NetworkChoice.deny) != NetworkChoice.deny,
     unattended: () {
       if (conversation.active) return false; // im Gespräch bist du dabei, auch wenn es in den Ergebnissen steht
       final c = conversations.where((c) => c.id == runningConvId).firstOrNull;
@@ -5554,6 +5574,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     },
     describeImage: (path, q) => _visionQuery([path], q),
     tempDir: getTemporaryDirectory,
+    english: () => isEnglish,
   );
 
   late final AppControlTool appControlTool = AppControlTool(

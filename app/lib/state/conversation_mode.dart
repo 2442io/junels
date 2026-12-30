@@ -579,6 +579,32 @@ class ConversationMode {
     consentPrompt.value = null;
     return r;
   }
+
+  /// Zahl, die zur gesprochenen Freigabe gehört – ein „Ja“ aus Fernseher oder Nebengespräch genügt dann nicht.
+  int? _code;
+
+  /// Freigabe beim Bedienen des Mac: „Erlauben 47“, „Nein“ oder Knopf. Die Zahl steht nur am Bildschirm ([show]: Leiste oben).
+  Future<bool> askAllow(String what, {required Future<void> Function(String text) show}) async {
+    var n = 21 + math.Random().nextInt(78);
+    if (n % 10 == 0) n++;
+    final word = isEnglish ? 'Allow' : 'Erlauben';
+    final c = _yesNo = Completer<bool?>();
+    _code = n;
+    _consentReasked = false;
+    askTitle.value = '$what Sag „$word $n“ oder „Nein“.';
+    consentPrompt.value = '';
+    await show('„$word $n“ oder „${isEnglish ? 'No' : 'Nein'}“ sagen');
+    final msg = isEnglish ? '$what Say allow and the number on the screen.' : '$what Sag Erlauben und die Zahl am Bildschirm.';
+    _consentMsg = msg;
+    _consentSpokenUntil = DateTime.now().add(Duration(milliseconds: 600 + msg.length * 75));
+    app.voice.output.add(msg);
+    final r = await c.future.timeout(Duration(seconds: 30 + msg.length ~/ 13), onTimeout: () => null);
+    _yesNo = null;
+    _code = null;
+    consentPrompt.value = null;
+    await show('');
+    return r == true;
+  }
   Completer<NetworkChoice>? _consent;
   bool _consentReasked = false;
   DateTime _consentSpokenUntil = DateTime.fromMillisecondsSinceEpoch(0);
@@ -640,6 +666,13 @@ class ConversationMode {
           .trim()
           .toLowerCase()
           .replaceAll(RegExp('[áàâ]'), 'a'); // „já“ (falsch erkannte Sprache) ist auch ein Ja
+      // Die Zahl wird nie vorgelesen – ein eigenes Echo kann sie nicht enthalten
+      final code = _code;
+      if (code != null && heardCode(text, code) && !RegExp(r'\b(nein|nicht|no|abbrechen|stopp?)\b').hasMatch(text)) {
+        voiceLog('Freigabe mit Zahl: "$text"');
+        answerConsent(NetworkChoice.once);
+        return;
+      }
       // eigenes Echo („Darf ich? Sag ja oder nein“) nicht als Antwort werten
       if (text.isEmpty ||
           text.contains('darf ich') ||
@@ -651,7 +684,7 @@ class ConversationMode {
         return;
       }
       final no = RegExp(r'\b(nein|nee|ne|nicht|lieber nicht|lass|stopp?|abbrechen|kein|no|nope)\b').hasMatch(text);
-      final yes = RegExp(r'\b(ja|jo|jep|jawohl|klar|gern|gerne|okay|ok|erlaub\w*|mach|darfst|passt|sicher|bitte|jetzt|immer|los|geht|yes|yeah|yep|sure|go)\b')
+      final yes = code == null && RegExp(r'\b(ja|jo|jep|jawohl|klar|gern|gerne|okay|ok|erlaub\w*|mach|darfst|passt|sicher|bitte|jetzt|immer|los|geht|yes|yeah|yep|sure|go)\b')
           .hasMatch(text);
       voiceLog('Antwort auf Internet-Frage: "$text"');
       if (no) {
@@ -661,9 +694,9 @@ class ConversationMode {
       } else if (!_consentReasked && (_consent != null || _yesNo != null)) {
         // nicht verstanden: einmal kurz nachfragen statt stumm zu warten
         _consentReasked = true;
-        const again = 'Ja oder nein?';
+        final again = _code != null ? 'Sag Erlauben und die Zahl am Bildschirm.' : 'Ja oder nein?';
         _consentSpokenUntil = DateTime.now().add(Duration(milliseconds: 600 + again.length * 75));
-        app.voice.output.add(isEnglish ? 'Yes or no?' : again);
+        app.voice.output.add(isEnglish ? (_code != null ? 'Say allow and the number on the screen.' : 'Yes or no?') : again);
       }
     } catch (e) {
       voiceLog('Internet-Frage: Erkennung fehlgeschlagen: $e');

@@ -5,13 +5,14 @@
 
 import 'device_tools.dart' show CalendarEvent;
 
-enum InstantKind { time, date, week, timer, remind, media, openApp, play, openPage }
+enum InstantKind { time, date, week, timer, remind, media, openApp, play, openPage, numbers, clickNumber }
 
 class InstantCommand {
   const InstantCommand(this.kind, {this.arg = '', this.app = '', this.at, this.duration});
   final InstantKind kind;
 
-  /// timer/remind: woran · media: pause | abspielen | weiter | zurueck · play: was · openPage: Bereich
+  /// timer/remind: woran · media: pause | abspielen | weiter | zurueck · play: was · openPage: Bereich ·
+  /// numbers: zeigen | ausblenden · clickNumber: die Nummer
   final String arg;
 
   /// openApp/play: Name der App, wie gesagt
@@ -200,6 +201,19 @@ InstantCommand? parseInstant(String input, {DateTime? now, List<String> appNames
   // Ab hier: zusammengesetzte Aufträge gehören dem Modell
   if (RegExp(r'\b(und|dann|danach|and|then|sowie)\b').hasMatch(l)) return null;
 
+  // ---- Nummern an den Knöpfen eines Fensters (Mac)
+  if (full(r'(?:zeig|zeige|blende) (?:mir )?(?:mal )?(?:die |alle )?nummern(?: an| ein)?|nummern (?:an)?zeigen|nummern (?:ein(?:blenden)?|an)|show (?:me )?(?:the )?numbers')) {
+    return const InstantCommand(InstantKind.numbers, arg: 'zeigen');
+  }
+  if (full(r'(?:blende |mach )?(?:die )?nummern (?:aus(?:blenden)?|weg)|hide (?:the )?numbers')) {
+    return const InstantCommand(InstantKind.numbers, arg: 'ausblenden');
+  }
+  final hit = m('(?:(?:klick|klicke|drück|drücke|click|press|tap)(?: mal)?(?: auf| on)?(?: die| the)?(?: nummer| nr\\.?| number)?|nummer|number) (\\d{1,2}|[a-zäöüß-]+)(?: (?:klicken|drücken|an))?');
+  if (hit != null) {
+    final n = numberFrom(hit.group(1)!);
+    if (n != null && n > 0) return InstantCommand(InstantKind.clickNumber, arg: '$n');
+  }
+
   // ---- Musik steuern
   for (final e in _media.entries) {
     if (full(e.value)) return InstantCommand(InstantKind.media, arg: e.key);
@@ -239,6 +253,35 @@ InstantCommand? parseInstant(String input, {DateTime? now, List<String> appNames
     }
   }
   return null;
+}
+
+const _onesDe = ['', 'ein', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben', 'acht', 'neun'];
+const _tensDe = ['', '', 'zwanzig', 'dreißig', 'vierzig', 'fünfzig', 'sechzig', 'siebzig', 'achtzig', 'neunzig'];
+const _onesEn = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+const _tensEn = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+final _spoken = <String, int>{
+  for (var i = 1; i < 10; i++) ...{_onesDe[i]: i, _onesEn[i]: i},
+  'eins': 1, 'eine': 1, 'zwo': 2, 'zehn': 10, 'elf': 11, 'zwölf': 12, 'dreizehn': 13, 'vierzehn': 14, 'fünfzehn': 15, 'sechzehn': 16,
+  'siebzehn': 17, 'achtzehn': 18, 'neunzehn': 19, 'ten': 10, 'eleven': 11, 'twelve': 12, 'thirteen': 13, 'fourteen': 14, 'fifteen': 15,
+  'sixteen': 16, 'seventeen': 17, 'eighteen': 18, 'nineteen': 19,
+  for (var t = 2; t < 10; t++) ...{
+    _tensDe[t]: t * 10,
+    _tensEn[t]: t * 10,
+    for (var o = 1; o < 10; o++) ...{'${_onesDe[o]}und${_tensDe[t]}': t * 10 + o, '${_tensEn[t]}-${_onesEn[o]}': t * 10 + o},
+  },
+};
+
+/// Zahl bis 99 aus Ziffern oder einem Zahlwort („17“, „siebzehn“, „forty-seven“).
+int? numberFrom(String s) => int.tryParse(s) ?? _spoken[s.trim().toLowerCase()];
+
+/// Kommt genau diese Zahl im Gesagten vor – und keine andere? („Erlauben 47“)
+bool heardCode(String text, int code) {
+  final t = text.toLowerCase().replaceAllMapped(RegExp('\\b(${_tensEn.skip(2).join('|')}) (${_onesEn.skip(1).join('|')})\\b'), (m) => '${m[1]}-${m[2]}');
+  final all = [
+    for (final w in t.split(RegExp(r'[^\wäöüß-]+')))
+      if (w != 'eine' && w != 'ein') numberFrom(w),
+  ].whereType<int>().toSet();
+  return all.length == 1 && all.first == code;
 }
 
 /// „den Kuchen“ → „Kuchen“, „die Wäsche aufzuhängen“ → „Wäsche aufzuhängen“

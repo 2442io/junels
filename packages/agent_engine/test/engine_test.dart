@@ -3388,6 +3388,20 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
       check(c != null && c.kind == k && (arg == null || c.arg == arg) && (app == null || c.app == app) && (at == null || c.at == at), '$q → $c');
     }
 
+    for (final q in ['Zeig Nummern', 'Belvin, zeig mir die Nummern', 'Nummern einblenden', 'show numbers']) {
+      want(q, InstantKind.numbers, arg: 'zeigen');
+    }
+    for (final q in ['Nummern ausblenden', 'Blende die Nummern aus', 'hide numbers']) {
+      want(q, InstantKind.numbers, arg: 'ausblenden');
+    }
+    want('Klick 2', InstantKind.clickNumber, arg: '2');
+    want('Klicke auf Nummer siebzehn.', InstantKind.clickNumber, arg: '17');
+    want('click number forty-seven', InstantKind.clickNumber, arg: '47');
+    for (final q in ['Klick auf Speichern', 'Zeig mir die Nummern von Anna', 'Nummer von Anna', 'Klick 2 und dann 3', 'Klick 250']) {
+      check(p(q) == null, '„$q“ ist kein Nummernbefehl: ${p(q)}');
+    }
+    check(heardCode('Erlauben 47.', 47) && heardCode('ja erlauben siebenundvierzig', 47) && heardCode('allow forty seven', 47), 'Zahl der Freigabe verstanden');
+    check(!heardCode('ja', 47) && !heardCode('erlauben 74', 47) && !heardCode('47 oder 48', 47), 'falsche oder mehrere Zahlen gelten nicht');
     for (final q in ['Wie spät ist es?', 'Belvin, wie spät ist es gerade?', 'Wie viel Uhr ist es', 'What time is it?', "What's the time?"]) {
       want(q, InstantKind.time);
     }

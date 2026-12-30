@@ -14,6 +14,14 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.259.0', [
+    'Mac bedienen: Belvin prüft jeden Knopf direkt vor dem Klick noch einmal. Ist inzwischen ein anderes Fenster offen oder heißt der Knopf anders, klickt es nicht',
+    'Mac bedienen: Nach jedem Klick schaut Belvin, ob sich etwas getan hat. Wenn nicht, sagt es das und klickt nicht blind ein zweites Mal',
+    'Mac bedienen: Knöpfe drückt Belvin möglichst ohne deine Maus, ein eigener grüner Zeiger zeigt die Stelle. Braucht es die Maus doch, stellt es sie danach zurück. Tippst du selbst, wartet es',
+    'Neu am Mac: „Zeig Nummern“ heftet Nummern an die Knöpfe des Fensters, „Klick 2“ drückt den passenden – per Stimme oder Text, ohne Sprachmodell',
+    'Mac bedienen: Zeigt eine App keine lesbaren Knöpfe, sucht das Bildmodell die Stelle am Bildschirmfoto. Vor so einem Klick fragt Belvin immer',
+    'Mac bedienen im Gespräch: Freigaben sagst du mit der Zahl am Bildschirm, etwa „Erlauben 47“',
+  ]),
   ('1.258.0', [
     'Agent-Team am Mac rechnet mit dem Modell am Gerät statt über die 2442 API: Die nimmt nur kurze Fragen, dadurch gingen die meisten Beiträge verloren',
     'Das Team liest auch die eigenen Produkte, auf die eine Seite verweist, und prüft einen Vorschlag gegen deren Funktionsseite',

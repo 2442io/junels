@@ -2,6 +2,7 @@
 // über den „Belvin Helfer“, ein kleines Programm ohne Sandbox in der App (Belvin selbst bleibt in der Sandbox).
 // Schutz: nur Apps mit „Bildschirm bedienen“ in der Freigabeliste, nie Bank/Shop/Zahlung, nie Passwörter,
 // vor Senden/Kaufen/Löschen immer nachfragen, Esc bricht sofort ab.
+// Der Helfer prüft jedes Ziel direkt vor dem Klick neu und meldet danach, ob sich etwas getan hat (effect: ja|nein|unklar).
 
 import 'dart:async';
 import 'dart:convert';
@@ -92,6 +93,33 @@ class ComputerHelper {
   }
 }
 
+/// Stelle aus der Antwort eines Bildmodells, 0–1000 über das Bild (x von links, y von oben) – null, wenn nichts gefunden.
+/// Kennt {"x":…,"y":…}, point/bbox_2d (x zuerst) und box_2d (Gemma: y zuerst), auch als Anteil 0–1.
+(double, double)? parsePoint(String raw) {
+  final t = raw.replaceAll('```json', '').replaceAll('```', '');
+  double? num1(String? v) => v == null ? null : double.tryParse(v);
+  const n = r'(-?\d+(?:\.\d+)?)';
+  double? x, y;
+  final named = RegExp('"?x"?\\s*[:=]\\s*$n\\D+?"?y"?\\s*[:=]\\s*$n', caseSensitive: false).firstMatch(t);
+  if (named != null) {
+    x = num1(named.group(1));
+    y = num1(named.group(2));
+  } else {
+    final box = RegExp('[\\[(]\\s*$n\\s*,\\s*$n\\s*,\\s*$n\\s*,\\s*$n\\s*[\\])]').firstMatch(t);
+    final point = RegExp('[\\[(]\\s*$n\\s*,\\s*$n\\s*[\\])]').firstMatch(t);
+    if (box != null) {
+      final a = (num1(box.group(1))! + num1(box.group(3))!) / 2, b = (num1(box.group(2))! + num1(box.group(4))!) / 2;
+      (x, y) = t.contains('box_2d') && !t.contains('bbox_2d') ? (b, a) : (a, b);
+    } else if (point != null) {
+      x = num1(point.group(1));
+      y = num1(point.group(2));
+    }
+  }
+  if (x == null || y == null || x < 0 || y < 0 || x > 1000 || y > 1000) return null;
+  if (x <= 1 && y <= 1) return x == 0 && y == 0 ? null : (x * 1000, y * 1000);
+  return (x, y);
+}
+
 /// Werkzeug „computer“: Fenster lesen, klicken, tippen, Tasten, Bildschirmfoto.
 class ComputerTool extends AgentTool {
   ComputerTool({
@@ -101,7 +129,12 @@ class ComputerTool extends AgentTool {
     required this.unattended,
     required this.describeImage,
     required this.tempDir,
+    this.supported = _onMac,
+    this.english = _german,
   });
+
+  static bool _german() => false;
+  static bool _onMac() => ComputerHelper.supported;
 
   final ComputerHelper helper;
   final List<AllowedApp> Function() allowed;
@@ -111,9 +144,17 @@ class ComputerTool extends AgentTool {
   final bool Function() unattended;
   final Future<String> Function(String path, String question) describeImage;
   final Future<Directory> Function() tempDir;
+  final bool Function() supported;
+
+  /// Antworten an den Nutzer („Zeig Nummern“) auf Englisch
+  final bool Function() english;
+  String _t(String de, String en) => english() ? en : de;
 
   String? _app; // Bundle-ID der App, deren Fenster zuletzt gelesen wurde
   Map<int, String> _labels = {};
+
+  /// Letzter Klick ohne sichtbare Wirkung – derselbe wird nicht gleich noch einmal ausgeführt.
+  String? _dead;
 
   List<AllowedApp> get _apps => allowed().where((a) => a.computer && !a.sensitive).toList();
 
@@ -129,21 +170,23 @@ class ComputerTool extends AgentTool {
       'Bedient freigegebene Mac-Apps wie ein Mensch. Ablauf: lesen (zeigt Knöpfe und Felder mit Nummern) → '
       'klicken / tippen mit nr → das Ergebnis zeigt den neuen Stand. aktion: oeffnen, lesen, klicken, doppelklick, tippen '
       '(text in Feld nr, ersetzt den Inhalt), taste (text = z. B. "return", "tab", "cmd+s", "esc"), scrollen (text = runter/hoch), '
-      'bild (Bildschirmfoto beschreiben, wenn lesen nichts Brauchbares zeigt), fertig (am Ende). '
+      'bild (Bildschirmfoto beschreiben, wenn lesen nichts Brauchbares zeigt), bildklick (nur wenn lesen den Knopf nicht zeigt: '
+      'text = was angeklickt werden soll, z. B. „blauer Knopf Weiter unten rechts“), fertig (am Ende). '
+      'Steht im Ergebnis „keine sichtbare Wirkung“, nicht wiederholen, sondern neu lesen oder einen anderen Weg nehmen. '
       'Freigegeben: ${_apps.isEmpty ? '(keine)' : _apps.map((a) => a.name).join(', ')}. '
       'Nie Passwörter eintippen; Senden, Kaufen und Löschen fragt Belvin vorher nach.';
 
   @override
   List<ToolParam> get params => const [
         ToolParam('aktion', ParamType.enumeration, 'Was tun',
-            values: ['oeffnen', 'lesen', 'klicken', 'doppelklick', 'tippen', 'taste', 'scrollen', 'bild', 'fertig']),
+            values: ['oeffnen', 'lesen', 'klicken', 'doppelklick', 'tippen', 'taste', 'scrollen', 'bild', 'bildklick', 'fertig']),
         ToolParam('app', ParamType.string, 'App-Name (bei oeffnen/lesen/bild; sonst "")'),
         ToolParam('nr', ParamType.integer, 'Nummer des Elements aus „lesen“ (sonst 0)'),
         ToolParam('text', ParamType.string, 'Text zum Tippen, Tastenkürzel oder Richtung (sonst "")'),
       ];
 
   @override
-  Duration? get timeout => const Duration(seconds: 60);
+  Duration? get timeout => const Duration(minutes: 3);
 
   AllowedApp _find(String name) {
     final n = name.trim().toLowerCase();
@@ -169,18 +212,18 @@ class ComputerTool extends AgentTool {
       caseSensitive: false);
 
   Future<String> _read({bool activate = true}) async {
-    final r = await helper.call('read', {'app': _app, 'activate': activate});
+    final r = await helper.call('read', {'app': _app, 'activate': activate, 'keep': true});
     final text = '${r['text'] ?? ''}';
     _labels = {
       for (final m in RegExp(r'^\[(\d+)\] (.*)$', multiLine: true).allMatches(text)) int.parse(m.group(1)!): m.group(2)!,
     };
     final shown = text.length > 6000 ? '${text.substring(0, 6000)}\n… (gekürzt)' : text;
-    return 'Fenster „${r['title'] ?? ''}“:\n${shown.isEmpty ? '(keine lesbaren Elemente – versuch aktion bild)' : shown}';
+    return 'Fenster „${r['title'] ?? ''}“:\n${shown.isEmpty ? '(keine lesbaren Elemente – versuch aktion bild, danach bildklick)' : shown}';
   }
 
   @override
   Future<String> run(Map<String, dynamic> args, ToolContext ctx) async {
-    if (!ComputerHelper.supported) throw ToolException('Computer bedienen gibt es nur am Mac.');
+    if (!supported()) throw ToolException('Computer bedienen gibt es nur am Mac.');
     if (unattended()) throw ToolException('Computer bedienen nur, wenn du selbst dabei bist – nicht in Prozessen oder geplanten Aufgaben.');
     final action = '${args['aktion'] ?? 'lesen'}'.trim();
     final appName = '${args['app'] ?? ''}'.trim();
@@ -191,13 +234,13 @@ class ComputerTool extends AgentTool {
       await helper.call('done');
       return 'Erledigt.';
     }
-    if (action == 'oeffnen' || action == 'lesen' || action == 'bild' || appName.isNotEmpty) {
+    if (action == 'oeffnen' || action == 'lesen' || action == 'bild' || action == 'bildklick' || appName.isNotEmpty) {
       _app = _find(appName).id;
     }
     final appId = _app;
     if (appId == null) throw ToolException('Erst eine App lesen: aktion lesen mit app.');
     final app = _apps.where((a) => a.id == appId).firstOrNull ?? (throw _notAllowed(appName));
-    if (app.confirm && action != 'lesen' && action != 'bild' && !await confirm('Belvin möchte in „${app.name}“: $action ${nr > 0 ? '[$nr] ${_labels[nr] ?? ''}' : ''} $text'.trim())) {
+    if (app.confirm && action != 'lesen' && action != 'bild' && action != 'bildklick' && !await confirm('Belvin möchte in „${app.name}“: $action ${nr > 0 ? '[$nr] ${_labels[nr] ?? ''}' : ''} $text'.trim())) {
       throw ToolException('Der Nutzer hat die Aktion abgelehnt.');
     }
 
@@ -207,21 +250,16 @@ class ComputerTool extends AgentTool {
         return '„${app.name}“ ist offen.\n${await _read()}';
       case 'lesen':
         await _ensureRunning(appId);
+        _dead = null;
         return _read();
       case 'bild':
         await _ensureRunning(appId);
-        final dir = await tempDir();
-        final path = '${dir.path}/screen_${DateTime.now().millisecondsSinceEpoch}.png';
-        try {
-          await helper.call('screenshot', {'app': appId, 'path': path});
-        } on ToolException catch (e) {
-          if ('$e'.contains('Bildschirmaufnahme')) await helper.permissions(ask: true, screen: true);
-          rethrow;
-        }
+        final path = await _shot('screenshot', appId);
         final d = await describeImage(path,
             'Das ist ein Fenster der App „${app.name}“. Beschreibe knapp, was zu sehen ist: Überschriften, Knöpfe, Felder, '
             'Listen, Meldungen – mit ungefährer Lage (oben/mitte/unten, links/rechts). ${text.isEmpty ? '' : 'Achte besonders auf: $text'}');
-        unawaited(File(path).delete().catchError((_) => File(path)));
+        _drop(path);
+        _dead = null;
         return 'Bildschirmfoto von „${app.name}“:\n$d';
       case 'klicken':
       case 'doppelklick':
@@ -230,16 +268,24 @@ class ComputerTool extends AgentTool {
         if (_risky.hasMatch(label) && !await confirm('Belvin möchte in „${app.name}“ auf $label klicken. Ausführen?')) {
           throw ToolException('Der Nutzer hat den Klick auf $label abgelehnt. Nicht erneut versuchen.');
         }
-        await helper.call(action == 'klicken' ? 'click' : 'doubleclick', {'nr': nr});
-        return 'Geklickt: [$nr] $label\n${await _read(activate: false)}';
+        final id = '$appId|$action|${label.replaceAll(RegExp(r' = „.*'), '')}';
+        if (_dead == id) {
+          _dead = null;
+          throw ToolException('Derselbe Klick auf $label hatte gerade keine sichtbare Wirkung – ich wiederhole ihn nicht blind. '
+              'Sieh erst mit aktion lesen oder bild nach, was jetzt im Fenster steht.');
+        }
+        final r = await _input(action == 'klicken' ? 'click' : 'doubleclick', {'nr': nr});
+        _dead = r['effect'] == 'nein' ? id : null;
+        return '${effectText('Geklickt: [$nr] $label', r)}\n${await _read(activate: false)}';
       case 'tippen':
         final label = _labels[nr] ?? '';
         if (label.isEmpty) throw ToolException('Feld [$nr] kenne ich nicht – erst aktion lesen.');
         if (label.startsWith('Passwortfeld') || _secret.hasMatch(text) || _secret.hasMatch(label)) {
           throw ToolException('Passwörter, PINs, TANs, Karten- oder Kontonummern tippt Belvin nie – das macht der Nutzer selbst.');
         }
-        await helper.call('type', {'nr': nr, 'text': text});
-        return 'Getippt in [$nr] $label: „$text“\n${await _read(activate: false)}';
+        final r = await _input('type', {'nr': nr, 'text': text});
+        _dead = null;
+        return '${effectText('Getippt in [$nr] $label: „$text“', r)}\n${await _read(activate: false)}';
       case 'taste':
         final k = text.trim().toLowerCase();
         if (k.isEmpty) throw ToolException('Welche Taste? text z. B. "return" oder "cmd+s".');
@@ -249,15 +295,130 @@ class ComputerTool extends AgentTool {
         if (RegExp(r'(cmd|command|befehl)\+(q|w|delete|backspace)').hasMatch(k)) {
           throw ToolException('Fenster schließen, Programme beenden oder Löschen per Tastenkürzel macht Belvin nicht.');
         }
-        await helper.call('key', {'keys': k});
-        return 'Taste $k gedrückt.\n${await _read(activate: false)}';
+        final r = await _input('key', {'keys': k, 'app': appId});
+        _dead = null;
+        return '${effectText('Taste $k gedrückt', r)}\n${await _read(activate: false)}';
       case 'scrollen':
         final target = nr > 0 ? nr : (_labels.keys.isEmpty ? 0 : _labels.keys.first);
         if (target == 0) throw ToolException('Erst aktion lesen.');
-        await helper.call('scroll', {'nr': target, 'dir': text.toLowerCase().contains('hoch') ? 'hoch' : 'runter'});
-        return 'Gescrollt.\n${await _read(activate: false)}';
+        final r = await _input('scroll', {'nr': target, 'dir': text.toLowerCase().contains('hoch') ? 'hoch' : 'runter'});
+        _dead = null;
+        return '${r['effect'] == 'nein' ? 'Hier geht es nicht weiter – das Ende ist erreicht oder der Bereich lässt sich nicht scrollen.' : 'Gescrollt.'}\n${await _read(activate: false)}';
+      case 'bildklick':
+        if (text.trim().isEmpty) throw ToolException('Was soll angeklickt werden? text z. B. „blauer Knopf Weiter unten rechts“.');
+        await _ensureRunning(appId);
+        return _clickInImage(app, text.trim());
     }
     throw ToolException('Unbekannte aktion $action');
+  }
+
+  /// Eingabe ausführen. Hat sich das Fenster seit dem Lesen geändert, wird nichts ausgeführt – das Modell bekommt gleich den neuen Stand.
+  Future<Map<String, dynamic>> _input(String cmd, Map<String, Object?> args) async {
+    try {
+      return await helper.call(cmd, args);
+    } on ToolException catch (e) {
+      if (!RegExp(r'[Ll]ies .*neu').hasMatch(e.message)) rethrow;
+      throw ToolException('${e.message}\nNeuer Stand – ${await _read(activate: false)}');
+    }
+  }
+
+  /// Ergebnis in Worten: nie „erledigt“ melden, wenn sich nichts getan hat.
+  static String effectText(String what, Map<String, dynamic> r) => switch (r['effect']) {
+        'nein' => '$what – KEINE SICHTBARE WIRKUNG. Nicht wiederholen: erst prüfen, was im Fenster steht, oder einen anderen Weg nehmen.',
+        'unklar' => '$what – ob es gewirkt hat, ist nicht erkennbar. Prüfe es am neuen Stand, bevor du weitermachst.',
+        'anders' => '$what – im Feld steht jetzt aber „${r['value']}“. Prüfe das, bevor du weitermachst.',
+        _ => '$what.',
+      };
+
+  Future<String> _shot(String cmd, String appId, [Map<String, Object?> more = const {}, void Function(Map<String, dynamic>)? got]) async {
+    final path = '${(await tempDir()).path}/screen_${DateTime.now().microsecondsSinceEpoch}.png';
+    try {
+      final r = await helper.call(cmd, {'app': appId, 'path': path, ...more});
+      got?.call(r);
+    } on ToolException catch (e) {
+      if ('$e'.contains('Bildschirmaufnahme')) await helper.permissions(ask: true, screen: true);
+      rethrow;
+    }
+    return path;
+  }
+
+  void _drop(String path) => unawaited(File(path).delete().then((_) {}, onError: (_) {}));
+
+  static String _where(String target) => 'Finde auf diesem Bild: „$target“. Antworte nur mit der Mitte davon als JSON {"x": …, "y": …}, '
+      'beide Werte von 0 bis 1000 (x von links nach rechts, y von oben nach unten). Ist es nicht zu sehen, antworte nur mit NEIN.';
+
+  /// Ersatz, wenn die App keine Knöpfe nennt: Das Bildmodell sucht die Stelle, eine Nahaufnahme bestätigt sie, dann fragt Belvin.
+  Future<String> _clickInImage(AllowedApp app, String target) async {
+    final missing = ToolException('„$target“ ist am Bild nicht sicher zu finden – nichts geklickt. Beschreib es genauer oder sieh mit aktion bild nach.');
+    final id = '${app.id}|bildklick|${target.toLowerCase()}';
+    if (_dead == id) {
+      _dead = null;
+      throw ToolException('Derselbe Klick auf „$target“ hatte gerade keine sichtbare Wirkung – sieh erst mit aktion bild nach.');
+    }
+    var path = await _shot('screenshot', app.id);
+    final rough = parsePoint(await describeImage(path, _where(target)));
+    _drop(path);
+    if (rough == null) throw missing;
+    var area = const <String, dynamic>{};
+    path = await _shot('crop', app.id, {'x': rough.$1, 'y': rough.$2}, (r) => area = r);
+    final near = parsePoint(await describeImage(path, _where(target)));
+    _drop(path);
+    if (near == null) throw missing;
+    double part(String k) => (area[k] as num? ?? 0).toDouble();
+    final x = (part('left') + near.$1 / 1000 * part('width')).clamp(0, 1000).toDouble();
+    final y = (part('top') + near.$2 / 1000 * part('height')).clamp(0, 1000).toDouble();
+    await helper.call('mark', {'app': app.id, 'x': x, 'y': y});
+    if (!await confirm('Belvin möchte in „${app.name}“ auf „$target“ klicken. Die Stelle ist nur am Bild erkannt, der grüne Zeiger zeigt sie. Ausführen?')) {
+      throw ToolException('Der Nutzer hat den Klick auf „$target“ abgelehnt. Nicht erneut versuchen.');
+    }
+    final r = await helper.call('clickat', {'app': app.id, 'x': x, 'y': y});
+    _dead = r['effect'] == 'nein' ? id : null;
+    return '${effectText('Geklickt (am Bild): „$target“', r)}\n${await _read(activate: false)}';
+  }
+
+  // ---- „Zeig Nummern“, „Klick 2“ (ohne Sprachmodell)
+
+  DateTime _numbersUntil = DateTime.fromMillisecondsSinceEpoch(0);
+  AllowedApp? _numbersApp;
+  static const _numbersFor = Duration(seconds: 30);
+
+  bool get numbersVisible => DateTime.now().isBefore(_numbersUntil);
+
+  /// Nummern an die Knöpfe des vorderen Fensters heften; liefert die Antwort an den Nutzer.
+  Future<String> showNumbers() async {
+    final front = await helper.call('front');
+    final app = _apps.where((a) => a.id == front['id']).firstOrNull;
+    if (app == null) {
+      final other = '${front['name'] ?? ''}';
+      return sensitiveApp('$other ${front['id']}')
+          ? _t('„$other“ bediene ich nicht – Bank-, Bezahl- und Shopping-Apps sind ausgenommen.', 'I don\'t control “$other” – banking, payment and shopping apps are excluded.')
+          : _t('„$other“ ist nicht freigegeben. Einschalten unter Einstellungen → Erweiterungen → Apps steuern → „Bildschirm bedienen“.', '“$other” is not allowed yet. Switch it on under Settings → Extensions → Control apps → “Operate screen”.');
+    }
+    final r = await helper.call('numbers', {'app': app.id, 'seconds': _numbersFor.inSeconds});
+    _numbersUntil = DateTime.now().add(_numbersFor);
+    _numbersApp = app;
+    return _t('${r['count']} Nummern in „${app.name}“. Sag zum Beispiel „Klick 2“.', '${r['count']} numbers in “${app.name}”. Say for example “click 2”.');
+  }
+
+  Future<String> hideNumbers() async {
+    _numbersUntil = DateTime.fromMillisecondsSinceEpoch(0);
+    await helper.call('hidenumbers');
+    return _t('Nummern sind weg.', 'Numbers are gone.');
+  }
+
+  Future<String> clickNumber(int n) async {
+    final app = _apps.where((a) => a.id == _numbersApp?.id).firstOrNull ?? (throw _notAllowed(_numbersApp?.name ?? ''));
+    final label = '${(await helper.call('number', {'nr': n}))['label'] ?? ''}';
+    if ((app.confirm || _risky.hasMatch(label)) && !await confirm(_t('In „${app.name}“ auf „$label“ (Nummer $n) klicken?', 'Click “$label” (number $n) in “${app.name}”?'))) {
+      return _t('Nicht geklickt.', 'Not clicked.');
+    }
+    final r = await helper.call('number', {'nr': n, 'go': true});
+    _numbersUntil = DateTime.fromMillisecondsSinceEpoch(0);
+    return switch (r['effect']) {
+      'nein' => _t('„$label“ angeklickt, im Fenster hat sich aber nichts getan.', 'Clicked “$label”, but nothing changed in the window.'),
+      'unklar' => _t('„$label“ angeklickt. Ob es gewirkt hat, sehe ich nicht.', 'Clicked “$label”. I can\'t tell whether it worked.'),
+      _ => _t('„$label“ angeklickt.', 'Clicked “$label”.'),
+    };
   }
 
   Future<void> _ensureRunning(String id) async {
