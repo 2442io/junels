@@ -1755,6 +1755,7 @@ const enStrings = <String, String>{
   'Hat geklappt, weiter': 'It worked, continue',
   'Hat nicht geklappt, nochmals': 'It didn’t work, try again',
   'Zu Ende, aber nicht bestätigt': 'Finished, but not confirmed',
+  'Zu dieser Meldung gibt es keine Quelle. Bitte prüfe sie, bevor du dich darauf verlässt.': 'There is no source for this item. Please check it before you rely on it.',
   'auf dein OK': 'awaiting your OK',
   'zum Merken': 'to remember',
   '1 Schritt überfällig': '1 step overdue',

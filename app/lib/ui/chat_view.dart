@@ -526,11 +526,12 @@ class _FeedCard extends StatelessWidget {
             ),
           ),
         ),
-        if ((a?.cards.isNotEmpty ?? false) || (a?.files.isNotEmpty ?? false))
+        if ((a?.cards.isNotEmpty ?? false) || (a?.files.isNotEmpty ?? false) || (a?.sources.isNotEmpty ?? false))
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Wrap(spacing: 6, runSpacing: 6, children: [
               if (a!.cards.isNotEmpty) StatusChip('${a.cards.length} Treffer', color: c.blue, icon: Icons.view_carousel_outlined, dense: true),
+              if (a.sources.isNotEmpty) StatusChip('${a.sources.length} ${tr(a.sources.length == 1 ? 'Quelle' : 'Quellen')}', color: c.muted, icon: Icons.public, dense: true),
               for (final f in a.files.take(3))
                 StatusChip(f.split(RegExp(r'[/\\]')).last, color: c.muted, icon: Icons.insert_drive_file_outlined, dense: true),
             ]),

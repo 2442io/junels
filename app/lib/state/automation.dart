@@ -11,7 +11,7 @@ import 'dart:io';
 import 'package:agent_engine/agent_engine.dart';
 
 import '../data/models.dart';
-import '../l10n.dart' show isEnglish;
+import '../l10n.dart' show isEnglish, tr;
 import 'background_work.dart';
 import 'activity_log.dart';
 import 'app_controller.dart';
@@ -1225,6 +1225,20 @@ class FlowService {
         app.refreshUi();
         return;
       }
+      final used = _used.remove(wf.id) ?? const <StepLog>[];
+      if (!stopped && !failed) {
+        app.addSources(log, used, last, question: [for (final n in order) if (n.type == FlowNodeType.agent) n.str('prompt')].join(' '));
+        // Karten tragen ihre Adresse auch dann, wenn der Text keine nennt
+        if (!log.sources.any((r) => r.kind == 'web')) {
+          for (final k in log.cards) {
+            final u = '${k['link'] ?? ''}';
+            if (u.startsWith('http') && log.sources.length < 5) log.sources.add(SourceRef('web', '${k['title'] ?? u}', u));
+          }
+        }
+        if (wf.allowInternet && log.review == null && log.sources.isEmpty && claimsNews('${wf.name} ${[for (final n in order) n.str('prompt')].join(' ')}') && last.trim().length > 60) {
+          log.review = {'ok': false, 'notes': [tr('Zu dieser Meldung gibt es keine Quelle. Bitte prüfe sie, bevor du dich darauf verlässt.')], 'fixed': false};
+        }
+      }
       log
         ..text = stopped
             ? 'Der Prozess „${wf.name}“ wurde gestoppt.'
@@ -1328,6 +1342,9 @@ class FlowService {
     step.observation = transcript.join('\n\n');
     return draft;
   }
+
+  /// Werkzeug-Aufrufe des laufenden Ablaufs, für die Quellen unter dem Ergebnis
+  final Map<String, List<StepLog>> _used = {};
 
   /// Reiner Text-Schritt („Fasse zusammen …“): ohne Werkzeuge, ohne Plan, mit gekürzter Vorlage – am Handy Sekunden statt Minuten.
   Future<String> _textStep(Workflow wf, FlowNode n, Map<String, String> vars, String prevText, Conversation conv, ChatEntry log,
@@ -1484,6 +1501,7 @@ class FlowService {
           ...log.cards,
           for (final c in parseResultCards(result)) if (!isEngineChrome(c.link)) {...c.toJson(), 'tag': AppController.cardTag(tool.name, args)}
         ].take(40).toList();
+        (_used[wf.id] ??= []).add(StepLog(step: 0, tool: tool.name, args: args, observation: result));
         final cut = result.indexOf(moreCardsMarker);
         if (cut >= 0) result = result.substring(0, cut);
         // Hinweise an das Modell („Sag dem Nutzer …“) gehören nicht ins Ergebnis
@@ -1697,3 +1715,21 @@ String textStepSource(String text, {int maxChars = 3000, bool keepLinks = false}
 /// Wenn das Zusammenfassen nicht klappt: das Neue im Original, kurz.
 String textStepFallback(String prev, {bool english = false}) =>
     '${english ? 'Could not summarize this time – here is what is new:' : 'Zusammenfassen hat diesmal nicht geklappt – das ist neu:'}\n\n${textStepSource(prev, maxChars: 700)}';
+
+/// Bittet die Antwort um ein Dokument oder eine Angabe, statt den Auftrag zu erledigen? In einem Ablauf kann niemand etwas nachreichen.
+bool asksForInput(String answer, String task) {
+  final a = answer.trim();
+  if (a.isEmpty || a.length > 1500) return false;
+  // Der Auftrag will selbst so einen Text (Brief, Mail)
+  if (RegExp(r'\b(schreib|verfass|formulier|entwirf|entwurf|write|draft)', caseSensitive: false).hasMatch(task)) return false;
+  final wants = RegExp(
+      r'\b(füge?|lade?n?|schick\w*|sende?n?|gib|geben sie|teile?|übermittle|stell\w*|poste|paste|upload|attach|send|share|provide)\b[^.!?\n]{0,90}'
+      r'\b(dokument\w*|dateien?|bescheid\w*|schreiben|unterlagen|fotos?|scans?|texte?|artikel|inhalte?|link|details|angaben|document|files?|text|content)\b[^.!?\n]{0,60}'
+      r'(\b(bei|hoch|mit|ein|hier|zur verfügung|zu|here|me)\b|[.!:\n]|$)',
+      caseSensitive: false);
+  final waits = RegExp(r'\bsobald (du|ich|sie|das|die|der|es)\b|\b(lege|fange|starte|beginne) ich (sofort |gleich )?(los|an)?\b|\bwerde ich (sofort|dann|es|ihn|das)\b|\bich bin [^.!?\n]{0,40}bereit\b|\bonce you\b|\bi.m ready\b|\bi will then\b', caseSensitive: false);
+  return wants.hasMatch(a) && waits.hasMatch(a);
+}
+
+/// Geht es um Neuigkeiten, für die es eine Quelle geben muss?
+bool claimsNews(String task) => RegExp(r'\b(news|nachricht|neuigkeit|neue[ns]?\b|aktuell|aktien?\b|kurse?\b|börse|schlagzeile|meldung|today|latest|stock)', caseSensitive: false).hasMatch(task);

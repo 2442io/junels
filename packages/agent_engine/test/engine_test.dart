@@ -2231,6 +2231,34 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
     check(locationField([{'id': 1, 'kind': 'input', 'label': 'E-Mail-Adresse', 'type': 'email'}, {'id': 2, 'kind': 'input', 'label': 'Suche', 'type': 'search'}]) == null, 'Ortssuche: Mail-/Suchfeld nicht verwechselt');
     check(locationField([{'id': 3, 'kind': 'input', 'label': '', 'ph': 'PLZ oder Ort', 'type': 'text'}])?['id'] == 3, 'Ortssuche: Platzhalter „PLZ oder Ort“');
     check(isJunkLink('https://www.google.com/maps/@47,13', 'Fehler bei Google Maps melden'), 'Karten-Fußzeile ist kein Treffer');
+    // Kleiner Abgleich: gelesen/erledigt auf beiden Geräten, ohne alles zu lesen
+    {
+      final keys = SyncKeys.fromPassphrase('gelesen-test', iterations: 100);
+      var now = 1000;
+      final hub = SyncHub();
+      Future<Map<String, dynamic>> send(Map<String, dynamic> q) async => (jsonDecode(jsonEncode(hub.handle((jsonDecode(jsonEncode(q)) as Map).cast<String, dynamic>(), account: keys.account))) as Map).cast<String, dynamic>();
+      final mac = _PartSource({'chat:1': 'A', 'state:seen': 'a'}), phone = _PartSource({'state:seen': 'b'});
+      final em = SyncEngine(keys: keys, source: mac, clock: () => now), ep = SyncEngine(keys: keys, source: phone, clock: () => now);
+      bool only(String k) => k.startsWith('state:');
+      await em.syncWith('s', send);
+      now += 10;
+      final first = await ep.syncWith('s', send, only: only);
+      check(first.needsFull && !phone.data.containsKey('chat:1'), 'Kurzabgleich: Neuer Chat meldet „ganzer Abgleich nötig“');
+      await ep.syncWith('s', send);
+      check(phone.data['chat:1'] == 'A', 'Kurzabgleich: danach kommt der Chat an');
+      for (var i = 0; i < 3; i++) {
+        now += 10;
+        await em.syncWith('s', send, only: only);
+        now += 10;
+        await ep.syncWith('s', send, only: only);
+      }
+      check(mac.data['state:seen'] == 'ab' && phone.data['state:seen'] == 'ab', 'Kurzabgleich: Gelesenes beider Geräte vereint (${mac.data['state:seen']}/${phone.data['state:seen']})');
+      final before = mac.full;
+      now += 10;
+      final quiet = await em.syncWith('s', send, only: only);
+      check(quiet.sent == 0 && quiet.received == 0 && mac.full == before, 'Kurzabgleich: danach Ruhe, kein Hin und Her ($quiet)');
+      check(mac.data['chat:1'] == 'A', 'Kurzabgleich: Chats gelten nicht als gelöscht');
+    }
     // Dein Ja gilt nur für das, was du gesehen hast
     {
       final f1 = seenFacts('Ihr Termin Dienstag, 08.12.2026 um 17:35 Uhr Stylist Martin Gesamt: € 38,90 noch 14:59 reserviert Uhrzeit 10:11:12');
@@ -4196,6 +4224,35 @@ class _MapSource implements SyncSource {
     } else {
       data[key] = json;
     }
+  }
+}
+
+/// Quelle, die Teile liefern und zusammenführen kann (wie die App): „state:“ = Menge von Zeichen
+class _PartSource extends _MapSource implements SyncParts {
+  _PartSource(super.init);
+  int full = 0;
+  final _m = <String>{};
+  @override
+  Future<Map<String, String>> exportAll() {
+    full++;
+    return super.exportAll();
+  }
+
+  @override
+  Future<Map<String, String>> exportSome(bool Function(String key) want) async => {for (final e in data.entries) if (want(e.key)) e.key: e.value};
+  @override
+  bool takeMerged(String key) => _m.remove(key);
+  @override
+  bool mergeAlways(String key) => key.startsWith('state:');
+  @override
+  Future<void> apply(String key, String? json) async {
+    if (key.startsWith('state:') && json != null) {
+      final all = ({...json.split(''), ...(data[key] ?? '').split('')}.toList()..sort()).join();
+      if (all != json) _m.add(key);
+      data[key] = all;
+      return;
+    }
+    return super.apply(key, json);
   }
 }
 

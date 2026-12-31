@@ -94,8 +94,23 @@ abstract class SyncSource {
   Future<void> apply(String key, String? json);
 }
 
+/// Kann eine Quelle auch einzelne Teile liefern und beim Übernehmen zusammenführen?
+abstract class SyncParts implements SyncSource {
+  /// Wie [exportAll], aber nur Schlüssel, für die [want] gilt.
+  Future<Map<String, String>> exportSome(bool Function(String key) want);
+
+  /// Wurde das zuletzt übernommene Element mit dem eigenen Stand zusammengeführt (statt ersetzt)? Dann geht das Ergebnis zurück.
+  bool takeMerged(String key);
+
+  /// Schlüssel, die immer zusammengeführt werden, auch wenn der eigene Stand jünger ist
+  bool mergeAlways(String key);
+}
+
 class SyncResult {
-  SyncResult(this.sent, this.received);
+  SyncResult(this.sent, this.received, {this.needsFull = false});
+
+  /// Beim kleinen Abgleich: Das Gegenüber hat noch anderes Neues – jetzt lohnt der ganze.
+  final bool needsFull;
   final int sent;
   final int received;
   @override
@@ -169,9 +184,10 @@ class SyncEngine {
   }
 
   /// Lokale Änderungen seit dem letzten Abgleich erfassen; liefert die aktuellen Inhalte.
-  Future<Map<String, String>> _scan() async {
+  Future<Map<String, String>> _scan([bool Function(String key)? only]) async {
     final now = _clock();
-    final current = await source.exportAll();
+    final src = source;
+    final current = only != null && src is SyncParts ? await src.exportSome(only) : await source.exportAll();
     current.forEach((k, json) {
       final h = hashOf(json);
       final e = _entries[k];
@@ -185,7 +201,7 @@ class SyncEngine {
       }
     });
     _entries.forEach((k, e) {
-      if (!e.d && !current.containsKey(k)) {
+      if (!e.d && !current.containsKey(k) && (only == null || only(k))) {
         e
           ..d = true
           ..h = ''
@@ -196,7 +212,8 @@ class SyncEngine {
   }
 
   /// Abgleich mit einem Gegenüber. [send] überträgt die Anfrage (HTTP oder direkt an einen Hub).
-  Future<SyncResult> syncWith(String endpointId, Future<Map<String, dynamic>> Function(Map<String, dynamic> req) send) {
+  /// [only]: kleiner Abgleich, nur diese Schlüssel (z. B. gelesen/erledigt) – ohne alle Chats zu lesen.
+  Future<SyncResult> syncWith(String endpointId, Future<Map<String, dynamic>> Function(Map<String, dynamic> req) send, {bool Function(String key)? only}) {
     final prev = _busy;
     final run = () async {
       if (prev != null) {
@@ -204,20 +221,21 @@ class SyncEngine {
           await prev;
         } catch (_) {}
       }
-      return _sync(endpointId, send);
+      return _sync(endpointId, send, only: source is SyncParts ? only : null);
     }();
     _busy = run;
     return run;
   }
 
   Future<SyncResult> _sync(String endpointId, Future<Map<String, dynamic>> Function(Map<String, dynamic> req) send,
-      {bool retried = false}) async {
+      {bool retried = false, bool Function(String key)? only}) async {
     await _load();
-    final current = await _scan();
+    final current = await _scan(only);
     final ep = _endpoints.putIfAbsent(endpointId, () => _Endpoint(0, {}));
     final out = <Map<String, Object>>[];
     final pushed = <String, int>{};
     _entries.forEach((k, e) {
+      if (only != null && !only(k)) return;
       if (ep.known[k] == e.t) return; // Gegenüber kennt diesen Stand schon
       pushed[k] = e.t;
       out.add(SyncItem(k, e.t, e.d, e.d ? '' : keys.seal(current[k]!)).toJson());
@@ -231,15 +249,21 @@ class SyncEngine {
         ..since = 0
         ..epoch = epoch;
       await _save();
-      return _sync(endpointId, send, retried: true);
+      return _sync(endpointId, send, retried: true, only: only);
     }
     if (epoch != 0) ep.epoch = epoch;
     ep.known.addAll(pushed);
-    var received = 0;
+    final src = source;
+    final parts = src is SyncParts ? src : null;
+    var received = 0, more = false;
     for (final raw in (resp['items'] as List? ?? const [])) {
       final it = SyncItem.fromJson((raw as Map).cast());
       final e = _entries[it.k];
-      if (e != null && e.t >= it.t) continue;
+      if (e != null && e.t >= it.t && !(parts != null && !it.d && e.t != it.t && parts.mergeAlways(it.k))) continue;
+      if (only != null && !only(it.k)) {
+        more = true; // bleibt liegen, bis der ganze Abgleich läuft
+        continue;
+      }
       ep.known[it.k] = it.t;
       String? json;
       if (!it.d) {
@@ -252,12 +276,15 @@ class SyncEngine {
       await source.apply(it.k, json);
       received++;
       // tatsächlichen Stand nach dem Übernehmen merken (sonst gilt er beim nächsten Mal als geändert)
-      final after = it.d ? null : (await source.exportAll())[it.k];
-      _entries[it.k] = _Entry(after == null ? '' : hashOf(after), it.t, it.d || after == null);
+      final after = it.d ? null : (parts != null ? await parts.exportSome((k) => k == it.k) : await source.exportAll())[it.k];
+      final merged = parts?.takeMerged(it.k) ?? false;
+      final t = e != null && e.t > it.t ? e.t : it.t;
+      // zusammengeführt: leerer Fingerabdruck → gilt beim nächsten Mal als geändert und geht zum Gegenüber zurück
+      _entries[it.k] = _Entry(after == null || merged ? '' : hashOf(after), t, it.d || after == null);
     }
-    ep.since = (resp['seq'] as num?)?.toInt() ?? ep.since;
+    if (!more) ep.since = (resp['seq'] as num?)?.toInt() ?? ep.since;
     await _save();
-    return SyncResult(out.length, received);
+    return SyncResult(out.length, received, needsFull: more);
   }
 
   /// Zustand vergessen (z. B. nach Passwortwechsel).

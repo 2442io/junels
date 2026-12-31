@@ -121,7 +121,7 @@ class SyncConfig {
       );
 }
 
-class SyncService implements SyncSource {
+class SyncService implements SyncParts {
   SyncService(this.app);
   final AppController app;
 
@@ -226,11 +226,17 @@ class SyncService implements SyncSource {
     app.refreshUi();
   }
 
+  Timer? _stateTimer;
   void _schedule() {
     _timer?.cancel();
+    _stateTimer?.cancel();
     if (!configured || !config.auto || config.serverUrl.isEmpty) return;
     _timer = Timer.periodic(const Duration(minutes: 15), (_) {
       if (!app.resting) syncServer(quiet: true);
+    });
+    // Solange die App offen ist: jede Minute nachsehen, was auf dem anderen Gerät gelesen oder erledigt wurde
+    _stateTimer = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (!app.resting && !app.headless) unawaited(syncStates());
     });
   }
 
@@ -293,6 +299,46 @@ class SyncService implements SyncSource {
   /// Mit dem eigenen Server abgleichen.
   DateTime _statsAt = DateTime(2000);
 
+  Future<Map<String, dynamic>> _post(Uri url, Map<String, dynamic> q, String? token) async {
+    try {
+      return await syncHttpPost(url, {
+        ...q,
+        if (token != null && token.isNotEmpty) 'token': token,
+        // Gerät für die Konto-Übersicht (nur Name/System/Version – keine Inhalte)
+        if (!_legacyServer)
+          'device': {
+            'id': config.deviceId,
+            'name': config.deviceName.isEmpty ? defaultName : config.deviceName,
+            'platform': Platform.operatingSystem,
+            'app': appVersion,
+          },
+      });
+    } on SyncException catch (e) {
+      if ('$e'.contains('SSO')) {
+        await Vault.delete('sso:token');
+        config.ssoName = '';
+        await saveConfig();
+      }
+      rethrow;
+    }
+  }
+
+  /// Gelesen, erledigt, freigegeben, verschoben: schnell und leise abgleichen. Hat das andere Gerät auch neue Inhalte,
+  /// folgt gleich der ganze Abgleich.
+  Future<void> syncStates() async {
+    final eng = _engine;
+    if (eng == null || busy.value || !configured || !config.auto || config.serverUrl.trim().isEmpty || config.level < 2) return;
+    try {
+      final base = _serverUri();
+      final token = await Vault.read('sso:token');
+      final r = await eng.syncWith('server:${base.host}${base.path}', (q) => _post(_legacyServer ? base : _api('sync'), q, token), only: isState);
+      if (r.received > 0) app.refreshUi();
+      if (r.needsFull) await syncServer(quiet: true);
+    } catch (e) {
+      appLog('Sync', 'Kurzabgleich: $e – wird nachgeholt');
+    }
+  }
+
   Future<void> syncServer({bool quiet = false}) async {
     if (config.serverUrl.trim().isEmpty) {
       lastError.value = 'Keine Server-Adresse eingetragen.';
@@ -302,30 +348,7 @@ class SyncService implements SyncSource {
     final base = _serverUri();
     final url = _legacyServer ? base : _api('sync');
     final token = await Vault.read('sso:token');
-    await _run('Server', () => _engine!.syncWith('server:${base.host}${base.path}', (q) async {
-          try {
-            return await syncHttpPost(url, {
-              ...q,
-              if (token != null && token.isNotEmpty) 'token': token,
-              // Gerät für die Konto-Übersicht (nur Name/System/Version – keine Inhalte)
-              if (!_legacyServer)
-                'device': {
-                  'id': config.deviceId,
-                  'name': config.deviceName.isEmpty ? defaultName : config.deviceName,
-                  'platform': Platform.operatingSystem,
-                  'app': appVersion,
-                },
-            });
-          } on SyncException catch (e) {
-            if ('$e'.contains('SSO')) {
-              await Vault.delete('sso:token');
-              config.ssoName = '';
-              await saveConfig();
-            }
-            rethrow;
-          }
-        }),
-        quiet: quiet);
+    await _run('Server', () => _engine!.syncWith('server:${base.host}${base.path}', (q) => _post(url, q, token)), quiet: quiet);
     // Auswertung (nur Zahlen) für den Admin-Bereich – höchstens alle 6 Stunden
     if (lastError.value == null && DateTime.now().difference(_statsAt) > const Duration(hours: 6)) {
       _statsAt = DateTime.now();
@@ -668,43 +691,60 @@ class SyncService implements SyncSource {
   static String _memKey(String text) => 'mem:${hexOf(sha256(utf8.encode(text.toLowerCase().trim()))).substring(0, 20)}';
 
   @override
-  Future<Map<String, String>> exportAll() async {
+  Future<Map<String, String>> exportAll() => exportSome((_) => true);
+
+  /// Kleiner Abgleich: nur was gelesen, erledigt oder verschoben ist – ohne alle Chats und das Wissen zu lesen.
+  static bool isState(String key) => key.startsWith('note:') || key.startsWith('state:');
+
+  final Set<String> _merged = {};
+  @override
+  bool takeMerged(String key) => _merged.remove(key);
+  @override
+  bool mergeAlways(String key) => key == 'state:seen' || key == 'state:acts';
+
+  @override
+  Future<Map<String, String>> exportSome(bool Function(String key) want) async {
     final out = <String, String>{};
     if (_on(SyncCategory.chats)) {
       for (final c in app.conversations) {
         if (c.entries.isEmpty) continue;
-        out['chat:${c.id}'] = jsonEncode(c.toJson());
+        if (want('chat:${c.id}')) out['chat:${c.id}'] = jsonEncode(c.toJson());
       }
       // Benachrichtigungen gehören zu den Inhalten: gelesen/erledigt/archiviert/gelöscht gilt auf allen Geräten
-      out.addAll(app.notifier.exportSync());
+      app.notifier.exportSync().forEach((k, v) {
+        if (want(k)) out[k] = v;
+      });
+      app.exportStates().forEach((k, v) {
+        if (want(k)) out[k] = v;
+      });
     }
     if (_on(SyncCategory.memory)) {
       for (final n in app.memory.notes) {
-        out[_memKey(n.text)] = jsonEncode(n.toJson());
+        if (want(_memKey(n.text))) out[_memKey(n.text)] = jsonEncode(n.toJson());
       }
     }
     if (_on(SyncCategory.prompts)) {
       for (final p in app.prompts) {
-        out['prompt:${p.id}'] = jsonEncode(p.toJson()..remove('lastRun'));
+        if (want('prompt:${p.id}')) out['prompt:${p.id}'] = jsonEncode(p.toJson()..remove('lastRun'));
       }
     }
     if (_on(SyncCategory.profiles)) {
       for (final p in app.profiles) {
-        out['profile:${p.id}'] = jsonEncode(p.toJson());
+        if (want('profile:${p.id}')) out['profile:${p.id}'] = jsonEncode(p.toJson());
       }
       // Teams gehören zu den Agent-Profilen
       for (final t in app.teams.teams) {
-        out['team:${t.id}'] = jsonEncode(t.toJson());
+        if (want('team:${t.id}')) out['team:${t.id}'] = jsonEncode(t.toJson());
       }
     }
     if (_on(SyncCategory.mcp)) {
       for (final s in app.mcpServers) {
-        out['mcp:${s.id}'] = jsonEncode(s.toJson());
+        if (want('mcp:${s.id}')) out['mcp:${s.id}'] = jsonEncode(s.toJson());
       }
     }
     if (_on(SyncCategory.knowledge)) {
       for (final s in app.knowledge.sources) {
-        out['kb:${s.id}'] = jsonEncode({
+        if (want('kb:${s.id}')) out['kb:${s.id}'] = jsonEncode({
           'source': s.toJson(),
           'chunks': [for (final c in app.knowledge.chunks) if (c.sourceId == s.id) c.toJson()],
         });
@@ -713,27 +753,27 @@ class SyncService implements SyncSource {
     if (_on(SyncCategory.knowledge)) {
       // Wissensnetz: Knoten und Verbindungen einzeln (Änderungen auf einem Gerät überschreiben nur das Geänderte)
       for (final n in app.graph.nodes.values) {
-        out['kgn:${n.id}'] = jsonEncode(n.toJson());
+        if (want('kgn:${n.id}')) out['kgn:${n.id}'] = jsonEncode(n.toJson());
       }
       for (final e in app.graph.edges.values) {
-        out['kge:${e.key}'] = jsonEncode(e.toJson());
+        if (want('kge:${e.key}')) out['kge:${e.key}'] = jsonEncode(e.toJson());
       }
     }
     if (_on(SyncCategory.setups)) {
       for (final e in app.settings.setups.entries) {
-        out['setup:${e.key}'] = jsonEncode(e.value);
+        if (want('setup:${e.key}')) out['setup:${e.key}'] = jsonEncode(e.value);
       }
     }
     if (_on(SyncCategory.designs)) {
       for (final d in DesignLibrary.user) {
         // Vorlagen-Dateien (Folienmaster) bleiben auf dem Gerät; Farben & Schriften werden abgeglichen
-        out['design:${d.id}'] = jsonEncode(d.design.toJson());
+        if (want('design:${d.id}')) out['design:${d.id}'] = jsonEncode(d.design.toJson());
       }
     }
     if (_on(SyncCategory.skills)) {
       // eigene Skills und angepasste Basis-Skills
       for (final s in [...app.skills.own, ...app.skills.basis.where((b) => b.edited)]) {
-        out['skill:${s.id}'] = jsonEncode(s.toJson());
+        if (want('skill:${s.id}')) out['skill:${s.id}'] = jsonEncode(s.toJson());
       }
     }
     return out;
@@ -754,7 +794,12 @@ class SyncService implements SyncSource {
           await app.storage.deleteConversation(id);
           if (app.current?.id == id) app.current = app.conversations.firstOrNull;
         } else {
-          final c = Conversation.fromJson(j);
+          var c = Conversation.fromJson(j);
+          if (idx >= 0) {
+            final (merged, differs) = mergeConversation(app.conversations[idx], c);
+            c = merged;
+            if (differs) _merged.add(key);
+          }
           // Ergebnis einer geplanten Aufgabe, die ein anderes Gerät ausgeführt hat → hier in die Benachrichtigungen
           final before = idx >= 0 ? app.conversations[idx].entries.length : 0;
           if ((id.startsWith('plan-') || id.startsWith('live-')) && c.entries.length > before && c.entries.lastOrNull?.role == 'assistant') {
@@ -771,7 +816,11 @@ class SyncService implements SyncSource {
           }
           app.conversations.sort((a, b) => b.updated.compareTo(a.updated));
           await app.storage.saveConversation(c);
+          app.settleNotes(c);
         }
+      case 'state':
+        if (!_on(SyncCategory.chats)) return;
+        if (await app.applyState(id, json)) _merged.add(key);
       case 'note':
         if (!_on(SyncCategory.chats)) return;
         app.notifier.applySync(id, j);

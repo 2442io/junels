@@ -14,6 +14,13 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.263.0', [
+    'Behoben: Abläufe und geplante Aufgaben übernehmen nicht mehr die Anweisung eines Chat-Profils. Fragt das Modell trotzdem nach einem Dokument, statt den Auftrag zu erledigen, versucht es Belvin noch einmal und meldet sonst einen Fehler',
+    'Ergebnisse aus Abläufen zeigen ihre Quellen. Gibt es zu einer Meldung keine, steht das als Hinweis dabei',
+    'Gelesen, freigegeben und verschoben gilt auf Mac und Handy: Belvin gleicht das nach wenigen Sekunden ab und sieht jede Minute nach, solange die App offen ist',
+    'Öffnest du einen Chat oder die Ergebnisse, gelten auch die Benachrichtigungen dazu als gelesen. Sie verschwinden auch aus der Mitteilungsleiste',
+    'Beim Abgleich überschreibt ein älterer Stand keinen neueren Chat mehr',
+  ]),
   ('1.262.0', [
     'Nichts geht doppelt hinaus: Bricht die Verbindung beim Senden einer E-Mail ab, steht dort „Unklar, ob gesendet“ statt „Nicht gesendet“. Belvin sendet nicht von selbst nochmals, du entscheidest',
     'Web-Aufträge: Wurde schon auf „Buchen“ oder „Absenden“ gedrückt und dann unterbrochen, sieht Belvin zuerst nach, ob es geklappt hat. Findet es keine Bestätigung, fragt es dich',

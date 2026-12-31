@@ -600,6 +600,39 @@ class Conversation {
       );
 }
 
+/// Ein Chat kommt vom anderen Gerät: Der Inhalt mit der jüngeren Änderung gilt, „gesehen“ und der Stand der
+/// Freigaben gelten, sobald eines der Geräte es sagt. [theirs] wird dabei angepasst oder verworfen.
+/// Liefert (Ergebnis, ob es vom Empfangenen abweicht).
+(Conversation, bool) mergeConversation(Conversation mine, Conversation theirs) {
+  final keep = theirs.updated.isBefore(mine.updated);
+  final (base, other) = keep ? (mine, theirs) : (theirs, mine);
+  var differs = keep;
+  if (other.seen.isAfter(base.seen)) {
+    base.seen = other.seen;
+    differs = true;
+  }
+  final byTime = {for (final e in other.entries) if (e.actions.isNotEmpty) '${e.role}|${e.time.microsecondsSinceEpoch}': e};
+  for (final e in base.entries) {
+    if (e.actions.isEmpty) continue;
+    final o = byTime['${e.role}|${e.time.microsecondsSinceEpoch}'];
+    if (o == null) continue;
+    for (var i = 0; i < e.actions.length && i < o.actions.length; i++) {
+      if (applyActionState(e.actions[i], o.actions[i]['status'], o.actions[i]['sa'])) differs = true;
+    }
+  }
+  return (base, differs);
+}
+
+/// Stand einer Freigabe von einem anderen Gerät: gilt, wenn er jünger ist. „sa“ = wann er sich geändert hat.
+bool applyActionState(Map<String, String> a, String? status, String? at) {
+  final theirs = DateTime.tryParse(at ?? ''), mine = DateTime.tryParse(a['sa'] ?? '');
+  if (status == null || theirs == null || (mine != null && !theirs.isAfter(mine))) return false;
+  a
+    ..['status'] = status
+    ..['sa'] = at!;
+  return true;
+}
+
 /// Wartet eine Aktion auf dich? „unklar“ = Belvin weiß nicht, ob die Mail hinausging – das entscheidest du.
 bool actionWaits(Map<String, String> a) => a['status'] == 'pending' || a['status'] == 'unklar';
 

@@ -151,6 +151,113 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     c.seen = DateTime.now();
     // private Chats nicht nur deswegen neu schreiben (verschlüsselt)
     if (fresh && !c.private && conversations.contains(c)) unawaited(storage.saveConversation(c));
+    if (fresh) _syncInboxSoon();
+    scheduleMicrotask(() => settleNotes(c));
+  }
+
+  /// Chat gelesen oder Freigabe erteilt: Die Meldungen dazu sind damit auch erledigt.
+  void settleNotes(Conversation c) {
+    if (c.id == feedId || isRunningIn(c.id)) return;
+    final hint = chatHint(c);
+    final open = hint == ChatHint.action || hint == ChatHint.question || hint == ChatHint.error;
+    final seen = !c.updated.isAfter(c.seen);
+    notifier.settle(
+      read: (i) => seen && i.target == c.id && (i.kind == NotifyKind.ergebnis || i.kind == NotifyKind.info || i.kind == NotifyKind.warnung),
+      done: (i) => !open && i.kind == NotifyKind.aktion && i.target == c.id,
+    );
+  }
+
+  /// Was auf allen Geräten gleich sein soll und nicht zum Inhalt gehört: gesehen, freigegeben, verschoben.
+  Map<String, String> exportStates() {
+    final now = DateTime.now();
+    final seen = {
+      if (settings.feedSeen != null) feedId: settings.feedSeen!.toUtc().toIso8601String(),
+      for (final c in conversations)
+        if (c.id != feedId && c.entries.isNotEmpty && now.difference(c.updated).inDays < 30) c.id: c.seen.toUtc().toIso8601String(),
+    };
+    final acts = [
+      for (final c in conversations)
+        for (final e in c.entries)
+          for (var i = 0; i < e.actions.length; i++)
+            if (now.difference(DateTime.tryParse(e.actions[i]['sa'] ?? '') ?? DateTime(2000)).inDays < 14)
+              [c.id, e.time.microsecondsSinceEpoch, i, e.actions[i]['status'], e.actions[i]['sa']],
+    ];
+    return {
+      if (seen.isNotEmpty) 'state:seen': jsonEncode(seen),
+      if (acts.isNotEmpty) 'state:acts': jsonEncode(acts),
+      if (settings.snoozed.isNotEmpty) 'state:snoozed': jsonEncode(settings.snoozed),
+    };
+  }
+
+  /// Stand vom anderen Gerät übernehmen. true = hier war mehr bekannt, das Zusammengeführte soll zurück.
+  Future<bool> applyState(String id, String? json) async {
+    switch (id) {
+      case 'seen':
+        if (json == null) return false;
+        var more = false;
+        final theirs = (jsonDecode(json) as Map).cast<String, dynamic>();
+        final mine = (jsonDecode(exportStates()['state:seen'] ?? '{}') as Map).cast<String, dynamic>();
+        for (final k in {...theirs.keys, ...mine.keys}) {
+          final t = DateTime.tryParse('${theirs[k]}')?.toLocal(), m = DateTime.tryParse('${mine[k]}')?.toLocal();
+          if (t == null || (m != null && m.isAfter(t))) {
+            more = true;
+            continue;
+          }
+          if (k == feedId) {
+            if (settings.feedSeen == null || t.isAfter(settings.feedSeen!)) {
+              settings.feedSeen = t;
+              await storage.saveSettings(settings);
+              _settleFeedNotes();
+            }
+            continue;
+          }
+          final c = conversations.where((x) => x.id == k).firstOrNull;
+          if (c == null || !t.isAfter(c.seen)) continue;
+          final wasNew = c.updated.isAfter(c.seen);
+          c.seen = t;
+          if (wasNew && !c.private) await storage.saveConversation(c);
+          settleNotes(c);
+        }
+        notifyListeners();
+        return more;
+      case 'acts':
+        if (json == null) return false;
+        final theirs = jsonDecode(json) as List;
+        final known = {for (final x in theirs) '${x[0]}|${x[1]}|${x[2]}': '${x[4]}'};
+        for (final x in theirs) {
+          final c = conversations.where((y) => y.id == x[0]).firstOrNull;
+          final e = c?.entries.where((y) => y.time.microsecondsSinceEpoch == x[1] && y.actions.length > (x[2] as int)).firstOrNull;
+          if (c == null || e == null) continue;
+          if (applyActionState(e.actions[x[2] as int], x[3] as String?, x[4] as String?)) {
+            await storage.saveConversation(c);
+            settleNotes(c);
+          }
+        }
+        notifyListeners();
+        final mine = jsonDecode(exportStates()['state:acts'] ?? '[]') as List;
+        return mine.any((x) => '${x[4]}'.compareTo(known['${x[0]}|${x[1]}|${x[2]}'] ?? '') > 0);
+      case 'snoozed':
+        final next = json == null ? <String, dynamic>{} : (jsonDecode(json) as Map).cast<String, dynamic>();
+        // Hier geplante Meldungen zu Sachen, die anderswo zurückgeholt wurden, kommen nicht mehr
+        for (final k in settings.snoozed.keys) {
+          if (!next.containsKey(k)) unawaited(BackgroundWork.cancelNotify('snz-$k'));
+        }
+        settings.snoozed = next;
+        await storage.saveSettings(settings);
+        notifyListeners();
+        return false;
+    }
+    return false;
+  }
+
+  /// Ergebnisse angesehen: ihre Meldungen gelten als gelesen.
+  void _settleFeedNotes() {
+    final seen = settings.feedSeen;
+    if (seen == null) return;
+    notifier.settle(
+      read: (i) => i.target == feedId && !i.at.isAfter(seen) && (i.kind == NotifyKind.ergebnis || i.kind == NotifyKind.info),
+      done: (_) => false,
+    );
   }
 
   /// Hinweis neben dem Chat in der Seitenleiste.
@@ -1220,17 +1327,20 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   bool get needsSystemCheck => !settings.systemCheckSeen && models.isEmpty;
 
   /// Tools des Profils; Internet-Tools nur, wenn der Nutzer sie eingeschaltet hat.
-  List<AgentTool> get activeTools => activeProfile.useTools
-      ? [
+  List<AgentTool> get activeTools => activeProfile.useTools ? _allowedTools(activeProfile.tools) : const [];
+
+  /// Werkzeuge für Abläufe, Zeitpläne und Web-Jobs: was in den Einstellungen an ist – unabhängig vom Profil des gerade offenen Chats.
+  List<AgentTool> get flowTools => _allowedTools(null);
+
+  List<AgentTool> _allowedTools(List<String>? only) => [
           ...tools
-              .where((t) => activeProfile.tools == null || activeProfile.tools!.contains(t.name == 'recall_memory' ? 'remember' : t.name))
+              .where((t) => only == null || only.contains(t.name == 'recall_memory' ? 'remember' : t.name))
               // recall_memory gehört zum Gedächtnis: an, wenn „remember“ an ist
               .where((t) => t.name == 'computer' || settings.enabledTools.contains(t.name == 'recall_memory' ? 'remember' : t.name))
               .where((t) => t.name != 'knowledge_search' || !knowledge.isEmpty)
               .where(_toolAvailableHere),
           ...mcpTools,
-        ]
-      : const [];
+        ];
 
   /// Ist Belvin beim letzten Mal abgestürzt? Ins Protokoll und als Meldung oben.
   final lastCrash = ValueNotifier<String?>(null);
@@ -5089,9 +5199,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   /// Gelesen/erledigt/archiviert: kurz darauf abgleichen, damit die anderen Geräte denselben Stand zeigen.
   void _syncInboxSoon() {
     _inboxSyncTimer?.cancel();
-    _inboxSyncTimer = Timer(const Duration(seconds: 4), () {
-      if (sync.configured && sync.config.auto && sync.config.serverUrl.isNotEmpty) unawaited(sync.syncServer(quiet: true));
-    });
+    if (!sync.configured || !sync.config.auto || sync.config.serverUrl.isEmpty) return;
+    _inboxSyncTimer = Timer(const Duration(seconds: 3), () => unawaited(sync.syncStates()));
   }
 
   /// Offene Freigaben in Chats (Mail, Nachricht, App …), die auf „Ausführen“ warten.
@@ -5178,6 +5287,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     settings.snoozed = {...settings.snoozed, id: {'u': when.toIso8601String(), 'a': now.toIso8601String()}};
     notifyListeners();
     await storage.saveSettings(settings);
+    _syncInboxSoon();
     await BackgroundWork.notify(kind, title, conversationId: _snoozeConv(id), at: when, kind: 'aktion', id: 'snz-$id');
   }
 
@@ -5185,6 +5295,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     settings.snoozed = {...settings.snoozed}..remove(id);
     notifyListeners();
     await storage.saveSettings(settings);
+    _syncInboxSoon();
     await BackgroundWork.cancelNotify('snz-$id');
   }
 
@@ -5507,8 +5618,12 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> endGuide(Conversation c) async {
     browser.stopWatch();
     c.guide = null;
+    c.updated = DateTime.now();
+    c.seen = c.updated;
     await storage.saveConversation(c);
     notifyListeners();
+    settleNotes(c);
+    syncInboxNow();
   }
 
   /// Ablauf der Begleitung als Vorlage speichern (Karte im Chat).
@@ -7046,8 +7161,11 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           'nie über die Frage, „den Benutzer“ oder dein Vorgehen reden („Die Frage ist vage“, „Ich muss wissen“). '
           'Ist etwas unklar, gib deine beste Antwort und frag in einem Satz nach.';
 
-  String _systemText({bool voice = false, List<AgentTool>? tools}) {
+  /// [neutral]: ohne den eigenen Systemprompt eines Chat-Profils. Abläufe haben ihren Auftrag selbst – sonst beantwortet
+  /// z. B. ein Profil „Behördenbriefe“ die täglichen Nachrichten.
+  String _systemText({bool voice = false, List<AgentTool>? tools, bool neutral = false}) {
     final activeTools = tools ?? this.activeTools;
+    final systemPromptCustom = !neutral && this.systemPromptCustom;
     // Standard: Datei- und Browser-Regeln nur, wenn die Werkzeuge dabei sind (kürzerer Prompt = schnellerer Start)
     final system = StringBuffer(systemPromptCustom
         ? systemPrompt
@@ -7274,6 +7392,15 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       return await _runAction(entry, a, approval);
     } finally {
       _acting.remove(a);
+      if (a['status'] != 'pending') {
+        a['sa'] = DateTime.now().toUtc().toIso8601String();
+        final conv = conversations.where((c) => c.entries.contains(entry)).firstOrNull;
+        if (conv != null) {
+          await storage.saveConversation(conv);
+          settleNotes(conv);
+        }
+        _syncInboxSoon();
+      }
     }
   }
 
@@ -7376,10 +7503,14 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> updateAction(ChatEntry entry, int index, Map<String, String> changes) async {
-    entry.actions[index].addAll(changes);
+    entry.actions[index].addAll({...changes, if (changes.containsKey('status')) 'sa': DateTime.now().toUtc().toIso8601String()});
     final conv = conversations.where((c) => c.entries.contains(entry)).firstOrNull;
     if (conv != null) await storage.saveConversation(conv);
     notifyListeners();
+    if (conv != null && changes.containsKey('status')) {
+      settleNotes(conv);
+      _syncInboxSoon();
+    }
   }
 
   /// Offene Aktion der letzten Antwort im aktuellen Chat (für „Ja“ im Gespräch).
@@ -9815,7 +9946,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       bool noTools = false,
       bool withBrowser = false,
       List<String> knowledge = const []}) async {
-    final out = await _automationRun(prompt,
+    Future<String> go(String prompt) => _automationRun(prompt,
         allowInternet: allowInternet,
         conv: conv,
         entry: entry,
@@ -9830,6 +9961,13 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         noTools: noTools,
         withBrowser: withBrowser,
         knowledge: knowledge);
+    var out = await go(prompt);
+    // Niemand sitzt davor: Bittet das Modell um ein Dokument oder eine Angabe, hat es den Auftrag nicht verstanden
+    if (!withBrowser && asksForInput(out, prompt)) {
+      appLog('Prozesse', 'Antwort bittet um Unterlagen statt den Auftrag zu erledigen – neuer Versuch');
+      out = await go('$prompt\n\n[Du läufst automatisch, niemand liest mit und niemand kann etwas nachreichen. Alles, was du brauchst, steht oben. Erledige genau diesen Auftrag jetzt.]');
+      if (asksForInput(out, prompt)) throw Exception('Das Modell hat nach Unterlagen gefragt, statt den Auftrag zu erledigen.');
+    }
     // Feste Regeln auch für Abläufe, Zeitpläne und Ziele (nicht für maschinenlesbare Ausgaben)
     if (out.trim().isEmpty || RegExp(r'^\s*[{\[]').hasMatch(out)) return out;
     final r = checkOutput(prompt, out, now: DateTime.now(), english: isEnglish,
@@ -9911,7 +10049,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       // Einheitliche Harness-Regeln: ohne Internet-Freigabe keine Netz-Werkzeuge, kein Browser ohne Nutzer
       final viewTool = OutputView.requiredTool(view);
       final prep = AgentHarness.prepare(
-        available: activeTools,
+        available: flowTools,
         input: prompt,
         only: skill == null ? null : {...skill.tools, if (viewTool != null) viewTool},
         requiredTool: viewTool ?? skill?.requiredTool,
@@ -9926,7 +10064,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
               if (skill != null && skill.files.isNotEmpty) skillLoadTool,
               // Zugeteiltes Wissen: gezielt nachschlagen können
               if (kAssign.isNotEmpty && !kAssign.contains('-') && !prep.tools.any((t) => t.name == 'knowledge_search'))
-                ...activeTools.where((t) => t.name == 'knowledge_search'),
+                ...flowTools.where((t) => t.name == 'knowledge_search'),
             ];
       if (skill != null) prompt = '${skill.brief()}\nAufgabe: ${prompt.trim().isEmpty ? '(siehe Anleitung)' : prompt}';
       if (!withBrowser && wantsGuide(prompt)) {
@@ -9949,10 +10087,12 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       } else {
         _knowledgeScope = kAssign.contains('-') ? <String>{} : null;
       }
-      final system = _systemText(voice: false, tools: tools);
+      final system = _systemText(voice: false, tools: tools, neutral: true);
       AgentRunner mk() => _makeRunner(be, system, tools: tools, requiredTool: req);
       final harness = AgentHarness(backend: be);
       var answer = '';
+      final used = <StepLog>[]; // Werkzeug-Aufrufe dieses Laufs – daraus werden die Quellen
+      Map<String, dynamic>? lastArgs;
       String? error;
       final ctx = ToolContext(
         requestNetwork: (purpose) async => allowInternet || alwaysAllowed(purpose),
@@ -10001,6 +10141,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
             case StepStarted(:final step):
               onProgress?.call('💭 denkt nach (Runde $step) …');
             case ToolCalled(:final tool, :final args):
+              lastArgs = args;
               final a = [for (final v in args.values) if ('$v'.trim().isNotEmpty) '$v'.trim()].join(' · ');
               onProgress?.call('🔧 ${toolTitles[tool] ?? tool}${a.isEmpty ? '' : ': ${a.length > 80 ? '${a.substring(0, 80)}…' : a}'}');
             case FinalAnswer(:final text):
@@ -10012,6 +10153,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
               meter?.tool(isError);
               onProgress?.call('${isError ? '✗' : '✓'} ${toolTitles[tool] ?? tool} (${(duration.inMilliseconds / 1000).toStringAsFixed(1)} s)'
                   '${isError ? ': ${output.length > 100 ? '${output.substring(0, 100)}…' : output}' : ''}');
+              used.add(StepLog(step: used.length + 1, tool: tool, args: lastArgs, observation: output, isError: isError));
               if (!isError) {
                 final cards = parseResultCards(output);
                 if (cards.isNotEmpty) entry.cards = [...entry.cards, for (final c in cards) c.toJson()].take(40).toList();
@@ -10033,8 +10175,20 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       }
       final result = stripAnswerPreamble(cleanModelText(answer), prompt) ?? cleanModelText(answer);
       if (view == OutputView.cards && entry.cards.isEmpty) entry.cards = cardsFromText(result);
+      addSources(entry, used, result, question: prompt);
       return result;
     });
+  }
+
+  /// Quellen aus den Werkzeug-Aufrufen eines Ablaufs unter das Ergebnis schreiben (ohne Doppelte).
+  void addSources(ChatEntry entry, List<StepLog> used, String text, {String question = ''}) {
+    if (used.isEmpty) return;
+    final probe = ChatEntry(role: 'assistant', text: text)..steps.addAll(used);
+    final found = _collectSources(probe, const [], const [], question: question).where((r) => r.kind != 'model');
+    final known = {for (final r in entry.sources) r.url == null ? r.label : SourceRef.sameUrlKey(r.url!)};
+    for (final r in found) {
+      if (known.length < 12 && known.add(r.url == null ? r.label : SourceRef.sameUrlKey(r.url!))) entry.sources.add(r);
+    }
   }
 
   /// Nächster Termin von heute fürs Startbild – nur aus dem Kalender am Gerät, und erst, wenn der Zugriff schon
@@ -10697,6 +10851,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     if (feedUnread == 0) return;
     settings.feedSeen = DateTime.now();
     unawaited(storage.saveSettings(settings));
+    _syncInboxSoon();
+    scheduleMicrotask(_settleFeedNotes);
     notifyListeners();
   }
 

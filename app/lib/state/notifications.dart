@@ -349,6 +349,7 @@ class Notifier extends ChangeNotifier {
         ..done = r.done
         ..archived = r.archived;
       if (r.done && own.nativeId != null) unawaited(BackgroundWork.cancelNotify(own.nativeId!));
+      if (r.read || r.done) _clear(own);
       _save();
       return;
     }
@@ -363,6 +364,7 @@ class Notifier extends ChangeNotifier {
     // Damit am Ende beide dieselbe Meldung führen, gewinnt die kleinere Kennung.
     final read = twin.read || r.read, done = twin.done || r.done, archived = twin.archived || r.archived;
     if (done && twin.nativeId != null) unawaited(BackgroundWork.cancelNotify(twin.nativeId!));
+    if (read || done) _clear(twin);
     if (_idBefore(id, twin.id)) {
       items[items.indexOf(twin)] = InboxItem(
         id: id,
@@ -390,8 +392,32 @@ class Notifier extends ChangeNotifier {
 
   static bool _idBefore(String a, String b) => a.length != b.length ? a.length < b.length : a.compareTo(b) < 0;
 
+  /// Auch aus der Mitteilungsleiste des Geräts nehmen, was gelesen oder erledigt ist.
+  void _clear(InboxItem i) {
+    if (i.planned) return;
+    unawaited(BackgroundWork.cancelNotify(i.target ?? i.title));
+    if (i.source.isNotEmpty) unawaited(BackgroundWork.cancelNotify('src-${i.source}'));
+  }
+
+  /// Hat sich die Sache anderswo geklärt (Chat gelesen, Freigabe erteilt)? Dann gelten auch ihre Meldungen als gelesen bzw. erledigt.
+  void settle({required bool Function(InboxItem i) read, required bool Function(InboxItem i) done}) {
+    var changed = false;
+    for (final i in items) {
+      if (i.planned) continue;
+      final d = !i.done && done(i);
+      if (d) i.done = true;
+      if (d || (!i.read && !i.waiting && read(i))) {
+        i.read = true;
+        _clear(i);
+        changed = true;
+      }
+    }
+    if (changed) _changed();
+  }
+
   void markRead(InboxItem i) {
     i.read = true;
+    _clear(i);
     _changed();
   }
 
@@ -452,6 +478,7 @@ class Notifier extends ChangeNotifier {
       ..done = true
       ..read = true;
     if (i.nativeId != null) unawaited(BackgroundWork.cancelNotify(i.nativeId!));
+    _clear(i);
     _changed();
   }
 

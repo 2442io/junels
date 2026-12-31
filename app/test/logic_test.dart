@@ -243,6 +243,60 @@ void main() {
     });
   });
 
+  group('Abläufe: Auftrag und Quellen', () {
+    test('Bitte um Unterlagen ist keine Antwort auf die Tech-News', () {
+      const wrong = 'Hallo! Ich bin Belvin, bereit, behördliche Schreiben zu zerlegen und präzise Unterlagen-Checklisten für dich zu erstellen.\n\n'
+          'Bitte füge das Dokument (Bescheid, Mahnung oder Mängelbescheid) hier bei. Sobald ich es habe, werde ich sofort:\n1. Die Inhalte gliedern.\n\nSobald du das Dokument hochgeladen hast, lege ich los.';
+      expect(asksForInput(wrong, 'Fasse die 5 wichtigsten Tech-News zusammen'), isTrue);
+      expect(asksForInput('Apple stellt neue Chips vor. Sobald sie verfügbar sind, folgen Tests.', 'Tech-News'), isFalse);
+      expect(asksForInput('Bitte schick mir die Unterlagen, sobald du sie hast.', 'Schreib eine Mail an Maier'), isFalse);
+      expect(asksForInput('Nvidia teilt Details zum neuen Chip mit. Die Aktie fällt um 3 %.', 'nvidia Aktien'), isFalse);
+    });
+    test('Meldungen brauchen eine Quelle', () {
+      expect(claimsNews('nvidia Aktien'), isTrue);
+      expect(claimsNews('Tägliche Tech-News Zusammenfassung'), isTrue);
+      expect(claimsNews('Trinken erinnern'), isFalse);
+    });
+  });
+
+  group('Gelesen und erledigt gilt auf allen Geräten', () {
+    Conversation chat(DateTime updated, DateTime seen, String status, {String? sa, String text = 'Entwurf'}) => Conversation(id: 'x', title: 'Mail', updated: updated, seen: seen)
+      ..entries.add(ChatEntry(role: 'assistant', text: text, time: DateTime(2026, 12, 31, 8))..actions.add({'type': 'email', 'status': status, if (sa != null) 'sa': sa}));
+    final t0 = DateTime(2026, 12, 31, 9);
+    test('gelesen auf einem Gerät = gelesen auf beiden', () {
+      final (c, back) = mergeConversation(chat(t0, t0.add(const Duration(minutes: 5)), 'sent'), chat(t0, DateTime(2026), 'sent'));
+      expect(chatHint(c), ChatHint.none);
+      expect(back, isTrue); // das andere Gerät weiß es noch nicht
+    });
+    test('Freigabe gilt auch, wenn der Chat dort neuer ist', () {
+      final (c, _) = mergeConversation(chat(t0, t0, 'sent', sa: '2026-12-31T08:30:00Z'), chat(t0.add(const Duration(hours: 1)), t0, 'pending', text: 'neuer'));
+      expect(c.entries.last.text, 'neuer');
+      expect(c.entries.last.actions.first['status'], 'sent');
+    });
+    test('alter Stand überschreibt keinen neueren Chat', () {
+      final (c, back) = mergeConversation(chat(t0.add(const Duration(hours: 1)), t0, 'pending', text: 'neuer'), chat(t0, t0, 'pending', text: 'alt'));
+      expect(c.entries.last.text, 'neuer');
+      expect(back, isTrue);
+    });
+    test('später wieder geöffnet gewinnt gegen früher erledigt', () {
+      final a = {'status': 'pending', 'sa': '2026-12-31T09:00:00Z'};
+      expect(applyActionState(a, 'discarded', '2026-12-31T08:00:00Z'), isFalse);
+      expect(applyActionState(a, 'sent', '2026-12-31T10:00:00Z'), isTrue);
+    });
+    test('Meldungen zum gelesenen Chat verschwinden mit', () async {
+      final dir = Directory.systemTemp.createTempSync('settle');
+      final n = Notifier(File('${dir.path}/n.json'), () => NotifySettings());
+      n.items.addAll([
+        InboxItem(id: '1', kind: NotifyKind.ergebnis, title: 'Antwort', body: '', at: t0, target: 'x'),
+        InboxItem(id: '2', kind: NotifyKind.aktion, title: 'Freigabe', body: '', at: t0, target: 'x'),
+        InboxItem(id: '3', kind: NotifyKind.ergebnis, title: 'Andere', body: '', at: t0, target: 'y'),
+      ]);
+      n.settle(read: (i) => i.target == 'x', done: (i) => i.kind == NotifyKind.aktion && i.target == 'x');
+      expect([for (final i in n.items) i.read], [true, true, false]);
+      expect(n.hasWaiting, isFalse);
+    });
+  });
+
   group('Begleit-Modus', () {
     test('URL + mach mit mir', () => expect(wantsGuide('Mach das mit mir: https://www.oesterreich.gv.at/de/landingpages/urkunden'), isTrue));
     test('Nur Frage ohne Link', () => expect(wantsGuide('Was ist eine Geburtsurkunde?'), isFalse));
