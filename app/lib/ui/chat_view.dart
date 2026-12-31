@@ -43,7 +43,7 @@ import 'skills_page.dart';
 import 'internet_menu.dart';
 import 'change_view.dart' show DraftDiff;
 import 'first_task.dart' show FirstTaskGuide;
-import 'nav.dart' show ShellControls;
+import 'nav.dart';
 import 'quick_nav.dart';
 import 'job_panel.dart';
 import 'transcribe_page.dart' show openTranscriber;
@@ -54,6 +54,7 @@ import 'junels_figure.dart';
 import 'meeting_card.dart';
 import 'quick_menu.dart';
 import 'today_view.dart';
+import 'team_results_page.dart' show openTeamResults;
 import 'guide_stage.dart' show ChatDense;
 import 'weather_card.dart';
 import 'prompt_editor.dart';
@@ -2006,9 +2007,21 @@ class _MicButton extends StatelessWidget {
   }
 }
 
+/// Die Eingabe einer Bereichsseite: dasselbe Feld wie im Chat und auf der Startseite. Senden öffnet eine neue Sache.
+class AreaInput extends StatelessWidget {
+  const AreaInput({super.key, required this.area});
+  final String area;
+
+  @override
+  Widget build(BuildContext context) => _InputBar(area: area, onSent: () {});
+}
+
 class _InputBar extends StatefulWidget {
-  const _InputBar({super.key, required this.onSent});
+  const _InputBar({super.key, required this.onSent, this.area});
   final VoidCallback onSent;
+
+  /// Bereich („chat“, „voice“, „agent“), wenn das Feld auf dessen Seite steht; null = Startseite und Chat.
+  final String? area;
 
   @override
   State<_InputBar> createState() => _InputBarState();
@@ -2025,26 +2038,34 @@ class _InputBarState extends State<_InputBar> {
 
   void _afterSend() {
     _open = false;
-    _into = null;
     widget.onSent();
   }
 
-  // Dashboard: neue Sache, außer du wählst „Weiter in …“ (true)
-  bool? _into;
+  /// Startseite, Bereichsseite oder leerer Chat: Senden beginnt eine neue Sache.
+  bool _fresh(AppController app) => widget.area != null || app.atDashboard || (app.current?.entries.isEmpty ?? true);
 
-  /// Die Sache, an der man vom Startbild aus weitermachen könnte (die zuletzt bewegte, nicht privat).
-  Conversation? _lastSache(AppController app) {
-    // Ein neuer Chat bleibt ein neuer Chat: „Weiter in …“ gibt es nur auf dem Dashboard
-    if (!app.atDashboard) return null;
-    if (app.settings.uiStyle != 'begleiter') return null;
-    final cur = app.current;
-    if (cur != null && (cur.entries.isNotEmpty || cur.private || cur.id == AppController.feedId)) return null; // man ist schon in einer Sache
-    Conversation? best;
-    for (final c in app.conversations) {
-      if (c.private || c.entries.isEmpty || c.id == AppController.feedId || AppController.isRoutineChat(c)) continue;
-      if (best == null || c.updated.isAfter(best.updated)) best = c;
+  /// Weiter in [x] (null = neue Sache). Getipptes bleibt im Feld.
+  void _goTo(Conversation? x) {
+    final app = AppScope.read(context);
+    final text = _ctrl.text;
+    if (widget.area != null) {
+      if (x == null) return;
+      _leave();
+      app.selectConversation(x);
+      if (text.trim().isNotEmpty) app.pendingInput.value = text;
+      return;
     }
-    return best;
+    if (x != null) {
+      app.selectConversation(x);
+    } else if (!_fresh(app)) {
+      app.newConversation();
+    }
+  }
+
+  /// Von der Bereichsseite zurück zum Chat.
+  void _leave() {
+    openSection(context, AppSection.chat);
+    ShellControls.goSection?.call(AppSection.chat);
   }
 
   /// Ein Feld für alles: Beim Tippen auf dem Startbild erscheinen passende frühere Sachen und Skills.
@@ -2076,6 +2097,7 @@ class _InputBarState extends State<_InputBar> {
       for (final x in convs)
         row(Icons.subdirectory_arrow_right, tr(x.title), TodayPanel.when(x.updated), () {
           _ctrl.clear();
+          if (widget.area != null) _leave();
           _afterSend();
           app.selectConversation(x);
         }),
@@ -2086,8 +2108,10 @@ class _InputBarState extends State<_InputBar> {
         }),
       row(Icons.search, tr('Alle Sachen durchsuchen'), '', () {
         _ctrl.clear();
+        if (widget.area != null) _leave();
         _afterSend();
-        ShellControls.openLeft?.call();
+        app.goHome();
+        SachenBrowser.focusRequest.value++;
       }),
     ];
     return Padding(
@@ -2103,47 +2127,103 @@ class _InputBarState extends State<_InputBar> {
     );
   }
 
-  /// Zeile über dem Eingabefeld auf dem Startbild: „Neue Sache“ oder „Weiter in …“.
-  Widget _target(BuildContext context, AppController app, Conversation last) {
-    final c = AppColors.of(context);
-    // Von selbst immer eine neue Sache; fortgesetzt wird nur, was du antippst
-    final into = _into ?? false;
-    Widget chip(String label, bool on, bool value, IconData icon) => Flexible(
-          child: InkWell(
-            borderRadius: BorderRadius.circular(18),
-            // „Weiter in …“ öffnet die Sache gleich (Getipptes bleibt im Feld); „Neue Sache“ wählt nur aus
-            onTap: () {
-              if (value) {
-                setState(() => _into = null);
-                AppScope.read(context).selectConversation(last);
-              } else {
-                setState(() => _into = false);
-              }
-            },
-            child: Container(
-              height: 36,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              decoration: BoxDecoration(
-                color: on ? c.mint.withValues(alpha: 0.18) : Colors.transparent,
-                borderRadius: BorderRadius.circular(18),
-                border: AppColors.isSoft(context) ? null : Border.all(color: on ? c.mint : c.border),
-              ),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(icon, size: 15, color: on ? c.mint : c.muted),
-                const SizedBox(width: 6),
-                Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, fontWeight: on ? FontWeight.w600 : FontWeight.w400, color: on ? Theme.of(context).colorScheme.onSurface : c.muted))),
-              ]),
+  /// Knopf „Neue Sache“ / „Dieser Chat“: worum es geht, mit den letzten Sachen zum Weitermachen.
+  Widget _target(BuildContext context, AppController app) {
+    final fresh = _fresh(app);
+    final last = [
+      for (final c in app.conversations)
+        if (!c.private && c.entries.isNotEmpty && c.id != AppController.feedId && !AppController.isRoutineChat(c) && (fresh || c.id != app.current?.id)) c
+    ]..sort((a, b) => b.updated.compareTo(a.updated));
+    return PopupMenuButton<String>(
+      tooltip: fresh ? tr('Neue Sache. Antippen, um an einer anderen weiterzumachen') : tr('Dieser Chat. Antippen für neue Sache oder eine andere'),
+      onSelected: (id) => _goTo(id.isEmpty ? null : app.conversations.where((c) => c.id == id).firstOrNull),
+      itemBuilder: (_) => [
+        PopupMenuItem(value: '', child: ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.add), title: Text(tr('Neue Sache')))),
+        if (last.isNotEmpty) const PopupMenuDivider(),
+        for (final c in last.take(6))
+          PopupMenuItem(
+            value: c.id,
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.subdirectory_arrow_right),
+              title: Text(tr(c.title), maxLines: 1, overflow: TextOverflow.ellipsis),
+              subtitle: Text(TodayPanel.when(c.updated)),
             ),
           ),
-        );
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
-      child: Row(children: [
-        chip(tr('Neue Sache'), !into, false, Icons.add),
-        const SizedBox(width: 8),
-        chip('${tr('Weiter in')}: ${tr(last.title)}', into, true, Icons.subdirectory_arrow_right),
-      ]),
+      ],
+      child: SizedBox(width: 38, height: 44, child: Icon(fresh ? Icons.edit_note : Icons.forum_outlined, size: fresh ? 26 : 22)),
     );
+  }
+
+  /// Alles zum Anhängen, Starten und Einstellen als Symbole; der Name erscheint beim Darüberfahren (Handy: lange drücken).
+  List<Widget> _icons(BuildContext context, AppController app) {
+    final busy = widget.area == null && app.runningHere;
+    Widget b(IconData icon, String name, VoidCallback f, {bool off = false}) => IconButton(
+          tooltip: name,
+          constraints: const BoxConstraints(minWidth: 38, minHeight: 44),
+          padding: EdgeInsets.zero,
+          icon: Icon(icon, size: 22),
+          onPressed: off ? null : f,
+        );
+    return [
+      b(Icons.attach_file, tr('Datei oder Bild anhängen'), _attach, off: busy),
+      if (Platform.isAndroid) b(Icons.photo_camera_outlined, tr('Foto aufnehmen'), _photo, off: busy),
+      if (canScanCodes) b(Icons.qr_code_scanner, tr('Code scannen'), () => scanCodeAndAsk(context, newSache: false), off: busy),
+      b(Icons.extension_outlined, tr('Skill einsetzen (oder / tippen)'), _skill, off: busy),
+      b(Icons.bolt_outlined, tr('Vorlagen und gespeicherte Prompts'), () => _templates(app), off: busy),
+      b(Icons.record_voice_over_outlined, tr('Mitschrift starten'), () => openTranscriber(context), off: busy),
+      b(Icons.groups_outlined, tr('Agent-Team'), () => openTeamResults(context)),
+      const SizedBox(width: 10),
+      _target(context, app),
+      const AiModeMenu(compact: true, plain: true),
+      const InternetMenu(compact: true, plain: true),
+      const OutputViewMenu(compact: true, plain: true),
+      const ProfileChip(plain: true),
+    ];
+  }
+
+  void _put(String text) {
+    _ctrl.text = text;
+    _ctrl.selection = TextSelection.collapsed(offset: text.length);
+    _expand();
+  }
+
+  /// „/“ ins Feld: darüber erscheinen die Skills.
+  void _skill() {
+    final t = _ctrl.text.trimRight();
+    _put(t.isEmpty ? '/' : '$t /');
+  }
+
+  Future<void> _templates(AppController app) async {
+    final v = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      constraints: BoxConstraints(maxWidth: 560, maxHeight: MediaQuery.sizeOf(context).height * 0.7),
+      builder: (ctx) => SafeArea(
+        child: ListView(shrinkWrap: true, padding: const EdgeInsets.symmetric(vertical: 10), children: [
+          for (final p in app.prompts)
+            ListTile(
+              leading: const Icon(Icons.play_arrow),
+              title: Text(p.title),
+              subtitle: p.schedule == ScheduleKind.off ? null : Text(p.scheduleLabel),
+              onTap: () => Navigator.pop(ctx, '__run__${p.id}'),
+            ),
+          if (app.prompts.isNotEmpty) const Divider(),
+          for (final (label, text) in promptPresets) ListTile(leading: const Icon(Icons.bolt_outlined), title: Text(label), onTap: () => Navigator.pop(ctx, text)),
+          const Divider(),
+          ListTile(leading: const Icon(Icons.bookmark_add_outlined), title: Text(tr('Eingabe als Prompt speichern …')), onTap: () => Navigator.pop(ctx, '__save__')),
+        ]),
+      ),
+    );
+    if (v == null || !mounted) return;
+    if (v == '__save__') {
+      editPrompt(context, initialText: _ctrl.text);
+    } else if (v.startsWith('__run__')) {
+      final p = app.prompts.where((x) => x.id == v.substring(7)).firstOrNull;
+      if (p != null) runSavedPrompt(context, app, p);
+    } else {
+      _put(v);
+    }
   }
 
   void _expand() {
@@ -2273,7 +2353,7 @@ class _InputBarState extends State<_InputBar> {
   @override
   void initState() {
     super.initState();
-    ShellControls.openInput = _expand;
+    if (widget.area == null) ShellControls.openInput = _expand;
     // Komplexe Eingabe → passendes Modell schon beim Tippen vorbereiten
     _ctrl.addListener(() {
       if (_ctrl.text == _lastHint) return;
@@ -2286,7 +2366,7 @@ class _InputBarState extends State<_InputBar> {
     _ctrl.addListener(_hintOff);
     ShellControls.popup.addListener(_hintOff);
     // Hinweis aufs Schnellmenü: kurz nach dem Start und dann ab und zu nachsehen, ob einer fällig ist
-    if (!WidgetsBinding.instance.runtimeType.toString().contains('Test')) {
+    if (widget.area == null && !WidgetsBinding.instance.runtimeType.toString().contains('Test')) {
       _hintCheck = Timer.periodic(const Duration(seconds: 12), (_) => _maybeHint());
     }
   }
@@ -2294,6 +2374,7 @@ class _InputBarState extends State<_InputBar> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (widget.area != null) return; // wartender Text gehört in den Chat
     final p = AppScope.read(context).pendingInput;
     if (!identical(p, _pending)) {
       _pending?.removeListener(_takePending);
@@ -2425,6 +2506,8 @@ class _InputBarState extends State<_InputBar> {
       }
       _typos = const [];
     }
+    // Von der Bereichsseite: erst zurück zum Chat, dort beginnt die neue Sache
+    if (widget.area != null) _leave();
     // Modell lädt noch: Nachricht wartet und geht raus, sobald es bereit ist
     if (!app.canChat) {
       _ctrl.clear();
@@ -2442,9 +2525,6 @@ class _InputBarState extends State<_InputBar> {
     // Läuft gerade eine Antwort hier, geht der Text als Kommentar an den Agenten
     if (app.runningHere && app.attachments.isNotEmpty) return;
     _ctrl.clear();
-    // Startbild: je nach Wahl an der letzten Sache weitermachen statt eine neue zu beginnen
-    final last = _lastSache(app);
-    if (last != null && (_into ?? false)) app.selectConversation(last);
     app.send(text);
     _afterSend();
   }
@@ -2512,6 +2592,9 @@ class _InputBarState extends State<_InputBar> {
     }
   }
 
+  /// Breit und auf der Startseite oder einer Bereichsseite
+  bool get _roomy => MediaQuery.sizeOf(context).width >= 1000 && (widget.area != null || AppScope.read(context).atDashboard && AppScope.read(context).settings.uiStyle == 'begleiter');
+
   @override
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
@@ -2520,6 +2603,7 @@ class _InputBarState extends State<_InputBar> {
     // Design „Begleiter“ am Handy: eingeklappt nur Kreis (sprechen), Text (tippen) und Plus
     if (app.settings.uiStyle == 'begleiter' &&
         MediaQuery.sizeOf(context).width < 900 &&
+        widget.area == null &&
         !_open &&
         !_focus.hasFocus &&
         _ctrl.text.trim().isEmpty &&
@@ -2534,10 +2618,12 @@ class _InputBarState extends State<_InputBar> {
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 6, 14, 14),
+          // Startseite und Bereiche: so breit wie der Inhalt darüber. Hast du Belvin an den Rand gezogen, bleibt ihm dort Platz
+          padding: _roomy ? EdgeInsets.fromLTRB(app.settings.junelsDock.isEmpty ? 40 : 76, 6, 40, 20) : const EdgeInsets.fromLTRB(14, 6, 14, 14),
           child: Center(
+            heightFactor: 1,
             child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: Ui.chatWidth(context)),
+              constraints: BoxConstraints(maxWidth: _roomy ? 1120 : Ui.chatWidth(context)),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2555,9 +2641,8 @@ class _InputBarState extends State<_InputBar> {
                         ]),
                       ),
                     ),
-                  // Startbild: neue Sache oder an der letzten weitermachen
-                  if (_lastSache(app) != null) ValueListenableBuilder<TextEditingValue>(valueListenable: _ctrl, builder: (context, _, __) => _matches(context, app)),
-                  if (_lastSache(app) case final last?) _target(context, app, last),
+                  // Beim Tippen passende frühere Sachen
+                  if (widget.area != null || app.atDashboard) ValueListenableBuilder<TextEditingValue>(valueListenable: _ctrl, builder: (context, _, __) => _matches(context, app)),
                   // Skills: „/“ tippen zeigt passende Skills
                   ValueListenableBuilder<TextEditingValue>(
                     valueListenable: _ctrl,
@@ -2649,140 +2734,9 @@ class _InputBarState extends State<_InputBar> {
                         );
                       },
                     ),
-                  // KI-Weiche, Internet und Schnellmenü direkt über der Eingabe
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 6),
-                    child: Row(children: [
-                      Expanded(
-                        child: SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: Row(children: const [
-                            AiModeMenu(),
-                            SizedBox(width: 6),
-                            InternetMenu(),
-                            SizedBox(width: 6),
-                            OutputViewMenu(),
-                            SizedBox(width: 6),
-                            ProfileChip(),
-                          ]),
-                        ),
-                      ),
-                      // Design „Begleiter“: Belvin sitzt immer links unten im Feld (am Mac steht das Schnellmenü als Leiste am Rand)
-                      if (app.settings.uiStyle != 'begleiter') ...[
-                        const SizedBox(width: 6),
-                        PillIconButton(icon: Icons.apps_rounded, tooltip: tr('Schnellmenü'), onPressed: () => showQuickNav(context)),
-                      ],
-                    ]),
-                  ),
                   LayoutBuilder(builder: (context, box) {
-                    final tools = <Widget>[
-                      // dieselbe Stelle wie in der eingeklappten Leiste: links unten
-                      if (app.settings.uiStyle == 'begleiter')
-                        JunelsButton(app: app, size: 42, seat: true, tooltip: tr('Schnellmenü'), onTap: () => showQuickMenu(context)),
-                      if (Platform.isAndroid)
-                        PopupMenuButton<String>(
-                          tooltip: tr('Anhängen'),
-                          icon: const Icon(Icons.attach_file),
-                          enabled: !app.runningHere,
-                          onSelected: (v) => v == 'photo'
-                              ? _photo()
-                              : v == 'scan'
-                                  ? scanCodeAndAsk(context, newSache: false)
-                                  : _attach(),
-                          itemBuilder: (_) => [
-                            PopupMenuItem(
-                              value: 'photo',
-                              child: ListTile(dense: true, leading: Icon(Icons.photo_camera_outlined), title: Text(tr('Foto aufnehmen'))),
-                            ),
-                            PopupMenuItem(
-                              value: 'scan',
-                              child: ListTile(dense: true, leading: Icon(Icons.qr_code_scanner), title: Text(tr('Code scannen'))),
-                            ),
-                            PopupMenuItem(
-                              value: 'file',
-                              child: ListTile(dense: true, leading: Icon(Icons.attach_file), title: Text(tr('Datei oder Bild wählen'))),
-                            ),
-                          ],
-                        )
-                      else
-                        IconButton(
-                          tooltip: tr('Datei anhängen (PDF, Bilder, TXT, MD, CSV, JSON)'),
-                          icon: const Icon(Icons.attach_file),
-                          onPressed: app.runningHere ? null : _attach,
-                        ),
-                      PopupMenuButton<String>(
-                        tooltip: tr('Skills, Prompts & Vorlagen'),
-                        icon: const Icon(Icons.bolt_outlined),
-                        enabled: !app.runningHere,
-                        onSelected: (v) {
-                          if (v == '__save__') {
-                            editPrompt(context, initialText: _ctrl.text);
-                            return;
-                          }
-                          if (v == '__mitschrift__') {
-                            openTranscriber(context);
-                            return;
-                          }
-                          if (v.startsWith('__run__')) {
-                            final p = app.prompts.where((x) => x.id == v.substring(7)).firstOrNull;
-                            if (p != null) runSavedPrompt(context, app, p);
-                            return;
-                          }
-                          _ctrl.text = v;
-                          _ctrl.selection = TextSelection.collapsed(offset: v.length);
-                          _focus.requestFocus();
-                        },
-                        itemBuilder: (_) => [
-                          PopupMenuItem(
-                            value: '__mitschrift__',
-                            child: ListTile(
-                              dense: true,
-                              leading: Icon(Icons.record_voice_over_outlined, size: 20),
-                              title: Text(tr('Mitschrift starten')),
-                              subtitle: Text(tr('Gespräch mitschreiben, danach auswerten')),
-                            ),
-                          ),
-                          const PopupMenuDivider(),
-                          for (final p in app.prompts)
-                            PopupMenuItem(
-                              value: '__run__${p.id}',
-                              child: ListTile(
-                                dense: true,
-                                leading: const Icon(Icons.play_arrow, size: 20),
-                                title: Text(p.title),
-                                subtitle: p.schedule == ScheduleKind.off ? null : Text(p.scheduleLabel),
-                              ),
-                            ),
-                          if (app.prompts.isNotEmpty) const PopupMenuDivider(),
-                          for (final s in app.skills.enabled.take(10))
-                            PopupMenuItem(
-                              value: '/${s.command} ',
-                              child: ListTile(
-                                dense: true,
-                                leading: Icon(skillIcon(s.icon), size: 20),
-                                title: Text(s.name),
-                                subtitle: Text('/${s.command}'),
-                              ),
-                            ),
-                          const PopupMenuDivider(),
-                          for (final (label, text) in promptPresets) PopupMenuItem(value: text, child: Text(label)),
-                          const PopupMenuDivider(),
-                          PopupMenuItem(
-                            value: '__save__',
-                            child: ListTile(dense: true, leading: Icon(Icons.bookmark_add_outlined, size: 20), title: Text(tr('Eingabe als Prompt speichern …'))),
-                          ),
-                        ],
-                      ),
-                      _MicButton(onTap: app.running ? null : _toggleVoice),
-                      IconButton(
-                        tooltip: (app.current?.entries.isNotEmpty ?? false) ? tr('Als Gespräch weiterführen') : tr('Gesprächsmodus – freihändig sprechen'),
-                        icon: const Icon(Icons.record_voice_over_outlined),
-                        // aus einem Chat heraus: im selben Chat mit Stimme weiter
-                        onPressed: ready && !app.running
-                            ? () => openConversation(context, inChat: app.current != null && app.current!.id != AppController.feedId && app.current!.entries.isNotEmpty)
-                            : null,
-                      ),
-                    ];
+                    // Am Mac alles in einer Zeile, am Handy die Symbole darunter
+                    final flat = box.maxWidth >= 860;
                     final c = AppColors.of(context);
                     final field = TextField(
                       controller: _ctrl,
@@ -2804,43 +2758,40 @@ class _InputBarState extends State<_InputBar> {
                                 ? (app.sideHere ? tr('Nächste Frage – wird nach dieser Antwort beantwortet …') : tr('Kommentar ergänzen – der Agent berücksichtigt ihn sofort …'))
                                 : (!app.canChat || app.warming
                                     ? tr('Modell lädt … du kannst schon schreiben und senden')
-                                    : tr('Frag Belvin oder gib einen Auftrag …')),
+                                    : tr(widget.area == 'agent' ? 'Was soll Belvin erledigen?' : 'Frag Belvin oder gib einen Auftrag …')),
                         filled: false,
                         border: InputBorder.none,
                         enabledBorder: InputBorder.none,
                         focusedBorder: InputBorder.none,
                         disabledBorder: InputBorder.none,
-                        contentPadding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
+                        isDense: true,
+                        contentPadding: const EdgeInsets.fromLTRB(10, 12, 10, 12),
                       ),
                     );
-                    final sendButton = SizedBox(
-                      width: 40,
-                      height: 40,
-                      child: app.runningHere
-                          ? ValueListenableBuilder<TextEditingValue>(
-                              valueListenable: _ctrl,
-                              builder: (context, v, _) => v.text.trim().isEmpty
-                                  ? IconButton.filledTonal(
-                                      tooltip: tr('Stopp'),
-                                      icon: const Icon(Icons.stop_rounded, size: 20),
-                                      onPressed: app.stop,
-                                    )
-                                  : IconButton.filled(
-                                      tooltip: tr('Kommentar an den laufenden Auftrag'),
-                                      icon: const Icon(Icons.add_comment_outlined, size: 19),
-                                      onPressed: _send,
-                                    ),
-                            )
-                          : ValueListenableBuilder<TextEditingValue>(
-                              valueListenable: _ctrl,
-                              builder: (context, v, _) => IconButton.filled(
-                                tooltip: tr('Senden'),
-                                icon: const Icon(Icons.arrow_upward_rounded, size: 20),
-                                onPressed: ready && (v.text.trim().isNotEmpty || app.attachments.isNotEmpty) ? _send : null,
-                              ),
-                            ),
+                    // Ein Knopf für alles: leer = sprechen, mit Text = senden, bei der Arbeit = anhalten
+                    final round = IconButton.styleFrom(fixedSize: const Size(48, 48), shape: const CircleBorder(), backgroundColor: c.mint, foregroundColor: const Color(0xFF16261F));
+                    final sendButton = ValueListenableBuilder<TextEditingValue>(
+                      valueListenable: _ctrl,
+                      builder: (context, v, _) {
+                        final text = v.text.trim().isNotEmpty;
+                        if (widget.area == null && app.runningHere) {
+                          return text
+                              ? IconButton.filled(tooltip: tr('Kommentar an den laufenden Auftrag'), style: round, icon: const Icon(Icons.add_comment_outlined, size: 21), onPressed: _send)
+                              : IconButton.filledTonal(tooltip: tr('Stopp'), style: IconButton.styleFrom(fixedSize: const Size(48, 48), shape: const CircleBorder()), icon: const Icon(Icons.stop_rounded, size: 23), onPressed: app.stop);
+                        }
+                        if (text || app.attachments.isNotEmpty) {
+                          return IconButton.filled(tooltip: tr('Senden'), style: round, icon: const Icon(Icons.arrow_upward_rounded, size: 23), onPressed: ready ? _send : null);
+                        }
+                        // aus einem Chat heraus: im selben Chat mit Stimme weiter
+                        final inChat = widget.area == null && app.current != null && app.current!.id != AppController.feedId && app.current!.entries.isNotEmpty;
+                        return IconButton.filled(
+                          tooltip: inChat ? tr('Als Gespräch weiterführen') : tr('Gesprächsmodus – freihändig sprechen'),
+                          style: round,
+                          icon: const Icon(Icons.graphic_eq, size: 23),
+                          onPressed: ready && !app.running ? () => openConversation(context, inChat: inChat) : null,
+                        );
+                      },
                     );
-                    final route = app.routingLabel;
                     final switching = app.modelSwitching;
                     final composer = AnimatedBuilder(
                       animation: _focus,
@@ -2864,7 +2815,16 @@ class _InputBarState extends State<_InputBar> {
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          ValueListenableBuilder<HintPhase>(
+                          Padding(
+                            padding: flat ? const EdgeInsets.fromLTRB(12, 8, 8, 8) : const EdgeInsets.fromLTRB(12, 6, 12, 0),
+                            child: Row(crossAxisAlignment: flat ? CrossAxisAlignment.end : CrossAxisAlignment.center, children: [
+                              // Belvin sitzt immer links im Feld; Antippen öffnet das Schnellmenü
+                              if (app.settings.uiStyle == 'begleiter')
+                                JunelsButton(app: app, size: 44, seat: true, onPage: widget.area != null, tooltip: tr('Schnellmenü'), onTap: () => showQuickMenu(context))
+                              else
+                                IconButton(tooltip: tr('Schnellmenü'), icon: const Icon(Icons.apps_rounded), onPressed: () => showQuickNav(context)),
+                              Expanded(
+                                child: ValueListenableBuilder<HintPhase>(
                             valueListenable: MenuHint.phase,
                             builder: (context, hint, child) => Stack(children: [
                               // der Platzhalter macht dem Hinweis Platz
@@ -2873,20 +2833,21 @@ class _InputBarState extends State<_InputBar> {
                                 Positioned(left: 14, right: 14, top: 10, height: 28, child: IgnorePointer(child: MenuHintLine(phase: hint, fontSize: 14.5))),
                             ]),
                             child: field,
+                                ),
+                              ),
+                              if (flat) ...[..._icons(context, app), const SizedBox(width: 6), _MicButton(onTap: app.running ? null : _toggleVoice), const SizedBox(width: 4), sendButton],
+                            ]),
                           ),
                           if (_typos.isNotEmpty) _typoBar(c),
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(4, 0, 6, 6),
-                            child: Row(children: [
-                              for (final w in tools) IconTheme.merge(data: const IconThemeData(size: 21), child: w),
-                              const Spacer(),
-                              if (route != null && box.maxWidth >= 480)
-                                Padding(
-                                  padding: const EdgeInsets.only(right: 8),
-                                  child: MonoText(route, size: 10.5, color: c.faint),
-                                ),
-                              sendButton,
-                            ]),
+                          if (!flat)
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+                              child: Row(children: [
+                                Expanded(child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: _icons(context, app)))),
+                                _MicButton(onTap: app.running ? null : _toggleVoice),
+                                const SizedBox(width: 2),
+                                sendButton,
+                              ]),
                           ),
                         ],
                       ),

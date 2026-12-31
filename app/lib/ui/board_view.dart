@@ -359,7 +359,10 @@ List<BoardItem> boardItems(AppController app) {
 
 /// Ein Abschnitt des Dashboards: Überschrift mit Zahl, die ersten Karten, der Rest auf Wunsch.
 class BoardSection extends StatefulWidget {
-  const BoardSection({super.key, required this.title, required this.items, required this.card, this.first = 4});
+  const BoardSection({super.key, required this.title, required this.items, required this.card, this.first = 4, this.bare = false});
+
+  /// Ohne eigene Überschrift; mit first 0 eine Zeile zum Aufklappen.
+  final bool bare;
   final String title;
   final List<BoardItem> items;
   final Widget Function(BoardItem item, int index) card;
@@ -379,7 +382,7 @@ class _BoardSectionState extends State<BoardSection> {
     final shown = _all ? widget.items : widget.items.take(widget.first).toList();
     final more = widget.items.length - shown.length;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Padding(
+      if (!widget.bare) Padding(
         padding: const EdgeInsets.fromLTRB(6, 18, 6, 10),
         child: Row(children: [
           Flexible(child: Text(widget.title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700))),
@@ -387,14 +390,15 @@ class _BoardSectionState extends State<BoardSection> {
           Text('${widget.items.length}', style: TextStyle(fontSize: 15, color: c.muted)),
         ]),
       ),
-      for (final (i, item) in shown.indexed) Padding(key: ValueKey(item.id), padding: const EdgeInsets.only(bottom: 10), child: widget.card(item, i)),
+      if (widget.bare && widget.first == 0) const SizedBox(height: 6),
+      for (final (i, item) in shown.indexed) Padding(key: ValueKey(item.id), padding: EdgeInsets.only(bottom: widget.bare && widget.first > 0 ? 14 : 10), child: widget.card(item, i)),
       if (more > 0 || _all && widget.items.length > widget.first)
         Align(
           alignment: Alignment.centerLeft,
           child: TextButton(
             style: TextButton.styleFrom(minimumSize: const Size(0, 44), foregroundColor: Theme.of(context).colorScheme.onSurface),
             onPressed: () => setState(() => _all = !_all),
-            child: Text(_all ? tr('Weniger zeigen') : '$more ${tr('weitere zeigen')}'),
+            child: Text(widget.first == 0 ? '${widget.title}: ${widget.items.length}${_all ? '  ·  ${tr('einklappen')}' : ''}' : _all ? tr('Weniger zeigen') : '$more ${tr(widget.bare ? (more == 1 ? 'wartet auch auf dich' : 'warten auch auf dich') : 'weitere zeigen')}'),
           ),
         ),
     ]);

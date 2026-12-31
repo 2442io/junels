@@ -14,6 +14,13 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.267.0', [
+    'Neue Startseite: oben, was auf dich wartet, darunter je eine Karte für Chat, Voice und Agent mit dem letzten Stand, dann deine Sachen mit Ordnern und Suche',
+    '„Dein Tag“ rechts am Mac, am Handy als Karte: was war, was läuft, was kommt. Lässt sich einklappen, Belvin merkt sich das',
+    'Eine Eingabe für alles: Startseite, Chat, Voice und Agent haben dasselbe Feld mit denselben Möglichkeiten',
+    'Das Feld ist flacher: Datei, Skill, Vorlage, Mitschrift, Team, KI, Internet, Antwort und Assistent sind Symbole. Fahr darüber, dann steht da, was sie tun (am Handy lange drücken)',
+    'Ein runder Knopf: leer startet er das Gespräch, mit Text sendet er',
+  ]),
   ('1.266.1', [
     'Mac steuern: Die Probeläufe gehen, sobald die Bedienungshilfen erlaubt sind. Die Bildschirmaufnahme ist nur noch ein Zusatz.',
     'Mac steuern: Belvin startet seinen Helfer nach einer neuen Freigabe selbst neu. Vorher blieb der Punkt „Bildschirmaufnahme“ offen.',

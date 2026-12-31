@@ -10,7 +10,6 @@ import '../state/app_scope.dart';
 import 'h_scroll.dart';
 import 'mac_sidebar.dart';
 import 'theme.dart';
-import 'today_view.dart' show FolderBar;
 
 class ChatTabs extends StatefulWidget {
   const ChatTabs({super.key});
@@ -51,7 +50,7 @@ class _ChatTabsState extends State<ChatTabs> {
       decoration: BoxDecoration(border: AppColors.isSoft(context) ? null : Border(bottom: BorderSide(color: c.border.withValues(alpha: 0.6)))),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(10, 8, 6, 0),
+          padding: const EdgeInsets.fromLTRB(10, 8, 6, 4),
           child: Row(children: [
             _TabPill(
               on: home,
@@ -90,8 +89,6 @@ class _ChatTabsState extends State<ChatTabs> {
             ),
           ]),
         ),
-        // Ordner direkt darunter – von jedem Reiter aus erreichbar
-        FolderBar(home: home),
       ]),
     );
   }

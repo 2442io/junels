@@ -225,7 +225,10 @@ class _Timeline extends StatelessWidget {
 
 /// Format-Wahl über der Eingabe (für den ganzen Chat; Dateien nur für die nächste Antwort).
 class OutputViewMenu extends StatelessWidget {
-  const OutputViewMenu({super.key, this.compact = false});
+  const OutputViewMenu({super.key, this.compact = false, this.plain = false});
+
+  /// Nur das Symbol, ohne Fläche (Zeile in der Eingabe)
+  final bool plain;
   final bool compact;
 
   @override
@@ -255,16 +258,16 @@ class OutputViewMenu extends StatelessWidget {
         ],
       ],
       child: Container(
-        height: 38,
+        height: plain ? 44 : 38,
         width: compact ? 38 : null,
         padding: EdgeInsets.symmetric(horizontal: compact ? 0 : 12),
-        decoration: BoxDecoration(
+        decoration: plain ? null : BoxDecoration(
           color: active ? scheme.primaryContainer : scheme.surface,
           borderRadius: BorderRadius.circular(99),
           border: AppColors.isSoft(context) ? null : Border.all(color: active ? scheme.primary.withValues(alpha: 0.5) : c.border),
         ),
         child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
-          Icon(outputViewIcon(view), size: 18, color: active ? scheme.primary : scheme.onSurface),
+          Icon(outputViewIcon(view), size: plain ? 22 : 18, color: active ? scheme.primary : scheme.onSurface),
           if (!compact) ...[
             const SizedBox(width: 6),
             Text(active ? OutputView.labels[view]! : 'Format',

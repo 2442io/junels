@@ -346,7 +346,10 @@ class _Card extends StatelessWidget {
 
 /// Knopf über der Eingabe (neben Gerät · Fragen · Format): zeigt und wechselt das Profil dieses Chats.
 class ProfileChip extends StatelessWidget {
-  const ProfileChip({super.key});
+  const ProfileChip({super.key, this.plain = false});
+
+  /// Nur das Symbol, ohne Fläche (Zeile in der Eingabe)
+  final bool plain;
 
   @override
   Widget build(BuildContext context) {
@@ -354,6 +357,15 @@ class ProfileChip extends StatelessWidget {
     final c = AppColors.of(context);
     final scheme = Theme.of(context).colorScheme;
     final own = app.profileSource(app.current) != 'default';
+    if (plain) {
+      return IconButton(
+        tooltip: '${tr('Assistent')}: ${tr(app.profileFor(app.current).name)}',
+        constraints: const BoxConstraints(minWidth: 38, minHeight: 44),
+        padding: EdgeInsets.zero,
+        icon: Icon(Icons.badge_outlined, size: 22, color: own ? c.mint : null),
+        onPressed: () => openProfilePicker(context),
+      );
+    }
     return Tooltip(
       message: tr('Agent für diesen Chat und Teams'),
       child: InkWell(
@@ -370,12 +382,12 @@ class ProfileChip extends StatelessWidget {
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Icon(Icons.badge_outlined, size: 18, color: own ? scheme.primary : scheme.onSurface),
             const SizedBox(width: 6),
-            ConstrainedBox(
+            Flexible(child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 160),
               child: Text(tr(app.profileFor(app.current).name),
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: own ? scheme.primary : scheme.onSurface)),
-            ),
+            )),
           ]),
         ),
       ),

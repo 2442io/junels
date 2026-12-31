@@ -65,6 +65,8 @@ import 'package:offline_agent/ui/mac_control_page.dart';
 import 'package:offline_agent/ui/guide_stage.dart';
 import 'package:offline_agent/ui/board_view.dart';
 import 'package:offline_agent/ui/today_view.dart';
+import 'package:offline_agent/ui/internet_menu.dart';
+import 'package:offline_agent/ui/profile_picker.dart';
 import 'package:offline_agent/ui/top_notice.dart';
 import 'package:offline_agent/ui/knowledge_page.dart';
 import 'package:offline_agent/ui/settings_page.dart';
@@ -890,7 +892,10 @@ void main() {
             await tester.tap(find.descendant(of: find.byType(QuickSheet), matching: find.text(tr('Agent'))).first);
           },
           // Im echten Fenster liegt die Seite über dem Startbild: „Agent“ ist dann der offene Bereich
-          'm_desktop_agent' => () async => ShellControls.pages.value = 2,
+          'm_desktop_agent' => () async {
+            ShellControls.pages.value = 2;
+            JunelsSeat.pageDepth = 2;
+          },
           'm_talk' => () async => app.conversation
             ..state.value = ConvState.speaking
             ..turns.value = [
@@ -995,6 +1000,9 @@ void main() {
         });
     final shots = <String, (Size, Widget)>{
       'b1_start': (const Size(412, 900), home()),
+      for (final k in ['b94_mac_zu', 'b94b_mac_plus', 'b94c_mac_wahl', 'b94d_mac_mehr', 'b94e_mac_bereich', 'b94f_mac_suche']) k: (const Size(1440, 900), home()),
+      for (final k in ['b95_tag_zu', 'b95b_plus', 'b95c_wahl']) k: (const Size(412, 900), home()),
+      'b95d_klein': (const Size(320, 640), home()),
       'b8_skills_seite': (const Size(412, 900), home()),
       for (final k in ['b50_neuer_chat', 'b51_antworten', 'b52_freigeben', 'b53_spaeter', 'b54_erledigt']) k: (Size(412, k == 'b50_neuer_chat' ? 900 : 1300), home()),
       'b55_mac_neu': (const Size(1440, 900), home()),
@@ -1704,6 +1712,56 @@ void main() {
           print('Bild-Dashboard: $what → $then, Karten $before→$after ${find.text(then).evaluate().isNotEmpty ? 'ok' : 'FEHLT error'}');
           if (k == 'b54_erledigt') await tester.tap(find.text('Rückgängig'));
           if (k == 'b54_erledigt') q.seen = DateTime.now();
+        },
+      for (final k in ['b94_mac_zu', 'b94b_mac_plus', 'b94c_mac_wahl', 'b94d_mac_mehr', 'b94e_mac_bereich', 'b94f_mac_suche', 'b95_tag_zu', 'b95b_plus', 'b95c_wahl', 'b95d_klein'])
+        k: () async {
+          Future<void> go([Finder? f]) async {
+            if (f != null) {
+              await tester.ensureVisible(f.first);
+              await tester.pump(const Duration(milliseconds: 100));
+              await tester.tap(f.first);
+            }
+            for (var i = 0; i < 10; i++) {
+              await tester.pump(const Duration(milliseconds: 100));
+            }
+          }
+
+          app.settings.dayClosed = false;
+          app.refreshUi();
+          await go();
+          var ok = true;
+          switch (k) {
+            case 'b94_mac_zu' || 'b95_tag_zu':
+              await go(find.byTooltip(tr('Dein Tag einklappen')));
+              ok = app.settings.dayClosed && find.byTooltip(tr('Dein Tag aufklappen')).evaluate().isNotEmpty;
+            case 'b94b_mac_plus':
+              await tester.longPress(find.byTooltip(tr('Mitschrift starten')).first);
+              await go();
+              ok = find.text(tr('Mitschrift starten')).evaluate().isNotEmpty;
+            case 'b94c_mac_wahl':
+              await go(find.byTooltip(tr('Vorlagen und gespeicherte Prompts')));
+              ok = find.byType(BottomSheet).evaluate().isNotEmpty && find.byType(ProfileChip).evaluate().length == 1;
+            case 'b94d_mac_mehr':
+              await go(find.byTooltip(tr('Antworten, später, beenden')));
+              ok = find.descendant(of: find.byType(BottomSheet), matching: find.byType(BoardCard)).evaluate().length == 1;
+            case 'b94e_mac_bereich':
+              await go(find.descendant(of: find.byType(MacSidebar), matching: find.text('Agent')));
+              await tester.enterText(find.descendant(of: find.byType(AreaPage), matching: find.byType(TextField)), 'Such mir einen Tisch');
+              await go();
+              ok = app.current == null && find.byTooltip(tr('Senden')).evaluate().isNotEmpty;
+            case 'b94f_mac_suche':
+              await go(find.byTooltip(tr('Sachen durchsuchen …')));
+              await tester.enterText(find.byType(HomeSearchField), 'wetter');
+              await go();
+              ok = find.byTooltip(tr('Suche schließen')).evaluate().isNotEmpty;
+              addTearDown(SachenBrowser.search.clear);
+            case _:
+              await go(find.text('Schreib oder sprich …'));
+              if (k == 'b95c_wahl') await go(find.byTooltip(tr('Skill einsetzen (oder / tippen)')));
+              ok = find.byType(InternetMenu).evaluate().length == 1;
+          }
+          // ignore: avoid_print
+          print('Bild-Start: $k ${ok ? 'ok' : 'FEHLT error'}');
         },
       'b91c_mac_zusatz': () async {
         await tester.tap(find.text(tr('Stand prüfen')).first);

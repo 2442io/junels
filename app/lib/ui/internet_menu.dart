@@ -10,7 +10,10 @@ import 'theme.dart';
 import '../l10n.dart';
 
 class InternetMenu extends StatelessWidget {
-  const InternetMenu({super.key, this.compact = false});
+  const InternetMenu({super.key, this.compact = false, this.plain = false});
+
+  /// Nur das Symbol, ohne Fläche (Zeile in der Eingabe)
+  final bool plain;
   final bool compact;
 
   static IconData iconFor(InternetMode m) => switch (m) {
@@ -36,16 +39,16 @@ class InternetMenu extends StatelessWidget {
     return PopupMenuButton<InternetMode>(
       tooltip: offline ? tr('Kein Netz – Belvin antwortet mit dem Modell auf dem Gerät') : 'Internet: ${mode.label}',
       child: Container(
-        height: 38,
+        height: plain ? 44 : 38,
         width: compact ? 38 : null,
         padding: EdgeInsets.symmetric(horizontal: compact ? 0 : 12),
-        decoration: BoxDecoration(
+        decoration: plain ? null : BoxDecoration(
           color: mode == InternetMode.allowed ? c.amberSoft : scheme.surface,
           borderRadius: BorderRadius.circular(99),
           border: AppColors.isSoft(context) ? null : Border.all(color: mode == InternetMode.allowed ? c.amber.withValues(alpha: 0.5) : c.border),
         ),
         child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
-          Icon(offline ? Icons.wifi_off : iconFor(mode), size: 18, color: color),
+          Icon(offline ? Icons.wifi_off : iconFor(mode), size: plain ? 22 : 18, color: color),
           if (!compact) const SizedBox(width: 6),
           if (!compact)
             Text(offline ? tr('Kein Netz') : switch (mode) {
@@ -98,11 +101,21 @@ class InternetMenu extends StatelessWidget {
 
 /// KI-Modus für diesen Chat: Am Gerät, On-Prem, Cloud oder Hybrid.
 class AiModeMenu extends StatelessWidget {
-  const AiModeMenu({super.key, this.compact = false, this.target});
+  const AiModeMenu({super.key, this.compact = false, this.plain = false, this.target});
+
+  /// Nur das Symbol, ohne Fläche (Zeile in der Eingabe)
+  final bool plain;
   final bool compact;
 
   /// Chat, für den der Modus gilt (Standard: der offene Chat; im Gespräch: dessen Chat)
   final Conversation? target;
+
+  static String short(AppController app, [Conversation? conv]) => switch (app.routingOf(conv ?? app.current)) {
+        'onprem' => 'On-Prem',
+        'cloud' => tr('Cloud'),
+        'hybrid' => 'Hybrid',
+        _ => tr('Gerät'),
+      };
 
   static IconData iconFor(String mode) => switch (mode) {
         'onprem' => Icons.dns_outlined,
@@ -119,12 +132,7 @@ class AiModeMenu extends StatelessWidget {
     final conv = target ?? app.current;
     final own = conv?.routing;
     final effective = own ?? (app.settings.routing == 'hybrid' ? 'hybrid-${app.settings.hybridTarget}' : app.settings.routing);
-    final short = switch (app.routingOf(conv)) {
-      'onprem' => 'On-Prem',
-      'cloud' => tr('Cloud'),
-      'hybrid' => 'Hybrid',
-      _ => tr('Gerät'),
-    };
+    final short = AiModeMenu.short(app, conv);
     final color = switch (app.routingOf(conv)) {
       'cloud' => c.blue,
       'onprem' => c.violet,
@@ -145,7 +153,7 @@ class AiModeMenu extends StatelessWidget {
         );
     final hasOnPrem = app.onPremProvider != null, hasCloud = app.cloudProvider != null;
     return PopupMenuButton<String>(
-      tooltip: 'KI-Modus: ${AppController.routingName(effective)}',
+      tooltip: ['KI-Modus: ${AppController.routingName(effective)}', if (plain && app.routingLabel != null) app.routingLabel!].join('\n'),
       onSelected: (v) {
         if (v == '__settings') {
           openSettings(context, section: 'providers');
@@ -178,16 +186,16 @@ class AiModeMenu extends StatelessWidget {
         ),
       ],
       child: Container(
-        height: 38,
+        height: plain ? 44 : 38,
         width: compact ? 38 : null,
         padding: EdgeInsets.symmetric(horizontal: compact ? 0 : 12),
-        decoration: BoxDecoration(
+        decoration: plain ? null : BoxDecoration(
           color: scheme.surface,
           borderRadius: BorderRadius.circular(99),
           border: AppColors.isSoft(context) ? null : Border.all(color: own != null ? color.withValues(alpha: 0.6) : c.border),
         ),
         child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
-          Icon(iconFor(effective), size: 18, color: color),
+          Icon(iconFor(effective), size: plain ? 22 : 18, color: color),
           if (!compact) ...[
             const SizedBox(width: 6),
             Text(short, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: color)),

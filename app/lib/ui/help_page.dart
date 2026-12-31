@@ -267,7 +267,7 @@ Bestimmt, wie viel Text das Modell auf einmal sieht. „Auto“ wählt den grö�
 
 **Mehrere Chats** – während eine Antwort entsteht, kannst du andere Chats öffnen. Nachrichten dort warten und werden danach beantwortet. Bist du nicht dabei, bekommst du eine Push-Nachricht, sobald der Agent fertig ist.
 
-**Sachen finden** – auf dem Startbild unter den Karten durchsucht „Sachen durchsuchen …“ Titel und Inhalte; die Reiter darunter (Alle, Angeheftet, Ordner) grenzen ein. Lange drücken öffnet das Menü einer Sache oder eines Ordners. Nach 30 Minuten ohne Nutzung startet die App mit einem neuen Chat.''',
+**Sachen finden** – auf der Startseite bei „Deine Sachen“ durchsucht die Lupe Titel und Inhalte; die Ordner daneben grenzen ein. Lange drücken öffnet das Menü einer Sache oder eines Ordners. Nach 30 Minuten ohne Nutzung startet die App mit einem neuen Chat.''',
   ),
 
   // ---------------------------------------------------------------------- Chat
@@ -351,7 +351,7 @@ Auf großen Bildschirmen blendest du den Bereich mit dem Symbol oben rechts ein 
     keywords: 'skill skills eingaben prompt anweisung formular automatisierung geplant zeitplan beobachten ablauf gadget fähigkeit befehl slash anleitung werkzeuge vorlage wiederverwenden skill.md claude',
     body: '''Ein **Skill** sagt Belvin, *wann* und *wie* es eine Aufgabe erledigt, und welche Werkzeuge es dafür nutzen darf.
 
-**Nutzen:** Im Chat „/“ tippen – passende Skills erscheinen über dem Eingabefeld (auch im ⚡-Menü). Beispiel: „/praesentation Peru-Reise, 8 Folien“. Eigene Skills mit „Automatisch erkennen“ nutzt Belvin von selbst, wenn deine Nachricht zur Beschreibung passt. Unter der Antwort steht dann „Skill: …“.
+**Nutzen:** Im Chat „/“ tippen – passende Skills erscheinen über dem Eingabefeld (oder das Puzzle-Symbol im Feld). Beispiel: „/praesentation Peru-Reise, 8 Folien“. Eigene Skills mit „Automatisch erkennen“ nutzt Belvin von selbst, wenn deine Nachricht zur Beschreibung passt. Unter der Antwort steht dann „Skill: …“.
 
 **Ein Skill für alles:** Skills, geplante Aufgaben, Beobachtungen und Abläufe sind dasselbe – ein Skill. Er kann **Eingaben** haben (beim Start abgefragt), einen **Zeitplan**, etwas **beobachten** oder ein **Ablauf** sein. In Agent → Skills filterst du danach.
 
@@ -965,7 +965,7 @@ Unter jeder Antwort steht, welches Modell geantwortet hat. Einstellen und Modell
     summary: 'Verhalten des Agenten und seine Werkzeuge einstellen.',
     open: 'settings:agent',
     keywords: 'profil pro chat ordner system prompt werkzeuge tools temperatur schritte modell internet team teams agenten gruppe leitung prüfer goldfisch elefant mitglieder',
-    body: '''**Teams aus Agent-Profilen:** über der Eingabe auf **Agent** tippen → Abschnitt *Teams* (oder Einstellungen → KI: Chat, Voice & Agent → Reiter Agent → Profil → Teams) → *Neues Team* (oder das gewählte Profil mit *zu Team* in ein Team setzen). Höchstens 8 Agents je Team; schreib zu jedem, wofür es zuständig ist. Starten in der Team-Karte oder im Chat mit **/teamname Auftrag** (so auch als geplante Aufgabe). **Zwischenberichte:** Sobald ein Mitglied fertig ist, tippst du in der Team-Karte auf seine Karte und liest seinen Bericht – auch während die übrigen noch arbeiten; bei früheren Aufträgen über das Blatt-Symbol im Verlauf. Die Leitung verteilt, jedes Mitglied arbeitet mit seinem Profil, die Leitung fügt zusammen – am Ende liest ein **Prüfer ohne Vorwissen** nur Auftrag und Ergebnis und nennt Mängel, dann wird einmal nachgebessert. Mit **Darf** schaltest du je Mitglied frei: E-Mail und WhatsApp entwerfen (raus geht es erst mit deiner Freigabe im Chat), Termine eintragen, Dateien erstellen. Kaufen und Bezahlen gibt es im Team nicht.
+    body: '''**Teams aus Agent-Profilen:** in der Eingabe auf das Ausweis-Symbol (**Assistent**) tippen → Abschnitt *Teams* (oder Einstellungen → KI: Chat, Voice & Agent → Reiter Agent → Profil → Teams) → *Neues Team* (oder das gewählte Profil mit *zu Team* in ein Team setzen). Höchstens 8 Agents je Team; schreib zu jedem, wofür es zuständig ist. Starten in der Team-Karte oder im Chat mit **/teamname Auftrag** (so auch als geplante Aufgabe). **Zwischenberichte:** Sobald ein Mitglied fertig ist, tippst du in der Team-Karte auf seine Karte und liest seinen Bericht – auch während die übrigen noch arbeiten; bei früheren Aufträgen über das Blatt-Symbol im Verlauf. Die Leitung verteilt, jedes Mitglied arbeitet mit seinem Profil, die Leitung fügt zusammen – am Ende liest ein **Prüfer ohne Vorwissen** nur Auftrag und Ergebnis und nennt Mängel, dann wird einmal nachgebessert. Mit **Darf** schaltest du je Mitglied frei: E-Mail und WhatsApp entwerfen (raus geht es erst mit deiner Freigabe im Chat), Termine eintragen, Dateien erstellen. Kaufen und Bezahlen gibt es im Team nicht.
 
 **System-Prompt verbessern:** Im Agent-Profil unter dem System-Prompt *Mit KI verbessern* – mit Rückgängig.
 

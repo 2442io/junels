@@ -16,7 +16,7 @@ import 'board_view.dart';
 import 'chat_style.dart';
 import 'guardrails_page.dart';
 import 'first_task.dart' show openFirstTask;
-import 'floating_junels.dart' show junelsFloating;
+import 'home_parts.dart';
 import 'junels_figure.dart';
 import 'nav.dart';
 import 'sidebar.dart';
@@ -27,18 +27,15 @@ import 'weather_card.dart';
 import 'web_settings.dart';
 
 class TodayPanel extends StatelessWidget {
-  const TodayPanel({super.key, required this.app, required this.greet, this.compact = false, this.recent = 6, this.onAll});
+  const TodayPanel({super.key, required this.app, required this.greet, this.compact = false, this.wide = false});
   final AppController app;
   final String greet;
 
   /// Schmale Spalte (Seitenleiste am Mac): kleinere Schrift.
   final bool compact;
 
-  /// So viele Sachen stehen unter „Zuletzt“; der Rest liegt hinter „Alle zeigen“.
-  final int recent;
-
-  /// „Alle zeigen“: die ganze Liste mit Suche und Ordnern öffnen.
-  final VoidCallback? onAll;
+  /// Mac: drei Karten nebeneinander und „Dein Tag“ als Spalte rechts.
+  final bool wide;
 
   /// Die Uhr des Startbilds (in Tests stellbar).
   static DateTime Function() clock = DateTime.now;
@@ -163,36 +160,6 @@ class TodayPanel extends StatelessWidget {
           onTap: () => openSection(context, AppSection.tasks),
         ));
       }
-    } else if (now.hour >= 18) {
-      // Abends: was heute fertig wurde – nur gezählt, was wirklich in deinen Sachen steht
-      final done = [
-        for (final x in doneToday(app.conversations.where((x) => !AppController.isRoutineChat(x)), now: now))
-          if (!app.isLocked(x) && (app.hintFor(x) == ChatHint.none || app.hintFor(x) == ChatHint.answer)) x,
-      ];
-      final auto = feedConv == null ? 0 : feedConv.entries.where((e) => e.role == 'assistant' && e.error == null && _sameDay(e.time, now)).length;
-      if (done.isNotEmpty || auto > 0) {
-        final names = [for (final x in done.take(3)) tr(x.title)];
-        cards.add(SacheCard(
-          check: true,
-          tone: c.mint,
-          kicker: tr('Dein Tag'),
-          title: done.isEmpty
-              ? (auto == 1 ? tr('Heute lief eine Aufgabe von selbst') : '${tr('Heute liefen')} $auto ${tr('Aufgaben von selbst')}')
-              : (done.length == 1 ? tr('Heute habe ich eine Sache für dich erledigt') : '${tr('Heute habe ich')} ${done.length} ${tr('Sachen für dich erledigt')}'),
-          sub: [
-            ...names,
-            if (done.length > 3) '+${done.length - 3}',
-            if (done.isNotEmpty && auto > 0) '$auto ${tr('von selbst')}',
-          ].join(' · '),
-          compact: compact,
-          onTap: done.isEmpty
-              ? () {
-                  app.openFeed();
-                  context.getInheritedWidgetOfExactType<ShellNav>()?.go(AppSection.chat);
-                }
-              : (done.length == 1 ? () => open(done.first) : (onAll ?? () => open(done.first))),
-        ));
-      }
     }
     // höchstens ein Vorschlag auf einmal; die Morgen-Übersicht steht nicht doppelt da
     final tip = suggested ? null : _tip(context, skip: briefing);
@@ -201,20 +168,34 @@ class TodayPanel extends StatelessWidget {
     final tight = app.tightBudget;
     final first = app.firstSteps;
     final needsModel = first.any((s) => s.$1 == 'model' && !s.$2);
-    Widget gap(Widget w) => Padding(padding: const EdgeInsets.only(top: 12), child: w);
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _header(context, items.length),
-      if (!app.canChat && !first.any((s) => s.$1 == 'model')) ...[
-        const SizedBox(height: 14),
-        Align(
+    Widget gap(Widget w) => Padding(padding: const EdgeInsets.only(bottom: 14), child: w);
+
+    // Was heute fertig wurde – nur gezählt, was wirklich in deinen Sachen steht
+    final done = [
+      for (final x in doneToday(app.conversations.where((x) => !AppController.isRoutineChat(x)), now: now))
+        if (!app.isLocked(x) && (app.hintFor(x) == ChatHint.none || app.hintFor(x) == ChatHint.answer)) x,
+    ].length;
+    final line = done > 0
+        ? (done == 1 ? tr('Heute habe ich eine Sache für dich erledigt') : '${tr('Heute habe ich')} $done ${tr('Sachen für dich erledigt')}')
+        : (items.isEmpty ? tr('Sag oder schreib, was du brauchst') : '');
+    final name = app.settings.callName.trim().split(RegExp(r'\s+')).first;
+
+    final lanes = laneItems(items);
+    final inLane = {for (final i in lanes.values) i.id};
+    final rest = [for (final i in [...work, ...fresh]) if (!inLane.contains(i.id)) i];
+    final timeline = homeTimeline(app);
+    final rail = DayRail(app: app, wide: wide, entries: dayEntries(app, timeline, items, now, before: wide ? 3 : 1, after: wide ? 3 : 2));
+
+    final left = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (!app.canChat && !first.any((s) => s.$1 == 'model'))
+        gap(Align(
           alignment: Alignment.centerLeft,
           child: FilledButton.icon(
             onPressed: () => openSystemCheck(context),
             icon: const Icon(Icons.speed_outlined, size: 18),
             label: Text(tr('Systemcheck & Modell laden')),
           ),
-        ),
-      ],
+        )),
       if (tight != null)
         gap(SacheCard(
           tone: c.amber,
@@ -230,17 +211,28 @@ class TodayPanel extends StatelessWidget {
         )),
       // Ohne Modell geht nichts: dann stehen die ersten Schritte ganz oben
       if (first.isNotEmpty && (needsModel || need.isEmpty)) gap(FirstStepsCard(app: app, steps: first)),
-      BoardSection(key: const ValueKey('need'), title: tr('Wartet auf dich'), items: need, card: card),
+      // Das eine, das dich als Nächstes braucht; der Rest klappt auf
+      if (need.isNotEmpty) BoardSection(key: const ValueKey('need'), title: tr('Wartet auf dich'), items: need, card: card, first: 1, bare: true),
       if (first.isNotEmpty && !needsModel && need.isNotEmpty) gap(FirstStepsCard(app: app, steps: first)),
-      BoardSection(key: const ValueKey('work'), title: tr('Läuft gerade'), items: work, card: card),
-      BoardSection(key: const ValueKey('fresh'), title: tr('Neu für dich'), items: fresh, card: card, first: 3),
-      if (cards.isNotEmpty) const SizedBox(height: 14),
+      HomeLanes(app: app, items: lanes, timeline: timeline, wide: wide, skip: {for (final i in need) if (i.conv != null) i.conv!.id}),
+      if (rest.isNotEmpty) BoardSection(key: const ValueKey('rest'), title: tr('Außerdem neu oder in Arbeit'), items: rest, card: card, first: 0, bare: true),
+      const SizedBox(height: 12),
       for (final (i, w) in cards.indexed) Padding(padding: const EdgeInsets.only(bottom: 10), child: Appear(delay: i * 70, child: w)),
-      // Alle Sachen auf derselben Seite: Suche, Themen-Reiter, Liste
-      if (app.conversations.isNotEmpty) ...[
-        const SizedBox(height: 10),
-        SachenBrowser(app: app, shown: {for (final i in items) if (i.conv != null) i.conv!.id}, row: _row),
-      ],
+      if (!wide) ...[rail, const SizedBox(height: 14)],
+      // Alle Sachen auf derselben Seite: Ordner, Suche, Liste
+      if (app.conversations.isNotEmpty) SachenBrowser(app: app, shown: {for (final i in items) if (i.conv != null) i.conv!.id}, row: _row),
+    ]);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      HomeHead(app: app, wide: wide, greet: wide && name.isNotEmpty ? '$greet, $name' : greet, sub: line.isEmpty ? '' : '$line.', weather: _weather(context)),
+      SizedBox(height: wide ? 22 : 14),
+      if (wide)
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(child: left),
+          const SizedBox(width: 20),
+          SizedBox(width: app.settings.dayClosed ? DayRail.closedWidth : DayRail.openWidth, child: rail),
+        ])
+      else
+        left,
     ]);
   }
 
@@ -258,7 +250,6 @@ class TodayPanel extends StatelessWidget {
   }
 
   static const _days = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
-  static const _months = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 
   /// Das jüngste Wetter aus deinen Sachen (höchstens sechs Stunden alt) – samt der Sache, aus der es stammt.
   static (Map<String, dynamic>, DateTime, Conversation)? latestWeather(Iterable<Conversation> convs, {DateTime? now, Duration maxAge = const Duration(hours: 6)}) {
@@ -276,137 +267,56 @@ class TodayPanel extends StatelessWidget {
     return best;
   }
 
-  /// Kopf des Startbilds: der Himmel von heute (Wetter, falls du es heute schon geholt hast – sonst nur die Tageszeit),
-  /// Datum und der nächste Termin.
-  Widget _header(BuildContext context, int total) {
-    final c = AppColors.of(context);
+  /// Das Wetter als eine Zeile – das frischere aus Standort und deiner letzten Wetter-Frage.
+  Widget? _weather(BuildContext context) {
     final now = clock();
     var w = latestWeather(app.conversations, now: now);
-    // Wetter für den Standort (von selbst geholt), wenn es frischer ist als die letzte Wetter-Antwort
     final sky = app.skyWeather, skyAt = app.skyWeatherAt;
     final own = sky != null && skyAt != null && now.difference(skyAt) <= const Duration(hours: 6) && (w == null || skyAt.isAfter(w.$2));
     if (own) w = (sky, skyAt, Conversation(id: '', title: ''));
-    final days = w == null ? const <Map<String, dynamic>>[] : [for (final d in (w.$1['days'] as List? ?? const [])) (d as Map).cast<String, dynamic>()];
+    if (w == null) {
+      if (!app.canChat) return null;
+      // einmal tippen: ab dann holt Belvin das Wetter für deinen Standort von selbst
+      return TextButton.icon(
+        style: TextButton.styleFrom(minimumSize: const Size(0, 44), foregroundColor: Theme.of(context).colorScheme.onSurface, padding: const EdgeInsets.symmetric(horizontal: 8)),
+        icon: const Icon(Icons.wb_cloudy_outlined, size: 21),
+        label: Text(tr(app.settings.autoWeather ? 'Wetter für heute holen' : 'Wetter für meinen Standort'), maxLines: 1, overflow: TextOverflow.ellipsis),
+        onPressed: () async {
+          if (app.settings.autoWeather) {
+            app.send(tr('Wie wird das Wetter heute?'));
+            return;
+          }
+          final messenger = ScaffoldMessenger.of(context);
+          final err = await app.setAutoWeather(true);
+          messenger.showSnackBar(SnackBar(
+              content: Text(err == null
+                  ? tr('Ab jetzt holt Belvin das Wetter für deinen Standort von selbst. Abschalten: Einstellungen.')
+                  : '${tr('Wetter für den Standort eingeschaltet, aber')}: ${tr(err)}')));
+        },
+      );
+    }
+    final days = [for (final d in (w.$1['days'] as List? ?? const [])) (d as Map).cast<String, dynamic>()];
     final day = days.isEmpty ? null : days.first;
-    final temp = w == null ? null : ((w.$1['now'] as num?) ?? (day?['max'] as num?))?.round();
-    final kind = w == null ? null : '${w.$1['nowKind'] ?? day?['kind'] ?? 'cloud'}';
-    final date = '${tr(_days[now.weekday - 1])}, ${now.day}${isEnglish ? '' : '.'} ${tr(_months[now.month - 1])}';
-    const ink = Colors.white;
-    final soft = Colors.white.withValues(alpha: 0.82);
-    final night = now.hour < 6 || now.hour >= 20;
-    final ev = app.nextEvent;
-    final event = ev == null || !ev.end.isAfter(now) || !_sameDay(ev.begin, now) ? null : ev;
-    final auto = app.nextAutomatic(now);
-    Widget eventLine() => Padding(
-          padding: const EdgeInsets.only(top: 6),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            const Icon(Icons.event_outlined, size: 15, color: ink),
-            const SizedBox(width: 5),
-            Flexible(
-              child: Text(
-                '${event!.begin.isAfter(now) ? '${event.begin.hour.toString().padLeft(2, '0')}:${event.begin.minute.toString().padLeft(2, '0')}' : tr('Jetzt')} ${eventLabel(event.title)}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: ink),
-              ),
-            ),
-          ]),
-        );
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      SkyScene(
-        kind: kind,
-        hour: now.hour + now.minute / 60,
-        // Belvin steht selbst im Himmel – gekleidet nach Wetter, Jahreszeit und Festtag. Schwebt die Figur frei
-        // (vom Nutzer verschoben), gibt es sie schon – dann keine zweite im Himmel (sie trägt dieselbe Aufmachung).
-        corner: junelsFloating.value && app.settings.junelsDock.isNotEmpty ? null : JunelsFigure(mood: JunelsMood.idle, size: compact ? 48 : 58, playful: true, greet: true, look: JunelsLook.of(kind, now, night: night, wind: w?.$1['wind'] as num?)),
-        onTap: w == null
-            ? null
-            : () {
-                if (own) {
-                  app.send(tr('Wie wird das Wetter heute?'));
-                  return;
-                }
-                app.selectConversation(w!.$3);
-                context.getInheritedWidgetOfExactType<ShellNav>()?.go(AppSection.chat);
-              },
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-          Text(w != null && temp != null ? date : '${now.day}${isEnglish ? '' : '.'} ${tr(_months[now.month - 1])}',
-              maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: soft)),
-          if (w != null && temp != null) ...[
-            Text('$temp°', style: TextStyle(fontSize: compact ? 34 : 42, fontWeight: FontWeight.w700, height: 1.1, color: ink)),
-            Text(
-              [
-                if ('${day?['text'] ?? ''}'.isNotEmpty) '${day!['text']}'.replaceFirstMapped(RegExp(r'^.'), (m) => m.group(0)!.toUpperCase()),
-                if ('${w.$1['place'] ?? ''}'.isNotEmpty) '${w.$1['place']}',
-                '${tr('Stand')} ${when(w.$2, now: now)}',
-              ].join(' · '),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 12.5, height: 1.35, color: soft),
-            ),
-            if (event != null) eventLine(),
-          ] else ...[
-            Text(tr(_days[now.weekday - 1]), style: TextStyle(fontSize: compact ? 26 : 32, fontWeight: FontWeight.w700, height: 1.2, letterSpacing: -0.3, color: ink)),
-            const SizedBox(height: 6),
-            if (app.canChat)
-              InkWell(
-                borderRadius: BorderRadius.circular(16),
-                // einmal tippen: ab dann holt Belvin das Wetter für deinen Standort von selbst
-                onTap: () async {
-                  if (app.settings.autoWeather) {
-                    app.send(tr('Wie wird das Wetter heute?'));
-                    return;
-                  }
-                  final messenger = ScaffoldMessenger.of(context);
-                  final err = await app.setAutoWeather(true);
-                  messenger.showSnackBar(SnackBar(
-                      content: Text(err == null
-                          ? tr('Ab jetzt holt Belvin das Wetter für deinen Standort von selbst. Abschalten: Einstellungen.')
-                          : '${tr('Wetter für den Standort eingeschaltet, aber')}: ${tr(err)}')));
-                },
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-                  decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(16)),
-                  child: Text(tr(app.settings.autoWeather ? 'Wetter für heute holen' : 'Wetter für meinen Standort'), style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: ink)),
-                ),
-              ),
-            if (event != null) eventLine(),
-          ],
-        ]),
+    final temp = ((w.$1['now'] as num?) ?? (day?['max'] as num?))?.round();
+    if (temp == null) return null;
+    final place = '${w.$1['place'] ?? ''}', text = '${day?['text'] ?? ''}'.trim();
+    return Tooltip(
+      message: '${tr('Stand')} ${when(w.$2, now: now)}',
+      child: WeatherLine(
+        kind: '${w.$1['nowKind'] ?? day?['kind'] ?? 'cloud'}',
+        temp: temp,
+        night: now.hour < 6 || now.hour >= 20,
+        text: [if (text.isNotEmpty) text, if (place.isNotEmpty) '${tr('in')} $place'].join(' '),
+        onTap: () {
+          if (own) {
+            app.send(tr('Wie wird das Wetter heute?'));
+            return;
+          }
+          app.selectConversation(w!.$3);
+          context.getInheritedWidgetOfExactType<ShellNav>()?.go(AppSection.chat);
+        },
       ),
-      const SizedBox(height: 12),
-      if (total == 0)
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: Text(tr('Alles erledigt. Sag oder schreib, was du brauchst.'), style: TextStyle(fontSize: 15, color: c.muted)),
-        ),
-      if (auto != null)
-        Padding(
-          padding: const EdgeInsets.only(top: 6),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(12),
-            onTap: () => openSection(context, AppSection.tasks),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-              child: Row(children: [
-                Icon(Icons.schedule, size: 15, color: c.muted),
-                const SizedBox(width: 6),
-                Flexible(
-                  child: Text.rich(
-                    TextSpan(children: [
-                      TextSpan(text: '${tr('Als Nächstes von selbst')}: '),
-                      TextSpan(text: '${whenNext(auto.$2, now: now)} · ${tr(auto.$1)}', style: TextStyle(fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface)),
-                    ]),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 12.5, color: c.muted),
-                  ),
-                ),
-              ]),
-            ),
-          ),
-        ),
-    ]);
+    );
   }
 
   /// Belvin meldet sich von selbst – höchstens ein Vorschlag, aus echten Daten:
@@ -608,7 +518,7 @@ class TodayPanel extends StatelessWidget {
         ? ''
         : pending != null
             ? [if (who.isNotEmpty) '${tr('an')} $who', if ((pending['subject'] ?? '').isNotEmpty) pending['subject']!].join(' · ')
-            : (h == ChatHint.question || h == ChatHint.error ? snippet(x, max: 70) : when(x.updated));
+            : snippet(x, max: 90);
     final mark = h != ChatHint.none || x.private ? null : styleMark(context, icon: x.icon, color: x.color, size: 18);
     return _SacheRow(
       icon: icon,
@@ -616,6 +526,7 @@ class TodayPanel extends StatelessWidget {
       tone: tone,
       title: locked ? tr('Privater Chat') : tr(x.title),
       sub: [if (state.isNotEmpty) state, if (detail.isNotEmpty) detail].join(' · '),
+      trail: when(x.updated),
       busy: h == ChatHint.running,
       pinned: x.pinned,
       selected: app.current?.id == x.id,
@@ -631,11 +542,11 @@ class TodayPanel extends StatelessWidget {
 
 class _SacheRow extends StatelessWidget {
   const _SacheRow(
-      {required this.icon, required this.tone, required this.title, required this.sub, required this.onTap, this.onLongPress, this.mark, this.busy = false, this.pinned = false, this.selected = false});
+      {required this.icon, required this.tone, required this.title, required this.sub, required this.onTap, this.trail = '', this.onLongPress, this.mark, this.busy = false, this.pinned = false, this.selected = false});
   final IconData icon;
   final Widget? mark;
   final Color tone;
-  final String title, sub;
+  final String title, sub, trail;
   final VoidCallback onTap;
   final VoidCallback? onLongPress;
   final bool busy, pinned, selected;
@@ -649,21 +560,22 @@ class _SacheRow extends StatelessWidget {
       onLongPress: onLongPress,
       onSecondaryTap: onLongPress,
       child: Container(
-        constraints: const BoxConstraints(minHeight: 56),
+        constraints: const BoxConstraints(minHeight: 64),
         color: selected ? c.mint.withValues(alpha: 0.14) : null,
-        padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
+        padding: const EdgeInsets.fromLTRB(18, 9, 16, 9),
         child: Row(children: [
-          SizedBox(width: 24, child: mark ?? Icon(icon, size: 19, color: tone)),
-          const SizedBox(width: 12),
+          SizedBox(width: 24, child: mark ?? Icon(icon, size: 22, color: tone)),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: scheme.onSurface)),
+              Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 16, height: 1.3, fontWeight: FontWeight.w500, color: scheme.onSurface)),
               if (sub.isNotEmpty) ...[
                 const SizedBox(height: 2),
-                Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: c.muted)),
+                Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14.5, color: c.muted)),
               ],
             ]),
           ),
+          if (trail.isNotEmpty && !busy) ...[const SizedBox(width: 12), Text(trail, style: TextStyle(fontSize: 14, color: c.muted))],
           if (busy) ...[
             const SizedBox(width: 10),
             const SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 2)),
@@ -1258,7 +1170,9 @@ class SachenBrowser extends StatefulWidget {
 class _SachenBrowserState extends State<SachenBrowser> {
   final _listKey = GlobalKey();
   String get _q => SachenBrowser.search.text;
-  int _limit = 8;
+  static const _few = 4;
+  int _limit = _few;
+  bool _searching = false;
 
   @override
   void initState() {
@@ -1278,7 +1192,10 @@ class _SachenBrowserState extends State<SachenBrowser> {
 
   void _onQuery() {
     if (!mounted) return;
-    setState(() => _limit = 8);
+    setState(() {
+      _limit = SachenBrowser.tab.isEmpty && _q.trim().isEmpty ? _few : 8;
+      if (_q.trim().isNotEmpty) _searching = true;
+    });
     // Ergebnisse sichtbar machen
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final ctx = _listKey.currentContext;
@@ -1289,14 +1206,18 @@ class _SachenBrowserState extends State<SachenBrowser> {
   }
 
   void _onFocusRequest() {
+    if (mounted) setState(() => _searching = true);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) SachenBrowser.searchFocus.requestFocus();
+      if (!mounted) return;
+      SachenBrowser.searchFocus.requestFocus();
+      final ctx = _listKey.currentContext;
+      if (ctx != null) Scrollable.ensureVisible(ctx, alignment: 0.3);
     });
   }
 
   void _select(String t) => setState(() {
         SachenBrowser.tab = t;
-        _limit = 8;
+        _limit = t.isEmpty ? _few : 8;
       });
 
   bool _matches(Conversation x, String q) {
@@ -1327,8 +1248,8 @@ class _SachenBrowserState extends State<SachenBrowser> {
 
     // ---- Liste des Reiters
     var list = switch (tab) {
-      // „Alle“ ohne Suche: keine Liste – die letzten Sachen stehen oben als Reiter
-      '' => q.isEmpty ? <Conversation>[] : app.conversations.toList(),
+      // „Alle“ ohne Suche: die letzten Sachen – was oben schon als Karte steht, nicht doppelt
+      '' => q.isEmpty ? normal.where((x) => x.entries.isNotEmpty && !widget.shown.contains(x.id) && x.id != AppController.feedId).toList() : app.conversations.toList(),
       '#pin' => pinned,
       _ => normal.where((x) => AppController.inFolder(x.folder, tab)).toList(),
     };
@@ -1343,7 +1264,16 @@ class _SachenBrowserState extends State<SachenBrowser> {
 
     Widget folderLead(String f, {double size = 16}) => FolderBar.lead(context, app, f, size: size);
 
-    Widget block(List<Widget> rows) => Material(
+    // Weiches Design: jede Sache eine eigene Fläche
+    Widget block(List<Widget> rows) => AppColors.isSoft(context)
+        ? Column(children: [
+            for (final r in rows)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Material(color: scheme.surface, borderRadius: BorderRadius.circular(24), clipBehavior: Clip.antiAlias, child: r),
+              ),
+          ])
+        : Material(
           color: scheme.surface,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: BorderSide(color: c.border)),
           clipBehavior: Clip.antiAlias,
@@ -1399,7 +1329,33 @@ class _SachenBrowserState extends State<SachenBrowser> {
       for (final x in list.take(_limit)) item(x),
     ];
 
+    final folderBar = FolderBar(home: true, padding: desk ? EdgeInsets.zero : const EdgeInsets.only(bottom: 8), end: desk);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      SizedBox(
+        height: 48,
+        child: Row(children: [
+          if (_searching)
+            const Expanded(child: HomeSearchField())
+          else ...[
+            Text(tr('Deine Sachen'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+            const SizedBox(width: 16),
+            Expanded(child: desk ? folderBar : const SizedBox.shrink()),
+          ],
+          IconButton(
+            tooltip: _searching ? tr('Suche schließen') : tr('Sachen durchsuchen …'),
+            icon: Icon(_searching ? Icons.close : Icons.search, size: 22),
+            onPressed: () {
+              if (_searching) {
+                SachenBrowser.search.clear();
+                setState(() => _searching = false);
+              } else {
+                SachenBrowser.focusRequest.value++;
+              }
+            },
+          ),
+        ]),
+      ),
+      if (!desk && !_searching) folderBar,
       // ---- Themen als Reiter
       if (folderTab)
         Padding(
@@ -1487,7 +1443,11 @@ class HomeSearchField extends StatelessWidget {
 /// Ordner-Leiste unter den Chat-Reitern – immer erreichbar, egal welcher Reiter offen ist.
 /// Ein Ordner zeigt seinen Inhalt auf der Übersicht; am Mac lassen sich Sachen auf einen Ordner ziehen.
 class FolderBar extends StatelessWidget {
-  const FolderBar({super.key, required this.home});
+  const FolderBar({super.key, required this.home, this.padding = const EdgeInsets.fromLTRB(12, 6, 12, 2), this.end = false});
+  final EdgeInsets padding;
+
+  /// Rechtsbündig (Mac: neben der Überschrift)
+  final bool end;
 
   /// Die Übersicht ist offen (dann ist der gewählte Ordner markiert).
   final bool home;
@@ -1534,16 +1494,16 @@ class FolderBar extends StatelessWidget {
                   onLongPress: onMenu,
                   onSecondaryTap: onMenu,
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                       if (lead != null) ...[lead, const SizedBox(width: 6)],
-                      Text(label, style: TextStyle(fontSize: 13, fontWeight: on ? FontWeight.w700 : FontWeight.w500, color: on ? c.mint : scheme.onSurface)),
-                      if (count != null) ...[const SizedBox(width: 5), Text(count, style: TextStyle(fontFamily: Ui.mono, fontSize: 10.5, color: c.faint))],
+                      Text(label, style: TextStyle(fontSize: 14.5, fontWeight: on ? FontWeight.w600 : FontWeight.w500, color: on ? c.mint : scheme.onSurface)),
+                      if (count != null) ...[const SizedBox(width: 5), Text(count, style: TextStyle(fontSize: 13, color: c.muted))],
                     ]),
                   ),
                 ),
               );
-          final w = SizedBox(height: 30, child: (!desk || (dropFolder == null && !dropTop))
+          final w = SizedBox(height: 40, child: (!desk || (dropFolder == null && !dropTop))
               ? pill(false)
               : DragTarget<String>(
                   onWillAcceptWithDetails: (d) => app.conversations.any((x) => x.id == d.data && x.folder != dropFolder),
@@ -1596,7 +1556,7 @@ class FolderBar extends StatelessWidget {
             },
           ),
         ];
-        return Align(alignment: Alignment.centerLeft, child: HScroll(padding: const EdgeInsets.fromLTRB(12, 6, 12, 2), children: chips));
+        return Align(alignment: end ? Alignment.centerRight : Alignment.centerLeft, child: HScroll(padding: padding, children: chips));
       },
     );
   }

@@ -967,6 +967,12 @@ class JunelsSeat {
   static final bar = GlobalKey(debugLabel: 'junels-sitz');
   static final card = GlobalKey(debugLabel: 'junels-karte');
 
+  /// Sitz im Feld einer Bereichsseite (Chat, Voice, Agent) – sie liegt über der Startseite, darum ein eigener Platz.
+  static final page = GlobalKey(debugLabel: 'junels-seite');
+
+  /// So viele Seiten waren offen, als die Bereichsseite aufging; liegt mehr darüber, ist ihr Sitz verdeckt.
+  static int pageDepth = 0;
+
   /// Die Figur ist unterwegs (bei der Arbeit auf einer Karte oder vorn beim Zuhören) – der Sitz bleibt solange leer.
   static final away = ValueNotifier<bool>(false);
 }
@@ -1142,7 +1148,10 @@ JunelsLook todayLook(AppController app) {
 
 /// Die Figur als Knopf – immer links in der Eingabe; Antippen öffnet das Schnellmenü.
 class JunelsButton extends StatelessWidget {
-  const JunelsButton({super.key, required this.app, required this.onTap, this.size = 48, this.tooltip, this.seat = false, this.pointing = false});
+  const JunelsButton({super.key, required this.app, required this.onTap, this.size = 48, this.tooltip, this.seat = false, this.onPage = false, this.pointing = false});
+
+  /// Der Sitz gehört zu einer Bereichsseite.
+  final bool onPage;
 
   /// Zeigt gerade auf das Schnellmenü (siehe menu_hint.dart).
   final bool pointing;
@@ -1161,7 +1170,7 @@ class JunelsButton extends StatelessWidget {
       return ValueListenableBuilder<bool>(
         valueListenable: junelsFloating,
         builder: (context, floating, _) => floating
-            ? SizedBox(key: JunelsSeat.bar, width: app.settings.junelsDock.isEmpty ? size : 0, height: size)
+            ? SizedBox(key: onPage ? JunelsSeat.page : JunelsSeat.bar, width: app.settings.junelsDock.isEmpty ? size : 0, height: size)
             : _button(context),
       );
     }
@@ -1174,7 +1183,7 @@ class JunelsButton extends StatelessWidget {
           onTap: onTap,
           radius: size * 0.6,
           child: SizedBox(
-            key: seat ? JunelsSeat.bar : null,
+            key: seat ? (onPage ? JunelsSeat.page : JunelsSeat.bar) : null,
             width: size,
             height: size,
             // Der Sitz zeichnet die Figur selbst; nur wenn sie unterwegs ist, bleibt er leer

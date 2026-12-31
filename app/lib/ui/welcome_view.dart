@@ -11,7 +11,6 @@ import '../state/app_scope.dart';
 import '../state/skills.dart';
 import 'call_page.dart';
 import 'conversation_page.dart';
-import 'dashboard_side.dart';
 import 'help_page.dart';
 import 'nav.dart';
 import 'skills_page.dart' show skillIcon, SkillsPage;
@@ -188,29 +187,13 @@ class _WelcomeViewState extends State<WelcomeView> {
       if (!app.atDashboard) return _newChat(context, noModel);
       final desk = MediaQuery.sizeOf(context).width >= 1100;
       return LayoutBuilder(builder: (context, box) {
-        final panel = TodayPanel(app: app, greet: greet, onAll: () => SachenBrowser.focusRequest.value++);
-        // Breit (Mac): Übersicht als Dashboard – links deine Sachen, rechts Ziele, Wissensnetz, gelernte Wege
-        if (box.maxWidth >= 960) {
-          return Align(
-            alignment: Alignment.topCenter,
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(24, 22, 24, 16),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1080),
-                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Expanded(child: panel),
-                  const SizedBox(width: 24),
-                  SizedBox(width: 300, child: DashboardSide(app: app)),
-                ]),
-              ),
-            ),
-          );
-        }
+        // Breit (Mac): drei Karten nebeneinander, rechts „Dein Tag“
+        final wide = box.maxWidth >= 960;
         return Align(
           alignment: Alignment.topCenter,
           child: SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(16, desk ? 28 : 14, 16, 16),
-            child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 640), child: panel),
+            padding: wide ? const EdgeInsets.fromLTRB(40, 28, 40, 16) : EdgeInsets.fromLTRB(16, desk ? 28 : 14, 16, 16),
+            child: ConstrainedBox(constraints: BoxConstraints(maxWidth: wide ? 1120 : 640), child: TodayPanel(app: app, greet: greet, wide: wide)),
           ),
         );
       });

@@ -7,7 +7,8 @@ import '../l10n.dart';
 import '../state/app_controller.dart';
 import '../state/app_scope.dart';
 import '../version.dart';
-import 'conversation_page.dart';
+import 'chat_view.dart' show AreaInput;
+import 'junels_figure.dart' show JunelsSeat;
 import 'nav.dart';
 import 'quick_menu.dart';
 import 'quick_nav.dart';
@@ -26,24 +27,18 @@ class AreaPage extends StatefulWidget {
 }
 
 class _AreaPageState extends State<AreaPage> {
-  final _text = TextEditingController();
-
   @override
-  void dispose() {
-    _text.dispose();
-    super.dispose();
-  }
-
-  void _send(AppController app) {
-    final t = _text.text.trim();
-    if (t.isEmpty) return;
-    openSection(context, AppSection.chat);
-    app.newConversation();
-    if (app.canChat || app.canInstant(t)) {
-      app.send(t);
-    } else {
-      app.pendingInput.value = t; // noch kein Modell: der Text wartet im Eingabefeld
-    }
+  void initState() {
+    super.initState();
+    if (widget.area == 'mehr') return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      // Belvin sitzt im Feld dieser Seite, solange sie oben liegt
+      JunelsSeat.pageDepth = ShellControls.pages.value;
+      // Hier beginnt immer eine neue Sache: KI, Internet und Anhänge sollen nicht im letzten Chat landen
+      final app = AppScope.read(context);
+      if (app.current != null) app.goHome();
+    });
   }
 
   @override
@@ -70,7 +65,7 @@ class _AreaPageState extends State<AreaPage> {
             ),
           ]),
         ),
-        if (!more) _input(context, app, g),
+        if (!more) AreaInput(area: g.key),
       ]),
     );
   }
@@ -241,47 +236,4 @@ class _AreaPageState extends State<AreaPage> {
           ),
         ),
       );
-
-  Widget _input(BuildContext context, AppController app, MenuGroup g) {
-    final c = AppColors.of(context);
-    return Padding(
-      // links bleibt Platz für Belvin, der auf jeder Seite unten sitzt
-      padding: const EdgeInsets.fromLTRB(92, 8, 40, 20),
-      child: Center(
-        heightFactor: 1,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1120),
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(22, 7, 8, 7),
-            decoration: BoxDecoration(color: c.well, borderRadius: BorderRadius.circular(33)),
-            child: ListenableBuilder(
-              listenable: _text,
-              builder: (context, _) => Row(children: [
-                Expanded(
-                  child: TextField(
-                    controller: _text,
-                    onSubmitted: (_) => _send(app),
-                    style: const TextStyle(fontSize: 16),
-                    decoration: InputDecoration(
-                      hintText: tr(g.key == 'agent' ? 'Was soll Belvin erledigen?' : 'Frag Belvin oder gib einen Auftrag'),
-                      filled: false,
-                      border: InputBorder.none,
-                      enabledBorder: InputBorder.none,
-                      focusedBorder: InputBorder.none,
-                    ),
-                  ),
-                ),
-                IconButton(
-                  tooltip: _text.text.trim().isEmpty ? tr('Sprechen') : tr('Belvin fragen'),
-                  style: IconButton.styleFrom(backgroundColor: c.mint, foregroundColor: const Color(0xFF16261F), fixedSize: const Size(50, 50), shape: const CircleBorder()),
-                  onPressed: () => _text.text.trim().isEmpty ? openConversation(context) : _send(app),
-                  icon: Icon(_text.text.trim().isEmpty ? Icons.graphic_eq : Icons.arrow_upward, size: 23),
-                ),
-              ]),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }

@@ -421,6 +421,8 @@ class _HomeShellState extends State<HomeShell> {
       // auch ein neuer, leerer Chat ist ein Chat – das Dashboard steht nur für sich
       final inChat = !app.atDashboard;
       final placesHome = companion && !inChat;
+      // Die Startseite braucht keine Kopfleiste und keine Reiter: Gruß, Suche und Zeitlauf stehen in ihr bzw. links
+      final bareHome = app.settings.uiStyle == 'begleiter' && !inChat && !(placesHome && _all);
 
       void toggleFocus() {
         final s = _scaffold.currentState;
@@ -537,7 +539,7 @@ class _HomeShellState extends State<HomeShell> {
           child: Column(children: [
             // Mac: Reiter „Dashboard“ + letzte Sachen über dem Chat
             // Begleiter (Mac und Handy): Reiter „Dashboard“ + letzte Sachen über dem Chat
-            if (!_focus && app.settings.uiStyle == 'begleiter')
+            if (!_focus && !bareHome && app.settings.uiStyle == 'begleiter')
               // im Browser-Vollbild treten die Reiter zurück
               ListenableBuilder(
                 listenable: app.browser,
@@ -639,9 +641,9 @@ class _HomeShellState extends State<HomeShell> {
                           }
                         },
                         child: Scaffold(
-                        appBar: placesHome ? StartBar(app: app, all: _all, onAll: (v) => setState(() => _all = v)) : appBar,
+                        appBar: bareHome ? null : placesHome ? StartBar(app: app, all: _all, onAll: (v) => setState(() => _all = v)) : appBar,
                         body: SafeArea(
-                          top: false,
+                          top: bareHome,
                           child: placesHome && _all ? const Sidebar() : chatArea,
                         )))
                     : KeyedSubtree(key: ValueKey(section), child: pageFor(section)),
