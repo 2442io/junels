@@ -172,6 +172,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     final now = DateTime.now();
     final seen = {
       if (settings.feedSeen != null) feedId: settings.feedSeen!.toUtc().toIso8601String(),
+      for (final m in settings.feedRead) 'r:$m': DateTime.fromMicrosecondsSinceEpoch(m).toUtc().toIso8601String(),
       for (final c in conversations)
         if (c.id != feedId && c.entries.isNotEmpty && now.difference(c.updated).inDays < 30) c.id: c.seen.toUtc().toIso8601String(),
     };
@@ -206,8 +207,18 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           if (k == feedId) {
             if (settings.feedSeen == null || t.isAfter(settings.feedSeen!)) {
               settings.feedSeen = t;
+              settings.feedRead = {for (final m in settings.feedRead) if (m > t.microsecondsSinceEpoch) m};
               await storage.saveSettings(settings);
               _settleFeedNotes();
+            }
+            continue;
+          }
+          // einzeln angesehenes Ergebnis
+          if (k.startsWith('r:')) {
+            final m = int.tryParse(k.substring(2));
+            if (m != null && m > (settings.feedSeen?.microsecondsSinceEpoch ?? 0) && !settings.feedRead.contains(m)) {
+              settings.feedRead = {...settings.feedRead, m};
+              await storage.saveSettings(settings);
             }
             continue;
           }
@@ -10839,20 +10850,50 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   /// Filter der Sammlung (originId-Präfix wie 'flow:', 'prompt:', 'voice:', 'watch:', 'mcp') – null = alles
   final feedFilter = ValueNotifier<String?>(null);
 
-  /// Ungelesene Ergebnisse (seit dem letzten Öffnen der Sammlung)
-  int get feedUnread {
+  /// Noch nicht angesehenes Ergebnis? Was älter als eine Woche ist, drängt sich nicht mehr auf.
+  bool feedIsNew(ChatEntry e) {
     final seen = settings.feedSeen;
-    final f = conversations.where((x) => x.id == feedId).firstOrNull;
-    if (f == null) return 0;
-    return f.entries.where((e) => e.role == 'assistant' && (seen == null || e.time.isAfter(seen))).length;
+    return e.role == 'assistant' &&
+        (seen == null || e.time.isAfter(seen)) &&
+        !settings.feedRead.contains(e.time.microsecondsSinceEpoch) &&
+        DateTime.now().difference(e.time) < const Duration(days: 7);
   }
 
+  int get feedUnread => conversations.where((x) => x.id == feedId).firstOrNull?.entries.where(feedIsNew).length ?? 0;
+
+  /// Einzelne Ergebnisse angesehen – gilt nach dem Abgleich auf allen Geräten.
+  void markFeedRead(Iterable<ChatEntry> entries) {
+    final fresh = [for (final e in entries) if (feedIsNew(e)) e];
+    if (fresh.isEmpty) return;
+    settings.feedRead = {...settings.feedRead, for (final e in fresh) e.time.microsecondsSinceEpoch};
+    unawaited(storage.saveSettings(settings));
+    _syncInboxSoon();
+    scheduleMicrotask(() => notifier.settle(
+          read: (i) => (i.target == feedId || fresh.any((e) => e.originId != null && i.source == e.originId)) && fresh.any((e) => i.at.difference(e.time).abs() < const Duration(minutes: 15)),
+          done: (_) => false,
+        ));
+    notifyListeners();
+  }
+
+  /// Alle Ergebnisse gelten als angesehen.
   void markFeedSeen() {
     if (feedUnread == 0) return;
-    settings.feedSeen = DateTime.now();
+    settings
+      ..feedSeen = DateTime.now()
+      ..feedRead = {};
     unawaited(storage.saveSettings(settings));
     _syncInboxSoon();
     scheduleMicrotask(_settleFeedNotes);
+    notifyListeners();
+  }
+
+  /// „Alles gelesen“ im Zeitlauf: Ergebnisse, Meldungen und Chats mit neuer Antwort. Was auf dich wartet, bleibt.
+  void markAllSeen() {
+    markFeedSeen();
+    for (final c in conversations) {
+      if (c.id != feedId && c.updated.isAfter(c.seen) && const {ChatHint.answer, ChatHint.question, ChatHint.error}.contains(chatHint(c))) _markSeen(c);
+    }
+    notifier.markAllRead();
     notifyListeners();
   }
 

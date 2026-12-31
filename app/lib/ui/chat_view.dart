@@ -48,6 +48,7 @@ import 'quick_nav.dart';
 import 'job_panel.dart';
 import 'transcribe_page.dart' show openTranscriber;
 import 'scan.dart';
+import 'timeline_page.dart';
 import 'theme.dart';
 import 'junels_figure.dart';
 import 'quick_menu.dart';
@@ -146,19 +147,12 @@ class _ChatViewState extends State<ChatView> {
       _openRounds.clear();
     }
     final starts = companion ? roundStarts(entries) : const <int>[];
-    if (isFeed && app.feedUnread > 0) WidgetsBinding.instance.addPostFrameCallback((_) => app.markFeedSeen());
 
     // Privater Chat: erst nach Fingerabdruck / Gerätecode
     if (app.isLocked(app.current)) return _LockedChat(key: ValueKey(app.current!.id), conv: app.current!);
 
-    // Sammlung „Ergebnisse“: Karten statt Chat-Verlauf, keine Eingabe (Nachfragen je Karte)
-    if (isFeed) {
-      final feed = Column(children: [
-        _FeedFilterBar(app: app),
-        Expanded(child: _FeedView(key: ValueKey(app.feedFilter.value), app: app)),
-      ]);
-      return feed; // Belvin schwebt global darüber (siehe QuickFabLayer)
-    }
+    // Die Sammlung ist der Zeitlauf, auf Wunsch nur mit einer Herkunft
+    if (isFeed) return TimelineBody(key: ValueKey('feed-${app.feedFilter.value}'), origin: app.feedFilter.value);
 
     // Begleiten: darüber stehen Schritte oder Seite – hier nur Stand, Entscheidung und Eingabe
     if (ChatDense.of(context)) {
@@ -280,8 +274,8 @@ class _ChatViewState extends State<ChatView> {
 // ------------------------------------------------------ Sammlung „Ergebnisse“ als Karten
 
 /// Ein Eintrag der Sammlung: Ergebnis eines Laufs oder ein ganzes Gespräch
-class _FeedItem {
-  _FeedItem(this.originId, this.origin);
+class FeedRun {
+  FeedRun(this.originId, this.origin);
   final String originId;
   final String origin;
   final List<ChatEntry> entries = [];
@@ -290,16 +284,16 @@ class _FeedItem {
   bool get isVoice => originId.startsWith('voice:');
 }
 
-List<_FeedItem> _feedItems(List<ChatEntry> all, String? filter) {
-  final items = <_FeedItem>[];
-  final voice = <String, _FeedItem>{};
+List<FeedRun> feedRuns(List<ChatEntry> all, String? filter) {
+  final items = <FeedRun>[];
+  final voice = <String, FeedRun>{};
   ChatEntry? pendingQuestion;
   for (final e in all) {
     final id = e.originId ?? 'ohne';
     if (filter != null && !id.startsWith(filter)) continue;
     if (id.startsWith('voice:')) {
       final it = voice.putIfAbsent(id, () {
-        final n = _FeedItem(id, e.origin ?? tr('🎙 Gespräch'));
+        final n = FeedRun(id, e.origin ?? tr('🎙 Gespräch'));
         items.add(n);
         return n;
       });
@@ -310,7 +304,7 @@ List<_FeedItem> _feedItems(List<ChatEntry> all, String? filter) {
       pendingQuestion = e;
       continue;
     }
-    final it = _FeedItem(id, e.origin ?? tr('Ergebnis'));
+    final it = FeedRun(id, e.origin ?? tr('Ergebnis'));
     if (pendingQuestion != null && pendingQuestion.originId == e.originId) it.entries.add(pendingQuestion);
     pendingQuestion = null;
     it.entries.add(e);
@@ -320,85 +314,12 @@ List<_FeedItem> _feedItems(List<ChatEntry> all, String? filter) {
   return items;
 }
 
-class _FeedView extends StatefulWidget {
-  const _FeedView({super.key, required this.app});
-  final AppController app;
-
-  @override
-  State<_FeedView> createState() => _FeedViewState();
-}
-
-class _FeedViewState extends State<_FeedView> {
-  // Was vor dem Öffnen neu war, bleibt markiert, solange die Ansicht offen ist
-  late final DateTime? _seen = widget.app.settings.feedSeen;
-  final _open = <String>{};
-
-  String _day(DateTime d) {
-    final now = DateTime.now();
-    final diff = DateTime(now.year, now.month, now.day).difference(DateTime(d.year, d.month, d.day)).inDays;
-    if (diff == 0) return tr('Heute');
-    if (diff == 1) return tr('Gestern');
-    if (diff < 7) return [tr('Montag'), tr('Dienstag'), tr('Mittwoch'), tr('Donnerstag'), tr('Freitag'), tr('Samstag'), tr('Sonntag')][d.weekday - 1];
-    return '${d.day}.${d.month}.${d.year}';
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final app = AppScope.of(context);
-    final t = Theme.of(context).textTheme;
-    final c = AppColors.of(context);
-    final items = _feedItems(app.feed.entries, app.feedFilter.value);
-    if (items.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: EmptyHint(
-            icon: Icons.inbox_outlined,
-            title: app.feedFilter.value == null ? tr('Noch keine Ergebnisse') : tr('Nichts in dieser Auswahl'),
-            text: tr('Hier landet alles, was von selbst läuft: geplante Aufgaben, Abläufe, Beobachtungen und Gespräche.'),
-          ),
-        ),
-      );
-    }
-    final rows = <Widget>[];
-    String? lastDay;
-    for (final it in items) {
-      final d = _day(it.time);
-      if (d != lastDay) {
-        rows.add(Padding(
-          padding: EdgeInsets.fromLTRB(4, lastDay == null ? 4 : 18, 4, 8),
-          child: Text(d, style: t.titleSmall?.copyWith(color: c.muted)),
-        ));
-        lastDay = d;
-      }
-      final key = '${it.originId}|${it.time.microsecondsSinceEpoch}';
-      rows.add(_FeedCard(
-        item: it,
-        unread: _seen == null || it.time.isAfter(_seen),
-        expanded: _open.contains(key),
-        onToggle: () => setState(() => _open.contains(key) ? _open.remove(key) : _open.add(key)),
-      ));
-    }
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 96),
-      children: [
-        Center(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: Ui.chatWidth(context)),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rows),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _FeedCard extends StatelessWidget {
-  const _FeedCard({required this.item, required this.unread, required this.expanded, required this.onToggle});
-  final _FeedItem item;
+class FeedRunCard extends StatelessWidget {
+  const FeedRunCard({super.key, required this.item, required this.unread, required this.expanded, required this.onToggle});
+  final FeedRun item;
   final bool unread;
   final bool expanded;
-  final VoidCallback onToggle;
+  final VoidCallback? onToggle; // null: immer ganz offen
 
   static (IconData, String) _kind(String id) => switch (id) {
         _ when id.startsWith('flow:') => (Icons.account_tree_outlined, tr('Ablauf')),
@@ -410,11 +331,11 @@ class _FeedCard extends StatelessWidget {
         _ => (Icons.inbox_outlined, tr('Ergebnis')),
       };
 
-  static String _title(String origin) => origin.replaceFirst(RegExp(r'^[^\p{L}\d]+', unicode: true), '').trim();
+  static String titleOf(String origin) => origin.replaceFirst(RegExp(r'^[^\p{L}\d]+', unicode: true), '').trim();
 
   /// Weiter im Chat: neuer Chat mit diesem Ergebnis als Zusammenhang
   void _continue(BuildContext context, AppController app) {
-    final c = Conversation(id: newId(), title: 'Nachfrage: ${_title(item.origin)}');
+    final c = Conversation(id: newId(), title: 'Nachfrage: ${titleOf(item.origin)}');
     for (final e in item.entries) {
       c.entries.add(ChatEntry.fromJson(e.toJson()));
     }
@@ -563,7 +484,7 @@ class _FeedCard extends StatelessWidget {
             const SizedBox(width: 10),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(_title(item.origin), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
+                Text(titleOf(item.origin), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
                 Text('$kind · $time${err != null ? ' · Fehler' : ''}', style: t.labelSmall?.copyWith(color: err != null ? c.red : c.faint)),
               ]),
             ),
@@ -604,7 +525,7 @@ class _FeedCard extends StatelessWidget {
           const SizedBox(height: 10),
           Padding(padding: const EdgeInsets.only(right: 8), child: body),
           Row(children: [
-            if (long || item.isVoice && item.entries.length > 4 || expanded)
+            if (onToggle != null && (long || item.isVoice && item.entries.length > 4 || expanded))
               TextButton.icon(
                 onPressed: onToggle,
                 icon: Icon(expanded ? Icons.expand_less : Icons.expand_more, size: 18),
@@ -652,60 +573,6 @@ class _OriginHeader extends StatelessWidget {
         const SizedBox(width: 8),
         Expanded(child: Divider(color: c.border, height: 1)),
       ]),
-    );
-  }
-}
-
-/// Filter der Sammlung nach Herkunft
-class _FeedFilterBar extends StatelessWidget {
-  const _FeedFilterBar({required this.app});
-  final AppController app;
-
-  @override
-  Widget build(BuildContext context) {
-    final entries = app.feed.entries;
-    // Herkünfte in der Reihenfolge des letzten Auftretens (neueste zuerst)
-    final seen = <String, String>{};
-    for (final e in entries.reversed) {
-      final id = e.originId;
-      if (id == null || e.origin == null || seen.containsKey(id)) continue;
-      seen[id] = e.origin!;
-    }
-    int count(String prefix) => entries.where((e) => e.role == 'assistant' && (e.originId ?? '').startsWith(prefix)).length;
-    final kinds = <(String, String)>[
-      ('job:', tr('🧭 Web-Jobs')),
-      ('flow:', tr('⚙ Abläufe')),
-      ('prompt:', tr('⏱ Geplant')),
-      ('voice:', tr('🎙 Gespräche')),
-      ('watch:', tr('👁 Beobachtungen')),
-      ('mcp', tr('🔌 Extern')),
-    ].where((k) => count(k.$1) > 0).toList();
-    final f = app.feedFilter.value;
-    Widget chip(String label, String? value) => Padding(
-          padding: const EdgeInsets.only(right: 6),
-          child: ChoiceChip(
-            visualDensity: VisualDensity.compact,
-            label: Text(label),
-            selected: f == value,
-            onSelected: (_) {
-              app.feedFilter.value = value;
-              app.refreshUi();
-            },
-          ),
-        );
-    return SizedBox(
-      height: 44,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.fromLTRB(12, 6, 12, 2),
-        children: [
-          chip(tr('Alle'), null),
-          for (final k in kinds) chip(k.$2, k.$1),
-          // einzelne Abläufe/Aufgaben (die neuesten), wenn es mehrere gibt
-          if (seen.length > 1)
-            for (final e in seen.entries.where((e) => !e.key.startsWith('voice:')).take(8)) chip(e.value, e.key),
-        ],
-      ),
     );
   }
 }

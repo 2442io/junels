@@ -7,7 +7,7 @@ import 'documents_page.dart' show openDocuments;
 import 'gallery_page.dart' show openGallery;
 import 'goals_page.dart' show openGoals;
 import 'graph_page.dart' show openGraph;
-import 'history_page.dart' show openHistory;
+import 'timeline_page.dart' show openHistory;
 import 'nav.dart';
 import 'recipes_page.dart' show openRecipes;
 import 'settings_page.dart' show openSettings;
@@ -17,7 +17,7 @@ import 'team_page.dart' show openTeam;
 /// Ziel → (Name für Menschen, Beschreibung für das Modell)
 const appTargets = <String, (String, String)>{
   'start': ('Dashboard', 'Startseite/Übersicht: was wartet, läuft und neu ist, Wetter'),
-  'inbox': ('Benachrichtigungen', 'Ergebnisse, Freigaben, Meldungen'),
+  'inbox': ('Zeitlauf', 'alles nach Zeit: was wartet, was kommt, Ergebnisse, Meldungen, Benachrichtigungen, frühere Chats'),
   'extensions': ('Extensions', 'alles an einem Ort: Skills, Automatisierung, Gadgets (Mini-Apps), Code scannen – suchen und filtern'),
   'skills': ('Skills', 'Skills mit Eingaben, geplante Skills, Beobachtungen, Abläufe, „Im Blick“ (Mac)'),
   'tasks': ('Geplante Aufgaben', 'regelmäßige Aufgaben wie die Morgen-Übersicht'),
@@ -26,7 +26,7 @@ const appTargets = <String, (String, String)>{
   'documents': ('Dokumente', 'alles, was in Chats entstanden ist, auch Mini-Apps und Bild-Fassungen'),
   'team': ('Team & Freigaben', 'was gerade läuft, was auf deine Freigabe wartet (mit Urteil der Kontrolle), was fertig ist; Fachrollen und Kontrolle an/aus'),
   'gallery': ('Gadgets', 'Mini-Apps (Gadgets) und Skills von Belvin, vom Team, eigene – neues Gadget bauen'),
-  'history': ('Verlauf', 'Suche über alles'),
+  'history': ('Alles durchsuchen', 'Verlauf: Suche über Chats, Gespräche, Ergebnisse'),
   'goals': ('Ziele', 'Ziele mit Coaching'),
   'recipes': ('Gelernte Wege', 'wie Belvin Aufgaben gelöst hat'),
   'activity': ('Aktivität & Überwachung', 'was Belvin getan hat'),

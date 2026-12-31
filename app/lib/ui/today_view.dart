@@ -416,8 +416,7 @@ class TodayPanel extends StatelessWidget {
     final c = AppColors.of(context);
     final gone = app.settings.tipsDismissed.split(',').toSet();
     if (app.feedUnread > 0) {
-      final seen = app.settings.feedSeen;
-      final e = app.feed.entries.lastWhere((e) => e.role == 'assistant' && (seen == null || e.time.isAfter(seen)));
+      final e = app.feed.entries.lastWhere(app.feedIsNew);
       final line = e.text.replaceAll(RegExp(r'[*_#>`|]'), '').split('\n').map((l) => l.trim()).firstWhere((l) => l.isNotEmpty, orElse: () => '');
       if (identical(e, skip) && app.feedUnread == 1) return null;
       return SacheCard(

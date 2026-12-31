@@ -68,7 +68,7 @@ An der Antwort steht klein, welche Rolle gearbeitet hat.
 
 **Rückfragen gesammelt** – fehlt etwas, fragt Belvin alles auf einmal. Unter der Antwort steht dann ein kleines Formular: ausfüllen, „Antworten“ – leere Felder entscheidet Belvin selbst.
 
-**Team & Freigaben** (Schnellmenü → **Teams**, am Mac Benachrichtigungen & Verlauf, oder in den Benachrichtigungen bei „Zu tun“): was gerade läuft, was auf dein OK wartet – mit dem Urteil der Kontrolle und dem Knopf **Ansehen** (freigegeben wird im Chat, wo der ganze Entwurf steht) –, und was in den letzten 7 Tagen fertig wurde. Nichts geht raus ohne dein OK.
+**Team & Freigaben** (Schnellmenü → **Teams**, am Mac unter **Zeitlauf**, oder in den Benachrichtigungen bei „Zu tun“): was gerade läuft, was auf dein OK wartet – mit dem Urteil der Kontrolle und dem Knopf **Ansehen** (freigegeben wird im Chat, wo der ganze Entwurf steht) –, und was in den letzten 7 Tagen fertig wurde. Nichts geht raus ohne dein OK.
 
 Kontrolle und Fachrollen lassen sich dort oder unter Einstellungen → KI → Agent abschalten. Die Kontrolle braucht etwas Rechenzeit – am Handy prüft sie nur echte Arbeitsergebnisse (Entwürfe, Dateien, längere Ausarbeitungen), nicht Plaudern oder kurze Antworten.''',
   ),
@@ -364,7 +364,9 @@ Auf großen Bildschirmen blendest du den Bereich mit dem Symbol oben rechts ein 
 - **Ergebnis** (mint, Haken): etwas, das du gestartet hast, ist fertig. Ohne Ton.
 - **Info** (blau, i): Neues ohne Handlungsbedarf, z. B. aus der Watchlist. Leise.
 
-**Benachrichtigungen (Glocke oben, Seitenleiste „Übersicht“):** sammelt alles – auch weggewischte Pushes. Oben steht „Zu tun“: offene Freigaben aus allen Chats, laufende Begleitungen, Gedächtnis-Einträge zum Bestätigen, fällige Erinnerungen und Aktionen – jeweils mit Knopf. Darunter Geplant, Heute, Früher. Ein violetter Punkt an der Glocke heißt: etwas wartet auf dich; ein roter: eine Warnung.
+**Zeitlauf (Glocke oben oder Schnellmenü):** ein Ort für Benachrichtigungen, Ergebnisse und frühere Chats. Ganz oben steht gelb, was auf dich wartet. Darunter läuft ein Faden: blau kommt noch, weiß ist jetzt, grau war früher. Offen ist nur, was heute war; Früheres klappst du nach Tag, Woche, Monat oder Jahr auf. Mit der Lupe durchsuchst du alles.
+
+**Benachrichtigungen:** Der Zeitlauf sammelt alles – auch weggewischte Pushes. Oben steht „Zu tun“: offene Freigaben aus allen Chats, laufende Begleitungen, Gedächtnis-Einträge zum Bestätigen, fällige Erinnerungen und Aktionen – jeweils mit Knopf. Darunter Geplant, Heute, Früher. Ein violetter Punkt an der Glocke heißt: etwas wartet auf dich; ein roter: eine Warnung.
 
 **Einstellungen → Benachrichtigungen:** Arten ein/aus, Ruhezeit (Aktionen und Erinnerungen kommen trotzdem), Infos einmal täglich gesammelt. Ton und Vibration je Art stellst du in den Android-Einstellungen bei den Kanälen von Belvin ein.
 

@@ -33,7 +33,7 @@ import 'package:offline_agent/ui/change_view.dart';
 import 'package:offline_agent/ui/job_panel.dart';
 import 'package:offline_agent/ui/first_task.dart';
 import 'package:offline_agent/state/update_service.dart';
-import 'package:offline_agent/ui/inbox_page.dart';
+import 'package:offline_agent/ui/timeline_page.dart';
 import 'package:offline_agent/ui/sidebar.dart';
 import 'package:offline_agent/ui/skills_page.dart';
 import 'package:offline_agent/ui/chat_view.dart' show ChatView, runReportExpanded;
@@ -194,6 +194,46 @@ void _guideChat() {
         ]));
   app.running = true;
   app.runningConvId = 'c8g';
+}
+
+/// Ein Jahr voller Sachen für den Zeitlauf
+void _timelineDemo() {
+  if (app.feed.entries.any((e) => e.originId == 'flow:tn')) return;
+  final n = DateTime.now();
+  DateTime day(int back, int h, [int m = 0]) => DateTime(n.year, n.month, n.day - back, h, m);
+  app.feed.entries.removeWhere((e) => e.originId != 'job:demo-job');
+  app.webJobs.jobs.removeWhere((j) => j.id == 'demo-job');
+  app.feed.entries.clear();
+  void run(String origin, String id, DateTime t, String text, int sources) => app.feed.entries.add(ChatEntry(role: 'assistant', origin: origin, originId: id, time: t, text: _t(text),
+      sources: [for (final u in ['derstandard.at', 'heise.de', 'orf.at', 'theverge.com'].take(sources)) SourceRef('web', u, 'https://$u/artikel')]));
+  for (var d = 40; d >= 0; d--) {
+    run(_t('⚙ Tägliche Tech-News'), 'flow:tn', d == 0 ? n.subtract(const Duration(minutes: 40)) : day(d, 7),
+        d == 0 ? '1. **Neue Regeln für KI-Chips** in der EU\n2. Browser bekommt eingebauten Assistenten\n3. Akkus laden in zehn Minuten\n4. Freies Sprachmodell für Handys\n5. Update schließt Lücke in Routern' : 'Fünf Meldungen aus der Technik.', 4);
+    if (d % 3 == 1) run(_t('⚙ nvidia Aktien'), 'flow:nv', day(d, 16, 46), 'Kurs unter Druck nach neuem Ranking der KI-Aktien.', 3);
+  }
+  run(_t('👁 Preis-Wächter: Fernseher'), 'watch:tv', n.subtract(const Duration(minutes: 70)), 'Das Modell mit 55 Zoll ist um 40 € günstiger.', 1);
+  app.feed.entries.sort((a, b) => a.time.compareTo(b.time));
+  app.settings
+    ..feedSeen = day(1, 8)
+    ..feedRead = {};
+  // Die übrigen Beispiel-Chats über die letzten Stunden verteilen
+  for (final (i, c) in app.conversations.where((c) => c.id != AppController.feedId).toList().indexed) {
+    if (n.difference(c.updated) < const Duration(hours: 1)) c.updated = n.subtract(Duration(minutes: 25 + i * 34));
+    final seen = c.seen;
+    if (seen != null && seen.isBefore(c.updated)) c.seen = c.updated;
+  }
+  void chat(String id, String title, String text, DateTime t) => app.conversations.add(Conversation(id: id, title: _t(title), updated: t, seen: t)
+    ..entries.addAll([ChatEntry(role: 'user', text: _t(title), time: t), ChatEntry(role: 'assistant', text: _t(text), time: t)]));
+  chat('z1', 'Öffnungszeiten zu Silvester', 'Hofer schließt heute um 14:00, Billa um 15:00.', n.subtract(const Duration(minutes: 12)));
+  chat('z2', 'Reise nach Lissabon', 'Drei Flüge verglichen, der günstigste geht am Freitag.', day(2, 19, 40));
+  chat('z3', 'Weihnachtsessen planen', 'Vier Gänge, Einkaufsliste ist fertig.', day(9, 18));
+  chat('z4', 'Steuer 2025', 'Diese Belege fehlen noch.', day(60, 10));
+  chat('z5', 'Umzug nach Hernals', 'Checkliste mit zwölf Punkten.', day(430, 10));
+  app.notifier.items.insertAll(0, [
+    InboxItem(id: 'z-r1', kind: NotifyKind.erinnerung, title: _t('Zahnarzt'), body: '', at: day(-1, 9), due: day(-1, 9)),
+    InboxItem(id: 'z-r2', kind: NotifyKind.erinnerung, title: _t('Müll rausstellen'), body: '', at: day(-1, 18), due: day(-1, 18)),
+    InboxItem(id: 'z-r3', kind: NotifyKind.erinnerung, title: _t('Pickerl erneuern'), body: '', at: day(-12, 9), due: day(-12, 9)),
+  ]);
 }
 
 Guide _guideDemo() => Guide(goal: _t('Friseurtermin am Montag zwischen 17 und 18 Uhr'), url: 'https://example.com')
@@ -647,10 +687,6 @@ void main() {
       'm_chat': (const Size(400, 860), chat('c6')),
       'm_news': (const Size(400, 860), chat('c1')),
       'm_cards': (const Size(400, 860), chat('c5')),
-      'm_results': (const Size(400, 860), Builder(builder: (_) {
-        app.current = app.feed;
-        return const Scaffold(body: ChatView());
-      })),
       'm_skills': (const Size(400, 860), const SkillsPage()),
       'm_tasks': (const Size(400, 860), const SkillsPage(filter: 'schedule')),
       'm_flow': (const Size(400, 860), const FlowEditor(id: 'f1')),
@@ -684,6 +720,11 @@ void main() {
       'm_team': (const Size(400, 860), Builder(builder: (_) {
         if (!app.teams.teams.any((t) => t.id == 'shot-team')) _teamDemo();
         return const TeamTopicPage(teamId: 'shot-team', rootId: 's1');
+      })),
+      // zuletzt: die Beispieldaten des Zeitlaufs ersetzen andere
+      'm_results': (const Size(400, 860), Builder(builder: (_) {
+        _timelineDemo();
+        return const TimelinePage();
       })),
     };
     // Vorwärmen: Kartenbilder einmal laden, damit sie in allen Bildern sichtbar sind
@@ -839,8 +880,8 @@ void main() {
               ..handOverMessage = 'Bitte melde dich an. Passwörter gibst nur du ein.';
             return SoftBrowserBar(browser: app.browser, title: 'Studio Hernals – Termin buchen');
           })))),
-      'b22_inbox': (const Size(412, 1000), const InboxPage()),
-      for (final k in ['b22b_erinnerung', 'b22c_erledigt', 'b22d_spaeter']) k: (const Size(412, 1100), const InboxPage()),
+      'b22_inbox': (const Size(412, 1000), const TimelinePage()),
+      for (final k in ['b22b_erinnerung', 'b22c_erledigt', 'b22d_spaeter']) k: (const Size(412, 1100), const TimelinePage()),
       'b23_team_freigaben': (const Size(412, 1000), const TeamPage()),
       'b24_wissen': (const Size(412, 1000), const KnowledgePage()),
       'b25_ablaeufe': (const Size(412, 1000), const FlowsPage()),
@@ -859,7 +900,7 @@ void main() {
       'b7_skills': (const Size(412, 1100), const SkillsPage()),
       if (busy != null) 'b6_arbeitet': (const Size(412, 900), home(chat: busy.id)),
       'b43_link': (const Size(412, 260), const Scaffold(body: SafeArea(child: Padding(padding: EdgeInsets.all(16), child: Column(children: [VoiceLinkRow(label: 'Pflanzen | BAUHAUS Österreich', url: 'https://www.bauhaus.at/pflanzen/c/10001095')]))))),
-      'b22e_update': (const Size(412, 1000), const InboxPage()),
+      'b22e_update': (const Size(412, 1000), const TimelinePage()),
       'b3i_menue_update': (const Size(412, 900), home()),
       'b40b_team_laeuft': (const Size(412, 900), home(chat: 'umz')),
       'b40_angehalten': (const Size(412, 900), home(chat: 'umz')),
@@ -870,7 +911,7 @@ void main() {
       'b42b_begleitet': (const Size(412, 900), home(chat: 'ent')),
       'b9_mac': (const Size(1440, 900), home()),
       'b9b_mac_menue': (const Size(1440, 900), home()),
-      'b9c_mac_inbox': (const Size(1440, 900), const InboxPage()),
+      'b9c_mac_inbox': (const Size(1440, 900), const TimelinePage()),
       'b9d_mac_freigabe': (const Size(1440, 900), home(chat: demo[0].id)),
       'b9e_mac_einstellungen': (const Size(1440, 900), const SettingsPage()),
       'b9f_mac_skills': (const Size(1440, 900), const SkillsPage()),
@@ -1051,6 +1092,12 @@ void main() {
           ),
         ),
       ),
+      // Zeitlauf: zu, aufgeklappt, schmal, am Mac, Ergebnis
+      for (final k in ['b80_zeitlauf', 'b80b_offen', 'b80c_monat', 'b80e_suche']) k: (const Size(412, 1100), const TimelinePage()),
+      'b80d_klein': (const Size(320, 800), const TimelinePage()),
+      'b81_mac_zeitlauf': (const Size(1440, 900), home(chat: AppController.feedId)),
+      'b81b_mac_offen': (const Size(1440, 900), const TimelinePage()),
+      'b82_ergebnis': (const Size(412, 1000), const TimelinePage()),
       // unklar, ob gesendet / gebucht; Schritte mit Beleg (zuletzt, weil sie den Bestand ändern)
       'b74_mail_unklar': (const Size(412, 900), home(chat: 'ent')),
       'b74b_mail_klein': (const Size(320, 760), home(chat: 'ent')),
@@ -1150,6 +1197,7 @@ void main() {
             ..updated = DateTime.now()
             ..guide = g.toJson();
         },
+      for (final k in ['b80_zeitlauf', 'b80b_offen', 'b80c_monat', 'b80d_klein', 'b80e_suche', 'b81_mac_zeitlauf', 'b81b_mac_offen', 'b82_ergebnis']) k: _timelineDemo,
       'b11_morgen': () {
         TodayPanel.clock = () => at(8, 10);
         // nur noch das Wetter dieser Bilder zählt
@@ -1246,6 +1294,34 @@ void main() {
         await tester.pump();
       },
       for (final k in ['b3i_menue_update', 'b9b_mac_menue']) k: () => tester.tap(find.byTooltip('Schnellmenü – ziehen zum Verschieben').first),
+      for (final (k, taps) in [('b80b_offen', ['Kommt noch']), ('b80c_monat', ['Letzte Woche', 'November']), ('b81b_mac_offen', ['Gestern', 'Letzte Woche']), ('b82_ergebnis', ['Tägliche Tech-News'])])
+        k: () async {
+          for (final x in taps) {
+            final f = find.textContaining(x);
+            final list = find.descendant(of: find.byType(TimelineBody), matching: find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down)).first;
+            for (var i = 0; i < 30 && f.evaluate().isEmpty; i++) {
+              await tester.drag(list, const Offset(0, -300), warnIfMissed: false);
+              await tester.pump(const Duration(milliseconds: 50));
+            }
+            if (f.evaluate().isEmpty) continue; // Monat hängt vom Tag des Laufs ab
+            await tester.ensureVisible(f.first);
+            await tester.pump(const Duration(milliseconds: 100));
+            await tester.tap(f.first);
+            for (var i = 0; i < 6; i++) {
+              await tester.pump(const Duration(milliseconds: 100));
+            }
+          }
+          if (k == 'b82_ergebnis') {
+            // ignore: avoid_print
+            print('Bild-Zeitlauf: gelesen ${app.settings.feedRead.isNotEmpty && find.text('Andere Ausgaben').evaluate().isNotEmpty ? 'ok' : 'FEHLT error'}'.replaceAll('\n', ' '));
+          }
+        },
+      'b80e_suche': () async {
+        await tester.tap(find.byTooltip('Suchen').first);
+        await tester.pump(const Duration(milliseconds: 200));
+        await tester.enterText(find.byType(TextField).first, 'lissabon');
+        await tester.pump(const Duration(milliseconds: 300));
+      },
       for (final k in ['b76_beleg', 'b76b_nicht_bestaetigt'])
         k: () async {
           await tester.tap(find.text('Schritte').hitTestable().first);
@@ -1286,7 +1362,7 @@ void main() {
           for (var i = 0; i < 4; i++) {
             await tester.pump(const Duration(milliseconds: 100));
           }
-          for (final t in menuGroups(app)[n].targets.where((t) => t.title != 'Benachrichtigungen' && t.title != 'Verlauf')) { // eigener Knopf im Menü
+          for (final t in menuGroups(app)[n].targets.where((t) => t.title != 'Zeitlauf öffnen' && t.title != 'Alles durchsuchen')) { // eigener Knopf im Menü
             // ignore: avoid_print
             print('Bild-Ziel $tile / ${t.title}: ${find.descendant(of: find.byType(QuickSheet), matching: find.text(t.title)).evaluate().isNotEmpty ? 'ok' : 'FEHLT error'}');
           }
@@ -1317,7 +1393,11 @@ void main() {
           n.markRead(b);
           await go();
           if (k == 'b22b_erinnerung') return;
-          final target = k == 'b22c_erledigt' ? find.text('Erledigt').hitTestable().first : find.text('Später').hitTestable().first;
+          await tester.tap(find.textContaining('weitere Sache').hitTestable().first);
+          await go();
+          final target = k == 'b22c_erledigt' ? find.widgetWithText(FilledButton, 'Erledigt').first : find.text('Später').hitTestable().first;
+          await tester.ensureVisible(target);
+          await go();
           await tester.tap(target);
           await go();
           if (k == 'b22d_spaeter') return;
@@ -1326,7 +1406,7 @@ void main() {
           await go();
           // ignore: avoid_print
           print('Bild-Erledigt: getippt $done, zurück ${!a.done && !b.done} ${done && !a.done && !b.done ? 'ok' : 'FEHLT error'}');
-          await tester.tap(find.text('Erledigt').hitTestable().first);
+          await tester.tap(find.widgetWithText(FilledButton, 'Erledigt').first);
           await go();
           addTearDown(() => n.items.removeWhere((i) => i.id.startsWith('shot-')));
         },
@@ -1510,7 +1590,7 @@ void main() {
     });
     final shots = <String, (Size, Widget)>{
       'menu': (const Size(412, 1700), const Scaffold(body: Sidebar())),
-      'inbox': (const Size(412, 1700), const InboxPage()),
+      'inbox': (const Size(412, 1700), const TimelinePage()),
       'tasks': (const Size(412, 1700), const SkillsPage(filter: 'schedule')),
       'job_editor': (const Size(412, 2200), SkillEditor(skill: app.skills.byId('b-preis-scout'))),
       'results': (const Size(412, 1600), Builder(builder: (_) {

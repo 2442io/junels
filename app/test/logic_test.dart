@@ -3,6 +3,7 @@
 
 import 'dart:async';
 import 'package:offline_agent/state/smtp.dart';
+import 'package:offline_agent/state/timeline.dart';
 import 'package:offline_agent/state/computer_use.dart';
 import 'package:offline_agent/state/menu_hint.dart';
 import 'package:offline_agent/state/app_control.dart';
@@ -256,6 +257,53 @@ void main() {
       expect(claimsNews('nvidia Aktien'), isTrue);
       expect(claimsNews('Tägliche Tech-News Zusammenfassung'), isTrue);
       expect(claimsNews('Trinken erinnern'), isFalse);
+    });
+  });
+
+  group('Zeitlauf', () {
+    final now = DateTime(2026, 12, 31, 8, 20); // Donnerstag
+    TimelineItem it(DateTime t, {String series = '', bool fresh = false, String kind = 'ergebnis', String title = 'x'}) =>
+        TimelineItem(id: '${t.microsecondsSinceEpoch}$title', kind: kind, title: title, time: t, series: series, fresh: fresh);
+    test('Heute einzeln, davor Tage, Woche, Monate, Jahre', () {
+      final (today, before) = groupTimeline([
+        it(DateTime(2026, 12, 31, 7)), it(DateTime(2026, 12, 30, 16)), it(DateTime(2026, 12, 29, 9)), it(DateTime(2026, 12, 28, 0, 5)),
+        it(DateTime(2026, 12, 27, 23, 59)), it(DateTime(2026, 12, 21)), it(DateTime(2026, 12, 20)), it(DateTime(2026, 12, 1)),
+        it(DateTime(2026, 11, 3)), it(DateTime(2025, 12, 24)), it(DateTime(2025, 2, 1)),
+      ], now);
+      expect(today.length, 1);
+      expect([for (final g in before) g.title], ['Gestern', 'Dienstag', 'Montag', 'Letzte Woche', 'Dezember', 'November', '2025']);
+      expect([for (final g in before) g.count], [1, 1, 1, 2, 2, 1, 2]);
+      expect(before[3].sub, '21. bis 27. Dezember');
+      expect([for (final p in before[4].parts) p.title], ['KW 51', 'KW 49']);
+      expect([for (final p in before[6].parts) p.title], ['Dezember', 'Februar']);
+    });
+    test('Am 1. Jänner bleibt der Dezember ein Monat', () {
+      final (_, before) = groupTimeline([it(DateTime(2026, 12, 10)), it(DateTime(2026, 8, 10))], DateTime(2027, 1, 1, 9));
+      expect([for (final g in before) g.title], ['Dezember 2026', '2026']);
+    });
+    test('Montag: Sonntag ist gestern, nicht letzte Woche', () {
+      final (_, before) = groupTimeline([it(DateTime(2026, 12, 27, 10)), it(DateTime(2026, 12, 26, 10))], DateTime(2026, 12, 28, 9));
+      expect([for (final g in before) g.title], ['Gestern', 'Letzte Woche']);
+    });
+    test('Wiederkehrendes steht je Woche einmal da', () {
+      final (_, before) = groupTimeline([for (var d = 21; d < 28; d++) it(DateTime(2026, 12, d, 7), series: 'flow:news', title: 'Tech-News', fresh: d == 27), it(DateTime(2026, 12, 23, 12), kind: 'chat')], now);
+      final w = before.single;
+      expect(w.bundles.length, 2);
+      expect(w.bundles.first.items.length, 7);
+      expect(w.bundles.first.first.time.day, 27);
+      expect(w.fresh, 1);
+      expect(w.summary, '7 Ergebnisse, 1 Chat');
+    });
+    test('Kalenderwochen und Zeitangaben', () {
+      expect(weekNumber(DateTime(2026, 12, 31)), 53);
+      expect(weekNumber(DateTime(2027, 1, 4)), 1);
+      expect(whenText(DateTime(2026, 12, 31, 14), now), 'heute 14:00');
+      expect(whenText(DateTime(2027, 1, 1, 9), now), 'morgen 9:00');
+      expect(whenText(DateTime(2027, 1, 4, 8, 30), now), 'Montag 8:30');
+      expect(whenText(DateTime(2027, 1, 12, 8, 30), now), '12. Jänner 8:30');
+    });
+    test('Einzeln Gelesenes übersteht das Speichern', () {
+      expect(AppSettings.fromJson((jsonDecode(jsonEncode((AppSettings()..feedRead = {5, 7}).toJson())) as Map).cast<String, dynamic>()).feedRead, {5, 7});
     });
   });
 

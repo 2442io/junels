@@ -23,7 +23,7 @@ import 'team_results_page.dart' show openTeamResults;
 import '../state/agent_teams.dart' show TeamPhase;
 import 'help_page.dart' show helpArticles, openHelp;
 import 'mac_sidebar.dart' show sidebarSearch;
-import 'history_page.dart';
+import 'timeline_page.dart' show openHistory;
 import 'recipes_page.dart';
 import 'tour.dart';
 import 'profile_picker.dart';
@@ -106,15 +106,15 @@ List<MenuGroup> menuGroups(AppController app) {
         app.send(tr('Was hast du heute gelernt?'));
       }),
     ]),
-    // Benachrichtigungen und Verlauf: eine Seite mit zwei Reitern unter der Glocke (im Schnellmenü oben als Glocke)
-    MenuGroup(Icons.notifications_none, tr('Benachrichtigungen & Verlauf'), tr('Was auf dich wartet, was Belvin erledigt hat – und alles davor'), [
-      MenuTarget(Icons.notifications_none, tr('Benachrichtigungen'), (c) => openSection(c, AppSection.inbox),
+    // Zeitlauf: was wartet, was kommt, was heute war und alles davor
+    MenuGroup(Icons.timeline, tr('Zeitlauf'), tr('Was auf dich wartet, was kommt, was war'), [
+      MenuTarget(Icons.timeline, tr('Zeitlauf öffnen'), (c) => openSection(c, AppSection.inbox),
           badge: app.bellCount > 0 ? '${app.bellCount}' : null,
           hint: [if (update) tr('Update verfügbar'), if (todo > 0) '$todo ${tr('warten auf dich')}', if (results > 0) '$results ${tr('neue Ergebnisse')}'].join(' · ')),
       MenuTarget(Icons.groups_outlined, tr('Team & Freigaben'), openTeam,
           badge: app.pendingApprovals.isEmpty ? null : '${app.pendingApprovals.length}',
           hint: tr('Was läuft, was auf dein OK wartet, was die Kontrolle sagt')),
-      MenuTarget(Icons.manage_search, tr('Verlauf'), (c) => openHistory(c), hint: tr('Über alles suchen – Chats, Gespräche, Mitschriften, Automatik')),
+      MenuTarget(Icons.manage_search, tr('Alles durchsuchen'), (c) => openHistory(c), hint: tr('Über alles suchen – Chats, Gespräche, Mitschriften, Automatik')),
     ]),
     // Einstellungen: die Bereiche direkt – kein „Einstellungen“ unter „Einstellungen“, keine doppelten Modell-Menüs
     MenuGroup(AppSection.settings.icon, tr('Einstellungen'), tr('KI, Verbindungen, Konto, Hilfe'), [

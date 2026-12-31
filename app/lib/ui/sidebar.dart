@@ -207,8 +207,8 @@ class _SidebarState extends State<Sidebar> {
                 const SizedBox(height: 8),
                 // Alles, was von selbst läuft (Abläufe, geplante Aufgaben, Gespräche), an einem Ort
                 _NavItem(
-                  icon: Icons.inbox_outlined,
-                  label: tr('Ergebnisse'),
+                  icon: Icons.timeline,
+                  label: tr('Zeitlauf'),
                   count: app.feedUnread > 0 ? '${app.feedUnread}' : null,
                   dot: app.feedUnread > 0,
                   selected: app.current?.id == AppController.feedId && (active == null || active == AppSection.chat),

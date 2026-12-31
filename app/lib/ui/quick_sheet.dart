@@ -24,7 +24,10 @@ const _yellow = AppColors.call;
 
 /// Eine Sache, die auf dich wartet, mit dem einen Knopf dazu.
 class NextThing {
-  const NextThing(this.id, this.kind, this.title, this.action, {this.run, this.open, this.item, this.drop});
+  const NextThing(this.id, this.kind, this.title, this.action, {this.run, this.open, this.item, this.drop, this.waits = true});
+
+  /// Braucht wirklich dich (Freigabe, Frage, Erinnerung) – sonst ist es nur neu.
+  final bool waits;
 
   /// Loswerden statt erledigen: (Beschriftung, was passiert, Rückgängig – null = keines).
   final (String, VoidCallback, VoidCallback?)? drop;
@@ -58,8 +61,8 @@ List<NextThing> nextThings(AppController app, AppColors c) {
   final listed = {for (final (conv, _, _) in app.pendingApprovals) conv.id, for (final g in app.activeGuides) g.id};
   bool twice(MoodReason r) => r.color == c.amber && r.conv != null && listed.contains(r.conv!.id);
   final reasons = [for (final r in moodReasons(app, c, max: 99, todo: false)) if (!twice(r)) r];
-  NextThing reason(MoodReason r) => NextThing('mood:${r.conv?.id ?? ''}:${r.title}:${r.sub}', r.sub, r.title, tr('Ansehen'), open: r.open);
   bool urgent(MoodReason r) => r.color == c.amber;
+  NextThing reason(MoodReason r) => NextThing('mood:${r.conv?.id ?? ''}:${r.title}:${r.sub}', r.sub, r.title, tr('Ansehen'), open: r.open, waits: urgent(r));
   final all = [
     for (final r in reasons.where(urgent)) reason(r),
     for (final (conv, entry, i) in app.pendingApprovals)
@@ -306,11 +309,11 @@ class _QuickSheetState extends State<QuickSheet> {
         ),
       ],
       const SizedBox(height: 10),
-      // Benachrichtigungen und Verlauf nebeneinander wie am Mac – immer an derselben Stelle, in Daumennähe
+      // Zeitlauf und Suche – immer an derselben Stelle, in Daumennähe
       Row(children: [
-        Expanded(flex: 6, child: _pill(context, app.bellCount > 0 ? Icons.notifications_active : Icons.notifications_none, tr('Benachrichtigungen'), 'inbox', count: app.bellCount)),
+        Expanded(flex: 6, child: _pill(context, Icons.timeline, tr('Zeitlauf'), 'inbox', count: app.bellCount)),
         const SizedBox(width: 10),
-        Expanded(flex: 4, child: _pill(context, Icons.manage_search, tr('Verlauf'), 'history')),
+        Expanded(flex: 4, child: _pill(context, Icons.manage_search, tr('Suchen'), 'history')),
       ]),
       // Was es nur auf dieser Seite gibt
       if (widget.here.isNotEmpty) const SizedBox(height: 6),
@@ -331,7 +334,7 @@ class _QuickSheetState extends State<QuickSheet> {
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
         decoration: BoxDecoration(color: _soft(context), borderRadius: BorderRadius.circular(28)),
         child: Text(
-          all.isEmpty ? tr('Nichts wartet auf dich.') : tr('Das war alles. Der Rest wartet bei den Benachrichtigungen.'),
+          all.isEmpty ? tr('Nichts wartet auf dich.') : tr('Das war alles. Der Rest wartet im Zeitlauf.'),
           style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, height: 1.3),
         ),
       );

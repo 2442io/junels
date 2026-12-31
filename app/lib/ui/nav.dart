@@ -6,19 +6,19 @@ import 'package:flutter/material.dart';
 
 import 'analytics_page.dart';
 import 'help_page.dart';
-import 'inbox_page.dart';
 import 'extensions_page.dart';
 import 'skills_page.dart';
 import 'knowledge_page.dart';
 import 'settings_page.dart';
 import 'tasks_page.dart';
+import 'timeline_page.dart';
 import 'watchlist_page.dart';
 import '../l10n.dart';
 import '../state/menu_hint.dart';
 
 enum AppSection {
   chat('Chat', Icons.forum_outlined),
-  inbox('Benachrichtigungen', Icons.notifications_outlined),
+  inbox('Zeitlauf', Icons.timeline),
   extensions('Extensions', Icons.extension_outlined),
   skills('Skills', Icons.auto_awesome),
   tasks('Geplante Aufgaben', Icons.schedule),
@@ -40,7 +40,7 @@ enum AppSection {
 }
 
 Widget pageFor(AppSection s) => switch (s) {
-      AppSection.inbox => const InboxHub(),
+      AppSection.inbox => const TimelinePage(),
       AppSection.extensions => const ExtensionsPage(),
       AppSection.skills => const SkillsPage(),
       AppSection.tasks => const SkillsPage(filter: 'schedule'),

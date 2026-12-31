@@ -829,6 +829,9 @@ class AppSettings {
   /// Sammlung „Ergebnisse“ zuletzt angesehen (für die Zahl ungelesener Ergebnisse)
   DateTime? feedSeen;
 
+  /// Danach entstandene Ergebnisse, die einzeln schon angesehen wurden (Zeitpunkt in Mikrosekunden)
+  Set<int> feedRead = {};
+
   /// Freigaben je Website (Ausfüllen/Absenden: frei, mit Rückfrage, nie) – siehe SitePolicy
   Map<String, dynamic> sitePolicy = {};
 
@@ -1042,6 +1045,7 @@ class AppSettings {
   Map<String, Object?> toJson() => {
         'contextSize': contextSize,
         if (feedSeen != null) 'feedSeen': feedSeen!.toIso8601String(),
+        if (feedRead.isNotEmpty) 'feedRead': feedRead.toList(),
         if (sitePolicy.isNotEmpty) 'sitePolicy': sitePolicy,
         if (myData.isNotEmpty) 'myData': myData,
         if (folderMeta.isNotEmpty) 'folderMeta': folderMeta,
@@ -1165,6 +1169,7 @@ class AppSettings {
 
   factory AppSettings.fromJson(Map<String, dynamic> j) => AppSettings._fromJson(j)
     ..feedSeen = DateTime.tryParse(j['feedSeen'] as String? ?? '')
+    ..feedRead = {for (final x in (j['feedRead'] as List? ?? const [])) if (x is num) x.toInt()}
     ..sitePolicy = ((j['sitePolicy'] as Map?) ?? const {}).cast<String, dynamic>()
     ..myData = {for (final e in ((j['myData'] as Map?) ?? const {}).entries) '${e.key}': '${e.value}'}
     ..folderMeta = {

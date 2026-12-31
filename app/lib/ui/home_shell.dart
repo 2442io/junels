@@ -683,7 +683,7 @@ class _TitleBar extends StatelessWidget {
           Builder(builder: (context) {
             final home = app.settings.uiStyle == 'begleiter' && app.atDashboard;
             final conv = app.current;
-            final title = Text(home ? 'Belvin' : app.isLocked(conv) ? tr('Privater Chat') : tr(conv?.title ?? 'Neuer Chat'),
+            final title = Text(home ? 'Belvin' : app.isLocked(conv) ? tr('Privater Chat') : conv?.id == AppController.feedId ? tr('Zeitlauf') : tr(conv?.title ?? 'Neuer Chat'),
                 style: t.titleMedium?.copyWith(fontSize: 16.5), overflow: TextOverflow.ellipsis);
             if (home || conv == null || app.isLocked(conv) || conv.id == AppController.feedId) return title;
             // Titel antippen = umbenennen

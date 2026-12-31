@@ -31,7 +31,7 @@ class JunelsBell extends StatelessWidget {
           if (app.updateId != null) tr('Update verfügbar'),
         ].join(' · ');
         return IconButton(
-          tooltip: tip.isEmpty ? tr('Benachrichtigungen') : tip,
+          tooltip: tip.isEmpty ? tr('Zeitlauf') : tip,
           onPressed: () => openBell(context, app),
           icon: Badge(
             isLabelVisible: n > 0,

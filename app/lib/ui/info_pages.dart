@@ -14,6 +14,15 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.264.0', [
+    'Neu: Zeitlauf. Benachrichtigungen, Ergebnisse und Verlauf sind jetzt ein Ort, am Handy und am Mac. Jede Sache steht nur einmal da',
+    'Ein Faden zeigt die Zeit: blau kommt noch, weiß ist jetzt, grau war früher. Offen ist nur, was heute war',
+    'Früheres ist eingeklappt: nach Tagen, dann nach Wochen, Monaten und Jahren. Aufklappen mit einem Tipp',
+    'Was sich wiederholt, etwa die täglichen Nachrichten, steht je Woche oder Monat nur einmal da. Die anderen Ausgaben findest du darunter',
+    '„Kommt noch“ zeigt Termine, Erinnerungen, geplante Aufgaben und Verschobenes, das Nächste direkt über „Jetzt“',
+    'Ganz oben steht gelb, was auf dich wartet. „neu“ gilt je Ergebnis, bis du es öffnest, und auf allen Geräten',
+    'Mac: Ergebnisse liest du rechts neben der Liste',
+  ]),
   ('1.263.0', [
     'Behoben: Abläufe und geplante Aufgaben übernehmen nicht mehr die Anweisung eines Chat-Profils. Fragt das Modell trotzdem nach einem Dokument, statt den Auftrag zu erledigen, versucht es Belvin noch einmal und meldet sonst einen Fehler',
     'Ergebnisse aus Abläufen zeigen ihre Quellen. Gibt es zu einer Meldung keine, steht das als Hinweis dabei',
