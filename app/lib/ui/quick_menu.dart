@@ -13,7 +13,7 @@ import '../version.dart';
 import 'call_page.dart';
 import 'conversation_page.dart';
 import 'nav.dart';
-import 'apps_page.dart' show openAppsPage;
+import 'device_control_page.dart';
 import 'mac_control_page.dart' show MacControlPage, openMacControl;
 import '../state/computer_use.dart' show ComputerHelper;
 import 'goals_page.dart';
@@ -132,7 +132,8 @@ List<MenuGroup> menuGroups(AppController app) {
         MenuTarget(Icons.desktop_mac_outlined, tr('Mac steuern'), openMacControl,
             sub: tr('Klickt und tippt in deinen Programmen'), state: screen == 0 ? tr('einrichten') : '$screen ${tr(screen == 1 ? 'Programm' : 'Programme')}', action: screen == 0 ? tr('Einrichten') : tr('Auftrag geben'))
       else
-        MenuTarget(Icons.apps, tr('Apps steuern'), openAppsPage, sub: tr('Öffnet und bedient erlaubte Apps'), state: app.allowedApps.isEmpty ? tr('einrichten') : '${app.allowedApps.length}', action: tr('Öffnen')),
+        MenuTarget(Icons.smartphone, tr('Gerät steuern'), openDeviceControl,
+            sub: tr('Belvin über allen Apps, liest und tippt für dich'), state: app.float.ready ? (screen == 0 ? tr('bereit') : '$screen ${tr(screen == 1 ? 'App' : 'Apps')}') : tr('einrichten'), action: app.float.ready ? tr('Öffnen') : tr('Einrichten')),
       MenuTarget(Icons.public, tr('Im Web arbeiten'), (c) => _newChat(c, app, text: '/begleiten '),
           sub: tr('Formulare, Buchungen, Recherche. Vor dem Absenden fragt Belvin.'), state: app.activeGuides.isNotEmpty ? tr('offen') : '', action: tr('Auftrag geben')),
       agentTeamTarget(app),

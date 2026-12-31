@@ -686,6 +686,37 @@ Gibt es nichts, endet der Ablauf still – keine Nachricht, kein Eintrag unter E
 Den Ablauf einschalten nicht vergessen. Belvin muss laufen – am Mac genügt es im Hintergrund.''',
   ),
   HelpArticle(
+    id: 'device-control',
+    category: 'Verbindungen',
+    icon: Icons.smartphone,
+    title: 'Belvin am ganzen Gerät',
+    summary: 'Belvin schwebt über allen Apps, liest mit, wenn du ihn fragst, und erledigt Dinge in Apps, die du erlaubst.',
+    keywords: 'gerät steuern symbol schweben überall apps bedienungshilfe android tablet handy overlay blase mac fenster menüleiste bildschirm lesen tippen stopp eingeschränkte einstellungen',
+    body: '''**Einschalten auf Android**
+1. **Agent** öffnen, dann **Gerät steuern**.
+2. „Zur Bedienungshilfe“, dort auf **Belvin** tippen und einschalten.
+3. Steht dort „Eingeschränkte Einstellung“: Öffne die **App-Info** von Belvin, tippe oben rechts auf die drei Punkte und dann auf **Eingeschränkte Einstellungen zulassen**. Danach nochmals Schritt 2. Android verlangt das bei Apps, die nicht aus dem Play Store kommen.
+
+**Einschalten am Mac**
+**Agent**, dann **Mac steuern**, dann den Schalter **Belvin über allen Fenstern**.
+
+**So geht es**
+- Tippe auf Belvin am Bildschirmrand. Er kennt, was du gerade siehst: „Fass zusammen, was hier steht“, „Mach daraus einen Termin“.
+- Oder gib ihm einen Auftrag für eine andere App: „Schreib Milch auf meine Einkaufsliste in Notizen“.
+- Braucht er eine App zum ersten Mal, fragt er dich einmal.
+- Unten siehst du jeden Schritt. **Stopp** hält sofort an, am Mac auch **Esc**.
+- Vor Senden, Kaufen und Löschen fragt er. Mit **Ändern** sagst du, was anders sein soll.
+
+**Was er nie macht**
+Passwörter tippen, Bank-, Bezahl- und Shopping-Apps bedienen, Einstellungen oder Berechtigungen ändern.
+
+**Verschieben und ausblenden**
+Zieh das Symbol, wohin du willst. Auf Android blendest du es aus, wenn du es nach unten ziehst, am Mac mit der rechten Maustaste.
+
+**Gut zu wissen**
+Den Bildschirm liest Belvin nur, wenn du auf das Symbol tippst oder ihm einen Auftrag gibst. Der Inhalt geht an das Sprachmodell, das du eingestellt hast: Läuft es am Gerät, bleibt er am Gerät. Ein großes Modell kommt bei längeren Aufträgen weiter als ein kleines.''',
+  ),
+  HelpArticle(
     id: 'computer-use',
     category: 'Verbindungen',
     icon: Icons.mouse_outlined,

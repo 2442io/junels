@@ -132,6 +132,38 @@ def _widget_resources(res: Path):
 ''')
 
 
+# „Belvin am ganzen Gerät“: Bedienungshilfe (JunelsHands.kt)
+HANDS_SERVICE = (
+    '    <service android:name=".JunelsHands" android:exported="true" android:label="Belvin"\n'
+    '            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">\n'
+    '            <intent-filter>\n'
+    '                <action android:name="android.accessibilityservice.AccessibilityService" />\n'
+    '            </intent-filter>\n'
+    '            <meta-data android:name="android.accessibilityservice" android:resource="@xml/junels_hands" />\n'
+    '        </service>\n')
+
+
+def hands_resources(res: Path):
+    (res / "xml").mkdir(parents=True, exist_ok=True)
+    (res / "values").mkdir(parents=True, exist_ok=True)
+    (res / "xml/junels_hands.xml").write_text('''<?xml version="1.0" encoding="utf-8"?>
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowsChanged|typeWindowContentChanged"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagRetrieveInteractiveWindows|flagReportViewIds"
+    android:canPerformGestures="true"
+    android:canRetrieveWindowContent="true"
+    android:canTakeScreenshot="true"
+    android:notificationTimeout="100"
+    android:description="@string/junels_hands_desc" />
+''')
+    (res / "values/junels_hands.xml").write_text('''<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="junels_hands_desc">Belvin liest den Bildschirm und tippt für dich, aber nur in Apps, die du in Belvin erlaubst, und nur, wenn du einen Auftrag gibst. Bank- und Bezahl-Apps bleiben gesperrt, Passwörter tippt Belvin nie. Auf Wunsch schwebt Belvin als Symbol über deinen Apps.</string>
+</resources>
+''')
+
+
 def copy_icons(kind: str, dest: Path):
     """App-Icon mit der Belvin-Figur (erzeugt von scripts/make_icons.py) in das Plattform-Projekt kopieren."""
     src = Path(__file__).resolve().parent / "icons" / kind
@@ -262,6 +294,8 @@ def patch_android():
                           '            </intent-filter>\n'
                           '            <meta-data android:name="android.appwidget.provider" android:resource="@xml/junels_widget_info" />\n'
                           '        </receiver>\n    </application>', 1)
+        if ".JunelsHands" not in s:
+            s = s.replace("</application>", HANDS_SERVICE + "    </application>", 1)
         if ".AgentService" not in s:
             s = s.replace("</application>",
                           '    <service android:name=".AgentService" android:exported="false"\n'
@@ -275,6 +309,7 @@ def patch_android():
 
     res = android / "app/src/main/res/xml"
     _widget_resources(android / "app/src/main/res")
+    hands_resources(android / "app/src/main/res")
     res.mkdir(parents=True, exist_ok=True)
     (res / "junels_file_paths.xml").write_text(
         '<?xml version="1.0" encoding="utf-8"?>\n<paths>\n    <cache-path name="shared" path="shared/" />\n</paths>\n')
@@ -293,7 +328,7 @@ def patch_android():
     src = ROOT / "scripts/android"
     for kt in sorted(android.glob("app/src/main/kotlin/**/MainActivity.kt")):
         pkg = re.search(r"^package\s+([\w.]+)", kt.read_text(), re.M).group(1)
-        for name in ("MainActivity.kt", "AgentService.kt", "JunelsNative.kt", "AlarmReceiver.kt", "JunelsDevice.kt", "JunelsWidget.kt", "JunelsScan.kt"):
+        for name in ("MainActivity.kt", "AgentService.kt", "JunelsNative.kt", "AlarmReceiver.kt", "JunelsDevice.kt", "JunelsWidget.kt", "JunelsScan.kt", "JunelsHands.kt"):
             (kt.parent / name).write_text((src / name).read_text().replace("__PACKAGE__", pkg))
         log(f"Hintergrunddienst eingesetzt ({pkg})")
 

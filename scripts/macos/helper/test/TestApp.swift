@@ -15,6 +15,28 @@ if args.count > 1 && args[1] == "maus" {
   exit(0)
 }
 
+if args.count > 3 && args[1] == "klick" {
+  let p = CGPoint(x: Double(args[2])!, y: Double(args[3])!)
+  for t in [CGEventType.mouseMoved, .leftMouseDown, .leftMouseUp] { CGEvent(mouseEventSource: nil, mouseType: t, mouseCursorPosition: p, mouseButton: .left)?.post(tap: .cghidEventTap); usleep(60_000) }
+  exit(0)
+}
+if args.count > 1 && args[1] == "schreib" {
+  for ch in Array("hallo".utf16) + [0] {
+    for down in [true, false] {
+      let e = CGEvent(keyboardEventSource: nil, virtualKey: ch == 0 ? 36 : 0, keyDown: down)
+      if ch != 0 { e?.keyboardSetUnicodeString(stringLength: 1, unicodeString: [ch]) }
+      e?.post(tap: .cghidEventTap)
+      usleep(30_000)
+    }
+  }
+  exit(0)
+}
+if args.count > 1 && args[1] == "schirm" { // Breite, Höhe, untere und rechte Kante des sichtbaren Bereichs (von oben links)
+  let s = NSScreen.main!
+  print("\(Int(s.frame.width)) \(Int(s.frame.height)) \(Int(s.frame.height - s.visibleFrame.minY)) \(Int(s.visibleFrame.maxX))")
+  exit(0)
+}
+
 let logPath = ProcessInfo.processInfo.environment["LOG"] ?? "/tmp/testapp.log"
 func log(_ s: String) {
   let h = FileHandle(forWritingAtPath: logPath) ?? { FileManager.default.createFile(atPath: logPath, contents: nil); return FileHandle(forWritingAtPath: logPath)! }()

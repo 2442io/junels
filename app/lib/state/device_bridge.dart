@@ -35,6 +35,9 @@ class DeviceBridge implements DeviceActions, CodeScanner {
   /// junels://…-Link, der nicht für den Chat gedacht ist (z. B. junels://sso/<code> nach der SSO-Anmeldung).
   void Function(Uri link)? onLink;
 
+  /// Belvins Symbol über anderen Apps: Auftrag, Stopp, Mikrofon …
+  Future<void> Function(Map<String, dynamic> event)? onHands;
+
   /// Netzwerkstatus des Systems hat sich geändert.
   void Function(bool online)? onNetwork;
 
@@ -82,6 +85,8 @@ class DeviceBridge implements DeviceActions, CodeScanner {
         case 'shared':
           final c = _parseShared(a);
           if (c != null) onShared?.call(c);
+        case 'hands':
+          unawaited(onHands?.call(a) ?? Future<void>.value());
         case 'network':
           onNetwork?.call(a['online'] != false);
         case 'link':

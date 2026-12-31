@@ -9,6 +9,7 @@ import '../state/app_controller.dart';
 import '../state/app_scope.dart';
 import '../state/native_files.dart';
 import 'apps_page.dart';
+import 'device_control_page.dart' show FloatCard;
 import 'nav.dart';
 import 'quick_nav.dart';
 import 'theme.dart';
@@ -204,6 +205,7 @@ class _MacControlPageState extends State<MacControlPage> with WidgetsBindingObse
                 const SizedBox(height: 20),
                 if (_ready != null && !_ok) ...[_setupCard(context), const SizedBox(height: 20)],
                 if (_ok && !_ready!.screen) ...[_screenCard(context), const SizedBox(height: 20)],
+                if (_ok) ...[const FloatCard(), const SizedBox(height: 20)],
                 if (_note != null)
                   Padding(padding: const EdgeInsets.only(bottom: 16), child: Text(_note!, style: const TextStyle(fontSize: 15, height: 1.4, fontWeight: FontWeight.w500))),
                 if (wide)

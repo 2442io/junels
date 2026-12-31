@@ -80,6 +80,24 @@ try:
     else: print('KEINE BILDSCHIRMAUFNAHME – Bildklick nicht geprüft')
     r = call('key', app=ID, keys='tab'); check(r['ok'], 'Taste in der App', r)
     r = call('done'); check(r['ok'], 'fertig')
+    # Belvin über allen Fenstern
+    import base64
+    call('look', png=base64.b64encode(open('../../../android/test/belvin.png', 'rb').read()).decode(), lang='de'); call('float', on=True)
+    subprocess.call(['open', '-a', 'Finder']); time.sleep(1)
+    got = {}
+    def later(cmd, **a): threading.Thread(target=lambda: got.update({cmd: call(cmd, **a)}), daemon=True).start()
+    def press(x, y): subprocess.call([out + '/BelvinTest.app/Contents/MacOS/TestApp', 'klick', str(x), str(y)]); time.sleep(.6)
+    W, H = map(int, subprocess.check_output([out + '/BelvinTest.app/Contents/MacOS/TestApp', 'schirm']).decode().split()[:2])
+    vis = subprocess.check_output([out + '/BelvinTest.app/Contents/MacOS/TestApp', 'schirm']).decode().split()
+    bottom, right = float(vis[2]), float(vis[3])  # sichtbarer Bereich ohne Dock
+    bx, by = right - 60, bottom - 60
+    for t in ('Rezept gelesen', 'Notiz angelegt', 'Trägt „Sekt, 2 Flaschen“ ein'): call('banner', text=t)
+    time.sleep(.6); subprocess.call(['screencapture', '-x', out + '/schritte.png'])
+    call('done'); later('events'); press(bx, by); subprocess.call(['screencapture', '-x', out + '/menue.png'])
+    subprocess.call([out + '/BelvinTest.app/Contents/MacOS/TestApp', 'schreib']); time.sleep(1)
+    check(any(e.get('type') == 'prompt' and e.get('text') == 'hallo' for e in got.get('events', {}).get('events', [])), 'Auftrag aus der Karte kommt an', got)
+    call('done'); later('ask', text='Diese Nachricht an Sarah senden?', yes='Senden', change=True); time.sleep(.8); subprocess.call(['screencapture', '-x', out + '/frage.png'])
+    call('float', on=False); time.sleep(.5); check(got.get('ask', {}).get('answer') == 'no', 'Karte zu heißt Nein', got)
     print('Protokoll der Test-App:', [l for l in lines() if l])
 finally:
     app.kill(); helper.kill()

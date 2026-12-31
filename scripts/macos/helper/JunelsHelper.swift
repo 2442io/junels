@@ -1,7 +1,7 @@
 // Belvin Helfer – bedient den Mac für Belvin (Computer Use): Fenster lesen, klicken, tippen, Tasten, Bildschirmfoto.
 // Läuft OHNE Sandbox als eigenes Programm, damit Belvin selbst in der Sandbox bleiben kann.
 // Nur Belvin darf ihn benutzen: lokale Verbindung (127.0.0.1) mit geheimem Schlüssel, den Belvin beim Start übergibt.
-// Endet, wenn Belvin endet, auf Befehl „quit“ oder nach 30 Minuten ohne Auftrag.
+// Endet, wenn Belvin endet, auf Befehl „quit“ oder nach 30 Minuten ohne Auftrag (nicht, solange Belvin über den Fenstern schwebt).
 // Esc (während Belvin steuert) bricht ab: danach lehnt der Helfer 15 Sekunden lang jede Aktion ab.
 // Vor jeder Aktion wird das Ziel neu geprüft (gleiches Fenster, gleicher Knopf, nichts darüber), danach, ob sich etwas getan hat.
 // Knöpfe werden möglichst direkt gedrückt – ohne deine Maus. Sonst wird sie kurz ausgeliehen und zurückgestellt. Tippst du, wartet Belvin.
@@ -124,10 +124,10 @@ func post(_ e: CGEvent?) {
 NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { e in
   if e.cgEvent?.getIntegerValueField(.eventSourceUserData) == ownMark { return }
   if e.keyCode == 53 {
-    if Date().timeIntervalSince(lastCommand) < 20 {
+    if Date().timeIntervalSince(lastCommand) < 20 || Float.shared.working {
       abortedUntil = Date().addingTimeInterval(15)
       Banner.shared.hide()
-      Pointer.shared.hide()
+      Float.shared.stop()
     }
     Badges.shared.hide()
     return
@@ -144,6 +144,7 @@ func isOwn(_ a: NSRunningApplication) -> Bool {
 }
 NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { n in
   if let a = n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication, !isOwn(a), a.activationPolicy == .regular { lastFront = a }
+  Float.shared.arrange()
 }
 
 // ------------------------------------------------------------------ Eigener Zeiger und Nummern (nur Anzeige, nehmen keine Klicks an)
@@ -877,6 +878,7 @@ func handle(_ req: [String: Any]) -> [String: Any] {
   if !quiet && Date() < abortedUntil { return ["ok": false, "error": "Vom Nutzer mit Esc abgebrochen – Belvin hört auf."] }
   if cmd == "done" {
     Banner.shared.hide()
+    DispatchQueue.main.async { Float.shared.idle() }
     Pointer.shared.hide()
     // zurück zu dem, was du davor offen hattest – außer du hast inzwischen selbst gewechselt
     if let f = frontBefore, !f.isTerminated, frontPid() == elementsPid { activate(f) }
@@ -885,13 +887,14 @@ func handle(_ req: [String: Any]) -> [String: Any] {
   }
   if cmd == "banner" {
     let t = req["text"] as? String ?? ""
-    if t.isEmpty { Banner.shared.hide() } else { Banner.shared.show(String(t.prefix(60)), seconds: 40) }
+    if Float.shared.on { DispatchQueue.main.async { Float.shared.step(String(t.prefix(90))) } } else if t.isEmpty { Banner.shared.hide() } else { Banner.shared.show(String(t.prefix(60)), seconds: 40) }
     return ["ok": true]
   }
   if cmd == "front" {
     let now = NSWorkspace.shared.frontmostApplication
+    let own = now.map { $0.processIdentifier == parentPid } ?? false
     guard let a = now.flatMap({ isOwn($0) ? nil : $0 }) ?? lastFront, !a.isTerminated else { return ["ok": false, "error": "Kein anderes Programm offen"] }
-    return ["ok": true, "id": a.bundleIdentifier ?? "", "name": a.localizedName ?? ""]
+    return ["ok": true, "id": a.bundleIdentifier ?? "", "name": a.localizedName ?? "", "own": own]
   }
   if cmd == "hidenumbers" {
     let had = !badges.isEmpty
@@ -902,7 +905,7 @@ func handle(_ req: [String: Any]) -> [String: Any] {
   guard AXIsProcessTrusted() else {
     return ["ok": false, "error": "Der Belvin Helfer hat noch keine Freigabe für „Bedienungshilfen“ (Systemeinstellungen → Datenschutz & Sicherheit → Bedienungshilfen)."]
   }
-  if !quiet { Banner.shared.show() }
+  if !quiet && !Float.shared.on { Banner.shared.show() }
   do {
     switch cmd {
     case "apps":
@@ -1032,6 +1035,489 @@ func handle(_ req: [String: Any]) -> [String: Any] {
   }
 }
 
+// ------------------------------------------------------------------ Belvin über allen Fenstern: Symbol, Menüleiste, Karte
+
+/// Meldungen an Belvin (Auftrag, Stopp, Mikrofon …) – die App fragt mit „events“ nach und bekommt sie, sobald es eine gibt.
+final class Events {
+  static let shared = Events()
+  private let q = DispatchQueue(label: "junels.events")
+  private var list: [[String: Any]] = []
+  private var waiter: (([String: Any]) -> Void)?
+  private var turn = 0
+
+  func add(_ e: [String: Any]) {
+    q.async {
+      self.list.append(e)
+      self.flush()
+    }
+  }
+
+  func wait(_ reply: @escaping ([String: Any]) -> Void) {
+    q.async {
+      self.waiter?(["ok": true, "events": [[String: Any]]()])
+      self.waiter = reply
+      self.turn += 1
+      let mine = self.turn
+      self.flush()
+      self.q.asyncAfter(deadline: .now() + 20) {
+        if self.turn == mine, let w = self.waiter {
+          self.waiter = nil
+          w(["ok": true, "events": [[String: Any]]()])
+        }
+      }
+    }
+  }
+
+  private func flush() {
+    guard let w = waiter, !list.isEmpty else { return }
+    waiter = nil
+    w(["ok": true, "events": list])
+    list = []
+  }
+}
+
+func rgb(_ v: Int) -> NSColor { NSColor(red: CGFloat(v >> 16 & 255) / 255, green: CGFloat(v >> 8 & 255) / 255, blue: CGFloat(v & 255) / 255, alpha: 1) }
+
+/// Fenster, das Tasten annimmt, ohne dass dein Programm den Vordergrund verliert
+final class KeyPanel: NSPanel {
+  var onEscape: (() -> Void)?
+  override var canBecomeKey: Bool { true }
+  override func cancelOperation(_ sender: Any?) { onEscape?() }
+}
+
+final class PillButton: NSButton {
+  private var go: (() -> Void)?
+  convenience init(_ title: String, _ bg: NSColor, _ fg: NSColor, height: CGFloat = 40, left: Bool = false, _ go: @escaping () -> Void) {
+    self.init(frame: .zero)
+    self.go = go
+    isBordered = false
+    wantsLayer = true
+    layer?.backgroundColor = bg.cgColor
+    layer?.cornerRadius = height / 2
+    let p = NSMutableParagraphStyle()
+    p.alignment = left ? .left : .center
+    if left { p.firstLineHeadIndent = 16 }
+    attributedTitle = NSAttributedString(string: title, attributes: [.font: NSFont.systemFont(ofSize: 14, weight: left ? .regular : .semibold), .foregroundColor: fg, .paragraphStyle: p])
+    setAccessibilityLabel(title)
+    target = self
+    action = #selector(run)
+    translatesAutoresizingMaskIntoConstraints = false
+    heightAnchor.constraint(equalToConstant: height).isActive = true
+    if !left { widthAnchor.constraint(equalToConstant: attributedTitle.size().width + 36).isActive = true }
+  }
+  @objc private func run() { go?() }
+  override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+}
+
+final class BubbleView: NSView {
+  var image: NSImage?
+  var onTap: (() -> Void)?
+  var onMoved: (() -> Void)?
+  private var from = NSPoint.zero
+  private var moved = false
+  override func draw(_ dirty: NSRect) {
+    rgb(0x606777).setFill()
+    NSBezierPath(ovalIn: bounds.insetBy(dx: 5, dy: 5)).fill()
+    image?.draw(in: bounds.insetBy(dx: 13, dy: 13))
+  }
+  override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+  override func mouseDown(with e: NSEvent) {
+    from = e.locationInWindow
+    moved = false
+  }
+  override func mouseDragged(with e: NSEvent) {
+    guard let w = window else { return }
+    let p = NSEvent.mouseLocation
+    if !moved && hypot(e.locationInWindow.x - from.x, e.locationInWindow.y - from.y) < 4 { return }
+    moved = true
+    w.setFrameOrigin(NSPoint(x: p.x - from.x, y: p.y - from.y))
+  }
+  override func mouseUp(with e: NSEvent) { moved ? onMoved?() : onTap?() }
+  override func rightMouseDown(with e: NSEvent) { if let m = menu { NSMenu.popUpContextMenu(m, with: e, for: self) } }
+  override func isAccessibilityElement() -> Bool { true }
+  override func accessibilityRole() -> NSAccessibility.Role? { .button }
+  override func accessibilityLabel() -> String? { "Belvin" }
+  override func accessibilityPerformPress() -> Bool { onTap?(); return true }
+}
+
+let lockedApps = try! NSRegularExpression(
+  pattern: "bank|banking|sparkasse|raiffeisen|erste|bawag|volksbank|n26|revolut|wise|paypal|klarna|wallet|pay\\b|\\.pay|crypto|coinbase|binance|trade|broker|"
+    + "amazon|ebay|shop|store|zalando|booking|airbnb|ticket|systempreferences|keychain|passwords|1password|bitwarden", options: .caseInsensitive)
+
+final class Float: NSObject, NSTextFieldDelegate {
+  static let shared = Float()
+  private(set) var on = false
+  var working: Bool { mode == "step" }
+  private var look: NSImage?
+  private var english = false
+  private var bubble: NSPanel?
+  private var item: NSStatusItem?
+  private var card: KeyPanel?
+  private var mode = ""
+  private var steps: [String] = []
+  private var field: NSTextField?
+  private var pendingAsk: (([String: Any]) -> Void)?
+  private var seen: [String: Any] = [:]
+  private var hideStep: Timer?
+
+  private func t(_ de: String, _ en: String) -> String { english ? en : de }
+  private let white = NSColor.white, ink = rgb(0x2B2416), yellow = rgb(0xF0D08A), mint = rgb(0xB4D9C9), ground = rgb(0x565D6C), tile = rgb(0x606777), well = rgb(0x434956)
+
+  func setLook(_ data: Data?, _ lang: String) {
+    if let d = data, let i = NSImage(data: d) { look = i }
+    english = lang == "en"
+    (bubble?.contentView as? BubbleView)?.image = look
+    bubble?.contentView?.needsDisplay = true
+    if let i = item { icon(i) }
+  }
+
+  private func icon(_ i: NSStatusItem) {
+    guard let l = look?.copy() as? NSImage else {
+      i.button?.title = "B"
+      return
+    }
+    l.size = NSSize(width: 20, height: 20)
+    i.button?.image = l
+  }
+
+  func set(_ v: Bool) {
+    on = v
+    if v && item == nil {
+      let i = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+      icon(i)
+      i.button?.target = self
+      i.button?.action = #selector(fromBar)
+      i.button?.setAccessibilityLabel("Belvin")
+      item = i
+    }
+    if !v, let i = item {
+      NSStatusBar.system.removeStatusItem(i)
+      item = nil
+    }
+    if v && bubble == nil { makeBubble() }
+    if !v {
+      bubble?.orderOut(nil)
+      bubble = nil
+      close()
+    }
+    arrange()
+  }
+
+  @objc private func fromBar() { mode.isEmpty ? openMenu() : (mode == "menu" || mode == "result" ? close() : ()) }
+
+  private func makeBubble() {
+    let s: CGFloat = 76
+    let v = BubbleView(frame: NSRect(x: 0, y: 0, width: s, height: s))
+    v.image = look
+    v.onTap = { self.openMenu() }
+    v.onMoved = {
+      if let o = self.bubble?.frame.origin { UserDefaults.standard.set([Double(o.x), Double(o.y)], forKey: "bubble") }
+    }
+    let m = NSMenu()
+    for (title, sel) in [(t("Belvin öffnen", "Open Belvin"), #selector(openApp)), (t("Symbol ausblenden", "Hide icon"), #selector(hideAll))] {
+      let i = NSMenuItem(title: title, action: sel, keyEquivalent: "")
+      i.target = self
+      m.addItem(i)
+    }
+    v.menu = m
+    let vis = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1200, height: 800)
+    var o = NSPoint(x: vis.maxX - s - 22, y: vis.minY + 22)
+    if let a = UserDefaults.standard.array(forKey: "bubble") as? [Double], a.count == 2 {
+      let p = NSPoint(x: a[0], y: a[1])
+      if NSScreen.screens.contains(where: { $0.visibleFrame.contains(NSPoint(x: p.x + s / 2, y: p.y + s / 2)) }) { o = p }
+    }
+    let p = overlayPanel(NSRect(origin: o, size: NSSize(width: s, height: s)), v)
+    p.ignoresMouseEvents = false
+    p.level = .floating
+    p.hasShadow = true
+    bubble = p
+  }
+
+  @objc func openApp() {
+    guard let a = NSRunningApplication(processIdentifier: parentPid), let u = a.bundleURL else { return }
+    let c = NSWorkspace.OpenConfiguration()
+    c.activates = true
+    NSWorkspace.shared.openApplication(at: u, configuration: c, completionHandler: nil)
+  }
+
+  @objc private func hideAll() {
+    set(false)
+    Events.shared.add(["type": "hidden"])
+  }
+
+  /// In Belvin selbst ist das Symbol weg – dort sitzt er schon im Fenster.
+  func arrange() {
+    guard let b = bubble else { return }
+    let own = NSWorkspace.shared.frontmostApplication.map { $0.processIdentifier == parentPid } ?? false
+    if on && !own { b.orderFrontRegardless() } else { b.orderOut(nil) }
+  }
+
+  // ---- Karte
+
+  private func label(_ s: String, _ size: CGFloat, bold: Bool = false, color: NSColor = .white, width: CGFloat = 0) -> NSTextField {
+    let l = NSTextField(wrappingLabelWithString: s)
+    l.font = .systemFont(ofSize: size, weight: bold ? .semibold : .regular)
+    l.textColor = color
+    l.isSelectable = false
+    if width > 0 { l.preferredMaxLayoutWidth = width }
+    return l
+  }
+
+  private func figure(_ s: CGFloat) -> NSView {
+    let v = NSImageView()
+    v.image = look
+    v.imageScaling = .scaleProportionallyUpOrDown
+    v.translatesAutoresizingMaskIntoConstraints = false
+    v.widthAnchor.constraint(equalToConstant: s).isActive = true
+    v.heightAnchor.constraint(equalToConstant: s).isActive = true
+    return v
+  }
+
+  private func row(_ v: [NSView], _ gap: CGFloat = 8) -> NSStackView {
+    let s = NSStackView(views: v)
+    s.orientation = .horizontal
+    s.alignment = .centerY
+    s.spacing = gap
+    return s
+  }
+
+  private let inner: CGFloat = 336
+
+  private func show(_ name: String, _ views: [NSView], key: Bool = false) {
+    hideStep?.invalidate()
+    card?.orderOut(nil)
+    let col = NSStackView(views: views)
+    col.orientation = .vertical
+    col.alignment = .leading
+    col.spacing = 10
+    col.edgeInsets = NSEdgeInsets(top: 18, left: 18, bottom: 18, right: 18)
+    col.translatesAutoresizingMaskIntoConstraints = false
+    let box = NSView()
+    box.wantsLayer = true
+    box.layer?.backgroundColor = ground.cgColor
+    box.layer?.cornerRadius = 26
+    box.addSubview(col)
+    NSLayoutConstraint.activate([
+      col.leadingAnchor.constraint(equalTo: box.leadingAnchor), col.trailingAnchor.constraint(equalTo: box.trailingAnchor),
+      col.topAnchor.constraint(equalTo: box.topAnchor), col.bottomAnchor.constraint(equalTo: box.bottomAnchor),
+      col.widthAnchor.constraint(equalToConstant: inner + 36),
+    ])
+    let size = box.fittingSize
+    let vis = (bubble?.screen ?? NSScreen.main)?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1200, height: 800)
+    // über dem Symbol; hat es oben keinen Platz, darunter
+    let b = bubble?.frame ?? NSRect(x: vis.maxX - 98, y: vis.minY + 22, width: 76, height: 76)
+    var y = b.maxY + 6
+    if y + size.height > vis.maxY { y = max(vis.minY + 8, b.minY - size.height - 6) }
+    let x = min(max(vis.minX + 8, b.maxX - size.width - 4), vis.maxX - size.width - 8)
+    let p = KeyPanel(contentRect: NSRect(x: x, y: y, width: size.width, height: size.height), styleMask: [.nonactivatingPanel, .borderless], backing: .buffered, defer: false)
+    p.level = .statusBar
+    p.isOpaque = false
+    p.backgroundColor = .clear
+    p.hasShadow = true
+    p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+    p.contentView = box
+    p.onEscape = { [weak self] in self?.close() }
+    card = p
+    mode = name
+    if key { p.makeKeyAndOrderFront(nil) } else { p.orderFrontRegardless() }
+  }
+
+  func close() {
+    card?.orderOut(nil)
+    card = nil
+    mode = ""
+    field = nil
+    steps = []
+    if let d = pendingAsk {
+      pendingAsk = nil
+      d(["ok": true, "answer": "no"])
+    }
+  }
+
+  private func input(_ hint: String, _ text: String, _ side: NSView) -> NSView {
+    let f = NSTextField(string: text)
+    f.isBordered = false
+    f.drawsBackground = false
+    f.focusRingType = .none
+    f.font = .systemFont(ofSize: 15)
+    f.textColor = white
+    f.placeholderAttributedString = NSAttributedString(string: hint, attributes: [.font: NSFont.systemFont(ofSize: 15), .foregroundColor: rgb(0xDDE1E8)])
+    f.target = self
+    f.action = #selector(submitField)
+    field = f
+    let r = row([f, side])
+    r.wantsLayer = true
+    r.layer?.backgroundColor = well.cgColor
+    r.layer?.cornerRadius = 28
+    r.edgeInsets = NSEdgeInsets(top: 8, left: 18, bottom: 8, right: 8)
+    r.translatesAutoresizingMaskIntoConstraints = false
+    r.widthAnchor.constraint(equalToConstant: inner).isActive = true
+    r.heightAnchor.constraint(equalToConstant: 56).isActive = true
+    return r
+  }
+
+  func openMenu(_ text: String = "") {
+    let front = NSWorkspace.shared.frontmostApplication.flatMap { isOwn($0) ? nil : $0 } ?? lastFront
+    let name = front?.localizedName ?? "", id = front?.bundleIdentifier ?? ""
+    let all = "\(name) \(id)"
+    let shut = lockedApps.firstMatch(in: all, range: NSRange(all.startIndex..., in: all)) != nil
+    if text.isEmpty {
+      seen = ["app": shut ? "" : name, "id": shut ? "" : id, "screen": ""]
+      if !shut, let a = front, AXIsProcessTrusted() {
+        work.async {
+          let mine = (elements, elementsPid, elementsWindow)
+          let (title, body) = readWindow(pid: a.processIdentifier, maxItems: 160)
+          (elements, elementsPid, elementsWindow) = mine
+          DispatchQueue.main.async { self.seen["screen"] = String("\(title)\n\(body)".prefix(9000)) }
+        }
+      }
+    }
+    var v: [NSView] = [row([figure(36), label(t("Was soll ich hier tun?", "What should I do here?"), 16, bold: true)], 12)]
+    if shut {
+      v.append(label(t("Dieses Programm lese ich nicht mit: Bank, Bezahlen, Shops und Kennwörter sind gesperrt.", "I don't read this app: banking, payment, shops and passwords are off limits."), 13, width: inner))
+    } else if text.isEmpty {
+      let ideas = [
+        (t("Das hier zusammenfassen", "Summarise this"), t("Fass zusammen, was gerade auf dem Bildschirm steht.", "Summarise what is on the screen right now.")),
+        (t("Termin oder Erinnerung daraus machen", "Turn this into an event or reminder"), t("Mach aus dem, was auf dem Bildschirm steht, einen Termin oder eine Erinnerung.", "Turn what is on the screen into an event or reminder.")),
+      ]
+      for (a, b) in ideas {
+        let p = PillButton(a, tile, white, height: 44, left: true) { self.submit(b) }
+        p.widthAnchor.constraint(equalToConstant: inner).isActive = true
+        v.append(p)
+      }
+    }
+    let mic = PillButton(t("Sprechen", "Speak"), mint, rgb(0x16261F)) {
+      if let s = self.field?.stringValue, !s.trimmingCharacters(in: .whitespaces).isEmpty { return self.submit(s) }
+      self.listening("")
+      Events.shared.add(["type": "mic"])
+    }
+    v.append(input(t("Schreib oder sprich …", "Type or speak …"), text, mic))
+    show("menu", v, key: true)
+    card?.makeFirstResponder(field)
+    field?.currentEditor()?.selectedRange = NSRange(location: (text as NSString).length, length: 0)
+  }
+
+  @objc private func submitField() {
+    let s = field?.stringValue ?? ""
+    if mode == "change" { return finishAsk("change", s) }
+    submit(s)
+  }
+
+  private func submit(_ s: String) {
+    let x = s.trimmingCharacters(in: .whitespacesAndNewlines)
+    if x.isEmpty { return }
+    close()
+    step(t("Belvin denkt nach …", "Belvin is thinking …"))
+    // wartet auf das Lesen des Fensters
+    work.async { DispatchQueue.main.async { Events.shared.add(["type": "prompt", "text": x].merging(self.seen) { a, _ in a }) } }
+  }
+
+  func listening(_ text: String) {
+    show("listen", [
+      row([figure(40), label(text.isEmpty ? t("Ich höre zu …", "I'm listening …") : text, 16, bold: true)], 12),
+      row([PillButton(t("Fertig", "Done"), mint, rgb(0x16261F)) { Events.shared.add(["type": "micdone"]) },
+           PillButton(t("Abbrechen", "Cancel"), tile, white) { Events.shared.add(["type": "miccancel"]); self.close() }]),
+    ])
+  }
+
+  func step(_ text: String) {
+    if text.isEmpty { return idle() }
+    if ["ask", "change", "listen", "menu"].contains(mode) { return }
+    if steps.last != text { steps.append(text) }
+    let shown = Array(steps.suffix(4))
+    let keep = steps
+    var v: [NSView] = []
+    for (i, s) in shown.enumerated() {
+      let last = i == shown.count - 1
+      v.append(row([label(last ? "✦" : "✓", 14, bold: true, color: last ? yellow : mint), label(s, 14, bold: last, width: inner - 30)], 10))
+    }
+    v.append(row([PillButton(t("Stopp", "Stop"), yellow, ink) { self.stop() }, label(t("Esc stoppt auch", "Esc stops too"), 13)], 12))
+    show("step", v)
+    steps = keep
+    hideStep = Timer.scheduledTimer(withTimeInterval: 240, repeats: false) { _ in self.idle() }
+  }
+
+  func stop() {
+    abortedUntil = Date().addingTimeInterval(15)
+    Pointer.shared.hide()
+    Events.shared.add(["type": "stop"])
+    close()
+  }
+
+  func idle() { if mode == "step" { close() } }
+
+  func ask(_ req: [String: Any], _ done: @escaping ([String: Any]) -> Void) {
+    close()
+    if Date() < abortedUntil { return done(["ok": true, "answer": "no"]) }
+    var b = [PillButton(req["yes"] as? String ?? t("Ja, ausführen", "Yes, do it"), yellow, ink) { self.finishAsk("yes", "") }]
+    if req["change"] as? Bool == true {
+      b.append(PillButton(t("Ändern", "Change"), rgb(0x707788), white) {
+        let d = self.pendingAsk
+        self.pendingAsk = nil
+        let go = PillButton(self.t("Weiter", "Continue"), self.yellow, self.ink) { self.finishAsk("change", self.field?.stringValue ?? "") }
+        self.show("change", [self.input(self.t("Was soll anders sein?", "What should be different?"), "", go)], key: true)
+        self.pendingAsk = d
+        self.card?.makeFirstResponder(self.field)
+      })
+    }
+    b.append(PillButton(t("Nein", "No"), ground, white) { self.finishAsk("no", "") })
+    show("ask", [row([figure(36), label(req["text"] as? String ?? "", 15, bold: true, width: inner - 50)], 12), row(b)])
+    pendingAsk = done
+  }
+
+  private func finishAsk(_ a: String, _ text: String) {
+    let d = pendingAsk
+    pendingAsk = nil
+    close()
+    d?(["ok": true, "answer": a, "text": text])
+  }
+
+  func result(_ text: String) {
+    if ["ask", "change", "listen", "menu"].contains(mode) { return }
+    close()
+    if text.isEmpty { return }
+    let body = label(String(text.prefix(1400)), 14, width: inner)
+    show("result", [body, row([PillButton(t("Danke", "Thanks"), yellow, ink) { self.close() },
+                               PillButton(t("In Belvin öffnen", "Open in Belvin"), rgb(0x707788), white) { self.close(); self.openApp() }])])
+  }
+}
+
+/// Befehle rund um Symbol und Karte; true = beantwortet (manche erst später)
+func floatCommand(_ req: [String: Any], _ reply: @escaping ([String: Any]) -> Void) -> Bool {
+  guard !token.isEmpty, (req["token"] as? String) == token else { return false }
+  let ui = Float.shared
+  func onMain(_ f: @escaping () -> Void) -> Bool {
+    DispatchQueue.main.async {
+      f()
+      reply(["ok": true])
+    }
+    return true
+  }
+  switch req["cmd"] as? String ?? "" {
+  case "events":
+    Events.shared.wait(reply)
+    return true
+  case "look":
+    let d = Data(base64Encoded: req["png"] as? String ?? "")
+    return onMain { ui.setLook(d, req["lang"] as? String ?? "de") }
+  case "float":
+    return onMain { ui.set(req["on"] as? Bool ?? false) }
+  case "ask":
+    DispatchQueue.main.async { ui.ask(req, reply) }
+    return true
+  case "result":
+    return onMain { ui.result(req["text"] as? String ?? "") }
+  case "listening":
+    return onMain { ui.listening(req["text"] as? String ?? "") }
+  case "heard":
+    return onMain { ui.openMenu(req["text"] as? String ?? "") }
+  case "fresh":
+    return onMain { abortedUntil = .distantPast }
+  default:
+    return false
+  }
+}
+
 // ------------------------------------------------------------------ Lokaler Server (nur 127.0.0.1)
 
 func serve(_ c: NWConnection) {
@@ -1043,15 +1529,13 @@ func serve(_ c: NWConnection) {
         let line = buf.subdata(in: buf.startIndex..<nl)
         buf.removeSubrange(buf.startIndex...nl)
         work.async {
-          var out: [String: Any]
-          if let obj = try? JSONSerialization.jsonObject(with: line) as? [String: Any] {
-            out = handle(obj)
-          } else {
-            out = ["ok": false, "error": "Ungültige Anfrage"]
+          let send = { (out: [String: Any]) in
+            var resp = (try? JSONSerialization.data(withJSONObject: out)) ?? Data("{\"ok\":false}".utf8)
+            resp.append(10)
+            c.send(content: resp, completion: .contentProcessed { _ in })
           }
-          var resp = (try? JSONSerialization.data(withJSONObject: out)) ?? Data("{\"ok\":false}".utf8)
-          resp.append(10)
-          c.send(content: resp, completion: .contentProcessed { _ in })
+          guard let obj = try? JSONSerialization.jsonObject(with: line) as? [String: Any] else { return send(["ok": false, "error": "Ungültige Anfrage"]) }
+          if !floatCommand(obj, send) { send(handle(obj)) }
         }
       }
       if done || err != nil { c.cancel() } else { receive() }
@@ -1110,7 +1594,7 @@ NSAppleEventManager.shared().setEventHandler(urlHandler, andSelector: #selector(
 Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { _ in
   if parentPid > 0 && kill(parentPid, 0) != 0 { exit(0) }
   if keepListener == nil && Date().timeIntervalSince(lastCommand) > 60 { exit(0) } // nie eingerichtet
-  if Date().timeIntervalSince(lastCommand) > 1800 { exit(0) }
+  if !Float.shared.on && Date().timeIntervalSince(lastCommand) > 1800 { exit(0) }
 }
 
 #if SELFTEST

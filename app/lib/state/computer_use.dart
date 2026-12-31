@@ -1,4 +1,4 @@
-// Computer bedienen (Mac, Beta): Belvin liest Fenster freigegebener Apps, klickt und tippt –
+// Gerät bedienen (Mac: Belvin Helfer, Android: Bedienungshilfe): Belvin liest Fenster freigegebener Apps, klickt und tippt –
 // über den „Belvin Helfer“, ein kleines Programm ohne Sandbox in der App (Belvin selbst bleibt in der Sandbox).
 // Schutz: nur Apps mit „Bildschirm bedienen“ in der Freigabeliste, nie Bank/Shop/Zahlung, nie Passwörter,
 // vor Senden/Kaufen/Löschen immer nachfragen, Esc bricht sofort ab.
@@ -22,6 +22,11 @@ class ComputerHelper {
   bool _started = false;
 
   static bool get supported => Platform.isMacOS;
+
+  /// Mac oder Android
+  static bool get anywhere => Platform.isMacOS || Platform.isAndroid;
+
+  bool get started => _started;
 
   /// Läuft der Helfer gerade?
   Future<bool> get running async => _started && await _ping();
@@ -71,9 +76,9 @@ class ComputerHelper {
   }
 
   /// Befehl ausführen; Fehler des Helfers als [ToolException].
-  Future<Map<String, dynamic>> call(String cmd, [Map<String, Object?> args = const {}]) async {
+  Future<Map<String, dynamic>> call(String cmd, [Map<String, Object?> args = const {}, Duration timeout = const Duration(seconds: 30)]) async {
     await _ensure();
-    final r = await _send({'cmd': cmd, ...args});
+    final r = await _send({'cmd': cmd, ...args}, timeout: timeout);
     if (r['ok'] != true) throw ToolException('${r['error'] ?? 'Fehler im Belvin Helfer'}');
     return r;
   }
@@ -106,6 +111,29 @@ class ComputerHelper {
       await _send({'cmd': 'quit'}, timeout: const Duration(seconds: 1));
     } catch (_) {}
     _started = false;
+  }
+}
+
+/// Android: dieselben Befehle, ausgeführt von der Bedienungshilfe in Belvin selbst (JunelsHands.kt).
+class AndroidHelper extends ComputerHelper {
+  @override
+  bool get started => true;
+  @override
+  Future<bool> get running async => true;
+  @override
+  Future<void> start() async {}
+  @override
+  Future<void> restart() async {}
+  @override
+  Future<void> reveal() async {}
+  @override
+  Future<void> quit() async {}
+
+  @override
+  Future<Map<String, dynamic>> call(String cmd, [Map<String, Object?> args = const {}, Duration timeout = const Duration(seconds: 30)]) async {
+    final r = await ComputerHelper._ch.invokeMapMethod<String, dynamic>('hands', {'cmd': cmd, ...args}).timeout(timeout);
+    if (r == null || r['ok'] != true) throw ToolException('${r?['error'] ?? 'Die Bedienungshilfe antwortet nicht'}');
+    return r;
   }
 }
 
@@ -147,10 +175,12 @@ class ComputerTool extends AgentTool {
     required this.tempDir,
     this.supported = _onMac,
     this.english = _german,
+    this.allow,
+    this.android = false,
   });
 
   static bool _german() => false;
-  static bool _onMac() => ComputerHelper.supported;
+  static bool _onMac() => ComputerHelper.anywhere;
 
   final ComputerHelper helper;
   final List<AllowedApp> Function() allowed;
@@ -161,6 +191,26 @@ class ComputerTool extends AgentTool {
   final Future<String> Function(String path, String question) describeImage;
   final Future<Directory> Function() tempDir;
   final bool Function() supported;
+
+  /// Noch nicht erlaubte App: fragt den Nutzer und erlaubt sie (null = nicht installiert oder abgelehnt).
+  final Future<AllowedApp?> Function(String name)? allow;
+  final bool android;
+
+  /// App, die vorne war, als der Auftrag vom Symbol kam
+  (String, String)? front;
+
+  /// Wurde in diesem Lauf etwas bedient?
+  bool touched = false;
+
+  /// „Ändern“ statt Ja oder Nein: was der Nutzer anders haben will
+  String changed = '';
+  int _step = 0;
+
+  ToolException _refused(String what) {
+    final c = changed;
+    changed = '';
+    return c.isEmpty ? ToolException('$what Nicht erneut versuchen.') : ToolException('Noch nicht ausgeführt. Der Nutzer möchte es anders: „$c“. Setz das um und versuch es dann.');
+  }
 
   /// Antworten an den Nutzer („Zeig Nummern“) auf Englisch
   final bool Function() english;
@@ -183,13 +233,13 @@ class ComputerTool extends AgentTool {
 
   @override
   String get description =>
-      'Bedient freigegebene Mac-Apps wie ein Mensch. Ablauf: lesen (zeigt Knöpfe und Felder mit Nummern) → '
+      'Bedient ${android ? 'Apps auf diesem Handy oder Tablet' : 'Programme auf diesem Mac'} wie ein Mensch. ${front == null ? '' : 'Gerade offen: „${front!.$1}“. '}Ablauf: lesen (zeigt Knöpfe und Felder mit Nummern) → '
       'klicken / tippen mit nr → das Ergebnis zeigt den neuen Stand. aktion: oeffnen, lesen, klicken, doppelklick, tippen '
-      '(text in Feld nr, ersetzt den Inhalt), taste (text = z. B. "return", "tab", "cmd+s", "esc"), scrollen (text = runter/hoch), '
+      '(text in Feld nr, ersetzt den Inhalt), taste (text = ${android ? '"return" nach dem Tippen, "zurück" oder "home"' : 'z. B. "return", "tab", "cmd+s", "esc"'}), scrollen (text = runter/hoch), '
       'bild (Bildschirmfoto beschreiben, wenn lesen nichts Brauchbares zeigt), bildklick (nur wenn lesen den Knopf nicht zeigt: '
       'text = was angeklickt werden soll, z. B. „blauer Knopf Weiter unten rechts“), fertig (am Ende). '
       'Steht im Ergebnis „keine sichtbare Wirkung“, nicht wiederholen, sondern neu lesen oder einen anderen Weg nehmen. '
-      'Freigegeben: ${_apps.isEmpty ? '(keine)' : _apps.map((a) => a.name).join(', ')}. '
+      'Freigegeben: ${_apps.isEmpty ? '(keine)' : _apps.map((a) => a.name).join(', ')}. ${allow == null ? '' : 'Andere Apps einfach öffnen: Belvin fragt den Nutzer dann um Erlaubnis. '}'
       'Nie Passwörter eintippen; Senden, Kaufen und Löschen fragt Belvin vorher nach.';
 
   @override
@@ -204,8 +254,18 @@ class ComputerTool extends AgentTool {
   @override
   Duration? get timeout => const Duration(minutes: 3);
 
-  AllowedApp _find(String name) {
-    final n = name.trim().toLowerCase();
+  Future<AllowedApp> _find(String name) async {
+    try {
+      return _known(name);
+    } on ToolException {
+      final wanted = name.trim().isEmpty && _app == null ? front?.$1 ?? '' : name.trim();
+      if (wanted.isEmpty || allow == null) rethrow;
+      return await allow!(wanted) ?? (throw _notAllowed(wanted));
+    }
+  }
+
+  AllowedApp _known(String name) {
+    final n = (name.trim().isEmpty && _app == null ? front?.$1 ?? '' : name).trim().toLowerCase();
     final list = _apps;
     final hit = list.where((a) => a.name.toLowerCase() == n || a.id.toLowerCase() == n).firstOrNull ??
         (n.isEmpty ? null : list.where((a) => a.name.toLowerCase().contains(n) || n.contains(a.name.toLowerCase())).firstOrNull);
@@ -216,7 +276,7 @@ class ComputerTool extends AgentTool {
 
   ToolException _notAllowed(String name) => ToolException(
       '„$name“ darf Belvin nicht bedienen. Freigegeben: ${_apps.isEmpty ? 'keine' : _apps.map((a) => a.name).join(', ')}. '
-      'Hinweis für den Nutzer: Agent → Mac steuern einschalten.');
+      'Hinweis für den Nutzer: Agent → ${android ? 'Gerät steuern' : 'Mac steuern'} einschalten.');
 
   static final _risky = RegExp(
       r'senden|absenden|abschicken|send|posten|post\b|veröffentlich|publish|teilen|share|kauf|buy|bestell|order|bezahl|pay|zahlung|'
@@ -239,26 +299,37 @@ class ComputerTool extends AgentTool {
 
   @override
   Future<String> run(Map<String, dynamic> args, ToolContext ctx) async {
-    if (!supported()) throw ToolException('Computer bedienen gibt es nur am Mac.');
+    if (!supported()) throw ToolException('Das gibt es nur am Mac und auf Android.');
     if (unattended()) throw ToolException('Computer bedienen nur, wenn du selbst dabei bist – nicht in Prozessen oder geplanten Aufgaben.');
     final action = '${args['aktion'] ?? 'lesen'}'.trim();
     final appName = '${args['app'] ?? ''}'.trim();
     final nr = int.tryParse('${args['nr'] ?? 0}') ?? 0;
     final text = '${args['text'] ?? ''}';
 
+    if (!touched) _step = 0;
+    touched = true;
     if (action == 'fertig') {
       await helper.call('done');
       return 'Erledigt.';
     }
     if (action == 'oeffnen' || action == 'lesen' || action == 'bild' || action == 'bildklick' || appName.isNotEmpty) {
-      _app = _find(appName).id;
+      _app = (await _find(appName)).id;
     }
     final appId = _app;
     if (appId == null) throw ToolException('Erst eine App lesen: aktion lesen mit app.');
     final app = _apps.where((a) => a.id == appId).firstOrNull ?? (throw _notAllowed(appName));
     if (app.confirm && action != 'lesen' && action != 'bild' && action != 'bildklick' && !await confirm('Belvin möchte in „${app.name}“: $action ${nr > 0 ? '[$nr] ${_labels[nr] ?? ''}' : ''} $text'.trim())) {
-      throw ToolException('Der Nutzer hat die Aktion abgelehnt.');
+      throw _refused('Der Nutzer hat die Aktion abgelehnt.');
     }
+    await _tell(switch (action) {
+      'oeffnen' => _t('Öffnet „${app.name}“', 'Opens “${app.name}”'),
+      'klicken' || 'doppelklick' => _t('Tippt auf ${_short(nr)}', 'Taps ${_short(nr)}'),
+      'tippen' => _t('Schreibt „${_cut(text)}“', 'Types “${_cut(text)}”'),
+      'taste' => _t('Drückt $text', 'Presses $text'),
+      'scrollen' => _t('Blättert weiter', 'Scrolls'),
+      'bildklick' => _t('Sucht „${_cut(text)}“', 'Looks for “${_cut(text)}”'),
+      _ => _t('Liest „${app.name}“', 'Reads “${app.name}”'),
+    });
 
     switch (action) {
       case 'oeffnen':
@@ -282,7 +353,7 @@ class ComputerTool extends AgentTool {
         final label = _labels[nr] ?? '';
         if (label.isEmpty) throw ToolException('Element [$nr] kenne ich nicht – erst aktion lesen.');
         if (_risky.hasMatch(label) && !await confirm('Belvin möchte in „${app.name}“ auf $label klicken. Ausführen?')) {
-          throw ToolException('Der Nutzer hat den Klick auf $label abgelehnt. Nicht erneut versuchen.');
+          throw _refused('Der Nutzer hat den Klick auf $label abgelehnt.');
         }
         final id = '$appId|$action|${label.replaceAll(RegExp(r' = „.*'), '')}';
         if (_dead == id) {
@@ -301,12 +372,14 @@ class ComputerTool extends AgentTool {
         }
         final r = await _input('type', {'nr': nr, 'text': text});
         _dead = null;
+        _inSearch = RegExp(r'such|search|find', caseSensitive: false).hasMatch(label);
         return '${effectText('Getippt in [$nr] $label: „$text“', r)}\n${await _read(activate: false)}';
       case 'taste':
         final k = text.trim().toLowerCase();
         if (k.isEmpty) throw ToolException('Welche Taste? text z. B. "return" oder "cmd+s".');
-        if (RegExp(r'^(return|enter|eingabe)$').hasMatch(k) && !await confirm('Belvin möchte in „${app.name}“ Eingabe drücken (kann absenden). Ausführen?')) {
-          throw ToolException('Der Nutzer hat Eingabe abgelehnt.');
+        // in einem Suchfeld sendet Eingabe nichts ab
+        if (RegExp(r'^(return|enter|eingabe)$').hasMatch(k) && !_inSearch && !await confirm('Belvin möchte in „${app.name}“ Eingabe drücken (kann absenden). Ausführen?')) {
+          throw _refused('Der Nutzer hat Eingabe abgelehnt.');
         }
         if (RegExp(r'(cmd|command|befehl)\+(q|w|delete|backspace)').hasMatch(k)) {
           throw ToolException('Fenster schließen, Programme beenden oder Löschen per Tastenkürzel macht Belvin nicht.');
@@ -358,6 +431,25 @@ class ComputerTool extends AgentTool {
     return path;
   }
 
+  bool _inSearch = false;
+
+  /// Beschriftung ohne Art und Wert, kurz genug für die Leiste
+  String _short(int nr) => _cut(RegExp('„([^“]*)“').firstMatch(_labels[nr] ?? '')?.group(1) ?? _t('ein Element', 'an item'), quote: true);
+  static String _cut(String s, {bool quote = false}) {
+    final t = s.length > 38 ? '${s.substring(0, 38)} …' : s;
+    return quote ? '„$t“' : t;
+  }
+
+  /// Schritt in der Leiste über den Apps zeigen
+  Future<void> _tell(String text) async {
+    _step++;
+    try {
+      await helper.call('banner', {'text': text, 'n': _step});
+    } on ToolException {
+      rethrow; // „Vom Nutzer gestoppt“
+    } catch (_) {}
+  }
+
   void _drop(String path) => unawaited(File(path).delete().then((_) {}, onError: (_) {}));
 
   static String _where(String target) => 'Finde auf diesem Bild: „$target“. Antworte nur mit der Mitte davon als JSON {"x": …, "y": …}, '
@@ -385,7 +477,7 @@ class ComputerTool extends AgentTool {
     final y = (part('top') + near.$2 / 1000 * part('height')).clamp(0, 1000).toDouble();
     await helper.call('mark', {'app': app.id, 'x': x, 'y': y});
     if (!await confirm('Belvin möchte in „${app.name}“ auf „$target“ klicken. Die Stelle ist nur am Bild erkannt, der grüne Zeiger zeigt sie. Ausführen?')) {
-      throw ToolException('Der Nutzer hat den Klick auf „$target“ abgelehnt. Nicht erneut versuchen.');
+      throw _refused('Der Nutzer hat den Klick auf „$target“ abgelehnt.');
     }
     final r = await helper.call('clickat', {'app': app.id, 'x': x, 'y': y});
     _dead = r['effect'] == 'nein' ? id : null;

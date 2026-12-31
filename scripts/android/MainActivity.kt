@@ -60,6 +60,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onDestroy() {
         channel = null
+        JunelsHands.emit = null
         super.onDestroy()
     }
 
@@ -91,6 +92,7 @@ class MainActivity : FlutterActivity() {
         // Kanal "junels/device": E-Mail, WhatsApp, Kalender, Kontakte, Kamera, Teilen, Schnellstart
         val dev = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "junels/device")
         device = dev
+        JunelsHands.emit = { e -> dev.invokeMethod("hands", e) }
         // Netzwerkstatus des Systems beobachten (online/offline) – Belvin sendet dafür selbst nichts
         JunelsDevice.watchNetwork(applicationContext) { online -> runOnUiThread { device?.invokeMethod("network", mapOf("online" to online)) } }
         dev.setMethodCallHandler { call, result ->

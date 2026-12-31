@@ -257,6 +257,8 @@ object JunelsDevice {
         try {
             when (call.method) {
                 "networkStatus" -> result.success(isOnline(ctx))
+                // Belvin am ganzen Gerät (JunelsHands.kt)
+                "hands" -> @Suppress("UNCHECKED_CAST") JunelsHands.run(ctx.applicationContext, call.arguments as? Map<String, Any?> ?: emptyMap()) { result.success(it) }
                 // ---- Apps steuern (nur Apps aus der Freigabeliste; die Prüfung macht die App vorher)
                 "listApps" -> {
                     val pm = ctx.packageManager

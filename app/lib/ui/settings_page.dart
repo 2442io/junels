@@ -28,6 +28,7 @@ import 'sync_page.dart';
 import 'system_check.dart';
 import 'tasks_page.dart';
 import 'backup_page.dart';
+import 'device_control_page.dart';
 import 'mac_control_page.dart' show openMacControl;
 import 'apps_page.dart';
 import 'designs_page.dart';
@@ -551,6 +552,13 @@ class SettingsBody extends StatelessWidget {
               title: tr('Mac steuern'),
               subtitle: tr('Belvin Helfer starten, Freigaben erteilen – dann klickt und tippt Belvin in freigegebenen Apps'),
               onTap: () => openMacControl(context),
+            ),
+          if (Platform.isAndroid)
+            _NavTile(
+              icon: Icons.smartphone,
+              title: tr('Gerät steuern'),
+              subtitle: tr('Belvin als Symbol über allen Apps, liest und tippt in Apps, die du erlaubst'),
+              onTap: () => openDeviceControl(context),
             ),
           _NavTile(
             icon: Icons.apps,

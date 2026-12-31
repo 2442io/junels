@@ -14,6 +14,14 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.269.0', [
+    'Neu: Belvin am ganzen Gerät. Auf Android schwebt er als Symbol am Bildschirmrand, egal was offen ist, am Mac über allen Fenstern und in der Menüleiste',
+    'Antippen und fragen, was du gerade siehst: zusammenfassen, einen Termin daraus machen, etwas in einer anderen App erledigen. Schreiben oder sprechen',
+    'Android: Belvin liest, tippt und blättert jetzt überall, wo du es erlaubst. Einrichten unter Agent → Gerät steuern',
+    'Du siehst jeden Schritt über der App und kannst jederzeit stoppen. Vor Senden, Kaufen und Löschen fragt Belvin, mit „Ändern“ sagst du, was anders sein soll',
+    'Ist eine App noch nicht erlaubt, fragt Belvin einmal nach, statt still aufzuhören. Das gilt auch am Mac',
+    'Bank, Bezahlen, Shops, Einstellungen und Passwortfelder bleiben gesperrt',
+  ]),
   ('1.268.0', [
     '„Öffne Chrome und gehe auf orf.at“ öffnet jetzt wirklich Chrome mit der Seite. Öffnen geht mit jeder installierten App',
     '„Öffne Spotify und spiel …“: Belvin prüft, ob wirklich etwas läuft, und drückt sonst selbst auf Play (Android)',

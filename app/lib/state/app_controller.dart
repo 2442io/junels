@@ -44,6 +44,7 @@ import 'device_auth.dart';
 import 'duplex_voice.dart';
 import 'computer_use.dart';
 import 'device_bridge.dart';
+import 'device_float.dart';
 import 'guide.dart';
 import 'notifications.dart';
 import 'self_test.dart';
@@ -1172,6 +1173,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       _bgRelease?.cancel();
       _bgRelease = null;
       unawaited(_reloadAfterRelease());
+      if (Platform.isAndroid) unawaited(float.refresh());
       unawaited(notifier.syncNative());
       // App wieder vorne: Stand der anderen Geräte holen (erledigte/gelesene Benachrichtigungen, neue Chats)
       _syncInboxSoon();
@@ -1620,7 +1622,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     if (_phoneTools.contains(t.name)) return DeviceBridge.supported;
     if (_macFileTools.contains(t.name)) return Platform.isMacOS && settings.grantedFolders.isNotEmpty;
     if (t.name == 'scan_code') return DeviceBridge.supported;
-    if (t.name == 'computer') return Platform.isMacOS && allowedApps.any((a) => a.computer && !a.sensitive);
+    // Android: sobald die Bedienungshilfe an ist · Mac: mit erlaubtem Programm oder schwebendem Belvin (fragt dann je Programm)
+    if (t.name == 'computer') return Platform.isAndroid ? float.ready : Platform.isMacOS && (settings.floatBelvin || allowedApps.any((a) => a.computer && !a.sensitive));
     return true;
   }
 
@@ -5720,7 +5723,10 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     return 'Als Vorlage „Leitfaden: $name“ gespeichert';
   }
 
-  final computerHelper = ComputerHelper();
+  final ComputerHelper computerHelper = Platform.isAndroid ? AndroidHelper() : ComputerHelper();
+
+  /// Belvin als Symbol über allen Apps bzw. Fenstern
+  late final DeviceFloat float = DeviceFloat(this);
 
   /// Freigegebene Mac-Apps, deren Fenster Belvin lesen darf (Name, Bundle-ID)
   List<(String, String)> get screenApps => [for (final a in allowedApps) if (a.computer && !a.sensitive) (a.name, a.id)];
@@ -5770,13 +5776,15 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   late final ComputerTool computerTool = ComputerTool(
     helper: computerHelper,
     allowed: () => allowedApps,
+    android: Platform.isAndroid,
+    allow: _allowForControl,
     confirm: (text) async => conversation.active
         ? await conversation.askAllow(text, show: (t) async {
             try {
               await computerHelper.call('banner', {'text': t});
             } catch (_) {}
           })
-        : await askInChat('computer', text, () async => NetworkChoice.deny) != NetworkChoice.deny,
+        : await askAnywhere(text, change: true),
     unattended: () {
       if (conversation.active) return false; // im Gespräch bist du dabei, auch wenn es in den Ergebnissen steht
       final c = conversations.where((c) => c.id == runningConvId).firstOrNull;
@@ -5786,6 +5794,62 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     tempDir: getTemporaryDirectory,
     english: () => isEnglish,
   );
+
+  /// Rückfrage dort, wo du gerade bist: über der anderen App (Karte mit Belvin) oder im Chat.
+  Future<bool> askAnywhere(String text, {String? yes, bool change = false}) async {
+    if (Platform.isAndroid || (Platform.isMacOS && settings.floatBelvin)) {
+      var own = true;
+      try {
+        own = (await computerHelper.call('front'))['own'] == true;
+      } catch (_) {} // nichts anderes offen: im Chat fragen
+      try {
+        if (!own) {
+          final r = await computerHelper.call('ask', {'text': text, if (yes != null) 'yes': yes, 'change': change}, const Duration(minutes: 3));
+          if (r['answer'] == 'change') computerTool.changed = '${r['text'] ?? ''}'.trim();
+          return r['answer'] == 'yes';
+        }
+      } catch (e) {
+        appLog('Belvin am Gerät', 'Rückfrage über der App ging nicht: $e', error: true);
+        return false;
+      }
+    }
+    return await askInChat('computer', text, () async => NetworkChoice.deny) != NetworkChoice.deny;
+  }
+
+  /// Eine App, die Belvin noch nicht bedienen darf: fragen, merken. Bank, Bezahlen und Shops nie.
+  Future<AllowedApp?> _allowForControl(String name) async {
+    final hit = matchApp(name, [...await deviceBridge.listApps(), for (final a in allowedApps) (a.name, a.id)]);
+    if (hit == null) return null;
+    final a = allowedApps.where((x) => x.id == hit.$2).firstOrNull ?? AllowedApp(name: hit.$1, id: hit.$2);
+    if (a.sensitive) return null;
+    final yes = await askAnywhere(
+        isEnglish ? 'May Belvin read and tap in “${a.name}”? This stays on until you switch it off.' : 'Darf Belvin in „${a.name}“ lesen und tippen? Das gilt, bis du es ausschaltest.',
+        yes: isEnglish ? 'Allow' : 'Erlauben');
+    if (!yes) return null;
+    a.computer = true;
+    await saveAllowedApps([for (final x in allowedApps) if (x.id != a.id) x, a]);
+    return a;
+  }
+
+  /// Sprachmodell für einen Auftrag vom Symbol: nach einer Weile im Hintergrund wurde es freigegeben, dann neu laden.
+  Future<bool> wakeModel() async {
+    if (canChat) return true;
+    final since = _backgroundSince;
+    if (_reloadAfterBackground != null) {
+      _bgRelease?.cancel();
+      _bgRelease = null;
+      _backgroundSince = null;
+      await _reloadAfterRelease();
+      if (since != null && _backgroundSince == null) {
+        _backgroundSince = DateTime.now();
+        _scheduleBackgroundRelease();
+      }
+    }
+    for (var i = 0; i < 90 && status == EngineStatus.loading; i++) {
+      await Future<void>.delayed(const Duration(seconds: 1));
+    }
+    return canChat;
+  }
 
   late final AppControlTool appControlTool = AppControlTool(
     allowed: () => allowedApps,
@@ -7374,7 +7438,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     // Mac bedienen: Nennt die Nachricht eine dafür freigegebene App („was ist in Chrome offen?“), gehört das Werkzeug dazu
     final comp = all.where((t) => t.name == 'computer').firstOrNull;
     var out = picked;
-    if (comp != null && !picked.contains(comp) && mentionsComputerApp(input)) out = [...out, comp];
+    if (comp != null && !picked.contains(comp) && (mentionsComputerApp(input) || (float.busy && !hasDocs))) out = [...out, comp];
     // App-Wunsch, der eigentlich eine Web-Aufgabe ist („Termin bei Fressnapf“, „in Chrome bestellen“): eigener Browser dazu
     final low = input.toLowerCase();
     for (final m in mcpServers) {
@@ -11213,6 +11277,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     try {
       await _send(input,
           voice: voice, onAnswer: onAnswer, onToolStart: onToolStart, target: target, noHistory: noHistory, withDocs: withDocs, forceCloud: forceCloud, forceStrong: forceStrong);
+      if (computerTool.touched && !float.busy && !headless && !running) unawaited(float.finished());
       // Chat: Hat Belvin im Web gesucht und rät dann doch nur zum Selbersuchen, macht er im Browser weiter
       final conv = target ?? current;
       final last = conv?.entries.lastOrNull;

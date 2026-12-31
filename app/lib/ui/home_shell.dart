@@ -30,6 +30,7 @@ import 'update_page.dart';
 import 'top_notice.dart';
 import 'tour.dart';
 import 'junels_bell.dart';
+import 'junels_figure.dart' show figurePng, todayLook;
 import 'change_view.dart' show confirmChange;
 import 'chat_tabs.dart';
 import 'gadget_tester.dart' show testGadgetPage;
@@ -270,6 +271,10 @@ class _HomeShellState extends State<HomeShell> {
     app.openTranscriberRequest.addListener(() {
       if (mounted) openTranscriber(context);
     });
+    // Belvin über allen Apps: dieselbe Figur wie hier
+    final colors = AppColors.of(context);
+    app.float.render = () => figurePng(todayLook(app), colors);
+    unawaited(app.float.start());
     app.showChatRequest.addListener(() {
       if (mounted) _go(AppSection.chat);
     });

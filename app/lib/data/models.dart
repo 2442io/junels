@@ -756,6 +756,7 @@ class AppSettings {
     List<Map<String, String>>? graphSources,
     this.computeHost = false,
     this.costumeByTask = true,
+    this.floatBelvin = false,
     this.teamRoles = true,
     this.teamControl = true,
     List<String>? avoidIngredients,
@@ -968,6 +969,7 @@ class AppSettings {
   /// Angebundene Quellen des Wissensnetzes (zum Aktualisieren): {kind: github|folder|mcp, …}
   List<Map<String, String>> graphSources;
   String graphGithub; // zuletzt eingelesenes GitHub-Konto/Repo fürs Wissensnetz
+  bool floatBelvin; // Belvin als Symbol über allen Apps (Android) bzw. Fenstern (Mac)
   bool costumeByTask; // Belvin zieht sich passend zur Anfrage an
 
   /// Team: Belvin wählt je Auftrag eine Fachrolle (Büro, Finanzen, Übersetzung, Recherche, Text)
@@ -1146,6 +1148,7 @@ class AppSettings {
         'graphSources': graphSources,
         'computeHost': computeHost,
         'costumeByTask': costumeByTask,
+        'floatBelvin': floatBelvin,
         'teamRoles': teamRoles,
         'teamControl': teamControl,
         if (snoozed.isNotEmpty) 'snoozed': snoozed,
@@ -1278,6 +1281,7 @@ class AppSettings {
         graphSources: [for (final x in (j['graphSources'] as List? ?? const [])) (x as Map).map((k, v) => MapEntry('$k', '$v'))],
         computeHost: j['computeHost'] as bool? ?? false,
         costumeByTask: j['costumeByTask'] as bool? ?? true,
+        floatBelvin: j['floatBelvin'] as bool? ?? false,
         teamRoles: j['teamRoles'] as bool? ?? true,
         teamControl: j['teamControl'] as bool? ?? true,
         avoidIngredients: (j['avoidIngredients'] as List?)?.map((e) => '$e').toList(),

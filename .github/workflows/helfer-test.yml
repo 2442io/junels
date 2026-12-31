@@ -17,7 +17,7 @@ jobs:
         run: |
           scripts/macos/helper/test/run.sh || code=$?
           # Bilder als Text ins Protokoll (keine Artefakte nötig)
-          for f in nummern fenster nah; do
+          for f in nummern fenster nah schritte menue frage; do
             p=$(ls -t /var/folders/*/*/T/*/$f.png 2>/dev/null | head -1)
             [ -n "$p" ] && sips -Z 1100 -s format jpeg "$p" --out /tmp/$f.jpg >/dev/null 2>&1 && { echo "IMG-BEGIN $f"; base64 -i /tmp/$f.jpg | fold -w 200; echo "IMG-END"; }
           done

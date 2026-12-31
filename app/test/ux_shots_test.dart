@@ -61,6 +61,7 @@ import 'package:offline_agent/state/team_check.dart';
 import 'package:offline_agent/ui/mac_sidebar.dart';
 import 'package:offline_agent/state/app_control.dart' show AllowedApp;
 import 'package:offline_agent/ui/area_page.dart';
+import 'package:offline_agent/ui/device_control_page.dart';
 import 'package:offline_agent/ui/mac_control_page.dart';
 import 'package:offline_agent/ui/guide_stage.dart';
 import 'package:offline_agent/ui/board_view.dart';
@@ -1072,6 +1073,9 @@ void main() {
       'b91_mac_steuern': (const Size(1440, 900), const MacControlPage()),
       'b91b_mac_einrichten': (const Size(1440, 940), const MacControlPage()),
       'b91c_mac_zusatz': (const Size(1440, 1040), const MacControlPage()),
+      'b96_geraet': (const Size(400, 1060), const DeviceControlPage()),
+      'b96b_einrichten': (const Size(400, 900), const DeviceControlPage()),
+      'b96c_gesperrt': (const Size(400, 900), const DeviceControlPage()),
       'b92_menue_voice': (const Size(412, 900), home()),
       'b93_mac_klick': (const Size(1440, 900), home()),
       'b92b_menue_mehr': (const Size(412, 900), home()),
@@ -1372,6 +1376,14 @@ void main() {
             ..guide = g.toJson();
         },
       for (final k in ['b85_mitschrift', 'b85b_original', 'b85c_alt', 'b85d_dialog', 'b85e_klein', 'b85f_mac']) k: _meetingDemo,
+      for (final k in ['b96_geraet', 'b96b_einrichten', 'b96c_gesperrt'])
+        k: () {
+          DeviceControlPage.preview = (k == 'b96_geraet', k == 'b96c_gesperrt');
+          app.settings.floatBelvin = true;
+          app.settings.allowedApps
+            ..clear()
+            ..addAll([for (final (n, id) in [('Spotify', 'com.spotify.music'), ('Notizen', 'com.google.android.keep')]) AllowedApp(name: n, id: id, computer: true).toJson()]);
+        },
       for (final k in ['b90_mac_agent', 'b90e_schmal', 'b91_mac_steuern', 'b91b_mac_einrichten', 'b91c_mac_zusatz'])
         k: () {
           MacControlPage.preview = true;

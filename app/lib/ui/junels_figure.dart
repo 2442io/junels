@@ -4,6 +4,8 @@ import 'dart:async';
 // Jede Bewegung zeigt einen echten Zustand – die Figur ist keine Verzierung.
 
 import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
@@ -350,6 +352,39 @@ class JunelsPose extends StatelessWidget {
         size: Size.square(size),
         painter: _FigurePainter(mood: mood, color: JunelsFigure.colorOf(mood, AppColors.of(context)), t: t, eye: const Color(0xFF16261F), look: look, gesture: gesture, g: g),
       );
+}
+
+/// Die Figur als PNG (Symbol über anderen Apps, Menüleiste), randlos zugeschnitten – mit Mütze ist sie höher als ohne.
+Future<Uint8List?> figurePng(JunelsLook look, AppColors colors, {int size = 256}) async {
+  Future<ui.Image> draw(void Function(Canvas c) f) {
+    final rec = ui.PictureRecorder();
+    f(Canvas(rec));
+    return rec.endRecording().toImage(size, size);
+  }
+
+  final s = size.toDouble();
+  final raw = await draw((c) {
+    c.translate(s * .2, s * .25);
+    c.scale(.6);
+    _FigurePainter(mood: JunelsMood.idle, color: JunelsFigure.colorOf(JunelsMood.idle, colors), t: .1, eye: const Color(0xFF16261F), look: look).paint(c, Size.square(s));
+  });
+  final px = await raw.toByteData();
+  if (px == null) return null;
+  var l = size, t = size, r = 0, b = 0;
+  for (var y = 0; y < size; y++) {
+    for (var x = 0; x < size; x++) {
+      if (px.getUint8((y * size + x) * 4 + 3) < 40) continue;
+      l = math.min(l, x);
+      r = math.max(r, x + 1);
+      t = math.min(t, y);
+      b = math.max(b, y + 1);
+    }
+  }
+  if (r <= l || b <= t) return null;
+  final k = s * .96 / math.max(r - l, b - t);
+  final img = await draw((c) => c.drawImageRect(raw, Rect.fromLTRB(l * 1.0, t * 1.0, r * 1.0, b * 1.0),
+      Rect.fromCenter(center: Offset(s / 2, s / 2), width: (r - l) * k, height: (b - t) * k), Paint()..filterQuality = FilterQuality.high));
+  return (await img.toByteData(format: ui.ImageByteFormat.png))?.buffer.asUint8List();
 }
 
 class _FigurePainter extends CustomPainter {

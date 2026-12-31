@@ -6,6 +6,7 @@ import 'package:offline_agent/state/smtp.dart';
 import 'package:offline_agent/state/meeting_notes.dart';
 import 'package:offline_agent/state/timeline.dart';
 import 'package:offline_agent/state/computer_use.dart';
+import 'package:offline_agent/state/device_float.dart';
 import 'package:offline_agent/state/menu_hint.dart';
 import 'package:offline_agent/state/app_control.dart';
 import 'package:offline_agent/state/step_help.dart';
@@ -24,7 +25,7 @@ import 'package:offline_agent/state/agent_teams.dart';
 import 'package:offline_agent/state/team_reports.dart';
 import 'package:offline_agent/ui/team_report_page.dart';
 import 'package:offline_agent/ui/agent_team_page.dart';
-import 'package:offline_agent/ui/theme.dart' show Ui, buildTheme;
+import 'package:offline_agent/ui/theme.dart' show AppColors, Ui, buildTheme;
 import 'package:offline_agent/tools/save_prompt_tool.dart';
 import 'package:offline_agent/state/mini_apps.dart';
 import 'package:offline_agent/state/online_services.dart';
@@ -3286,6 +3287,63 @@ Klar: 9 – gut lesbar''', found: found);
       await run('taste', text: 'tab');
       expect(h.last['app'], 'com.apple.Notes');
     });
+    test('noch nicht erlaubtes Programm: fragt einmal, statt aufzuhören', () async {
+      final asks = <String>[], mine = <AllowedApp>[];
+      final t = ComputerTool(
+        helper: h,
+        allowed: () => mine,
+        confirm: (_) async => true,
+        unattended: () => false,
+        describeImage: (p, q) async => '',
+        tempDir: () async => Directory.systemTemp,
+        supported: () => true,
+        android: true,
+        allow: (n) async {
+          asks.add(n);
+          if (n == 'Bank') return null;
+          final a = AllowedApp(name: n, id: 'com.apple.Notes', computer: true);
+          mine.add(a);
+          return a;
+        },
+      );
+      Future<String> go(Map<String, dynamic> a) => t.run(a, ToolContext(requestNetwork: (_) async => true));
+      expect(await go({'aktion': 'lesen', 'app': 'Notizen'}), contains('„Neu“'));
+      await go({'aktion': 'lesen', 'app': 'Notizen'});
+      expect(asks, ['Notizen']);
+      await expectLater(go({'aktion': 'lesen', 'app': 'Bank'}), throwsA(isA<ToolException>()));
+      expect(h.told, contains('Liest „Notizen“'));
+      expect(t.description, contains('Handy oder Tablet'));
+    });
+    test('„Ändern“ gibt weiter, was anders sein soll', () async {
+      h.label = 'Senden';
+      await run('lesen', app: 'Notizen');
+      yes = false;
+      tool.changed = 'schreib 19 Uhr';
+      await expectLater(run('taste', text: 'return'), throwsA(predicate((e) => '$e'.contains('schreib 19 Uhr'))));
+      await expectLater(run('taste', text: 'return'), throwsA(predicate((e) => '$e'.contains('abgelehnt'))));
+    });
+    testWidgets('Figur als Symbol: randlos', (t) async {
+      await t.runAsync(() async {
+        final png = await figurePng(const JunelsLook(wear: JunelsWear.hat), AppColors.slate);
+        expect(png, isNotNull);
+        final img = await decodeImageFromList(png!);
+        final px = (await img.toByteData())!;
+        int alpha(int x, int y) => px.getUint8((y * img.width + x) * 4 + 3);
+        final rows = [for (var y = 0; y < img.height; y++) if ([for (var x = 0; x < img.width; x++) alpha(x, y)].any((a) => a > 40)) y];
+        final cols = [for (var x = 0; x < img.width; x++) if ([for (var y = 0; y < img.height; y++) alpha(x, y)].any((a) => a > 40)) x];
+        expect(math.max(rows.last - rows.first, cols.last - cols.first), greaterThan(235));
+      });
+    });
+    test('Auftrag vom Symbol: Bezug zum Bildschirm und Antwort für die Karte', () {
+      for (final t in ['Fass zusammen, was hier steht', 'Mach daraus einen Termin', 'Übersetz den Artikel', 'Antworte Sarah, ich komme um 7', 'Summarise what is on the screen right now.', 'was steht da']) {
+        expect(aboutScreen(t), isTrue, reason: t);
+      }
+      for (final t in ['Spiel Jazz in Spotify', 'Öffne Chrome und gehe auf orf.at', 'Wie wird das Wetter morgen?', 'Stell einen Wecker für 7 Uhr']) {
+        expect(aboutScreen(t), isFalse, reason: t);
+      }
+      expect(plainAnswer('## Ergebnis\n- **Sekt** aus [Laden](https://x.at)\n\n\n- Käse'), 'Ergebnis\n• Sekt aus Laden\n\n• Käse');
+      expect(plainAnswer('wort ' * 400).length, lessThan(1210));
+    });
     test('Klick am Bild: Nahaufnahme rechnet um, fragt immer', () async {
       seen = ['{"x": 500, "y": 300}', '{"x": 250, "y": 500}'];
       final out = await run('bildklick', app: 'Notizen', text: 'blauer Knopf');
@@ -3330,11 +3388,16 @@ Klar: 9 – gut lesbar''', found: found);
 
 class _FakeHelper extends ComputerHelper {
   final log = <String>[];
+  final told = <String>[];
   Map<String, Object?> last = {};
   String effect = 'ja', label = 'Neu', front = 'com.apple.Notes';
   String? error;
   @override
-  Future<Map<String, dynamic>> call(String cmd, [Map<String, Object?> args = const {}]) async {
+  Future<Map<String, dynamic>> call(String cmd, [Map<String, Object?> args = const {}, Duration timeout = const Duration(seconds: 30)]) async {
+    if (cmd == 'banner') {
+      told.add('${args['text']}');
+      return {'ok': true};
+    }
     log.add(cmd);
     if (cmd != 'read') last = args;
     if (cmd == 'click' && error != null) throw ToolException(error!);
