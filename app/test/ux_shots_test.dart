@@ -151,34 +151,130 @@ void _teamDemo({List<String> why = const [
   app.teams.teams.add(t);
 }
 
-/// Buchungsseite für die Bilder vom Begleiten
-Widget _bookingPage() => ColoredBox(
-      color: const Color(0xFFF3F4F6),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 520),
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Studio Hernals', style: TextStyle(color: Color(0xFF1F2733), fontSize: 26, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 4),
-              Text(_t('Haarschnitt · 45 Minuten · 29 €'), style: const TextStyle(color: Color(0xFF5B6675), fontSize: 15)),
-              const SizedBox(height: 20),
-              Text(_t('Freie Termine am Montag'), style: const TextStyle(color: Color(0xFF1F2733), fontSize: 16, fontWeight: FontWeight.w600)),
-              const SizedBox(height: 10),
-              Wrap(spacing: 10, runSpacing: 10, children: [
-                for (final (z, on) in const [('09:40', false), ('11:00', false), ('14:20', false), ('17:20', true), ('18:40', false)])
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-                    decoration: BoxDecoration(color: on ? const Color(0xFF2F6B57) : Colors.white, borderRadius: BorderRadius.circular(14)),
-                    child: Text(z, style: TextStyle(color: on ? Colors.white : const Color(0xFF1F2733), fontSize: 15, fontWeight: FontWeight.w600)),
-                  ),
-              ]),
+/// Webseite für die Bilder vom Begleiten: ein erfundener Ticket-Shop. Belvin hat das Formular ausgefüllt und wählt gerade
+/// eine Verbindung. Umrandung und Zeiger sehen aus wie in der App (browserPointJs).
+Widget _ticketPage() {
+  const ink = Color(0xFF1C2430), soft = Color(0xFF566170), line = Color(0xFFD5DAE1), brand = Color(0xFF1F5FA8), mark = Color(0xFF34D399);
+  Text t(String s, double size, {FontWeight w = FontWeight.w400, Color c = ink}) => Text(s, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: size, fontWeight: w, color: c));
+  Widget field(String label, String value) => Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          t(_t(label), 12.5, c: soft),
+          const SizedBox(height: 5),
+          Container(
+            height: 42,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            alignment: Alignment.centerLeft,
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8), border: Border.all(color: line, width: 1.5)),
+            child: t(_t(value), 15, w: FontWeight.w500),
+          ),
+        ]),
+      );
+  Widget trip(String from, String to, String note, String price, {bool on = false}) => Container(
+        margin: const EdgeInsets.only(bottom: 9),
+        padding: const EdgeInsets.fromLTRB(18, 11, 14, 11),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: line)),
+        child: Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              t('$from – $to', 19, w: FontWeight.w700),
+              const SizedBox(height: 3),
+              t(_t(note), 13.5, c: soft),
             ]),
+          ),
+          t(_t(price), 19, w: FontWeight.w700),
+          const SizedBox(width: 16),
+          Container(
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: on ? mark : Colors.transparent, width: 3)),
+            child: Stack(clipBehavior: Clip.none, children: [
+              Container(
+                height: 42,
+                padding: const EdgeInsets.symmetric(horizontal: 18),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: brand, borderRadius: BorderRadius.circular(8)),
+                child: t(_t('Auswählen'), 14.5, w: FontWeight.w600, c: Colors.white),
+              ),
+              if (on) const Positioned(left: 58, top: 22, child: SizedBox(width: 34, height: 34, child: CustomPaint(painter: _CursorPainter()))),
+            ]),
+          ),
+        ]),
+      );
+  return ColoredBox(
+    color: const Color(0xFFF1F4F8),
+    child: Stack(children: [
+      Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Container(
+          color: brand,
+          padding: const EdgeInsets.fromLTRB(28, 15, 28, 15),
+          child: Row(children: [
+            const Icon(Icons.train, color: Colors.white, size: 24),
+            const SizedBox(width: 10),
+            t('Talbahn', 20, w: FontWeight.w700, c: Colors.white),
+            const Spacer(),
+            for (final m in const ['Tickets', 'Fahrplan', 'Angebote', 'Anmelden']) Padding(padding: const EdgeInsets.only(left: 22), child: t(_t(m), 14, w: FontWeight.w500, c: Colors.white)),
+          ]),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(28, 22, 28, 0),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            t(_t('Tickets suchen'), 25, w: FontWeight.w700),
+            const SizedBox(height: 14),
+            Row(children: [field('Von', 'Wien'), const SizedBox(width: 14), field('Nach', 'Salzburg')]),
+            const SizedBox(height: 12),
+            Row(children: [field('Hinfahrt', 'Fr, 8. Jänner, ab 7:00'), const SizedBox(width: 14), field('Reisende', '2 Erwachsene')]),
+            const SizedBox(height: 24),
+            t(_t('3 Verbindungen am Freitag'), 17, w: FontWeight.w700),
+            const SizedBox(height: 12),
+            trip('7:30', '9:52', 'direkt, 2 Std 22 Min', '59,80 €'),
+            trip('8:08', '10:44', 'direkt, 2 Std 36 Min', '39,80 €', on: true),
+            trip('8:30', '10:52', 'direkt, 2 Std 22 Min', '59,80 €'),
+          ]),
+        ),
+      ]),
+      Positioned(
+        left: 0,
+        right: 0,
+        bottom: 16,
+        child: Center(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+            decoration: BoxDecoration(color: const Color(0xE0111827), borderRadius: BorderRadius.circular(99)),
+            child: t('Belvin · ${_t('wählt die günstigste Verbindung')}', 13, w: FontWeight.w600, c: Colors.white),
           ),
         ),
       ),
-    );
+    ]),
+  );
+}
+
+/// Belvins Zeiger im Browser (gleiche Form wie in browser_visual.dart)
+class _CursorPainter extends CustomPainter {
+  const _CursorPainter();
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.scale(size.width / 24);
+    final p = Path()
+      ..moveTo(4, 2)
+      ..relativeLineTo(15, 9.5)
+      ..relativeLineTo(-6.6, 1.2)
+      ..relativeLineTo(3.9, 7.3)
+      ..relativeLineTo(-2.9, 1.5)
+      ..relativeLineTo(-3.9, -7.3)
+      ..lineTo(4, 19)
+      ..close();
+    canvas
+      ..drawShadow(p, const Color(0xFF000000), 2, true)
+      ..drawPath(p, Paint()..color = const Color(0xFF111827))
+      ..drawPath(p, Paint()
+        ..color = const Color(0xFFFFFFFF)
+        ..style = PaintingStyle.stroke
+        ..strokeJoin = StrokeJoin.round
+        ..strokeWidth = 1.6);
+  }
+
+  @override
+  bool shouldRepaint(_CursorPainter old) => false;
+}
 
 /// Laufende Begleitung für die Bilder der Webseite
 void _guideChat() {
@@ -186,12 +282,12 @@ void _guideChat() {
   app.conversations.removeWhere((c) => c.id == 'c8');
   app.conversations.insert(
       0,
-      Conversation(id: 'c8g', title: _t('Friseurtermin buchen'))
+      Conversation(id: 'c8g', title: _t('Zugtickets'))
         ..updated = DateTime.now()
         ..guide = _guideDemo().toJson()
         ..entries.addAll([
-          ChatEntry(role: 'user', text: _t('/begleiten Buche mir einen Friseurtermin am Montag zwischen 17 und 18 Uhr in 1170 Wien')),
-          ChatEntry(role: 'assistant', text: _t('Studio Hernals hat am Montag um 17:20 Uhr frei. Ich nehme den Termin und frage dich, bevor ich buche.')),
+          ChatEntry(role: 'user', text: _t('/begleiten Such mir zwei Zugtickets nach Salzburg, Freitag um 8, möglichst günstig')),
+          ChatEntry(role: 'assistant', text: _t('Um 8:08 Uhr kosten zwei Tickets 39,80 €, das ist 20 € günstiger als die anderen. Ich wähle sie aus und frage dich, bevor ich buche.')),
         ]));
   app.running = true;
   app.runningConvId = 'c8g';
@@ -266,14 +362,14 @@ void _meetingDemo() {
   ]);
 }
 
-Guide _guideDemo() => Guide(goal: _t('Friseurtermin am Montag zwischen 17 und 18 Uhr'), url: 'https://example.com')
-  ..setPlan(_t('Drei Studios vergleichen\nHaarschnitt wählen\nMontag, 17:20 wählen\nKontaktdaten eintragen\nTermin bestätigen (du)'))
+Guide _guideDemo() => Guide(goal: _t('Zwei Zugtickets nach Salzburg'), url: 'https://talbahn.example')
+  ..setPlan(_t('Talbahn öffnen\nStrecke und Tag eintragen\nGünstigste Verbindung wählen\nNamen eintragen\nBezahlen (du)'))
   ..steps[0].status = 'erledigt'
   ..steps[1].status = 'erledigt'
   ..steps[2].status = 'aktiv'
   ..log.addAll([
-    {'n': '1', 'was': _t('„Haarschnitt“ gewählt'), 'warum': _t('Steht in deinem Auftrag'), 'ergebnis': _t('3 Studios gefunden'), 'art': 'wahl'},
-    {'n': '2', 'was': _t('Studio Hernals geöffnet'), 'warum': _t('Einziges mit freiem Termin um 17 Uhr'), 'ergebnis': _t('Kalender ist offen'), 'art': 'schritt'},
+    {'n': '1', 'was': _t('Formular ausgefüllt'), 'warum': _t('Wien, Salzburg, Freitag, 2 Personen'), 'ergebnis': _t('3 Verbindungen'), 'art': 'schritt'},
+    {'n': '2', 'was': _t('Verbindungen verglichen'), 'warum': _t('8:08 Uhr ist 20 € günstiger'), 'ergebnis': _t('Nur 14 Minuten länger'), 'art': 'wahl'},
   ]);
 
 Future<void> _demo() async {
@@ -741,10 +837,11 @@ void main() {
       })),
       'm_desktop_guide': (const Size(1440, 900), Builder(builder: (_) {
         _guideChat();
-        GuideStage.pageForShots = _bookingPage();
+        GuideStage.pageForShots = _ticketPage();
         app.browser
           ..expanded = true
-          ..title = _t('Termin buchen – Studio Hernals');
+          ..activity = _t('wählt die günstigste Verbindung')
+          ..title = 'talbahn.example';
         return chat('c8g');
       })),
       'm_team': (const Size(400, 860), Builder(builder: (_) {
