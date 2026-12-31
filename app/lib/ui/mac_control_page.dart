@@ -34,7 +34,14 @@ class _MacControlPageState extends State<MacControlPage> with WidgetsBindingObse
   bool _busy = false;
   String? _note;
 
-  bool get _ok => _ready != null && _ready!.helper && _ready!.click && _ready!.screen;
+  /// In den Systemeinstellungen gewesen: danach den Helfer neu starten, sonst sieht er die neue Freigabe nicht.
+  bool _sent = false;
+
+  /// Neu gestartet, und macOS meldet trotzdem noch keine Bildschirmaufnahme
+  bool _stillNot = false;
+
+  // Lesen, klicken und tippen gehen ohne Bildschirmaufnahme – sie hilft nur, wenn ein Programm seine Knöpfe nicht nennt
+  bool get _ok => _ready != null && _ready!.helper && _ready!.click;
 
   @override
   void initState() {
@@ -52,20 +59,62 @@ class _MacControlPageState extends State<MacControlPage> with WidgetsBindingObse
   // zurück aus den Systemeinstellungen: Stand gleich neu lesen
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && !_ok) _refresh();
+    if (state != AppLifecycleState.resumed || _busy || _ready == null || (_ok && _ready!.screen)) return;
+    if (_sent) {
+      _recheck();
+    } else {
+      _refresh();
+    }
   }
 
   Future<void> _refresh() async {
     if (MacControlPage.preview) return setState(() => _ready = MacControlPage.previewState);
     final h = AppScope.read(context).computerHelper;
     MacReady r = (helper: false, click: false, screen: false);
-    if (await h.running) {
-      try {
-        final p = await h.permissions();
-        r = (helper: true, click: p.accessibility, screen: p.screen);
-      } catch (_) {}
-    }
+    try {
+      // Der Helfer beendet sich nach einer Pause selbst – hier gleich wieder starten, sonst sieht alles uneingerichtet aus
+      final p = await h.permissions();
+      r = (helper: true, click: p.accessibility, screen: p.screen);
+    } catch (_) {}
     if (mounted) setState(() => _ready = r);
+  }
+
+  /// Helfer neu starten und den Stand frisch lesen.
+  Future<void> _recheck() async {
+    if (_busy) return;
+    _sent = false;
+    setState(() {
+      _busy = true;
+      _note = null;
+    });
+    if (!MacControlPage.preview) {
+      try {
+        await AppScope.read(context).computerHelper.restart();
+      } catch (e) {
+        _note = '$e';
+      }
+      if (!mounted) return;
+    }
+    await _refresh();
+    if (mounted) {
+      setState(() {
+        _busy = false;
+        _stillNot = _ready!.helper && !_ready!.screen;
+      });
+    }
+  }
+
+  void _openSettings(String where) {
+    _sent = true;
+    NativeFiles.openUrl('x-apple.systempreferences:com.apple.preference.security?$where');
+  }
+
+  /// Beim ersten Mal trägt macOS den Helfer dabei in die Liste ein, danach fragt es nicht mehr – darum gleich die Liste öffnen.
+  Future<void> _allowScreen() async {
+    try {
+      await AppScope.read(context).computerHelper.permissions(ask: true, screen: true);
+    } catch (_) {}
+    _openSettings('Privacy_ScreenCapture');
   }
 
   /// Helfer starten und macOS nach den Freigaben fragen lassen.
@@ -77,7 +126,8 @@ class _MacControlPageState extends State<MacControlPage> with WidgetsBindingObse
     try {
       final h = AppScope.read(context).computerHelper;
       await h.start();
-      await h.permissions(ask: true, screen: true);
+      _sent = true;
+      await h.permissions(ask: true);
     } catch (e) {
       _note = '$e';
     }
@@ -151,13 +201,14 @@ class _MacControlPageState extends State<MacControlPage> with WidgetsBindingObse
                 Text(tr('Belvin klickt und tippt in den Programmen, die du erlaubst.'), style: const TextStyle(fontSize: 17, height: 1.4)),
                 const SizedBox(height: 20),
                 if (_ready != null && !_ok) ...[_setupCard(context), const SizedBox(height: 20)],
+                if (_ok && !_ready!.screen) ...[_screenCard(context), const SizedBox(height: 20)],
                 if (_note != null)
                   Padding(padding: const EdgeInsets.only(bottom: 16), child: Text(_note!, style: const TextStyle(fontSize: 15, height: 1.4, fontWeight: FontWeight.w500))),
                 if (wide)
                   Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(flex: 3, child: tests), const SizedBox(width: 28), Expanded(flex: 2, child: programs)])
                 else ...[tests, const SizedBox(height: 24), programs],
                 const SizedBox(height: 24),
-                if (_ok) ...[_readyCard(context), const SizedBox(height: 18)],
+                if (_ok && _ready!.screen) ...[_readyCard(context), const SizedBox(height: 18)],
                 Text.rich(
                   TextSpan(children: [
                     TextSpan(text: '${tr('Esc stoppt sofort.')} ', style: const TextStyle(fontWeight: FontWeight.w600)),
@@ -194,7 +245,7 @@ class _MacControlPageState extends State<MacControlPage> with WidgetsBindingObse
               if (!ok && where != null && r.helper)
                 TextButton(
                   style: TextButton.styleFrom(foregroundColor: ink, minimumSize: const Size(0, 44)),
-                  onPressed: () => NativeFiles.openUrl('x-apple.systempreferences:com.apple.preference.security?$where'),
+                  onPressed: () => _openSettings(where),
                   child: Text(tr('Dort öffnen')),
                 ),
             ]),
@@ -206,10 +257,9 @@ class _MacControlPageState extends State<MacControlPage> with WidgetsBindingObse
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text(tr('Einmal einrichten'), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: ink)),
         const SizedBox(height: 4),
-        Text(tr('macOS fragt nach zwei Freigaben für den „Belvin Helfer“. Schalte beide ein und komm hierher zurück.'), style: const TextStyle(fontSize: 15, height: 1.4, color: ink)),
+        Text(tr('macOS fragt nach einer Freigabe für den „Belvin Helfer“. Schalte ihn in der Liste ein und komm hierher zurück.'), style: const TextStyle(fontSize: 15, height: 1.4, color: ink)),
         step(r.helper, tr('Belvin Helfer läuft'), null),
         step(r.click, tr('Bedienungshilfen: klicken und tippen'), 'Privacy_Accessibility'),
-        step(r.screen, tr('Bildschirmaufnahme: Fenster sehen'), 'Privacy_ScreenCapture'),
         const SizedBox(height: 12),
         Wrap(spacing: 8, runSpacing: 8, children: [
           FilledButton(
@@ -217,7 +267,41 @@ class _MacControlPageState extends State<MacControlPage> with WidgetsBindingObse
             onPressed: _busy ? null : _setup,
             child: Text(tr(r.helper ? 'Nochmals fragen' : 'Einrichten')),
           ),
-          TextButton(style: TextButton.styleFrom(foregroundColor: ink, minimumSize: const Size(0, 48)), onPressed: _busy ? null : _refresh, child: Text(tr('Stand prüfen'))),
+          TextButton(style: TextButton.styleFrom(foregroundColor: ink, minimumSize: const Size(0, 48)), onPressed: _busy ? null : _recheck, child: Text(tr('Stand prüfen'))),
+        ]),
+      ]),
+    );
+  }
+
+  /// Zusatz: Bildschirmaufnahme. Alles andere geht schon, darum ruhig und nicht in Gelb.
+  Widget _screenCard(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final side = TextButton.styleFrom(foregroundColor: scheme.onSurface, minimumSize: const Size(0, 48));
+    return Container(
+      padding: const EdgeInsets.fromLTRB(24, 20, 20, 16),
+      decoration: BoxDecoration(color: scheme.surface, borderRadius: BorderRadius.circular(28)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(tr('Du kannst loslegen'), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w600)),
+        const SizedBox(height: 4),
+        Text(tr('Lesen, klicken und tippen sind erlaubt. Die Bildschirmaufnahme ist ein Zusatz für Programme, die ihre Knöpfe nicht nennen: Dort sucht Belvin die Stelle am Bild.'),
+            style: const TextStyle(fontSize: 15, height: 1.45)),
+        if (_stillNot) ...[
+          const SizedBox(height: 14),
+          Text(tr('macOS meldet noch keine Bildschirmaufnahme'), style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 4),
+          Text(tr('Ist der „Belvin Helfer“ dort schon eingeschaltet, entferne ihn mit „–“ aus der Liste. Fehlt er, zeig ihn im Finder und zieh ihn in die Liste. Danach nochmals prüfen.'),
+              style: const TextStyle(fontSize: 15, height: 1.45)),
+        ],
+        const SizedBox(height: 14),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          FilledButton(
+            style: FilledButton.styleFrom(
+                backgroundColor: AppColors.of(context).well, foregroundColor: scheme.onSurface, minimumSize: const Size(0, 48), padding: const EdgeInsets.symmetric(horizontal: 24), shape: const StadiumBorder()),
+            onPressed: _busy ? null : _allowScreen,
+            child: Text(tr('Bildschirmaufnahme erlauben')),
+          ),
+          TextButton(style: side, onPressed: _busy ? null : _recheck, child: Text(tr(_busy ? 'Belvin prüft …' : 'Stand prüfen'))),
+          if (_stillNot) TextButton(style: side, onPressed: () => AppScope.read(context).computerHelper.reveal(), child: Text(tr('Helfer im Finder zeigen'))),
         ]),
       ]),
     );

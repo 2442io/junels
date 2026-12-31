@@ -286,7 +286,12 @@ class _HelperPanelState extends State<_HelperPanel> {
     });
     try {
       final h = AppScope.read(context).computerHelper;
-      await h.start();
+      // läuft er schon: neu starten, sonst sieht er eine frische Bildschirmaufnahme nicht
+      if (await h.running) {
+        await h.restart();
+      } else {
+        await h.start();
+      }
       await h.permissions(ask: true, screen: true);
     } catch (e) {
       _error = '$e';
@@ -325,7 +330,7 @@ class _HelperPanelState extends State<_HelperPanel> {
         ),
         row(running, 'Helfer läuft'),
         row(_ax, 'Bedienungshilfen (klicken und tippen)'),
-        row(_screen, 'Bildschirmaufnahme (nur für Bildschirmfotos)'),
+        row(_screen, 'Bildschirmaufnahme (Zusatz, nur für Bildschirmfotos)'),
         if (_error != null) ...[
           const SizedBox(height: 6),
           Text(_error!, style: t.bodySmall?.copyWith(color: c.red)),

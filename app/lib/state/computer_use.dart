@@ -84,6 +84,22 @@ class ComputerHelper {
     return (accessibility: r['accessibility'] == true, screen: r['screen'] == true);
   }
 
+  /// Neu starten: macOS gibt eine frisch erteilte Bildschirmaufnahme erst dem neu gestarteten Helfer.
+  Future<void> restart() async {
+    await quit();
+    await Future<void>.delayed(const Duration(milliseconds: 1200)); // der alte beendet sich nach 0,2 Sekunden
+    try {
+      await _ensure();
+    } on ToolException {
+      // macOS war mit dem Beenden noch nicht fertig
+      await Future<void>.delayed(const Duration(seconds: 2));
+      await _ensure();
+    }
+  }
+
+  /// Den Helfer im Finder zeigen – von dort lässt er sich in die Liste der Systemeinstellungen ziehen.
+  Future<void> reveal() => _ch.invokeMethod('helperReveal');
+
   Future<void> quit() async {
     if (!_started) return;
     try {

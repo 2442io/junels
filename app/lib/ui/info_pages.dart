@@ -14,6 +14,10 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.266.1', [
+    'Mac steuern: Die Probeläufe gehen, sobald die Bedienungshilfen erlaubt sind. Die Bildschirmaufnahme ist nur noch ein Zusatz.',
+    'Mac steuern: Belvin startet seinen Helfer nach einer neuen Freigabe selbst neu. Vorher blieb der Punkt „Bildschirmaufnahme“ offen.',
+  ]),
   ('1.266.0', [
     'Neues Menü mit drei Bereichen: Chat, Voice und Agent. Jedes Ziel steht genau einmal da, mit einem Satz, was dahinter steckt',
     'Handy: Im Schnellmenü schaltest du oben zwischen den Bereichen um. Es öffnet sich dort, wo du zuletzt warst',

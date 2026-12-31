@@ -694,7 +694,7 @@ Den Ablauf einschalten nicht vergessen. Belvin muss laufen – am Mac genügt es
     keywords: 'mac steuern computer use nummern zahlen bedienen klicken tippen fenster helfer bedienungshilfen bildschirmaufnahme automatisieren',
     body: '''**Einschalten (einmalig)**
 1. Links auf **Agent**, dann **Mac steuern**.
-2. In der gelben Karte auf **Einrichten**. macOS fragt nach zwei Freigaben für „Belvin Helfer“: **Bedienungshilfen** (klicken und tippen) und **Bildschirmaufnahme** (Fenster sehen). „Dort öffnen“ bringt dich an die richtige Stelle der Systemeinstellungen.
+2. In der gelben Karte auf **Einrichten**. Schalte „Belvin Helfer“ bei den **Bedienungshilfen** ein (klicken und tippen). „Dort öffnen“ bringt dich an die richtige Stelle der Systemeinstellungen. Die **Bildschirmaufnahme** ist ein Zusatz: Belvin braucht sie nur bei Programmen, die ihre Knöpfe nicht nennen. Bleibt sie nach dem Einschalten offen, drück „Stand prüfen“. Belvin startet dann den Helfer neu.
 3. Komm zurück: Steht unten **Alles bereit**, kann es losgehen.
 
 **Ausprobieren**

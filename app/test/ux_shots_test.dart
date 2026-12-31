@@ -1063,6 +1063,7 @@ void main() {
       'b90e_schmal': (const Size(1120, 700), const AreaPage(area: 'agent')),
       'b91_mac_steuern': (const Size(1440, 900), const MacControlPage()),
       'b91b_mac_einrichten': (const Size(1440, 940), const MacControlPage()),
+      'b91c_mac_zusatz': (const Size(1440, 1040), const MacControlPage()),
       'b92_menue_voice': (const Size(412, 900), home()),
       'b93_mac_klick': (const Size(1440, 900), home()),
       'b92b_menue_mehr': (const Size(412, 900), home()),
@@ -1363,10 +1364,10 @@ void main() {
             ..guide = g.toJson();
         },
       for (final k in ['b85_mitschrift', 'b85b_original', 'b85c_alt', 'b85d_dialog', 'b85e_klein', 'b85f_mac']) k: _meetingDemo,
-      for (final k in ['b90_mac_agent', 'b90e_schmal', 'b91_mac_steuern', 'b91b_mac_einrichten'])
+      for (final k in ['b90_mac_agent', 'b90e_schmal', 'b91_mac_steuern', 'b91b_mac_einrichten', 'b91c_mac_zusatz'])
         k: () {
           MacControlPage.preview = true;
-          MacControlPage.previewState = (helper: true, click: k != 'b91b_mac_einrichten', screen: k != 'b91b_mac_einrichten');
+          MacControlPage.previewState = (helper: true, click: k != 'b91b_mac_einrichten', screen: k != 'b91b_mac_einrichten' && k != 'b91c_mac_zusatz');
           app.settings.allowedApps
             ..clear()
             ..addAll([
@@ -1704,6 +1705,9 @@ void main() {
           if (k == 'b54_erledigt') await tester.tap(find.text('Rückgängig'));
           if (k == 'b54_erledigt') q.seen = DateTime.now();
         },
+      'b91c_mac_zusatz': () async {
+        await tester.tap(find.text(tr('Stand prüfen')).first);
+      },
       'b93_mac_klick': () async {
         Finder rail(String t) => find.descendant(of: find.byType(MacSidebar), matching: find.text(t));
         Future<void> go(Finder f) async {

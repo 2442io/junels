@@ -613,6 +613,9 @@ enum JunelsDevice {
           DispatchQueue.main.async { result(ok ? "ok" : "cancel") }
         }
       // ---- Computer bedienen: Belvin Helfer (ohne Sandbox) starten bzw. beenden
+      case "helperReveal":
+        NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/Junels Helfer.app")])
+        result(true)
       case "helperStart", "helperQuit":
         let helper = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/Junels Helfer.app")
         guard FileManager.default.fileExists(atPath: helper.path) else { result(FlutterError(code: "helper", message: "Belvin Helfer fehlt in dieser Version", details: nil)); return }
