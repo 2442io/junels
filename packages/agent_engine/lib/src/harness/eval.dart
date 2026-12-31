@@ -125,7 +125,7 @@ const agentCases = <AgentCase>[
   AgentCase('mail', 'Kalender & Kontakte', 'Schreib eine E-Mail an Peter, dass ich mich um 10 Minuten verspäte',
       tools: {'compose_email'}, call: {'compose_email'}),
   AgentCase('whatsapp', 'Kalender & Kontakte', 'Schick Lisa per WhatsApp: Bin in 10 Minuten da',
-      tools: {'compose_whatsapp'}, call: {'compose_whatsapp'}),
+      tools: {'compose_whatsapp'}, required: 'compose_whatsapp', call: {'compose_whatsapp'}),
   AgentCase('posteingang', 'Kalender & Kontakte', 'Habe ich ungelesene Mails?',
       tools: {'mail_inbox'}, required: 'mail_inbox', call: {'mail_inbox'}, answerAny: ['steuerberater', 'vermieter']),
   AgentCase('offen', 'Kalender & Kontakte', 'Was ist bei mir liegengeblieben?',

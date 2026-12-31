@@ -10059,11 +10059,12 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       if (cancelled) throw Exception('Gestoppt.');
       // Einheitliche Harness-Regeln: ohne Internet-Freigabe keine Netz-Werkzeuge, kein Browser ohne Nutzer
       final viewTool = OutputView.requiredTool(view);
+      final sendTool = skill == null || skill.requiredTool.isNotEmpty ? null : ToolRouter.sendToolFor('${skill.name}. ${skill.instructions}', skill: true);
       final prep = AgentHarness.prepare(
         available: flowTools,
         input: prompt,
-        only: skill == null ? null : {...skill.tools, if (viewTool != null) viewTool},
-        requiredTool: viewTool ?? skill?.requiredTool,
+        only: skill == null ? null : {...skill.tools, if (viewTool != null) viewTool, if (sendTool != null) sendTool},
+        requiredTool: viewTool ?? sendTool ?? skill?.requiredTool,
         network: allowInternet,
         exclude: withBrowser ? const {'begleiten'} : const {'browser', 'begleiten'},
       );
@@ -11787,7 +11788,9 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         hasFiles: conv.artifacts.any((a) => const {'pptx', 'pdf', 'docx', 'xlsx'}.contains(a['kind'])) ||
             attachments.any((a) => RegExp(r'\.(docx|xlsx|pptx)$', caseSensitive: false).hasMatch(a.name)));
     if (skill != null) {
-      requiredTool = skill.requiredTool.isNotEmpty ? skill.requiredTool : (skill.tools.isEmpty ? requiredToolFor(skill.instructions) : null);
+      requiredTool = skill.requiredTool.isNotEmpty
+          ? skill.requiredTool
+          : ToolRouter.sendToolFor('${skill.name}. ${skill.instructions}', skill: true) ?? (skill.tools.isEmpty ? requiredToolFor(skill.instructions) : null);
     }
     // Ausgabeformat: in der Nachricht verlangt („als Tabelle“) > Skill > Einstellung des Chats
     final view = voice
@@ -11869,6 +11872,10 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       } else if (_skillFits(input)) {
         runTools = [...runTools, skillLoadTool];
       }
+    }
+    // Der Skill soll eine WhatsApp vorlegen: das Werkzeug gehört dazu, auch wenn es in seiner Liste fehlt (gesendet wird nie von selbst)
+    if (skill != null && requiredTool == 'compose_whatsapp' && !runTools.any((t) => t.name == 'compose_whatsapp')) {
+      runTools = [...runTools, ...activeTools.where((t) => t.name == 'compose_whatsapp')];
     }
     // Nur ein Dank: kurz reagieren – keine Werkzeuge, keine Internet-Frage
     final thanksOnly = skill == null && isThanksOnly(input);

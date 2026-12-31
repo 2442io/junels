@@ -18,6 +18,7 @@ export 'src/agent/quick_quote.dart';
 export 'src/agent/browser_visual.dart';
 export 'src/agent/site_search_tool.dart';
 export 'src/agent/browser_tool.dart';
+export 'src/agent/draft_answer.dart';
 export 'src/agent/seen_check.dart';
 export 'src/agent/web_job.dart';
 export 'src/agent/web_pilot.dart';

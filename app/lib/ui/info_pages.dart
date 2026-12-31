@@ -14,6 +14,13 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.264.1', [
+    'Skills, die eine WhatsApp schreiben, legen sie jetzt als Karte vor: ansehen, bearbeiten, in WhatsApp öffnen. Wetterbericht und Ankündigungen stehen nicht mehr dazwischen',
+    'Findet Belvin den Kontakt nicht, liegt die Nachricht trotzdem bereit. Den Empfänger wählst du in WhatsApp',
+    'Lange Aufträge, etwa eingefügte Texte, zeigen vier Zeilen. „Ganz anzeigen“ klappt den Rest auf, die Antwort steht gleich darunter',
+    'Dein Auftrag nutzt die ganze Breite: Bearbeiten, Wiederholen und Kopieren sitzen jetzt in der Zeile darüber',
+    'Ein Chat öffnet sich beim letzten Auftrag statt an einer zufälligen Stelle',
+  ]),
   ('1.264.0', [
     'Neu: Zeitlauf. Benachrichtigungen, Ergebnisse und Verlauf sind jetzt ein Ort, am Handy und am Mac. Jede Sache steht nur einmal da',
     'Ein Faden zeigt die Zeit: blau kommt noch, weiß ist jetzt, grau war früher. Offen ist nur, was heute war',

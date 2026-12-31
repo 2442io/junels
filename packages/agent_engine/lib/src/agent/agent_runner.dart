@@ -12,6 +12,7 @@ import '../documents/slide_plan.dart';
 import 'grammar.dart';
 import 'network_tools.dart' show moreCardsMarker;
 import 'tool.dart';
+import 'draft_answer.dart';
 
 // ---------------------------------------------------------------------------
 // Ereignisse für die UI
@@ -449,6 +450,8 @@ class AgentRunner {
     final needs = [for (final n in (requiredTool ?? '').split('|')) if (n.isNotEmpty && activeTools.any((t) => t.name == n)) n];
     final need = needs.firstOrNull;
     var delivered = false; // Pflicht-Werkzeug erfolgreich genutzt
+    var asks = false; // Nachricht versucht, es fehlt eine Angabe (z. B. zwei Kontakte): nachfragen statt drängen
+    ({String text, String to, bool mail})? draft; // vorgelegte Nachricht: ihr Text gehört auf die Karte, nicht in die Antwort
     // Schon angelegte Dateien in diesem Auftrag: dasselbe Dokument nicht ein zweites, drittes Mal erzeugen
     // (kleine Modelle legen sonst „Zusammenfassung Mitschrift“ immer wieder neu an, bis die Zeit abläuft)
     final made = <String, String>{};
@@ -612,7 +615,8 @@ class AgentRunner {
           continue;
         }
         answer = stripMetaSentences(answer);
-        if (need != null && !delivered) {
+        if (draft != null) answer = tidyDraftAnswer(answer, body: draft.text, who: draft.to, mail: draft.mail);
+        if (need != null && !delivered && !asks) {
           if (nudges < 2 && step < maxSteps) {
             // nur beschrieben statt erstellt → nachhaken
             nudges++;
@@ -709,7 +713,12 @@ class AgentRunner {
             ctx.answerNow = false;
             observation = await limitedRun(tool.run(args, ctx), tool.timeout ?? toolTimeout, ctx, stopped: () => _stopped);
             if (inspect != null) observation = inspect!(toolName, observation);
-            if (ctx.answerNow) answerNext = true;
+            // „Ergebnis reicht“ gilt nur, wenn das Verlangte schon da ist: Das Wetter ist für die WhatsApp erst die Zutat
+            if (ctx.answerNow && (need == null || delivered || needs.contains(toolName) || !need.startsWith('compose_'))) {
+              answerNext = true;
+            } else if (ctx.answerNow) {
+              hint = _deliverHint(need!, ctx);
+            }
             ctx.answerNow = false;
           } on TimeoutException {
             observation = 'Fehler: Zeitüberschreitung nach ${(tool.timeout ?? toolTimeout).inSeconds} s.';
@@ -749,6 +758,13 @@ class AgentRunner {
       if (observation.length > observationLimit) {
         observation = '${observation.substring(0, observationLimit)}\n[… gekürzt]';
       }
+      if (toolName == 'compose_whatsapp' || toolName == 'compose_email') {
+        if (isError) {
+          asks = needs.contains(toolName) && observation.contains('Mehrere Kontakte');
+        } else if (ctx.propose != null) {
+          draft = (text: '${args['text'] ?? args['body'] ?? ''}', to: '${args['to'] ?? ''}', mail: toolName == 'compose_email');
+        }
+      }
       if (needs.contains(toolName) && !isError && !observation.startsWith('Fehler') && args['aktion'] != 'anzeigen') delivered = true;
       emit(ToolResult(step, toolName, shown, isError: isError, duration: sw.elapsed));
       // Aktuelle Daten aus dem Netz gehen dem (veralteten) Wissen des Modells vor – im Test-Satz
@@ -783,6 +799,9 @@ class AgentRunner {
           '(erst aktion "anzeigen" für den aktuellen Inhalt, dann "ersetzen"/"einfuegen"/"loeschen").',
       'calendar_list' || 'mail_inbox' || 'contacts_search' => 'Der Nutzer fragt nach seinen eigenen Daten – nicht raten oder erfinden. '
           'Rufe JETZT $tool auf und antworte dann mit dem Ergebnis.',
+      'compose_whatsapp' || 'compose_email' => 'Der Nutzer will die fertige Nachricht vorgelegt bekommen – keine Beschreibung und keine Ankündigung. '
+          'Rufe JETZT $tool auf: to = Name oder Nummer, ${tool == 'compose_email' ? 'subject = Betreff, body' : 'text'} = nur der fertige Text der Nachricht. '
+          'Er prüft und sendet sie selbst.',
       'remember' => 'Der Nutzer will, dass du dir das merkst. Rufe JETZT remember auf.',
       'calendar_add' || 'calendar_change' || 'send_notification' => 'Der Nutzer hat das ausdrücklich beauftragt. Rufe JETZT $tool auf – '
           'er bestätigt den Vorschlag danach selbst, du musst nicht vorher nachfragen.',
@@ -812,14 +831,20 @@ class AgentRunner {
       if (answer.trim().length < 80) return null;
       args['title'] = _titleFrom(input);
       args['content'] = answer;
+    } else if (need == 'compose_whatsapp' || need == 'compose_email') {
+      final d = ctx.propose == null ? null : draftFromAnswer(answer);
+      if (d == null) return null;
+      args['to'] = d.to;
+      args[need == 'compose_email' ? 'body' : 'text'] = d.text;
     } else {
       return null;
     }
-    emit(ToolCalled(step, need, args, 'Datei aus dem Entwurf erstellen'));
+    emit(ToolCalled(step, need, args, need.startsWith('compose_') ? 'Nachricht aus dem Entwurf vorlegen' : 'Datei aus dem Entwurf erstellen'));
     final sw = Stopwatch()..start();
     try {
       final obs = await tool.run(args, ctx).timeout(tool.timeout ?? toolTimeout);
       emit(ToolResult(step, need, obs, duration: sw.elapsed));
+      if (need.startsWith('compose_')) return draftNote('${args['to']}', mail: need == 'compose_email');
       return obs.startsWith('Fehler') ? null : obs.split(moreCardsMarker).first.trim();
     } catch (e) {
       emit(ToolResult(step, need, 'Fehler: $e', isError: true, duration: sw.elapsed));

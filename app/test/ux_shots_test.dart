@@ -1092,6 +1092,10 @@ void main() {
           ),
         ),
       ),
+      // Langer eingefügter Auftrag: eingeklappt, Antwort direkt darunter; auch nach dem Wechsel aus einem gescrollten Chat
+      for (final k in ['b83_langer_auftrag', 'b83b_aufgeklappt', 'b83c_gewechselt']) k: (const Size(412, 860), home(chat: 'lang')),
+      'b83d_mac': (const Size(1440, 900), home(chat: 'lang')),
+      'b84_skill_whatsapp': (const Size(412, 860), home(chat: 'wa')),
       // Zeitlauf: zu, aufgeklappt, schmal, am Mac, Ergebnis
       for (final k in ['b80_zeitlauf', 'b80b_offen', 'b80c_monat', 'b80e_suche']) k: (const Size(412, 1100), const TimelinePage()),
       'b80d_klein': (const Size(320, 800), const TimelinePage()),
@@ -1196,6 +1200,32 @@ void main() {
           app.conversations.firstWhere((c) => c.id == 'c8')
             ..updated = DateTime.now()
             ..guide = g.toJson();
+        },
+      'b84_skill_whatsapp': () {
+        final t = DateTime.now();
+        const msg = 'Guten Morgen! Draußen ist es heute ganz schön kalt mit -4 Grad. Ich hoffe, dein Arbeitstag vergeht schnell. Schönen Tag!';
+        app.conversations.add(Conversation(id: 'wa', title: '/daily-whatsapp', updated: t, seen: t)
+          ..entries.addAll([
+            ChatEntry(role: 'user', text: '/daily-whatsapp', time: t),
+            ChatEntry(role: 'assistant', skill: 'Tägliche WhatsApp', time: t, text: draftNote('Lisa'), steps: [StepLog(step: 1)..tool = 'weather', StepLog(step: 2)..tool = 'compose_whatsapp'],
+                sources: const [SourceRef('web', 'open-meteo.com', 'https://open-meteo.com')])
+              ..actions.add({'type': 'whatsapp', 'to': '436641234567', 'name': 'Lisa', 'body': msg, 'status': 'pending'}),
+          ]));
+      },
+      for (final k in ['b83_langer_auftrag', 'b83b_aufgeklappt', 'b83c_gewechselt', 'b83d_mac'])
+        k: () {
+          if (app.conversations.any((c) => c.id == 'lang')) return;
+          const law = 'Die angebotenen Vorsorgewohnungen können ausschließlich zum Bruttokaufpreis für Eigennutzer erworben werden. Ein Ankauf zu einem Vorsorgekaufpreis netto mit gesondert ausgewiesener Umsatzsteuer ist nicht vorgesehen.';
+          final t = DateTime.now();
+          app.conversations.add(Conversation(id: 'lang', title: 'erkläre: Zusätzliche Informationen', updated: t, seen: t)
+            ..entries.addAll([
+              for (var i = 0; i < 12; i++) ...[
+                ChatEntry(role: 'user', text: 'Frage $i', time: t),
+                ChatEntry(role: 'assistant', text: 'Antwort $i', time: t, steps: [StepLog(step: 1)..tool = 'web_search']),
+              ],
+              ChatEntry(role: 'user', text: 'erkläre:\nZusätzliche Informationen:\n${List.filled(6, law).join('\n')}', time: t),
+              ChatEntry(role: 'assistant', text: 'Kurz gesagt: Du zahlst den **Bruttopreis**, die Umsatzsteuer steckt schon drin.\n\n${List.generate(14, (i) => '- Punkt ${i + 1}: Erklärung in einem Satz').join('\n')}', time: t, steps: [StepLog(step: 1)..tool = 'web_search']),
+            ]));
         },
       for (final k in ['b80_zeitlauf', 'b80b_offen', 'b80c_monat', 'b80d_klein', 'b80e_suche', 'b81_mac_zeitlauf', 'b81b_mac_offen', 'b82_ergebnis']) k: _timelineDemo,
       'b11_morgen': () {
@@ -1316,6 +1346,25 @@ void main() {
             print('Bild-Zeitlauf: gelesen ${app.settings.feedRead.isNotEmpty && find.text('Andere Ausgaben').evaluate().isNotEmpty ? 'ok' : 'FEHLT error'}'.replaceAll('\n', ' '));
           }
         },
+      'b83_langer_auftrag': () async {
+        // ignore: avoid_print
+        print('Bild-Langer Auftrag: ${find.textContaining('Kurz gesagt', findRichText: true).hitTestable().evaluate().isNotEmpty ? 'ok' : 'FEHLT error'}');
+      },
+      'b83b_aufgeklappt': () => tester.tap(find.text('Ganz anzeigen').hitTestable().first),
+      'b83c_gewechselt': () async {
+        Future<void> go() async {
+          for (var i = 0; i < 12; i++) {
+            await tester.pump(const Duration(milliseconds: 60));
+          }
+        }
+
+        app.selectConversation(app.conversations.firstWhere((c) => c.id == 'c1'));
+        await go();
+        app.selectConversation(app.conversations.firstWhere((c) => c.id == 'lang'));
+        await go();
+        // ignore: avoid_print
+        print('Bild-Chat gewechselt: ${find.textContaining('Kurz gesagt', findRichText: true).hitTestable().evaluate().isNotEmpty ? 'ok' : 'FEHLT error'}');
+      },
       'b80e_suche': () async {
         await tester.tap(find.byTooltip('Suchen').first);
         await tester.pump(const Duration(milliseconds: 200));

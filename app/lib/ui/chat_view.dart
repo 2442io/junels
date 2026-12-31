@@ -127,6 +127,31 @@ class _ChatViewState extends State<ChatView> {
     });
   }
 
+  /// Steht am letzten Auftrag: ein geöffneter Chat beginnt dort, mit der Antwort direkt darunter.
+  final _lastRequest = GlobalKey();
+
+  void _showLastRequest() => WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_scroll.hasClients) return;
+        // Die Liste baut nur Sichtbares: vom Ende her zum letzten Auftrag blättern
+        final pos = _scroll.position;
+        _scroll.jumpTo(pos.maxScrollExtent);
+        var tries = 0;
+        void seek() {
+          if (!mounted || !_scroll.hasClients || _userScrolling) return;
+          final at = _lastRequest.currentContext;
+          if (at != null) {
+            Scrollable.ensureVisible(at, alignment: 0);
+          } else if (_scroll.offset > 0 && tries++ < 40) {
+            _scroll.jumpTo((_scroll.offset - _scroll.position.viewportDimension).clamp(0, _scroll.position.maxScrollExtent));
+            WidgetsBinding.instance.addPostFrameCallback((_) => seek());
+            WidgetsBinding.instance.scheduleFrame();
+          }
+        }
+
+        WidgetsBinding.instance.addPostFrameCallback((_) => seek());
+        WidgetsBinding.instance.scheduleFrame();
+      });
+
   @override
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
@@ -145,8 +170,12 @@ class _ChatViewState extends State<ChatView> {
     if (_roundsFor != app.current?.id) {
       _roundsFor = app.current?.id;
       _openRounds.clear();
+      _stickToBottom = true;
+      _userScrolling = false;
+      if (!isFeed && entries.isNotEmpty && !app.runningHere) _showLastRequest();
     }
     final starts = companion ? roundStarts(entries) : const <int>[];
+    final lastUser = entries.lastIndexWhere((e) => e.role == 'user');
 
     // Privater Chat: erst nach Fingerabdruck / Gerätecode
     if (app.isLocked(app.current)) return _LockedChat(key: ValueKey(app.current!.id), conv: app.current!);
@@ -232,6 +261,7 @@ class _ChatViewState extends State<ChatView> {
                                       ),
                                     ),
                                   if (showOrigin) _OriginHeader(entry: e),
+                                  if (i == lastUser) SizedBox(key: _lastRequest),
                                   e.role == 'user' ? _UserBubble(entry: e, index: idx[i]) : _AssistantMessage(entry: e, live: live, index: idx[i]),
                                 ]),
                               ),
@@ -922,6 +952,46 @@ class _LiveStatusState extends State<_LiveStatus> {
 
 // ------------------------------------------------------------------ Nachrichten
 
+/// Langer eigener Text (z. B. etwas Eingefügtes): zeigt vier Zeilen, der Rest klappt auf.
+class _LongText extends StatefulWidget {
+  const _LongText({super.key, required this.text, this.span, this.style});
+  final String text;
+  final InlineSpan? span;
+  final TextStyle? style;
+
+  @override
+  State<_LongText> createState() => _LongTextState();
+}
+
+class _LongTextState extends State<_LongText> {
+  static const _short = 4, _limit = 7;
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        final style = DefaultTextStyle.of(context).style.merge(widget.style);
+        final painter = TextPainter(
+          text: TextSpan(text: widget.text, style: style),
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+          maxLines: _limit,
+        )..layout(maxWidth: box.maxWidth);
+        final long = painter.didExceedMaxLines;
+        painter.dispose();
+        final text = Text.rich(widget.span ?? TextSpan(text: widget.text), style: widget.style, maxLines: long && !_open ? _short : null, overflow: long && !_open ? TextOverflow.ellipsis : null);
+        if (!long) return text;
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          text,
+          TextButton.icon(
+            style: TextButton.styleFrom(minimumSize: const Size(0, 44), padding: const EdgeInsets.only(right: 14)),
+            onPressed: () => setState(() => _open = !_open),
+            icon: Icon(_open ? Icons.expand_less : Icons.expand_more, size: 20),
+            label: Text(tr(_open ? 'Weniger anzeigen' : 'Ganz anzeigen')),
+          ),
+        ]);
+      });
+}
+
 class _UserBubble extends StatelessWidget {
   const _UserBubble({required this.entry, required this.index});
   final ChatEntry entry;
@@ -994,28 +1064,31 @@ class _UserBubble extends StatelessWidget {
                   Chip(visualDensity: VisualDensity.compact, avatar: const Icon(Icons.attach_file, size: 16), label: Text(a)),
               ]),
             ),
-          IntrinsicHeight(
-            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Container(width: 3, decoration: BoxDecoration(color: c.borderStrong, borderRadius: BorderRadius.circular(2))),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Row(children: [
-                    if (entry.viaVoice) Padding(padding: const EdgeInsets.only(right: 5), child: Icon(Icons.mic, size: 13, color: c.faint)),
-                    if (AppColors.isSoft(context))
-                      Text(tr('Dein Auftrag'), style: TextStyle(fontSize: 13, color: c.muted))
-                    else
-                      Text(tr('Dein Auftrag').toUpperCase(), style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: 0.7, color: c.faint)),
-                    if (entry.reaction != null) Padding(padding: const EdgeInsets.only(left: 8), child: Text(entry.reaction!, style: const TextStyle(fontSize: 14))),
-                  ]),
-                  const SizedBox(height: 3),
-                  Text(entry.shown ?? entry.text, style: TextStyle(fontSize: 15, height: 1.4, color: AppColors.isSoft(context) ? scheme.onSurface : c.muted)),
-                  if (app.isQueued(entry)) Text(tr('⏳ wartet auf die laufende Antwort'), style: TextStyle(fontSize: 12, color: c.faint)),
+          Stack(children: [
+            Positioned(left: 0, top: 6, bottom: 0, width: 3, child: DecoratedBox(decoration: BoxDecoration(color: c.borderStrong, borderRadius: BorderRadius.circular(2)))),
+            Padding(
+              padding: const EdgeInsets.only(left: 15),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                // Symbole in der Kopfzeile, damit der Text die ganze Breite hat
+                Row(children: [
+                  if (entry.viaVoice) Padding(padding: const EdgeInsets.only(right: 5), child: Icon(Icons.mic, size: 13, color: c.faint)),
+                  Expanded(
+                    child: AppColors.isSoft(context)
+                        ? Text(tr('Dein Auftrag'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: c.muted))
+                        : Text(tr('Dein Auftrag').toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: 0.7, color: c.faint)),
+                  ),
+                  if (entry.reaction != null) Padding(padding: const EdgeInsets.only(left: 8), child: Text(entry.reaction!, style: const TextStyle(fontSize: 14))),
+                  Opacity(opacity: 0.75, child: actions),
                 ]),
-              ),
-              Align(alignment: Alignment.topRight, child: Opacity(opacity: 0.75, child: actions)),
-            ]),
-          ),
+                _LongText(
+                  key: ObjectKey(entry),
+                  text: entry.shown ?? entry.text,
+                  style: TextStyle(fontSize: 15, height: 1.4, color: AppColors.isSoft(context) ? scheme.onSurface : c.muted),
+                ),
+                if (app.isQueued(entry)) Text(tr('⏳ wartet auf die laufende Antwort'), style: TextStyle(fontSize: 12, color: c.faint)),
+              ]),
+            ),
+          ]),
         ]),
       );
     }
@@ -1057,8 +1130,10 @@ class _UserBubble extends StatelessWidget {
                 border: Border.all(color: AppColors.of(context).border),
                 borderRadius: BorderRadius.circular(AppColors.isSoft(context) ? 22 : 18).copyWith(bottomRight: const Radius.circular(6)),
               ),
-              child: Text.rich(
-                  TextSpan(children: [
+              child: _LongText(
+                  key: ObjectKey(entry),
+                  text: entry.shown ?? entry.text,
+                  span: TextSpan(children: [
                     if (entry.viaVoice)
                       WidgetSpan(
                         alignment: PlaceholderAlignment.middle,
@@ -3364,7 +3439,7 @@ class _FollowUps extends StatelessWidget {
     // Vorschläge nur mit erkennbarem Anlass (state/answer_suggestions.dart)
     final at = conv?.entries.indexOf(entry) ?? -1;
     final question = at > 0 && conv!.entries[at - 1].role == 'user' ? conv.entries[at - 1].text : '';
-    final items = followUpsFor(question: question, text: entry.text, fast: entry.fast ?? '', web: entry.sources.any((r) => r.kind == 'web'))
+    final items = followUpsFor(question: question, text: entry.text, fast: entry.fast ?? '', web: entry.actions.isEmpty && entry.sources.any((r) => r.kind == 'web' && !'${r.url} ${r.label}'.contains('open-meteo')))
         .take(actions.isEmpty ? 2 : (4 - actions.length).clamp(0, 2))
         .toList();
     if (actions.isEmpty && items.isEmpty) return const SizedBox.shrink();

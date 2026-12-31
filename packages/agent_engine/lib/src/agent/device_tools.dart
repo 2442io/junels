@@ -212,9 +212,20 @@ class WhatsAppTool extends _DeviceTool {
       ];
   @override
   Future<String> run(Map<String, dynamic> args, ToolContext ctx) async {
-    final (nr, who) = await resolve((args['to'] ?? '').toString(), email: false);
-    final text = (args['text'] ?? '').toString();
+    final text = (args['text'] ?? '').toString().trim();
+    if (text.isEmpty) throw ToolException('text ist leer – schreib die fertige Nachricht hinein.');
     final propose = ctx.propose;
+    var (String? nr, String who) = (null, '');
+    try {
+      (nr, who) = await resolve((args['to'] ?? '').toString(), email: false);
+    } on ToolException catch (e) {
+      // Kein Kontakt oder keine Nummer: die Nachricht trotzdem vorlegen, den Empfänger wählt man in WhatsApp
+      if (propose == null || e.message.contains('Mehrere Kontakte')) rethrow;
+      who = (args['to'] ?? '').toString().trim();
+    } catch (_) {
+      if (propose == null) rethrow; // z. B. kein Zugriff aufs Adressbuch
+      who = (args['to'] ?? '').toString().trim();
+    }
     if (propose != null) {
       propose({
         'type': 'whatsapp',
@@ -224,7 +235,7 @@ class WhatsAppTool extends _DeviceTool {
         'status': 'pending',
       });
       ctx.answerNow = true;
-      return 'Entwurf liegt als Karte im Chat${nr == null ? '' : ' an $who'}. Mit „Senden“ öffnet sich WhatsApp mit dem Text. '
+      return 'Entwurf liegt als Karte im Chat${who.isEmpty ? '' : ' an $who'}${nr == null ? ' (Empfänger wählt der Nutzer in WhatsApp)' : ''}. Mit „Senden“ öffnet sich WhatsApp mit dem Text. '
           'Sag kurz, an wen es geht, und frag „Soll ich das senden?“ – wiederhole den Text nicht.';
     }
     await device.whatsapp(nr == null ? '' : normalizePhone(nr, device.countryCode), text);

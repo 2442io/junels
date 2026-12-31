@@ -2176,6 +2176,46 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
     check(denied, 'ohne Freigabe kein Abruf');
   });
 
+  await group('Skill legt eine WhatsApp vor, statt sie zu beschreiben', () async {
+    const why = 'Hol das Wetter in Wien und schreibe daraus eine liebe Nachricht. Öffne WhatsApp mit dem Text an Brigitte.';
+    check(ToolRouter.sendToolFor(why, skill: true) == 'compose_whatsapp', 'Skill-Anleitung verlangt eine WhatsApp');
+    check(ToolRouter.sendToolFor('Schreib eine WhatsApp an Lisa: bin gleich da') == 'compose_whatsapp' &&
+        ToolRouter.sendToolFor('Schick Lisa per WhatsApp: Bin da') == 'compose_whatsapp', 'im Chat auch');
+    check([
+      for (final t in ['Wie schreibe ich in WhatsApp fett?', 'Öffne WhatsApp', 'Schreib einen Artikel über WhatsApp', 'Fass den WhatsApp-Chat zusammen', 'Schreib mir ein Gedicht'])
+        if (ToolRouter.sendToolFor(t) != null) t
+    ].isEmpty, 'andere Fragen zu WhatsApp nicht');
+    const msg = 'Guten Morgen! Draußen ist es heute ganz schön kalt mit -4 Grad. Ich wünsch dir einen schönen Tag!';
+    final dev = _FakeDevice();
+    final tools = <AgentTool>[_InstantWeather(), WhatsAppTool(dev)];
+    Future<(List<Map<String, String>>, List<AgentEvent>)> go(List<String> out) async {
+      final cards = <Map<String, String>>[];
+      final evs = <AgentEvent>[];
+      await for (final e in AgentRunner(engine: ScriptedBackend(out), systemPrompt: 'T', tools: tools, requiredTool: 'compose_whatsapp', maxSteps: 6)
+          .run(history: const [], userInput: why, context: ToolContext(requestNetwork: (_) async => true, propose: cards.add))) {
+        evs.add(e);
+      }
+      return (cards, evs);
+    }
+
+    // Wetter meldet „reicht“, danach muss die Nachricht trotzdem noch entstehen
+    var (cards, evs) = await go([
+      '{"thought": "", "action": "weather", "args": {"ort": "Wien"}}',
+      '{"thought": "", "action": "compose_whatsapp", "args": {"to": "Anna", "text": "$msg"}}',
+      '{"thought": "", "final_answer": "Ich habe die Wetterdaten abgerufen. Es ist -4 °C in Wien.\\n\\nIch werde WhatsApp mit dem folgenden Text öffnen:\\n\\n„$msg“"}',
+    ]);
+    var last = evs.whereType<FinalAnswer>().last.text;
+    check(cards.length == 1 && cards.single['body'] == msg && cards.single['to'] == '436641234567', 'nach dem Wetter kommt die Karte ($cards)');
+    check(last == 'Die Nachricht an Anna ist fertig. Schau kurz drüber, bevor sie hinausgeht.', 'Antwort ohne Wetterbericht und Ankündigung ($last)');
+    // Modell beschreibt nur: Text und Empfänger aus der Antwort übernehmen
+    const talk = '{"thought": "", "final_answer": "Ich bereite die WhatsApp-Nachricht für Brigitte vor und öffne WhatsApp mit: „$msg“"}';
+    (cards, evs) = await go(['{"thought": "", "action": "weather", "args": {"ort": "Wien"}}', talk, talk, talk, talk]);
+    last = evs.whereType<FinalAnswer>().last.text;
+    check(cards.length == 1 && cards.single['body'] == msg && cards.single['name'] == 'Brigitte' && cards.single['to'] == '', 'nur beschrieben → Karte, Empfänger in WhatsApp wählen ($cards)');
+    check(!last.contains('Grad') && last.contains('Brigitte'), 'auch dann kurz ($last)');
+    check(tidyDraftAnswer('Um 14 Uhr hast du noch den Zahnarzt.\n\n„$msg“', body: msg) == 'Um 14 Uhr hast du noch den Zahnarzt.', 'anderes bleibt stehen');
+  });
+
   await group('Gerät: E-Mail, WhatsApp, Anruf, Kalender, Dateien', () async {
     final dev = _FakeDevice();
     final ctx = ToolContext();
@@ -4409,6 +4449,23 @@ class _AskingTool extends AgentTool {
   Future<String> run(Map<String, dynamic> args, ToolContext ctx) async {
     await ctx.ensureNetwork('Test');
     return 'gesucht';
+  }
+}
+
+/// Wetter, das wie das echte meldet: Ergebnis reicht.
+class _InstantWeather extends AgentTool {
+  @override
+  String get name => 'weather';
+  @override
+  String get title => 'Wetter';
+  @override
+  String get description => 'Test';
+  @override
+  List<ToolParam> get params => const [ToolParam('ort', ParamType.string, 'Ort')];
+  @override
+  Future<String> run(Map<String, dynamic> args, ToolContext ctx) async {
+    ctx.answerNow = true;
+    return 'Wien: -4 °C';
   }
 }
 

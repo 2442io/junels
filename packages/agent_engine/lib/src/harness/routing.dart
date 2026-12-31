@@ -26,6 +26,19 @@ class ToolRouter {
       r'(tabelle|zelle|spalte|zeile|blatt|liste)\b.*\btrag\w* .*\bein\b|\btrag\w* .*(tabelle|zelle|spalte|blatt)\b.*\bein\b|\d+ statt \d+',
       caseSensitive: false);
 
+  static final _sendVerb = RegExp(r'\b(schreib|schick|send|verschick|verfass|formulier|bereite|öffne|erstell|draft|write|prepare|open)\w*', caseSensitive: false);
+
+  /// Soll am Ende eine WhatsApp stehen? [skill]: Anleitung eines Skills (Verb und „WhatsApp“ dürfen weit auseinander liegen).
+  static String? sendToolFor(String text, {bool skill = false}) {
+    final t = text.toLowerCase();
+    if (!RegExp(r'whats ?app').hasMatch(t) || RegExp(r'zusammenfass|fass\w* .*zusammen|auswert|analysier|export').hasMatch(t)) return null;
+    if (skill) return _sendVerb.hasMatch(t) ? 'compose_whatsapp' : null;
+    if (t.contains('?') || RegExp(r'^\s*(wie|warum|wieso|was|kann|wo|how|why|what)\b').hasMatch(t)) return null;
+    return RegExp(r'\b(schreib|schick|send|verschick|verfass|formulier|bereite|draft|write)\w*[^.!?\n]{0,60}(\b(per|via)\s+whats ?app|\b(eine?|ne|a)\s+whats ?app|whats ?app[\w-]*\s+(an|to)\b)').hasMatch(t)
+        ? 'compose_whatsapp'
+        : null;
+  }
+
   static String? requiredToolFor(String text, {bool hasFiles = false}) {
     // Bestehende Datei ändern („Folie 3 überarbeiten“) – edit_file oder neu erstellen zählt
     if (hasFiles &&
@@ -42,6 +55,8 @@ class ToolRouter {
       if (_docWord.hasMatch(text)) return 'create_document';
       if (textWord.hasMatch(text)) return 'create_text';
     }
+    // „Schreib Lisa per WhatsApp …“: die Nachricht vorlegen, nicht beschreiben
+    if (sendToolFor(text) case final String send) return send;
     // Fragen zu den eigenen Daten: nachsehen statt raten
     for (final e in _ownData.entries) {
       if (e.value.hasMatch(text)) return e.key;
