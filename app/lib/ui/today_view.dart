@@ -594,10 +594,10 @@ class TodayPanel extends StatelessWidget {
     final c = AppColors.of(context);
     final h = app.hintFor(x);
     final locked = app.isLocked(x);
-    final pending = x.entries.expand((e) => e.actions).where((a) => a['status'] == 'pending').firstOrNull;
+    final pending = x.entries.expand((e) => e.actions).where(actionWaits).firstOrNull;
     final who = pending == null ? '' : ((pending['name'] ?? '').isNotEmpty ? pending['name']! : (pending['to'] ?? ''));
     final (Color tone, IconData icon, String state) = switch (h) {
-      ChatHint.action => (c.amber, Icons.touch_app_outlined, pending != null ? tr('Freigabe') : tr('braucht dich')),
+      ChatHint.action => (c.amber, Icons.touch_app_outlined, pending != null ? tr(pending['status'] == 'unklar' ? 'Unklar, ob gesendet' : 'Freigabe') : tr('braucht dich')),
       ChatHint.question => (c.amber, Icons.help_outline, tr('Rückfrage')),
       ChatHint.error => (c.red, Icons.error_outline, tr('Fehler')),
       ChatHint.running => (c.mint, Icons.autorenew, tr('läuft')),

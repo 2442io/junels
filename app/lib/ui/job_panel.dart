@@ -97,7 +97,34 @@ class JobPanel extends StatelessWidget {
                 ]),
               ]),
             ),
-          if (j.status == 'problem' && j.problem.isNotEmpty)
+          if (j.unclear)
+            Container(
+              margin: const EdgeInsets.only(top: 8),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(color: AppColors.call, borderRadius: BorderRadius.circular(20)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text(j.problem, style: const TextStyle(fontSize: 14.5, height: 1.4, color: AppColors.onCall)),
+                const SizedBox(height: 10),
+                Wrap(spacing: 4, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  FilledButton(
+                    style: FilledButton.styleFrom(backgroundColor: AppColors.onCall, foregroundColor: Colors.white, minimumSize: const Size(0, 46), shape: const StadiumBorder()),
+                    onPressed: () => app.webJobs.settle(j, happened: true),
+                    child: Text(tr('Hat geklappt, weiter')),
+                  ),
+                  TextButton(
+                    style: TextButton.styleFrom(foregroundColor: AppColors.onCall, minimumSize: const Size(0, 46)),
+                    onPressed: () => app.webJobs.settle(j, happened: false),
+                    child: Text(tr('Hat nicht geklappt, nochmals')),
+                  ),
+                  TextButton(
+                    style: TextButton.styleFrom(foregroundColor: AppColors.onCall, minimumSize: const Size(0, 46)),
+                    onPressed: () => _showBrowser(app),
+                    child: Text(tr('Zur Seite')),
+                  ),
+                ]),
+              ]),
+            )
+          else if (j.status == 'problem' && j.problem.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 6),
               child: Text(j.problem, style: t.bodySmall?.copyWith(color: c.red)),
@@ -123,9 +150,9 @@ class JobPanel extends StatelessWidget {
               TextButton.icon(onPressed: () => app.webJobs.pause(j), icon: const Icon(Icons.pause, size: 18), label: const Text('Pause')),
               TextButton.icon(onPressed: () => _showBrowser(app), icon: const Icon(Icons.visibility_outlined, size: 18), label: Text(tr('Zusehen'))),
             ],
-            if (j.status == 'pausiert' || j.status == 'problem')
+            if (j.status == 'pausiert' || j.status == 'problem' && !j.unclear)
               TextButton.icon(onPressed: () => app.webJobs.resume(j), icon: const Icon(Icons.play_arrow, size: 18), label: Text(tr('Fortsetzen'))),
-            if (!j.finished && j.steps.isNotEmpty && j.status != 'plant')
+            if (!j.finished && j.steps.isNotEmpty && j.status != 'plant' && !j.unclear)
               TextButton.icon(
                   onPressed: () => app.webJobs.skip(j),
                   icon: const Icon(Icons.skip_next, size: 18),
@@ -158,6 +185,7 @@ class JobPanel extends StatelessWidget {
       'ok' => Icon(Icons.check_circle, size: 16, color: c.mint),
       'problem' => Icon(Icons.error, size: 16, color: c.red),
       'läuft' => SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 1.8, color: c.violet)),
+      'unklar' => const Icon(Icons.help, size: 16, color: AppColors.call),
       'übersprungen' => Icon(Icons.remove_circle_outline, size: 16, color: c.faint),
       _ => Icon(Icons.radio_button_unchecked, size: 16, color: c.faint),
     };

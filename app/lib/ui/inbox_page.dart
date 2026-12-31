@@ -527,8 +527,8 @@ class _TodoSection extends StatelessWidget {
         _TodoCard(
           kind: NotifyKind.aktion,
           icon: Icons.fact_check_outlined,
-          title: 'Freigabe: ${_actionLabel(entry.actions[i])}',
-          detail: 'Im Chat „${conv.title}“ – wartet auf „Ausführen“ oder „Senden“${later(AppController.approvalId(conv, entry, i))}',
+          title: entry.actions[i]['status'] == 'unklar' ? '${tr('Unklar, ob gesendet')}: ${_actionLabel(entry.actions[i])}' : 'Freigabe: ${_actionLabel(entry.actions[i])}',
+          detail: 'Im Chat „${conv.title}“${entry.actions[i]['status'] == 'unklar' ? '' : ' – wartet auf „Ausführen“ oder „Senden“'}${later(AppController.approvalId(conv, entry, i))}',
           primary: (tr('Ansehen'), () {
             _leave(context);
             app.selectConversation(conv);

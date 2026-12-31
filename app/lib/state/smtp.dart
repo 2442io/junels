@@ -7,8 +7,11 @@ import 'dart:convert';
 import 'dart:io';
 
 class SmtpException implements Exception {
-  SmtpException(this.message);
+  SmtpException(this.message, {this.uncertain = false});
   final String message;
+
+  /// Der Text war schon beim Server, die Antwort fehlt: Die Mail kann hinausgegangen sein.
+  final bool uncertain;
   @override
   String toString() => message;
 }
@@ -45,7 +48,13 @@ class SmtpAccount {
 
 class _Conn {
   _Conn(this.socket) {
-    _sub = socket.cast<List<int>>().transform(utf8.decoder).transform(const LineSplitter()).listen(_lines.add);
+    _sub = socket.cast<List<int>>().transform(utf8.decoder).transform(const LineSplitter()).listen(_lines.add,
+        // legt der Server auf, sofort melden statt 30 Sekunden zu warten
+        onError: (Object e) {
+          if (!_lines.isClosed) _lines.addError(e);
+        },
+        onDone: () => unawaited(_lines.close()));
+    socket.done.ignore();
   }
   Socket socket;
   final _lines = StreamController<String>();
@@ -79,7 +88,7 @@ class _Conn {
 
 /// Schickt eine Mail; wirft [SmtpException] mit verständlicher Meldung.
 Future<void> sendMail(SmtpAccount a,
-    {required String to, required String subject, required String body, bool allowInsecure = false}) async {
+    {required String to, required String subject, required String body, bool allowInsecure = false, String messageId = ''}) async {
   // Adressen landen unverändert in SMTP-Befehlen und Kopfzeilen: keine Zeilenumbrüche, Klammern, Leerzeichen
   to = to.trim();
   final addr = RegExp(r'^[^\s<>"(),;:\\@\x00-\x1f\x7f]+@[^\s<>"(),;:\\@\x00-\x1f\x7f]+\.[^\s<>"(),;:\\@\x00-\x1f\x7f]+$');
@@ -95,6 +104,7 @@ Future<void> sendMail(SmtpAccount a,
     throw SmtpException('Mailserver ${a.host}:${a.port} nicht erreichbar ($e)');
   }
   var c = _Conn(s);
+  var handed = false; // Text vollständig abgeschickt, Antwort steht aus
   try {
     final hello = await c.read();
     if (hello.$1 != 220) throw SmtpException('Mailserver antwortet nicht richtig: ${hello.$2}');
@@ -126,6 +136,8 @@ Future<void> sendMail(SmtpAccount a,
       ..write('To: $to\r\n')
       ..write('Subject: ${enc(subject)}\r\n')
       ..write('Date: $date\r\n')
+      // gleiche Kennung beim zweiten Versuch: Viele Mailserver zeigen dieselbe Mail dann nur einmal
+      ..write(messageId.isEmpty ? '' : 'Message-ID: <$messageId@${a.from.trim().split('@').last}>\r\n')
       ..write('MIME-Version: 1.0\r\n')
       ..write('Content-Type: text/plain; charset=utf-8\r\n')
       ..write('Content-Transfer-Encoding: base64\r\n\r\n');
@@ -133,13 +145,24 @@ Future<void> sendMail(SmtpAccount a,
     for (var i = 0; i < b64.length; i += 76) {
       msg.write('${b64.substring(i, i + 76 > b64.length ? b64.length : i + 76)}\r\n');
     }
-    await c.cmd('$msg.', shown: 'Nachricht');
+    // Ab hier ist ungewiss, was passiert, wenn die Antwort ausbleibt. Nur ein klares Nein (4xx/5xx) heißt „nicht gesendet“.
+    handed = true;
+    c.socket.write('$msg.\r\n');
+    final (code, text) = await c.read();
+    if (code >= 400 && code < 600) {
+      handed = false;
+      throw SmtpException('Server lehnt „Nachricht“ ab: $text');
+    }
+    if (code != 250) throw SmtpException('Unklare Antwort vom Mailserver: $text');
+    handed = false;
     try {
       c.socket.write('QUIT\r\n');
     } catch (_) {}
-  } on SmtpException {
+  } on SmtpException catch (e) {
+    if (handed) throw SmtpException(e.message, uncertain: true);
     rethrow;
   } catch (e) {
+    if (handed) throw SmtpException(e is TimeoutException ? 'keine Antwort vom Mailserver' : 'Verbindung abgebrochen', uncertain: true);
     throw SmtpException('Senden fehlgeschlagen: $e');
   } finally {
     try {

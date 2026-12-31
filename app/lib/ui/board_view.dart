@@ -121,7 +121,7 @@ List<BoardItem> boardItems(AppController app) {
         group: BoardGroup.need,
         from: from,
         fromName: name,
-        state: tr('Freigabe offen'),
+        state: tr(a['status'] == 'unklar' ? 'Unklar, ob gesendet' : 'Freigabe offen'),
         title: title,
         sub: locked
             ? ''
@@ -138,8 +138,9 @@ List<BoardItem> boardItems(AppController app) {
                 tr('Verwerfen'),
                 tr('Verworfen'),
                 () {
+                  final before = a['status'] ?? 'pending';
                   app.updateAction(entry, i, {'status': 'discarded'});
-                  return () => app.updateAction(entry, i, {'status': 'pending'});
+                  return () => app.updateAction(entry, i, {'status': before});
                 }
               ),
       )

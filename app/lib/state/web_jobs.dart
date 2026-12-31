@@ -10,6 +10,7 @@ import 'package:agent_engine/agent_engine.dart';
 import 'package:flutter/foundation.dart';
 
 import '../data/models.dart';
+import '../l10n.dart';
 import 'app_controller.dart';
 import 'notifications.dart';
 import 'skills.dart';
@@ -210,14 +211,33 @@ class WebJobs extends ChangeNotifier {
         j.current = i;
         final step = j.steps[i];
         if (step.status == 'ok' || step.status == 'übersprungen') continue;
+        // Hier wurde schon verbindlich gedrückt und dann abgebrochen: nachsehen statt wiederholen
+        if (step.pressed.isNotEmpty) {
+          if (await _checkPressed(j, i, entry, skill)) {
+            last = 'ERLEDIGT: ${step.note}';
+            continue;
+          }
+          if (_skip.contains(j.id) || _pause.contains(j.id)) {
+            i--; // oben behandeln
+            if (_skip.remove(j.id)) {
+              step
+                ..status = 'übersprungen'
+                ..note = 'übersprungen';
+            }
+            continue;
+          }
+          return;
+        }
         step.status = 'läuft';
         _touch(j);
         var (ok, note, answer) = (false, '', '');
         if (j.macro && skill != null && i < skill.macro.length) {
           // Vorgemachter Schritt: abspielen; geht es nicht, springt das Modell ein
-          final err = await replayMacroStep(app.browser, skill.macro[i], values, allow: app.siteAllow);
+          final err = await replayMacroStep(app.browser, skill.macro[i], values, allow: app.siteAllow, commits: _commits(j, step));
           if (err == null) {
             (ok, note) = (true, 'abgespielt');
+          } else if (step.pressed.isNotEmpty) {
+            note = err;
           } else {
             answer = await _agentStep(j, entry, skill,
                 'Ein vorgemachter Schritt ging nicht ($err). Erledige im Browser (die Seite ist offen) genau diesen Schritt: '
@@ -235,7 +255,7 @@ class WebJobs extends ChangeNotifier {
               : jobStepPrompt(j, i);
           answer = await _agentStep(j, entry, skill, prompt, output: finalStep ? j.output : '');
           (ok, note) = stepOutcome(answer);
-          if (!ok && !_pause.contains(j.id) && !_skip.contains(j.id)) {
+          if (!ok && step.pressed.isEmpty && !_pause.contains(j.id) && !_skip.contains(j.id)) {
             // Prüfen → anders versuchen
             step.note = 'zweiter Versuch: $note';
             _touch(j);
@@ -250,6 +270,10 @@ class WebJobs extends ChangeNotifier {
           appLog('Jobs', '${j.title}: Schritt ${i + 1} übersprungen');
           _touch(j);
           await _save();
+          continue;
+        }
+        if (!ok && step.pressed.isNotEmpty && !_pause.contains(j.id)) {
+          i--; // zurück zum selben Schritt: oben wird nachgesehen
           continue;
         }
         if (_pause.contains(j.id)) {
@@ -311,6 +335,81 @@ class WebJobs extends ChangeNotifier {
     }
   }
 
+  /// Schreibt verbindliche Klicks am Schritt mit – gespeichert, bevor geklickt wird.
+  CommitLog _commits(WebJob j, JobStep step, {bool lookOnly = false}) => CommitLog(
+        lookOnly: lookOnly,
+        before: (label) {
+          final hit = j.steps.where((s) => s.pressed == label).lastOrNull;
+          if (hit == null) return '';
+          final at = hit.pressedAt;
+          return '${tr('Achtung')}: „$label“ ${tr('wurde hier schon einmal gedrückt')}'
+              '${at == null ? '' : ' (${at.hour}:${at.minute.toString().padLeft(2, '0')})'}. ${tr('Nochmals drücken kann doppelt auslösen.')}';
+        },
+        mark: (label) async {
+          step
+            ..pressed = label
+            ..pressedAt = DateTime.now();
+          await _save();
+        },
+      );
+
+  /// Nach einem Abbruch nachsehen, ob der Klick angekommen ist. true = belegt, weiter mit dem nächsten Schritt.
+  /// Sonst hält der Job an und fragt dich – gedrückt wird nichts.
+  Future<bool> _checkPressed(WebJob j, int i, ChatEntry entry, Skill? skill) async {
+    final step = j.steps[i];
+    step
+      ..status = 'läuft'
+      ..note = '${tr('sieht nach, ob das schon durchging')}: „${step.pressed}“';
+    _touch(j);
+    final answer = await _agentStep(j, entry, skill, jobCheckPrompt(j, i), lookOnly: true);
+    if (_pause.contains(j.id) || _skip.contains(j.id)) return false;
+    var proof = '';
+    try {
+      final p = jsonDecode(_unwrap(await app.browser.eval(browserSnapshotJs))) as Map;
+      proof = jobCheckProof(answer, '${p['text'] ?? ''}', buttons: [for (final e in (p['els'] as List? ?? const [])) if (e is Map) '${e['label'] ?? ''}']);
+    } catch (_) {}
+    if (proof.isNotEmpty) {
+      step
+        ..status = 'ok'
+        ..note = '${tr('War schon erledigt')}: „$proof“';
+      _touch(j);
+      await _save();
+      return true;
+    }
+    final (_, seen) = stepOutcome(answer);
+    step
+      ..status = 'unklar'
+      ..note = seen.replaceFirst(RegExp(r'^\s*UNKLAR\s*:?\s*'), '');
+    j
+      ..status = 'problem'
+      ..problem = '„${step.pressed}“ ${tr('wurde gedrückt, aber die Seite zeigt keine Bestätigung. Damit nichts doppelt passiert, drückt Belvin nicht noch einmal. Schau bitte nach.')}';
+    _touch(j);
+    await _save();
+    _finishEntry(j, j.problem);
+    unawaited(app.notifyUser(NotifyKind.aktion, '${j.title}: ${tr('unklar, ob es geklappt hat')}', j.problem, target: AppController.feedId, source: 'job:${j.id}'));
+    return false;
+  }
+
+  /// Deine Auskunft zu einem unklaren Schritt: ist durchgegangen → weiter; nicht → der Schritt darf noch einmal.
+  Future<void> settle(WebJob j, {required bool happened}) async {
+    if (!j.unclear) return;
+    final step = j.steps[j.current];
+    appLog('Jobs', '${j.title}: „${step.pressed}“ laut dir ${happened ? 'erledigt' : 'nicht angekommen'}');
+    if (happened) {
+      step
+        ..status = 'ok'
+        ..note = tr('von dir bestätigt');
+    } else {
+      step
+        ..status = 'offen'
+        ..note = ''
+        ..pressed = ''
+        ..pressedAt = null;
+    }
+    await _save();
+    await resume(j);
+  }
+
   static String _unwrap(String raw) {
     var v = raw;
     for (var i = 0; i < 2 && v.startsWith('"'); i++) {
@@ -354,8 +453,9 @@ class WebJobs extends ChangeNotifier {
   }
 
   /// Einen Schritt mit dem Agenten (Browser + Web-Werkzeuge) ausführen
-  Future<String> _agentStep(WebJob j, ChatEntry entry, Skill? skill, String prompt, {String output = ''}) async {
+  Future<String> _agentStep(WebJob j, ChatEntry entry, Skill? skill, String prompt, {String output = '', bool lookOnly = false}) async {
     final stop = _stop[j.id] = Completer<void>();
+    final log = app.browserTool.commits = _commits(j, j.steps[j.current], lookOnly: lookOnly);
     try {
       return await app.automationAgent(prompt,
           allowInternet: true,
@@ -371,6 +471,7 @@ class WebJobs extends ChangeNotifier {
       return 'PROBLEM: $e';
     } finally {
       _stop.remove(j.id);
+      if (identical(app.browserTool.commits, log)) app.browserTool.commits = null;
     }
   }
 }

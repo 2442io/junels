@@ -5,6 +5,7 @@ import 'link_context.dart';
 import 'network_tools.dart';
 import 'site_search_tool.dart';
 import 'tool.dart';
+import 'seen_check.dart';
 import 'web_job.dart';
 
 /// Ein echter Browser (WebView), den der Agent bedient. Die App liefert die Umsetzung.
@@ -452,6 +453,82 @@ class BrowserTool extends AgentTool {
 
   String get currentHost => _host;
 
+  /// Verbindliche Klicks des laufenden Auftrags (null = nicht mitschreiben)
+  CommitLog? commits;
+
+  /// Worauf sich die Freigabe bezieht: Datum, Preise … bzw. was sich seit der letzten Frage geändert hat.
+  String approvalNote = '';
+
+  /// Hat der Nutzer genau diesen Klick eben schon bestätigt? Dann gilt nur noch „nie“ aus den Freigaben je Website.
+  bool justConfirmed = false;
+
+  /// Vom Web-Piloten: Zu diesem Knopf hat der Nutzer gerade Ja gesagt (gilt für genau einen Klick).
+  String approvedLabel = '';
+
+  /// Die zuletzt gelesene Seite, wie der Nutzer sie vor dem Klick auf [label] sieht
+  SeenPage seenFor(String label) => SeenPage.of(url: _lastUrl, label: label, text: _lastText, elements: _lastEls);
+  String _lastText = '';
+
+  /// Text der zuletzt gelesenen Seite (Titel und Inhalt) – daran werden Belege geprüft
+  String get pageText => _lastText;
+
+  /// Aufschriften von Knöpfen, Links und Feldern: Sie belegen für sich nichts
+  List<String> get pageButtons => [for (final e in _lastEls) if ('${e['label'] ?? ''}'.trim().isNotEmpty) '${e['label']}'];
+
+  static const _askRounds = 3;
+
+  /// Freigabe für einen heiklen Klick. Liefert (Element, '') oder (null, warum nicht geklickt wird).
+  Future<(Map<String, dynamic>?, String)> _approve(BrowserDriver d, Map<String, dynamic> element, String label) async {
+    var el = element;
+    final log = commits;
+    if (log != null && log.lookOnly) return (null, 'Jetzt wird nur nachgesehen: „$label“ klicke ich nicht. Lies die Seite und antworte.');
+    final known = approvedLabel.isNotEmpty && approvedLabel == label;
+    approvedLabel = '';
+    justConfirmed = known;
+    if (!known) {
+      final prior = log?.before(label) ?? '';
+      if (prior.isNotEmpty) {
+        if (!await d.confirm('„$label“ noch einmal drücken?', prior)) {
+          return (null, 'NICHT geklickt: „$label“ wurde in diesem Auftrag schon einmal gedrückt, und der Nutzer will es nicht noch einmal. Prüfe, ob es geklappt hat.');
+        }
+        justConfirmed = true;
+      }
+    }
+    try {
+      if (_lastText.isEmpty && _lastUrl.isEmpty) await _read(d);
+      var seen = seenFor(label);
+      approvalNote = seen.facts.isEmpty ? '' : 'Auf der Seite steht: ${seen.facts.take(4).join(' · ')}';
+      for (var round = 1; ; round++) {
+        if (allow != null) {
+          final no = await _denied('submit', label);
+          if (no != null) return (null, no);
+        } else if (!justConfirmed && !await d.confirm('Im Browser klicken?', '„$label“\nDer Agent möchte diesen Knopf drücken.${approvalNote.isEmpty ? '' : '\n\n$approvalNote'}')) {
+          return (null, 'Der Nutzer hat den Klick auf „$label“ abgelehnt. Frag, wie es weitergehen soll.');
+        }
+        // Das Ja gilt für das, was dastand: neu lesen und vergleichen
+        await _read(d);
+        final now = seenFor(label);
+        if (el['id'] is int) {
+          final id = seen.again(now, '${el['id']}');
+          final fresh = id == null ? null : _lastEls.where((e) => '${e['id']}' == id).firstOrNull;
+          if (fresh == null) return (null, 'NICHT geklickt: „$label“ ist nicht mehr da oder nicht mehr eindeutig – die Seite hat sich geändert.\n${await _snapshot(d)}');
+          el = fresh;
+        }
+        final diff = seen.changes(now);
+        if (diff.isEmpty) return (el, '');
+        if (round >= _askRounds) {
+          return (null, 'NICHT geklickt: Die Seite ändert sich laufend (${_short(diff.join('; '), 160)}). Übergib an den Nutzer, damit er „$label“ selbst drückt.');
+        }
+        justConfirmed = false;
+        approvalNote = 'Seit deinem Ja hat sich die Seite geändert:\n${diff.take(5).join('\n')}';
+        seen = now;
+      }
+    } finally {
+      approvalNote = '';
+      justConfirmed = false;
+    }
+  }
+
   static const _noData = 'Der Nutzer möchte hier keine gespeicherten Daten verwenden. Frag ihn nach den nötigen Angaben und trag sie mit type ein.';
 
   final SeenStore? seen;
@@ -542,25 +619,25 @@ class BrowserTool extends AgentTool {
         if (parseResultCards(r).length >= 3) ctx.answerNow = true;
         return r;
       case 'click':
-        final el = await _element(d, target);
+        var el = await _element(d, target);
         final label = (el['label'] ?? '').toString();
         if (_paymentLabel.hasMatch(label)) {
+          approvedLabel = '';
+          if (commits?.lookOnly ?? false) return 'Jetzt wird nur nachgesehen: „$label“ klicke ich nicht. Lies die Seite und antworte.';
           // Bezahlen/Kaufen: immer der Mensch – Belvin drückt diesen Knopf nie
           final ok = await d.handOver('💳 Zahlung machst du selbst: „$label“. Prüfe Betrag und Angaben, bezahle im Browser '
               'und tippe dann auf „Weiter“ (oder „Abbrechen“).');
+          if (ok) await commits?.mark(label);
           return _snapshot(d,
               note: ok
                   ? 'Der Nutzer hat die Zahlung („$label“) selbst übernommen. Prüfe die Seite (Bestätigung?) und sag, wie es weitergeht.'
                   : 'Der Nutzer hat die Zahlung abgebrochen. Frag, wie es weitergehen soll.');
         }
-        if (_riskyLabel.hasMatch(label)) {
-          if (allow != null) {
-            // Freigabe je Website (frei / mit Rückfrage / nie)
-            final no = await _denied('submit', label);
-            if (no != null) return no;
-          } else if (!await d.confirm('Im Browser klicken?', '„$label“\nDer Agent möchte diesen Knopf drücken.')) {
-            return 'Der Nutzer hat den Klick auf „$label“ abgelehnt. Frag, wie es weitergehen soll.';
-          }
+        if (_riskyLabel.hasMatch(label) || approvedLabel == label) {
+          final (ok, why) = await _approve(d, el, label);
+          if (ok == null) return why;
+          el = ok;
+          await commits?.mark(label);
         }
         final submit = _riskyLabel.hasMatch(label) || '${el['type'] ?? ''}' == 'submit';
         await _point(d, el, submit ? 'sendet ab: „${_short(label)}“' : 'klickt „${_short(label)}“');
@@ -1081,6 +1158,7 @@ class BrowserTool extends AgentTool {
     }
     _lastEls = ((snap['els'] as List?) ?? const []).cast<Map<String, dynamic>>();
     _lastUrl = (snap['url'] ?? _lastUrl).toString();
+    _lastText = (snap['text'] ?? '').toString();
     return snap;
   }
 
@@ -1218,7 +1296,7 @@ String _searchButtonJs(int id) => '''
 /// Einen aufgenommenen Schritt abspielen. Gibt null zurück, wenn es geklappt hat, sonst den Grund
 /// (dann springt das Modell ein). [params] füllt Platzhalter wie {suchbegriff}.
 Future<String?> replayMacroStep(BrowserDriver d, MacroStep s, Map<String, String> params,
-    {Future<bool> Function(String host, String kind, String label)? allow}) async {
+    {Future<bool> Function(String host, String kind, String label)? allow, CommitLog? commits}) async {
   Map<String, dynamic> dec(String raw) {
     Object? v = raw;
     for (var i = 0; i < 3 && v is String; i++) {
@@ -1250,8 +1328,25 @@ Future<String?> replayMacroStep(BrowserDriver d, MacroStep s, Map<String, String
     final ok = await d.handOver('💳 Zahlung machst du selbst: „$label“. Danach „Weiter“.');
     return ok ? null : 'Zahlung abgebrochen';
   }
+  final risky = s.kind == 'click' && _riskyLabel.hasMatch(label);
+  if (risky) {
+    final prior = commits?.before(label) ?? '';
+    if (prior.isNotEmpty && !await d.confirm('„$label“ noch einmal drücken?', prior)) return 'schon einmal gedrückt: „$label“ – prüfe, ob es geklappt hat';
+  }
   if (allow != null) {
-    if (s.kind == 'click' && _riskyLabel.hasMatch(label) && !await allow(host, 'submit', label)) return 'nicht freigegeben: „$label“';
+    if (risky) {
+      Future<SeenPage> look() async {
+        final p = dec(await d.eval(browserSnapshotJs));
+        return SeenPage.of(url: '${p['url'] ?? ''}', label: label, text: '${p['text'] ?? ''}', elements: ((p['els'] as List?) ?? const []).cast<Map<String, dynamic>>());
+      }
+
+      final seen = await look();
+      if (!await allow(host, 'submit', label)) return 'nicht freigegeben: „$label“';
+      final diff = seen.changes(await look());
+      if (diff.isNotEmpty) return 'die Seite hat sich nach der Freigabe geändert (${diff.first})';
+      final still = dec(await d.eval(browserFindJs(s.hints)));
+      if (still['ok'] != true || '${still['label'] ?? label}' != label) return '„$label“ ist nach der Freigabe nicht mehr da';
+    }
     if (s.kind != 'click' && !await allow(host, 'fill', label)) return 'Ausfüllen auf $host nicht freigegeben';
   }
   final value = fillPlaceholders(s.value, params);
@@ -1261,6 +1356,7 @@ Future<String?> replayMacroStep(BrowserDriver d, MacroStep s, Map<String, String
     'check' => _actJs(1, 'check', value, false, 'data-jmid'),
     _ => _actJs(1, 'click', '', false, 'data-jmid'),
   };
+  if (risky) await commits?.mark(label);
   final r = dec(await d.eval(js));
   if (r['ok'] != true) return (r['error'] ?? 'Aktion fehlgeschlagen').toString();
   await d.settle();

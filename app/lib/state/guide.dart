@@ -5,6 +5,7 @@
 import 'package:agent_engine/agent_engine.dart';
 
 import '../data/models.dart';
+import '../l10n.dart';
 import 'browser_service.dart';
 
 /// Möchte der Nutzer mit Belvin etwas auf einer Webseite erledigen?
@@ -41,14 +42,20 @@ String? firstUrl(String text) {
 }
 
 class GuideStep {
-  GuideStep(this.text, {this.you = false, this.status = 'offen'});
+  GuideStep(this.text, {this.you = false, this.status = 'offen', this.proof = '', this.unsure = false});
   String text;
   bool you; // macht der Nutzer selbst (Anmelden, Zahlen …)
   String status; // offen | aktiv | erledigt
 
-  Map<String, Object> toJson() => {'t': text, if (you) 'du': true, 's': status};
+  /// Woran man es sieht: Text, der wirklich auf der Seite stand
+  String proof;
+
+  /// Als erledigt gemeldet, aber ohne Beleg auf der Seite
+  bool unsure;
+
+  Map<String, Object> toJson() => {'t': text, if (you) 'du': true, 's': status, if (proof.isNotEmpty) 'b': proof, if (unsure) 'u': true};
   factory GuideStep.fromJson(Map<String, dynamic> j) =>
-      GuideStep('${j['t'] ?? ''}', you: j['du'] == true, status: '${j['s'] ?? 'offen'}');
+      GuideStep('${j['t'] ?? ''}', you: j['du'] == true, status: '${j['s'] ?? 'offen'}', proof: '${j['b'] ?? ''}', unsure: j['u'] == true);
 }
 
 /// Zustand einer Begleitung (liegt am Chat).
@@ -65,6 +72,8 @@ class Guide {
 
   /// Protokoll für den Bericht: jeder Schritt mit Begründung und Ergebnis ({n, was, warum, ergebnis, art})
   final List<Map<String, String>> log = [];
+  /// Verbindlich gedrückte Knöpfe (Aufschrift, wann) – vor dem Klick gespeichert, damit nichts doppelt ausgelöst wird
+  final List<(String, String)> pressed = [];
   String state; // aktiv | fertig
   String note; // z. B. Ergebnis der Beobachtung
   bool asked; // Modell-Frage (Cloud) schon gestellt
@@ -81,6 +90,7 @@ class Guide {
         if (note.isNotEmpty) 'note': note,
         if (asked) 'asked': true,
         if (history.isNotEmpty) 'hist': history.length > 60 ? history.sublist(history.length - 60) : history,
+        if (pressed.isNotEmpty) 'press': [for (final p in pressed) [p.$1, p.$2]],
         if (log.isNotEmpty) 'log': log.length > 120 ? log.sublist(log.length - 120) : log,
       };
 
@@ -92,7 +102,12 @@ class Guide {
         note: '${j['note'] ?? ''}',
         asked: j['asked'] == true,
         history: [for (final h in (j['hist'] as List? ?? const [])) '$h'],
-      )..log.addAll([for (final x in (j['log'] as List? ?? const [])) if (x is Map) x.map((k, v) => MapEntry('$k', '$v'))]);
+      )
+        ..log.addAll([for (final x in (j['log'] as List? ?? const [])) if (x is Map) x.map((k, v) => MapEntry('$k', '$v'))])
+        ..pressed.addAll([for (final p in (j['press'] as List? ?? const [])) if (p is List && p.length == 2) ('${p[0]}', '${p[1]}')]);
+
+  /// Zu Ende, aber die Seite hat den Abschluss nicht bestätigt
+  bool get unconfirmed => !active && steps.isNotEmpty && steps.last.unsure;
 
   static Guide? of(Conversation? c) => c?.guide == null ? null : Guide.fromJson(c!.guide!);
 
@@ -116,11 +131,16 @@ class Guide {
     steps.first.status = 'aktiv';
   }
 
-  /// Schritt nr (1-basiert) erledigt → nächster wird aktiv.
-  void complete(int nr) {
+  /// Schritt nr (1-basiert) erledigt → nächster wird aktiv. [proof] = Beleg; ohne gilt er als nicht bestätigt.
+  /// Übersprungene Schritte davor bekommen keinen fremden Beleg.
+  void complete(int nr, {String proof = ''}) {
     if (nr < 1 || nr > steps.length) return;
     for (var i = 0; i < nr; i++) {
-      steps[i].status = 'erledigt';
+      final s = steps[i];
+      if (s.status == 'erledigt') continue;
+      s.status = 'erledigt';
+      if (i == nr - 1 && proof.isNotEmpty) s.proof = proof;
+      s.unsure = s.proof.isEmpty;
     }
     if (nr < steps.length) {
       steps[nr].status = 'aktiv';
@@ -143,7 +163,7 @@ class Guide {
     for (var i = 0; i < steps.length; i++) {
       final s = steps[i];
       final mark = switch (s.status) { 'erledigt' => '✓', 'aktiv' => '▶', _ => '○' };
-      b.writeln('$mark ${i + 1}. ${s.text}${s.you ? ' (macht der Nutzer)' : ''}');
+      b.writeln('$mark ${i + 1}. ${s.text}${s.you ? ' (macht der Nutzer)' : ''}${s.unsure ? ' – NICHT bestätigt' : ''}');
     }
     if (note.isNotEmpty) b.writeln('Hinweis: $note');
     b.write('Arbeite am Schritt mit ▶ SELBST: Seite lesen (browser read) und handeln – Knöpfe, Links, Kacheln und „Fenster“ '
@@ -154,7 +174,7 @@ class Guide {
         'und trag sie mit browser type/select/check (target = F-Nummer) ein. Wahlmöglichkeiten (Filiale, Leistung, Termin) '
         'wählst du passend zum Ziel selbst; frag nur, wenn das Ziel dazu nichts sagt. 🔒-Felder (SV-Nummer, Passnummer, IBAN, Passwort) '
         'trägt der Nutzer selbst ein: begleiten aktion zeigen (nr = F-Nummer, text = Erklärung). Vor dem Absenden: begleiten aktion pruefen. '
-        'Ist ein Schritt geschafft: begleiten aktion schritt (nr). Anmeldung, Captcha, Zahlung, Unterschrift: begleiten aktion uebergabe. '
+        'Ist ein Schritt geschafft: begleiten aktion schritt (nr, text = wörtlicher Text der Seite, an dem man es sieht). Anmeldung, Captcha, Zahlung, Unterschrift: begleiten aktion uebergabe. '
         'Warteschlange/auf etwas warten: begleiten aktion warten. Antworte knapp: was du getan hast und was als Nächstes kommt.');
     return b.toString();
   }
@@ -207,9 +227,11 @@ class GuideTool extends AgentTool {
       '"formular" liest das Formular der Seite (Felder F1 …, Pflicht, Hinweise, ausgefüllt ja/nein); '
       '"zeigen" (nr = F-Nummer, text = Erklärung) hebt ein Feld für den Nutzer hervor; '
       '"pruefen" zeigt vor dem Absenden offene Pflichtfelder und Fehlermeldungen; '
-      '"schritt" (nr = geschaffter Schritt); "uebergabe" (text = was der Nutzer selbst tun soll: Anmeldung/ID Austria, Captcha, '
+      '"schritt" (nr = geschaffter Schritt, text = wörtlicher Text der Seite als Beleg, z. B. „Buchungsnummer AB123“); '
+      '"uebergabe" (text = was der Nutzer selbst tun soll: Anmeldung/ID Austria, Captcha, '
       'Zahlung) – wartet, bis er „Weiter“ tippt; "warten" (text = Wort, auf das gewartet wird, leer = Warteschlange) beobachtet '
-      'die Seite und benachrichtigt; "fertig"; "vorlage" (text = Name) speichert den Ablauf. Die Seite bedienst du mit dem Werkzeug browser. '
+      'die Seite und benachrichtigt; "fertig" (text = wörtlicher Text der Seite, der den Abschluss zeigt); '
+      '"vorlage" (text = Name) speichert den Ablauf. Die Seite bedienst du mit dem Werkzeug browser. '
       'Nie Passwörter, Ausweis- oder Zahlungsdaten eintippen; vor dem Absenden fragt Belvin nach.';
   @override
   List<ToolParam> get params => const [
@@ -219,8 +241,39 @@ class GuideTool extends AgentTool {
         ToolParam('ziel', ParamType.string, 'Was der Nutzer erreichen will (bei start, sonst "")'),
         ToolParam('schritte', ParamType.string, 'Plan: ein Schritt pro Zeile (bei plan, sonst "")'),
         ToolParam('nr', ParamType.string, 'Nummer des geschafften Schritts (bei schritt) bzw. Feld F-Nummer (bei zeigen), sonst ""'),
-        ToolParam('text', ParamType.string, 'Hinweis für den Nutzer, Wartebedingung oder Name (sonst "")'),
+        ToolParam('text', ParamType.string, 'Beleg von der Seite (bei schritt/fertig), Hinweis für den Nutzer, Wartebedingung oder Name (sonst "")'),
       ];
+
+  /// Schon einmal ohne Beleg abgelehnt (Chat|Schritt): beim zweiten Mal geht es weiter, aber als „nicht bestätigt“.
+  final Set<String> _refused = {};
+
+  static const _unconfirmed = 'Die Schritte sind durch, aber die Seite zeigt KEINE Bestätigung. Sag dem Nutzer genau das: Du weißt nicht sicher, ob es geklappt hat, '
+      'und woran er es erkennt (Bestätigungsmail, „Meine Buchungen“). Behaupte nicht, dass es erledigt ist, und wiederhol das Absenden nicht.';
+
+  static String _noProof(String what, String quote) => '$what ist NOCH NICHT abgehakt: '
+      '${quote.isEmpty ? 'Der Beleg fehlt.' : '„$quote“ steht so nicht auf der Seite oder ist nur die Aufschrift eines Knopfs.'} '
+      'Lies die Seite (browser read) und ruf es noch einmal auf, mit text = wörtlicher Text der Seite, an dem man es sieht. '
+      'Zeigt die Seite nichts dergleichen, ist der Schritt noch offen: Mach ihn zuerst.';
+
+  /// Beleg prüfen: Der genannte Text muss wirklich auf der Seite stehen. Beim letzten Schritt zählt auch, was die Seite selbst bestätigt.
+  Future<String> _proof(ToolContext ctx, String quote, {required bool last}) async {
+    try {
+      await browser.run({'action': 'read', 'target': '', 'text': ''}, ctx);
+    } catch (_) {
+      return '';
+    }
+    final page = browser.pageText;
+    if (last) {
+      final own = confirmationOn(page);
+      if (own.isNotEmpty) return own;
+    }
+    if (proofOnPage(page, quote, notJust: browser.pageButtons)) return quote.length > 160 ? '${quote.substring(0, 160)}…' : quote;
+    // Formularschritte: ausgefüllt ist belegt, wenn kein Pflichtfeld offen und nichts fehlerhaft ist
+    if (!last && browser.openIssues.isEmpty && browser.lastElements.any((e) => (e['kind'] == 'input' || e['kind'] == 'select') && e['search'] != 1 && e['req'] == 1 && e['filled'] == 1)) {
+      return tr('alle Pflichtfelder ausgefüllt');
+    }
+    return '';
+  }
 
   Future<void> _store(Conversation c, Guide g) async {
     c.guide = g.toJson();
@@ -391,14 +444,24 @@ class GuideTool extends AgentTool {
         return 'Plan gespeichert (der Nutzer sieht ihn als Liste):\n${g.brief()}';
       case 'schritt':
         final nr = int.tryParse('${args['nr'] ?? ''}'.replaceAll(RegExp(r'[^0-9]'), '')) ?? (g.current + 1);
-        g.complete(nr);
+        if (nr < 1 || nr > g.steps.length) throw ToolException('Schritt $nr gibt es nicht (1 bis ${g.steps.length})');
+        final last = nr == g.steps.length;
+        final proof = await _proof(ctx, text, last: last);
+        if (proof.isEmpty && g.steps[nr - 1].proof.isEmpty && _refused.add('${c.id}|$nr|${g.steps[nr - 1].text}')) return _noProof('Schritt $nr', text);
+        g.complete(nr, proof: proof);
         await _store(c, g);
+        if (g.unconfirmed) return _unconfirmed;
         if (!g.active) return 'Alle Schritte erledigt. Sag dem Nutzer, dass es geschafft ist, und biete an, den Ablauf als Vorlage zu speichern.';
-        return 'Schritt $nr erledigt.\n${g.brief()}';
+        return '${g.steps[nr - 1].unsure ? 'Schritt $nr ist weitergezählt, steht aber beim Nutzer als „nicht bestätigt“.' : 'Schritt $nr erledigt – Beleg: „${g.steps[nr - 1].proof}“.'}\n${g.brief()}';
       case 'uebergabe':
         final msg = text.isEmpty ? 'Bitte erledige diesen Schritt selbst im Browser und tippe dann auf „Weiter“.' : text;
         final ok = await service.handOver('🙋 $msg');
         final page = await browser.run({'action': 'read', 'target': '', 'text': ''}, ctx);
+        // Was du selbst erledigst und mit „Weiter“ bestätigst, ist belegt – durch dich
+        if (ok && g.current >= 0 && g.steps[g.current].you) {
+          g.steps[g.current].proof = tr('von dir bestätigt');
+          await _store(c, g);
+        }
         return ok
             ? 'Der Nutzer hat übernommen und „Weiter“ getippt. Aktuelle Seite:\n$page\nPrüfe, ob der Schritt geklappt hat (dann begleiten aktion schritt), und mach weiter.'
             : 'Der Nutzer hat abgebrochen bzw. nicht reagiert. Frag kurz, wie es weitergehen soll.';
@@ -422,12 +485,20 @@ class GuideTool extends AgentTool {
         return 'Beobachtung läuft (${text.isEmpty ? 'Warteschlange/Änderung' : '„$text“'}). Der Nutzer bekommt eine Benachrichtigung, '
             'sobald es so weit ist – Belvin muss dafür geöffnet bleiben (darf im Hintergrund sein). Sag ihm das kurz.';
       case 'fertig':
-        for (final s in g.steps) {
-          s.status = 'erledigt';
+        final proof = await _proof(ctx, text, last: true);
+        if (proof.isEmpty && _refused.add('${c.id}|fertig|${g.goal}')) return _noProof('Der Abschluss', text);
+        if (g.steps.isEmpty) g.steps.add(GuideStep(g.goal));
+        final sure = g.steps.last.status == 'erledigt' && !g.steps.last.unsure;
+        g.complete(g.steps.length, proof: proof);
+        if (proof.isNotEmpty && !sure) {
+          g.steps.last
+            ..proof = proof
+            ..unsure = false;
         }
         g.state = 'fertig';
         service.stopWatch();
         await _store(c, g);
+        if (g.unconfirmed) return _unconfirmed;
         return 'Begleitung abgeschlossen. Fasse in 1–2 Sätzen zusammen und biete an, den Ablauf als Vorlage zu speichern.';
       case 'vorlage':
         final name = text.isEmpty ? g.goal : text;

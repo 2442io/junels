@@ -241,7 +241,7 @@ class GuideHeader extends StatelessWidget {
     final hand = browser.handOverMessage;
     final yours = hand != null || (!busy && g.active && cur >= 0 && g.steps[cur].you);
     final (state, tone) = !g.active
-        ? (tr('Geschafft'), c.mint)
+        ? (g.unconfirmed ? (tr('Zu Ende, aber nicht bestätigt'), AppColors.call) : (tr('Geschafft'), c.mint))
         : yours
             ? (tr('Du bist dran'), AppColors.call)
             : busy
@@ -305,7 +305,7 @@ class GuideHeader extends StatelessWidget {
                       margin: EdgeInsets.only(right: i < total - 1 ? 4 : 0),
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(3),
-                        color: switch (g.steps[i].status) { 'erledigt' => c.mint, 'aktiv' => yours ? AppColors.call : Colors.white, _ => scheme.onSurface.withValues(alpha: 0.18) },
+                        color: switch (g.steps[i].status) { 'erledigt' => g.steps[i].unsure ? AppColors.call : c.mint, 'aktiv' => yours ? AppColors.call : Colors.white, _ => scheme.onSurface.withValues(alpha: 0.18) },
                       ),
                     ),
                   ),
@@ -437,10 +437,10 @@ class GuideSteps extends StatelessWidget {
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: switch (steps[i].status) { 'erledigt' => c.mint, 'aktiv' => steps[i].you && !busy ? AppColors.call : Colors.white, _ => c.raised },
+                    color: switch (steps[i].status) { 'erledigt' => steps[i].unsure ? c.raised : c.mint, 'aktiv' => steps[i].you && !busy ? AppColors.call : Colors.white, _ => c.raised },
                   ),
                   child: steps[i].status == 'erledigt'
-                      ? const Icon(Icons.check, size: 16, color: Color(0xFF16261F))
+                      ? Icon(steps[i].unsure ? Icons.question_mark : Icons.check, size: 16, color: steps[i].unsure ? Colors.white : const Color(0xFF16261F))
                       : Text('${i + 1}', style: TextStyle(fontSize: 13, height: 1, fontWeight: FontWeight.w700, color: steps[i].status == 'aktiv' ? AppColors.onCall : Colors.white)),
                 ),
                 if (k < shown.length - 1) Expanded(child: Container(width: 2, color: steps[i].status == 'erledigt' ? c.mint : c.raised)),
@@ -453,7 +453,12 @@ class GuideSteps extends StatelessWidget {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(steps[i].text,
                       style: TextStyle(fontSize: 15.5, height: 1.35, fontWeight: steps[i].status == 'aktiv' ? FontWeight.w700 : FontWeight.w400, color: steps[i].status == 'erledigt' ? c.muted : scheme.onSurface)),
-                  if (steps[i].you) Text(tr('machst du selbst'), style: TextStyle(fontSize: 13, color: c.muted)),
+                  if (steps[i].you && steps[i].status != 'erledigt') Text(tr('machst du selbst'), style: TextStyle(fontSize: 13, color: c.muted)),
+                  if (steps[i].status == 'erledigt' && (steps[i].unsure || steps[i].proof.isNotEmpty))
+                    Padding(
+                      padding: const EdgeInsets.only(top: 3),
+                      child: Text(guideProof(steps[i]), maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, height: 1.35, color: steps[i].unsure ? AppColors.call : c.mint)),
+                    ),
                 ]),
               ),
             ),

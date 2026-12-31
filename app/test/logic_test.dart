@@ -1,6 +1,8 @@
 // App-Logik-Tests: laufen bei jedem Build (CI). Ein Fehler hier stoppt die Veröffentlichung.
 // Geprüft wird das Verhalten, das im Alltag schon einmal kaputt war.
 
+import 'dart:async';
+import 'package:offline_agent/state/smtp.dart';
 import 'package:offline_agent/state/computer_use.dart';
 import 'package:offline_agent/state/menu_hint.dart';
 import 'package:offline_agent/state/app_control.dart';
@@ -184,6 +186,63 @@ void main() {
     test('Normale Frage ohne Pflicht', () => expect(AppController.requiredToolFor('Wie wird das Wetter morgen?'), isNull));
   });
 
+  group('Mail: nichts doppelt senden', () {
+    // Kleiner Mailserver: antwortet auf den fertigen Text mit [end] – null = legt einfach auf
+    Future<SmtpException?> send(String? end, {List<String>? got}) async {
+      final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      server.listen((s) {
+        var data = false;
+        s.done.ignore();
+        s.write('220 test\r\n');
+        s.cast<List<int>>().transform(utf8.decoder).transform(const LineSplitter()).listen((l) {
+          got?.add(l);
+          if (data) {
+            if (l != '.') return;
+            data = false;
+            if (end == null) {
+              s.destroy();
+            } else {
+              s.write('$end\r\n');
+            }
+          } else if (l == 'QUIT') {
+            s.destroy();
+          } else if (l.startsWith('EHLO')) {
+            s.write('250 AUTH PLAIN\r\n');
+          } else if (l.startsWith('AUTH')) {
+            s.write('235 ok\r\n');
+          } else if (l == 'DATA') {
+            data = true;
+            s.write('354 los\r\n');
+          } else {
+            s.write('250 ok\r\n');
+          }
+        }, onError: (_) {});
+      });
+      try {
+        await sendMail(SmtpAccount(host: '127.0.0.1', port: server.port, user: 'a@b.at', password: 'x'), to: 'c@d.at', subject: 'Test', body: 'Hallo', allowInsecure: true, messageId: 'kennung1');
+        return null;
+      } on SmtpException catch (e) {
+        return e;
+      } finally {
+        await server.close();
+      }
+    }
+
+    test('angenommen', () async {
+      final got = <String>[];
+      expect(await send('250 ok', got: got), isNull);
+      expect(got, contains('Message-ID: <kennung1@b.at>'));
+    });
+    test('abgelehnt = sicher nicht gesendet', () async => expect((await send('554 Spam'))?.uncertain, isFalse));
+    test('Verbindung weg = unklar', () async => expect((await send(null))?.uncertain, isTrue));
+    test('unklar wartet auf dich, läuft aber nicht nochmals los', () {
+      expect(actionWaits({'status': 'unklar'}), isTrue);
+      expect(actionWaits({'status': 'sent'}), isFalse);
+      final c = Conversation(id: 'x', title: 'Mail')..entries.add(ChatEntry(role: 'assistant')..actions.add({'type': 'email', 'status': 'unklar'}));
+      expect(chatHint(c), ChatHint.action);
+    });
+  });
+
   group('Begleit-Modus', () {
     test('URL + mach mit mir', () => expect(wantsGuide('Mach das mit mir: https://www.oesterreich.gv.at/de/landingpages/urkunden'), isTrue));
     test('Nur Frage ohne Link', () => expect(wantsGuide('Was ist eine Geburtsurkunde?'), isFalse));
@@ -195,6 +254,19 @@ void main() {
       expect(g.current, 0);
       g.complete(1);
       expect(g.current, 1);
+    });
+    test('Erledigt nur mit Beleg', () {
+      final g = Guide(goal: 'x', url: 'https://a.at')..setPlan('Termin wählen\nDaten eintragen\nTermin absenden');
+      g.complete(1, proof: 'Montag, 17:20');
+      g.complete(3, proof: 'Buchungsnummer AB1');
+      expect([for (final s in g.steps) s.unsure], [false, true, false]); // Schritt 2 wurde übersprungen
+      expect(g.unconfirmed, isFalse);
+      final h = Guide(goal: 'x', url: 'https://a.at')..setPlan('Termin absenden');
+      h.complete(1);
+      h.pressed.add(('Jetzt buchen', '30.12. 9:05'));
+      final back = Guide.fromJson((jsonDecode(jsonEncode(h.toJson())) as Map).cast<String, dynamic>());
+      expect(back.unconfirmed, isTrue);
+      expect(back.pressed.single.$1, 'Jetzt buchen');
     });
   });
 

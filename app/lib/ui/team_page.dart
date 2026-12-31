@@ -138,7 +138,7 @@ class TeamPage extends StatelessWidget {
       for (final cv in app.conversations)
         if (!cv.private)
           for (final e in cv.entries)
-            if (e.role == 'assistant' && (e.crew != null || e.review != null) && e.time.isAfter(since) && !e.actions.any((a) => a['status'] == 'pending'))
+            if (e.role == 'assistant' && (e.crew != null || e.review != null) && e.time.isAfter(since) && !e.actions.any(actionWaits))
               (cv, e),
     ]..sort((a, b) => b.$2.time.compareTo(a.$2.time));
 

@@ -30,6 +30,7 @@ import 'package:offline_agent/state/menu_hint.dart';
 import 'package:offline_agent/state/app_scope.dart';
 import 'package:offline_agent/state/notifications.dart';
 import 'package:offline_agent/ui/change_view.dart';
+import 'package:offline_agent/ui/job_panel.dart';
 import 'package:offline_agent/ui/first_task.dart';
 import 'package:offline_agent/state/update_service.dart';
 import 'package:offline_agent/ui/inbox_page.dart';
@@ -1050,6 +1051,14 @@ void main() {
           ),
         ),
       ),
+      // unklar, ob gesendet / gebucht; Schritte mit Beleg (zuletzt, weil sie den Bestand ändern)
+      'b74_mail_unklar': (const Size(412, 900), home(chat: 'ent')),
+      'b74b_mail_klein': (const Size(320, 760), home(chat: 'ent')),
+      'b74c_mac_mail': (const Size(1440, 900), home(chat: 'ent')),
+      'b75_job_unklar': (const Size(412, 700), const Scaffold(body: SafeArea(child: Padding(padding: EdgeInsets.all(16), child: SingleChildScrollView(child: JobPanel(jobId: 'unklar')))))),
+      'b76_beleg': (const Size(412, 900), home(chat: 'c8')),
+      'b76b_nicht_bestaetigt': (const Size(412, 900), home(chat: 'c8')),
+      'b76c_mac_beleg': (const Size(1440, 900), home(chat: 'c8')),
     };
     final today = DateTime.now();
     DateTime at(int h, int m) => DateTime(today.year, today.month, today.day, h, m);
@@ -1112,6 +1121,34 @@ void main() {
                   {'n': '2', 'was': 'Studio Hernals geöffnet', 'warum': 'Einziges mit freiem Termin um 17 Uhr', 'ergebnis': 'Kalender ist offen', 'art': 'schritt'},
                 ]))
               .toJson();
+        },
+      for (final k in ['b74_mail_unklar', 'b74b_mail_klein', 'b74c_mac_mail'])
+        k: () => app.conversations.firstWhere((c) => c.id == 'ent').entries.last
+          ..text = 'Die E-Mail an Sarah ist fertig.'
+          ..actions[0] = {'status': 'unklar', 'type': 'email', 'name': 'Sarah Berger', 'to': 'sarah@example.com', 'subject': 'Workshop am Donnerstag, 10 Uhr', 'body': 'Hallo Sarah, der Workshop startet am Donnerstag um 10 Uhr. Passt das für dich?'},
+      'b75_job_unklar': () => app.webJobs.jobs.add(WebJob(id: 'unklar', title: 'Friseurtermin', goal: 'Termin am Montag buchen', status: 'problem', current: 2,
+          problem: '„Termin buchen“ wurde gedrückt, aber die Seite zeigt keine Bestätigung. Damit nichts doppelt passiert, drückt Belvin nicht noch einmal. Schau bitte nach.', steps: [
+            JobStep('Studio Hernals öffnen', status: 'ok', note: 'Kalender ist offen'),
+            JobStep('Montag, 17:20 wählen', status: 'ok', note: 'Haarschnitt, € 38,90'),
+            JobStep('Termin absenden', status: 'unklar', note: 'Die Startseite ist offen', pressed: 'Termin buchen', pressedAt: DateTime(2026, 12, 30, 9, 5)),
+            JobStep('Bestätigung zusammenfassen'),
+          ])),
+      for (final k in ['b76_beleg', 'b76b_nicht_bestaetigt', 'b76c_mac_beleg'])
+        k: () {
+          final g = Guide(goal: 'Friseurtermin am Montag zwischen 17 und 18 Uhr', url: 'https://example.com')..setPlan('Drei Studios vergleichen\nHaarschnitt wählen\nMontag, 17:20 wählen\nKontaktdaten eintragen\nTermin absenden');
+          g
+            ..complete(1, proof: 'Studio Hernals: Montag frei')
+            ..complete(2)
+            ..complete(3, proof: 'Montag, 4. Jänner, 17:20 Uhr')
+            ..complete(4, proof: 'alle Pflichtfelder ausgefüllt')
+            ..complete(5, proof: k == 'b76b_nicht_bestaetigt' ? '' : 'Vielen Dank! Ihre Buchungsnummer lautet SH-4821.');
+          app.browser
+            ..expanded = false
+            ..handOverMessage = null;
+          app.running = false;
+          app.conversations.firstWhere((c) => c.id == 'c8')
+            ..updated = DateTime.now()
+            ..guide = g.toJson();
         },
       'b11_morgen': () {
         TodayPanel.clock = () => at(8, 10);
@@ -1209,6 +1246,11 @@ void main() {
         await tester.pump();
       },
       for (final k in ['b3i_menue_update', 'b9b_mac_menue']) k: () => tester.tap(find.byTooltip('Schnellmenü – ziehen zum Verschieben').first),
+      for (final k in ['b76_beleg', 'b76b_nicht_bestaetigt'])
+        k: () async {
+          await tester.tap(find.text('Schritte').hitTestable().first);
+          await tester.pump(const Duration(milliseconds: 300));
+        },
       'b71_hinweis': () async => MenuHint.phase.value = HintPhase.text,
       'b71b_hinweis_wartet': () async {
         MenuHint.kind = HintKind.waiting;

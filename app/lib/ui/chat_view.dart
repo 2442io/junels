@@ -1519,7 +1519,7 @@ class _AssistantMessage extends StatelessWidget {
     // Design „Begleiter“: Belvin sagt, was es tut – darunter der Weg – am Ende bleibt das Ergebnis als Karte
     final c = AppColors.of(context);
     final hasWay = entry.steps.isNotEmpty && entry.report == null;
-    final pending = entry.actions.any((a) => a['status'] == 'pending');
+    final pending = entry.actions.any(actionWaits);
     final hasBody = entry.text.isNotEmpty ||
         entry.error != null ||
         entry.actions.isNotEmpty ||
@@ -2995,6 +2995,29 @@ class _ActionCardState extends State<ActionCard> {
   bool _diff = false;
   bool _open = false;
 
+  /// Niemand weiß, ob die Mail hinausging: Belvin sendet nicht von selbst nochmals, sondern fragt dich.
+  Widget _unclear(BuildContext context, AppController app) {
+    final c = AppColors.of(context);
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const SizedBox(height: 10),
+      Text(tr('Beim Senden brach die Verbindung ab. Die E-Mail kann angekommen sein. Schau im Ordner „Gesendet“ nach oder frag kurz beim Empfänger. Belvin sendet sie nicht von selbst nochmals.'),
+          style: TextStyle(fontSize: 14, height: 1.4, color: c.muted)),
+      const SizedBox(height: 12),
+      Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: AppColors.call, foregroundColor: AppColors.onCall, minimumSize: const Size(0, 48)),
+          onPressed: () => app.updateAction(widget.entry, widget.index, {'status': 'sent', 'error': ''}),
+          child: Text(tr('Ist hinausgegangen')),
+        ),
+        TextButton(
+          style: TextButton.styleFrom(minimumSize: const Size(0, 48)),
+          onPressed: () => app.updateAction(widget.entry, widget.index, {'status': 'pending', 'error': ''}),
+          child: Text(tr('Nicht gesendet')),
+        ),
+      ]),
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
@@ -3006,6 +3029,7 @@ class _ActionCardState extends State<ActionCard> {
     final who = (a['name'] ?? '').isNotEmpty ? a['name']! : ((a['to'] ?? '').isEmpty ? tr('Empfänger fehlt') : a['to']!);
     final status = a['status'] ?? 'pending';
     final pending = status == 'pending';
+    final unclear = status == 'unklar';
     final direct = mail && app.settings.smtpReady && (a['to'] ?? '').contains('@');
     final body = a['body'] ?? '';
     final soft = AppColors.isSoft(context);
@@ -3022,13 +3046,13 @@ class _ActionCardState extends State<ActionCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (soft && pending)
+          if (soft && (pending || unclear))
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Row(children: [
                 Container(width: 8, height: 8, decoration: const BoxDecoration(color: AppColors.call, shape: BoxShape.circle)),
                 const SizedBox(width: 8),
-                Text(tr('Wartet auf deine Freigabe'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: AppColors.call)),
+                Text(tr(unclear ? 'Unklar, ob gesendet' : 'Wartet auf deine Freigabe'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: AppColors.call)),
               ]),
             ),
           Row(children: [
@@ -3037,13 +3061,15 @@ class _ActionCardState extends State<ActionCard> {
             Expanded(
               child: Text(appAct ? 'App: ${a['app'] ?? ''}' : '${mail ? 'E-Mail' : 'WhatsApp'} an $who', style: t.titleSmall, overflow: TextOverflow.ellipsis),
             ),
-            if (!pending)
+            if (!pending && !(soft && unclear))
               Chip(
                 visualDensity: VisualDensity.compact,
                 label: Text(switch (status) {
                   'sent' => appAct ? tr('Ausgeführt ✓') : tr('Gesendet ✓'),
                   'opened' => mail ? tr('In Mail-App geöffnet') : tr('In WhatsApp geöffnet'),
                   'discarded' => tr('Verworfen'),
+                  'sending' => tr('Wird gesendet'),
+                  'unklar' => tr('Unklar, ob gesendet'),
                   _ => status,
                 }),
               ),
@@ -3090,6 +3116,7 @@ class _ActionCardState extends State<ActionCard> {
               padding: const EdgeInsets.only(top: 6),
               child: Text(a['error']!, style: t.bodySmall?.copyWith(color: scheme.error)),
             ),
+          if (unclear) _unclear(context, app),
           if (pending) ...[
             const SizedBox(height: 10),
             Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
@@ -3161,6 +3188,8 @@ class _ActionCardState extends State<ActionCard> {
         'subject': subject.text,
         'body': body.text,
         'error': '',
+        // andere Fassung = andere Nachricht, also neue Kennung
+        'mid': '',
       });
     }
   }

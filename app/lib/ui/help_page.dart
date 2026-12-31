@@ -383,6 +383,10 @@ Auf großen Bildschirmen blendest du den Bereich mit dem Symbol oben rechts ein 
 
 **So läuft es:** Belvin öffnet die Seite im eingebauten Browser (oben aufklappbar) und legt einen **Plan mit Häkchen** an. Über dem Chat siehst du immer, bei welchem Schritt ihr seid und was Belvin gerade tut („klickt [4]“, „füllt Feld aus“ …). Fehlende Angaben fragt Belvin nach; vor dem Absenden fragt es dich.
 
+**Dein Ja gilt nur für das, was du gesehen hast:** Direkt vor dem verbindlichen Klick liest Belvin die Seite noch einmal. Hat sich Preis, Datum oder Uhrzeit geändert, zeigt es dir den Unterschied und fragt neu.
+
+**Erledigt nur mit Beleg:** Unter jedem erledigten Schritt steht, woran man es sieht, z. B. die Buchungsnummer. Zeigt die Seite nichts, steht dort „nicht bestätigt“ – dann schau lieber selbst nach.
+
 **Das machst immer du:** Anmelden (ID Austria, Passkey, Passwörter), Captchas, Unterschriften und **Zahlungen**. Belvin übergibt dann mit einem Hinweis – du erledigst es im Browser und tippst auf „Weiter“. Bezahl-Knöpfe drückt Belvin nie.
 
 **Warten & melden:** In Warteschlangen (Tickets, Termine) sag „Sag mir, wenn ich dran bin“ – Belvin beobachtet die Seite und schickt eine Benachrichtigung. Belvin muss dafür geöffnet bleiben (Hintergrund geht). Telefon-Warteschleifen kann keine App übernehmen.
@@ -478,6 +482,8 @@ Am Ende steht eine Liste, das Dringendste zuerst, mit je einem nächsten Schritt
     body: '''**Starten:** „/job Finde die 5 günstigsten …“ im Chat, ein Skill mit „Als Web-Job ausführen“ (z. B. /preis, /inserate, /reise, /belege, /termin-suche) oder Skills & Abläufe → Neu → Web-Job jetzt. In Abläufen: Agent-Baustein mit „Als Web-Job im Browser“.
 
 **So arbeitet Belvin:** Erst plant es die Schritte (mit dem Cloud-Modell, wenn KI-Modus Cloud/Hybrid → Cloud), dann erledigt es sie einzeln im eingebauten Browser und prüft nach jedem Schritt, ob es geklappt hat – sonst versucht es es anders. Der Fortschritt steht als Karte in „Ergebnisse“: Pause, Fortsetzen, Abbrechen, Zusehen. Am Ende gibt es einen Nachweis (Seite und Uhrzeit).
+
+**Nichts doppelt:** Bricht ein Auftrag ab, nachdem Belvin schon auf „Buchen“ oder „Absenden“ gedrückt hat, sieht es zuerst nach, ob es geklappt hat. Findet es keine Bestätigung, hält der Auftrag an und du sagst „Hat geklappt, weiter“ oder „Hat nicht geklappt, nochmals“.
 
 **Anmelden, CAPTCHA, Bezahlen:** macht immer du. Der Job hält an, schickt eine Push-Nachricht und macht nach „Weiter“ weiter.
 
@@ -599,6 +605,7 @@ Im Bereich *Artefakte* siehst du die Folien als kleine Bilder. Antippen öffnet 
 - Mit eingerichtetem Mail-Konto (Einstellungen → Tresor & Mail-Konto) sendet Belvin direkt.
 - Sonst öffnet „Senden“ deine Mail- bzw. WhatsApp-App mit dem fertigen Text.
 - Im Gesprächsmodus genügt ein gesprochenes „Ja“.
+- **Unklar, ob gesendet:** Bricht die Verbindung mitten im Senden ab, weiß niemand, ob die Mail hinausging. Belvin sendet sie nicht nochmals, sondern fragt dich.
 
 Jede gesendete Nachricht steht danach unter **Aktivitäten**.''',
   ),

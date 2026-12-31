@@ -14,6 +14,13 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.262.0', [
+    'Nichts geht doppelt hinaus: Bricht die Verbindung beim Senden einer E-Mail ab, steht dort „Unklar, ob gesendet“ statt „Nicht gesendet“. Belvin sendet nicht von selbst nochmals, du entscheidest',
+    'Web-Aufträge: Wurde schon auf „Buchen“ oder „Absenden“ gedrückt und dann unterbrochen, sieht Belvin zuerst nach, ob es geklappt hat. Findet es keine Bestätigung, fragt es dich',
+    'Dein Ja gilt nur für das, was du gesehen hast: Vor jedem verbindlichen Klick liest Belvin die Seite noch einmal. Haben sich Preis, Datum oder Uhrzeit geändert, zeigt es den Unterschied und fragt neu',
+    'Begleiten: Ein Schritt ist erst erledigt, wenn die Seite es zeigt. Der Beleg, etwa die Buchungsnummer, steht darunter. Ohne Beleg steht dort „nicht bestätigt“',
+    'Begleiten: Vor einem verbindlichen Knopf fragt Belvin nur noch einmal statt zweimal',
+  ]),
   ('1.261.0', [
     'Belvin zeigt ab und zu, dass sein Menü in ihm steckt: Sein Punkt teilt sich in sechs Punkte, im leeren Eingabefeld steht kurz „Tipp mich an: dein Menü“. Höchstens einmal pro Woche, nie während du schreibst, sprichst oder Belvin arbeitet. Abschaltbar unter Einstellungen › Darstellung',
     'Schnellmenü: Verlauf steht jetzt neben den Benachrichtigungen statt unter „Teams“, Dashboard oben bei Schreiben und Sprechen',

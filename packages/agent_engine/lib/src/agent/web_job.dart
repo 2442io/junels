@@ -3,20 +3,33 @@
 
 import 'dart:convert';
 
+import 'seen_check.dart';
+
 // ------------------------------------------------------------------ Job
 
 /// Ein Schritt eines Web-Jobs.
 class JobStep {
-  JobStep(this.text, {this.status = 'offen', this.note = ''});
+  JobStep(this.text, {this.status = 'offen', this.note = '', this.pressed = '', this.pressedAt});
   String text;
 
-  /// offen | läuft | ok | problem | übersprungen
+  /// offen | läuft | ok | problem | übersprungen | unklar
   String status;
   String note;
 
-  Map<String, Object> toJson() => {'text': text, 'status': status, if (note.isNotEmpty) 'note': note};
+  /// Verbindlicher Knopf, der in diesem Schritt gedrückt wurde – vor dem Klick gespeichert.
+  /// Bricht danach etwas ab, wird zuerst nachgesehen und nie blind wiederholt.
+  String pressed;
+  DateTime? pressedAt;
+
+  Map<String, Object> toJson() => {
+        'text': text,
+        'status': status,
+        if (note.isNotEmpty) 'note': note,
+        if (pressed.isNotEmpty) 'pressed': pressed,
+        if (pressedAt != null) 'pressedAt': pressedAt!.toIso8601String(),
+      };
   factory JobStep.fromJson(Map<String, dynamic> j) =>
-      JobStep(j['text'] as String? ?? '', status: j['status'] as String? ?? 'offen', note: j['note'] as String? ?? '');
+      JobStep(j['text'] as String? ?? '', status: j['status'] as String? ?? 'offen', note: j['note'] as String? ?? '', pressed: j['pressed'] as String? ?? '', pressedAt: DateTime.tryParse(j['pressedAt'] as String? ?? ''));
 }
 
 /// Ein Auftrag, den Belvin selbstständig im Browser erledigt.
@@ -67,6 +80,9 @@ class WebJob {
 
   bool get active => status == 'plant' || status == 'läuft' || status == 'wartet';
   bool get finished => status == 'fertig' || status == 'abgebrochen';
+
+  /// Wartet auf deine Auskunft, ob ein verbindlicher Schritt schon durchging
+  bool get unclear => status == 'problem' && current < steps.length && steps[current].status == 'unklar';
   int get done => steps.where((s) => s.status == 'ok' || s.status == 'übersprungen').length;
 
   String get progressLabel => switch (status) {
@@ -74,6 +90,7 @@ class WebJob {
         'läuft' => 'Schritt ${current + 1}/${steps.length}',
         'wartet' => 'wartet auf dich (Schritt ${current + 1}/${steps.length})',
         'pausiert' => 'pausiert bei Schritt ${current + 1}/${steps.length}',
+        'problem' when unclear => 'unklar, ob Schritt ${current + 1}/${steps.length} durchging',
         'problem' => 'Problem bei Schritt ${current + 1}/${steps.length}',
         'abgebrochen' => 'abgebrochen',
         _ => 'fertig · ${steps.length} Schritte',
@@ -172,6 +189,27 @@ String jobStepPrompt(WebJob job, int i, {String retryHint = ''}) {
         'oder „PROBLEM: <warum es nicht ging>“.');
   }
   return b.toString().trim();
+}
+
+/// Nachsehen, ob der verbindliche Klick von Schritt [i] angekommen ist – ohne ihn zu wiederholen.
+String jobCheckPrompt(WebJob job, int i) {
+  final s = job.steps[i];
+  final at = s.pressedAt;
+  return 'In einem Web-Job wurde ${at == null ? '' : 'um ${at.hour}:${at.minute.toString().padLeft(2, '0')} '}der Knopf „${s.pressed}“ gedrückt, '
+      'danach brach der Schritt ab. Ziel: ${job.goal}\nSchritt: ${s.text}\n\n'
+      'SIEH NUR NACH, ob es geklappt hat. Drück den Knopf NICHT noch einmal, füll nichts aus und schick nichts ab. '
+      'Lies die offene Seite (browser read). Zeigt sie keine Bestätigung, öffne eine Übersicht wie „Meine Buchungen“, „Bestellungen“ oder „Gesendet“, wenn es sie gibt.\n'
+      'Antworte in EINER Zeile: „ERLEDIGT: „<wörtlicher Text der Seite, der es zeigt>““ oder „UNKLAR: <was du stattdessen siehst>“.';
+}
+
+/// Antwort auf [jobCheckPrompt]: Nur ein Zitat, das wirklich auf der Seite steht, gilt als Beleg. '' = unklar.
+String jobCheckProof(String answer, String page, {Iterable<String> buttons = const []}) {
+  final sure = confirmationOn(page);
+  if (sure.isNotEmpty) return sure;
+  final (ok, note) = stepOutcome(answer);
+  if (!ok || RegExp(r'\bUNKLAR\b').hasMatch(answer)) return '';
+  final quotes = [for (final m in RegExp(r'[„“"»]([^„“"”«»]{4,160})[“”"«]').allMatches(note)) m.group(1)!.trim(), note.trim()];
+  return quotes.where((q) => proofOnPage(page, q, notJust: buttons)).firstOrNull ?? '';
 }
 
 /// Ergebnis eines Schritts aus der Antwort: ok + kurze Notiz.

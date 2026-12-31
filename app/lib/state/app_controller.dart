@@ -470,16 +470,18 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   final Set<String> _siteOk = {};
 
   /// Freigabe je Website: frei → ja; nie → nein; mit Rückfrage → fragen (Absenden jedes Mal)
-  Future<bool> siteAllow(String host, String kind, String label) async {
+  /// [note]: was auf der Seite steht bzw. sich geändert hat. [confirmed]: eben schon zu genau diesem Knopf gefragt – dann zählt nur noch „nie“.
+  Future<bool> siteAllow(String host, String kind, String label, {String note = '', bool confirmed = false}) async {
     final pol = sitePolicy;
     final level = pol.level(host, kind);
     if (level == 'allow') return true;
     if (level == 'block') return false;
+    if (confirmed) return true;
     if (kind == 'fill' && _siteOk.contains(host)) return true;
     final what = kind == 'fill' ? 'Formular auf $host ausfüllen?' : 'Auf $host „$label“ drücken?';
     final detail = kind == 'fill'
         ? 'Belvin möchte auf $host Felder ausfüllen. Absenden fragt Belvin extra.'
-        : 'Das sendet etwas ab (z. B. Formular, Bestellung ohne Zahlung, Nachricht). Bezahlen machst du immer selbst.';
+        : '${note.isEmpty ? '' : '$note\n\n'}Das sendet etwas ab (z. B. Formular, Bestellung ohne Zahlung, Nachricht). Bezahlen machst du immer selbst.';
     final h = choiceHandler;
     final answer = h == null ? ((await deviceBridge.confirm(what, detail)) ? 'once' : 'no') : await h(what, detail);
     if (answer == 'always') {
@@ -904,6 +906,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       mcpServers = await storage.loadMcpServers();
       await _loadMcpSecrets();
       conversations = await storage.loadConversations();
+      await _settleSending();
       await _mergeRoutineChats();
       await adoptScheduledPrompts();
       await loadDesigns();
@@ -5096,7 +5099,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         for (final c in conversations)
           for (final e in c.entries)
             for (var i = 0; i < e.actions.length; i++)
-              if (e.actions[i]['status'] == 'pending') (c, e, i),
+              if (actionWaits(e.actions[i])) (c, e, i),
       ];
 
   /// Laufende Begleitungen (Webseiten gemeinsam erledigen).
@@ -5163,7 +5166,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     final ok = [
       for (final e in c.entries)
         for (var i = 0; i < e.actions.length; i++)
-          if (e.actions[i]['status'] == 'pending') approvalId(c, e, i),
+          if (actionWaits(e.actions[i])) approvalId(c, e, i),
     ];
     if (ok.isNotEmpty) return ok.every(thingSnoozed);
     return settings.snoozed.keys.any((k) => _snoozeConv(k) == c.id && thingSnoozed(k));
@@ -5329,7 +5332,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   late final BrowserTool browserTool = BrowserTool(() => headless ? null : browser,
-      allow: siteAllow, myData: () => defaultDataProfile?.data ?? const {}, seen: _SeenFile(this), download: (u, n) => browser.download(u, n))
+      allow: (host, kind, label) => siteAllow(host, kind, label, note: browserTool.approvalNote, confirmed: browserTool.justConfirmed), myData: () => defaultDataProfile?.data ?? const {}, seen: _SeenFile(this), download: (u, n) => browser.download(u, n))
     ..pickData = _pickData
     ..hasLogin = Logins.has
     ..useLogin = (host) => Logins.use(host, confirmFallback: (t) => browser.confirm('Anmelden?', t));
@@ -7262,7 +7265,35 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   /// Liefert eine kurze Meldung für die Oberfläche.
   Future<String> runAction(ChatEntry entry, int index, {String approval = 'Du hast „Senden“ getippt'}) async {
     final a = entry.actions[index];
+    if (a['status'] == 'unklar') return tr('Unklar, ob das schon hinausging. Schau bitte zuerst nach.');
+    if (a['status'] == 'sending' || _acting.contains(a)) return tr('Wird gerade gesendet');
     if (a['status'] != 'pending') return 'Schon erledigt';
+    // Karte, Mitteilung und Stimme können dasselbe gleichzeitig auslösen – nur einmal ausführen
+    _acting.add(a);
+    try {
+      return await _runAction(entry, a, approval);
+    } finally {
+      _acting.remove(a);
+    }
+  }
+
+  final Set<Map<String, String>> _acting = Set.identity();
+
+  /// Beim letzten Mal mitten im Senden beendet: Niemand weiß, ob die Mail hinausging – also fragen statt wiederholen.
+  Future<void> _settleSending() async {
+    for (final c in conversations) {
+      var changed = false;
+      for (final a in c.entries.expand((e) => e.actions)) {
+        if (a['status'] != 'sending') continue;
+        a['status'] = 'unklar';
+        a['error'] = '';
+        changed = true;
+      }
+      if (changed) await storage.saveConversation(c);
+    }
+  }
+
+  Future<String> _runAction(ChatEntry entry, Map<String, String> a, String approval) async {
     final conv = conversations.where((c) => c.entries.contains(entry)).firstOrNull;
     final who = (a['name'] ?? '').isNotEmpty ? a['name']! : (a['to'] ?? '');
     String msg;
@@ -7280,7 +7311,13 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       if (a['type'] == 'email') {
         final acc = await smtpAccount();
         if (acc != null && (a['to'] ?? '').contains('@')) {
-          await sendMail(acc, to: a['to']!, subject: a['subject'] ?? '', body: a['body'] ?? '');
+          // Vor dem Senden speichern: Wird die App jetzt beendet, fragt Belvin danach nach, statt still nochmals zu senden
+          if ((a['mid'] ?? '').isEmpty) a['mid'] = newId();
+          a['status'] = 'sending';
+          a['error'] = '';
+          if (conv != null) await storage.saveConversation(conv);
+          notifyListeners();
+          await sendMail(acc, to: a['to']!, subject: a['subject'] ?? '', body: a['body'] ?? '', messageId: a['mid']!);
           a['status'] = 'sent';
           msg = 'E-Mail an $who gesendet';
           unawaited(logActivity(Activity(kind: 'mail', title: 'E-Mail an $who gesendet', detail: a['subject'] ?? '',
@@ -7300,9 +7337,20 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
             approval: approval, conversationId: conv?.id)));
       }
     } on SmtpException catch (e) {
-      msg = 'Nicht gesendet: ${e.message}';
-      a['error'] = e.message;
+      if (e.uncertain) {
+        a['status'] = 'unklar';
+        a['error'] = '';
+        msg = '${tr('Unklar, ob die E-Mail hinausging')}: ${e.message}. ${tr('Schau bitte nach, bevor du sie nochmals sendest.')}';
+        appLog('Mail', 'Unklar, ob gesendet: ${e.message}', error: true);
+        unawaited(logActivity(Activity(kind: 'mail', title: 'E-Mail an $who: unklar, ob gesendet', detail: '${a['subject'] ?? ''} · ${e.message}', approval: approval, conversationId: conv?.id)));
+      } else {
+        a['status'] = 'pending';
+        msg = 'Nicht gesendet: ${e.message}';
+        a['error'] = e.message;
+      }
     } catch (e) {
+      // Fehler vor dem Versand (z. B. Tresor): sicher nichts gesendet
+      if (a['status'] == 'sending') a['status'] = 'pending';
       msg = 'Fehler: $e';
       a['error'] = '$e';
     }
@@ -13088,6 +13136,16 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           }
           return _pilotNotes.isNotEmpty;
         },
+        clickedBefore: (label) {
+          final hit = guide.pressed.where((p) => label.isEmpty || p.$1 == label).lastOrNull;
+          if (hit == null) return '';
+          return '${tr('Achtung')}: „${hit.$1}“ ${tr('wurde hier schon einmal gedrückt')} (${hit.$2}). ${tr('Nochmals drücken kann doppelt auslösen.')}';
+        },
+        beforeBinding: (label) async {
+          final now = DateTime.now();
+          guide.pressed.add((label, '${now.day}.${now.month}. ${now.hour}:${now.minute.toString().padLeft(2, '0')}'));
+          await store();
+        },
         confirmSubmit: (button, summary) async {
           // Bist du gerade nicht in der App, kommt die Frage als Mitteilung mit „Ja“/„Nein“ – Belvin wartet im Hintergrund
           final away = WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed;
@@ -13165,7 +13223,12 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       switch (out.kind) {
         case 'fertig':
           guide.state = 'fertig';
-          answer.text = '${out.text.isEmpty ? 'Erledigt.' : out.text}$learnedNote';
+          guide.steps.lastOrNull
+            ?..proof = out.proof
+            ..unsure = out.unconfirmed;
+          answer.text = '${out.text.isEmpty ? 'Erledigt.' : out.text}'
+              '${out.proof.isNotEmpty && !out.text.contains(out.proof) ? '\n\n**${tr('Beleg auf der Seite')}:** „${out.proof}“' : ''}'
+              '${out.unconfirmed ? '\n\n**${tr('Nicht bestätigt')}:** ${tr('Die Seite zeigt keine Bestätigung. Schau bitte nach, ob eine Bestätigungsmail gekommen ist, bevor du es wiederholst.')}' : ''}$learnedNote';
         case 'frage':
           answer.text = out.text;
           if (out.field != null) _dataAsk[conv.id] = out.field!;

@@ -3,7 +3,7 @@
 
 import 'package:flutter/material.dart';
 
-import '../data/models.dart' show Conversation;
+import '../data/models.dart' show ChatEntry, Conversation;
 import '../l10n.dart';
 import '../state/app_controller.dart';
 import '../state/guide.dart';
@@ -63,10 +63,10 @@ List<NextThing> nextThings(AppController app, AppColors c) {
   final all = [
     for (final r in reasons.where(urgent)) reason(r),
     for (final (conv, entry, i) in app.pendingApprovals)
-      NextThing(AppController.approvalId(conv, entry, i), tr('Wartet auf deine Freigabe'),
+      NextThing(AppController.approvalId(conv, entry, i), tr(entry.actions[i]['status'] == 'unklar' ? 'Unklar, ob gesendet' : 'Wartet auf deine Freigabe'),
           app.isLocked(conv) ? tr('Privater Chat') : TeamPage.actionLabel(entry.actions[i]), tr('Ansehen'),
           open: (ctx) => toChat(ctx, conv.id),
-          drop: (tr('Verwerfen'), () => app.updateAction(entry, i, {'status': 'discarded'}), () => app.updateAction(entry, i, {'status': 'pending'}))),
+          drop: (tr('Verwerfen'), () => app.updateAction(entry, i, {'status': 'discarded'}), _keep(app, entry, i))),
     for (final conv in app.activeGuides)
       NextThing('guide:${conv.id}', tr(app.isRunningIn(conv.id) ? 'Begleitung läuft' : 'Angefangene Begleitung'), app.isLocked(conv) ? tr('Privater Chat') : Guide.of(conv)!.goal, tr('Weitermachen'),
           open: (ctx) => toChat(ctx, conv.id),
@@ -615,4 +615,10 @@ class _QuickSheetState extends State<QuickSheet> {
 class QuickAsk {
   const QuickAsk(this.text);
   final String text;
+}
+
+/// Rückgängig nach „Verwerfen“: der Zustand von vorher (offen oder unklar)
+VoidCallback _keep(AppController app, ChatEntry entry, int i) {
+  final before = entry.actions[i]['status'] ?? 'pending';
+  return () => app.updateAction(entry, i, {'status': before});
 }

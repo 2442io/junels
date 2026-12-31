@@ -600,6 +600,9 @@ class Conversation {
       );
 }
 
+/// Wartet eine Aktion auf dich? „unklar“ = Belvin weiß nicht, ob die Mail hinausging – das entscheidest du.
+bool actionWaits(Map<String, String> a) => a['status'] == 'pending' || a['status'] == 'unklar';
+
 /// Hinweis neben einem Chat in der Seitenleiste.
 enum ChatHint { none, running, queued, action, question, answer, error }
 
@@ -610,7 +613,7 @@ ChatHint chatHint(Conversation c, {bool running = false, bool queued = false, bo
   // seit einem Tag unberührt: die Begleitung ruht und zählt nicht mehr
   if (c.guide?['state'] == 'aktiv' && !running && DateTime.now().difference(c.updated) <= const Duration(hours: 24)) return ChatHint.action;
   for (final e in c.entries) {
-    if (e.actions.any((a) => a['status'] == 'pending')) return ChatHint.action;
+    if (e.actions.any(actionWaits)) return ChatHint.action;
   }
   if (running) return ChatHint.running;
   if (queued) return ChatHint.queued;

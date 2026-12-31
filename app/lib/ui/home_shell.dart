@@ -40,6 +40,7 @@ import 'web_settings.dart' show chooseDataProfile;
 import 'transcribe_page.dart';
 import 'call_page.dart';
 import 'settings_page.dart' show openSettings;
+import '../data/models.dart' show actionWaits;
 import '../l10n.dart';
 
 /// Fragt, ob der Agent ins Internet darf.
@@ -715,7 +716,7 @@ class _TitleBar extends StatelessWidget {
               ValueListenableBuilder(
                 valueListenable: app.pendingDecision,
                 builder: (context, d, _) {
-                  final waits = app.runningHere && d != null || (app.current?.entries.any((e) => e.actions.any((a) => a['status'] == 'pending')) ?? false);
+                  final waits = app.runningHere && d != null || (app.current?.entries.any((e) => e.actions.any(actionWaits)) ?? false);
                   if (!waits && !app.runningHere) return const SizedBox.shrink();
                   return Text(waits ? tr('Wartet auf deine Freigabe') : tr('Belvin arbeitet daran'),
                       maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, height: 1.35, fontWeight: FontWeight.w400, letterSpacing: 0, color: waits ? AppColors.call : c.mint));

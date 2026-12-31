@@ -2231,6 +2231,122 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
     check(locationField([{'id': 1, 'kind': 'input', 'label': 'E-Mail-Adresse', 'type': 'email'}, {'id': 2, 'kind': 'input', 'label': 'Suche', 'type': 'search'}]) == null, 'Ortssuche: Mail-/Suchfeld nicht verwechselt');
     check(locationField([{'id': 3, 'kind': 'input', 'label': '', 'ph': 'PLZ oder Ort', 'type': 'text'}])?['id'] == 3, 'Ortssuche: Platzhalter „PLZ oder Ort“');
     check(isJunkLink('https://www.google.com/maps/@47,13', 'Fehler bei Google Maps melden'), 'Karten-Fußzeile ist kein Treffer');
+    // Dein Ja gilt nur für das, was du gesehen hast
+    {
+      final f1 = seenFacts('Ihr Termin Dienstag, 08.12.2026 um 17:35 Uhr Stylist Martin Gesamt: € 38,90 noch 14:59 reserviert Uhrzeit 10:11:12');
+      check(f1.length == 3 && f1.last.endsWith('€ 38,90') && !f1.any((x) => x.contains('14:59') || x.contains('10:11')), 'Gesehenes: Datum, Uhrzeit, Preis – ohne laufende Uhr ($f1)');
+      List<Map<String, dynamic>> els(List<String> l) => [for (final (i, x) in l.indexed) {'id': i + 1, 'kind': 'button', 'label': x}];
+      SeenPage p(String t, {String url = 'https://a.at/x', List<String> b = const ['Weiter', 'Jetzt buchen']}) => SeenPage.of(url: url, label: 'Jetzt buchen', text: t, elements: els(b));
+      final a = p('Gesamt: € 38,90 am 08.12.2026 noch 14:59');
+      check(a.changes(p('Gesamt: € 38,90 am 08.12.2026 noch 14:12', url: 'https://a.at/x?s=1#u')).isEmpty, 'Gesehenes: laufende Uhr und Adress-Zusatz ändern nichts');
+      final c = a.changes(p('Gesamt: € 48,90 am 08.12.2026 noch 14:12'));
+      check(c.length == 1 && c.first.contains('38,90') && c.first.contains('48,90'), 'Gesehenes: neuer Preis fällt auf ($c)');
+      check(a.changes(p('Gesamt: € 38,90 am 08.12.2026', url: 'https://a.at/y')).isNotEmpty, 'Gesehenes: andere Seite fällt auf');
+      check(a.again(p('x', b: ['Zurück', 'Weiter', 'Jetzt buchen']), '2') == '3' && a.again(p('x', b: ['Weiter']), '2') == null, 'Gesehenes: Knopf mit neuer Nummer gefunden, verschwundener nicht');
+      final two = p('17:00 17:30', b: ['Jetzt buchen', 'Jetzt buchen']);
+      check(two.again(two, '2') == '2' && two.again(p('x', b: ['Jetzt buchen', 'Jetzt buchen', 'Jetzt buchen']), '2') == null, 'Gesehenes: mehrere gleiche Knöpfe nur bei gleicher Anzahl');
+      check(two.changes(p('17:30 17:00', b: ['Jetzt buchen', 'Jetzt buchen'])).isNotEmpty, 'Gesehenes: andere Reihenfolge der Einträge fällt auf');
+
+      List<Map<String, dynamic>> send() => [{'id': 1, 'kind': 'button', 'label': 'Formular absenden'}];
+      final ctx = ToolContext(requestNetwork: (_) async => true);
+      Future<String> press(_FakeBrowser d, {CommitLog? log}) async {
+        final t = BrowserTool(() => d)..commits = log;
+        await t.run({'action': 'read'}, ctx);
+        return t.run({'action': 'click', 'target': '1'}, ctx);
+      }
+
+      final d1 = _FakeBrowser()..els = send()..body = 'Gebühr € 10,00';
+      await press(d1);
+      check(d1.confirms == 1 && d1.clicks == 1, 'Browser: unveränderte Seite – einmal fragen, einmal klicken (${d1.confirms}/${d1.clicks})');
+      final d2 = _FakeBrowser()..els = send()..body = 'Gebühr € 10,00';
+      d2.onConfirm = (n) => d2.body = 'Gebühr € 25,00';
+      await press(d2);
+      check(d2.confirms == 2 && d2.clicks == 1, 'Browser: Preis nach dem Ja geändert – neu fragen (${d2.confirms}/${d2.clicks})');
+      final d3 = _FakeBrowser()..els = send()..body = 'Gebühr € 10,00';
+      d3.onConfirm = (n) => d3.body = 'Gebühr € ${20 + n},00';
+      final r3 = await press(d3);
+      check(d3.clicks == 0 && r3.contains('NICHT geklickt'), 'Browser: Seite ändert sich laufend – gar nicht klicken (${d3.confirms})');
+      final d4 = _FakeBrowser()..els = send();
+      d4.onConfirm = (n) => d4.els = [{'id': 1, 'kind': 'button', 'label': 'Abmelden'}];
+      final r4 = await press(d4);
+      check(d4.clicks == 0 && r4.contains('NICHT geklickt'), 'Browser: Knopf nach dem Ja weg – nicht das Nächstbeste klicken');
+
+      // Mitschreiben: vor dem Klick, und nachsehen klickt nie
+      final marks = <String>[];
+      final d5 = _FakeBrowser()..els = send();
+      var before = -1;
+      await press(d5, log: CommitLog(before: (_) => '', mark: (l) async {
+        marks.add(l);
+        before = d5.clicks;
+      }));
+      check(marks.length == 1 && marks.first == 'Formular absenden' && before == 0 && d5.clicks == 1, 'Browser: verbindlicher Klick wird vorher gemerkt');
+      final d6 = _FakeBrowser()..els = send()..allow = false;
+      final r6 = await press(d6, log: CommitLog(before: (_) => 'schon einmal gedrückt', mark: (l) async {}));
+      check(d6.clicks == 0 && r6.contains('schon einmal'), 'Browser: zweites Drücken nur mit deinem Ja');
+      final d7 = _FakeBrowser()..els = send();
+      await press(d7, log: CommitLog(before: (_) => '', mark: (l) async {}, lookOnly: true));
+      check(d7.clicks == 0 && d7.confirms == 0, 'Browser: beim Nachsehen wird nichts abgeschickt');
+
+      // Pilot: gleiches Spiel mit seiner Rückfrage
+      Future<(PilotOutcome, int, _FakeBrowser, List<String>)> pilot(void Function(_FakeBrowser d, int nr) onAsk, {String after = ''}) async {
+        final d = _FakeBrowser()..els = [{'id': 1, 'kind': 'button', 'label': 'Termin buchen'}]..body = 'Dienstag, 08.12.2026 um 17:35 Uhr, € 38,90';
+        var asks = 0;
+        final sums = <String>[];
+        var clicked = false;
+        final out = await WebPilot(
+          browser: BrowserTool(() => d),
+          ask: (sys, user) async => clicked ? '{"aktion":"fertig","text":"Termin gebucht"}' : '{"aktion":"klick","ziel":"1"}',
+          handOver: (m) async => true,
+          beforeBinding: (l) async {
+            clicked = true;
+            d.onClick = () => d.body = after.isEmpty ? d.body : after;
+          },
+          confirmSubmit: (b, sum) async {
+            sums.add(sum);
+            onAsk(d, ++asks);
+            return true;
+          },
+        ).run(goal: 'Termin buchen', history: [], ctx: ctx);
+        return (out, asks, d, sums);
+      }
+
+      final (o1, n1, b1, _) = await pilot((d, n) {}, after: 'Vielen Dank! Ihre Buchungsnummer lautet AB-1234.');
+      check(o1.kind == 'fertig' && n1 == 1 && b1.confirms == 0 && b1.clicks == 1 && o1.proof.contains('AB-1234') && !o1.unconfirmed, 'Pilot: eine Frage, ein Klick, Beleg von der Seite (${o1.kind}, $n1/${b1.confirms}/${b1.clicks}, ${o1.proof})');
+      final (o2, n2, b2, s2) = await pilot((d, n) => d.body = 'Dienstag, 08.12.2026 um 18:05 Uhr, € 38,90');
+      check(n2 == 2 && s2.last.contains('Seit deinem Ja') && s2.last.contains('18:05') && b2.clicks == 1, 'Pilot: Uhrzeit geändert – noch einmal fragen ($n2)');
+      check(o2.kind == 'fertig' && o2.unconfirmed && o2.proof.isEmpty, 'Pilot: ohne Bestätigung der Seite nicht als sicher melden');
+      final (o3, _, b3, _) = await pilot((d, n) => d.body = 'Termin um 1$n:05 Uhr');
+      check(o3.kind == 'frage' && b3.clicks == 0, 'Pilot: Seite ändert sich laufend – du klickst selbst (${o3.kind})');
+    }
+    // Erledigt nur mit Beleg
+    {
+      for (final (t, ok) in [
+        ('Vielen Dank für Ihre Buchung.', true),
+        ('Ihre Buchungsnummer: AB-1234', true),
+        ('Buchungsnummer AB1234', true),
+        ('Ihr Antrag wurde erfolgreich übermittelt', true),
+        ('Your order has been placed', true),
+        ('Bitte Buchungsnummer eingeben', false),
+        ('Vielen Dank für Ihr Interesse', false),
+        ('Der Termin wurde nicht gebucht', false),
+        ('Sobald Ihr Termin bestätigt ist, erhalten Sie eine Mail', false),
+        ('Termin buchen Weiter Impressum', false),
+      ]) {
+        check(confirmationOn(t).isNotEmpty == ok, 'Beleg: „$t“ ${ok ? 'bestätigt' : 'bestätigt nichts'} (${confirmationOn(t)})');
+      }
+      check(proofOnPage('Montag, 17:20 Uhr ist ausgewählt', 'montag 17:20') && !proofOnPage('Montag 17:20', 'Dienstag 17:20'), 'Beleg: muss wirklich dastehen');
+      check(!proofOnPage('Zusammenfassung Termin buchen', 'Termin buchen', notJust: const ['Termin buchen']), 'Beleg: Aufschrift eines Knopfs zählt nicht');
+      final job = WebJob(id: 'j', title: 't', goal: 'g', status: 'läuft', steps: [JobStep('Termin buchen', status: 'läuft', pressed: 'Jetzt buchen', pressedAt: DateTime(2026, 12, 30, 9, 5))]);
+      final back = WebJob.fromJson((jsonDecode(jsonEncode(job.toJson())) as Map).cast<String, dynamic>());
+      check(back.status == 'pausiert' && back.steps.first.pressed == 'Jetzt buchen' && back.steps.first.pressedAt?.hour == 9, 'Web-Job: gedrückter Knopf übersteht den Neustart');
+      check(jobCheckPrompt(back, 0).contains('9:05') && jobCheckPrompt(back, 0).contains('NICHT noch einmal'), 'Web-Job: nachsehen statt wiederholen');
+      check(jobCheckProof('ERLEDIGT: „Buchung am Montag“', 'Startseite').isEmpty && jobCheckProof('ERLEDIGT: „Buchung am Montag“', 'Meine Buchungen: Buchung am Montag').isNotEmpty &&
+              jobCheckProof('UNKLAR: „Meine Buchungen“ ist leer', 'Meine Buchungen').isEmpty, 'Web-Job: nur ein echtes Zitat gilt als Beleg');
+      back
+        ..status = 'problem'
+        ..steps.first.status = 'unklar';
+      check(back.unclear && !back.finished, 'Web-Job: wartet auf deine Auskunft');
+    }
     // Web-Pilot: das Modell entscheidet jeden Schritt
     {
       final card = weatherCardData({'name': 'Wien'}, {
@@ -4108,6 +4224,12 @@ class _FakeBrowser implements BrowserDriver {
   /// Eigene Elemente der Seite (sonst der kleine Test-Shop)
   List<Map<String, dynamic>>? els;
   int settled = 0, confirms = 0, handOvers = 0;
+
+  /// Text der Seite – und was beim Fragen passiert (z. B. ändert die Seite inzwischen den Preis)
+  String body = 'Willkommen', place = 'https://shop.example/';
+  void Function(int nr)? onConfirm;
+  void Function()? onClick;
+  int get clicks => scripts.where((x) => x.contains('"click"')).length;
   @override
   Future<void> show() async => shown = true;
   @override
@@ -4119,6 +4241,7 @@ class _FakeBrowser implements BrowserDriver {
   @override
   Future<bool> confirm(String title, String detail) async {
     confirms++;
+    onConfirm?.call(confirms);
     return allow;
   }
 
@@ -4132,9 +4255,10 @@ class _FakeBrowser implements BrowserDriver {
   @override
   Future<String> eval(String js) async {
     scripts.add(js);
+    if (js.contains('"click"')) onClick?.call();
     if (!js.contains('data-jid]')) return jsonEncode('{"ok":true}'); // Android: doppelt kodiert
     return jsonEncode({
-      'url': 'https://shop.example/', 'title': 'Shop', 'captcha': captcha, 'more': true, 'text': 'Willkommen',
+      'url': place, 'title': 'Shop', 'captcha': captcha, 'more': true, 'text': body,
       'els': els ?? [
         {'id': 1, 'kind': 'input', 'label': 'Suche', 'type': 'search', 'search': 1},
         {'id': 2, 'kind': 'input', 'label': 'Passwort', 'type': 'password', 'secret': 1},

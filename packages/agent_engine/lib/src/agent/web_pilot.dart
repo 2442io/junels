@@ -6,6 +6,7 @@
 import 'dart:convert';
 
 import 'browser_tool.dart';
+import 'seen_check.dart';
 import 'web_job.dart';
 import 'tool.dart';
 
@@ -126,13 +127,19 @@ class RecipeStep {
 
 /// Wie der Lauf endete. kind: frage | fertig | uebergabe | limit | stopp | fehler
 class PilotOutcome {
-  PilotOutcome(this.kind, this.text, this.steps, {this.field});
+  PilotOutcome(this.kind, this.text, this.steps, {this.field, this.proof = '', this.unconfirmed = false});
   final String kind;
   final String text;
   final int steps;
 
   /// Bei einer Frage nach einer persönlichen Angabe: der Eintrag von „Meine Daten“ (z. B. „email“), sonst null.
   final String? field;
+
+  /// Bei „fertig“: die Zeile der Seite, die das zeigt ('' = keine gefunden)
+  final String proof;
+
+  /// Verbindlich geklickt, aber die Seite bestätigt den Abschluss nicht
+  final bool unconfirmed;
 }
 
 const pilotSystemPrompt = '''
@@ -193,6 +200,8 @@ class WebPilot {
     this.userNotes,
     this.hold,
     this.confirmSubmit,
+    this.clickedBefore,
+    this.beforeBinding,
     this.maxSteps = 18,
     this.maxPageChars = 7000,
     this.recipe = const [],
@@ -221,6 +230,12 @@ class WebPilot {
 
   /// Angehalten? Wartet, bis es weitergeht. true = der Nutzer hat inzwischen etwas anderes gesagt (neu überlegen).
   final Future<bool> Function()? hold;
+
+  /// Wurde dieser Knopf in diesem Vorgang schon einmal gedrückt? Warnung für den Nutzer ('' = nein).
+  final String Function(String label)? clickedBefore;
+
+  /// Unmittelbar vor dem verbindlichen Klick: Der Verlauf muss gespeichert sein, falls die App jetzt beendet wird.
+  final Future<void> Function(String label)? beforeBinding;
 
   /// Vor einem verbindlichen Klick (buchen, bestellen, absenden …) den Nutzer fragen. true = er stimmt zu.
   /// Diese Sperre liegt im Gerüst, nicht im Ermessen des Modells.
@@ -474,6 +489,9 @@ class WebPilot {
     return l.isEmpty ? 'Element $id' : _cut(l, 50);
   }
 
+  /// Volle Aufschrift, zum Wiederfinden nach dem Neu-Lesen
+  String _raw(String id) => '${browser.lastElements.where((x) => '${x['id']}' == id).firstOrNull?['label'] ?? ''}';
+
   Future<String> _do(Map<String, dynamic> args, ToolContext ctx) async {
     try {
       return await browser.run({'action': '', 'target': '', 'text': '', ...args}, ctx);
@@ -486,6 +504,7 @@ class WebPilot {
 
   /// [history] wird fortgeschrieben (der Aufrufer speichert sie am Chat). [startUrl]: zuerst diese Seite öffnen.
   Future<PilotOutcome> run({required String goal, required List<String> history, String? startUrl, required ToolContext ctx}) async {
+    var bound = clickedBefore?.call('') ?? ''; // verbindlich geklickter Knopf
     var page = startUrl != null && startUrl.isNotEmpty
         ? await _do({'action': 'open', 'target': startUrl}, ctx)
         : await _do({'action': 'read'}, ctx);
@@ -569,8 +588,13 @@ class WebPilot {
             continue;
           }
           history.add('$n. Fertig gemeldet: ${_cut(d.text, 200)}');
+          // Beleg: was die Seite selbst sagt – oder was das Modell wörtlich von ihr zitiert
+          var proof = confirmationOn(browser.pageText);
+          if (proof.isEmpty) {
+            proof = [for (final m in RegExp(r'[„“"»]([^„“"«»]{4,140})[“”"«]').allMatches(d.text)) m.group(1)!.trim()].where((q) => proofOnPage(browser.pageText, q, notJust: browser.pageButtons)).firstOrNull ?? '';
+          }
           onStep?.call(PilotStep(n, d.thought, 'Fertig', d.text));
-          return PilotOutcome('fertig', d.text, n);
+          return PilotOutcome('fertig', d.text, n, proof: proof, unconfirmed: proof.isEmpty && bound.isNotEmpty);
         case 'handover':
           onStep?.call(PilotStep(n, d.thought, 'Übergabe an dich', d.text));
           final ok = await handOver(d.text.isEmpty ? 'Bitte erledige diesen Schritt selbst und tippe dann auf „Weiter“.' : d.text);
@@ -745,21 +769,57 @@ class WebPilot {
           continue;
         }
         onStep?.call(PilotStep(n, dd.thought, 'Frage dich vor „$label“', 'warte auf deine Bestätigung'));
-        final facts = keyFacts(page);
-        final agreed = consents(browser.lastElements);
-        final yes = await confirmSubmit!(
-            label,
-            'Dein Auftrag: ${_cut(goal, 220)}\n\n'
-            '${facts.isEmpty ? 'Bitte prüfe die Angaben im Browser.' : 'Auf der Seite steht jetzt:\n${facts.map((f) => '• $f').join('\n')}'}'
-            '${agreed.isEmpty ? '' : '\n\nMit „$label“ stimmst du zu:\n${agreed.map((f) => '• $f').join('\n')}'}');
-        if (!yes) {
-          history.add('$n. $line → vom Nutzer NICHT freigegeben');
-          return PilotOutcome('frage', 'Okay, ich habe „$label“ nicht geklickt. Was soll ich ändern – oder möchtest du es selbst abschließen?', n);
+        final raw = _raw(dd.target);
+        final prior = clickedBefore?.call(raw) ?? '';
+        var changed = const <String>[];
+        String? target = dd.target;
+        for (var round = 1; ; round++) {
+          final facts = keyFacts(page);
+          final agreed = consents(browser.lastElements);
+          final seen = browser.seenFor(raw);
+          final yes = await confirmSubmit!(
+              label,
+              '${prior.isEmpty ? '' : '$prior\n\n'}'
+              '${changed.isEmpty ? '' : 'Seit deinem Ja hat sich die Seite geändert:\n${changed.take(5).map((f) => '• $f').join('\n')}\n\n'}'
+              'Dein Auftrag: ${_cut(goal, 220)}\n\n'
+              '${facts.isEmpty ? 'Bitte prüfe die Angaben im Browser.' : 'Auf der Seite steht jetzt:\n${facts.map((f) => '• $f').join('\n')}'}'
+              '${agreed.isEmpty ? '' : '\n\nMit „$label“ stimmst du zu:\n${agreed.map((f) => '• $f').join('\n')}'}');
+          if (!yes) {
+            history.add('$n. $line → vom Nutzer NICHT freigegeben');
+            return PilotOutcome('frage', 'Okay, ich habe „$label“ nicht geklickt. Was soll ich ändern – oder möchtest du es selbst abschließen?', n);
+          }
+          // Das Ja gilt für das, was dastand: vor dem Klick neu lesen und vergleichen
+          final fresh = await _do({'action': 'read'}, ctx);
+          if (fresh.startsWith('FEHLER:')) {
+            target = null;
+            break;
+          }
+          page = fresh;
+          final now = browser.seenFor(raw);
+          target = seen.again(now, target!);
+          if (target == null) break;
+          changed = seen.changes(now);
+          if (changed.isEmpty) break;
+          history.add('$n. Nach der Freigabe hat sich die Seite geändert: ${_cut(changed.join('; '), 200)}');
+          if (round >= 3) {
+            return PilotOutcome('frage', 'Ich habe „$label“ nicht geklickt: Die Seite ändert sich laufend (${_cut(changed.join('; '), 200)}). Bitte drück den Knopf selbst und schreib dann „weiter“.', n);
+          }
         }
-        history.add('$n. Nutzer hat „$label“ freigegeben');
+        if (target == null) {
+          history.add('$n. $line → NICHT ausgeführt: „$label“ ist nach der Freigabe nicht mehr da');
+          onStep?.call(PilotStep(n, dd.thought, line, 'nicht geklickt – die Seite hat sich inzwischen geändert', isError: true));
+          hint = 'ACHTUNG: „$label“ ist nicht mehr da oder nicht mehr eindeutig. Lies die Seite neu und entscheide.';
+          if (++blanks >= 3) return PilotOutcome('frage', 'Der Knopf „$label“ ist verschwunden, bevor ich klicken konnte. Magst du kurz im Browser nachsehen und dann „weiter“ schreiben?', n);
+          continue;
+        }
+        args['target'] = target;
+        history.add('$n. Nutzer hat „$label“ freigegeben – der Knopf wird jetzt EINMAL gedrückt. Bricht es hier ab: zuerst auf der Seite nachsehen, ob es geklappt hat');
+        await beforeBinding?.call(raw);
+        browser.approvedLabel = raw;
+        bound = label;
         verified = false;
       }
-      final elLabel = dd.target.isEmpty ? '' : _label(dd.target);
+      final elLabel = dd.target.isEmpty ? '' : _label('${args['target'] ?? dd.target}');
       final y0 = browser.lastScrollY;
       final res = await _do(args, ctx);
       final stuckScroll = dd.action == 'scroll' && browser.lastScrollY == y0;

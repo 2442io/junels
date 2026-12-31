@@ -34,7 +34,7 @@ class _GuideCardState extends State<GuideCard> {
     Widget stepRow(int i) {
       final s = g.steps[i];
       final (icon, color) = switch (s.status) {
-        'erledigt' => (Icons.check_circle, c.mint),
+        'erledigt' => s.unsure ? (Icons.help_outline, c.amber) : (Icons.check_circle, c.mint),
         'aktiv' => (Icons.play_circle_fill, c.amber),
         _ => (Icons.radio_button_unchecked, c.faint),
       };
@@ -45,7 +45,7 @@ class _GuideCardState extends State<GuideCard> {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              '${i + 1}. ${s.text}',
+              '${i + 1}. ${s.text}${s.unsure ? ' (${tr('nicht bestätigt')})' : ''}',
               style: t.bodyMedium?.copyWith(
                 color: s.status == 'erledigt' ? c.muted : scheme.onSurface,
                 fontWeight: s.status == 'aktiv' ? FontWeight.w600 : null,
@@ -65,7 +65,7 @@ class _GuideCardState extends State<GuideCard> {
     }
 
     final headline = !g.active
-        ? 'Geschafft · ${g.goal}'
+        ? '${tr(g.unconfirmed ? 'Zu Ende, aber nicht bestätigt' : 'Geschafft')} · ${g.goal}'
         : cur >= 0
             ? 'Schritt ${cur + 1}/$total · ${g.steps[cur].text}'
             : (g.history.isNotEmpty && g.steps.isNotEmpty ? g.steps.last.text : g.goal);
@@ -160,10 +160,10 @@ class _GuideCardState extends State<GuideCard> {
                               alignment: Alignment.center,
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
-                                color: switch (g.steps[i].status) { 'erledigt' => c.mint, 'aktiv' => g.steps[i].you ? AppColors.call : Colors.white, _ => c.raised },
+                                color: switch (g.steps[i].status) { 'erledigt' => g.steps[i].unsure ? c.raised : c.mint, 'aktiv' => g.steps[i].you ? AppColors.call : Colors.white, _ => c.raised },
                               ),
                               child: g.steps[i].status == 'erledigt'
-                                  ? const Icon(Icons.check, size: 15, color: Color(0xFF16261F))
+                                  ? Icon(g.steps[i].unsure ? Icons.question_mark : Icons.check, size: 15, color: g.steps[i].unsure ? Colors.white : const Color(0xFF16261F))
                                   : Text('${i + 1}', style: TextStyle(fontSize: 12, height: 1, fontWeight: FontWeight.w600, color: g.steps[i].status == 'aktiv' ? AppColors.onCall : Colors.white)),
                             ),
                             if (i < total - 1) Expanded(child: Container(width: 2, color: g.steps[i].status == 'erledigt' ? c.mint : c.raised)),
@@ -317,4 +317,11 @@ class _GuideCardState extends State<GuideCard> {
       ),
     );
   }
+}
+
+/// Unter einem erledigten Schritt: woran man es sieht – oder dass es niemand bestätigt hat.
+String guideProof(GuideStep s) {
+  if (s.unsure) return tr('nicht bestätigt');
+  final own = s.proof == tr('von dir bestätigt') || s.proof == tr('alle Pflichtfelder ausgefüllt');
+  return own ? s.proof : '${tr('Beleg')}: „${s.proof}“';
 }
