@@ -1,79 +1,51 @@
-// Mac: eine feste Seitenleiste links – auf jeder Seite gleich, mit Beschriftung statt rätselhafter Symbole.
-// Sie liegt über dem Navigator, verschwindet also nicht, wenn man eine Unterseite öffnet (kein „nur Zurück-Pfeil“).
-// Einklappbar auf eine schmale Symbolleiste.
+// Mac: eine feste, schmale Leiste links mit den drei Bereichen Chat, Voice, Agent – jeder ist eine eigene Seite (area_page.dart).
+// Sie liegt über dem Navigator, verschwindet also nicht, wenn man eine Unterseite öffnet.
 
 import 'package:flutter/material.dart';
 
 import '../l10n.dart';
 import '../state/app_controller.dart';
 import '../state/app_scope.dart';
-import '../version.dart';
+import 'area_page.dart';
 import 'junels_figure.dart';
 import 'nav.dart';
-import 'quick_nav.dart' show showQuickNav;
 import 'quick_menu.dart';
 import 'settings_page.dart' show SettingsEntry, settingsParts, settingsEntries, settingsHubFor, openSettings;
-import 'system_check.dart';
 import 'theme.dart';
 
-class MacSidebar extends StatefulWidget {
+class MacSidebar extends StatelessWidget {
   const MacSidebar({super.key});
 
-  static const wide = 272.0, narrow = 64.0;
+  static const width = 96.0;
 
-  /// eingeklappt (nur Symbole)
-  static final collapsed = ValueNotifier<bool>(false);
-
-  /// Welcher Punkt gerade offen ist (zum Hervorheben) – null = Startbild/Chat.
+  /// Welcher Punkt gerade offen ist (Bereich oder Ziel, zum Hervorheben) – null = Startbild/Chat.
   static final active = ValueNotifier<String?>(null);
 
-  /// Ob die feste Seitenleiste gerade zu sehen ist (dann brauchen Seiten wie die Einstellungen keine eigene Liste).
+  /// Ob die feste Leiste gerade zu sehen ist.
   static bool shown = false;
 
-  @override
-  State<MacSidebar> createState() => _MacSidebarState();
-}
-
-class _MacSidebarState extends State<MacSidebar> {
-  final Set<int> _open = {};
-  final _search = TextEditingController();
-  final _focus = FocusNode();
-  String _q = '';
-
-  @override
-  void dispose() {
-    _search.dispose();
-    _focus.dispose();
-    super.dispose();
-  }
-
-  void _clearSearch() => setState(() {
-        _search.clear();
-        _q = '';
-      });
-
   /// Kontext unterhalb des Navigators – Seiten öffnen sich dort.
-  BuildContext? get _nav => ShellControls.navigatorKey.currentState?.overlay?.context;
+  static BuildContext? get _nav => ShellControls.navigatorKey.currentState?.overlay?.context;
 
   void _home(AppController app) {
     final ctx = _nav;
     if (ctx == null) return;
     Navigator.of(ctx).popUntil((r) => r.isFirst);
-    MacSidebar.active.value = null;
-    // Mitteilungen (Glocke) u. a. sind eingebettete Bereiche – zurück zum Startbild auch dort
+    active.value = null;
+    // eingebettete Bereiche (z. B. Zeitlauf) schließen – zurück zum Startbild auch dort
     ShellControls.goSection?.call(AppSection.chat);
     app.goHome();
     openSection(ctx, AppSection.chat);
   }
 
   /// Immer nur EINE Seite offen: erst zurück zum Start, dann das Ziel öffnen – nichts stapelt sich.
-  void _run(MenuTarget t) {
+  void _run(String title, void Function(BuildContext c) open) {
     final ctx = _nav;
     if (ctx == null) return;
     Navigator.of(ctx).popUntil((r) => r.isFirst);
-    ShellControls.goSection?.call(AppSection.chat); // ein eingebetteter Bereich (z. B. Mitteilungen) bleibt sonst davor stehen
-    MacSidebar.active.value = t.title;
-    t.open(ctx);
+    ShellControls.goSection?.call(AppSection.chat);
+    active.value = title;
+    open(ctx);
   }
 
   @override
@@ -83,231 +55,100 @@ class _MacSidebarState extends State<MacSidebar> {
     final scheme = Theme.of(context).colorScheme;
     final soft = AppColors.isSoft(context);
     final groups = menuGroups(app);
-    final team = agentTeamTarget(app);
-    final findIn = [...groups, MenuGroup(team.icon, team.title, tr('Teams, Ergebnisse, Versionen, Punkte'), [team])];
-    return ValueListenableBuilder<bool>(
-      valueListenable: MacSidebar.collapsed,
-      builder: (context, small, _) => ListenableBuilder(
-        listenable: Listenable.merge([ShellControls.pages, MacSidebar.active]),
-        builder: (context, _) {
-          // ohne offene Seite ist nichts aus dem Menü aktiv
-          final active = ShellControls.pages.value <= 1 ? null : MacSidebar.active.value;
-          final home = ShellControls.pages.value <= 1 && app.current == null;
-          Widget row(IconData icon, String label, {String? badge, bool on = false, VoidCallback? onTap, bool sub = false, Widget? trailing, String? hint, Color? hintColor}) {
-            final content = small
-                ? Center(child: Icon(icon, size: 20, color: on ? c.mint : scheme.onSurface))
-                : Row(children: [
-                    SizedBox(width: sub ? 30 : 4),
-                    Icon(icon, size: sub ? 17 : 19, color: on ? c.mint : (sub ? c.muted : scheme.onSurface)),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: sub ? 13.5 : 14.5, fontWeight: on || !sub ? FontWeight.w600 : FontWeight.w400, color: on ? c.mint : scheme.onSurface)),
-                        // was hinter der Zahl steckt („3 warten auf dich“)
-                        if ((hint ?? '').isNotEmpty) Text(hint!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, color: hintColor ?? c.amber)),
-                      ]),
-                    ),
-                    if (badge != null) Padding(padding: const EdgeInsets.only(left: 6, right: 4), child: menuBadge(context, badge)),
-                    if (trailing != null) trailing,
-                  ]);
-            return Tooltip(
-              message: small ? label : '',
-              waitDuration: const Duration(milliseconds: 400),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(soft ? 21 : 12),
-                onTap: onTap,
-                child: Container(
-                  height: (hint ?? '').isNotEmpty && !small ? (sub ? 44 : 50) : (sub ? 36 : 42),
-                  margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  decoration: BoxDecoration(color: on ? c.mint.withValues(alpha: 0.14) : Colors.transparent, borderRadius: BorderRadius.circular(soft ? 21 : 12)),
-                  child: Stack(clipBehavior: Clip.none, children: [
-                    Positioned.fill(child: content),
-                    if (badge != null && small)
-                      Positioned(
-                        right: -2,
-                        top: 0,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                          decoration: BoxDecoration(color: c.amber, borderRadius: BorderRadius.circular(9)),
-                          child: Text(badge, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF2A2208))),
-                        ),
-                      ),
-                  ]),
-                ),
+    Widget door(IconData icon, String label, {Color? color, String? badge, bool on = false, required VoidCallback onTap}) {
+      final fill = color ?? c.mint;
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: Semantics(
+          button: true,
+          selected: on,
+          child: Material(
+            color: on ? fill : Colors.transparent,
+            borderRadius: BorderRadius.circular(24),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
+              child: SizedBox(
+                width: 78,
+                height: 66,
+                child: Stack(children: [
+                  Center(
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(icon, size: 24, color: on ? onArea : (color ?? scheme.onSurface)),
+                      const SizedBox(height: 5),
+                      Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, height: 1.15, fontWeight: FontWeight.w600, color: on ? onArea : scheme.onSurface)),
+                    ]),
+                  ),
+                  if (badge != null) Positioned(right: 8, top: 6, child: menuBadge(context, badge, dark: on)),
+                ]),
               ),
-            );
-          }
+            ),
+          ),
+        ),
+      );
+    }
 
-          final items = <Widget>[];
-          final hits = small ? const <(MenuTarget, String?)>[] : sidebarSearch(app, findIn, _q);
-          if (_q.trim().isNotEmpty && !small) {
-            if (hits.isEmpty) {
-              items.add(Padding(
-                padding: const EdgeInsets.fromLTRB(18, 12, 18, 8),
-                child: Text(tr('Nichts gefunden. Tipp: in der Hilfe suchen.'), style: TextStyle(fontSize: 12.5, color: c.faint)),
-              ));
-            }
-            for (final (t, where) in hits) {
-              items.add(row(t.icon, t.title, hint: where, hintColor: c.faint, badge: t.badge, onTap: () {
-                _clearSearch();
-                _focus.unfocus();
-                _run(t);
-              }));
-            }
-          }
-          for (var i = 0; i < groups.length && (_q.trim().isEmpty || small); i++) {
-            final g = groups[i];
-            if (g.targets.length == 1) {
-              items.add(row(g.icon, g.title,
-                  on: active == g.targets.single.title,
-                  badge: g.badge,
-                  hint: g.targets.single.badge == null ? null : g.targets.single.hint,
-                  onTap: () => _run(g.targets.single)));
-              continue;
-            }
-            if (small) {
-              // schmal: aufklappen statt schwebender Menüs (die lagen sonst übereinander, weil die Leiste über allem liegt)
-              items.add(row(g.icon, g.title, on: g.targets.any((t) => t.title == active), badge: g.badge, onTap: () {
-                setState(() => _open
-                  ..clear()
-                  ..add(i));
-                MacSidebar.collapsed.value = false;
-              }));
-              continue;
-            }
-            final open = _open.contains(i);
-            items.add(row(g.icon, g.icon == Icons.notifications_none ? tr('Benachrichtigungen') : g.title,
-                on: !open && g.targets.any((t) => t.title == active),
-                badge: open ? null : g.badge,
-                onTap: () => setState(() => open ? _open.remove(i) : _open.add(i)),
-                trailing: Icon(open ? Icons.expand_less : Icons.expand_more, size: 18, color: c.faint)));
-            if (open) {
-              for (final t in g.targets) {
-                items.add(row(t.icon, t.title, on: active == t.title, badge: t.badge, sub: true, hint: t.badge == null ? null : t.hint, onTap: () => _run(t)));
-              }
-            }
-          }
-          final dot = switch (app.status) {
-            EngineStatus.ready => c.mint,
-            EngineStatus.loading => c.amber,
-            EngineStatus.error => c.red,
-            EngineStatus.none => c.faint,
-          };
-          // liegt über dem Navigator: eigene Material-Fläche für Text und Tipp-Effekte
-          return Material(type: MaterialType.transparency, child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            curve: Curves.easeOutCubic,
-            width: small ? MacSidebar.narrow : MacSidebar.wide,
+    return ListenableBuilder(
+      listenable: Listenable.merge([ShellControls.pages, active]),
+      builder: (context, _) {
+        final start = ShellControls.pages.value <= 1;
+        final now = start ? null : active.value;
+        final feed = app.current?.id == AppController.feedId;
+        bool on(MenuGroup g) => g.key == 'chat' && start && app.current != null && !feed || now != null && (now == g.title || g.targets.any((t) => t.title == now));
+        Widget area(MenuGroup g) => door(g.icon, g.title, color: g.color, badge: g.badge, on: on(g), onTap: () => _run(g.title, (ctx) => openArea(ctx, g.key)));
+        // liegt über dem Navigator: eigene Material-Fläche für Text und Tipp-Effekte
+        return Material(
+          type: MaterialType.transparency,
+          child: Container(
+            width: width,
             decoration: BoxDecoration(color: scheme.surface.withValues(alpha: 0.35), border: soft ? null : Border(right: BorderSide(color: c.border))),
             child: SafeArea(
               right: false,
               child: Column(children: [
-                // Kopf: Belvin und Einklappen
-                SizedBox(
-                  height: 60,
-                  child: Row(children: [
-                    const SizedBox(width: 12),
-                    if (!small) ...[
-                      // auch dieser Belvin öffnet das Schnellmenü
-                      Expanded(
-                        child: Tooltip(
-                          message: tr('Schnellmenü'),
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(21),
-                            onTap: () {
-                              final ctx = _nav;
-                              if (ctx != null) showQuickNav(ctx);
-                            },
-                            child: const SizedBox(
-                              height: 44,
-                              child: Row(children: [
-                                SizedBox(width: 30, height: 30, child: JunelsFigure(mood: JunelsMood.idle, size: 30)),
-                                SizedBox(width: 10),
-                                Expanded(child: Text('Belvin', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700))),
-                              ]),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                    IconButton(
-                      tooltip: small ? tr('Leiste aufklappen') : tr('Leiste einklappen'),
-                      icon: Icon(small ? Icons.chevron_right : Icons.chevron_left, size: 20, color: c.muted),
-                      onPressed: () => MacSidebar.collapsed.value = !small,
-                    ),
-                    if (!small) const SizedBox(width: 4),
-                  ]),
-                ),
-                // Suche über das ganze Menü – auch über jede einzelne Einstellung
-                if (small)
-                  row(Icons.search, tr('Menü durchsuchen'), onTap: () {
-                    MacSidebar.collapsed.value = false;
-                    WidgetsBinding.instance.addPostFrameCallback((_) => _focus.requestFocus());
-                  })
-                else
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(10, 0, 10, 6),
-                    child: TextField(
-                      controller: _search,
-                      focusNode: _focus,
-                      onChanged: (v) => setState(() => _q = v),
-                      onSubmitted: (_) {
-                        final h = sidebarSearch(app, findIn, _q);
-                        if (h.isEmpty) return;
-                        _clearSearch();
-                        _run(h.first.$1);
-                      },
-                      style: const TextStyle(fontSize: 13.5),
-                      decoration: InputDecoration(
-                        isDense: true,
-                        prefixIcon: Icon(Icons.search, size: 18, color: c.faint),
-                        prefixIconConstraints: const BoxConstraints(minWidth: 36, minHeight: 34),
-                        hintText: tr('Menü durchsuchen'),
-                        suffixIcon: _q.isEmpty ? null : IconButton(icon: const Icon(Icons.close, size: 16), onPressed: _clearSearch),
-                      ),
-                    ),
-                  ),
-                row(Icons.space_dashboard_outlined, tr('Dashboard'), on: home, onTap: () => _home(app)),
-                row(team.icon, team.title, on: active == team.title, hint: team.hint, onTap: () => _run(team)),
-                const SizedBox(height: 4),
-                Expanded(child: ListView(padding: EdgeInsets.zero, children: items)),
-                if (!soft) Divider(height: 1, color: c.border),
-                const SizedBox(height: 6),
+                const SizedBox(height: 14),
+                // Belvin öffnet auch hier das Schnellmenü
                 Tooltip(
-                  message: small ? '${app.loadedModel?.displayName ?? tr('Kein Modell geladen')} · v$appVersion' : '',
+                  message: tr('Schnellmenü'),
                   child: InkWell(
-                    borderRadius: BorderRadius.circular(12),
+                    customBorder: const CircleBorder(),
                     onTap: () {
                       final ctx = _nav;
-                      if (ctx != null) openSystemCheck(ctx);
+                      if (ctx != null) showQuickMenu(ctx);
                     },
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                      child: Row(children: [
-                        Container(width: 9, height: 9, decoration: BoxDecoration(color: dot, shape: BoxShape.circle)),
-                        if (!small) ...[
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              Text(app.loadedModel?.displayName ?? tr('Kein Modell geladen'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                              Text('v$appVersion', style: TextStyle(fontFamily: Ui.mono, fontSize: 11, color: c.faint)),
-                            ]),
-                          ),
-                        ],
-                      ]),
+                    child: const SizedBox(width: 56, height: 56, child: Center(child: JunelsFigure(mood: JunelsMood.idle, size: 42))),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (context, box) => SingleChildScrollView(
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(minHeight: box.maxHeight),
+                        child: Column(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                          Column(children: [
+                            door(Icons.space_dashboard_outlined, tr('Start'), on: start && app.current == null, onTap: () => _home(app)),
+                            for (final g in groups.take(3)) area(g),
+                          ]),
+                          Column(children: [
+                            door(Icons.search, tr('Suchen'), onTap: () {
+                              final ctx = _nav;
+                              if (ctx != null) showQuickMenu(ctx, search: true);
+                            }),
+                            door(Icons.timeline, tr('Zeitlauf'), badge: app.bellCount > 0 ? (app.bellCount > 99 ? '99+' : '${app.bellCount}') : null,
+                                on: now == tr('Zeitlauf') || start && feed, onTap: () => _run(tr('Zeitlauf'), (ctx) => openSection(ctx, AppSection.inbox))),
+                            area(groups.last),
+                          ]),
+                        ]),
+                      ),
                     ),
                   ),
                 ),
                 const SizedBox(height: 8),
               ]),
             ),
-          ));
-        },
-      ),
+          ),
+        );
+      },
     );
   }
 }

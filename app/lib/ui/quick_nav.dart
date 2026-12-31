@@ -242,23 +242,17 @@ class QuickFabLayer extends StatelessWidget {
     MacSidebar.shown = side;
     Widget body = child;
     if (side) {
-      body = ValueListenableBuilder<bool>(
-        valueListenable: MacSidebar.collapsed,
-        builder: (context, small, _) {
-          final w = small ? MacSidebar.narrow : MacSidebar.wide;
-          return Row(children: [
-            const MacSidebar(),
-            Expanded(child: MediaQuery(data: mq.copyWith(size: Size(mq.size.width - w, mq.size.height)), child: child)),
-          ]);
-        },
-      );
+      body = Row(children: [
+        const MacSidebar(),
+        Expanded(child: MediaQuery(data: mq.copyWith(size: Size(mq.size.width - MacSidebar.width, mq.size.height)), child: child)),
+      ]);
     }
     // Eigene Overlay-Ebene: Diese Ebene liegt über dem Navigator, Hinweise (Tooltips) der Figur und der
     // Seitenleiste brauchen aber ein Overlay über sich – sonst zeigt Flutter statt der Figur einen Fehler.
     return _LayerOverlay(child: Stack(children: [
       Positioned.fill(child: body),
       ListenableBuilder(
-        listenable: Listenable.merge([ShellControls.pages, ShellControls.popup, ShellControls.immersive, ShellControls.pageActions, MacSidebar.collapsed, JunelsSeat.away]),
+        listenable: Listenable.merge([ShellControls.pages, ShellControls.popup, ShellControls.immersive, ShellControls.pageActions, JunelsSeat.away]),
         builder: (context, _) {
           // Die Figur mit dem Schnellmenü ist auf JEDER Seite da – auch im Gespräch, beim Anrufen und Mitschreiben
           // (dort rechts am Rand, damit sie keine Knöpfe verdeckt). Nur Dialoge und die Tour blenden sie aus.
@@ -275,7 +269,7 @@ class QuickFabLayer extends StatelessWidget {
           if (companion) {
             final extra = ShellControls.activeActions;
             return Positioned(
-              left: side ? (MacSidebar.collapsed.value ? MacSidebar.narrow : MacSidebar.wide) : 0,
+              left: side ? MacSidebar.width : 0,
               top: 0,
               right: 0,
               bottom: 0,

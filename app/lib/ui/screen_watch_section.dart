@@ -20,7 +20,7 @@ class ScreenWatchSection extends StatelessWidget {
     final apps = app.screenApps;
     if (apps.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(tr('Erst eine App freigeben: Einstellungen → Erweiterungen → Apps steuern → „Bildschirm bedienen“.'))));
+          content: Text(tr('Erst eine App freigeben: Agent → Mac steuern.'))));
       return;
     }
     var pick = apps.first;

@@ -46,6 +46,25 @@ const helpCategories = ['Erste Schritte', 'Chat', 'Sprache', 'Automatik', 'Wisse
 const helpArticles = <HelpArticle>[
   // ------------------------------------------------------------ Neu (1.206–1.211)
   HelpArticle(
+    id: 'menu',
+    category: 'Erste Schritte',
+    icon: Icons.menu_open,
+    title: 'Das Menü: Chat, Voice, Agent',
+    summary: 'Drei Bereiche, dazu Zeitlauf, Suche und „Mehr“.',
+    keywords: 'menü navigation finden bereich leiste schnellmenü extensions teams einstellungen mehr',
+    body: '''Alles in Belvin liegt in einem von drei Bereichen:
+
+- **Chat**: Neuer Chat, Wissen, Dokumente, Vorlagen, Code scannen, Assistent wählen.
+- **Voice**: Gespräch, Mitschrift, Anrufen lassen, Steuern per Stimme.
+- **Agent**: Mac oder Apps steuern, im Web arbeiten, Agent-Team, Skills, Automatisch, Gadgets, Ziele, Freigaben.
+
+**Am Mac** stehen die Bereiche links in der Leiste. Jeder öffnet eine eigene Seite mit den wichtigsten Wegen oben und deinen letzten Sachen darunter.
+
+**Am Handy** tippst du auf Belvin und schaltest oben zwischen den Bereichen um. Das Menü merkt sich, wo du zuletzt warst.
+
+**Zeitlauf** und **Suchen** sind immer da. Unter **Mehr** (die drei Punkte) findest du Einstellungen, Updates, Aktivität, Auswertung, Hilfe und die Tour.''',
+  ),
+  HelpArticle(
     id: 'team',
     category: 'Chat',
     icon: Icons.groups_outlined,
@@ -68,7 +87,7 @@ An der Antwort steht klein, welche Rolle gearbeitet hat.
 
 **Rückfragen gesammelt** – fehlt etwas, fragt Belvin alles auf einmal. Unter der Antwort steht dann ein kleines Formular: ausfüllen, „Antworten“ – leere Felder entscheidet Belvin selbst.
 
-**Team & Freigaben** (Schnellmenü → **Teams**, am Mac unter **Zeitlauf**, oder in den Benachrichtigungen bei „Zu tun“): was gerade läuft, was auf dein OK wartet – mit dem Urteil der Kontrolle und dem Knopf **Ansehen** (freigegeben wird im Chat, wo der ganze Entwurf steht) –, und was in den letzten 7 Tagen fertig wurde. Nichts geht raus ohne dein OK.
+**Team & Freigaben** (im Menü unter **Agent**, oder in den Benachrichtigungen bei „Zu tun“): was gerade läuft, was auf dein OK wartet – mit dem Urteil der Kontrolle und dem Knopf **Ansehen** (freigegeben wird im Chat, wo der ganze Entwurf steht) –, und was in den letzten 7 Tagen fertig wurde. Nichts geht raus ohne dein OK.
 
 Kontrolle und Fachrollen lassen sich dort oder unter Einstellungen → KI → Agent abschalten. Die Kontrolle braucht etwas Rechenzeit – am Handy prüft sie nur echte Arbeitsergebnisse (Entwürfe, Dateien, längere Ausarbeitungen), nicht Plaudern oder kurze Antworten.''',
   ),
@@ -91,13 +110,13 @@ Kontrolle und Fachrollen lassen sich dort oder unter Einstellungen → KI → Ag
 Eine Anweisung, die beim Start nach Webseite, Text … fragt, ist ein **Skill mit Eingaben** (siehe Hilfe „Skills“) – Gadgets sind Werkzeuge mit eigener Oberfläche.
 
 **So erstellst du eine Mini-App (ein Gadget)**
-1. **Mit dem Knopf:** Schnellmenü → **Extensions** → **Neues Gadget** (oder Extensions → Gadgets → *Meine* → **Neues Gadget**). Beschreib in einem Satz, was es können soll – Belvin baut es im Chat.
+1. **Mit dem Knopf:** **Agent** → **Gadgets** → *Meine* → **Neues Gadget**. Beschreib in einem Satz, was es können soll – Belvin baut es im Chat.
 2. **Per Satz im Chat:** „Bau mir einen Tracker für mein Training mit Distanz in km, Dauer in Minuten und Gefühl gut/mittel/schwer.“ Belvin legt sie an; unter der Antwort erscheint die Karte **Öffnen**.
-3. **Fertig übernehmen:** Schnellmenü → **Extensions** → **Gadgets** → *Von Belvin* → z. B. Strichliste, Trainings-Tracker, Haushaltsbuch, Gewicht, Leseliste, Einkaufsliste → **Übernehmen**.
+3. **Fertig übernehmen:** **Agent** → **Gadgets** → *Von Belvin* → z. B. Strichliste, Trainings-Tracker, Haushaltsbuch, Gewicht, Leseliste, Einkaufsliste → **Übernehmen**.
 4. **Aus dem Team:** Gadgets → *Vom Team* (mit SSO-Anmeldung und Agent-API v25).
 
 **Benutzen**
-- Öffnen über die Karte im Chat, **Dokumente → Apps** oder Extensions → Gadgets → *Meine*.
+- Öffnen über die Karte im Chat, **Dokumente → Apps** oder Agent → Gadgets → *Meine*.
 - Eintragen direkt in der App – oder Belvin sagen: „Trag 5,5 km und 30 Minuten ein.“ Fragen gehen auch: „Wie viel bin ich diese Woche gelaufen?“
 - **Bearbeiten:** im Gadget oben ✏️ (oder ✏️ an der Karte im Chat) – drei Bereiche:
   - **Ändern:** Änderung in einem Satz („Füg Gewicht in kg hinzu“, „Zahlen größer“), dazu Vorschläge zum Antippen; außerdem umbenennen.
@@ -115,9 +134,9 @@ Eine Anweisung, die beim Start nach Webseite, Text … fragt, ist ein **Skill mi
     summary: 'Skills, Automatisierung, Gadgets (Mini-Apps) und Code scannen an einem Ort – durchsuchen und filtern.',
     keywords: 'extensions erweiterungen gadgets gadget galerie code scannen skills automatisierung automatik store appstore app-store teilen team bibliothek übernehmen installieren update fassung',
     open: 'gallery',
-    body: '''**Extensions** (im Schnellmenü, am Mac in der Leiste) sammeln alles, was Belvin zusätzlich kann: **Skills**, **Automatisierung** (geplant, beobachtet, Abläufe), **Gadgets** und **Werkzeuge** wie *Code scannen*, *Ziele* oder *Vorlagen*. Oben legst du Neues an, darunter suchst du über alles und filterst nach Art. „Verwalten ›“ führt in die ausführliche Seite.
+    body: '''**Extensions** (im Menü unter **Mehr**) sammeln alles, was Belvin zusätzlich kann: **Skills**, **Automatisierung** (geplant, beobachtet, Abläufe), **Gadgets** und **Werkzeuge** wie *Code scannen*, *Ziele* oder *Vorlagen*. Oben legst du Neues an, darunter suchst du über alles und filterst nach Art. „Verwalten ›“ führt in die ausführliche Seite.
 
-Die **Gadgets** (früher „Galerie“) öffnest du über Extensions → Gadgets oder **Dokumente → Gadgets**:
+Die **Gadgets** (früher „Galerie“) öffnest du über Agent → Gadgets oder **Dokumente → Gadgets**:
 
 - **Von Belvin:** mitgelieferte Mini-Apps zum Sofort-Loslegen.
 - **Vom Team:** was Kolleginnen und Kollegen auf eurem Server geteilt haben – Mini-Apps, Skills und Plugins. Braucht die SSO-Anmeldung (Einstellungen → Konto & Daten) und Agent-API v25. Vor dem Übernehmen zeigt Belvin, was eine App darf. Gibt es eine neue Fassung, steht „Neue Fassung verfügbar“ – **Aktualisieren** behält deine Einträge.
@@ -175,7 +194,7 @@ Das Ergebnis kommt über den Abgleich auf alle Geräte und in die Benachrichtigu
     title: 'Geführte Tour',
     summary: 'Belvin führt dich durch die App und springt dabei in die Bereiche.',
     keywords: 'tour führung rundgang neuigkeiten neu version was ist neu zeigen',
-    body: '''Schnellmenü → **Einstellungen** → **Geführte Tour**: die ganze Tour, nur die Neuigkeiten der letzten Version oder alles seit deiner letzten Tour. Belvin öffnet dabei die echten Bereiche – du kannst dich dort umsehen, scrollen und antippen, die Sprechblase bleibt stehen. **Weiter** springt zum nächsten Bereich, **Beenden** bringt dich zur Startseite zurück.
+    body: '''**Mehr** → **Geführte Tour**: die ganze Tour, nur die Neuigkeiten der letzten Version oder alles seit deiner letzten Tour. Belvin öffnet dabei die echten Bereiche – du kannst dich dort umsehen, scrollen und antippen, die Sprechblase bleibt stehen. **Weiter** springt zum nächsten Bereich, **Beenden** bringt dich zur Startseite zurück.
 
 Du kannst Belvin auch einfach fragen: „Zeig mir die Gadgets“ oder „Wo finde ich die Dokumente?“ – dann öffnet Belvin den Bereich.''',
   ),
@@ -334,9 +353,9 @@ Auf großen Bildschirmen blendest du den Bereich mit dem Symbol oben rechts ein 
 
 **Nutzen:** Im Chat „/“ tippen – passende Skills erscheinen über dem Eingabefeld (auch im ⚡-Menü). Beispiel: „/praesentation Peru-Reise, 8 Folien“. Eigene Skills mit „Automatisch erkennen“ nutzt Belvin von selbst, wenn deine Nachricht zur Beschreibung passt. Unter der Antwort steht dann „Skill: …“.
 
-**Ein Skill für alles:** Skills, geplante Aufgaben, Beobachtungen und Abläufe sind dasselbe – ein Skill. Er kann **Eingaben** haben (beim Start abgefragt), einen **Zeitplan**, etwas **beobachten** oder ein **Ablauf** sein. In Extensions → Skills filterst du danach.
+**Ein Skill für alles:** Skills, geplante Aufgaben, Beobachtungen und Abläufe sind dasselbe – ein Skill. Er kann **Eingaben** haben (beim Start abgefragt), einen **Zeitplan**, etwas **beobachten** oder ein **Ablauf** sein. In Agent → Skills filterst du danach.
 
-**Skill mit Eingaben:** Extensions → **Neuer Skill** → Anweisung einfügen (z. B. „Du bist UX-Experte, analysiere die Webseite {{Webseite}} …“). Name und Eingaben schlägt Belvin vor. Beim Start (▶) fragt der Skill nach Webseite, Text … – **Los**, und Belvin arbeitet im neuen Chat. Im Chat steht dann nur Skill-Name und deine Eingaben. Auch per Satz: „Bau mir einen Skill: <Anweisung>“. Fertig dabei: **Webseiten-Check (UX)** und **Text verbessern**.
+**Skill mit Eingaben:** Agent → **Skills** → **Neuer Skill** → Anweisung einfügen (z. B. „Du bist UX-Experte, analysiere die Webseite {{Webseite}} …“). Name und Eingaben schlägt Belvin vor. Beim Start (▶) fragt der Skill nach Webseite, Text … – **Los**, und Belvin arbeitet im neuen Chat. Im Chat steht dann nur Skill-Name und deine Eingaben. Auch per Satz: „Bau mir einen Skill: <Anweisung>“. Fertig dabei: **Webseiten-Check (UX)** und **Text verbessern**.
 
 **Entwerfen:** Bereich „Skills“ → „Eigenen Skill entwerfen“: Name, Befehl, Wann nutzen, Anleitung (Schritte), Werkzeuge ankreuzen, optional „Ergebnis muss entstehen mit“ (z. B. Präsentation), Angaben, Wissen & Beispiele. „Testen“ öffnet einen neuen Chat mit dem Befehl.
 
@@ -670,14 +689,16 @@ Den Ablauf einschalten nicht vergessen. Belvin muss laufen – am Mac genügt es
     id: 'computer-use',
     category: 'Verbindungen',
     icon: Icons.mouse_outlined,
-    title: 'Mac bedienen lassen (Beta)',
+    title: 'Mac steuern (Beta)',
     summary: 'Belvin liest Fenster freigegebener Apps, klickt und tippt – wie ein Assistent am Mac.',
-    keywords: 'computer use nummern zahlen bedienen klicken tippen fenster helfer bedienungshilfen bildschirmaufnahme automatisieren',
+    keywords: 'mac steuern computer use nummern zahlen bedienen klicken tippen fenster helfer bedienungshilfen bildschirmaufnahme automatisieren',
     body: '''**Einschalten (einmalig)**
-1. Einstellungen → Erweiterungen → **Mac bedienen (Beta)**.
-2. Oben im Kasten „Belvin Helfer“ auf **Helfer starten** tippen. macOS fragt nach zwei Freigaben für „Belvin Helfer“: **Bedienungshilfen** (klicken und tippen) und **Bildschirmaufnahme** (nur für Bildschirmfotos). In den Systemeinstellungen beide einschalten – die Knöpfe daneben öffnen die richtige Stelle.
-3. **Aktualisieren** – alle drei Punkte sollten einen Haken haben.
-4. Darunter eine App freigeben (z. B. Notizen) und bei ihr **Bildschirm bedienen (Beta)** einschalten.
+1. Links auf **Agent**, dann **Mac steuern**.
+2. In der gelben Karte auf **Einrichten**. macOS fragt nach zwei Freigaben für „Belvin Helfer“: **Bedienungshilfen** (klicken und tippen) und **Bildschirmaufnahme** (Fenster sehen). „Dort öffnen“ bringt dich an die richtige Stelle der Systemeinstellungen.
+3. Komm zurück: Steht unten **Alles bereit**, kann es losgehen.
+
+**Ausprobieren**
+Auf derselben Seite starten drei Probeläufe: Nummern an die Knöpfe heften (geht ohne Sprachmodell), eine Notiz schreiben, die nächste Woche im Kalender zeigen. Ist das Programm noch nicht erlaubt, fragt Belvin dich vorher.
 
 Danach startet der Helfer von selbst, sobald Belvin eine App bedienen soll – du musst ihn nicht jedes Mal starten. Er endet mit Belvin.
 

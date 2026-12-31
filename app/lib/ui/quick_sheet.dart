@@ -113,48 +113,12 @@ String snoozeTime(DateTime t) {
   return '${t.day}.${t.month}. $hm';
 }
 
-/// Eine Kachel im Menü: ein Bereich mit seinen Zielen (oder ein Ziel, das gleich aufgeht).
-class _Tile {
-  const _Tile(this.icon, this.title, this.sub, this.targets, {this.now});
-
-  /// Kurze Zeile, wenn etwas ansteht – sonst sagt es der Hinweis des Ziels.
-  final String? now;
-  final IconData icon;
-  final String title, sub;
-  final List<MenuTarget> targets;
-
-  bool get news => targets.any((t) => t.badge != null);
-
-  /// Gibt es etwas Neues, sagt die Kachel, was – sonst, was drinsteckt.
-  String get line => now ?? targets.where((t) => t.badge != null && (t.hint ?? '').isNotEmpty).map((t) => t.hint!).firstOrNull ?? sub;
-}
-
-List<_Tile> _tiles(AppController app) {
-  final g = menuGroups(app);
-  final state = switch (app.status) {
-    EngineStatus.ready => tr('bereit'),
-    EngineStatus.loading => tr('lädt …'),
-    EngineStatus.error => tr('Fehler'),
-    _ => '',
-  };
-  final model = app.loadedModel?.displayName;
-  return [
-    _Tile(g[0].icon, tr('Extensions'), tr('Skills, Gadgets, Ziele'), g[0].targets),
-    _Tile(g[1].icon, tr('Gespräch'), tr('Reden, anrufen lassen'), g[1].targets),
-    _Tile(g[2].icon, tr('Wissen'), tr('Dokumente, Gedächtnis'), g[2].targets,
-        now: app.memory.pending.isNotEmpty ? '${app.memory.pending.length} ${tr('zum Merken')}' : null),
-    // Benachrichtigungen haben im Menü ihren eigenen Knopf
-    _Tile(Icons.groups_outlined, tr('Teams'), tr('Ergebnisse, Freigaben'), [agentTeamTarget(app), g[3].targets[1]],
-        now: app.pendingApprovals.isNotEmpty ? '${app.pendingApprovals.length} ${tr('auf dein OK')}' : null),
-    _Tile(Icons.memory, tr('Modell'), model == null ? tr('Kein Modell geladen') : [model, state].where((s) => s.isNotEmpty).join(', '),
-        [MenuTarget(Icons.memory, tr('Modell'), (c) => openSettings(c, section: 'models'))]),
-    _Tile(g[4].icon, tr('Einstellungen'), '${tr('Version')} $appVersion', g[4].targets),
-  ];
-}
-
 /// Inhalt des Schnellmenüs. Schließt mit dem gewählten Ziel (siehe showQuickMenu).
 class QuickSheet extends StatefulWidget {
-  const QuickSheet({super.key, required this.app, required this.here, this.fly = false});
+  const QuickSheet({super.key, required this.app, required this.here, this.fly = false, this.search = false});
+
+  /// Gleich ins Suchfeld (Lupe in der Leiste am Mac)
+  final bool search;
 
   /// Aus dem Hinweis geöffnet: Belvins Punkte fliegen auf die Kacheln.
   final bool fly;
@@ -172,7 +136,10 @@ class _QuickSheetState extends State<QuickSheet> {
   final _later = <String>{};
   final _belvin = GlobalKey();
   final _tileKeys = [for (var i = 0; i < 6; i++) GlobalKey()];
-  int _open = -1;
+
+  /// Bereich, der zuletzt offen war – das Menü öffnet sich wieder dort.
+  static int _last = 0;
+  bool _more = false;
 
   /// Karte, bei der gerade „Wann wieder?“ gefragt wird.
   String? _asking;
@@ -209,33 +176,33 @@ class _QuickSheetState extends State<QuickSheet> {
   void _pick(Object v) => Navigator.pop(context, v);
 
   void _back() {
-    if (_open < 0 && _q.isEmpty) {
+    if (!_more && _q.isEmpty) {
       if (_asking != null) return setState(() => _asking = null);
       Navigator.pop(context);
       return;
     }
     _text.clear();
     FocusScope.of(context).unfocus();
-    setState(() => _open = -1);
+    setState(() => _more = false);
   }
 
   @override
   Widget build(BuildContext context) {
     final mq = MediaQuery.of(context);
     return PopScope(
-      canPop: _open < 0 && _q.isEmpty && _asking == null,
+      canPop: !_more && _q.isEmpty && _asking == null,
       onPopInvokedWithResult: (did, _) {
         if (!did) _back();
       },
       child: ListenableBuilder(
         listenable: Listenable.merge([app, app.notifier]),
         builder: (context, _) {
-          final tiles = _tiles(app);
+          final groups = menuGroups(app);
           final Widget body = _q.isNotEmpty
               ? _results(context)
-              : _open >= 0
-                  ? _group(context, tiles[_open])
-                  : _home(context, tiles);
+              : _more
+                  ? _group(context, groups.last)
+                  : _home(context, groups);
           return Padding(
             padding: EdgeInsets.only(bottom: mq.viewInsets.bottom),
             child: SafeArea(
@@ -256,6 +223,7 @@ class _QuickSheetState extends State<QuickSheet> {
                         ),
                       ),
                     ),
+                    if (!_more && _q.isEmpty) _foot(context, groups),
                     _input(context),
                   ]), if (widget.fly) Positioned.fill(child: MenuDotsFlight(start: _belvin, tiles: _tileKeys))]),
                 ),
@@ -272,7 +240,7 @@ class _QuickSheetState extends State<QuickSheet> {
     return Color.alphaBlend(s.onSurface.withValues(alpha: 0.10), AppColors.of(context).canvas);
   }
 
-  Widget _home(BuildContext context, List<_Tile> tiles) {
+  Widget _home(BuildContext context, List<MenuGroup> groups) {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       _next(context),
       if (_moved != null)
@@ -289,32 +257,11 @@ class _QuickSheetState extends State<QuickSheet> {
             ),
           ]),
         ),
-      const SizedBox(height: 20),
-      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        _round(context, Icons.space_dashboard_outlined, tr('Dashboard'), 'home'),
-        _round(context, Icons.edit_outlined, tr('Schreiben'), 'write'),
-        _round(context, Icons.graphic_eq, tr('Sprechen'), 'talk', main: true),
-        _round(context, Icons.badge_outlined, tr('Agent'), 'agent'),
-        if (canScanCodes) _round(context, Icons.qr_code_scanner, tr('Scannen'), 'scan'),
-      ]),
-      const SizedBox(height: 20),
-      for (var i = 0; i < tiles.length; i += 2) ...[
-        if (i > 0) const SizedBox(height: 10),
-        IntrinsicHeight(
-          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Expanded(key: _tileKeys[i], child: _tile(context, tiles[i], i)),
-            const SizedBox(width: 10),
-            Expanded(key: _tileKeys[i + 1], child: _tile(context, tiles[i + 1], i + 1)),
-          ]),
-        ),
-      ],
+      const SizedBox(height: 14),
+      _switcher(context, groups),
       const SizedBox(height: 10),
-      // Zeitlauf und Suche – immer an derselben Stelle, in Daumennähe
-      Row(children: [
-        Expanded(flex: 6, child: _pill(context, Icons.timeline, tr('Zeitlauf'), 'inbox', count: app.bellCount)),
-        const SizedBox(width: 10),
-        Expanded(flex: 4, child: _pill(context, Icons.manage_search, tr('Suchen'), 'history')),
-      ]),
+      for (final (n, t) in groups[_last].targets.indexed)
+        Padding(key: n < 3 ? _tileKeys[n + 3] : null, padding: const EdgeInsets.only(bottom: 6), child: _line(context, t, groups[_last].color!)),
       // Was es nur auf dieser Seite gibt
       if (widget.here.isNotEmpty) const SizedBox(height: 6),
       if (widget.here.isNotEmpty) Wrap(alignment: WrapAlignment.center, spacing: 4, children: [
@@ -443,58 +390,109 @@ class _QuickSheetState extends State<QuickSheet> {
         child: Text(label, maxLines: 1, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
       );
 
-  Widget _round(BuildContext context, IconData icon, String label, String value, {bool main = false}) {
-    final c = AppColors.of(context);
-    return Expanded(
-      child: Semantics(
-        button: true,
+  /// Immer da, egal welcher Bereich offen ist – fest unten in Daumennähe
+  Widget _foot(BuildContext context, List<MenuGroup> groups) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+        child: Row(children: [
+        _icon(context, Icons.space_dashboard_outlined, tr('Dashboard'), () => _pick('home')),
+        const SizedBox(width: 8),
+        Expanded(flex: 6, child: _pill(context, Icons.timeline, tr('Zeitlauf'), 'inbox', count: app.bellCount)),
+        const SizedBox(width: 8),
+        // sehr schmal: die Lupe reicht, damit die Schrift lesbar bleibt
+        if (MediaQuery.sizeOf(context).width < 370)
+          _icon(context, Icons.manage_search, tr('Suchen'), () => _pick('history'))
+        else
+          Expanded(flex: 5, child: _pill(context, Icons.manage_search, tr('Suchen'), 'history')),
+        const SizedBox(width: 8),
+        _icon(context, Icons.more_horiz, tr('Mehr'), () => setState(() => _more = true), dot: groups.last.badge != null),
+      ]),
+      );
+
+  /// Chat | Voice | Agent
+  Widget _switcher(BuildContext context, List<MenuGroup> groups) => Container(
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(color: AppColors.of(context).well, borderRadius: BorderRadius.circular(30)),
+        child: Row(children: [
+          for (var i = 0; i < 3; i++)
+            Expanded(
+              key: _tileKeys[i],
+              child: Semantics(
+                button: true,
+                selected: i == _last,
+                child: Material(
+                  color: i == _last ? groups[i].color : Colors.transparent,
+                  borderRadius: BorderRadius.circular(26),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () => setState(() => _last = i),
+                    child: Container(
+                      height: 50,
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      alignment: Alignment.center,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          Icon(groups[i].icon, size: 20, color: i == _last ? onArea : groups[i].color),
+                          const SizedBox(width: 8),
+                          Text(groups[i].title, style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600, color: i == _last ? onArea : null)),
+                          if (i != _last && groups[i].badge != null) ...[const SizedBox(width: 6), _dot(true)],
+                        ]),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ]),
+      );
+
+  Widget _line(BuildContext context, MenuTarget t, Color color) => Material(
+        color: _soft(context),
+        borderRadius: BorderRadius.circular(24),
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
-          borderRadius: BorderRadius.circular(24),
-          onTap: () => _pick(value),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Container(
-              width: 60,
-              height: 60,
-              decoration: BoxDecoration(shape: BoxShape.circle, color: main ? c.mint : _soft(context)),
-              child: Icon(icon, size: 25, color: main ? const Color(0xFF16261F) : null),
+          onTap: () => _pick(t),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 56),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+              child: Row(children: [
+                Icon(t.icon, size: 23, color: color),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+                    Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15.5, height: 1.25, fontWeight: FontWeight.w600)),
+                    Text(t.hint ?? t.sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5, height: 1.3)),
+                  ]),
+                ),
+                if (t.badge != null) ...[const SizedBox(width: 10), menuBadge(context, t.badge!)] else if (t.state.isNotEmpty) ...[const SizedBox(width: 10), Text(t.state, style: const TextStyle(fontSize: 13.5))],
+              ]),
             ),
-            const SizedBox(height: 7),
-            // fünf Knöpfe auf einem schmalen Handy: Beschriftungen berühren sich nicht
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500))),
-            ),
-          ]),
-        ),
-      ),
-    );
-  }
-
-  Widget _dot(bool on) => Container(width: 9, height: 9, decoration: BoxDecoration(shape: BoxShape.circle, color: on ? _yellow : Colors.transparent));
-
-  Widget _tile(BuildContext context, _Tile t, int i) {
-    final c = AppColors.of(context);
-    return Material(
-      color: _soft(context),
-      borderRadius: BorderRadius.circular(26),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => t.targets.length == 1 ? _pick(t.targets.single) : setState(() => _open = i),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 88),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 13, 16, 13),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Icon(t.icon, size: 22, color: c.mint), const Spacer(), _dot(t.news)]),
-              const SizedBox(height: 7),
-              Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, height: 1.25)),
-              Text(t.line, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, height: 1.3)),
-            ]),
           ),
         ),
-      ),
-    );
-  }
+      );
+
+  Widget _icon(BuildContext context, IconData icon, String label, VoidCallback onTap, {bool dot = false}) => Tooltip(
+        message: label,
+        child: Material(
+          color: _soft(context),
+          shape: const CircleBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: SizedBox(
+              width: 52,
+              height: 52,
+              child: Stack(alignment: Alignment.center, children: [
+                Icon(icon, size: 22, color: AppColors.of(context).mint, semanticLabel: label),
+                if (dot) Positioned(right: 11, top: 11, child: _dot(true)),
+              ]),
+            ),
+          ),
+        ),
+      );
+
+  Widget _dot(bool on) => Container(width: 9, height: 9, decoration: BoxDecoration(shape: BoxShape.circle, color: on ? _yellow : Colors.transparent));
 
   Widget _pill(BuildContext context, IconData icon, String label, Object value, {int count = 0}) => Material(
         color: _soft(context),
@@ -553,14 +551,21 @@ class _QuickSheetState extends State<QuickSheet> {
         onTap: onTap,
       );
 
-  Widget _group(BuildContext context, _Tile t) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        _title(context, t.title),
-        const SizedBox(height: 4),
-        _panel(context, [for (final x in t.targets) _row(x.icon, x.title, x.hint, badge: x.badge, onTap: () => _pick(x))]),
-      ]);
+  /// „Mehr“: Einstellungen, Nachsehen, Kennenlernen
+  Widget _group(BuildContext context, MenuGroup g) {
+    var from = 0;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      _title(context, g.title),
+      for (final (name, n) in g.parts) ...[
+        Padding(padding: const EdgeInsets.fromLTRB(20, 10, 20, 8), child: Text(name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600))),
+        _panel(context, [for (final x in g.targets.sublist(from, from += n)) _row(x.icon, x.title, x.hint ?? x.sub, badge: x.badge, onTap: () => _pick(x))]),
+      ],
+      const SizedBox(height: 8),
+    ]);
+  }
 
   Widget _results(BuildContext context) {
-    final hits = quickSearch(app, [...menuGroups(app), MenuGroup(Icons.groups_outlined, tr('Agent-Team'), tr('Teams, Ergebnisse, Versionen, Punkte'), [agentTeamTarget(app)])], _q);
+    final hits = quickSearch(app, menuGroups(app), _q);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       _title(context, tr('Treffer')),
       const SizedBox(height: 4),
@@ -586,6 +591,7 @@ class _QuickSheetState extends State<QuickSheet> {
         Expanded(
           child: TextField(
             controller: _text,
+            autofocus: widget.search,
             onChanged: (_) => setState(() {}),
             textInputAction: TextInputAction.send,
             onSubmitted: (_) {

@@ -11600,9 +11600,9 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
               skill: sk.name,
               text: isEnglish
                   ? '🧩 I saved this as the skill **${sk.name}** (`/${sk.command}`). When you start it, it asks for: $names – then I get to work. '
-                      'You find it under Extensions → Skills; you can also give it a schedule there.'
+                      'You find it under Agent → Skills; you can also give it a schedule there.'
                   : '🧩 Daraus habe ich den Skill **${sk.name}** gemacht (`/${sk.command}`). Beim Starten fragt er nach: $names – dann lege ich los. '
-                      'Du findest ihn unter Extensions → Skills; dort kannst du ihm auch einen Zeitplan geben.'));
+                      'Du findest ihn unter Agent → Skills; dort kannst du ihm auch einen Zeitplan geben.'));
         if (conv.title == 'Neuer Chat' || conv.title.length > 40) conv.title = '🧩 ${sk.name}';
         conv.updated = DateTime.now();
         if (identical(conv, current)) conv.seen = conv.updated;

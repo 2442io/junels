@@ -276,7 +276,7 @@ class ScreenWatchTool extends AgentTool {
       'Mac: beobachtet das Fenster einer freigegebenen App und meldet sich von selbst, wenn die Bedingung eintritt '
       '(„Build fertig“, „Download abgeschlossen“, leer = jede Änderung; Text in Anführungszeichen = genau dieser Text erscheint). '
       'aktion=starten mit app und bedingung (intervall Sekunden, dauer Minuten optional), liste, stoppen (app oder alle). '
-      'Freigegeben: ${apps().isEmpty ? '(keine – Einstellungen → Erweiterungen → Apps steuern → „Bildschirm bedienen“)' : apps().map((a) => a.$1).join(', ')}.';
+      'Freigegeben: ${apps().isEmpty ? '(keine – Agent → Mac steuern)' : apps().map((a) => a.$1).join(', ')}.';
   @override
   List<ToolParam> get params => const [
         ToolParam('aktion', ParamType.enumeration, 'was tun', values: ['starten', 'liste', 'stoppen']),
@@ -310,7 +310,7 @@ class ScreenWatchTool extends AgentTool {
         (n.isEmpty ? null : list.where((a) => a.$1.toLowerCase().contains(n) || n.contains(a.$1.toLowerCase())).firstOrNull);
     if (app == null) {
       throw ToolException('„$appName“ ist nicht freigegeben. Freigegeben: ${list.isEmpty ? 'keine' : list.map((a) => a.$1).join(', ')}. '
-          'Hinweis für den Nutzer: Einstellungen → Erweiterungen → Apps steuern → „Bildschirm bedienen“ einschalten.');
+          'Hinweis für den Nutzer: Agent → Mac steuern einschalten.');
     }
     final w = service.start(
       appId: app.$2,

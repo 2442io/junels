@@ -200,7 +200,7 @@ class ComputerTool extends AgentTool {
 
   ToolException _notAllowed(String name) => ToolException(
       '„$name“ darf Belvin nicht bedienen. Freigegeben: ${_apps.isEmpty ? 'keine' : _apps.map((a) => a.name).join(', ')}. '
-      'Hinweis für den Nutzer: Einstellungen → Erweiterungen → Apps steuern → „Bildschirm bedienen“ einschalten.');
+      'Hinweis für den Nutzer: Agent → Mac steuern einschalten.');
 
   static final _risky = RegExp(
       r'senden|absenden|abschicken|send|posten|post\b|veröffentlich|publish|teilen|share|kauf|buy|bestell|order|bezahl|pay|zahlung|'
@@ -392,7 +392,7 @@ class ComputerTool extends AgentTool {
       final other = '${front['name'] ?? ''}';
       return sensitiveApp('$other ${front['id']}')
           ? _t('„$other“ bediene ich nicht – Bank-, Bezahl- und Shopping-Apps sind ausgenommen.', 'I don\'t control “$other” – banking, payment and shopping apps are excluded.')
-          : _t('„$other“ ist nicht freigegeben. Einschalten unter Einstellungen → Erweiterungen → Apps steuern → „Bildschirm bedienen“.', '“$other” is not allowed yet. Switch it on under Settings → Extensions → Control apps → “Operate screen”.');
+          : _t('„$other“ ist nicht freigegeben. Einschalten unter Agent → Mac steuern.', '“$other” is not allowed yet. Switch it on under Agent → Control Mac.');
     }
     final r = await helper.call('numbers', {'app': app.id, 'seconds': _numbersFor.inSeconds});
     _numbersUntil = DateTime.now().add(_numbersFor);

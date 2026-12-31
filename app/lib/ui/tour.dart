@@ -46,6 +46,8 @@ const tourSteps = <TourStep>[
       anchor: TourAnchor.left, wear: JunelsWear.wizard, go: 'skills'),
   TourStep('Dokumente und Mini-Apps', 'Alles, was in Chats entsteht – Texte, Tabellen, Bilder samt Fassungen, Mini-Apps – sammle ich hier. Oben rechts geht’s zu den Gadgets mit fertigen Mini-Apps.',
       wear: JunelsWear.professor, mood: JunelsMood.info, since: '1.208.0', go: 'documents'),
+  TourStep('Chat, Voice und Agent', 'Das Menü hat drei Bereiche: Chat zum Fragen und Schreiben, Voice zum Reden und Mitschreiben, Agent für alles, was ich für dich erledige. Am Handy tippst du auf mich und schaltest oben um, am Mac stehen sie links. Einstellungen und Hilfe liegen unter „Mehr“.',
+      anchor: TourAnchor.left, wear: JunelsWear.explorer, mood: JunelsMood.info, since: '1.266.0'),
   TourStep('Extensions', 'Skills, Gadgets und Code scannen an einem Ort. Ein Skill ist eine Anweisung, die du immer wieder brauchst – mit Eingaben wie einer Webseite, die ich beim Start abfrage, auf Wunsch auch geplant oder beobachtend. Gadgets sind kleine Werkzeuge wie ein Trainings-Tracker.',
       wear: JunelsWear.explorer, mood: JunelsMood.done, since: '1.219.0', go: 'extensions'),
   TourStep('Gadgets bearbeiten', 'Jedes Gadget hat jetzt ✏️ Bearbeiten: Änderung in einem Satz, den Code selbst ansehen und ändern (wird vor dem Speichern getestet) und alle Fassungen – ansehen oder zurückholen, nichts geht verloren.',

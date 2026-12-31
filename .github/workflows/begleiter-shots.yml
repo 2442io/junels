@@ -21,7 +21,7 @@ jobs:
           flutter pub get
           mkdir -p test/ux
           flutter test test/ux_shots_test.dart --plain-name 'Begleiter-Bilder' --update-goldens --reporter expanded > shots.log 2>&1 || true
-          grep -E "Bild|Fertig|init-Fehler|Error|error" shots.log | head -120 || true
+          grep -E "Bild|Fertig|init-Fehler|Error|error" shots.log | head -900 || true
           echo "=== FEHLER ==="
           grep -A28 "EXCEPTION CAUGHT" shots.log | head -260 || true
           ls -la test/ux

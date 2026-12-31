@@ -59,6 +59,9 @@ import 'package:offline_agent/ui/home_shell.dart';
 import 'package:offline_agent/ui/team_results_page.dart';
 import 'package:offline_agent/state/team_check.dart';
 import 'package:offline_agent/ui/mac_sidebar.dart';
+import 'package:offline_agent/state/app_control.dart' show AllowedApp;
+import 'package:offline_agent/ui/area_page.dart';
+import 'package:offline_agent/ui/mac_control_page.dart';
 import 'package:offline_agent/ui/guide_stage.dart';
 import 'package:offline_agent/ui/board_view.dart';
 import 'package:offline_agent/ui/today_view.dart';
@@ -835,6 +838,14 @@ void main() {
         app.browser.expanded = false;
         return chat('c8g');
       })),
+      'm_desktop_agent': (const Size(1440, 900), Builder(builder: (_) {
+        MacControlPage.preview = true;
+        MacSidebar.active.value = tr('Agent');
+        app.settings.allowedApps
+          ..clear()
+          ..addAll([for (final (n, id) in [('Notizen', 'com.apple.Notes'), ('Kalender', 'com.apple.iCal'), ('Finder', 'com.apple.finder')]) AllowedApp(name: n, id: id, computer: true).toJson()]);
+        return const AreaPage(area: 'agent');
+      })),
       'm_desktop_guide': (const Size(1440, 900), Builder(builder: (_) {
         _guideChat();
         GuideStage.pageForShots = _ticketPage();
@@ -867,8 +878,19 @@ void main() {
     }
     for (final e in shots.entries) {
       try {
+        MacControlPage.preview = false;
+        MacSidebar.active.value = null;
+        ShellControls.pages.value = 1;
         await _shot(tester, '${e.key}_$lang', e.value.$1, e.value.$2, slate: true, dpr: 2, after: switch (e.key) {
-          'm_quick' => () => tester.tap(find.byTooltip(tr('Schnellmenü – ziehen zum Verschieben')).first),
+          'm_quick' => () async {
+            await tester.tap(find.byTooltip(tr('Schnellmenü – ziehen zum Verschieben')).first);
+            for (var i = 0; i < 8; i++) {
+              await tester.pump(const Duration(milliseconds: 100));
+            }
+            await tester.tap(find.descendant(of: find.byType(QuickSheet), matching: find.text(tr('Agent'))).first);
+          },
+          // Im echten Fenster liegt die Seite über dem Startbild: „Agent“ ist dann der offene Bereich
+          'm_desktop_agent' => () async => ShellControls.pages.value = 2,
           'm_talk' => () async => app.conversation
             ..state.value = ConvState.speaking
             ..turns.value = [
@@ -1037,6 +1059,13 @@ void main() {
       'b42_erster': (const Size(412, 900), home()),
       'b42b_begleitet': (const Size(412, 900), home(chat: 'ent')),
       'b9_mac': (const Size(1440, 900), home()),
+      for (final a in ['chat', 'voice', 'agent', 'mehr']) 'b90_mac_$a': (const Size(1440, 940), AreaPage(area: a)),
+      'b90e_schmal': (const Size(1120, 700), const AreaPage(area: 'agent')),
+      'b91_mac_steuern': (const Size(1440, 900), const MacControlPage()),
+      'b91b_mac_einrichten': (const Size(1440, 940), const MacControlPage()),
+      'b92_menue_voice': (const Size(412, 900), home()),
+      'b93_mac_klick': (const Size(1440, 900), home()),
+      'b92b_menue_mehr': (const Size(412, 900), home()),
       'b9b_mac_menue': (const Size(1440, 900), home()),
       'b9c_mac_inbox': (const Size(1440, 900), const TimelinePage()),
       'b9d_mac_freigabe': (const Size(1440, 900), home(chat: demo[0].id)),
@@ -1334,6 +1363,18 @@ void main() {
             ..guide = g.toJson();
         },
       for (final k in ['b85_mitschrift', 'b85b_original', 'b85c_alt', 'b85d_dialog', 'b85e_klein', 'b85f_mac']) k: _meetingDemo,
+      for (final k in ['b90_mac_agent', 'b90e_schmal', 'b91_mac_steuern', 'b91b_mac_einrichten'])
+        k: () {
+          MacControlPage.preview = true;
+          MacControlPage.previewState = (helper: true, click: k != 'b91b_mac_einrichten', screen: k != 'b91b_mac_einrichten');
+          app.settings.allowedApps
+            ..clear()
+            ..addAll([
+              if (k != 'b91b_mac_einrichten')
+                for (final (n, id, on) in [('Notizen', 'com.apple.Notes', true), ('Kalender', 'com.apple.iCal', true), ('Finder', 'com.apple.finder', true), ('Musik', 'com.apple.Music', false)])
+                  AllowedApp(name: n, id: id, computer: on).toJson(),
+            ]);
+        },
       'b84_skill_whatsapp': () {
         final t = DateTime.now();
         const msg = 'Guten Morgen! Draußen ist es heute ganz schön kalt mit -4 Grad. Ich hoffe, dein Arbeitstag vergeht schnell. Schönen Tag!';
@@ -1544,7 +1585,7 @@ void main() {
         MenuHint.phase.value = HintPhase.text;
       },
       'b72b_mac_belvin': () async {
-        await tester.tap(find.descendant(of: find.byType(MacSidebar), matching: find.text('Belvin')).first);
+        await tester.tap(find.descendant(of: find.byType(MacSidebar), matching: find.byTooltip('Schnellmenü')).first);
         for (var i = 0; i < 12; i++) {
           await tester.pump(const Duration(milliseconds: 100));
         }
@@ -1562,21 +1603,30 @@ void main() {
           await tester.pump(const Duration(milliseconds: 120));
         }
         // jedes Ziel des Menüs muss über eine Kachel erreichbar sein
-        for (final (tile, n) in [('Extensions', 0), ('Gespräch', 1), ('Wissen', 2), ('Teams', 3), ('Einstellungen', 4)]) {
-          await tester.ensureVisible(find.text(tile).last);
-          await tester.tap(find.text(tile).last);
+        Finder sheet(String t) => find.descendant(of: find.byType(QuickSheet), matching: find.text(t));
+        final groups = menuGroups(app);
+        for (final g in groups) {
+          final more = g.key == 'mehr';
+          if (!more) await tester.ensureVisible(sheet(g.title).first);
+          await tester.tap(more ? find.descendant(of: find.byType(QuickSheet), matching: find.byTooltip('Mehr')) : sheet(g.title).first);
           for (var i = 0; i < 4; i++) {
             await tester.pump(const Duration(milliseconds: 100));
           }
-          for (final t in menuGroups(app)[n].targets.where((t) => t.title != 'Zeitlauf öffnen' && t.title != 'Alles durchsuchen')) { // eigener Knopf im Menü
+          for (final t in g.targets) {
             // ignore: avoid_print
-            print('Bild-Ziel $tile / ${t.title}: ${find.descendant(of: find.byType(QuickSheet), matching: find.text(t.title)).evaluate().isNotEmpty ? 'ok' : 'FEHLT error'}');
+            print('Bild-Ziel ${g.title} / ${t.title}: ${sheet(t.title).evaluate().isNotEmpty ? 'ok' : 'FEHLT error'}');
           }
-          await tester.tap(find.byTooltip('Schnellmenü schließen'));
+          if (more) await tester.tap(find.byTooltip('Schnellmenü schließen'));
           for (var i = 0; i < 4; i++) {
             await tester.pump(const Duration(milliseconds: 100));
           }
         }
+        final once = {for (final g in groups) for (final t in g.targets) t.title}.length == groups.fold<int>(0, (a, g) => a + g.targets.length);
+        // ignore: avoid_print
+        print('Bild-Menü: jedes Ziel einmal ${once ? 'ok' : 'FEHLT error'}');
+        await tester.ensureVisible(sheet('Chat').first);
+        await tester.tap(sheet('Chat').first);
+        await tester.pump(const Duration(milliseconds: 200));
         // ignore: avoid_print
         print('Bild-Wartend: ${nextThings(app, AppColors.slate).map((x) => '${x.kind} | ${x.title} | ${x.action}').join(' ;; ')}');
         final later = find.descendant(of: find.byType(QuickSheet), matching: find.text('Später'));
@@ -1654,8 +1704,32 @@ void main() {
           if (k == 'b54_erledigt') await tester.tap(find.text('Rückgängig'));
           if (k == 'b54_erledigt') q.seen = DateTime.now();
         },
+      'b93_mac_klick': () async {
+        Finder rail(String t) => find.descendant(of: find.byType(MacSidebar), matching: find.text(t));
+        Future<void> go(Finder f) async {
+          await tester.tap(f);
+          for (var i = 0; i < 10; i++) {
+            await tester.pump(const Duration(milliseconds: 100));
+          }
+        }
+
+        await go(rail('Voice'));
+        final voice = find.byType(AreaPage).evaluate().length == 1 && MacSidebar.active.value == 'Voice';
+        await go(rail('Mehr'));
+        await go(find.text('Alle Einstellungen'));
+        final set = find.byType(SettingsPage).evaluate().isNotEmpty;
+        await go(rail('Start'));
+        final start = find.byType(AreaPage).evaluate().isEmpty && find.byType(SettingsPage).evaluate().isEmpty;
+        await go(rail('Agent'));
+        // ignore: avoid_print
+        print('Bild-Leiste: Voice $voice, Einstellungen $set, Start $start ${voice && set && start ? 'ok' : 'FEHLT error'}');
+      },
       'b64_mac_leiste': () async {
-        await tester.tap(find.descendant(of: find.byType(MacSidebar), matching: find.text('Agent-Team')));
+        await tester.tap(find.descendant(of: find.byType(MacSidebar), matching: find.text('Agent')));
+        for (var i = 0; i < 10; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        await tester.tap(find.text('Team beauftragen'));
         for (var i = 0; i < 10; i++) {
           await tester.pump(const Duration(milliseconds: 100));
         }
@@ -1742,8 +1816,16 @@ void main() {
         for (var i = 0; i < 5; i++) {
           await tester.pump(const Duration(milliseconds: 120));
         }
-        await tester.tap(find.text('Extensions'));
+        await tester.tap(find.descendant(of: find.byType(QuickSheet), matching: find.text('Agent')).first);
       },
+      for (final (k, what) in [('b92_menue_voice', 'Voice'), ('b92b_menue_mehr', 'Mehr')])
+        k: () async {
+          await tester.tap(find.byTooltip('Schnellmenü – ziehen zum Verschieben').first);
+          for (var i = 0; i < 5; i++) {
+            await tester.pump(const Duration(milliseconds: 120));
+          }
+          await tester.tap(find.descendant(of: find.byType(QuickSheet), matching: what == 'Mehr' ? find.byTooltip(what) : find.text(what)).first);
+        },
       'b4b_tippen': () => tester.tap(find.text('Schreib oder sprich …')),
       'b8_skills_seite': () async {
         tester.state<NavigatorState>(find.byType(Navigator).first).push(MaterialPageRoute(builder: (_) => const SkillsPage()));

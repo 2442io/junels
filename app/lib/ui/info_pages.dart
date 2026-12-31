@@ -14,6 +14,13 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.266.0', [
+    'Neues Menü mit drei Bereichen: Chat, Voice und Agent. Jedes Ziel steht genau einmal da, mit einem Satz, was dahinter steckt',
+    'Handy: Im Schnellmenü schaltest du oben zwischen den Bereichen um. Es öffnet sich dort, wo du zuletzt warst',
+    'Mac: schmale Leiste links, jeder Bereich hat eine eigene Seite mit den wichtigsten Wegen und deinen letzten Sachen',
+    'Neu am Mac: „Mac steuern“ mit Einrichten in einem Schritt, drei Probeläufen und den erlaubten Programmen',
+    '„Mehr“ (drei Punkte) sammelt Einstellungen, Updates, Aktivität, Auswertung, Hilfe und die Tour',
+  ]),
   ('1.265.0', [
     'Mitschrift: Oben steht die Zusammenfassung, darunter das ganze Original zum Nachlesen, mit Sprechern und Zeitmarken',
     'Neu: Todos aus der Mitschrift. Belvin schlägt sie mit Zuständigen und Frist vor, du übernimmst einzelne oder alle',

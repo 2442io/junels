@@ -1,5 +1,5 @@
-// Schnellmenü im Design „Begleiter“: Bereiche und Ziele. Das Blatt selbst steht in quick_sheet.dart.
-// Am Handy öffnet es der Knopf links in der Eingabeleiste; am Mac steht es als schmale Symbolleiste am Rand.
+// Das Menü: drei Bereiche (Chat, Voice, Agent) und „Mehr“. Am Mac stehen sie als Leiste am Rand (mac_sidebar.dart) mit je einer
+// eigenen Seite (area_page.dart), am Handy schaltet man im Schnellmenü zwischen ihnen um (quick_sheet.dart).
 
 import 'package:flutter/material.dart';
 
@@ -13,6 +13,9 @@ import '../version.dart';
 import 'call_page.dart';
 import 'conversation_page.dart';
 import 'nav.dart';
+import 'apps_page.dart' show openAppsPage;
+import 'mac_control_page.dart' show MacControlPage, openMacControl;
+import '../state/computer_use.dart' show ComputerHelper;
 import 'goals_page.dart';
 import 'first_task.dart' show openFirstTask;
 import 'documents_page.dart' show openDocuments;
@@ -37,11 +40,20 @@ import 'transcribe_page.dart';
 import 'update_page.dart';
 import 'welcome_view.dart';
 
-/// Ein Ziel im Schnellmenü.
+/// Ein Ziel im Menü.
 class MenuTarget {
-  const MenuTarget(this.icon, this.title, this.open, {this.badge, this.hint});
+  const MenuTarget(this.icon, this.title, this.open, {this.badge, this.hint, this.sub = '', this.state = '', this.action = ''});
   final IconData icon;
   final String title;
+
+  /// Was dahinter steckt, in einem kurzen Satz.
+  final String sub;
+
+  /// Aktueller Stand („läuft“, „24“).
+  final String state;
+
+  /// Beschriftung des Knopfs auf der Bereichsseite.
+  final String action;
 
   /// Was hinter der Zahl steckt („3 warten auf dich“) – steht unter dem Ziel.
   final String? hint;
@@ -49,12 +61,19 @@ class MenuTarget {
   final String? badge;
 }
 
-/// Eine Zeile des Schnellmenüs; mit mehreren Zielen klappt sie auf.
+/// Ein Bereich: Chat, Voice, Agent – und „Mehr“ mit Einstellungen, Auswertung und Hilfe.
 class MenuGroup {
-  const MenuGroup(this.icon, this.title, this.sub, this.targets);
+  const MenuGroup(this.icon, this.title, this.sub, this.targets, {this.key = '', this.color, this.parts = const []});
+  final String key;
   final IconData icon;
   final String title, sub;
   final List<MenuTarget> targets;
+
+  /// Kennfarbe des Bereichs
+  final Color? color;
+
+  /// Zwischenüberschriften: (Titel, Anzahl der Ziele)
+  final List<(String, int)> parts;
 
   /// Zahl an der Zeile: Summe der Zahlen ihrer Ziele.
   String? get badge {
@@ -63,79 +82,97 @@ class MenuGroup {
   }
 }
 
-/// Die sechs Zeilen – alles, was früher in Menü, Werkzeuge und Startkacheln lag.
-/// „Agent-Team“: ein eigener Punkt in der Leiste am Mac und die erste Zeile unter „Teams“ im Schnellmenü.
-MenuTarget agentTeamTarget(AppController app) => MenuTarget(Icons.groups_outlined, tr('Agent-Team'), openTeamResults,
-    hint: app.teamBoard.run != null && app.teamBoard.run!.phase != TeamPhase.done ? tr('arbeitet gerade') : null);
+/// Kennfarben der Bereiche und die Schrift darauf.
+const areaChat = Color(0xFFCFE6FA), areaVoice = Color(0xFFC6EBDB), areaAgent = Color(0xFFF3D491), onArea = Color(0xFF1B2230);
 
+/// „Agent-Team“: Teams, Ergebnisse, Versionen, Punkte.
+MenuTarget agentTeamTarget(AppController app) {
+  final busy = app.teamBoard.run != null && app.teamBoard.run!.phase != TeamPhase.done;
+  return MenuTarget(Icons.groups_outlined, tr('Agent-Team'), openTeamResults,
+      sub: tr('Mehrere Agenten, ein geprüftes Ergebnis'), state: busy ? tr('arbeitet') : '', action: tr('Team beauftragen'));
+}
+
+void _newChat(BuildContext c, AppController app, {String text = ''}) {
+  openSection(c, AppSection.chat);
+  app.newConversation();
+  if (text.isNotEmpty) app.pendingInput.value = text;
+}
+
+/// Die drei Bereiche und „Mehr“. Hier steht jedes Ziel des Menüs genau einmal.
 List<MenuGroup> menuGroups(AppController app) {
-  MenuTarget sec(AppSection s, {String? badge}) => MenuTarget(s.icon, s.title, (c) => openSection(c, s), badge: badge);
-  final todo = app.todoCount;
-  final update = app.updateId != null;
-  final results = app.feedUnread;
+  final update = app.updates.available.value;
   final pending = app.memory.pending.length;
+  final now = DateTime.now();
+  final auto = app.prompts.where((p) => p.nextAfter(now) != null).length + app.flows.flows.where((f) => f.nextAfter(now) != null).length;
+  final late = app.goals.overdueCount();
+  final mac = ComputerHelper.supported || MacControlPage.preview;
+  final screen = app.screenApps.length;
   return [
-    // Extensions: Skills & Automatisierung, Gadgets, Code scannen … – eine Seite mit Suche und Filter, darunter die Bereiche direkt
-    MenuGroup(Icons.extension_outlined, tr('Extensions'), tr('Skills (auch geplant und beobachtet), Gadgets, Code scannen, Ziele'), [
-      MenuTarget(Icons.extension_outlined, tr('Alle Extensions'), (c) => openSection(c, AppSection.extensions),
-          hint: tr('Alles durchsuchen und filtern')),
-      MenuTarget(Icons.auto_awesome_outlined, tr('Skills'), (c) => openSkillsManager(c),
-          hint: tr('Anweisungen mit Eingaben, Zeitplan, Beobachten, Abläufe')),
-      MenuTarget(Icons.widgets_outlined, tr('Gadgets'), openGallery, hint: tr('Mini-Apps – von Belvin, vom Team, deine eigenen; neue bauen')),
-      if (canScanCodes) MenuTarget(Icons.qr_code_scanner, tr('Code scannen'), (c) => scanCodeAndAsk(c)),
-      MenuTarget(Icons.flag_outlined, tr('Ziele'), openGoals,
-          badge: app.goals.overdueCount() > 0 ? '${app.goals.overdueCount()}' : null,
-          hint: switch (app.goals.overdueCount()) { 0 => null, 1 => tr('1 Schritt überfällig'), final n => '$n ${tr('Schritte überfällig')}' }),
-      MenuTarget(Icons.route_outlined, tr('Gelernte Wege'), openRecipes),
-      sec(AppSection.prompts),
-      MenuTarget(Icons.lightbulb_outline, tr('Ideen zum Ausprobieren'), openIdeas),
+    MenuGroup(Icons.chat_bubble_outline, tr('Chat'), tr('Fragen, schreiben, Dateien. Belvin kennt deine Themen.'), key: 'chat', color: areaChat, [
+      MenuTarget(Icons.edit_outlined, tr('Neuer Chat'), (c) => _newChat(c, app), sub: tr('Fragen, schreiben, Dateien anhängen'), action: tr('Schreiben')),
+      MenuTarget(AppSection.knowledge.icon, tr('Wissen'), (c) => openSection(c, AppSection.knowledge),
+          sub: tr('Was Belvin weiß: Gedächtnis, Quellen, Wissensnetz'), action: tr('Öffnen'), badge: pending > 0 ? '$pending' : null, hint: pending > 0 ? tr('Erinnerungen warten auf deine Bestätigung') : null),
+      MenuTarget(Icons.folder_copy_outlined, tr('Dokumente'), openDocuments, sub: tr('Alles, was in Chats entstanden ist'), action: tr('Öffnen')),
+      MenuTarget(Icons.bolt_outlined, tr('Vorlagen'), (c) => openSection(c, AppSection.prompts), sub: tr('Fertige Anweisungen mit einem Klick')),
+      if (canScanCodes) MenuTarget(Icons.qr_code_scanner, tr('Code scannen'), (c) => scanCodeAndAsk(c), sub: tr('Barcode oder QR-Code vor die Kamera halten')),
+      MenuTarget(Icons.badge_outlined, tr('Assistent wählen'), (c) {
+        openSection(c, AppSection.chat);
+        openProfilePicker(ShellControls.navigatorKey.currentContext ?? c);
+      }, sub: tr('Wer antwortet: allgemein oder dein eigener Agent')),
     ]),
-    MenuGroup(Icons.phone_forwarded_outlined, tr('Gespräch & Anruf'), tr('Sprechen, telefonieren lassen, mitschreiben'), [
-      MenuTarget(Icons.graphic_eq, tr('Gespräch'), (c) => openConversation(c)),
-      MenuTarget(Icons.phone_forwarded_outlined, tr('Anrufen lassen'), openCallAssistant),
-      MenuTarget(Icons.mic_none, tr('Mitschrift'), openTranscriber),
+    MenuGroup(Icons.graphic_eq, tr('Voice'), tr('Reden statt tippen. Belvin hört zu, antwortet und schreibt mit.'), key: 'voice', color: areaVoice, [
+      MenuTarget(Icons.graphic_eq, tr('Gespräch'), (c) => openConversation(c), sub: tr('Einfach reden, Belvin antwortet mit Stimme'), action: tr('Sprechen')),
+      MenuTarget(Icons.mic_none, tr('Mitschrift'), openTranscriber, sub: tr('Zusammenfassung, Todos und das Original'), action: tr('Aufnehmen')),
+      MenuTarget(Icons.phone_forwarded_outlined, tr('Anrufen lassen'), openCallAssistant, sub: tr('Belvin telefoniert für dich'), action: tr('Anruf planen')),
+      MenuTarget(Icons.record_voice_over_outlined, tr('Per Stimme steuern'), (c) => openHelp(c, article: 'instant'), sub: tr('Was du sagen kannst, zum Beispiel „Öffne Notizen“')),
+      MenuTarget(Icons.tune, tr('Stimme und Sprache'), (c) => openSettings(c, section: 'voice'), sub: tr('Stimme, Tempo, Mikrofon')),
     ]),
-    // Wissen, Gedächtnis und Wissensnetz auf einer Seite (das Netz steht oben als eigene Karte)
-    MenuGroup(AppSection.knowledge.icon, tr('Wissen'), tr('Was Belvin weiß – Dokumente, Gedächtnis, Quellen, Wissensnetz'), [
-      MenuTarget(AppSection.knowledge.icon, tr('Wissen & Wissensnetz'), (c) => openSection(c, AppSection.knowledge),
-          badge: pending > 0 ? '$pending' : null, hint: pending > 0 ? tr('Erinnerungen warten auf deine Bestätigung') : null),
-      MenuTarget(Icons.folder_copy_outlined, tr('Dokumente'), openDocuments, hint: tr('Alles, was in Chats entstanden ist – mit Sprung in den Chat')),
+    MenuGroup(Icons.auto_awesome_outlined, tr('Agent'), mac ? tr('Belvin erledigt Dinge für dich, am Mac und im Web.') : tr('Belvin erledigt Dinge für dich, in Apps und im Web.'), key: 'agent', color: areaAgent, [
+      if (mac)
+        MenuTarget(Icons.desktop_mac_outlined, tr('Mac steuern'), openMacControl,
+            sub: tr('Klickt und tippt in deinen Programmen'), state: screen == 0 ? tr('einrichten') : '$screen ${tr(screen == 1 ? 'Programm' : 'Programme')}', action: screen == 0 ? tr('Einrichten') : tr('Auftrag geben'))
+      else
+        MenuTarget(Icons.apps, tr('Apps steuern'), openAppsPage, sub: tr('Öffnet und bedient erlaubte Apps'), state: app.allowedApps.isEmpty ? tr('einrichten') : '${app.allowedApps.length}', action: tr('Öffnen')),
+      MenuTarget(Icons.public, tr('Im Web arbeiten'), (c) => _newChat(c, app, text: '/begleiten '),
+          sub: tr('Formulare, Buchungen, Recherche. Vor dem Absenden fragt Belvin.'), state: app.activeGuides.isNotEmpty ? tr('offen') : '', action: tr('Auftrag geben')),
+      agentTeamTarget(app),
+      MenuTarget(Icons.extension_outlined, tr('Skills'), (c) => openSkillsManager(c), sub: tr('Wiederkehrende Aufgaben mit einem Befehl'), state: '${app.skills.enabled.length}'),
+      MenuTarget(Icons.schedule, tr('Automatisch'), (c) => openSkillsManager(c, filter: 'schedule'), sub: tr('Geplant, beobachtet, Abläufe'), state: auto == 0 ? '' : '$auto ${tr('geplant')}'),
+      MenuTarget(Icons.widgets_outlined, tr('Gadgets'), openGallery, sub: tr('Kleine eigene Apps')),
+      MenuTarget(Icons.flag_outlined, tr('Ziele'), openGoals, sub: tr('Schritt für Schritt dranbleiben'),
+          badge: late > 0 ? '$late' : null, hint: switch (late) { 0 => null, 1 => tr('1 Schritt überfällig'), final n => '$n ${tr('Schritte überfällig')}' }),
+      MenuTarget(Icons.fact_check_outlined, tr('Team & Freigaben'), openTeam, sub: tr('Was läuft und was auf dein OK wartet'), badge: app.pendingApprovals.isEmpty ? null : '${app.pendingApprovals.length}'),
+      MenuTarget(Icons.route_outlined, tr('Gelernte Wege'), openRecipes, sub: tr('Webseiten, die Belvin schon kennt')),
+    ]),
+    MenuGroup(Icons.more_horiz, tr('Mehr'), tr('Einstellungen, Auswertung und Hilfe'), key: 'mehr', parts: [(tr('Einstellungen'), 6), (tr('Nachsehen'), 3), (tr('Kennenlernen'), 6)], [
+      MenuTarget(Icons.settings_outlined, tr('Alle Einstellungen'), (c) => openSettings(c), sub: tr('Mit Suche über jede einzelne')),
+      MenuTarget(Icons.memory, tr('KI: Chat, Voice & Agent'), (c) => openSettings(c, section: 'ki'), sub: app.loadedModel?.displayName ?? tr('Kein Modell geladen')),
+      MenuTarget(Icons.cable, tr('Verbindungen & Web'), (c) => openSettings(c, section: 'ext'), sub: tr('Internet, Apps, E-Mail, Kalender')),
+      MenuTarget(Icons.palette_outlined, tr('Darstellung & Mitteilungen'), (c) => openSettings(c, section: 'app'), sub: tr('Design, Schrift, Ruhezeiten')),
+      MenuTarget(Icons.manage_accounts_outlined, tr('Konto & Daten'), (c) => openSettings(c, section: 'account'), sub: tr('Anmeldung, Abgleich, Sicherung')),
+      MenuTarget(Icons.system_update_alt, tr('Updates & Wartung'), (c) => openSettings(c, section: 'maint'),
+          sub: '${tr('Version')} $appVersion', badge: update != null ? '1' : null, hint: update != null ? '${tr('Neue Version')} ${update.version}' : null),
+      MenuTarget(Icons.history, tr('Aktivität & Überwachung'), (c) => openSection(c, AppSection.activity), sub: tr('Was Belvin getan hat')),
+      MenuTarget(Icons.insights_outlined, tr('Auswertung'), (c) => openSection(c, AppSection.analytics), sub: tr('Nutzung und gesparte Zeit')),
+      MenuTarget(Icons.dashboard_outlined, tr('Artefakte & Metriken'), (c) {
+        Navigator.of(c).popUntil((r) => r.isFirst);
+        ShellControls.openRight?.call();
+      }, sub: tr('Dateien und Messwerte zum Chat')),
+      MenuTarget(Icons.help_outline, tr('Hilfe'), (c) => openSection(c, AppSection.help), sub: tr('Anleitungen mit Suche')),
+      MenuTarget(Icons.tour_outlined, tr('Geführte Tour'), (c) => chooseTour(c, app), sub: tr('Belvin zeigt dir alles')),
+      MenuTarget(Icons.flag_circle_outlined, tr('Geführter Auftrag'), openFirstTask, sub: tr('Einmal Schritt für Schritt mitgehen')),
+      MenuTarget(Icons.lightbulb_outline, tr('Ideen zum Ausprobieren'), openIdeas, sub: tr('Beispiele zum Antippen')),
+      MenuTarget(Icons.travel_explore, tr('Alle Extensions'), (c) => openSection(c, AppSection.extensions), sub: tr('Skills und Gadgets durchsuchen')),
       MenuTarget(Icons.school_outlined, tr('Heute gelernt'), (c) {
         openSection(c, AppSection.chat);
         app.newConversation();
         app.send(tr('Was hast du heute gelernt?'));
-      }),
-    ]),
-    // Zeitlauf: was wartet, was kommt, was heute war und alles davor
-    MenuGroup(Icons.timeline, tr('Zeitlauf'), tr('Was auf dich wartet, was kommt, was war'), [
-      MenuTarget(Icons.timeline, tr('Zeitlauf öffnen'), (c) => openSection(c, AppSection.inbox),
-          badge: app.bellCount > 0 ? '${app.bellCount}' : null,
-          hint: [if (update) tr('Update verfügbar'), if (todo > 0) '$todo ${tr('warten auf dich')}', if (results > 0) '$results ${tr('neue Ergebnisse')}'].join(' · ')),
-      MenuTarget(Icons.groups_outlined, tr('Team & Freigaben'), openTeam,
-          badge: app.pendingApprovals.isEmpty ? null : '${app.pendingApprovals.length}',
-          hint: tr('Was läuft, was auf dein OK wartet, was die Kontrolle sagt')),
-      MenuTarget(Icons.manage_search, tr('Alles durchsuchen'), (c) => openHistory(c), hint: tr('Über alles suchen – Chats, Gespräche, Mitschriften, Automatik')),
-    ]),
-    // Einstellungen: die Bereiche direkt – kein „Einstellungen“ unter „Einstellungen“, keine doppelten Modell-Menüs
-    MenuGroup(AppSection.settings.icon, tr('Einstellungen'), tr('KI, Verbindungen, Konto, Hilfe'), [
-      MenuTarget(Icons.memory, tr('KI: Chat, Voice & Agent'), (c) => openSettings(c, section: 'ki'),
-          hint: app.loadedModel?.displayName ?? tr('Kein Modell geladen')),
-      MenuTarget(Icons.extension_outlined, tr('Verbindungen & Web'), (c) => openSettings(c, section: 'ext')),
-      MenuTarget(Icons.palette_outlined, tr('Darstellung & Mitteilungen'), (c) => openSettings(c, section: 'app')),
-      MenuTarget(Icons.manage_accounts_outlined, tr('Konto & Daten'), (c) => openSettings(c, section: 'account')),
-      MenuTarget(Icons.system_update_alt, tr('Updates & Wartung'), (c) => openSettings(c, section: 'maint'),
-          badge: app.updates.available.value != null ? '1' : null, hint: app.updates.available.value != null ? '${tr('Neue Version')} ${app.updates.available.value!.version}' : null),
-      sec(AppSection.activity),
-      sec(AppSection.analytics),
-      MenuTarget(Icons.dashboard_outlined, tr('Artefakte & Metriken'), (c) => ShellControls.openRight?.call()),
-      sec(AppSection.help),
-      MenuTarget(Icons.tour_outlined, tr('Geführte Tour'), (c) => chooseTour(c, app)),
-      MenuTarget(Icons.flag_circle_outlined, tr('Geführter Auftrag'), openFirstTask, hint: tr('Einmal Schritt für Schritt mitgehen')),
+      }, sub: tr('Was sich Belvin heute gemerkt hat')),
     ]),
   ];
 }
 
-Widget menuBadge(BuildContext context, String n) {
+Widget menuBadge(BuildContext context, String n, {bool dark = false}) {
   final c = AppColors.of(context);
   // feste eigene Breite: in einer Listenzeile darf die Plakette nicht die ganze Zeile füllen
   return UnconstrainedBox(
@@ -143,8 +180,8 @@ Widget menuBadge(BuildContext context, String n) {
       constraints: const BoxConstraints(minWidth: 20),
       height: 20,
       padding: const EdgeInsets.symmetric(horizontal: 6),
-      decoration: BoxDecoration(color: c.amber, borderRadius: BorderRadius.circular(10)),
-      child: Center(widthFactor: 1, child: Text(n, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF2A2208)))),
+      decoration: BoxDecoration(color: dark ? onArea : c.amber, borderRadius: BorderRadius.circular(10)),
+      child: Center(widthFactor: 1, child: Text(n, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: dark ? Colors.white : const Color(0xFF2A2208)))),
     ),
   );
 }
@@ -201,14 +238,14 @@ List<MoodReason> moodReasons(AppController app, AppColors c, {int max = 4, bool 
 }
 
 /// Schnellmenü als Blatt von unten (Handy und Unterseiten).
-Future<void> showQuickMenu(BuildContext context) async {
+Future<void> showQuickMenu(BuildContext context, {bool search = false}) async {
   final app = AppScope.read(context);
   // vor dem Öffnen merken: danach liegt das Blatt oben und keine Seite ist mehr „aktuell“
   final here = ShellControls.activeActions;
   final fly = MenuHint.visible; // die Punkte aus dem Hinweis fliegen auf ihre Kacheln
   MenuHint.opened(DateTime.now());
   app.noteMenu(opened: true);
-  final picked = await (MediaQuery.sizeOf(context).width >= 700 ? _wideSheet(context, app, here, fly) : _phoneSheet(context, app, here, fly));
+  final picked = await (MediaQuery.sizeOf(context).width >= 700 ? _wideSheet(context, app, here, fly, search) : _phoneSheet(context, app, here, fly, search));
   if (!context.mounted || picked == null) return;
   if (picked == 'inbox') return openSection(context, AppSection.inbox);
   if (picked == 'history') return openHistory(context);
@@ -262,7 +299,7 @@ Future<void> showQuickMenu(BuildContext context) async {
 }
 
 /// Handy: das weiche Blatt mit der einen Sache oben (quick_sheet.dart).
-Future<Object?> _phoneSheet(BuildContext context, AppController app, List<PageActionHandle> here, bool fly) => showModalBottomSheet<Object>(
+Future<Object?> _phoneSheet(BuildContext context, AppController app, List<PageActionHandle> here, bool fly, bool search) => showModalBottomSheet<Object>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
@@ -270,11 +307,11 @@ Future<Object?> _phoneSheet(BuildContext context, AppController app, List<PageAc
       backgroundColor: AppColors.of(context).canvas,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(34))),
       clipBehavior: Clip.antiAlias,
-      builder: (_) => QuickSheet(app: app, here: here, fly: fly),
+      builder: (_) => QuickSheet(app: app, here: here, fly: fly, search: search),
     );
 
 /// Breite Fenster (Mac, Tablet): dasselbe Menü als schwebende Karte.
-Future<Object?> _wideSheet(BuildContext context, AppController app, List<PageActionHandle> here, bool fly) => showDialog<Object>(
+Future<Object?> _wideSheet(BuildContext context, AppController app, List<PageActionHandle> here, bool fly, bool search) => showDialog<Object>(
       context: context,
       builder: (ctx) => Dialog(
         alignment: Alignment.bottomCenter,
@@ -283,7 +320,7 @@ Future<Object?> _wideSheet(BuildContext context, AppController app, List<PageAct
         elevation: 12,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(38)),
         clipBehavior: Clip.antiAlias,
-        child: SizedBox(width: 540, child: Padding(padding: const EdgeInsets.only(top: 18), child: QuickSheet(app: app, here: here, fly: fly))),
+        child: SizedBox(width: 540, child: Padding(padding: const EdgeInsets.only(top: 18), child: QuickSheet(app: app, here: here, fly: fly, search: search))),
       ),
     );
 
@@ -345,6 +382,7 @@ class QuickRail extends StatelessWidget {
         btn(Icons.space_dashboard_outlined, tr('Dashboard'), on: home, onTap: onHome),
         const SizedBox(height: 6),
         for (final g in groups.take(groups.length - 1)) ...[group(g), const SizedBox(height: 6)],
+        btn(Icons.timeline, tr('Zeitlauf'), badge: app.bellCount > 0 ? '${app.bellCount}' : null, onTap: () => openSection(context, AppSection.inbox)),
         const Spacer(),
         // Modell (Punkt = Zustand) – früher oben in „Alle Sachen“
         Builder(builder: (context) {

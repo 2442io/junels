@@ -148,6 +148,26 @@ List<TimelineItem> collectTimeline(AppController app) {
   return out;
 }
 
+/// Einen Eintrag öffnen (von den Bereichsseiten aus).
+void openTimelineItem(BuildContext context, TimelineItem i) {
+  final app = AppScope.read(context);
+  void chat(Conversation c) {
+    Navigator.of(context).popUntil((r) => r.isFirst);
+    app.selectConversation(c);
+    ShellControls.goSection?.call(AppSection.chat);
+  }
+
+  switch (i.data) {
+    case final FeedRun r:
+      app.markFeedRead(r.entries);
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => _RunPage(id: i.id, title: FeedRunCard.titleOf(r.origin))));
+    case final Conversation c:
+      chat(c);
+    case _:
+      openSection(context, AppSection.inbox);
+  }
+}
+
 /// Was noch kommt, das Nächste zuerst.
 List<TimelineNext> collectNext(AppController app, DateTime now) {
   final e = app.nextEvent;

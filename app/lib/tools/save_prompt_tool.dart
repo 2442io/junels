@@ -15,8 +15,8 @@ class SavePromptTool extends AgentTool {
   /// Was die Antwort dem Nutzer sagen muss: wo es liegt, wie man es startet – und den Text selbst.
   static String savedNote({required String title, required String text, String? command, bool isNew = true, String schedule = '', bool internet = false}) {
     final where = command != null
-        ? 'als Skill – zu finden unter Skills (Schnellmenü → Skills, Reiter „Skills“), im Chat starten mit /$command'
-        : 'als geplante Aufgabe ($schedule) – zu finden unter Skills (Schnellmenü → Skills, Reiter „Geplant“)';
+        ? 'als Skill – zu finden unter Skills (Menü: Agent → Skills, Reiter „Skills“), im Chat starten mit /$command'
+        : 'als geplante Aufgabe ($schedule) – zu finden unter Skills (Menü: Agent → Skills, Reiter „Geplant“)';
     return '${isNew ? 'Gespeichert' : 'Aktualisiert'}: „$title“ $where${internet ? ', Internet erlaubt' : ''}. '
         'Nenne dem Nutzer genau diesen Ort (einen Bereich „Meine Prompts“ gibt es nicht) und zeig ihm den gespeicherten Text:\n$text';
   }
