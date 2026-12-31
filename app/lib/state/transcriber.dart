@@ -444,7 +444,7 @@ class MeetingTranscriber extends ChangeNotifier {
   String get text => doc.interview();
 
   /// Mitschrift in einen neuen Chat: Mitschrift (zum Nachbearbeiten), Text, Aufnahme;
-  /// danach fasst der Agent zusammen und stellt Rückfragen.
+  /// danach kommen Zusammenfassung und Todos darüber.
   Future<Conversation?> toChat({String title = ''}) async {
     if (lines.isEmpty) return null;
     final now = DateTime.now();
@@ -490,12 +490,8 @@ class MeetingTranscriber extends ChangeNotifier {
     speakers.clear();
     _start = null;
     notifyListeners();
-    // Gleich auswerten: Zusammenfassung + Rückfragen; Word auf Wunsch
-    unawaited(app.send('Werte die Mitschrift oben aus: kurze Zusammenfassung (Thema, Teilnehmende, wichtigste Punkte, '
-        'Entscheidungen, Aufgaben mit Zuständigen und Fristen). Die Sprecher sind automatisch erkannt'
-        '${t.usedSpeakers.length > 1 ? ' (${t.usedSpeakers.map(t.speakerName).join(', ')})' : ''} – wenn aus dem Gespräch hervorgeht, '
-        'wie jemand heißt, sag es mir. Stelle mir danach bis zu 3 Rückfragen zu Unklarem (z. B. wer etwas übernimmt, Namen, Termine). '
-        'Biete am Ende an, alles als Word-Dokument abzulegen.'));
+    // Gleich auswerten: Zusammenfassung und Todos kommen über das Original in dieselbe Nachricht
+    unawaited(app.analyseMeeting(c, c.entries.first));
     return c;
   }
 }

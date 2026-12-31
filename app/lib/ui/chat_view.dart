@@ -51,6 +51,7 @@ import 'scan.dart';
 import 'timeline_page.dart';
 import 'theme.dart';
 import 'junels_figure.dart';
+import 'meeting_card.dart';
 import 'quick_menu.dart';
 import 'today_view.dart';
 import 'guide_stage.dart' show ChatDense;
@@ -1257,7 +1258,9 @@ class _AssistantMessage extends StatelessWidget {
                 ),
               ]),
             ),
-          if (entry.text.isNotEmpty && shaped)
+          if (isMeeting(entry))
+            MeetingCard(key: ValueKey('m-${entry.time.microsecondsSinceEpoch}'), entry: entry)
+          else if (entry.text.isNotEmpty && shaped)
             AnswerBody(
               entry: entry,
               text: cleaned,
@@ -1293,7 +1296,7 @@ class _AssistantMessage extends StatelessWidget {
                   : null,
             ),
           // Gesammelte Rückfragen: gleich hier beantworten, alles auf einmal
-          if (!live && index == (AppScope.of(context).current?.entries.length ?? 0) - 1)
+          if (!live && !isMeeting(entry) && index == (AppScope.of(context).current?.entries.length ?? 0) - 1)
             if (bundledQuestions(cleaned) case final qs when qs.isNotEmpty) _QuestionsForm(key: ValueKey('q-${entry.time.microsecondsSinceEpoch}'), questions: qs),
           if (entry.cards.isNotEmpty && !(shaped && (entry.view == OutputView.cards || entry.view == OutputView.table)))
             ResultCarousel(
@@ -1316,10 +1319,10 @@ class _AssistantMessage extends StatelessWidget {
                 Expanded(child: Text(entry.error!, style: TextStyle(color: scheme.onErrorContainer))),
               ]),
             ),
-          if (entry.files.isNotEmpty) FileGallery(entry.files),
+          if (entry.files.isNotEmpty && !isMeeting(entry)) FileGallery(entry.files),
           if (!live && entry.files.any(isImageFile)) _ImageVersionStrip(entry: entry),
           if (!live && entry.sources.isNotEmpty) _Sources(entry.sources),
-          if (!live && entry.text.isNotEmpty && entry.error == null && index == (AppScope.of(context).current?.entries.length ?? 0) - 1)
+          if (!live && !isMeeting(entry) && entry.text.isNotEmpty && entry.error == null && index == (AppScope.of(context).current?.entries.length ?? 0) - 1)
             _FollowUps(entry: entry),
           if (!live &&
               entry.cloudOffer &&

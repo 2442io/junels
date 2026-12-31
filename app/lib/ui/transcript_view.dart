@@ -361,8 +361,8 @@ class _TranscriptViewerPageState extends State<TranscriptViewerPage> {
     await t.save();
     app.current = conv;
     app.refreshUi();
-    unawaited(app.send('Ich habe die Mitschrift korrigiert. Sprecher: ${t.usedSpeakers.map(t.speakerName).join(', ')}. '
-        'Bitte nutze ab jetzt diese Fassung (Zusammenfassung und Aufgaben mit den richtigen Namen):\n\n${t.interview()}'));
+    final e = conv.entries.firstWhere((e) => e.files.contains(widget.path));
+    unawaited(app.analyseMeeting(conv, e, original: t.interview(markdown: true)));
     if (mounted) Navigator.of(context).pop();
   }
 
@@ -448,8 +448,8 @@ class _TranscriptViewerPageState extends State<TranscriptViewerPage> {
               Expanded(
                 child: FilledButton.icon(
                   onPressed: _toChat,
-                  icon: const Icon(Icons.send_outlined),
-                  label: Text(tr('Korrigiert an den Chat')),
+                  icon: const Icon(Icons.auto_awesome_outlined),
+                  label: Text(tr('Neu auswerten')),
                 ),
               ),
             ]),

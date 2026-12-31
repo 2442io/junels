@@ -111,7 +111,7 @@ List<TimelineItem> collectTimeline(AppController app) {
       id: 'chat:${x.id}',
       kind: x.icon == 'post' || x.title.startsWith('Mitschrift') ? 'mitschrift' : (voice ? 'gespräch' : 'chat'),
       title: locked ? tr('Privater Chat') : tr(x.title),
-      text: locked ? '' : (last.error ?? _snip(last.text)),
+      text: locked ? '' : (last.error ?? _snip(switch (last.meeting?['summary']) { final String t when t.isNotEmpty => t, _ => last.text })),
       time: x.updated,
       fresh: hint == ChatHint.answer || hint == ChatHint.question || hint == ChatHint.error,
       problem: hint == ChatHint.error,

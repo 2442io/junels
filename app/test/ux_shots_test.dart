@@ -33,6 +33,7 @@ import 'package:offline_agent/ui/change_view.dart';
 import 'package:offline_agent/ui/job_panel.dart';
 import 'package:offline_agent/ui/first_task.dart';
 import 'package:offline_agent/state/update_service.dart';
+import 'package:offline_agent/state/meeting_notes.dart';
 import 'package:offline_agent/ui/timeline_page.dart';
 import 'package:offline_agent/ui/sidebar.dart';
 import 'package:offline_agent/ui/skills_page.dart';
@@ -233,6 +234,35 @@ void _timelineDemo() {
     InboxItem(id: 'z-r1', kind: NotifyKind.erinnerung, title: _t('Zahnarzt'), body: '', at: day(-1, 9), due: day(-1, 9)),
     InboxItem(id: 'z-r2', kind: NotifyKind.erinnerung, title: _t('Müll rausstellen'), body: '', at: day(-1, 18), due: day(-1, 18)),
     InboxItem(id: 'z-r3', kind: NotifyKind.erinnerung, title: _t('Pickerl erneuern'), body: '', at: day(-12, 9), due: day(-12, 9)),
+  ]);
+}
+
+void _meetingDemo() {
+  if (app.conversations.any((c) => c.id == 'ms')) return;
+  final t = DateTime.now();
+  final original = [
+    '[00:05] **Anna**: ${_t('Dann legen wir los. Heute geht es um den Relaunch der Webseite und den Folder für die Messe.')}',
+    '[00:31] **Max**: ${_t('Die Texte sind fast fertig. Ich schick dir das Angebot an die Druckerei bis Freitag.')}',
+    '[01:12] **Anna**: ${_t('Gut. Start ist am 15. Februar, das Budget bleibt bei 4.800 Euro.')}',
+    '[02:40] **Lena**: ${_t('Ich buche nächste Woche den Fotografen. Wer kümmert sich um den Newsletter?')}',
+    '[03:15] **Anna**: ${_t('Das klären wir noch.')}',
+    '[04:02] **Max**: ${_t('Letzter Satz: Bitte prüft bis morgen das Logo.')}',
+  ].join('\n\n');
+  final n = MeetingNotes(
+    summary: _t('Anna, Max und Lena planen den Relaunch der Webseite und den Folder für die Messe. Die Texte sind fast fertig.\n\n- Start am **15. Februar**\n- Budget bleibt bei **4.800 Euro**\n- Fotos macht ein externer Fotograf'),
+    todos: [
+      MeetingTodo(id: 'd1', text: _t('Angebot an die Druckerei schicken'), who: 'Max', when: _t('bis Freitag'), due: DateTime(t.year, t.month, t.day + 1, 9), stamp: '00:31'),
+      MeetingTodo(id: 'd2', text: _t('Fotografen buchen'), who: 'Lena', when: _t('nächste Woche'), due: DateTime(t.year, t.month, t.day + 5, 9), stamp: '02:40'),
+      MeetingTodo(id: 'd3', text: _t('Logo prüfen'), who: _t('alle'), when: _t('bis morgen'), stamp: '04:02'),
+    ],
+    questions: [_t('Wer kümmert sich um den Newsletter?')],
+  );
+  final head = '📝 **Jour fixe Relaunch** · 04:20 · 68 ${_t('Wörter')} · 3 ${_t('Sprecher')}';
+  app.conversations.addAll([
+    Conversation(id: 'ms', title: 'Jour fixe Relaunch', icon: 'post', updated: t, seen: t)
+      ..entries.add(ChatEntry(role: 'assistant', skill: 'Mitschrift', time: t, text: composeMeeting(head, n, original), files: ['/tmp/x.mitschrift.json'])..meeting = n.toJson()),
+    Conversation(id: 'ms0', title: 'Mitschrift 3.12.', icon: 'post', updated: t, seen: t)
+      ..entries.add(ChatEntry(role: 'assistant', skill: 'Mitschrift', time: t, text: '$head\n\n$original', files: ['/tmp/x.mitschrift.json'])),
   ]);
 }
 
@@ -1096,6 +1126,11 @@ void main() {
       for (final k in ['b83_langer_auftrag', 'b83b_aufgeklappt', 'b83c_gewechselt']) k: (const Size(412, 860), home(chat: 'lang')),
       'b83d_mac': (const Size(1440, 900), home(chat: 'lang')),
       'b84_skill_whatsapp': (const Size(412, 860), home(chat: 'wa')),
+      for (final k in ['b85_mitschrift', 'b85b_original']) k: (const Size(412, 1300), home(chat: 'ms')),
+      'b85c_alt': (const Size(412, 860), home(chat: 'ms0')),
+      'b85d_dialog': (const Size(412, 860), home(chat: 'ms')),
+      'b85e_klein': (const Size(320, 1300), home(chat: 'ms')),
+      'b85f_mac': (const Size(1440, 1000), home(chat: 'ms')),
       // Zeitlauf: zu, aufgeklappt, schmal, am Mac, Ergebnis
       for (final k in ['b80_zeitlauf', 'b80b_offen', 'b80c_monat', 'b80e_suche']) k: (const Size(412, 1100), const TimelinePage()),
       'b80d_klein': (const Size(320, 800), const TimelinePage()),
@@ -1201,6 +1236,7 @@ void main() {
             ..updated = DateTime.now()
             ..guide = g.toJson();
         },
+      for (final k in ['b85_mitschrift', 'b85b_original', 'b85c_alt', 'b85d_dialog', 'b85e_klein', 'b85f_mac']) k: _meetingDemo,
       'b84_skill_whatsapp': () {
         final t = DateTime.now();
         const msg = 'Guten Morgen! Draußen ist es heute ganz schön kalt mit -4 Grad. Ich hoffe, dein Arbeitstag vergeht schnell. Schönen Tag!';
@@ -1349,6 +1385,30 @@ void main() {
       'b83_langer_auftrag': () async {
         // ignore: avoid_print
         print('Bild-Langer Auftrag: ${find.textContaining('Kurz gesagt', findRichText: true).hitTestable().evaluate().isNotEmpty ? 'ok' : 'FEHLT error'}');
+      },
+      'b85b_original': () async {
+        Future<void> go(Finder f) async {
+          await tester.ensureVisible(f);
+          await tester.pump(const Duration(milliseconds: 100));
+          await tester.tap(f);
+          for (var i = 0; i < 8; i++) {
+            await tester.pump(const Duration(milliseconds: 60));
+          }
+        }
+
+        await go(find.text('Übernehmen').first);
+        final conv = app.conversations.firstWhere((c) => c.id == 'ms');
+        final t = MeetingNotes.fromJson(conv.entries.first.meeting).todos.first;
+        final took = t.added && app.notifier.todo(t.id)?.title == t.text;
+        await go(find.byType(Checkbox).first);
+        final done = app.notifier.todo(t.id)?.done == true;
+        await go(find.byIcon(Icons.format_quote).last);
+        // ignore: avoid_print
+        print('Bild-Mitschrift: übernommen $took, abgehakt $done, Original ${find.textContaining('Letzter Satz').evaluate().isNotEmpty} ${took && done && find.textContaining('Letzter Satz').evaluate().isNotEmpty ? 'ok' : 'FEHLT error'}');
+      },
+      'b85d_dialog': () async {
+        await tester.tap(find.textContaining('Angebot an die Druckerei').hitTestable().last);
+        await tester.pump(const Duration(milliseconds: 400));
       },
       'b83b_aufgeklappt': () => tester.tap(find.text('Ganz anzeigen').hitTestable().first),
       'b83c_gewechselt': () async {

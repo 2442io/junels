@@ -3,6 +3,7 @@
 
 import 'dart:async';
 import 'package:offline_agent/state/smtp.dart';
+import 'package:offline_agent/state/meeting_notes.dart';
 import 'package:offline_agent/state/timeline.dart';
 import 'package:offline_agent/state/computer_use.dart';
 import 'package:offline_agent/state/menu_hint.dart';
@@ -257,6 +258,73 @@ void main() {
       expect(claimsNews('nvidia Aktien'), isTrue);
       expect(claimsNews('Tägliche Tech-News Zusammenfassung'), isTrue);
       expect(claimsNews('Trinken erinnern'), isFalse);
+    });
+  });
+
+  group('Mitschrift: Zusammenfassung, Todos, Original', () {
+    final day = DateTime(2026, 12, 31, 10); // Donnerstag
+    const original = '[00:05] **Anna**: Wir starten im Februar.\n\n[00:31] **Max**: Ich schick dir bis Freitag das Angebot.\n\n[1:02:10] ♪ Musik';
+    const old = '📝 **Jour fixe** · 1:02:20 · 14 Wörter · 2 Sprecher\n\n$original';
+    test('Antwort des Modells lesen', () {
+      final n = parseMeeting('**ZUSAMMENFASSUNG:**\nEs ging um den Relaunch.\n- Start im Februar\n\n## AUFGABEN:\n- Angebot schicken | Max | bis Freitag | [00:31]\n'
+          '- [ ] Texte schreiben | - | | 07:77\n- Angebot schicken. | Max | | \n- keine\n\nFRAGEN:\n- Wer macht das Design?\n- keine', recorded: day, stamps: {'00:05', '00:31', '1:02:10'});
+      expect(n.summary, 'Es ging um den Relaunch.\n- Start im Februar');
+      expect([for (final t in n.todos) (t.text, t.who, t.when, t.stamp)], [('Angebot schicken', 'Max', 'bis Freitag', '00:31'), ('Texte schreiben', '', '', '')]);
+      expect(n.todos.first.due, DateTime(2027, 1, 1, 9));
+      expect(n.questions, ['Wer macht das Design?']);
+      expect(parseMeeting('AUFGABEN:\n- keine\nFRAGEN:\n- keine', recorded: day).todos, isEmpty);
+      expect(parseMeeting('Nur Text ohne Aufbau.', recorded: day).summary, 'Nur Text ohne Aufbau.');
+    });
+    test('Zusammenfassung oben, Original unverändert darunter, auch nach mehrfachem Auswerten', () {
+      expect(meetingOriginal(old), original);
+      final n = MeetingNotes(summary: 'Kurz.', todos: [MeetingTodo(id: '1', text: 'Angebot', who: 'Max', when: 'bis Freitag')]);
+      final once = composeMeeting(meetingHead(old), n, meetingOriginal(old));
+      expect(once.indexOf('Kurz.') < once.indexOf('Wir starten'), isTrue);
+      expect(meetingOriginal(once), original);
+      expect(composeMeeting(meetingHead(once), n, meetingOriginal(once)), once);
+      final b = originalBlocks(original);
+      expect([for (final x in b) (x.stamp, x.who)], [('00:05', 'Anna'), ('00:31', 'Max'), ('1:02:10', '')]);
+      expect(b[1].text, 'Ich schick dir bis Freitag das Angebot.');
+      final back = MeetingNotes.fromJson((jsonDecode(jsonEncode(n.toJson())) as Map).cast());
+      expect((back.summary, back.todos.single.who, back.todos.single.added), ('Kurz.', 'Max', false));
+    });
+    test('Lange Gespräche verlieren beim Teilen kein Wort', () {
+      final long = [for (var i = 0; i < 300; i++) '[00:10] **Anna**: Satz Nummer $i mit etwas Text.'].join('\n\n');
+      final parts = meetingChunks(long, 2000);
+      expect(parts.length > 5 && parts.every((p) => p.length <= 2002), isTrue);
+      expect(parts.join('\n\n'), long);
+      final one = List.filled(900, 'Wort').join(' ');
+      expect(meetingChunks(one, 500).join(' '), one);
+    });
+    test('Übernommene und eigene Todos bleiben beim neuen Auswerten', () {
+      final m = mergeTodos([MeetingTodo(id: 'a', text: 'Angebot', added: true), MeetingTodo(id: 'b', text: 'Alt'), MeetingTodo(id: 'own-1', text: 'Meins')],
+          [MeetingTodo(id: 'c', text: 'angebot.'), MeetingTodo(id: 'd', text: 'Neu')]);
+      expect([for (final t in m) t.id], ['a', 'own-1', 'd']);
+    });
+    test('Fristen aus dem Wortlaut', () {
+      final want = <String, DateTime?>{
+        'bis Freitag': DateTime(2027, 1, 1, 9), 'morgen um 14 Uhr': DateTime(2027, 1, 1, 14), 'übermorgen': DateTime(2027, 1, 2, 9), 'heute 17:30': DateTime(2026, 12, 31, 17, 30),
+        'nächste Woche': DateTime(2027, 1, 4, 9), 'Mittwoch nächster Woche': DateTime(2027, 1, 6, 9), 'Donnerstag': DateTime(2027, 1, 7, 9), 'bis 15. Jänner': DateTime(2027, 1, 15, 9),
+        'am 12.2. um 8:15': DateTime(2027, 2, 12, 8, 15), 'in zwei Wochen': DateTime(2027, 1, 14, 9), '2027-03-01': DateTime(2027, 3, 1, 9), 'Ende des Monats': DateTime(2026, 12, 31, 9),
+        'next Monday': DateTime(2027, 1, 4, 9), 'bald': null, '': null, 'am 45.13.': null,
+      };
+      for (final MapEntry(:key, :value) in want.entries) {
+        expect(spokenDue(key, day), value, reason: key);
+      }
+    });
+    test('Mehrere Todos eines Chats bleiben beim Abgleich verschiedene Sachen', () async {
+      final dir = Directory.systemTemp.createTempSync('todo');
+      final a = Notifier(File('${dir.path}/a.json'), NotifySettings.new), b = Notifier(File('${dir.path}/b.json'), NotifySettings.new);
+      await a.addTodo('1', 'Angebot', '', target: 'c');
+      await b.addTodo('2', 'Texte', '', target: 'c');
+      for (final MapEntry(:key, :value) in a.exportSync().entries) {
+        b.applySync(key.substring(5), (jsonDecode(value) as Map).cast());
+      }
+      expect(b.items.length, 2);
+      b.markDone(b.todo('1')!);
+      a.applySync(a.todo('1')!.id, (jsonDecode(b.exportSync()['note:${a.todo('1')!.id}']!) as Map).cast());
+      expect(a.todo('1')!.done, isTrue);
+      await Future<void>.delayed(const Duration(milliseconds: 500));
     });
   });
 

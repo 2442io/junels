@@ -378,6 +378,9 @@ class ChatEntry {
   /// Daten für die animierte Wetterkarte (Ort, Tag, Temperaturen, Vorschau)
   Map<String, dynamic>? weather;
 
+  /// Auswertung einer Mitschrift (MeetingNotes: Zusammenfassung, Todos, offene Fragen); das Original steht in [text]
+  Map<String, dynamic>? meeting;
+
   /// Bericht eines Begleiten-Laufs: was Belvin getan und entschieden hat ({n, was, warum, ergebnis, art})
   List<Map<String, String>>? report;
 
@@ -429,6 +432,7 @@ class ChatEntry {
         if (report != null && report!.isNotEmpty) 'report': report,
         if (changes != null && changes!.isNotEmpty) 'changes': changes,
         if (team != null) 'team': team,
+        if (meeting != null) 'meeting': meeting,
         if (apps != null && apps!.isNotEmpty) 'apps': apps,
         if (crew != null) 'crew': crew,
         if (helpStep != null) 'helpStep': helpStep,
@@ -498,6 +502,7 @@ class ChatEntry {
         ..crew = j['crew'] as String?
         ..helpStep = (j['helpStep'] as num?)?.toInt()
         ..team = (j['team'] as Map?)?.cast<String, dynamic>()
+        ..meeting = (j['meeting'] as Map?)?.cast<String, dynamic>()
         ..shown = j['shown'] as String?
         ..review = (j['review'] as Map?)?.cast<String, dynamic>()
         ..facts = (j['facts'] as Map?)?.cast<String, dynamic>();

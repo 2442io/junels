@@ -14,6 +14,14 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.265.0', [
+    'Mitschrift: Oben steht die Zusammenfassung, darunter das ganze Original zum Nachlesen, mit Sprechern und Zeitmarken',
+    'Neu: Todos aus der Mitschrift. Belvin schlägt sie mit Zuständigen und Frist vor, du übernimmst einzelne oder alle',
+    'Übernommene Todos stehen im Zeitlauf, mit Frist als Erinnerung. Abhaken geht dort und in der Mitschrift',
+    'Aus jeder Stelle im Original machst du mit einem Tipp ein eigenes Todo. Umgekehrt zeigt ein Todo, wo es im Gespräch vorkam',
+    'Lange Gespräche liest Belvin Teil für Teil, damit nichts abgeschnitten wird',
+    'Ältere Mitschriften: „Zusammenfassung und Todos erstellen“ holt das nach',
+  ]),
   ('1.264.1', [
     'Skills, die eine WhatsApp schreiben, legen sie jetzt als Karte vor: ansehen, bearbeiten, in WhatsApp öffnen. Wetterbericht und Ankündigungen stehen nicht mehr dazwischen',
     'Findet Belvin den Kontakt nicht, liegt die Nachricht trotzdem bereit. Den Empfänger wählst du in WhatsApp',

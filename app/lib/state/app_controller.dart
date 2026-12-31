@@ -70,6 +70,7 @@ import 'smtp.dart';
 import 'vault.dart';
 import 'native_files.dart';
 import 'voice_service.dart';
+import 'meeting_notes.dart';
 
 enum InternetMode {
   off('Internet aus'),
@@ -163,7 +164,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     final seen = !c.updated.isAfter(c.seen);
     notifier.settle(
       read: (i) => seen && i.target == c.id && (i.kind == NotifyKind.ergebnis || i.kind == NotifyKind.info || i.kind == NotifyKind.warnung),
-      done: (i) => !open && i.kind == NotifyKind.aktion && i.target == c.id,
+      done: (i) => !open && i.kind == NotifyKind.aktion && i.target == c.id && !i.source.startsWith('todo:'),
     );
   }
 
@@ -13181,6 +13182,109 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     final out = await _exclusive('improve-prompt', () => _plainAsk(eng, request ?? improvePromptRequest(draft, name: name), maxTokens: 900));
     final t = cleanImprovedPrompt(out);
     return t.length < 20 ? null : t;
+  }
+
+  // ------------------------------------------------- Mitschrift auswerten
+
+  /// Läuft gerade (Chat-Id → Stand, z. B. „Teil 2 von 5“).
+  final Map<String, String> meetingRuns = {};
+
+  Future<void> _saveMeeting(Conversation conv, ChatEntry e, MeetingNotes n, {String? original}) async {
+    final first = e.text;
+    e.meeting = n.toJson();
+    e.text = composeMeeting(meetingHead(first), n, original ?? meetingOriginal(first));
+    conv.updated = DateTime.now();
+    if (current?.id == conv.id) conv.seen = conv.updated;
+    await storage.saveConversation(conv);
+    notifyListeners();
+  }
+
+  /// Zusammenfassung und Todos zur Mitschrift [e]. Das Original bleibt darunter stehen. [extra]: Angaben des Nutzers
+  /// (Namen, Zuständige). Lange Gespräche werden Teil für Teil gelesen, damit nichts abgeschnitten wird.
+  Future<void> analyseMeeting(Conversation conv, ChatEntry e, {String? extra, String? original}) async {
+    if (meetingRuns.containsKey(conv.id)) return;
+    final notes = MeetingNotes.fromJson(e.meeting);
+    if (extra != null && extra.trim().isNotEmpty) notes.extra = [notes.extra, extra.trim()].where((x) => x.isNotEmpty).join('\n');
+    notes.error = '';
+    meetingRuns[conv.id] = '';
+    await _saveMeeting(conv, e, notes, original: original);
+    void at(String s) {
+      meetingRuns[conv.id] = s;
+      notifyListeners();
+    }
+
+    AgentBackend? used;
+    try {
+      await _exclusive(conv.id, () async {
+        // Mitschriften bleiben am Gerät, außer der Chat ist fest auf Cloud oder eigenen Server gestellt
+        final (eng, via, _) = await _backendFor(conv, routing: routingOf(conv) == 'hybrid' ? 'local' : null, forceStrong: true);
+        if (eng == null) throw Exception(tr('Kein Modell bereit.'));
+        used = eng;
+        final text = meetingOriginal(e.text);
+        final stamps = {for (final b in originalBlocks(text)) if (b.stamp.isNotEmpty) b.stamp};
+        MeetingNotes read(String out) => parseMeeting(out, recorded: e.time, stamps: stamps, newId: newId);
+        // Platz für Anleitung und Antwort freihalten
+        final room = math.max(900, eng.contextSize - 2300);
+        final tokens = await eng.countTokens(text);
+        MeetingNotes found;
+        if (tokens <= room) {
+          at(tr('Liest das Gespräch …'));
+          found = read(await _plainAsk(eng, meetingPrompt(text, extra: notes.extra), maxTokens: 1500));
+        } else {
+          final perToken = text.length / math.max(1, tokens);
+          final parts = meetingChunks(text, (math.min(room, 6000) * perToken * 0.9).floor());
+          final todos = <MeetingTodo>[];
+          var sum = <String>[];
+          for (final (i, p) in parts.indexed) {
+            at('${tr('Liest Teil')} ${i + 1} ${tr('von')} ${parts.length} …');
+            final x = read(await _plainAsk(eng, meetingPartPrompt(p, i + 1, parts.length, extra: notes.extra), maxTokens: 1100));
+            todos.addAll(mergeTodos(const [], x.todos).where((t) => !todos.any((o) => o.text.toLowerCase() == t.text.toLowerCase())));
+            if (x.summary.isNotEmpty) sum.add(x.summary);
+          }
+          // Sehr lange Gespräche: die Notizen selbst nochmals verdichten, bis sie Platz haben
+          for (var round = 0; round < 3 && sum.length > 1 && await eng.countTokens(sum.join('\n\n')) > room; round++) {
+            at(tr('Fasst zusammen …'));
+            final next = <String>[];
+            for (final p in meetingChunks(sum.join('\n\n'), (math.min(room, 6000) * perToken * 0.9).floor())) {
+              next.add(read(await _plainAsk(eng, meetingJoinPrompt(p, extra: notes.extra), maxTokens: 900)).summary);
+            }
+            sum = next;
+          }
+          at(tr('Fasst zusammen …'));
+          found = read(await _plainAsk(eng, meetingJoinPrompt(sum.join('\n\n'), extra: notes.extra), maxTokens: 1200))
+            ..todos.clear()
+            ..todos.addAll(todos);
+        }
+        if (found.summary.length < 10) throw Exception(tr('Das Modell hat keine Zusammenfassung geliefert.'));
+        final done = MeetingNotes(summary: found.summary, todos: mergeTodos(MeetingNotes.fromJson(e.meeting).todos, found.todos), questions: found.questions, extra: notes.extra);
+        e.via = via;
+        await _saveMeeting(conv, e, done);
+      });
+    } catch (x) {
+      appLog('Mitschrift', 'Auswertung: $x', error: true);
+      await _saveMeeting(conv, e, MeetingNotes.fromJson(e.meeting)..error = '$x'.replaceFirst('Exception: ', ''));
+    } finally {
+      if (used case final RemoteBackend b) b.close();
+      meetingRuns.remove(conv.id);
+      notifyListeners();
+    }
+  }
+
+  /// Todos einer Mitschrift ändern und speichern.
+  Future<void> editMeeting(Conversation conv, ChatEntry e, void Function(MeetingNotes n) change) async {
+    final n = MeetingNotes.fromJson(e.meeting);
+    change(n);
+    await _saveMeeting(conv, e, n);
+  }
+
+  /// Todo übernehmen (oder ein übernommenes nach dem Bearbeiten auffrischen): steht dann im Zeitlauf, mit Frist als Erinnerung.
+  Future<void> takeTodo(Conversation conv, ChatEntry e, MeetingTodo t) async {
+    await notifier.addTodo(t.id, t.text, [if (t.who.isNotEmpty) t.who, '${tr('aus')} „${conv.title}“'].join(' · '), due: t.due, target: conv.id);
+    await editMeeting(conv, e, (n) {
+      final i = n.todos.indexWhere((x) => x.id == t.id);
+      t.added = true;
+      i < 0 ? n.todos.add(t) : n.todos[i] = t;
+    });
   }
 
   /// Einfache Anfrage ans Modell ohne Werkzeuge (Kontrolle, Nachbessern).

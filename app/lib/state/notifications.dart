@@ -299,6 +299,50 @@ class Notifier extends ChangeNotifier {
     await BackgroundWork.notify(t, b, conversationId: target, kind: kind.name, id: id, actions: actions);
   }
 
+  // ------------------------------------------------- Todos (z. B. aus einer Mitschrift)
+
+  static String todoSource(String id) => 'todo:$id';
+  InboxItem? todo(String id) => items.where((i) => i.source == todoSource(id)).firstOrNull;
+
+  /// Todo in den Zeitlauf legen: mit Frist als Erinnerung zu dieser Zeit, sonst als offene Aufgabe (ohne Push).
+  Future<InboxItem> addTodo(String id, String title, String body, {DateTime? due, String? target}) async {
+    final old = todo(id);
+    if (old != null) {
+      items.remove(old);
+      if (old.nativeId != null) await BackgroundWork.cancelNotify(old.nativeId!);
+    }
+    final now = DateTime.now();
+    final later = due != null && due.isAfter(now);
+    final item = InboxItem(
+      id: old?.id ?? '${now.microsecondsSinceEpoch}',
+      kind: due != null ? NotifyKind.erinnerung : NotifyKind.aktion,
+      title: title,
+      body: body,
+      at: later ? due : now,
+      due: later ? due : null,
+      target: target,
+      source: todoSource(id),
+      read: true, // selbst angelegt: nichts Neues
+    );
+    items.insert(0, item);
+    if (later) {
+      item.nativeId = 'rem-${item.id}';
+      await BackgroundWork.notify(title, body, conversationId: target, at: due, kind: item.kind.name, id: item.nativeId);
+    }
+    _changed();
+    return item;
+  }
+
+  void removeTodo(String id) {
+    final i = todo(id);
+    if (i == null) return;
+    if (i.nativeId != null) unawaited(BackgroundWork.cancelNotify(i.nativeId!));
+    remove(i);
+  }
+
+  /// Wieder offen (Häkchen weg).
+  void reopen(InboxItem i) => undoDone(i, done: false, read: true);
+
   // ------------------------------------------------- Abgleich zwischen den eigenen Geräten
 
   /// Der Nutzer hat an einer Meldung etwas geändert (gelesen, erledigt, archiviert, gelöscht …) –
@@ -322,6 +366,7 @@ class Notifier extends ChangeNotifier {
   InboxItem? twinOf(NotifyKind kind, String title, String? target, DateTime at, {bool localOnly = false}) => items
       .where((i) =>
           i.kind == kind &&
+          !i.source.startsWith('todo:') &&
           (!localOnly || !i.synced) &&
           ((target != null && i.target == target && i.at.difference(at).abs() < const Duration(hours: 6)) ||
               (i.title == title && i.at.difference(at).abs() < const Duration(hours: 2))))
@@ -353,7 +398,9 @@ class Notifier extends ChangeNotifier {
       _save();
       return;
     }
-    final twin = twinOf(r.kind, r.title, r.target, r.at, localOnly: true);
+    final twin = r.source.startsWith('todo:')
+        ? items.where((i) => i.source == r.source).firstOrNull
+        : twinOf(r.kind, r.title, r.target, r.at, localOnly: true);
     if (twin == null) {
       items.add(r..synced = true);
       items.sort((a, b) => b.at.compareTo(a.at));

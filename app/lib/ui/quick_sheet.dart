@@ -75,8 +75,8 @@ List<NextThing> nextThings(AppController app, AppColors c) {
           open: (ctx) => toChat(ctx, conv.id),
           drop: _endGuide(app, conv)),
     for (final i in app.notifier.visible.where((i) => i.waiting))
-      i.kind == NotifyKind.erinnerung
-          ? NextThing('note:${i.id}', tr('Erinnerung'), i.title, tr('Erledigt'), run: () => app.notifier.markDone(i), item: i)
+      i.kind == NotifyKind.erinnerung || i.source.startsWith('todo:')
+          ? NextThing('note:${i.id}', tr(i.kind == NotifyKind.erinnerung ? 'Erinnerung' : 'Todo'), i.title, tr('Erledigt'), run: () => app.notifier.markDone(i), item: i)
           : NextThing('note:${i.id}', tr('Zu tun'), i.title, tr('Ansehen'), open: (ctx) => openSection(ctx, AppSection.inbox), item: i),
     for (final n in app.memory.pending)
       NextThing('mem:${n.text}', tr('Soll ich mir das merken?'), n.text, tr('Merken'), run: () => app.confirmMemory(n), drop: (tr('Nicht merken'), () => app.removeMemory(n), null)),
