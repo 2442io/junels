@@ -608,8 +608,13 @@ class BrowserTool extends AgentTool {
           await Future<void>.delayed(const Duration(milliseconds: 1500));
         }
         // text = worum es geht (z. B. „News zu Anthropic“): passende Einträge zuerst
-        final r = await _snapshot(d, focus: text.trim());
-        if (text.trim().isNotEmpty && parseResultCards(r).isNotEmpty) ctx.answerNow = true;
+        // „im Bereich Sport“, „Sportseite, Fußball-News“: über das Menü der Seite dorthin – die Startseite beantwortet das nicht
+        final way = dest.path.isEmpty || dest.path == '/' ? await _toSection(d, '${ctx.userRequest} $text') : const <String>[];
+        final r = await _snapshot(d,
+            focus: way.isEmpty ? text.trim() : '',
+            long: true,
+            note: way.isEmpty ? '' : 'Rubrik geöffnet: ${way.join(' → ')}. Das ist ihr Inhalt.');
+        if ((text.trim().isNotEmpty || way.isNotEmpty) && parseResultCards(r).isNotEmpty) ctx.answerNow = true;
         return r;
       case 'search':
         if (text.trim().isEmpty) throw ToolException('text (Suchbegriffe) fehlt');
@@ -1169,10 +1174,31 @@ class BrowserTool extends AgentTool {
     return _read(d);
   }
 
-  Future<String> _snapshot(BrowserDriver d, {String note = '', String focus = ''}) async {
+  /// Folgt bis zu drei Menü-Links, die der Nutzer beim Namen nennt. Liefert den Weg („Sport“, „Fußball“).
+  Future<List<String>> _toSection(BrowserDriver d, String request) async {
+    final way = <String>[];
+    try {
+      var words = sectionWords(request);
+      while (way.length < 3 && words.isNotEmpty) {
+        final hit = sectionLink(_lastEls, words, _lastUrl);
+        if (hit == null) break;
+        words = [for (final w in words) if (w != hit.$1) w];
+        d.showActivity('öffnet „${_short(hit.$2)}“');
+        await d.open(hit.$3);
+        await d.settle();
+        await _read(d);
+        way.add(hit.$2);
+      }
+    } on ToolException {
+      // Seite lässt sich gerade nicht lesen: mit dem weitermachen, was offen ist
+    }
+    return way;
+  }
+
+  Future<String> _snapshot(BrowserDriver d, {String note = '', String focus = '', bool long = false}) async {
     var snap = await _read(d);
     if (snap['captcha'] == true) snap = await _captcha(d);
-    return _format(snap, note: note, focus: focus);
+    return _format(snap, note: note, focus: focus, long: long);
   }
 
   static Map<String, dynamic> _decode(String raw) {
@@ -1192,7 +1218,7 @@ class BrowserTool extends AgentTool {
   /// Seite als Text für das Modell; Karten nach dem Marker nur fürs Karussell.
   static String formatSnapshot(Map<String, dynamic> snap, {String note = ''}) => _format(snap, note: note);
 
-  static String _format(Map<String, dynamic> snap, {String note = '', String focus = ''}) {
+  static String _format(Map<String, dynamic> snap, {String note = '', String focus = '', bool long = false}) {
     final b = StringBuffer();
     if (note.isNotEmpty) b.writeln(note);
     b.writeln('Seite: ${snap['title'] ?? ''} (${snap['url'] ?? ''})');
@@ -1256,7 +1282,7 @@ class BrowserTool extends AgentTool {
           ? 'Zum Thema „$focus“ steht auf dieser Seite nichts im sichtbaren Teil (eventuell weiter unten – action scroll).'
           : 'Passende Stellen: ${hits.take(6).join(' … ')}');
     } else if (text.isNotEmpty) {
-      b.writeln('Text: ${text.length > 600 ? '${text.substring(0, 600)}…' : text}');
+      b.writeln('Text: ${text.length > (long ? 1800 : 600) ? '${text.substring(0, long ? 1800 : 600)}…' : text}');
     }
     b.writeln('Antworte, sobald du genug weißt; sonst nächste Aktion. Nenne Produkte mit Namen und Preis, '
         'aber schreib keine Adressen (URLs) in die Antwort – die Karten zeigen die Links. '
@@ -1264,6 +1290,46 @@ class BrowserTool extends AgentTool {
     if (cards.length > 5) b..write(moreCardsMarker)..write(formatCardItems(cards.skip(5).take(35)));
     return b.toString().trim();
   }
+}
+
+String _sectionKey(String x) => x.toLowerCase().replaceAll('ß', 'ss').replaceAll(RegExp(r'[^a-zäöü0-9]+'), '');
+
+/// Wörter des Auftrags, die eine Rubrik nennen könnten – in ihrer Reihenfolge, ohne Adressen und Füllwörter.
+List<String> sectionWords(String request) {
+  const stop = {
+    'news', 'nachrichten', 'neuigkeiten', 'seite', 'webseite', 'website', 'startseite', 'bereich', 'rubrik', 'suche', 'suchen', 'such', 'heute', 'home',
+    'login', 'anmelden', 'kontakt', 'hilfe', 'menu', 'menü', 'schau', 'bitte', 'dort', 'neues', 'neue', 'neuesten', 'letzten', 'aktuelle', 'aktuellen',
+    'öffne', 'gehe', 'zeig', 'zeige', 'mehr', 'alle', 'video', 'videos', 'begleiten', 'chrome', 'browser', 'artikel', 'links', 'gibt', 'nach', 'über',
+  };
+  final t = request.replaceAll(RegExp(r'(?:https?://)?(?:[a-z0-9-]+\.)+[a-z]{2,}(?:/\S*)?', caseSensitive: false), ' ');
+  final out = <String>[];
+  for (final w in t.split(RegExp(r'[^\wäöüÄÖÜß]+'))) {
+    if (w.length < 4 || stop.contains(w.toLowerCase())) continue;
+    final k = _sectionKey(w);
+    if (!out.contains(k)) out.add(k);
+  }
+  return out;
+}
+
+/// Menü-Link derselben Website, der so heißt wie eines der [words]: (Wort, Beschriftung, Ziel).
+/// „Sportseite“ und „Fußballnews“ passen auch zu „Sport“ und „Fußball“.
+(String, String, Uri)? sectionLink(List<Map<String, dynamic>> els, List<String> words, String here) {
+  String site(String host) => host.split('.').reversed.take(2).toList().reversed.join('.');
+  final from = Uri.tryParse(here);
+  if (from == null || from.host.isEmpty) return null;
+  final tail = RegExp(r'^(?:s|en)?(?:seiten?|bereich|teil|news|nachrichten|rubrik|ressort|themen|meldungen|artikel)?$');
+  for (final w in words) {
+    for (final e in els) {
+      if (e['kind'] != 'link') continue;
+      final k = _sectionKey('${e['label'] ?? ''}');
+      if (k.length < 4 || !(k == w || (w.startsWith(k) && tail.hasMatch(w.substring(k.length))))) continue;
+      final to = Uri.tryParse('${e['href'] ?? ''}');
+      if (to == null || !(to.scheme == 'https' || to.scheme == 'http') || site(to.host) != site(from.host)) continue;
+      if (to.removeFragment() == from.removeFragment()) continue;
+      return (w, '${e['label']}'.trim(), to);
+    }
+  }
+  return null;
 }
 
 /// Suchfeld für Ort/PLZ/Adresse (Filial- oder Salonsuche) unter den Elementen einer Seite – kein Mail- oder Geheimfeld.

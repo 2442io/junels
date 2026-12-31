@@ -27,6 +27,9 @@ class BrowserService extends ChangeNotifier implements BrowserDriver {
   /// Seiten, auf denen ein Cookie-Banner abgelehnt wurde (für Anzeige/Protokoll).
   final rejectedCookies = <String>[];
 
+  /// Die Seite lässt nur Zustimmen zu: fragt den Nutzer (Website, Knopf). true = zustimmen.
+  Future<bool> Function(String host, String label)? askCookieWall;
+
   @override
   void showActivity(String text) {
     setActivity(text);
@@ -52,6 +55,17 @@ class BrowserService extends ChangeNotifier implements BrowserDriver {
         if (raw.startsWith('"')) raw = jsonDecode(raw) as String; // Android liefert den Text in Anführungszeichen
         final m = jsonDecode(raw);
         final label = m is Map ? m['clicked'] : null;
+        final wall = m is Map ? m['wall'] : null;
+        // Der Knopf zum Ablehnen kommt manchmal später – erst beim letzten Versuch fragen
+        if (label == null && wall is String && wait == 2500 && askCookieWall != null) {
+          final host = (Uri.tryParse(pageUrl)?.host ?? pageUrl).replaceFirst('www.', '');
+          setActivity('$host zeigt ein Cookie-Fenster ohne „Ablehnen“');
+          if (await askCookieWall!(host, wall) && gen == _cookieGen && _c != null) {
+            await _c!.runJavaScript(cookieAcceptJs);
+            appLog('Browser', 'Cookies auf $host nach deinem Ja erlaubt („$wall“)');
+          }
+          return;
+        }
         if (label != null) {
           final host = Uri.tryParse(pageUrl)?.host ?? pageUrl;
           rejectedCookies.add(host);

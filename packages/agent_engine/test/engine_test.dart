@@ -3564,6 +3564,33 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
     check('$got'.contains('/iad/immobilien/grundstuecke'), 'Shopsuche geht in den Immobilienbereich: $got');
   });
 
+  await group('App-Aufträge und Rubriken auf Webseiten', () async {
+    String o(String q) {
+      final x = parseAppOrder(q);
+      return x == null ? '-' : '${x.app}|${x.url}|${x.play ?? '-'}|${x.more}';
+    }
+    check(o('öffne Chrome und gehe auf orf.at') == 'Chrome|https://orf.at|-|', o('öffne Chrome und gehe auf orf.at'));
+    check(o('/öffne spotify und spiell Weihnachtslieder') == 'spotify||Weihnachtslieder|', o('/öffne spotify und spiell Weihnachtslieder'));
+    check(o('Öffne Spotify und spiel Musik ab') == 'Spotify|||', o('Öffne Spotify und spiel Musik ab'));
+    check(o('Starte bitte den Rechner') == 'Rechner||-|', o('Starte bitte den Rechner'));
+    check(o('öffne chrome und gehe auf heute.at und such den Sportteil') == 'chrome|https://heute.at|-|such den Sportteil', o('öffne chrome und gehe auf heute.at und such den Sportteil'));
+    check(o('Öffne Notizen, leg eine neue Notiz an') == '-' || parseAppOrder('Öffne Notizen, leg eine neue Notiz an')!.more.isNotEmpty, 'weiterer Auftrag geht ans Modell');
+    check(o('öffne orf.at') == '-' && o('Was ist Chrome?') == '-', 'Seite und Frage sind kein App-Auftrag');
+    const apps = [('Google Chrome', 'com.android.chrome'), ('Chrome Remote Desktop', 'x'), ('Spotify', 's'), ('Notizen', 'n')];
+    check(matchApp('chrome', apps)?.$2 == 'com.android.chrome' && matchApp('spotify', apps)?.$2 == 's' && matchApp('Fotos', apps) == null, 'App gefunden');
+
+    Map<String, dynamic> l(String label, String href) => {'kind': 'link', 'label': label, 'href': href};
+    final front = [l('Fernsehen', 'https://tv.orf.at/'), l('Sport', 'https://sport.orf.at/'), l('News', 'https://orf.at/'), l('Gall definierte Erfolg im Radsport', 'https://sport.orf.at/stories/1/')];
+    final sport = [l('Fußball', 'https://sport.orf.at/fussball/'), l('Ski Alpin', 'https://sport.orf.at/skialpin/'), l('Fußball', 'https://werbung.example/')];
+    final w = sectionWords('/begleiten öffne orf.at und suche die Sportseite gib mir dort die letzten Fußball news');
+    check(w.contains('sportseite') && w.contains('fussball') && !w.contains('news'), '$w');
+    final a = sectionLink(front, w, 'https://orf.at/');
+    check(a?.$2 == 'Sport' && a?.$3.host == 'sport.orf.at', '$a');
+    check(sectionLink(sport, [for (final x in w) if (x != a?.$1) x], 'https://sport.orf.at/')?.$3.path == '/fussball/', 'danach Fußball');
+    check(sectionLink(front, sectionWords('schau auf orf.at im Bereich Sport nach was es neues gibt'), 'https://orf.at/')?.$2 == 'Sport', 'Bereich Sport');
+    check(sectionLink(front, sectionWords('öffne orf.at'), 'https://orf.at/') == null && sectionLink(front, sectionWords('Sportler des Jahres auf orf.at'), 'https://orf.at/') == null, 'nichts genannt, nichts geklickt');
+  });
+
   await group('Sofortbefehle: nur Eindeutiges, der Rest geht ans Modell', () async {
     final now = DateTime(2026, 12, 27, 14, 12); // Sonntag
     InstantCommand? p(String q) => parseInstant(q, now: now, appNames: const ['Spotify', 'Notizen', 'Apple Music'], name: 'Belvin');

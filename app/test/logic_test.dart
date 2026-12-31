@@ -3209,6 +3209,14 @@ Klar: 9 – gut lesbar''', found: found);
     });
   });
 
+  test('Fach-Assistent als Standard mischt sich nur bei seinem Thema ein', () {
+    const name = 'Bescheid- & Dokumenten-Assistent', prompt = 'Du liest Bescheide und Verträge, berechnest Fristen für Einspruch und Beschwerde und fragst nach dem Zustelldatum.';
+    expect(profileFits(name, prompt, 'schau auf orf.at im Bereich Sport nach was es neues gibt', command: true), isFalse);
+    expect(profileFits(name, prompt, 'öffne chrome und gehe auf heute.at', command: true), isFalse);
+    expect(profileFits(name, prompt, 'Bis wann läuft die Frist für meinen Einspruch?'), isTrue);
+    expect(profileFits(name, prompt, 'Schreib mir ein Gedicht über den Winter'), isFalse);
+  });
+
   test('Hinweis aufs Schnellmenü: selten und mit Anlass', () {
     final now = DateTime(2026, 12, 30, 12);
     int ago(int days) => now.subtract(Duration(days: days)).millisecondsSinceEpoch;

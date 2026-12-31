@@ -417,3 +417,59 @@ class AheadCache {
 
   void clear() => _held.clear();
 }
+
+/// „Öffne Chrome und gehe auf orf.at“, „/öffne Spotify und spiel Jazz“, „starte den Rechner“.
+/// [app]: Name, wie gesagt. [url]/[play]: was dort passieren soll. [more]: weiterer Auftrag, den diese Regel nicht erledigt.
+class AppOrder {
+  const AppOrder(this.app, {this.url = '', this.play, this.more = ''});
+  final String app, url, more;
+
+  /// null = nichts abspielen, '' = einfach weiterspielen
+  final String? play;
+}
+
+AppOrder? parseAppOrder(String input) {
+  final t = input.trim().replaceFirst(RegExp(r'^/'), '').replaceAll(RegExp(r'\s+'), ' ').replaceFirst(RegExp(r'[\s.!]+$'), '');
+  if (t.isEmpty || t.length > 160 || input.trim().contains('\n')) return null;
+  final open = RegExp(
+          r'^(?:(?:hey|bitte|please|belvin)[, ]+)*(?:öffne|oeffne|öffnen|starte|open|launch|start) (?:mir |bitte |mal )*(?:(?:die|den|das|the) )?(?:app )?'
+          r'([\wäöüÄÖÜß.&+ -]{2,40}?)(?: app)?(?:(?:\s*,\s*|\s+)(?:und|and|dann|then)(?: dann| then)?\s+(.+))?$',
+          caseSensitive: false)
+      .firstMatch(t);
+  if (open == null) return null;
+  final app = open.group(1)!.trim();
+  // „öffne orf.at“ ist eine Seite, keine App
+  if (RegExp(r'\.[a-z]{2,4}$', caseSensitive: false).hasMatch(app)) return null;
+  final rest = (open.group(2) ?? '').trim();
+  if (rest.isEmpty) return AppOrder(app);
+  final go = RegExp(
+          r'^(?:dort |da |bitte )*(?:geh|gehe|surf|surfe|öffne|ruf|rufe|lade|go|open|navigate|visit)\s*(?:dort |mir )?(?:auf|zu|zur|to)?\s*(?:die |der )?(?:seite |webseite |website |page )?'
+          r'((?:https?://)?(?:[a-z0-9-]+\.)+[a-z]{2,}(?:/[^\s,]*)?)(?: auf)?(?:(?:\s*,\s*|\s+)(?:und|and|dann|then)?\s*(.+))?$',
+          caseSensitive: false)
+      .firstMatch(rest);
+  if (go != null) {
+    final a = go.group(1)!;
+    return AppOrder(app, url: a.contains('://') ? a : 'https://$a', more: (go.group(2) ?? '').trim());
+  }
+  final play = RegExp(r'^(?:dort |da |bitte )*(?:spiell?e?|play|höre?)(?: (?:mir|bitte|mal|dort|da|me))*(?: (.+?))?(?: ab)?$', caseSensitive: false).firstMatch(rest);
+  if (play != null) {
+    final what = (play.group(1) ?? '').trim();
+    final any = RegExp(r'^(?:(?:etwas|was|ein bisschen|irgendwas|some)(?: (?:musik|music))?|(?:die )?musik|music|ab|weiter)?$', caseSensitive: false).hasMatch(what);
+    return AppOrder(app, play: any ? '' : what);
+  }
+  return AppOrder(app, more: rest);
+}
+
+/// Passende App unter (Name, ID): genau, dann ganzes Wort („chrome“ → „Google Chrome“), dann Wortanfang.
+(String, String)? matchApp(String said, Iterable<(String, String)> apps) {
+  String n(String x) => x.toLowerCase().replaceAll(RegExp(r'[^a-z0-9äöüß]+'), ' ').trim();
+  final q = n(said);
+  if (q.length < 2) return null;
+  final byLength = [...apps]..sort((a, b) => a.$1.length.compareTo(b.$1.length));
+  for (final test in <bool Function(String)>[(x) => x == q, (x) => ' $x '.contains(' $q '), (x) => q.length >= 4 && x.startsWith(q)]) {
+    for (final a in byLength) {
+      if (test(n(a.$1))) return a;
+    }
+  }
+  return null;
+}

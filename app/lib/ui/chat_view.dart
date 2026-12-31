@@ -2239,7 +2239,7 @@ class _InputBarState extends State<_InputBar> {
   bool _hintFits(AppController app) =>
       app.settings.uiStyle == 'begleiter' &&
       app.settings.menuHint &&
-      app.settings.junelsDock.isEmpty &&
+      JunelsSeat.docked(app.settings) &&
       app.settings.tourVersion.isNotEmpty &&
       app.canChat &&
       !app.running &&
@@ -2619,7 +2619,7 @@ class _InputBarState extends State<_InputBar> {
         top: false,
         child: Padding(
           // Startseite und Bereiche: so breit wie der Inhalt darüber. Hast du Belvin an den Rand gezogen, bleibt ihm dort Platz
-          padding: _roomy ? EdgeInsets.fromLTRB(app.settings.junelsDock.isEmpty ? 40 : 76, 6, 40, 20) : const EdgeInsets.fromLTRB(14, 6, 14, 14),
+          padding: _roomy ? EdgeInsets.fromLTRB(JunelsSeat.docked(app.settings) ? 40 : 76, 6, 40, 20) : const EdgeInsets.fromLTRB(14, 6, 14, 14),
           child: Center(
             heightFactor: 1,
             child: ConstrainedBox(
@@ -3259,6 +3259,8 @@ class _DecisionSlot extends StatelessWidget {
         final c = AppColors.of(context);
         final t = Theme.of(context).textTheme;
         final cloud = d.kind == 'cloud';
+        // Klicken am Mac und Cookie-Fenster: eine Ja/Nein-Frage, mit Internet hat sie nichts zu tun
+        final plain = d.kind == 'computer' || d.kind == 'cookies';
         return Container(
           margin: const EdgeInsets.only(bottom: 10),
           padding: const EdgeInsets.all(14),
@@ -3273,16 +3275,24 @@ class _DecisionSlot extends StatelessWidget {
                 width: 36,
                 height: 36,
                 decoration: BoxDecoration(color: c.blueSoft, borderRadius: BorderRadius.circular(10)),
-                child: Icon(cloud ? Icons.cloud_upload_outlined : Icons.public, color: c.blue, size: 20),
+                child: Icon(cloud ? Icons.cloud_upload_outlined : d.kind == 'computer' ? Icons.ads_click : d.kind == 'cookies' ? Icons.cookie_outlined : Icons.public, color: c.blue, size: 20),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(cloud ? tr('Cloud-Anbieter verwenden?') : tr('Darf Belvin ins Internet?'), style: t.titleMedium),
+                  Text(
+                      cloud
+                          ? tr('Cloud-Anbieter verwenden?')
+                          : d.kind == 'computer'
+                              ? tr('Darf Belvin das tun?')
+                              : d.kind == 'cookies'
+                                  ? tr('Cookies auf dieser Website?')
+                                  : tr('Darf Belvin ins Internet?'),
+                      style: t.titleMedium),
                   const SizedBox(height: 3),
                   Text(d.text, style: t.bodyMedium?.copyWith(color: c.muted)),
-                  const SizedBox(height: 3),
-                  Text(
+                  if (!plain) const SizedBox(height: 3),
+                  if (!plain) Text(
                     cloud
                         ? tr('Dabei gehen deine Frage, der bisherige Chatverlauf und gefundene Inhalte an den Anbieter.')
                         : tr('Gesendet wird nur diese Anfrage – das Sprachmodell läuft weiter lokal.'),
@@ -3292,7 +3302,15 @@ class _DecisionSlot extends StatelessWidget {
               ),
             ]),
             const SizedBox(height: 12),
-            Wrap(spacing: 8, runSpacing: 8, children: [
+            if (plain)
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                FilledButton(
+                    style: AppColors.isSoft(context) ? FilledButton.styleFrom(backgroundColor: AppColors.call, foregroundColor: AppColors.onCall) : null,
+                    onPressed: () => d.answer(NetworkChoice.once),
+                    child: Text(d.kind == 'cookies' ? tr('Zustimmen') : tr('Ja, ausführen'))),
+                TextButton(onPressed: () => d.answer(NetworkChoice.deny), child: Text(tr('Nein'))),
+              ])
+            else Wrap(spacing: 8, runSpacing: 8, children: [
               FilledButton(
                   style: AppColors.isSoft(context) ? FilledButton.styleFrom(backgroundColor: AppColors.call, foregroundColor: AppColors.onCall) : null,
                   onPressed: () => d.answer(NetworkChoice.once),

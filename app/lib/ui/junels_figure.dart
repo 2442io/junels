@@ -967,6 +967,14 @@ class JunelsSeat {
   static final bar = GlobalKey(debugLabel: 'junels-sitz');
   static final card = GlobalKey(debugLabel: 'junels-karte');
 
+  /// Sitzt Belvin im Eingabefeld? Auch, wenn er früher links unten stand: Dort liegt heute das Feld, er würde es verdecken.
+  static bool docked(AppSettings s) {
+    if (s.junelsDock.isEmpty) return true;
+    final p = s.junelsDock.split(',');
+    final x = p.length == 2 ? double.tryParse(p[0]) : null, y = p.length == 2 ? double.tryParse(p[1]) : null;
+    return (x ?? 0) < 0.5 && (y ?? 1) > 0.8;
+  }
+
   /// Sitz im Feld einer Bereichsseite (Chat, Voice, Agent) – sie liegt über der Startseite, darum ein eigener Platz.
   static final page = GlobalKey(debugLabel: 'junels-seite');
 
@@ -1170,7 +1178,7 @@ class JunelsButton extends StatelessWidget {
       return ValueListenableBuilder<bool>(
         valueListenable: junelsFloating,
         builder: (context, floating, _) => floating
-            ? SizedBox(key: onPage ? JunelsSeat.page : JunelsSeat.bar, width: app.settings.junelsDock.isEmpty ? size : 0, height: size)
+            ? SizedBox(key: onPage ? JunelsSeat.page : JunelsSeat.bar, width: JunelsSeat.docked(app.settings) ? size : 0, height: size)
             : _button(context),
       );
     }

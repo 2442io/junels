@@ -306,25 +306,39 @@ object JunelsDevice {
                     result.success(true)
                 }
                 "playSearch" -> {
-                    // „Abspielen aus Suche“ (wie bei Google Assistant): Spotify spielt das Gesuchte direkt
+                    // „Abspielen aus Suche“ (wie bei Google Assistant): Spotify spielt das Gesuchte direkt; ohne Suche: App öffnen und weiterspielen
                     val pkg = call.argument<String>("id") ?: ""
                     val q = call.argument<String>("query") ?: ""
+                    val am = ctx.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+                    val before = am.isMusicActive
                     val play = Intent(android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH)
                         .putExtra(android.app.SearchManager.QUERY, q)
                         .putExtra(android.provider.MediaStore.EXTRA_MEDIA_FOCUS, "vnd.android.cursor.item/*")
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     if (pkg.isNotEmpty()) play.setPackage(pkg)
-                    try {
-                        ctx.startActivity(play)
-                        result.success(true)
-                    } catch (e: Throwable) {
-                        val uri = call.argument<String>("uri") ?: "spotify:search:${Uri.encode(q)}"
-                        try {
-                            ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(uri)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).apply { if (pkg.isNotEmpty()) setPackage(pkg) })
-                            result.success(true)
-                        } catch (e2: Throwable) {
-                            result.error("app", "Abspielen aus der Suche geht in dieser App nicht", null)
+                    val uri = call.argument<String>("uri") ?: "spotify:search:${Uri.encode(q)}"
+                    val view = Intent(Intent.ACTION_VIEW, Uri.parse(uri)).apply { if (pkg.isNotEmpty()) setPackage(pkg) }
+                    val ways = if (q.isBlank()) listOfNotNull(ctx.packageManager.getLaunchIntentForPackage(pkg)) else listOf(play, view)
+                    val opened = ways.any { i ->
+                        try { ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true } catch (_: Throwable) { false }
+                    }
+                    if (!opened) {
+                        result.error("app", "Abspielen aus der Suche geht in dieser App nicht", null)
+                    } else {
+                        // Viele Apps öffnen nur ihre Suche: nachsehen, ob etwas läuft, sonst „Play“ drücken und nochmals nachsehen
+                        val h = android.os.Handler(android.os.Looper.getMainLooper())
+                        var n = 0
+                        val look = object : Runnable {
+                            override fun run() {
+                                n++
+                                if (am.isMusicActive && (!before || n >= 5)) { result.success(true); return }
+                                if (n == 5 || n == 9) {
+                                    am.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_MEDIA_PLAY))
+                                    am.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_MEDIA_PLAY))
+                                }
+                                if (n >= 14) result.success(false) else h.postDelayed(this, 700)
+                            }
                         }
+                        h.postDelayed(look, 900)
                     }
                 }
                 "openInApp" -> {

@@ -14,6 +14,15 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.268.0', [
+    '„Öffne Chrome und gehe auf orf.at“ öffnet jetzt wirklich Chrome mit der Seite. Öffnen geht mit jeder installierten App',
+    '„Öffne Spotify und spiel …“: Belvin prüft, ob wirklich etwas läuft, und drückt sonst selbst auf Play (Android)',
+    'Webseiten: Nennst du eine Rubrik, geht Belvin über das Menü dorthin, zum Beispiel ORF → Sport → Fußball. Vorher antwortete er aus der Startseite',
+    'Ein Fach-Assistent als Standard mischt sich nicht mehr in andere Aufträge ein (Fragen nach Fristen bei „Schau auf orf.at“)',
+    'Cookie-Fenster ohne „Ablehnen“: Belvin fragt dich einmal je Website und merkt sich die Antwort',
+    'Mac steuern: Die Rückfrage vor einem Klick heißt jetzt „Darf Belvin das tun?“ statt „Darf Belvin ins Internet?“',
+    'Belvin verdeckt am Tablet nicht mehr die Symbole im Eingabefeld',
+  ]),
   ('1.267.0', [
     'Neue Startseite: oben, was auf dich wartet, darunter je eine Karte für Chat, Voice und Agent mit dem letzten Stand, dann deine Sachen mit Ordnern und Suche',
     '„Dein Tag“ rechts am Mac, am Handy als Karte: was war, was läuft, was kommt. Lässt sich einklappen, Belvin merkt sich das',

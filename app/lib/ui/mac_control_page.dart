@@ -165,6 +165,8 @@ class _MacControlPageState extends State<MacControlPage> with WidgetsBindingObse
     }
     openSection(context, AppSection.chat);
     app.newConversation();
+    // ein Fach-Assistent als Standard hat das Werkzeug vielleicht gar nicht
+    app.setChatProfile(app.current, app.profiles.where((p) => p.id == 'assistant').firstOrNull?.id);
     app.send(task);
   }
 

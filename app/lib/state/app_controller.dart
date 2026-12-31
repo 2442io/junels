@@ -503,7 +503,21 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           currentChat: () => current?.id,
           outDir: () => outputsDir,
           rejectCookies: () => settings.browserRejectCookies,
-          visualActions: () => settings.browserShowActions);
+          visualActions: () => settings.browserShowActions)
+        ..askCookieWall = (host, label) async {
+          final known = settings.cookieWalls[host];
+          if (known != null) return known;
+          if (pendingDecision.value != null) return false; // eine andere Frage wartet schon
+          final yes = await askInChat(
+                  'cookies',
+                  '$host bietet hier kein „Ablehnen“ an, nur „$label“. Ohne Zustimmung bleibt das Fenster über der Seite, Belvin liest sie trotzdem. '
+                      'Zustimmen? Belvin merkt sich deine Antwort für diese Website.',
+                  () async => NetworkChoice.deny) !=
+              NetworkChoice.deny;
+          settings.cookieWalls[host] = yes;
+          unawaited(storage.saveSettings(settings));
+          return yes;
+        };
 
   /// Web-Jobs (planen → im Browser ausführen → prüfen)
   late final WebJobs webJobs = WebJobs(this);
@@ -2844,6 +2858,60 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     return openPage?.call(c.arg) ?? false;
   }
 
+  /// „Öffne Chrome und gehe auf orf.at“: ein ausdrücklicher Auftrag für eine App auf diesem Gerät. Öffnen geht mit jeder
+  /// installierten App; Adressen und Musik nur, wenn sie nichts mit Geld zu tun hat. null = nicht zuständig.
+  Future<String?> _runAppOrder(Conversation conv, AppOrder o) async {
+    if (!DeviceBridge.supported) return null;
+    try {
+      final known = {for (final a in allowedApps) a.id: a};
+      var hit = matchApp(o.app, [for (final a in allowedApps) (a.name, a.id)]);
+      hit ??= matchApp(o.app, await deviceBridge.listApps());
+      if (hit == null) return null;
+      final (name, id) = hit;
+      final app = known[id] ?? AllowedApp(name: name, id: id);
+      if (app.confirm) return null; // „Vor jeder Aktion fragen“: normaler Weg mit Rückfrage
+      if (o.url.isNotEmpty) {
+        final u = Uri.tryParse(o.url);
+        if (u == null || app.sensitive || !AppControlTool.isWebBrowser(id)) return null;
+        await deviceBridge.openInApp(id, o.url);
+        return isEnglish ? '${u.host} is open in $name.' : '${u.host} ist in $name offen.';
+      }
+      final q = o.play;
+      if (q != null) {
+        if (app.sensitive || touchesMoney(q)) return null;
+        if (q.isEmpty) {
+          if (Platform.isAndroid) {
+            final heard = await deviceBridge.playSearch(id, '', null);
+            return heard == false
+                ? (isEnglish ? '$name is open but not playing yet. Tap play there once.' : '$name ist offen, spielt aber noch nicht. Tipp dort einmal auf Play.')
+                : (isEnglish ? '$name is playing.' : '$name spielt.');
+          }
+          await deviceBridge.launchApp(id);
+          await Future<void>.delayed(const Duration(seconds: 3));
+          await deviceBridge.mediaKey(id, 'play');
+          return isEnglish ? '$name is playing.' : '$name spielt.';
+        }
+        final link = searchLinkFor(id, q, android: Platform.isAndroid);
+        if (link == null && !Platform.isAndroid) return null;
+        if (!Platform.isAndroid && AppControlTool.isMusicApp(id) && !await _requestNetwork(conv, 'Spotify-Link zu „$q“ suchen')) return null;
+        return await appControlTool.execute(app, 'abspielen', link, query: q);
+      }
+      await deviceBridge.launchApp(id);
+      return isEnglish ? '$name is open.' : '$name ist offen.';
+    } catch (e) {
+      appLog('App-Auftrag', '„${o.app}“ ging nicht direkt ($e)', error: true);
+      return null;
+    }
+  }
+
+  /// Ein Fach-Assistent als Standard („Bescheid- & Dokumenten-Assistent“) gilt nur, wenn die Nachricht zu ihm passt.
+  /// Sonst fragt er bei „Schau auf orf.at“ nach Fristen.
+  bool _fitsDefaultProfile(String input) {
+    final p = defaultProfile;
+    if (p.builtin) return true;
+    return profileFits(p.name, p.systemPrompt, input, command: pageAddressOf(input) != null || parseAppOrder(input) != null);
+  }
+
   Future<bool> _quickInstant(Conversation conv, String input, void Function(String, bool)? onAnswer, {required bool voice}) async {
     final en = isEnglish;
     final now = DateTime.now();
@@ -2864,6 +2932,11 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       return true;
     }
 
+    final order = parseAppOrder(input);
+    if (order != null && order.more.isEmpty && _toolOn('control_app')) {
+      final done = await _runAppOrder(conv, order);
+      if (done != null) return reply(done, 'App-Auftrag');
+    }
     final c = _instantOf(input);
     if (c == null) {
       final calc = instantCalc(input);
@@ -11495,6 +11568,14 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         await _quickInstant(conv, input, onAnswer, voice: voice)) {
       return;
     }
+    if (withDocs == null && attachments.isEmpty && !headless && profileSource(conv) == 'default' &&
+        (conv.entries.isEmpty || pageAddressOf(input) != null || parseAppOrder(input) != null) && !_fitsDefaultProfile(input)) {
+      final general = profiles.where((p) => p.id == 'assistant').firstOrNull;
+      if (general != null) {
+        appLog('Profil', '„${defaultProfile.name}“ passt nicht zu dieser Nachricht – „${general.name}“ übernimmt diesen Chat');
+        conv.profileId = general.id;
+      }
+    }
     // Neuer Chat in einem Ordner mit Profil: dessen Internet-Vorgabe übernehmen
     if (conv.entries.isEmpty && conv.profileId == null && profileSource(conv) == 'folder') _applyProfileInternet(conv, profileFor(conv));
     if (!voice && !forceCloud) await _applyProfileModel(profileFor(conv));
@@ -12311,6 +12392,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
             '${_systemText(tools: const [])}\n\nUnter der Frage des Nutzers stehen nach „---“ frisch abgerufene Daten '
             '(Internet bzw. Werkzeug). Beantworte die Frage nur damit, konkret und mit Zahlen, wenn sie darin stehen. '
             'Stehen die gesuchten Werte nicht darin, sag das ehrlich in einem Satz und nenne die beste Quelle. '
+            'Nenne nur Einträge, die wirklich zum gefragten Thema gehören (gefragt Fußball: keine Skisprung-Meldungen). '
             'Wiederhole diese Anleitung nicht.$factHint',
             tools: const []);
         _runner = runner;
@@ -13697,3 +13779,20 @@ Future<bool> teamMayBrowse(String host, String kind, String label) async =>
     kind == 'fill' &&
     !label.contains('Meine Daten') &&
     RegExp(r'such|search|find|filter|preis|price|fläche|größe|zimmer|\bort\b|plz|bezirk|region|\bvon\b|\bbis\b|datum|abflug|ziel|sortier', caseSensitive: false).hasMatch(label);
+
+/// Passt [input] zum Fachgebiet eines Assistenten? Verglichen werden Wortanfänge mit Name und Anleitung.
+/// [command]: Webseite oder App genannt – dann zählt nur der Name.
+bool profileFits(String name, String prompt, String input, {bool command = false}) {
+  const filler = {
+    'berei', 'neues', 'suche', 'schau', 'bitte', 'öffne', 'seite', 'heute', 'aktue', 'infor', 'nutze', 'antwo', 'frage', 'deuts', 'sprac', 'immer', 'keine',
+    'einen', 'einer', 'welch', 'diese', 'mache', 'machs', 'sowie', 'nicht', 'klare', 'konkr', 'kurze', 'texte', 'schre', 'assis', 'erste', 'zeige', 'erklä', 'möcht', 'kanns',
+  };
+  Set<String> stems(String t) => {
+        for (final w in t.toLowerCase().split(RegExp(r'[^a-zäöüß]+')))
+          if (w.length >= 5 && !filler.contains(w.substring(0, 5))) w.substring(0, 5),
+      };
+  final said = stems(input);
+  // Sehr kurze Nachricht ohne Inhalt („Hallo“): der gewählte Assistent bleibt
+  if (said.isEmpty) return !command;
+  return said.intersection(stems(command ? name : '$name $prompt')).isNotEmpty;
+}

@@ -73,7 +73,8 @@ class AppControlTool extends AgentTool {
   final Future<void> Function(String id, String url) openInApp;
 
   /// Gesuchtes direkt abspielen (Android: „Abspielen aus Suche“, Mac: Spotify-Link per AppleScript).
-  final Future<void> Function(String id, String query, String? uri) playSearch;
+  /// Liefert false, wenn danach nichts zu hören ist.
+  final Future<bool?> Function(String id, String query, String? uri) playSearch;
 
   /// Mac: Spotify-Link (spotify:playlist:…) zu einer Suche finden (Websuche), null = nichts gefunden.
   final Future<String?> Function(String query)? findMusic;
@@ -156,7 +157,8 @@ class AppControlTool extends AgentTool {
       String? uri;
       if (!android && isMusicApp(app.id) && findMusic != null) uri = await findMusic!(query.trim());
       if (android || uri != null) {
-        await playSearch(app.id, query.trim(), uri);
+        final heard = await playSearch(app.id, query.trim(), uri);
+        if (heard == false) return '„${app.name}“ ist mit „${query.trim()}“ offen, spielt aber noch nicht. Tipp dort einmal auf Play.';
         return 'Spielt „${query.trim()}“ in „${app.name}“.';
       }
       if (link != null) await openInApp(app.id, link);

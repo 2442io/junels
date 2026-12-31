@@ -148,6 +148,17 @@ const cookieRejectJs = r'''
       return click(bs2[j2],'nur notwendige gespeichert');
     }
   }
+  // Nur „Zustimmen“ (oder zahlen) möglich: nichts anklicken, nur melden – das entscheidet der Mensch
+  var yes=/^(jetzt |hier )?(alle[ms]? |allen )?(cookies )?(zustimmen|akzeptieren|annehmen|erlauben|einverstanden|accept|agree|allow)( all| alle[ms]?)?( cookies)?( und| and|$)|^(ich )?(stimme zu|bin einverstanden)|^i (agree|accept)/i;
+  for(var k3=0;k3<boxes.length;k3++){
+    if(!/cookie|einwillig|zustimm|consent|tracking/i.test(txt(boxes[k3]).slice(0,2500)))continue;
+    var bs3=boxes[k3].querySelectorAll('button,a,[role=button],input[type=button],input[type=submit]');
+    for(var j3=0;j3<bs3.length;j3++){var y=txt(bs3[j3]);
+      if(vis(bs3[j3])&&y.length<70&&yes.test(y)){bs3[j3].setAttribute('data-jcookie','1');return JSON.stringify({clicked:null,wall:y.slice(0,60)});}}
+  }
   return JSON.stringify({clicked:null});
 })()
 ''';
+
+/// Den Zustimmen-Knopf drücken, den [cookieRejectJs] gemeldet hat – nur nach einem Ja des Nutzers.
+const cookieAcceptJs = "(function(){var e=document.querySelector('[data-jcookie]');if(!e)return '0';e.click();return '1';})()";

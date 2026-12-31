@@ -39,7 +39,7 @@ class _FloatingJunelsState extends State<FloatingJunels> with SingleTickerProvid
   Rect? _seat; // Sitz im Eingabefeld (in eigenen Koordinaten), wenn sichtbar
   late final Ticker _ticker;
 
-  bool get _docked => widget.app.settings.junelsDock.isEmpty;
+  bool get _docked => JunelsSeat.docked(widget.app.settings);
 
   @override
   void initState() {
