@@ -43,9 +43,24 @@ class _DeviceControlPageState extends State<DeviceControlPage> with WidgetsBindi
     if (state == AppLifecycleState.resumed) _refresh();
   }
 
+  /// Android hat die Bedienungshilfe gesperrt (gemeldet oder: war in der Liste, ist aber noch nicht an)
+  bool _blocked = false, _tried = false;
+
   Future<void> _refresh() async {
     if (!mounted || DeviceControlPage.preview != null) return;
-    await AppScope.read(context).float.refresh();
+    final f = AppScope.read(context).float;
+    final was = f.restricted;
+    await f.refresh();
+    if (!mounted) return;
+    // eben freigeschaltet: weiter mit dem Einschalten. Sonst steht nach einem Versuch der Weg zum Freischalten da.
+    setState(() => _blocked = !f.ready && (f.restricted || (_tried && !was)));
+  }
+
+  Future<void> _go(DeviceFloat f, String cmd) async {
+    if (cmd == 'request') _tried = true;
+    try {
+      await f.app.computerHelper.call(cmd);
+    } catch (_) {}
   }
 
   @override
@@ -58,7 +73,7 @@ class _DeviceControlPageState extends State<DeviceControlPage> with WidgetsBindi
         listenable: app.float,
         builder: (context, _) {
           final p = DeviceControlPage.preview;
-          final ready = p?.$1 ?? app.float.ready, restricted = p?.$2 ?? app.float.restricted;
+          final ready = p?.$1 ?? app.float.ready, restricted = p?.$2 ?? (_blocked || app.float.restricted);
           final list = app.allowedApps;
           return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 110), children: [
             Center(
@@ -158,33 +173,38 @@ class _DeviceControlPageState extends State<DeviceControlPage> with WidgetsBindi
             ),
           ]),
         );
-    final open = tr('Tippe in der Liste auf Belvin und schalte ihn ein. Android zeigt dazu einen Warnhinweis, das ist bei jeder Bedienungshilfe so.');
+    final open = tr('Tippe unter „Installierte Apps“ auf Belvin und schalte ihn ein. Android zeigt dazu einen Warnhinweis, das ist bei jeder Bedienungshilfe so.');
     Widget button(String label, String cmd, {bool main = true}) => FilledButton(
           style: FilledButton.styleFrom(
               backgroundColor: main ? AppColors.call : c.well, foregroundColor: main ? AppColors.onCall : scheme.onSurface, minimumSize: const Size(0, 52), shape: const StadiumBorder()),
-          onPressed: () => f.app.computerHelper.call(cmd).then((_) {}, onError: (_) {}),
+          onPressed: () => _go(f, cmd),
           child: Text(label, style: const TextStyle(fontSize: 16)),
         );
     return [
       if (restricted) ...[
-        step(1, tr('Einstellung freischalten'), tr('Android sperrt das bei Apps, die nicht aus dem Play Store kommen. In der App-Info oben rechts auf die drei Punkte, dann „Eingeschränkte Einstellungen zulassen“.'), now: true),
-        step(2, tr('Bedienungshilfe einschalten'), open),
+        Text(tr('Android sperrt das anfangs bei jeder App, die nicht aus dem Play Store kommt. So schaltest du Belvin frei:'), style: const TextStyle(fontSize: 15, height: 1.45)),
+        const SizedBox(height: 14),
+        step(1, tr('Einmal antippen'), tr('Tippe in der Liste auf das graue Belvin. Android meldet „Zugriff verweigert“, das gehört dazu: Erst danach gibt es den Menüpunkt aus Schritt 2.'), now: !_tried),
+        step(2, tr('Freischalten'), tr('In der App-Info oben rechts auf die drei Punkte (oder „Mehr“), dann „Eingeschränkte Einstellungen zulassen“ und bestätigen.'), now: _tried),
+        step(3, tr('Belvin einschalten'), tr('Zurück in der Liste ist Belvin nicht mehr grau. Antippen und einschalten.')),
         const SizedBox(height: 6),
-        button(tr('Zur App-Info'), 'appinfo'),
+        button(tr('Schritt 1 und 3: Zur Liste'), 'request', main: !_tried),
         const SizedBox(height: 10),
-        button(tr('Zur Bedienungshilfe'), 'request', main: false),
+        button(tr('Schritt 2: Zur App-Info'), 'appinfo', main: _tried),
+        const SizedBox(height: 14),
+        Text(tr('Kein Menüpunkt da? Belvin in den Einstellungen mit „Stopp erzwingen“ beenden, Schritt 1 wiederholen und die App-Info neu öffnen.'), style: const TextStyle(fontSize: 14.5, height: 1.45)),
       ] else ...[
         step(1, tr('Bedienungshilfe einschalten'), open, now: true),
         step(2, tr('Loslegen'), tr('Komm hierher zurück. Belvin erscheint dann als Symbol und fragt bei jeder App einmal, ob er dort arbeiten darf.')),
         const SizedBox(height: 6),
         button(tr('Zur Bedienungshilfe'), 'request'),
         const SizedBox(height: 14),
-        Text(tr('Ist Belvin in der Liste ausgegraut oder steht dort „Eingeschränkte Einstellung“? Öffne die App-Info, oben rechts die drei Punkte, „Eingeschränkte Einstellungen zulassen“.'), style: const TextStyle(fontSize: 14.5, height: 1.45)),
+        Text(tr('Belvin ist in der Liste grau oder der Zugriff wird verweigert? Komm hierher zurück, dann zeigt dir Belvin, wie du ihn freischaltest.'), style: const TextStyle(fontSize: 14.5, height: 1.45)),
         Align(
           alignment: Alignment.centerLeft,
           child: TextButton(
             style: TextButton.styleFrom(foregroundColor: scheme.onSurface, minimumSize: const Size(0, 48), padding: EdgeInsets.zero),
-            onPressed: () => f.app.computerHelper.call('appinfo').then((_) {}, onError: (_) {}),
+            onPressed: () => _go(f, 'appinfo'),
             child: Text(tr('Zur App-Info')),
           ),
         ),

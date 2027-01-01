@@ -14,6 +14,10 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.271.1', [
+    'Android verweigert die Bedienungshilfe? „Gerät steuern“ führt jetzt in drei Schritten durch das Freischalten',
+    'Dashboard auf Android: Alle Texte am Tagesfaden beginnen auf derselben Linie',
+  ]),
   ('1.271.0', [
     'Neues Dashboard auf Android: ein Faden durch den Tag. Oben, was war, in der Mitte „Jetzt“, darunter, was kommt',
     'Jede Sache steht nur noch einmal da. Die Morgen-Übersicht zum Beispiel war vorher dreimal zu sehen',

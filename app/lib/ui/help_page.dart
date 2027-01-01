@@ -699,7 +699,7 @@ Den Ablauf einschalten nicht vergessen. Belvin muss laufen – am Mac genügt es
     body: '''**Einschalten auf Android**
 1. **Agent** öffnen, dann **Gerät steuern**.
 2. „Zur Bedienungshilfe“, dort auf **Belvin** tippen und einschalten.
-3. Steht dort „Eingeschränkte Einstellung“: Öffne die **App-Info** von Belvin, tippe oben rechts auf die drei Punkte und dann auf **Eingeschränkte Einstellungen zulassen**. Danach nochmals Schritt 2. Android verlangt das bei Apps, die nicht aus dem Play Store kommen.
+3. Ist Belvin dort grau: Tippe ihn einmal an, Android meldet „Zugriff verweigert“. Öffne danach die **App-Info** von Belvin, tippe oben rechts auf die drei Punkte und dann auf **Eingeschränkte Einstellungen zulassen**. Dieser Menüpunkt erscheint erst nach dem Antippen. Danach nochmals Schritt 2. Android verlangt das bei Apps, die nicht aus dem Play Store kommen.
 
 **Einschalten am Mac**
 **Agent**, dann **Mac steuern**, dann den Schalter **Belvin über allen Fenstern**.

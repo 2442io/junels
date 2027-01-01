@@ -309,7 +309,7 @@ class _DayThreadState extends State<DayThread> {
     );
     final Widget body;
     if (isNow) {
-      body = Padding(padding: const EdgeInsets.fromLTRB(8, 16, 8, 16), child: Text(n.title, style: const TextStyle(fontSize: 15, height: 1.3, fontWeight: FontWeight.w600, color: mint)));
+      body = Padding(padding: const EdgeInsets.fromLTRB(16, 16, 8, 16), child: Text(n.title, style: const TextStyle(fontSize: 15, height: 1.3, fontWeight: FontWeight.w600, color: mint)));
     } else {
       final board = n.board;
       final pill = n.fresh || board != null;
@@ -323,7 +323,7 @@ class _DayThreadState extends State<DayThread> {
             onTap: () => _tap(context, n),
             onLongPress: board == null ? null : () => showBoardSheet(context, widget.app, board.id),
             child: Padding(
-              padding: EdgeInsets.fromLTRB(soft ? 8 : 16, soft ? 7 : 12, pill ? 4 : 12, soft ? 7 : 13),
+              padding: EdgeInsets.fromLTRB(16, soft ? 7 : 12, pill ? 4 : 12, soft ? 7 : 13),
               child: Row(children: [
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
