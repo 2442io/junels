@@ -40,6 +40,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 import java.io.File
 import java.io.FileOutputStream
 import java.util.concurrent.CountDownLatch
@@ -89,10 +90,12 @@ class JunelsHands : AccessibilityService() {
                     "float" to prefs(ctx).getBoolean("float", false)))
                 "request" -> {
                     openSettings(ctx)
+                    hint(ctx, req)
                     return reply(mapOf("ok" to true, "accessibility" to (me != null), "screen" to true))
                 }
                 "appinfo" -> {
                     ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${ctx.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    hint(ctx, req)
                     return reply(mapOf("ok" to true))
                 }
                 "waiting" -> {
@@ -130,6 +133,13 @@ class JunelsHands : AccessibilityService() {
                     .unsafeCheckOpNoThrow("android:access_restricted_settings", android.os.Process.myUid(), ctx.packageName)
                 m == AppOpsManager.MODE_ERRORED || m == AppOpsManager.MODE_IGNORED
             } catch (_: Throwable) { false }
+        }
+
+        /** Der nächste Handgriff als Einblendung über den Android-Einstellungen, zweimal, damit Zeit zum Lesen bleibt. */
+        private fun hint(ctx: Context, req: Map<String, Any?>) {
+            val text = (req["hint"] as? String)?.takeIf { it.isNotBlank() } ?: return
+            val app = ctx.applicationContext
+            for (wait in listOf(700L, 4600L)) main.postDelayed({ try { Toast.makeText(app, text, Toast.LENGTH_LONG).show() } catch (_: Throwable) { } }, wait)
         }
 
         private fun openSettings(ctx: Context) {

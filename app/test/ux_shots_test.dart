@@ -1080,6 +1080,8 @@ void main() {
       'b96_geraet': (const Size(400, 1060), const DeviceControlPage()),
       'b96b_einrichten': (const Size(400, 900), const DeviceControlPage()),
       'b96c_gesperrt': (const Size(400, 900), const DeviceControlPage()),
+      'b96d_freigeben': (const Size(400, 1060), const DeviceControlPage()),
+      'b96e_ein': (const Size(400, 900), const DeviceControlPage()),
       'b92_menue_voice': (const Size(412, 900), home()),
       'b93_mac_klick': (const Size(1440, 900), home()),
       'b92b_menue_mehr': (const Size(412, 900), home()),
@@ -1380,9 +1382,10 @@ void main() {
             ..guide = g.toJson();
         },
       for (final k in ['b85_mitschrift', 'b85b_original', 'b85c_alt', 'b85d_dialog', 'b85e_klein', 'b85f_mac']) k: _meetingDemo,
-      for (final k in ['b96_geraet', 'b96b_einrichten', 'b96c_gesperrt'])
+      for (final k in ['b96_geraet', 'b96b_einrichten', 'b96c_gesperrt', 'b96d_freigeben', 'b96e_ein'])
         k: () {
-          DeviceControlPage.preview = (k == 'b96_geraet', k == 'b96c_gesperrt');
+          DeviceControlPage.preview = (k == 'b96_geraet', k != 'b96b_einrichten' && k != 'b96_geraet');
+          DeviceControlPage.previewStep = k == 'b96d_freigeben' ? 1 : k == 'b96e_ein' ? 2 : 0;
           app.settings.floatBelvin = true;
           app.settings.allowedApps
             ..clear()

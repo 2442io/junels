@@ -19,6 +19,16 @@ bool wantsGuide(String input) {
   return url && verb;
 }
 
+/// „/begleiten finde die besten TV …“: Begleiten ohne Seite und ohne Amtsweg, gesucht wird nur etwas.
+bool isLooseSearch(String input) {
+  final m = RegExp(r'^\s*/begleiten\s+(.+)$', caseSensitive: false, dotAll: true).firstMatch(input);
+  if (m == null) return false;
+  final t = m[1]!;
+  if (firstUrl(t) != null || wantsGuide(t) || wantsAmtsweg(t)) return false;
+  if (RegExp(r'antrag|formular|ausfüll|buch(e|en|ung)\b|reservier|anmeld|registrier|bestell|kündig|tickets?\b', caseSensitive: false).hasMatch(t)) return false;
+  return RegExp(r'\b(beste[nrs]?|günstigste\w*|vergleich\w*|empfehl\w*|tests?\b|such\w*|recherchier\w*|finde)', caseSensitive: false).hasMatch(t);
+}
+
 /// Geht es um einen Amtsweg / eine Lebenslage (ohne konkrete Adresse)? → Skill „Begleiten“ (Infos aus offiziellen Quellen, dann Formular)
 bool wantsAmtsweg(String input) {
   final t = input.toLowerCase();

@@ -14,6 +14,12 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.272.0', [
+    'Belvin versteht Nachsätze: „Wir haben 2027, nutze das Internet“ gilt jetzt für deine vorige Frage. Vorher hat er nach genau diesen Wörtern gesucht',
+    'Kein Daumen mehr als Antwort, wenn du eine Suche willst',
+    '„/begleiten finde die besten …“ ohne Webseite sucht jetzt im Web und antwortet mit Quellen, statt aus dem Gedächtnis',
+    'Bedienungshilfe auf Android: Schritt für Schritt mit Bildern. Den nächsten Handgriff blendet Belvin auch in den Einstellungen ein und merkt, wenn du zurück bist',
+  ]),
   ('1.271.1', [
     'Android verweigert die Bedienungshilfe? „Gerät steuern“ führt jetzt in drei Schritten durch das Freischalten',
     'Dashboard auf Android: Alle Texte am Tagesfaden beginnen auf derselben Linie',

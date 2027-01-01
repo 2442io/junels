@@ -11,6 +11,7 @@ import '../state/device_float.dart';
 import 'apps_page.dart';
 import 'quick_nav.dart';
 import 'theme.dart';
+import 'unlock_guide.dart';
 
 Future<void> openDeviceControl(BuildContext context) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DeviceControlPage()));
 
@@ -19,9 +20,20 @@ class DeviceControlPage extends StatefulWidget {
 
   /// Bilder für die Prüfung (kein Android): eingerichtet, gesperrt
   static (bool ready, bool restricted)? preview;
+  static int previewStep = 0;
 
   @override
   State<DeviceControlPage> createState() => _DeviceControlPageState();
+}
+
+/// Wie es nach der Rückkehr aus den Einstellungen weitergeht ([went] = was offen war, [was] = davor gesperrt).
+int? nextUnlockStep(int? step, {required String went, required bool restricted, required bool was}) {
+  if (was && !restricted) return 2; // eben freigegeben
+  if (step == null) return restricted ? (went == 'request' ? 1 : 0) : (went == 'request' ? 1 : null);
+  if (went == 'request' && step == 0) return 1;
+  // Meldet das Gerät die Sperre nicht, glauben wir dem Besuch in der App-Info
+  if (went == 'appinfo' && step == 1 && !restricted) return 2;
+  return step;
 }
 
 class _DeviceControlPageState extends State<DeviceControlPage> with WidgetsBindingObserver {
@@ -43,8 +55,12 @@ class _DeviceControlPageState extends State<DeviceControlPage> with WidgetsBindi
     if (state == AppLifecycleState.resumed) _refresh();
   }
 
-  /// Android hat die Bedienungshilfe gesperrt (gemeldet oder: war in der Liste, ist aber noch nicht an)
-  bool _blocked = false, _tried = false;
+  /// Freischalten in Schritten: 0 antippen, 1 freigeben, 2 einschalten. null = nicht gesperrt, einfacher Weg.
+  int? _step;
+  bool _still = false;
+
+  /// Zuletzt geöffnete Android-Seite
+  String _went = '';
 
   Future<void> _refresh() async {
     if (!mounted || DeviceControlPage.preview != null) return;
@@ -52,14 +68,19 @@ class _DeviceControlPageState extends State<DeviceControlPage> with WidgetsBindi
     final was = f.restricted;
     await f.refresh();
     if (!mounted) return;
-    // eben freigeschaltet: weiter mit dem Einschalten. Sonst steht nach einem Versuch der Weg zum Freischalten da.
-    setState(() => _blocked = !f.ready && (f.restricted || (_tried && !was)));
+    final went = _went;
+    _went = '';
+    setState(() {
+      final old = _step;
+      _step = f.ready ? null : nextUnlockStep(old, went: went, restricted: f.restricted, was: was);
+      _still = went.isNotEmpty && _step != null && _step == old;
+    });
   }
 
-  Future<void> _go(DeviceFloat f, String cmd) async {
-    if (cmd == 'request') _tried = true;
+  Future<void> _go(DeviceFloat f, String cmd, [String hint = '']) async {
+    _went = cmd;
     try {
-      await f.app.computerHelper.call(cmd);
+      await f.app.computerHelper.call(cmd, {if (hint.isNotEmpty) 'hint': hint});
     } catch (_) {}
   }
 
@@ -73,7 +94,8 @@ class _DeviceControlPageState extends State<DeviceControlPage> with WidgetsBindi
         listenable: app.float,
         builder: (context, _) {
           final p = DeviceControlPage.preview;
-          final ready = p?.$1 ?? app.float.ready, restricted = p?.$2 ?? (_blocked || app.float.restricted);
+          final ready = p?.$1 ?? app.float.ready;
+          final step = p != null ? (p.$2 ? DeviceControlPage.previewStep : null) : (_step ?? (app.float.restricted ? 0 : null));
           final list = app.allowedApps;
           return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 110), children: [
             Center(
@@ -84,7 +106,7 @@ class _DeviceControlPageState extends State<DeviceControlPage> with WidgetsBindi
                   const SizedBox(height: 8),
                   Text(tr('Belvin schwebt als Symbol über deinen Apps. Er liest und tippt nur in Apps, die du erlaubst, und nur, wenn du ihm etwas aufträgst.'), style: const TextStyle(fontSize: 16, height: 1.45)),
                   const SizedBox(height: 18),
-                  if (!ready) ..._setup(context, app.float, restricted) else ...[
+                  if (!ready) ..._setup(context, app.float, step) else ...[
                     const FloatCard(),
                     const SizedBox(height: 24),
                     Text(tr('Das kannst du sagen'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
@@ -148,7 +170,7 @@ class _DeviceControlPageState extends State<DeviceControlPage> with WidgetsBindi
     );
   }
 
-  List<Widget> _setup(BuildContext context, DeviceFloat f, bool restricted) {
+  List<Widget> _setup(BuildContext context, DeviceFloat f, int? step3) {
     final scheme = Theme.of(context).colorScheme;
     final c = AppColors.of(context);
     Widget step(int n, String title, String text, {bool now = false}) => Container(
@@ -174,38 +196,37 @@ class _DeviceControlPageState extends State<DeviceControlPage> with WidgetsBindi
           ]),
         );
     final open = tr('Tippe unter „Installierte Apps“ auf Belvin und schalte ihn ein. Android zeigt dazu einen Warnhinweis, das ist bei jeder Bedienungshilfe so.');
-    Widget button(String label, String cmd, {bool main = true}) => FilledButton(
+    Widget button(String label, String cmd, {String hint = ''}) => FilledButton(
           style: FilledButton.styleFrom(
-              backgroundColor: main ? AppColors.call : c.well, foregroundColor: main ? AppColors.onCall : scheme.onSurface, minimumSize: const Size(0, 52), shape: const StadiumBorder()),
-          onPressed: () => _go(f, cmd),
+              backgroundColor: AppColors.call, foregroundColor: AppColors.onCall, minimumSize: const Size(0, 52), shape: const StadiumBorder()),
+          onPressed: () => _go(f, cmd, hint),
           child: Text(label, style: const TextStyle(fontSize: 16)),
         );
     return [
-      if (restricted) ...[
+      if (step3 != null) ...[
         Text(tr('Android sperrt das anfangs bei jeder App, die nicht aus dem Play Store kommt. So schaltest du Belvin frei:'), style: const TextStyle(fontSize: 15, height: 1.45)),
         const SizedBox(height: 14),
-        step(1, tr('Einmal antippen'), tr('Tippe in der Liste auf das graue Belvin. Android meldet „Zugriff verweigert“, das gehört dazu: Erst danach gibt es den Menüpunkt aus Schritt 2.'), now: !_tried),
-        step(2, tr('Freischalten'), tr('In der App-Info oben rechts auf die drei Punkte (oder „Mehr“), dann „Eingeschränkte Einstellungen zulassen“ und bestätigen.'), now: _tried),
-        step(3, tr('Belvin einschalten'), tr('Zurück in der Liste ist Belvin nicht mehr grau. Antippen und einschalten.')),
-        const SizedBox(height: 6),
-        button(tr('Schritt 1 und 3: Zur Liste'), 'request', main: !_tried),
-        const SizedBox(height: 10),
-        button(tr('Schritt 2: Zur App-Info'), 'appinfo', main: _tried),
-        const SizedBox(height: 14),
-        Text(tr('Kein Menüpunkt da? Belvin in den Einstellungen mit „Stopp erzwingen“ beenden, Schritt 1 wiederholen und die App-Info neu öffnen.'), style: const TextStyle(fontSize: 14.5, height: 1.45)),
+        UnlockGuide(
+          step: step3,
+          still: _still || (DeviceControlPage.preview != null && step3 == 1),
+          onStep: (n) => setState(() {
+            _step = n;
+            _still = false;
+          }),
+          onGo: (cmd, hint) => _go(f, cmd, hint),
+        ),
       ] else ...[
         step(1, tr('Bedienungshilfe einschalten'), open, now: true),
         step(2, tr('Loslegen'), tr('Komm hierher zurück. Belvin erscheint dann als Symbol und fragt bei jeder App einmal, ob er dort arbeiten darf.')),
         const SizedBox(height: 6),
-        button(tr('Zur Bedienungshilfe'), 'request'),
+        button(tr('Zur Bedienungshilfe'), 'request', hint: tr('Installierte Apps → „Belvin“ → Schalter ein → Zulassen')),
         const SizedBox(height: 14),
-        Text(tr('Belvin ist in der Liste grau oder der Zugriff wird verweigert? Komm hierher zurück, dann zeigt dir Belvin, wie du ihn freischaltest.'), style: const TextStyle(fontSize: 14.5, height: 1.45)),
         Align(
           alignment: Alignment.centerLeft,
           child: TextButton(
             style: TextButton.styleFrom(foregroundColor: scheme.onSurface, minimumSize: const Size(0, 48), padding: EdgeInsets.zero),
-            onPressed: () => _go(f, 'appinfo'),
-            child: Text(tr('Zur App-Info')),
+            onPressed: () => setState(() => _step = 0),
+            child: Text(tr('Belvin ist grau oder „Zugriff verweigert“?'), style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600)),
           ),
         ),
       ],

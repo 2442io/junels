@@ -3230,6 +3230,13 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
     check(ToolRouter.requiredToolFor('Welche Skills hab ich?') == null, 'Frage nach Skills legt keinen an');
     final q = searchQueryFrom('Du suchst sonst auch.', ['Ich suche ein Grundstück in Wien Umgebung, eine Stunde Fahrzeit, Westen', 'Was für ein Schwachsinn']);
     check(q.contains('grundstück') && q.contains('wien') && !q.contains('suchst'), 'Suchbegriffe aus der vorigen Frage: $q');
+    const tv = '/begleiten finde die besten tv für ein helles Wohnzimmer';
+    final q27 = searchQueryFrom('Wir haben 2027 nutze das Internet für eine aktuelle suche.', [tv]);
+    check(q27.contains('tv') && q27.contains('wohnzimmer') && q27.endsWith('2027') && !q27.contains('nutze') && !q27.contains('begleiten'), 'Vorgabe gilt der vorigen Frage: $q27');
+    check(meantQuestion('Wir haben 2027', [tv, 'Nutze das Internet']).startsWith('finde die besten tv'), 'Jahr allein: vorige Frage');
+    check(meantQuestion('Nutze das Internet und such das Wetter in Paris', [tv]).isEmpty, 'eigenes Thema bleibt eigenes Thema');
+    check(meantQuestion('Ich bin 2027 in Rom', [tv]).isEmpty && meantQuestion('Danke dir', [tv]).isEmpty && meantQuestion('Wir haben 2027', const []).isEmpty, 'Mitteilung ist keine Vorgabe');
+    check(wantsWebSearch(tv), '„finde die besten …“ ist ein Such-Wunsch');
     check(trimToSentence('Das ist der Grund. Ich habe **keinen direkten, akt') == 'Das ist der Grund.', 'abgeschnittene Antwort gekürzt');
     final kb = KnowledgeBase(Directory.systemTemp.createTempSync('kbq'));
     kb.putSource(KnowledgeSource(id: 's', name: 'SSO', origin: 'https://sso.example', kind: 'web'), [

@@ -11,6 +11,8 @@ import 'package:offline_agent/state/menu_hint.dart';
 import 'package:offline_agent/state/app_control.dart';
 import 'package:offline_agent/state/step_help.dart';
 import 'package:offline_agent/state/changes.dart';
+import 'package:offline_agent/state/guide.dart' show isLooseSearch;
+import 'package:offline_agent/ui/device_control_page.dart' show nextUnlockStep;
 import 'package:offline_agent/ui/day_thread.dart';
 import 'package:offline_agent/ui/first_task.dart';
 import 'package:offline_agent/state/follow_ups.dart';
@@ -94,6 +96,23 @@ class _TestPaths extends PathProviderPlatform with MockPlatformInterfaceMixin {
 }
 
 void main() {
+  test('Freischalten: der nächste Schritt nach der Rückkehr', () {
+    expect(nextUnlockStep(null, went: '', restricted: false, was: false), isNull);
+    expect(nextUnlockStep(null, went: '', restricted: true, was: false), 0);
+    expect(nextUnlockStep(null, went: 'request', restricted: false, was: false), 1);
+    expect(nextUnlockStep(0, went: 'request', restricted: true, was: true), 1);
+    expect(nextUnlockStep(1, went: 'appinfo', restricted: true, was: true), 1);
+    expect(nextUnlockStep(1, went: 'appinfo', restricted: false, was: true), 2);
+    expect(nextUnlockStep(1, went: 'appinfo', restricted: false, was: false), 2);
+    expect(nextUnlockStep(2, went: 'request', restricted: false, was: false), 2);
+  });
+  test('/begleiten ohne Seite: Recherche statt Formular', () {
+    expect(isLooseSearch('/begleiten finde die besten tv für ein helles Wohnzimmer'), isTrue);
+    expect(isLooseSearch('/begleiten Reisepass beantragen'), isFalse);
+    expect(isLooseSearch('/begleiten finde Tickets für das Konzert und bestell sie'), isFalse);
+    expect(isLooseSearch('/begleiten https://shop.at finde den besten TV'), isFalse);
+    expect(isLooseSearch('finde die besten tv'), isFalse);
+  });
   group('Tagesfaden', () {
     final now = DateTime(2027, 1, 1, 12, 30);
     TimelineItem run(String origin, DateTime t, {bool fresh = false, String? title}) =>

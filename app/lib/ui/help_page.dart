@@ -695,11 +695,11 @@ Den Ablauf einschalten nicht vergessen. Belvin muss laufen – am Mac genügt es
     icon: Icons.smartphone,
     title: 'Belvin am ganzen Gerät',
     summary: 'Belvin schwebt über allen Apps, liest mit, wenn du ihn fragst, und erledigt Dinge in Apps, die du erlaubst.',
-    keywords: 'gerät steuern symbol schweben überall apps bedienungshilfe android tablet handy overlay blase mac fenster menüleiste bildschirm lesen tippen stopp eingeschränkte einstellungen',
+    keywords: 'gerät steuern symbol schweben überall apps bedienungshilfe android tablet handy overlay blase mac fenster menüleiste bildschirm lesen tippen stopp eingeschränkte einstellungen verweigert zugriff grau ausgegraut gesperrt freischalten',
     body: '''**Einschalten auf Android**
 1. **Agent** öffnen, dann **Gerät steuern**.
 2. „Zur Bedienungshilfe“, dort auf **Belvin** tippen und einschalten.
-3. Ist Belvin dort grau: Tippe ihn einmal an, Android meldet „Zugriff verweigert“. Öffne danach die **App-Info** von Belvin, tippe oben rechts auf die drei Punkte und dann auf **Eingeschränkte Einstellungen zulassen**. Dieser Menüpunkt erscheint erst nach dem Antippen. Danach nochmals Schritt 2. Android verlangt das bei Apps, die nicht aus dem Play Store kommen.
+3. Ist Belvin dort grau oder meldet Android „Zugriff verweigert“, geh zurück zu **Gerät steuern**. Belvin führt dich mit Bildern durch drei Schritte: einmal antippen, in der **App-Info** über die drei Punkte **Eingeschränkte Einstellungen zulassen**, einschalten. Den Menüpunkt gibt es erst nach dem ersten Antippen. Android verlangt das bei Apps, die nicht aus dem Play Store kommen.
 
 **Einschalten am Mac**
 **Agent**, dann **Mac steuern**, dann den Schalter **Belvin über allen Fenstern**.

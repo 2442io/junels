@@ -65,7 +65,7 @@ String stripMetaPreamble(String text) {
 
 final _searchVerb = RegExp(
     r'\b(such\w*|recherchier\w*|googl\w*|nachschauen|schau\w* (mal )?(nach|online|im (netz|internet|web))|finde?\s+(mir|uns|was|etwas|aktuelle)|'
-    r'im (internet|netz|web)|online (nach|suchen|finden)|search|look (it )?up|find me)\b',
+    r'find(e|en)?\s+((mir|uns|die|den|das|einen|eine|ein)\s+)*(beste\w*|günstigste\w*|billigste\w*|neueste\w*|aktuelle\w*)|im (internet|netz|web)|online (nach|suchen|finden)|search|look (it )?up|find me)\b',
     caseSensitive: false);
 final _localPlace = RegExp(
     r'\b(datei\w*|ordner|mail\w*|e-mail\w*|kalender|termin\w*|notiz\w*|wissen\w*|wissensnetz|chat\w*|verlauf|foto\w*|bild\w*|dokument\w*|'
@@ -96,13 +96,52 @@ List<String> _content(String t) => [
         if (w.length >= 2 && !_filler.contains(w) && !_searchVerb.hasMatch(w)) w
     ];
 
-/// Suchbegriffe: aus der Nachricht – ist sie nur ein Nachsatz („Du suchst sonst auch“, „such genauer“, „?“),
-/// aus der letzten inhaltlichen Frage davor (neueste zuerst durchsuchen).
+/// Wörter, die nur sagen, WIE gesucht werden soll, nicht WONACH
+final _how = RegExp(
+    r'^(hab\w*|hat|nutz\w*|benutz\w*|verwend\w*|nimm|finden?|zeig\w*|aktuell\w*|neue?[nrs]?|neuere\w*|neueste\w*|heutige\w*|stand|jahr\w*|daten|info\w*|quelle\w*|'
+    r'ergebnis\w*|treffer|antwort\w*|veraltet\w*|alte?[nrs]?|schon|bereits|längst|inzwischen|mittlerweile|dafür|hierzu|damit|dabei|heuer|mein\w*|gemeint|'
+    r'sein|wäre|eigentlich|lieber|nochmals?|erneut|eben|halt|use|using|current|latest|year|we|have|are|now|a|an)$',
+    caseSensitive: false);
+final _year = RegExp(r'^(19|20)\d\d$');
+final _howOrder = RegExp(
+    r'\b(nutz\w*|benutz\w*|verwend\w*|nimm|use)\b.{0,20}\b(internet|netz|web|websuche)\b|\b(wir haben|es ist|wir sind( im jahr)?|we are in|it is)\s+(\w+\s+)?20\d\d\b|'
+    r'\baktuelle\w* (suche|daten|infos?|ergebnisse|quellen)\b',
+    caseSensitive: false);
+
+List<String> _topic(String t) => [for (final w in _content(t.replaceFirst(RegExp(r'^\s*/[\wäöüß-]+\s*'), ''))) if (!_how.hasMatch(w) && !_year.hasMatch(w)) w];
+
+/// Ist die Nachricht nur eine Vorgabe zur vorigen Frage („Wir haben 2027, nutze das Internet für eine aktuelle Suche“)?
+/// Liefert diese Frage, sonst ''.
+String meantQuestion(String input, List<String> earlierUser) {
+  final t = input.trim();
+  if (t.isEmpty || t.length > 200 || t.startsWith('/') || isThanksOnly(t)) return '';
+  final own = _topic(t);
+  final order = _howOrder.hasMatch(t);
+  final year = _content(t).any(_year.hasMatch);
+  if (!(own.isEmpty && (order || year) || own.length == 1 && order)) return '';
+  for (final prev in earlierUser.reversed) {
+    if (_topic(prev).length >= 2 && !deniesCapability(prev)) return prev.replaceFirst(RegExp(r'^\s*/[\wäöüß-]+\s*'), '').trim();
+  }
+  return '';
+}
+
+/// Suchbegriffe: aus der Nachricht – ist sie nur ein Nachsatz („Du suchst sonst auch“, „such genauer“, „?“)
+/// oder eine Vorgabe („nutze das Internet“, „wir haben 2027“), aus der letzten inhaltlichen Frage davor.
 String searchQueryFrom(String input, List<String> earlierUser) {
-  final own = _content(input);
+  final years = [for (final w in _content(input)) if (_year.hasMatch(w)) w];
+  final meant = meantQuestion(input, earlierUser);
+  if (meant.isNotEmpty) {
+    final add = [for (final w in _topic(input)) w, ...years];
+    final prev = [for (final w in _content(meant)) if (!_how.hasMatch(w) && !(years.isNotEmpty && _year.hasMatch(w)) && !add.contains(w)) w];
+    return [...prev.take(10 - add.length.clamp(0, 5)), ...add.take(5)].join(' ');
+  }
+  final topic = _topic(input);
+  // „Nutze das Internet und such das Wetter in Paris“: ohne die Vorgabe suchen
+  if (topic.length >= 2 && _howOrder.hasMatch(input)) return [...topic.take(9), ...years.take(1)].join(' ');
+  final own = _content(input.replaceFirst(RegExp(r'^\s*/[\wäöüß-]+\s*'), ''));
   if (own.length >= 3) return own.take(10).join(' ');
   for (final prev in earlierUser.reversed) {
-    final c = _content(prev);
+    final c = _content(prev.replaceFirst(RegExp(r'^\s*/[\wäöüß-]+\s*'), ''));
     if (c.length >= 3 && !deniesCapability(prev)) {
       final merged = [...c, for (final w in own) if (!c.contains(w)) w];
       return merged.take(10).join(' ');

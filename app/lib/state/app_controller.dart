@@ -11676,7 +11676,10 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     final toTeam = switch (teamCommandOf(input)) { final t? => teams.byCommand(t.$1) != null, _ => false };
     // Mehrere Dinge nachschlagen: kein selbst gewählter Skill dazwischen (außer du nennst den Ort: „auf Amazon“)
     final plainItems = !input.trimLeft().startsWith('/') && itemSearch(input) != null && !RegExp(r'\b(auf|bei|in|on) (google|amazon|geizhals|willhaben|ebay)', caseSensitive: false).hasMatch(input);
-    final skillHit = toTeam || help != null || plainItems ? null : skills.match(input) ??
+    // „/begleiten finde die besten TV …“ ohne Seite: das ist eine Recherche, kein Formular – normal im Web suchen
+    final looseSearch = help == null && isLooseSearch(input) && !(Guide.of(conv)?.active ?? false);
+    if (looseSearch) appLog('Agent', 'Begleiten ohne Seite – ich suche im Web');
+    final skillHit = toTeam || help != null || plainItems || looseSearch ? null : skills.match(input) ??
         (voice ? skills.matchSpoken(input) : null) ??
         (wantsAmtsweg(input) && (skills.byCommand('begleiten')?.enabled ?? false) ? (skills.byCommand('begleiten')!, input) : null);
     final skill = skillHit?.$1;
@@ -11926,8 +11929,12 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     final offer = isAffirmation(input) && !isThanksOnly(input) && lastAnswer.isNotEmpty
         ? lastAnswer.substring(math.max(0, lastAnswer.length - 400))
         : '';
+    // „Wir haben 2027, nutze das Internet“: gemeint ist weiter die vorige Frage
+    final meant = help != null || skill != null ? '' : meantQuestion(input, [for (final e in conv.entries) if (e.role == 'user') e.text]);
     final gateText = help != null
         ? help.text
+        : meant.isNotEmpty
+        ? '$meant $input'
         : offer.isNotEmpty
         ? '$prevUser $offer $input'
         : (looksLikeFollowUp(input) || designFollowUp ? '$prevUser $input' : input);
@@ -12161,7 +12168,14 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     final correction = RegExp(r'^\W*(ich (mein(t)?e|wollte)|gemeint|nein\b|doch\b|eigentlich|aber\b|nicht\b|no\b|i meant)', caseSensitive: false).hasMatch(input);
     // vorige Runde (vor deiner Frage und der neuen Antwort) liegt keine 3 Minuten zurück
     final recentTurn = conv.entries.length >= 3 && DateTime.now().difference(conv.entries[conv.entries.length - 3].time).inMinutes < 3;
-    final infoGiven = skill == null && !guideNow && calc == null && docs.isEmpty && view.isEmpty && !correction && !(voice && recentTurn) && !asksSomething(input) && !listWanted && !thanksOnly && isInfoOnly(input);
+    final infoGiven = meant.isEmpty && !wantsWebSearch(input) && skill == null && !guideNow && calc == null && docs.isEmpty && view.isEmpty && !correction && !(voice && recentTurn) && !asksSomething(input) && !listWanted && !thanksOnly && isInfoOnly(input);
+    if (meant.isNotEmpty) {
+      final n = DateTime.now();
+      turnInput = '$turnInput\n\n[Das ist eine Vorgabe zur vorigen Frage des Nutzers: „$meant“. Beantworte genau diese Frage jetzt neu und vollständig, '
+          'nach dieser Vorgabe. Heute ist der ${n.day}.${n.month}.${n.year}. Verlass dich nicht auf deine vorige Antwort, sie kann veraltet sein.]';
+      appLog('Agent', 'Vorgabe zur vorigen Frage: $meant');
+    }
+    if (looseSearch) turnInput = turnInput.replaceFirst(RegExp(r'^\s*/begleiten\s*', caseSensitive: false), '');
     if (infoGiven) {
       turnInput = '$turnInput\n\n[Das ist eine Mitteilung, keine Frage. Ist sie für später wichtig, speichere sie mit remember. '
           '${voice ? 'Antworte dann nur mit „Alles klar.“' : 'Antworte dann NUR mit einem passenden Emoji (meist 👍), ohne weiteren Text.'} '
@@ -12351,7 +12365,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     // Ausdrücklicher Such-Wunsch („such mir …“, „recherchier das“, „du suchst sonst auch“): sofort suchen –
     // kleine Modelle entscheiden sich sonst gegen das Werkzeug und sagen ab
     if (!pilotDone && direct == null && calc == null && docs.isEmpty && skill == null && !guideNow && !runner.isStopped &&
-        deviceOnline && !conv.internetOff && !listWanted && !thanksOnly && !_recentlyDenied(conv) && wantsWebSearch(input)) {
+        deviceOnline && !conv.internetOff && !listWanted && !thanksOnly && !_recentlyDenied(conv) && (wantsWebSearch(input) || looseSearch || meant.isNotEmpty)) {
       final search = activeTools.where((t) => t.name == 'web_search').firstOrNull;
       if (search != null) {
         final q = searchQueryFrom(input, [for (final m in history) if (m.role == 'user') m.content]);
