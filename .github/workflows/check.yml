@@ -30,7 +30,11 @@ jobs:
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
       - name: Engine-Tests (ohne Modell)
         working-directory: packages/agent_engine
-        run: dart run test/engine_test.dart 2>&1 | grep -E "FAIL|bestanden|^[^ ]" | grep -B1 -E "FAIL|bestanden"
+        # Ohne die Bibliothek scheitert nur der Modell-Teil („FAIL Ausnahme … libagent_engine.so“) – jedes andere FAIL hält die Freigabe an
+        run: |
+          dart run test/engine_test.dart > /tmp/engine.log 2>&1 || true
+          grep -E "FAIL|bestanden" /tmp/engine.log || { tail -40 /tmp/engine.log; echo "::error::Engine-Tests sind nicht gelaufen"; exit 1; }
+          if grep "FAIL" /tmp/engine.log | grep -v "libagent_engine.so"; then echo "::error::Engine-Tests fehlgeschlagen"; exit 1; fi
       - name: App-Logik-Tests
         working-directory: app
         run: flutter test test/logic_test.dart

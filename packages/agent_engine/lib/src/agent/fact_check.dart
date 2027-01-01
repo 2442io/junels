@@ -73,7 +73,9 @@ final _request = RegExp(r'\?|^\s*(find\w*|such\w*|zeig\w*|nenn\w*|empfiehl\w*|ve
 /// Modells ist dafür zu alt – dann fragt Belvin von sich aus, ob er im Internet nachsehen darf.
 bool needsFresh(String text, {DateTime? now}) {
   final t = text.trim().replaceFirst(RegExp(r'^/begleiten\s+', caseSensitive: false), '');
-  if (t.length < 8 || t.length > 400 || t.startsWith('/') || t.contains('http') || _smallTalk.hasMatch(t) || _dateQuestion.hasMatch(t)) return false;
+  if (t.length < 8 || t.length > 400 || t.startsWith('/') || t.contains('http') || _dateQuestion.hasMatch(t)) return false;
+  // „Welches Handy empfiehlst du?“ ist kein Plaudern, wenn es um ein Gerät geht
+  if (_smallTalk.hasMatch(t) && !_product.hasMatch(t)) return false;
   if (!_question.hasMatch(t) && !_request.hasMatch(t)) return false;
   // Eigene Sachen („mein aktueller Vertrag“) und Erklärungen („Wie funktioniert ein Beamer?“) sind nicht gemeint
   if (RegExp(r'\b(mein\w*|unser\w*|my|our)\s+(\w+\s+)?(aktuell\w*|neueste\w*|termin\w*|kalender|datei\w*|mail\w*|notiz\w*)', caseSensitive: false).hasMatch(t)) return false;
@@ -89,7 +91,7 @@ final _oldNote = RegExp(
     r'(kann|können|könnte\w*) (inzwischen |mittlerweile |bereits |schon )?(veraltet|überholt|nicht mehr aktuell) sein|'
     r'knowledge cut-?off|my training data|as of my (last|knowledge)|(may|might|could) be (outdated|out of date)|no (access to )?real-?time)',
     caseSensitive: false);
-final _asOf = RegExp(r'\b(stand|as of)\b:?\s*(\(?\w+\.?\s+)?(20\d\d)\b', caseSensitive: false);
+final _asOf = RegExp(r'\b(stand|as of)\b:?\s*(\(?[\wäöüÄÖÜ]+\.?\s+)?(20\d\d)\b', caseSensitive: false);
 
 /// Sagt die Antwort selbst, dass ihr Stand alt ist („Mein Wissensstand …“, „Stand 2023“)?
 bool looksOutdated(String answer, {DateTime? now}) {

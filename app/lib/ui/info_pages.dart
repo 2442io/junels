@@ -14,6 +14,9 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.273.1', [
+    'Die Internet-Frage kommt jetzt auch bei „Welches Handy empfiehlst du?“ und bei Antworten mit „Stand: März 2025“',
+  ]),
   ('1.273.0', [
     'Belvin fragt von sich aus nach dem Internet, wenn sein Wissen zu alt ist: bei Geräten, Preisen, Tarifen, Amtsinhabern und allem mit „aktuell“',
     'Nennt eine Antwort selbst einen alten Stand, fragt Belvin, ob er nachsehen und sie neu schreiben soll',
