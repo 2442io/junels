@@ -1025,6 +1025,7 @@ void main() {
       'b3e_menue_klein': (const Size(320, 568), home()),
       'b3f_menue_tablet': (const Size(900, 1000), home()),
       'b4_sache': (const Size(412, 900), home(chat: 'c5')),
+      'b97_internet': (const Size(412, 900), home(chat: 'c5')),
       'b4a_freigabe': (const Size(412, 900), home(chat: demo[0].id)),
       'b1b_start_klein': (const Size(320, 640), home()),
       'b4b_tippen': (const Size(412, 900), home()),
@@ -1382,6 +1383,10 @@ void main() {
             ..guide = g.toJson();
         },
       for (final k in ['b85_mitschrift', 'b85b_original', 'b85c_alt', 'b85d_dialog', 'b85e_klein', 'b85f_mac']) k: _meetingDemo,
+      'b97_internet': () {
+        app.pendingDecision.value = ChatDecision('internet', 'Websuche nach „besten fernseher helles wohnzimmer“', why: tr('Dafür ist mein eingebautes Wissen zu alt. Mit dem Internet bekommst du den heutigen Stand.'));
+        addTearDown(() => app.pendingDecision.value = null);
+      },
       for (final k in ['b96_geraet', 'b96b_einrichten', 'b96c_gesperrt', 'b96d_freigeben', 'b96e_ein'])
         k: () {
           DeviceControlPage.preview = (k == 'b96_geraet', k != 'b96b_einrichten' && k != 'b96_geraet');

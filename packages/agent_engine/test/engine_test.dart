@@ -3236,6 +3236,17 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
     check(meantQuestion('Wir haben 2027', [tv, 'Nutze das Internet']).startsWith('finde die besten tv'), 'Jahr allein: vorige Frage');
     check(meantQuestion('Nutze das Internet und such das Wetter in Paris', [tv]).isEmpty, 'eigenes Thema bleibt eigenes Thema');
     check(meantQuestion('Ich bin 2027 in Rom', [tv]).isEmpty && meantQuestion('Danke dir', [tv]).isEmpty && meantQuestion('Wir haben 2027', const []).isEmpty, 'Mitteilung ist keine Vorgabe');
+    final j27 = DateTime(2027, 1, 1);
+    for (final t in ['Was ist der beste Fernseher für ein helles Wohnzimmer?', tv, 'Welches Handy unter 500 Euro empfiehlst du?', 'Was kostet eine Kilowattstunde Strom?',
+        'Wer ist derzeit Bundeskanzler in Österreich?', 'Welche KI-Modelle sind aktuell die besten?', 'Welche Förderungen gibt es 2027?']) {
+      check(needsFresh(t, now: j27), 'braucht den heutigen Stand: $t');
+    }
+    for (final t in ['Wie funktioniert ein Fernseher?', 'Was ist der beste Weg, Reis zu kochen?', 'Warum ist der Himmel blau?', 'Wie geht es dir?', 'Schreib eine Mail an Anna',
+        'Was war 1989 in Berlin?', 'Zeig mir meine aktuellen Termine', 'Ich bin morgen im Büro', 'Welcher Tag ist der 3.4.2027?']) {
+      check(!needsFresh(t, now: j27), 'geht ohne Internet: $t');
+    }
+    check(looksOutdated('Mein Wissensstand reicht bis 2024, Preise können abweichen.', now: j27) && looksOutdated('Die Liste (Stand: März 2025)', now: j27), 'Antwort nennt alten Stand');
+    check(!looksOutdated('Stand: Jänner 2027 kostet das Gerät 799 €.', now: j27) && !looksOutdated('Der Film erschien 2019.', now: j27), 'aktuelle Antwort ist nicht veraltet');
     check(wantsWebSearch(tv), '„finde die besten …“ ist ein Such-Wunsch');
     check(trimToSentence('Das ist der Grund. Ich habe **keinen direkten, akt') == 'Das ist der Grund.', 'abgeschnittene Antwort gekürzt');
     final kb = KnowledgeBase(Directory.systemTemp.createTempSync('kbq'));

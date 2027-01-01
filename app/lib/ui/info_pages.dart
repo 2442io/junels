@@ -14,6 +14,11 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.273.0', [
+    'Belvin fragt von sich aus nach dem Internet, wenn sein Wissen zu alt ist: bei Geräten, Preisen, Tarifen, Amtsinhabern und allem mit „aktuell“',
+    'Nennt eine Antwort selbst einen alten Stand, fragt Belvin, ob er nachsehen und sie neu schreiben soll',
+    'Sagst du Nein, antwortet er mit seinem Wissen, weist auf den Stand hin und fragt in diesem Chat 15 Minuten nicht wieder',
+  ]),
   ('1.272.0', [
     'Belvin versteht Nachsätze: „Wir haben 2027, nutze das Internet“ gilt jetzt für deine vorige Frage. Vorher hat er nach genau diesen Wörtern gesucht',
     'Kein Daumen mehr als Antwort, wenn du eine Suche willst',

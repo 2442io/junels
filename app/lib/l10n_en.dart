@@ -1927,6 +1927,8 @@ const enStrings = <String, String>{
   'Eingeschränkte Einstellungen zulassen': 'Allow restricted settings',
   'Belvin ist grau oder „Zugriff verweigert“?': 'Is Belvin grey, or was access denied?',
   'Fehlt der Menüpunkt? Tippe in der App-Info auf „Stopp erzwingen“, öffne Belvin neu und mach Schritt 1 noch einmal.': 'Is the menu item missing? Tap “Force stop” in the app info, open Belvin again and repeat step 1.',
+  'Dafür ist mein eingebautes Wissen zu alt. Mit dem Internet bekommst du den heutigen Stand.': 'My built-in knowledge is too old for this. With the internet you get today\'s state.',
+  'Diese Antwort ist nicht auf dem heutigen Stand. Soll ich nachsehen und sie neu schreiben?': 'This answer is not up to date. Shall I look it up and rewrite it?',
   'Mac steuern': 'Control Mac',
   'Klickt und tippt in deinen Programmen': 'Clicks and types in your programs',
   'einrichten': 'set up',

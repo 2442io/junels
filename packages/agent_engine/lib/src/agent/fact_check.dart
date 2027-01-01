@@ -48,6 +48,55 @@ final _own = RegExp(r'\b(?!(?:meine|meinte) ich\b)(mein\w*|unser\w*|hab\w* ich|i
 /// Faktenfrage, die im Web zu klären ist (nicht: eigene Daten des Nutzers).
 bool needsLookup(String text) => isFactQuestion(text) && !_own.hasMatch(text);
 
+final _freshWord = RegExp(
+    r'\b(aktuell\w*|derzeit\w*|momentan\w*|zurzeit|heuer|neueste\w*|neuste\w*|dieses jahr|current(ly)?|latest|newest|this year|right now)\b', caseSensitive: false);
+final _product = RegExp(
+    r'\b[\wäöüß-]*(tvs?|fernseher\w*|smart-?phones?|handys?|iphones?|laptops?|notebooks?|tablets?|ipads?|macbooks?|kameras?|kopfhörer\w*|drucker\w*|monitore?n?|'
+    r'grafikkarten?|prozessor\w*|router|smartwatch\w*|konsolen?|soundbars?|lautsprecher\w*|beamer|e-?autos?|e-?bikes?|e-?scooter|waschmaschinen?|geschirrspüler\w*|'
+    r'kühlschr\w*|staubsauger\w*|saugroboter\w*|kaffeemaschinen?|kaffeevollautomat\w*|wärmepumpen?|photovoltaik\w*|handytarife?|tarife?|stromanbieter\w*|'
+    r'versicherung(en)?|kreditkarten?|girokont\w*|sprachmodelle?|ki-modelle?|phones?|headphones?|cameras?|printers?|cars?|dishwashers?|washing machines?)\b',
+    caseSensitive: false);
+final _choose = RegExp(
+    r'\b(beste[nrsm]?|günstigste\w*|billigste\w*|empfehl\w*|empfiehl\w*|vergleich\w*|tests?|testsieger\w*|kaufen|kauf|lohnt|soll ich|welche[nrsm]?|unter \d+|best|cheapest|recommend\w*|buy|compare)\b',
+    caseSensitive: false);
+final _rate = RegExp(
+    r'\b(was kostet|was kosten|wie teuer|wie viel kostet|wieviel kostet|wie hoch (ist|sind) (der|die|das)? ?(preis|zinsen|inflation|mindestlohn|strompreis|leitzins)\w*|'
+    r'(strom|benzin|diesel|gas|gold)preis\w*|leitzins\w*|inflation(srate)?|how much (is|does|are)|price of|interest rates?)\b',
+    caseSensitive: false);
+final _office = RegExp(
+    r'\bwer (ist|sind)\b.*\b(kanzler\w*|bundeskanzler\w*|präsident\w*|bundespräsident\w*|\w*minister\w*|bürgermeister\w*|papst|ceo|vorstand\w*|trainer\w*|chef\w*)\b|'
+    r'\bwho is\b.*\b(president|chancellor|prime minister|minister|mayor|pope|ceo|coach)\b',
+    caseSensitive: false);
+final _request = RegExp(r'\?|^\s*(find\w*|such\w*|zeig\w*|nenn\w*|empfiehl\w*|vergleich\w*|gib\b|liste|ich (suche|brauche|möchte|will)|recommend|compare|show|list|what|which|who|how)\b', caseSensitive: false);
+
+/// Hängt die Antwort vom heutigen Stand ab (Geräte, Preise, Tarife, Amtsinhaber, „aktuell“)? Das Wissen eines
+/// Modells ist dafür zu alt – dann fragt Belvin von sich aus, ob er im Internet nachsehen darf.
+bool needsFresh(String text, {DateTime? now}) {
+  final t = text.trim().replaceFirst(RegExp(r'^/begleiten\s+', caseSensitive: false), '');
+  if (t.length < 8 || t.length > 400 || t.startsWith('/') || t.contains('http') || _smallTalk.hasMatch(t) || _dateQuestion.hasMatch(t)) return false;
+  if (!_question.hasMatch(t) && !_request.hasMatch(t)) return false;
+  // Eigene Sachen („mein aktueller Vertrag“) und Erklärungen („Wie funktioniert ein Beamer?“) sind nicht gemeint
+  if (RegExp(r'\b(mein\w*|unser\w*|my|our)\s+(\w+\s+)?(aktuell\w*|neueste\w*|termin\w*|kalender|datei\w*|mail\w*|notiz\w*)', caseSensitive: false).hasMatch(t)) return false;
+  if (_rate.hasMatch(t) || _office.hasMatch(t)) return true;
+  if (_concept.hasMatch(t) && !_freshWord.hasMatch(t)) return false;
+  if (_product.hasMatch(t) && _choose.hasMatch(t)) return true;
+  final y = (now ?? DateTime.now()).year;
+  return _freshWord.hasMatch(t) || _year.allMatches(t).any((m) => int.parse(m[1]!) >= y - 1);
+}
+
+final _oldNote = RegExp(
+    r'(mein(es|em)? wissens?(stand)?\w*|trainingsdaten|meine (daten|informationen) (reichen|gehen|enden)|wissensstichtag|kein\w* (echtzeit|live|aktuell\w*)[- ]?\w*( \w+)? (zugriff|daten|informationen|preise)|'
+    r'(kann|können|könnte\w*) (inzwischen |mittlerweile |bereits |schon )?(veraltet|überholt|nicht mehr aktuell) sein|'
+    r'knowledge cut-?off|my training data|as of my (last|knowledge)|(may|might|could) be (outdated|out of date)|no (access to )?real-?time)',
+    caseSensitive: false);
+final _asOf = RegExp(r'\b(stand|as of)\b:?\s*(\(?\w+\.?\s+)?(20\d\d)\b', caseSensitive: false);
+
+/// Sagt die Antwort selbst, dass ihr Stand alt ist („Mein Wissensstand …“, „Stand 2023“)?
+bool looksOutdated(String answer, {DateTime? now}) {
+  final y = (now ?? DateTime.now()).year;
+  return _oldNote.hasMatch(answer) || _asOf.allMatches(answer).any((m) => int.parse(m[3]!) < y);
+}
+
 final _recheck = RegExp(
     r'\b(stimmt (so |das |aber |gar |doch |leider )*nicht|nicht (korrekt|richtig|wahr)|(ist|war|sind) (das )?(leider |aber |doch |völlig |komplett |total )?falsch|falsche (antwort|angabe\w*|info\w*)|'
     r'(frei |alles )?erfunden|ausgedacht|halluzinier\w*|halluzination\w*|gibt es (doch |gar |so )*nicht|bist du (dir )?(da )?sicher|stimmt das( wirklich)?(?=\s*\?)|'

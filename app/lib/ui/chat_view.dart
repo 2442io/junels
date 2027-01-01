@@ -3255,6 +3255,14 @@ class _DecisionSlot extends StatelessWidget {
       valueListenable: app.pendingDecision,
       builder: (context, d, _) {
         if (d == null || d.done.isCompleted) return const SizedBox.shrink();
+        if (!d.seen) {
+          // Neue Frage: ganz ins Bild holen, sonst bleiben die Knöpfe unter der Eingabe versteckt
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (context.mounted && Scrollable.maybeOf(context) != null) {
+              Scrollable.ensureVisible(context, alignment: 1, duration: const Duration(milliseconds: 250), curve: Curves.easeOutCubic);
+            }
+          });
+        }
         d.seen = true;
         final c = AppColors.of(context);
         final t = Theme.of(context).textTheme;
@@ -3290,6 +3298,7 @@ class _DecisionSlot extends StatelessWidget {
                                   : tr('Darf Belvin ins Internet?'),
                       style: t.titleMedium),
                   const SizedBox(height: 3),
+                  if (d.why.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 4), child: Text(d.why, style: t.bodyLarge)),
                   Text(d.text, style: t.bodyMedium?.copyWith(color: c.muted)),
                   if (!plain) const SizedBox(height: 3),
                   if (!plain) Text(

@@ -644,7 +644,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   /// Fragt im Chat (Karte); ist der Chat gerade nicht zu sehen, über [fallback] (Dialog).
   Future<NetworkChoice> askInChat(String kind, String text, Future<NetworkChoice> Function() fallback) async {
     pendingDecision.value?.answer(NetworkChoice.deny);
-    final d = ChatDecision(kind, text);
+    final d = ChatDecision(kind, text, why: _askWhy);
+    _askWhy = '';
     pendingDecision.value = d;
     notifyListeners();
     await Future<void>.delayed(const Duration(milliseconds: 600));
@@ -660,6 +661,19 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     return r;
   }
   bool _turnInternetAllowed = false;
+
+  /// Begründung für die nächste Internet-Frage
+  String _askWhy = '';
+
+  /// Fragt mit Begründung, ob nachgesehen werden darf. Ist es schon erlaubt, kommt keine Frage.
+  Future<bool> _askFresh(Conversation conv, String query, String why) async {
+    _askWhy = why;
+    try {
+      return await _requestNetwork(conv, 'Websuche nach „$query“');
+    } finally {
+      _askWhy = '';
+    }
+  }
 
   // Engine
   LlamaEngine? engine;
@@ -12422,6 +12436,22 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         appLog('Fakten', '${recheck ? 'Widerspruch' : 'Faktenfrage'} – schlage nach: $q');
       }
     }
+    // Geräte, Preise, Tarife, Amtsinhaber, „aktuell“: Das Wissen des Modells ist dafür zu alt. Belvin fragt von sich aus nach dem Internet.
+    final fresh = !pilotDone && calc == null && docs.isEmpty && skill == null && !guideNow && !headless && helpCtx.isEmpty && rag.isEmpty &&
+        !listWanted && !thanksOnly && !infoGiven && !_actionVerb.hasMatch(input.trim()) && !_weatherIntent.hasMatch(input) && !_newsIntent.hasMatch(input) && needsFresh(input);
+    if (fresh && direct == null && !runner.isStopped && deviceOnline && !conv.internetOff && !_recentlyDenied(conv) &&
+        (!voice || conv.internetAllowed || _turnInternetAllowed || alwaysAllowed('Websuche nach „x“'))) {
+      final search = activeTools.where((t) => t.name == 'web_search').firstOrNull;
+      if (search != null) {
+        final q = searchQueryFrom(input, [for (final m in history) if (m.role == 'user') m.content]);
+        if (await _askFresh(conv, q, tr('Dafür ist mein eingebautes Wissen zu alt. Mit dem Internet bekommst du den heutigen Stand.'))) {
+          direct = (search, {'query': q});
+          appLog('Agent', 'Braucht den heutigen Stand – suche: $q');
+        } else {
+          turnInput = '$turnInput\n\n[Der Nutzer möchte dafür nicht ins Internet. Antworte mit deinem Wissen und sag in einem Satz dazu, dass Preise und Modelle inzwischen anders sein können.]';
+        }
+      }
+    }
     if (!pilotDone && direct == null && calc == null && docs.isEmpty && skill == null && !runner.isStopped && helpCtx.isEmpty && isKnowledgeQuestion(input) &&
         !runTools.any((t) => t.name == 'computer' || t.name == 'browser' || t.name == 'control_app')) {
       final kSw = Stopwatch()..start();
@@ -12646,6 +12676,15 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           await _answerFromSearch(eng, history, input, answer, onAnswer, search, ctx);
         }
       }
+      // Die Antwort nennt selbst einen alten Stand („Mein Wissensstand …“, „Stand 2024“): fragen, ob Belvin nachsehen darf. Sie bleibt dabei stehen.
+      if (answer.error == null && !runner.isStopped && !voice && !headless && !_lookedUp(answer) && calc == null && docs.isEmpty && rag.isEmpty && helpCtx.isEmpty &&
+          deviceOnline && !conv.internetOff && skill?.internet != 'block' && !_recentlyDenied(conv) && looksOutdated(answer.text)) {
+        final search = activeTools.where((t) => t.name == 'web_search').firstOrNull;
+        final q = searchQueryFrom(input, [for (final m in history) if (m.role == 'user') m.content]);
+        if (search != null && await _askFresh(conv, q, tr('Diese Antwort ist nicht auf dem heutigen Stand. Soll ich nachsehen und sie neu schreiben?'))) {
+          await _answerFromSearch(eng, history, input, answer, onAnswer, search, ctx);
+        }
+      }
       // Beschreibt die Antwort eine erfragte Person, die in keinem Beleg steht: selbst nachschlagen, bevor sie erscheint
       if (answer.error == null && !runner.isStopped && !voice && !_lookedUp(answer) && deviceOnline && !conv.internetOff && !_recentlyDenied(conv) &&
           unsupportedPerson(input, answer.text, _peopleEvidence(conv, input, answer, '$rag\n$helpCtx\n${[for (final d in docs) d.content].join('\n')}')) != null) {
@@ -12743,7 +12782,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       }
       // Fakten-Check: nachgeschlagen → Angaben abgleichen; sonst als „aus dem Gedächtnis“ kennzeichnen
       if (answer.error == null && !runner.isStopped && answer.reaction == null && answer.text.trim().isNotEmpty && calc == null &&
-          docs.isEmpty && rag.isEmpty && helpCtx.isEmpty && (factHint.isNotEmpty || needsSource(input))) {
+          docs.isEmpty && rag.isEmpty && helpCtx.isEmpty && (factHint.isNotEmpty || fresh || needsSource(input))) {
         const web = {'web_search', 'web_fetch', 'browser', 'site_search', 'news'};
         final looked = answer.steps.any((st) => web.contains(st.tool) && st.isError != true &&
             (st.observation ?? '').isNotEmpty && !st.observation!.startsWith('Websuche ohne Ergebnis'));
@@ -13801,7 +13840,10 @@ class _SeenFile implements SeenStore {
 
 /// Eine Frage an den Nutzer im Chatverlauf (Internet, Cloud).
 class ChatDecision {
-  ChatDecision(this.kind, this.text);
+  ChatDecision(this.kind, this.text, {this.why = ''});
+
+  /// Warum Belvin fragt („Mein Wissen dazu ist zu alt …“)
+  final String why;
   final String kind; // internet | cloud
   final String text;
   final done = Completer<NetworkChoice>();
