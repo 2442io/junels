@@ -7,6 +7,7 @@ import '../l10n.dart';
 import '../state/app_scope.dart';
 import '../state/agent_teams.dart' show AgentTeam;
 import 'agent_team_page.dart';
+import 'agent_maker_sheet.dart';
 import 'profile_editor.dart';
 import 'theme.dart';
 
@@ -152,6 +153,20 @@ class _ProfilePicker extends StatelessWidget {
                   icon: const Icon(Icons.add, size: 16),
                   label: Text(tr('Neuer Agent')),
                 )),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48), foregroundColor: Theme.of(context).colorScheme.onSurface, shape: const StadiumBorder()),
+                onPressed: () async {
+                  final made = await makeAgents(context);
+                  if (made.isEmpty) return;
+                  await app.setChatProfile(conv, made.first.id);
+                  if (context.mounted) Navigator.pop(context);
+                },
+                icon: Icon(Icons.auto_awesome, size: 18, color: c.amber),
+                label: Text(tr('Neuen Agent anlegen lassen')),
+              ),
+            ),
             for (final p in loose) _agentRow(context, p),
             if (source == 'chat')
               Align(

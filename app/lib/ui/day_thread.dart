@@ -1,5 +1,5 @@
-// Tagesfaden: das Dashboard am Handy. Jede Sache steht genau einmal da, dort, wo sie zeitlich hingehört:
-// oben, was war, in der Mitte „Jetzt“, darunter, was kommt. Farbe und Symbol sagen, woher sie stammt.
+// Tagesfaden: das Dashboard am Handy. Jede Sache steht genau einmal da. Oben, was kommt (zu, mit Anzahl), darunter
+// groß „Jetzt“ mit allem, was offen, in Arbeit oder heute neu ist, darunter, was war (zu, mit Anzahl). Farbe und Symbol sagen, woher sie stammt.
 // threadNodes() ist reine Logik und wird in den Tests geprüft.
 
 import 'package:flutter/material.dart';
@@ -54,10 +54,10 @@ ThreadCat catOf(TimelineItem i) {
 
 ThreadCat nextCat(String id) => id.startsWith('prompt:') || id.startsWith('flow:') || id.startsWith('note:') ? ThreadCat.routine : ThreadCat.other;
 
-enum ThreadKind { older, past, quiet, now, work, plan }
+enum ThreadKind { older, past, quiet, now, work, plan, fold }
 
 class ThreadNode {
-  const ThreadNode(this.id, this.kind, this.cat, this.when, this.title, this.text, {this.fresh = false, this.problem = false, this.item, this.next, this.board});
+  const ThreadNode(this.id, this.kind, this.cat, this.when, this.title, this.text, {this.fresh = false, this.problem = false, this.item, this.next, this.board, this.count = 0, this.news = 0});
   final String id, when, title, text;
   final ThreadKind kind;
   final ThreadCat cat;
@@ -66,6 +66,9 @@ class ThreadNode {
   final TimelineNext? next;
   final BoardItem? board;
 
+  /// Bei Klappzeilen: wie viele Einträge, wie viele davon ungelesen
+  final int count, news;
+
   /// Zeile, die aufklappt statt zu öffnen
   bool get folds => id.startsWith('fold:');
 }
@@ -73,8 +76,8 @@ class ThreadNode {
 String _hm(DateTime t) => '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
 int _daysAgo(DateTime t, DateTime now) => DateTime.utc(now.year, now.month, now.day).difference(DateTime.utc(t.year, t.month, t.day)).inDays;
 
-/// Der Faden eines Tages, von früher nach später.
-/// [only] = nur diese Kategorie (dann auch von früheren Tagen), [open] = aufgeklappte Zeilen.
+/// Der Faden von oben nach unten: Kommt noch (Klappzeile), Jetzt, Vergangen (Klappzeile). Aufgeklappt läuft die Zeit
+/// überall gleich: oben das Späteste. [only] = nur diese Kategorie, [open] = aufgeklappte Zeilen.
 List<ThreadNode> threadNodes({
   required List<TimelineItem> timeline,
   required List<TimelineNext> next,
@@ -84,14 +87,36 @@ List<ThreadNode> threadNodes({
   Set<String> skip = const {},
   ThreadCat? only,
   Set<String> open = const {},
-  int most = 5,
+  int most = 4,
 }) {
   final busy = {for (final w in work) if (w.conv != null) w.conv!.id};
   final boards = {for (final f in fresh) if (f.conv != null) f.conv!.id: f};
   String? convId(TimelineItem i) => i.data is Conversation ? (i.data as Conversation).id : null;
   String label(DateTime t) => switch (_daysAgo(t, now)) { <= 0 => _hm(t), 1 => tr('Gestern'), _ => '${t.day}.${t.month}.' };
+  final out = <ThreadNode>[];
 
-  // Jede Reihe nur einmal (neueste Ausgabe), nichts doppelt zu „Wartet auf dich“ oder dem, was gerade läuft
+  // ---- Kommt noch: heute und die nächsten sechs Tage
+  final soon = [
+    for (final n in next)
+      if ((only == null || nextCat(n.id) == only) && (n.allDay || n.at.isAfter(now)) && _daysAgo(n.at, now) > -7) n
+  ];
+  if (soon.isNotEmpty) {
+    final n = soon.first;
+    final w = n.allDay && _daysAgo(n.at, now) >= 0 ? tr('Heute') : whenText(n.at, now, allDay: n.allDay).replaceFirst('${tr('heute')} ', '');
+    out.add(ThreadNode('fold:next', ThreadKind.fold, ThreadCat.other, '', tr('Kommt noch'), '${w[0].toUpperCase()}${w.substring(1)} ${tr(n.title)}', count: soon.length));
+    if (open.contains('fold:next')) {
+      for (final n in soon.take(12).toList().reversed) {
+        final d = _daysAgo(n.at, now);
+        final cat = nextCat(n.id);
+        final day = d >= 0 ? '' : (d == -1 ? tr('Morgen') : dayName(n.at.weekday));
+        out.add(ThreadNode(n.id, ThreadKind.plan, cat, d < 0 ? (isEnglish ? day.substring(0, 3) : (d == -1 ? day : day.substring(0, 2))) : (n.allDay ? tr('Heute') : _hm(n.at)), tr(n.title),
+            [if (d < 0 && !n.allDay) _hm(n.at), if (cat == ThreadCat.routine && !n.id.startsWith('note:')) tr('Läuft von selbst') else if (n.id.startsWith('note:')) tr('Erinnerung') else if (n.id == 'event') tr('Termin')].join(' · '),
+            next: n));
+      }
+    }
+  }
+
+  // ---- Jede Reihe nur einmal (neueste Ausgabe), nichts doppelt zu „Wartet auf dich“ oder dem, was gerade läuft
   final seen = <String>{};
   final all = [
     for (final t in [...timeline]..sort((a, b) => b.time.compareTo(a.time)))
@@ -102,45 +127,7 @@ List<ThreadNode> threadNodes({
         t.id, t.fresh || t.problem || !const {ThreadCat.routine, ThreadCat.other}.contains(catOf(t)) ? ThreadKind.past : ThreadKind.quiet, catOf(t), label(t.time), t.title, t.text,
         fresh: t.fresh, problem: t.problem, item: t, board: boards[convId(t)]);
 
-  final out = <ThreadNode>[];
-  if (only != null) {
-    out.addAll([for (final t in all.take(6)) node(t)].reversed);
-  } else {
-    final today = [for (final t in all) if (_daysAgo(t.time, now) == 0) t];
-    // Ungelesenes von früher geht nicht verloren
-    final late = [for (final t in all) if (_daysAgo(t.time, now) > 0 && t.fresh && _daysAgo(t.time, now) < 8) t].take(3).toList();
-    final yesterday = [for (final t in all) if (_daysAgo(t.time, now) == 1 && !late.contains(t)) t];
-    if (yesterday.isNotEmpty) {
-      int n(ThreadCat c) => yesterday.where((t) => catOf(t) == c).length;
-      final parts = [
-        if (n(ThreadCat.chat) > 0) '${n(ThreadCat.chat)} ${tr(n(ThreadCat.chat) == 1 ? 'Chat' : 'Chats')}',
-        if (n(ThreadCat.voice) > 0) '${n(ThreadCat.voice)} ${tr(n(ThreadCat.voice) == 1 ? 'Gespräch' : 'Gespräche')}',
-        if (n(ThreadCat.agent) > 0) '${n(ThreadCat.agent)} ${tr(n(ThreadCat.agent) == 1 ? 'Auftrag' : 'Aufträge')}',
-        if (n(ThreadCat.routine) > 0) '${n(ThreadCat.routine)} ${tr(n(ThreadCat.routine) == 1 ? 'Routine' : 'Routines')}',
-      ];
-      out.add(ThreadNode('older', ThreadKind.older, ThreadCat.other, tr('Gestern'), parts.isEmpty ? tr('Was gestern war') : parts.join(', '), {for (final t in yesterday) t.title}.take(3).join(', ')));
-    }
-    out.addAll([for (final t in late.reversed) node(t)]);
-
-    // Gelesene Routines und Hinweise von heute zusammenfassen: sie sollen nicht vom Neuen ablenken
-    final nodes = [for (final t in today) node(t)];
-    final calm = [for (final n in nodes) if (n.kind == ThreadKind.quiet) n];
-    final fold = calm.length > 1;
-    final loud = [for (final n in nodes) if (!fold || n.kind != ThreadKind.quiet || open.contains('fold:calm')) n];
-    final cut = loud.length > most + 1 && !open.contains('fold:early') ? loud.sublist(most) : const <ThreadNode>[];
-    final rows = <ThreadNode>[...loud.take(loud.length - cut.length)];
-    if (fold && !open.contains('fold:calm')) {
-      final r = calm.every((n) => n.cat == ThreadCat.routine);
-      final sum = ThreadNode('fold:calm', ThreadKind.quiet, r ? ThreadCat.routine : calm.first.cat, calm.first.when,
-          r ? '${calm.length} ${tr('Routines gelesen')}' : '${calm.length} ${tr('Einträge gelesen')}', {for (final n in calm) n.title}.join(', '));
-      // an ihre Uhrzeit, neueste zuerst
-      final at = rows.indexWhere((n) => n.item!.time.isBefore(calm.first.item!.time));
-      rows.insert(at < 0 ? rows.length : at, sum);
-    }
-    if (cut.isNotEmpty) rows.add(ThreadNode('fold:early', ThreadKind.quiet, ThreadCat.other, cut.first.when, '${cut.length} ${tr('frühere von heute')}', {for (final n in cut) n.title}.take(3).join(', ')));
-    out.addAll(rows.reversed);
-  }
-
+  // ---- Jetzt: was läuft und was heute neu dazukam
   out.add(ThreadNode('now', ThreadKind.now, ThreadCat.other, _hm(now), tr('Jetzt'), ''));
   for (final w in work) {
     final cat = ThreadCat.of(w.from);
@@ -153,20 +140,21 @@ List<ThreadNode> threadNodes({
     final cat = ThreadCat.of(f.from);
     if (only == null || cat == only) out.add(ThreadNode(f.id, ThreadKind.work, cat, '', f.title, f.sub.isEmpty ? f.state : f.sub, fresh: true, board: f));
   }
+  final news = [for (final t in all) if (t.fresh && _daysAgo(t.time, now) == 0) t].take(most).toList();
+  out.addAll([for (final t in news) node(t)]);
 
-  final soon = [
-    for (final n in next)
-      if ((only == null || nextCat(n.id) == only) && (n.allDay || n.at.isAfter(now))) n
+  // ---- Vergangen: der Rest von heute und gestern; Ungelesenes von früher geht nicht verloren
+  final was = [
+    for (final t in all)
+      if (!news.contains(t) && (only != null || _daysAgo(t.time, now) <= 1 || t.fresh && _daysAgo(t.time, now) < 8)) t
   ];
-  final later = [for (final n in soon) if (_daysAgo(n.at, now) >= 0) n].take(4).toList();
-  final rest = [for (final n in soon) if (_daysAgo(n.at, now) < 0 && _daysAgo(n.at, now) > -7) n].take(only == null ? (later.length > 2 ? 1 : 2) : 4);
-  for (final n in [...later, ...rest]) {
-    final d = _daysAgo(n.at, now);
-    final cat = nextCat(n.id);
-    final day = d >= 0 ? '' : (d == -1 ? tr('Morgen') : dayName(n.at.weekday));
-    out.add(ThreadNode(n.id, ThreadKind.plan, cat, d < 0 ? (isEnglish ? day.substring(0, 3) : (d == -1 ? day : day.substring(0, 2))) : (n.allDay ? tr('Heute') : _hm(n.at)), tr(n.title),
-        [if (d < 0 && !n.allDay) _hm(n.at), if (cat == ThreadCat.routine && !n.id.startsWith('note:')) tr('Läuft von selbst') else if (n.id.startsWith('note:')) tr('Erinnerung') else if (n.id == 'event') tr('Termin')].join(' · '),
-        next: n));
+  if (was.isNotEmpty) {
+    out.add(ThreadNode('fold:past', ThreadKind.fold, ThreadCat.other, '', tr('Vergangen'), {for (final t in was) t.title}.take(3).join(', '), count: was.length, news: was.where((t) => t.fresh).length));
+    if (open.contains('fold:past')) {
+      const cap = 12;
+      out.addAll([for (final t in was.take(cap)) node(t)]);
+      out.add(ThreadNode('older', ThreadKind.older, ThreadCat.other, '', was.length > cap ? '${was.length - cap} ${tr('weitere im Zeitlauf')}' : tr('Ganzer Zeitlauf'), ''));
+    }
   }
   return out;
 }
@@ -179,7 +167,7 @@ class DayThread extends StatefulWidget {
   final List<TimelineItem> timeline;
   final DateTime now;
 
-  /// Steht zwischen den Kategorien und dem Faden: was auf dich wartet
+  /// Steht unter „Jetzt“: was auf dich wartet
   final Widget? Function(List<BoardItem> need)? lead;
 
   /// Gewählte Kategorie, für die Sitzung gemerkt
@@ -194,7 +182,14 @@ class _DayThreadState extends State<DayThread> {
 
   void _tap(BuildContext context, ThreadNode n) {
     if (n.folds) {
-      setState(() => _open.contains(n.id) ? _open.remove(n.id) : _open.add(n.id));
+      setState(() {
+        if (n.id == 'fold:past' && DayThread.only != null) {
+          _open.contains('shut:past') ? _open.remove('shut:past') : _open.add('shut:past');
+          _open.remove('fold:past');
+        } else {
+          _open.contains(n.id) ? _open.remove(n.id) : _open.add(n.id);
+        }
+      });
     } else if (n.id == 'older') {
       openDay(context);
     } else if (n.board != null) {
@@ -219,12 +214,14 @@ class _DayThreadState extends State<DayThread> {
           fresh: group(BoardGroup.fresh),
           skip: {for (final i in group(BoardGroup.need)) if (i.conv != null) i.conv!.id},
           only: only,
-          open: _open,
+          // Wer eine Kategorie wählt, will sie sehen: dann ist „Vergangen“ offen
+          open: {..._open, if (only != null && !_open.contains('shut:past')) 'fold:past'},
         );
     final all = nodes(null);
     final only = DayThread.only;
     final list = only == null ? all : nodes(only);
     final at = list.indexWhere((n) => n.kind == ThreadKind.now);
+    final lead = widget.lead?.call([for (final i in group(BoardGroup.need)) if (only == null || ThreadCat.of(i.from) == only) i]);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
         for (final (i, k) in <ThreadCat?>[null, ThreadCat.chat, ThreadCat.voice, ThreadCat.agent, ThreadCat.routine].indexed) ...[
@@ -233,10 +230,15 @@ class _DayThreadState extends State<DayThread> {
         ],
       ]),
       const SizedBox(height: 12),
-      if (widget.lead?.call([for (final i in group(BoardGroup.need)) if (only == null || ThreadCat.of(i.from) == only) i]) case final Widget lead) lead,
-      for (final (i, n) in list.indexed) _row(context, n, first: i == 0, last: i == list.length - 1, future: i > at),
-      if (only != null && at == 0 && list.length == 1)
-        Padding(padding: const EdgeInsets.fromLTRB(64, 4, 8, 12), child: Text(tr('Hier ist noch nichts.'), style: const TextStyle(fontSize: 15))),
+      for (final (i, n) in list.indexed) ...[
+        if (n.kind == ThreadKind.fold) _fold(context, n) else _row(context, n, first: i == at || list[i - 1].kind == ThreadKind.fold, last: i == list.length - 1 || list[i + 1].kind == ThreadKind.fold && i != at - 1, future: i < at),
+        if (i == at && lead != null) lead,
+        if (i == at && lead == null && (i == list.length - 1 || list[i + 1].kind == ThreadKind.fold))
+          Padding(
+            padding: const EdgeInsets.fromLTRB(112, 0, 8, 14),
+            child: Text(only == null ? tr('Alles erledigt, gerade wartet nichts.') : tr('Hier ist gerade nichts offen.'), style: const TextStyle(fontSize: 15.5, height: 1.4)),
+          ),
+      ],
     ]);
   }
 
@@ -275,6 +277,64 @@ class _DayThreadState extends State<DayThread> {
     );
   }
 
+  /// „Kommt noch“ und „Vergangen“: eine Zeile mit Anzahl, aufklappbar
+  Widget _fold(BuildContext context, ThreadNode n) {
+    final scheme = Theme.of(context).colorScheme;
+    final past = n.id == 'fold:past';
+    final open = _open.contains(n.id) || past && DayThread.only != null && !_open.contains('shut:past');
+    return Padding(
+      padding: const EdgeInsets.only(top: 2, bottom: 8),
+      child: Semantics(
+        button: true,
+        expanded: open,
+        child: Material(
+          color: scheme.surface.withValues(alpha: 0.55),
+          borderRadius: BorderRadius.circular(22),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => _tap(context, n),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+              child: Row(children: [
+                Icon(past ? Icons.history : Icons.event_outlined, size: 22),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
+                      Flexible(child: Text(n.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, height: 1.3, fontWeight: FontWeight.w600))),
+                      const SizedBox(width: 8),
+                      Container(
+                        constraints: const BoxConstraints(minWidth: 24),
+                        height: 24,
+                        alignment: Alignment.center,
+                        padding: const EdgeInsets.symmetric(horizontal: 7),
+                        decoration: BoxDecoration(color: scheme.onSurface.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(12)),
+                        child: Text('${n.count}', style: const TextStyle(fontSize: 13.5, height: 1.1, fontWeight: FontWeight.w600)),
+                      ),
+                      if (n.news > 0) ...[
+                        const SizedBox(width: 6),
+                        Container(
+                          height: 24,
+                          alignment: Alignment.center,
+                          padding: const EdgeInsets.symmetric(horizontal: 9),
+                          decoration: BoxDecoration(color: areaRoutine, borderRadius: BorderRadius.circular(12)),
+                          child: Text('${n.news} ${tr('neu')}', style: const TextStyle(fontSize: 13, height: 1.1, fontWeight: FontWeight.w600, color: onArea)),
+                        ),
+                      ],
+                    ]),
+                    if (!open && n.text.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text(n.text, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, height: 1.35))),
+                  ]),
+                ),
+                const SizedBox(width: 8),
+                Icon(open ? Icons.expand_less : Icons.expand_more, size: 24),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _row(BuildContext context, ThreadNode n, {required bool first, required bool last, required bool future}) {
     final scheme = Theme.of(context).colorScheme;
     final c = AppColors.of(context);
@@ -287,7 +347,7 @@ class _DayThreadState extends State<DayThread> {
         ? Icons.error_outline
         : isNow
             ? Icons.circle
-            : n.kind == ThreadKind.older || n.id == 'fold:early'
+            : n.kind == ThreadKind.older
                 ? Icons.history
                 : n.board?.from == BoardFrom.update
                     ? Icons.system_update_alt
@@ -309,7 +369,7 @@ class _DayThreadState extends State<DayThread> {
     );
     final Widget body;
     if (isNow) {
-      body = Padding(padding: const EdgeInsets.fromLTRB(16, 16, 8, 16), child: Text(n.title, style: const TextStyle(fontSize: 15, height: 1.3, fontWeight: FontWeight.w600, color: mint)));
+      body = Padding(padding: const EdgeInsets.fromLTRB(16, 16, 8, 16), child: Text(n.title, style: const TextStyle(fontSize: 21, height: 1.1, fontWeight: FontWeight.w600, color: mint)));
     } else {
       final board = n.board;
       final pill = n.fresh || board != null;
@@ -331,7 +391,6 @@ class _DayThreadState extends State<DayThread> {
                     if (n.text.isNotEmpty) Text(n.text, maxLines: soft ? 1 : 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, height: 1.35)),
                   ]),
                 ),
-                if (n.folds) Icon(Icons.expand_more, size: 20, color: scheme.onSurface),
                 if (pill) _pill(context, n, color),
               ]),
             ),
@@ -348,7 +407,7 @@ class _DayThreadState extends State<DayThread> {
           child: Column(children: [
             Container(width: 3, height: 9, color: first ? Colors.transparent : (future ? grey : mint)),
             dot,
-            Expanded(child: Container(width: 3, color: last ? Colors.transparent : (future || isNow ? grey : mint))),
+            Expanded(child: Container(width: 3, color: last ? Colors.transparent : (future ? grey : mint))),
           ]),
         ),
         const SizedBox(width: 8),

@@ -817,7 +817,8 @@ class _LiveStatusState extends State<_LiveStatus> {
     final loading = app.status == EngineStatus.loading;
     final team = app.teamHere;
     final paused = app.pausedHere;
-    final active = app.runningHere || loading || app.warming || team != null;
+    // Das Vorrechnen nach dem Laden läuft still: Fragen gehen jederzeit vor
+    final active = app.runningHere || loading || team != null;
     if (!active) {
       _tick?.cancel();
       _tick = null;
@@ -837,9 +838,7 @@ class _LiveStatusState extends State<_LiveStatus> {
             ? tr('Das Team arbeitet')
             : loading
             ? tr('Modell wird geladen')
-            : app.runningHere
-                ? (last == null ? tr('Agent arbeitet') : _phase(last, d != null))
-                : tr('Modell wird vorbereitet');
+            : (last == null ? tr('Agent arbeitet') : _phase(last, d != null));
         final secs = since == null ? 0 : DateTime.now().difference(since).inSeconds;
         final c = AppColors.of(context);
         final t = Theme.of(context).textTheme;
@@ -2756,7 +2755,7 @@ class _InputBarState extends State<_InputBar> {
                                 ? tr('Was soll Belvin anders machen?')
                             : app.runningHere || app.teamHere != null
                                 ? (app.sideHere ? tr('Nächste Frage – wird nach dieser Antwort beantwortet …') : tr('Kommentar ergänzen – der Agent berücksichtigt ihn sofort …'))
-                                : (!app.canChat || app.warming
+                                : (!app.canChat
                                     ? tr('Modell lädt … du kannst schon schreiben und senden')
                                     : tr(widget.area == 'agent' ? 'Was soll Belvin erledigen?' : 'Frag Belvin oder gib einen Auftrag …')),
                         filled: false,

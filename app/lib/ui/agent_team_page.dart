@@ -17,6 +17,7 @@ import 'step_help_sheet.dart';
 import 'markdown_lite.dart';
 import 'profile_editor.dart';
 import 'quick_nav.dart';
+import 'agent_maker_sheet.dart';
 import 'team_report_page.dart';
 import 'team_results_page.dart';
 import '../state/team_check.dart' show scoreOf;
@@ -501,18 +502,33 @@ class _AgentTeamPageState extends State<AgentTeamPage> {
                   child: SectionLabel('${membersOpen ? '▾' : '▸'} ${tr('Mitglieder')} (${team.members.length}/${AgentTeam.maxMembers})',
                     padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
                     trailing: PopupMenuButton<String>(
-                      enabled: !full && free.isNotEmpty && !active,
+                      enabled: !full && !active,
                       tooltip: full ? tr('Höchstens 8 Agents je Team') : tr('Agent-Profil hinzufügen'),
                       onSelected: (id) {
+                        if (id == '__make__') {
+                          makeAgents(context, team: team);
+                          return;
+                        }
                         if (team.add(id)) app.saveTeam(team);
                       },
-                      itemBuilder: (_) => [for (final p in free) PopupMenuItem(value: p.id, child: Text(p.name))],
+                      itemBuilder: (_) => [
+                        PopupMenuItem(
+                          value: '__make__',
+                          child: Row(children: [
+                            Icon(Icons.auto_awesome, size: 20, color: c.amber),
+                            const SizedBox(width: 12),
+                            Expanded(child: Text(tr('Neuen Agent anlegen lassen'), style: const TextStyle(fontWeight: FontWeight.w600))),
+                          ]),
+                        ),
+                        if (free.isNotEmpty) const PopupMenuDivider(),
+                        for (final p in free) PopupMenuItem(value: p.id, child: Text(p.name)),
+                      ],
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                         child: Row(mainAxisSize: MainAxisSize.min, children: [
-                          Icon(Icons.person_add_alt, size: 18, color: full || free.isEmpty ? c.faint : c.mint),
+                          Icon(Icons.person_add_alt, size: 18, color: full ? c.faint : c.mint),
                           const SizedBox(width: 6),
-                          Text(full ? tr('Team ist voll') : tr('Hinzufügen'), style: TextStyle(color: full || free.isEmpty ? c.faint : c.mint, fontWeight: FontWeight.w600)),
+                          Text(full ? tr('Team ist voll') : tr('Hinzufügen'), style: TextStyle(color: full ? c.faint : c.mint, fontWeight: FontWeight.w600)),
                         ]),
                       ),
                     )),

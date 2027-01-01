@@ -51,6 +51,7 @@ import 'self_test.dart';
 import 'skill_tool.dart';
 import 'skills.dart';
 import 'step_help.dart';
+import 'agent_maker.dart';
 import 'agent_teams.dart';
 import 'team_check.dart';
 import 'transcriber.dart';
@@ -4686,6 +4687,75 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   /// „/ziel …“ oder „Mein Ziel: …“ → Ziel mit Plan anlegen und im Chat zeigen.
+  // ------------------------------------------------------------ Agents anlegen lassen
+
+  Future<List<AgentDraft>> draftAgents(String wish, {AgentTeam? team}) async {
+    // ohne Umwege: was ein Agent nicht braucht (Skills, Gedächtnis), steht gar nicht zur Wahl
+    const skip = {'skill', 'skill_erstellen', 'recall_memory', 'remember'};
+    final list = [for (final t in tools) if (!skip.contains(t.name) && settings.enabledTools.contains(t.name)) (t.name, t.title)];
+    final there = [for (final m in team?.members ?? const <TeamMember>[]) profiles.where((p) => p.id == m.profileId).firstOrNull?.name].whereType<String>().toList();
+    final raw = await automationText(agentDraftRequest(wish, list, team: there), maxTokens: 2200);
+    final out = parseAgentDrafts(raw, {for (final t in list) t.$1}, taken: {for (final p in profiles) p.name});
+    appLog('Agents', 'Entwurf: ${out.length} aus ${raw.length} Zeichen');
+    return out;
+  }
+
+  /// Entwürfe als Profile speichern, auf Wunsch gleich ins Team.
+  Future<List<AgentProfile>> saveDrafts(List<AgentDraft> drafts, {AgentTeam? team}) async {
+    final out = <AgentProfile>[];
+    for (final d in drafts) {
+      final p = AgentProfile(id: newId(), name: d.name, systemPrompt: d.prompt, tools: d.tools.isEmpty ? null : [...d.tools]);
+      await saveProfile(p);
+      out.add(p);
+      team?.add(p.id, duty: d.duty);
+    }
+    if (team != null && out.isNotEmpty) saveTeam(team);
+    return out;
+  }
+
+  /// „Erstell mir einen Agent, der …“ im Chat
+  Future<bool> _quickAgents(Conversation conv, String input, void Function(String, bool)? onAnswer) async {
+    if (!wantsAgents(input) || !canChat) return false;
+    final sw = Stopwatch()..start();
+    final user = ChatEntry(role: 'user', text: input.trim()), answer = ChatEntry(role: 'assistant', fast: 'agents');
+    conv.entries.addAll([user, answer]);
+    if (conv.title == 'Neuer Chat') conv.title = isEnglish ? 'New agent' : 'Neuer Agent';
+    statusMessage = isEnglish ? 'Designing the agent …' : 'Entwerfe den Agent …';
+    notifyListeners();
+    var made = <AgentProfile>[];
+    var drafts = <AgentDraft>[];
+    try {
+      drafts = await draftAgents(input);
+      made = await saveDrafts(drafts);
+    } catch (e) {
+      appLog('Agents', '$e', error: true);
+    }
+    final b = StringBuffer();
+    if (made.isEmpty) {
+      b.write(isEnglish
+          ? 'I could not build an agent from that. Describe in one or two sentences what it should do, or create it under Agent › Create agent.'
+          : 'Daraus konnte ich keinen Agent bauen. Beschreib in ein, zwei Sätzen, was er tun soll, oder leg ihn unter Agent › Agent anlegen an.');
+    } else {
+      b.writeln(isEnglish ? (made.length == 1 ? 'Done, your agent is ready:' : 'Done, your agents are ready:') : (made.length == 1 ? 'Dein Agent ist angelegt:' : 'Deine Agents sind angelegt:'));
+      for (var i = 0; i < made.length; i++) {
+        final t = [for (final n in made[i].tools ?? const <String>[]) tools.where((x) => x.name == n).firstOrNull?.title ?? n];
+        b.writeln('\n**${made[i].name}**${drafts[i].duty.isEmpty ? '' : '\n${drafts[i].duty}'}\n${isEnglish ? 'Tools' : 'Werkzeuge'}: ${t.isEmpty ? (isEnglish ? 'all' : 'alle') : t.join(', ')}');
+      }
+      b.write(isEnglish
+          ? '\nPick it as “Agent for this chat” or add it to a team. You can change its instructions there.'
+          : '\nDu wählst ihn bei „Agent für diesen Chat“ oder setzt ihn in ein Team. Dort kannst du auch seine Anleitung ändern.');
+    }
+    answer
+      ..text = b.toString()
+      ..durationMs = sw.elapsedMilliseconds;
+    statusMessage = null;
+    conv.updated = DateTime.now();
+    await storage.saveConversation(conv);
+    notifyListeners();
+    onAnswer?.call(answer.text, true);
+    return true;
+  }
+
   Future<bool> _quickGoal(Conversation conv, String input, void Function(String, bool)? onAnswer) async {
     final text = goalFromInput(input);
     if (text == null) return false;
@@ -5263,9 +5333,9 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       await mark.writeAsString(appVersion);
       appLog('Selbsttest', t.report());
       if (t.failed > 0 || t.warned > 0) {
-        final bad = [for (final r in t.results) if (r.state == CheckState.fail || r.state == CheckState.warn) r.name];
+        final bad = [for (final r in t.results) if (r.state == CheckState.fail || r.state == CheckState.warn) '${r.name}: ${r.detail}'];
         await notifyUser(t.failed > 0 ? NotifyKind.warnung : NotifyKind.info,
-            'Selbsttest nach Update: ${t.failed > 0 ? '${t.failed} Problem${t.failed == 1 ? '' : 'e'}' : '${t.warned} Hinweis${t.warned == 1 ? '' : 'e'}'}',
+            t.failed > 0 ? 'Belvin $appVersion: ${t.failed} Problem${t.failed == 1 ? '' : 'e'} nach dem Update' : 'Belvin $appVersion ist bereit, ${t.warned} Hinweis${t.warned == 1 ? '' : 'e'}',
             bad.join(' · '),
             target: 'selftest', source: 'selftest');
       }
@@ -8405,6 +8475,15 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
 
   /// true, solange der System-Prompt nach dem Laden vorgerechnet wird
   bool warming = false;
+  bool _warmStopped = false;
+
+  /// Eine Frage geht vor: das Vorrechnen abbrechen, statt sie warten zu lassen. Was schon gerechnet ist, bleibt nutzbar.
+  void _stopWarming() {
+    if (!warming || _warmStopped) return;
+    _warmStopped = true;
+    engine?.stop();
+    appLog('Modell', 'Vorrechnen abgebrochen – deine Frage geht vor');
+  }
 
   /// Rechnet nach dem Laden den System-Prompt vor (oder lädt ihn von der Platte),
   /// damit die erste Antwort sofort beginnt.
@@ -8426,12 +8505,14 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     final main = on == null;
     if (main) {
       warming = true;
+      _warmStopped = false;
       notifyListeners();
     }
     try {
       final r = voice
           ? _makeRunner(eng, _systemText(voice: true, tools: const []), tools: const [])
-          : _makeRunner(eng, _systemText());
+          // dieselbe Auswahl wie bei einer gewöhnlichen Frage – mit allen Werkzeugen passte der Anfang später nicht
+          : _makeRunner(eng, _systemText(tools: toolsFor('Hallo')), tools: toolsFor('Hallo'));
       final prompt = await eng.formatChat([ChatMessage('system', r.buildSystemPrompt(ToolContext()))]);
       var h = 0xcbf29ce484222325;
       for (final c in '${m.path}|${m.sizeBytes}|${eng.contextSize}|${device.quantizeKv}|$prompt'.codeUnits) {
@@ -8445,9 +8526,9 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         if (ok) f.setLastModifiedSync(DateTime.now());
       }
       bool live() => engine == eng || voiceEngine == eng;
-      if (!ok && live()) {
+      if (!ok && live() && !(main && _warmStopped)) {
         await eng.prefill(prompt);
-        if (live() && await eng.saveState(f.path) > 0) {
+        if (live() && !(main && _warmStopped) && await eng.saveState(f.path) > 0) {
           // höchstens 4 Zustände behalten
           final all = dir.listSync().whereType<File>().toList()
             ..sort((a, b) => b.lastModifiedSync().compareTo(a.lastModifiedSync()));
@@ -9307,7 +9388,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   /// Großes Modell nach längerer Pause freigeben (Speicher und Akku schonen).
   void _touchStrong() {
     _strongIdle?.cancel();
-    _strongIdle = Timer(Duration(minutes: device.isMobile ? 5 : 10), () async {
+    _strongIdle = Timer(Duration(minutes: device.isMobile ? 5 : 60), () async {
       if (running) return _touchStrong();
       appLog('Modellwahl', '${strongResident?.displayName} nach Pause freigegeben');
       await _disposeStrong();
@@ -9319,8 +9400,10 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   /// Nach dem Wechsel aufs große Modell: nach einer Pause zurück zum schnellen.
   void _scheduleSwapBack(StoredModel fast) {
     _swapBack?.cancel();
+    // Am Rechner bleibt geladen, was geladen ist: kein Hin und Her. Das gewohnte Modell kommt beim nächsten Start.
+    if (!device.isMobile) return;
     // Am Handy dauert jeder Wechsel: erst nach einer langen Pause, sonst lädt Belvin bei jeder zweiten Frage um
-    _swapBack = Timer(Duration(minutes: device.isMobile ? 20 : 15), () async {
+    _swapBack = Timer(Duration(minutes: 20), () async {
       if (running || status == EngineStatus.loading) return _scheduleSwapBack(fast);
       // Freigegeben oder im Hintergrund: hier nichts laden – beim Zurückkommen kommt das zuletzt genutzte Modell
       if (engine == null || _backgroundSince != null) return;
@@ -11259,6 +11342,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       bool forceCloud = false,
       bool forceStrong = false,
       String? shown}) async {
+    _stopWarming();
     if (!canChat && !forceCloud || input.trim().isEmpty) {
       onAnswer?.call('', true);
       return;
@@ -11834,6 +11918,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         !_longWork.contains(conv.id) && !(Guide.of(conv)?.active ?? false) && await _quickListings(conv, input)) return;
     if (!headless) _learnGraph(input);
     if (help == null && skill == null && !headless && withDocs == null && attachments.isEmpty && await _quickGraph(conv, input, onAnswer)) return;
+    if (help == null && skill == null && !headless && withDocs == null && attachments.isEmpty && await _quickAgents(conv, input, onAnswer)) return;
     if (help == null && skill == null && !headless && withDocs == null && attachments.isEmpty && await _quickGoal(conv, input, onAnswer)) return;
     if (help == null && skill == null && !headless && withDocs == null && attachments.isEmpty && await _quickLearned(conv, input, onAnswer)) return;
     // Börsenkurs: direkt Yahoo Finance, fertiger Satz – kein Sprachmodell, keine Websuche

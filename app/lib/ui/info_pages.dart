@@ -14,6 +14,15 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.274.0', [
+    'Dashboard auf Android umgedreht: oben „Kommt noch“ mit Anzahl, darunter groß „Jetzt“ mit allem, was offen oder neu ist, unten „Vergangen“. Antippen klappt auf',
+    'Agents anlegen lassen: Beschreib, was er können soll, Belvin schreibt Anleitung und wählt Werkzeuge. Unter Agent, im Team beim Hinzufügen und bei „Agent für diesen Chat“. Im Chat geht es auch: „Erstell mir einen Agent, der …“',
+    'Kein ständiges „Modell lädt“ mehr: Belvin merkt sich mehrere Vorbereitungen im Arbeitsspeicher. Wechselt er zwischen Chat, Plan und Kontrolle, rechnet er nicht jedes Mal von vorn',
+    'Nach dem Start kannst du sofort fragen. Die Vorbereitung im Hintergrund macht Platz für deine Frage',
+    'Am Mac bleibt das geladene Modell geladen, Belvin wechselt nach einer Pause nicht mehr von selbst zurück',
+    'Am Mac wird Belvin während einer Antwort oder Routine nicht mehr vom System gebremst',
+    'Die Mitteilung nach einem Update sagt jetzt, was los ist, und meldet ihr Symbol bei macOS neu an',
+  ]),
   ('1.273.1', [
     'Die Internet-Frage kommt jetzt auch bei „Welches Handy empfiehlst du?“ und bei Antworten mit „Stand: März 2025“',
   ]),

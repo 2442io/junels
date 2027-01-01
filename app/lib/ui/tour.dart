@@ -36,7 +36,7 @@ const tourSteps = <TourStep>[
       anchor: TourAnchor.seat, mood: JunelsMood.listening),
   TourStep('Meine Farben', 'Grün: alles gut oder fertig. Gelb: ich brauche dich (Freigabe, Rückfrage). Violett: ich habe eine Info für dich. Rot: Achtung, etwas ging schief oder ist riskant. Tipp mich an für das Schnellmenü – oder zieh mich, wohin du willst.',
       mood: JunelsMood.ask),
-  TourStep('Dein Dashboard', 'Oben steht, was auf dich wartet. Darunter dein Tag: am Mac je eine Karte für Chat, Voice und Agent, am Handy ein Faden mit allem, was war und was kommt, nach Farben sortiert. Antworten, freigeben oder verschieben kannst du direkt dort.',
+  TourStep('Dein Dashboard', 'Oben steht, was auf dich wartet. Darunter dein Tag: am Mac je eine Karte für Chat, Voice und Agent, am Handy oben, was noch kommt, darunter „Jetzt“ und ganz unten, was war. Antippen klappt auf. Antworten, freigeben oder verschieben kannst du direkt dort.',
       anchor: TourAnchor.top, mood: JunelsMood.info, since: '1.267.0', go: 'start'),
   TourStep('Ergebnisse und Benachrichtigungen', 'Was ich von selbst erledige – Morgen-Übersicht, Beobachtungen, geplante Aufgaben – landet hier und nie mitten in deinen Chats. Oben das, was auf dich wartet; jedes Ergebnis öffnest du als eigenen Chat.',
       wear: JunelsWear.detective, mood: JunelsMood.info, since: '1.203.0', go: 'inbox'),

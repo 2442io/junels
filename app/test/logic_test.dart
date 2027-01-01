@@ -11,6 +11,7 @@ import 'package:offline_agent/state/menu_hint.dart';
 import 'package:offline_agent/state/app_control.dart';
 import 'package:offline_agent/state/step_help.dart';
 import 'package:offline_agent/state/changes.dart';
+import 'package:offline_agent/state/agent_maker.dart';
 import 'package:offline_agent/state/guide.dart' show isLooseSearch;
 import 'package:offline_agent/ui/device_control_page.dart' show nextUnlockStep;
 import 'package:offline_agent/ui/day_thread.dart';
@@ -113,50 +114,73 @@ void main() {
     expect(isLooseSearch('/begleiten https://shop.at finde den besten TV'), isFalse);
     expect(isLooseSearch('finde die besten tv'), isFalse);
   });
+  group('Agents anlegen lassen', () {
+    test('Wunsch im Chat erkannt', () {
+      for (final t in ['Erstell mir einen Agent, der Förderungen sucht', 'Leg mir bitte drei neue Agents für den Launch an', 'Bau einen Marketing-Agenten', 'Create an agent that checks contracts']) {
+        expect(wantsAgents(t), isTrue, reason: t);
+      }
+      for (final t in ['Wie erstelle ich einen Agent?', 'Was ist ein Agent?', 'Erstell mir eine Präsentation über KI-Agenten', 'Schreib dem Agent eine Mail', 'Erstell ein Agent-Team für Finanzen']) {
+        expect(wantsAgents(t), isFalse, reason: t);
+      }
+    });
+    test('Entwurf lesen: unbekannte Werkzeuge weg, doppelter Name bekommt eine Zahl', () {
+      const raw = 'Gerne!\n```json\n[{"name":"Förder-Scout","zustaendig":"Sucht Förderungen","anleitung":"Du bist Förderberater.\\n1. Suche auf amtlichen Seiten.","werkzeuge":["web_search","zauberstab"]}]\n```';
+      final d = parseAgentDrafts(raw, {'web_search', 'calculator'}, taken: {'förder-scout'});
+      expect(d.single.name, 'Förder-Scout 2');
+      expect(d.single.tools, ['web_search']);
+      expect(d.single.duty, 'Sucht Förderungen');
+    });
+    test('abgeschnittene Antwort: vollständige Agents bleiben', () {
+      const raw = '[{"name":"A","anleitung":"Du bist A und prüfst Zahlen genau."},{"name":"B","anleitung":"Du bist B und';
+      expect([for (final d in parseAgentDrafts(raw, const {})) d.name], ['A']);
+      expect(parseAgentDrafts('Das geht leider nicht.', const {}), isEmpty);
+    });
+  });
+
   group('Tagesfaden', () {
     final now = DateTime(2027, 1, 1, 12, 30);
     TimelineItem run(String origin, DateTime t, {bool fresh = false, String? title}) =>
         TimelineItem(id: '$origin$t', kind: 'ergebnis', title: title ?? origin, time: t, series: origin, fresh: fresh);
     TimelineItem talk(String title, DateTime t) => TimelineItem(id: title, kind: 'gespräch', title: title, time: t);
 
-    test('jede Sache einmal, von früher nach später, „Jetzt“ dazwischen', () {
-      final n = threadNodes(now: now, timeline: [
+    test('Kommt noch oben zu, Jetzt offen, Vergangen unten zu', () {
+      final t = [
         run('prompt:morgen', DateTime(2027, 1, 1, 7), fresh: true),
         run('prompt:morgen', DateTime(2027, 1, 1, 6), fresh: true),
         talk('Skitour', DateTime(2027, 1, 1, 9)),
         talk('Alt', DateTime(2026, 12, 31, 9)),
-      ], next: [
-        TimelineNext('prompt:abend', 'Abend', DateTime(2027, 1, 1, 18)),
-        TimelineNext('event', 'Zahnarzt', DateTime(2027, 1, 2, 9)),
-      ]);
-      expect([for (final x in n) x.kind], [ThreadKind.older, ThreadKind.past, ThreadKind.past, ThreadKind.now, ThreadKind.plan, ThreadKind.plan]);
-      expect(n.where((x) => x.title == 'prompt:morgen').length, 1);
-      expect(n[1].cat, ThreadCat.routine);
-      expect(n[2].cat, ThreadCat.voice);
-      expect(n[4].when, '18:00');
-      expect(n[5].when, 'Morgen');
+        talk('Uralt', DateTime(2026, 12, 20, 9)),
+      ];
+      final nx = [TimelineNext('prompt:abend', 'Abend', DateTime(2027, 1, 1, 18)), TimelineNext('event', 'Zahnarzt', DateTime(2027, 1, 2, 9)), TimelineNext('event', 'Fern', DateTime(2027, 2, 2, 9))];
+      final zu = threadNodes(now: now, timeline: t, next: nx);
+      expect([for (final x in zu) x.id.startsWith('fold:') ? x.id : x.title], ['fold:next', 'Jetzt', 'prompt:morgen', 'fold:past']);
+      expect(zu.first.count, 2);
+      expect(zu.first.text, '18:00 Abend');
+      expect(zu.last.count, 2);
+      final auf = threadNodes(now: now, timeline: t, next: nx, open: {'fold:next', 'fold:past'});
+      // oben das Späteste, zu „Jetzt“ hin das Nächste
+      expect([for (final x in auf) if (x.kind == ThreadKind.plan) x.title], ['Zahnarzt', 'Abend']);
+      expect([for (final x in auf) if (x.kind == ThreadKind.past) x.title], ['prompt:morgen', 'Skitour', 'Alt']);
+      expect(auf.where((x) => x.title == 'prompt:morgen').length, 1);
     });
 
-    test('gelesene Routines rücken zusammen und klappen auf', () {
-      final t = [for (var i = 0; i < 3; i++) run('flow:$i', DateTime(2027, 1, 1, 8 + i)), talk('Skitour', DateTime(2027, 1, 1, 9, 30))];
-      final zu = threadNodes(now: now, timeline: t, next: const []);
-      expect(zu.where((x) => x.item != null).length, 1);
-      expect(zu.singleWhere((x) => x.folds).title, startsWith('3 '));
-      expect(threadNodes(now: now, timeline: t, next: const [], open: {'fold:calm'}).where((x) => x.item != null).length, 4);
+    test('Ungelesenes von gestern steht unter Vergangen und wird gezählt', () {
+      final n = threadNodes(now: now, timeline: [run('job:x', DateTime(2026, 12, 31, 20), fresh: true), run('job:y', DateTime(2026, 12, 29, 20), fresh: true)], next: const []);
+      expect([for (final x in n) x.id.startsWith('fold:') ? x.id : x.title], ['Jetzt', 'fold:past']);
+      expect(n.last.news, 2);
+    });
+
+    test('höchstens vier neue unter Jetzt, der Rest wird gezählt', () {
+      final n = threadNodes(now: now, timeline: [for (var i = 0; i < 6; i++) run('job:$i', DateTime(2027, 1, 1, 5 + i), fresh: true)], next: const []);
+      expect(n.where((x) => x.kind == ThreadKind.past).length, 4);
+      expect((n.last.count, n.last.news), (2, 2));
     });
 
     test('Filter zeigt nur eine Kategorie, auch von früher', () {
-      final t = [run('flow:a', DateTime(2027, 1, 1, 8)), talk('Skitour', DateTime(2026, 12, 29, 9))];
-      final n = threadNodes(now: now, timeline: t, next: [TimelineNext('flow:a', 'A', DateTime(2027, 1, 1, 18))], only: ThreadCat.voice);
-      expect([for (final x in n) x.title], ['Skitour', 'Jetzt']);
-      expect(n.first.when, '29.12.');
-    });
-
-    test('Ungelesenes von gestern bleibt sichtbar', () {
-      final n = threadNodes(now: now, timeline: [run('job:x', DateTime(2026, 12, 31, 20), fresh: true)], next: const []);
-      expect(n.first.fresh, isTrue);
-      expect(n.first.when, 'Gestern');
-      expect(n.first.cat, ThreadCat.agent);
+      final t = [run('flow:a', DateTime(2027, 1, 1, 8)), talk('Skitour', DateTime(2026, 12, 20, 9))];
+      final n = threadNodes(now: now, timeline: t, next: [TimelineNext('flow:a', 'A', DateTime(2027, 1, 1, 18))], only: ThreadCat.voice, open: {'fold:past'});
+      expect([for (final x in n) if (x.item != null) x.title], ['Skitour']);
+      expect(n.any((x) => x.id == 'fold:next'), isFalse);
     });
   });
 

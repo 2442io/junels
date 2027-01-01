@@ -481,6 +481,88 @@ static size_t restore_snapshot(ae_engine * e, const std::vector<llama_token> & t
     return best->toks.size();
 }
 
+// ---- Mehrere vorberechnete Anfänge im Arbeitsspeicher (alle übrigen Modelle)
+// Belvin stellt dem Modell im Wechsel verschiedene Aufgaben (Chat, Plan, Kontrolle, Routine), jede mit eigenem Anfang.
+// Mit nur einem Stand im KV-Cache rechnet jeder Wechsel alles neu. Darum wandert der alte Stand beim Wechsel in den
+// Arbeitsspeicher und kommt beim nächsten Mal von dort zurück.
+
+static size_t common_prefix(const std::vector<llama_token> & a, const std::vector<llama_token> & b) {
+    size_t n = 0;
+    while (n < a.size() && n < b.size() && a[n] == b[n]) n++;
+    return n;
+}
+
+// Wie viel Speicher dürfen die Stände belegen? Ein kleiner Teil des Geräts und nie mehr als ein Viertel des freien.
+static size_t parked_budget() {
+    const int64_t ram = ae_total_memory(), avail = ae_available_memory();
+    if (ram <= 0 || avail <= 0) return 0;
+#if defined(__ANDROID__) || (defined(__APPLE__) && TARGET_OS_IPHONE)
+    const int64_t part = ram / 24;
+#else
+    const int64_t part = ram / 12;
+#endif
+    return (size_t) std::max<int64_t>(0, std::min(part, avail / 4));
+}
+
+static void park_state(ae_engine * e) {
+    for (auto t : e->cached) if (t < 0) return;   // Bild-Zustände nicht
+    const size_t sz = llama_state_seq_get_size(e->ctx, 0);
+    size_t used = 0;
+    for (auto & s : e->snaps) used += s.data.size();
+    // schon belegten Platz mitzählen: er ist im „freien“ Speicher nicht mehr enthalten
+    const size_t budget = parked_budget() + used / 4;
+    if (sz == 0 || sz > budget) return;
+    // ältere Fassungen desselben Anfangs braucht es nicht mehr
+    for (size_t i = e->snaps.size(); i-- > 0;) {
+        if (common_prefix(e->snaps[i].toks, e->cached) == e->snaps[i].toks.size()) {
+            used -= e->snaps[i].data.size();
+            e->snaps.erase(e->snaps.begin() + (long) i);
+        }
+    }
+    while (!e->snaps.empty() && (used + sz > budget || e->snaps.size() >= 6)) {
+        size_t lru = 0;
+        for (size_t i = 1; i < e->snaps.size(); i++) if (e->snaps[i].used < e->snaps[lru].used) lru = i;
+        used -= e->snaps[lru].data.size();
+        e->snaps.erase(e->snaps.begin() + (long) lru);
+    }
+    ae_engine::Snap s;
+    try { s.data.resize(sz); } catch (...) { return; }
+    const size_t n = llama_state_seq_get_data(e->ctx, s.data.data(), sz, 0);
+    if (n == 0) return;
+    s.toks = e->cached;
+    s.used = ++e->snap_clock;
+    e->snaps.push_back(std::move(s));
+}
+
+// Passt ein geparkter Stand deutlich besser zu [toks] als der aktuelle? Dann tauschen. Liefert den gemeinsamen Anfang.
+static size_t swap_state(ae_engine * e, const std::vector<llama_token> & toks, size_t keep) {
+    const size_t gain = 192;                       // darunter lohnt das Umkopieren nicht
+    size_t best = e->snaps.size(), best_n = keep;
+    for (size_t i = 0; i < e->snaps.size(); i++) {
+        const size_t n = common_prefix(e->snaps[i].toks, toks);
+        if (n >= best_n + (best == e->snaps.size() ? gain : 1)) { best = i; best_n = n; }
+    }
+    const bool hit = best < e->snaps.size();
+    // Der alte Stand ginge großteils verloren: aufheben. Ein fortgesetzter Chat behält seinen Anfang und wird nicht kopiert.
+    const bool worth = e->cached.size() >= keep + gain && keep < e->cached.size() / 2;
+    ae_engine::Snap s;
+    if (hit) {
+        s = std::move(e->snaps[best]);
+        e->snaps.erase(e->snaps.begin() + (long) best);
+    }
+    if (worth) park_state(e);
+    if (!hit) return keep;
+    llama_memory_t mem = llama_get_memory(e->ctx);
+    llama_memory_clear(mem, true);
+    if (llama_state_seq_set_data(e->ctx, s.data.data(), s.data.size(), 0) == 0) {
+        llama_memory_clear(mem, true);
+        e->cached.clear();
+        return 0;
+    }
+    e->cached = std::move(s.toks);
+    return best_n;
+}
+
 static llama_sampler * make_sampler(float temperature, float top_p, float min_p, int32_t seed) {
     llama_sampler * chain = llama_sampler_chain_init(llama_sampler_chain_default_params());
     if (temperature <= 0.0f) {
@@ -530,10 +612,11 @@ int32_t ae_begin(ae_engine * e, const char * prompt, const char * grammar,
     // gemeinsamen Präfix mit dem KV-Cache wiederverwenden
     size_t keep = 0;
     while (keep < e->cached.size() && keep < toks.size() && e->cached[keep] == toks[keep]) keep++;
+    auto t0 = clk::now();
+    if (!e->use_snaps) keep = swap_state(e, toks, keep);
     if (keep == toks.size()) keep--;   // mind. ein Token neu auswerten, um Logits zu bekommen
 
     llama_memory_t mem = llama_get_memory(e->ctx);
-    auto t0 = clk::now();
     if (!llama_memory_seq_rm(mem, 0, (llama_pos) keep, -1)) {
         // rekurrente/hybride Modelle: kein Teil-Löschen → letzten passenden Checkpoint laden
         llama_memory_clear(mem, true);

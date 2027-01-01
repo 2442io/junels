@@ -15,15 +15,32 @@ class BackgroundWork {
 
   /// Arbeit [key] beginnt; [text] erscheint in der Benachrichtigung.
   static Future<void> begin(String key, String text) async {
+    if (Platform.isMacOS) return _mac(key, true);
     if (!Platform.isAndroid) return;
     _active[key] = text;
     await _sync();
   }
 
   static Future<void> end(String key) async {
+    if (Platform.isMacOS) return _mac(key, false);
     if (!Platform.isAndroid) return;
     if (_active.remove(key) == null) return;
     await _sync();
+  }
+
+  /// Mac: solange gearbeitet wird, nicht einschlafen und nicht gebremst werden (sonst dauerte eine Morgen-Routine 45 Minuten).
+  static final _macKeys = <String>{};
+  static Future<void> _mac(String key, bool on) async {
+    // Warten ist keine Arbeit: dabei darf der Mac schlafen
+    if (RegExp(r'^(rechner|watch|mcp-login|oauth-)').hasMatch(key)) return;
+    final before = _macKeys.isNotEmpty;
+    on ? _macKeys.add(key) : _macKeys.remove(key);
+    if (before == _macKeys.isNotEmpty) return;
+    try {
+      await _files.invokeMethod('working', {'on': _macKeys.isNotEmpty});
+    } catch (_) {
+      // ältere Hülle oder Test: ohne geht es auch
+    }
   }
 
   /// Dienst beenden, wenn nichts mehr läuft (nach einem Wecker, der ihn selbst gestartet hat).

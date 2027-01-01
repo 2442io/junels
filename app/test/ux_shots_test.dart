@@ -4,6 +4,8 @@
 // ignore_for_file: depend_on_referenced_packages
 
 import 'package:offline_agent/l10n.dart';
+import 'package:offline_agent/state/agent_maker.dart';
+import 'package:offline_agent/ui/agent_maker_sheet.dart';
 import 'package:offline_agent/ui/day_thread.dart';
 import 'package:offline_agent/ui/agent_team_page.dart';
 import 'package:offline_agent/ui/team_report_page.dart';
@@ -1002,7 +1004,12 @@ void main() {
         });
     final shots = <String, (Size, Widget)>{
       'b1_start': (const Size(412, 900), home()),
-      'b1b_faden': (const Size(412, 1700), home()),
+      'b1b_faden': (const Size(412, 1900), home()),
+      'b98_agent': (const Size(412, 900), const Scaffold(body: AgentMakerSheet())),
+      'b98b_entwurf': (const Size(412, 900), Scaffold(body: AgentMakerSheet(drafts: [
+        AgentDraft(name: 'Förder-Scout', duty: 'Findet Förderungen in Österreich und prüft die Fristen.', prompt: 'Du bist Förderberater für Österreich.', tools: ['web_search', 'web_fetch', 'calculator']),
+        AgentDraft(name: 'Antrags-Prüfer', duty: 'Liest den Antrag gegen und sagt, was fehlt.', prompt: 'Du prüfst Anträge.', tools: ['read_file']),
+      ]))),
       for (final k in ['b94_mac_zu', 'b94b_mac_plus', 'b94c_mac_wahl', 'b94d_mac_mehr', 'b94e_mac_bereich', 'b94f_mac_suche']) k: (const Size(1440, 900), home()),
       for (final k in ['b95_tag_zu', 'b95b_plus', 'b95c_wahl']) k: (const Size(412, 900), home()),
       'b95d_klein': (const Size(320, 640), home()),
@@ -1737,6 +1744,12 @@ void main() {
           if (k == 'b54_erledigt') await tester.tap(find.text('Rückgängig'));
           if (k == 'b54_erledigt') q.seen = DateTime.now();
         },
+      'b1b_faden': () async {
+        for (final t in ['Kommt noch', 'Vergangen']) {
+          await tester.tap(find.text(tr(t)).first);
+          await tester.pump(const Duration(milliseconds: 300));
+        }
+      },
       for (final k in ['b94_mac_zu', 'b94b_mac_plus', 'b94c_mac_wahl', 'b94d_mac_mehr', 'b94e_mac_bereich', 'b94f_mac_suche', 'b95_tag_zu', 'b95b_plus', 'b95c_wahl', 'b95d_klein'])
         k: () async {
           Future<void> go([Finder? f]) async {

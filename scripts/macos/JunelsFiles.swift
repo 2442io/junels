@@ -39,14 +39,25 @@ enum JunelsFiles {
     return url
   }
 
+  /// Läuft, solange Belvin arbeitet: kein App Nap, kein Ruhezustand mitten in einer Antwort
+  static var working: NSObjectProtocol?
+
   static func register(_ controller: FlutterViewController) {
     JunelsNotifyDelegate.install()
+    // macOS merkt sich das Symbol für Mitteilungen; nach einem Update neu anmelden, sonst bleibt ein altes stehen
+    LSRegisterURL(Bundle.main.bundleURL as CFURL, true)
     let channel = FlutterMethodChannel(name: "junels/files", binaryMessenger: controller.engine.binaryMessenger)
     channel.setMethodCallHandler { call, result in
       let args = call.arguments as? [String: Any] ?? [:]
       let path = args["path"] as? String ?? ""
       let url = URL(fileURLWithPath: path)
       switch call.method {
+      case "working":
+        if let w = working { ProcessInfo.processInfo.endActivity(w); working = nil }
+        if args["on"] as? Bool == true {
+          working = ProcessInfo.processInfo.beginActivity(options: .userInitiated, reason: "Belvin arbeitet")
+        }
+        result(true)
       case "openUrl":
         if let s = args["url"] as? String, let u = URL(string: s), u.scheme == "http" || u.scheme == "https" {
           result(NSWorkspace.shared.open(u))

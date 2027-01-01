@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/models.dart';
+import 'agent_maker_sheet.dart';
 import 'today_view.dart';
 import '../l10n.dart';
 import '../state/menu_hint.dart';
@@ -136,6 +137,11 @@ List<MenuGroup> menuGroups(AppController app) {
       MenuTarget(Icons.public, tr('Im Web arbeiten'), (c) => _newChat(c, app, text: '/begleiten '),
           sub: tr('Formulare, Buchungen, Recherche. Vor dem Absenden fragt Belvin.'), state: app.activeGuides.isNotEmpty ? tr('offen') : '', action: tr('Auftrag geben')),
       agentTeamTarget(app),
+      MenuTarget(Icons.person_add_alt, tr('Agent anlegen'), (c) async {
+        final made = await makeAgents(c);
+        if (made.isEmpty || !c.mounted) return;
+        ScaffoldMessenger.maybeOf(c)?.showSnackBar(SnackBar(content: Text('${tr('Angelegt')}: ${made.map((p) => p.name).join(', ')}')));
+      }, sub: tr('Beschreib ihn, Belvin richtet ihn ein')),
       MenuTarget(Icons.extension_outlined, tr('Skills'), (c) => openSkillsManager(c), sub: tr('Skills, Routines und Interactives'), state: auto == 0 ? '' : '$auto ${tr('geplant')}'),
       MenuTarget(Icons.flag_outlined, tr('Ziele'), openGoals, sub: tr('Schritt für Schritt dranbleiben'),
           badge: late > 0 ? '$late' : null, hint: switch (late) { 0 => null, 1 => tr('1 Schritt überfällig'), final n => '$n ${tr('Schritte überfällig')}' }),
