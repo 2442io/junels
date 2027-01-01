@@ -3532,7 +3532,7 @@ class _MiniAppsCard extends StatelessWidget {
             leading: Icon(Icons.widgets_outlined, color: c.mint),
             title: Text(a.title, style: t.titleSmall),
             subtitle: Text(a.custom
-                ? '${tr('Gadget')} · ${tr('Fassung')} ${a.version}'
+                ? '${tr('Interactive')} · ${tr('Fassung')} ${a.version}'
                 : '${tr('Mini-App')} · ${a.entries.length} ${tr('Einträge')} · ${tr('Fassung')} ${a.version}'),
             trailing: Row(mainAxisSize: MainAxisSize.min, children: [
               IconButton(tooltip: tr('Bearbeiten'), icon: const Icon(Icons.edit_outlined, size: 20), onPressed: () => openGadgetEdit(context, a.id)),

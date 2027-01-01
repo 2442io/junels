@@ -17,7 +17,7 @@ import '../l10n.dart';
 
 /// Geplante Aufgaben sind Skills mit Zeitplan → Skills & Abläufe, Tab „Geplant“
 Future<void> openTasks(BuildContext context) =>
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SkillsPage(filter: 'schedule')));
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SkillsPage(filter: 'routine')));
 
 Future<void> openActivity(BuildContext context) =>
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ActivityPage()));

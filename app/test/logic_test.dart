@@ -25,6 +25,7 @@ import 'package:offline_agent/state/agent_teams.dart';
 import 'package:offline_agent/state/team_reports.dart';
 import 'package:offline_agent/ui/team_report_page.dart';
 import 'package:offline_agent/ui/agent_team_page.dart';
+import 'package:offline_agent/ui/skills_page.dart' show SkillsPage, isRoutine;
 import 'package:offline_agent/ui/theme.dart' show AppColors, Ui, buildTheme;
 import 'package:offline_agent/tools/save_prompt_tool.dart';
 import 'package:offline_agent/state/mini_apps.dart';
@@ -1997,7 +1998,7 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
     test('Belvin beantwortet App-Fragen aus der Hilfe', () {
       expect(isAppQuestion('wie erstelle ich Apps?'), isTrue);
       expect(appKnowledgeFor('wie erstelle ich Apps?'), contains('Mini-App'));
-      expect(appKnowledgeFor('Was ist die Galerie?'), contains('Galerie'));
+      expect(appKnowledgeFor('Was ist die Galerie?'), contains('Interactives'));
       expect(changelogContextFor('Mini-Apps Galerie teilen'), contains('Neu in'));
       expect(appKnowledgeFor('xyzqwv'), isEmpty);
     });
@@ -2112,6 +2113,12 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
     expect(builtinSkills.where((x) => x.command == 'ux-check'), hasLength(1));
   });
 
+  test('Skills-Seite: alte Namen führen in den richtigen Reiter', () {
+    expect([for (final f in ['skill', 'all', 'flow', 'routine', 'schedule', 'watch', 'interactive', 'gadget']) SkillsPage.tabOf(f)], [0, 0, 0, 1, 1, 1, 2, 2]);
+    expect([for (final k in ['skill', 'flow', 'schedule', 'watch']) isRoutine(k)], [false, false, true, true]);
+    expect(wantsGadgetBuild('Bau mir ein Interactive, das Wechselkurse vergleicht und als Diagramm zeigt'), isTrue);
+    expect(gadgetChangeByName('Ändere das Interactive „Touren-Karte“: Linie blau'), ('Touren-Karte', 'Linie blau'));
+  });
   test('Gadget oder Skill: Werkzeug mit Oberfläche erkennen', () {
     const gpx = 'Erstelle eine einzelne, eigenständige HTML-Datei, die eine .gpu-Datei einliest und in einer OpenStreetMap darstellt.';
     expect(looksLikeApp(gpx), isTrue);
@@ -2252,7 +2259,7 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
       expect(ctx.answerNow, isTrue);
       final planned = await tool.run({'title': 'Morgen', 'text': 'Nachrichten des Tages', 'schedule': 'daily', 'time': '08:30'}, ToolContext());
       expect(saved.single.title, 'Morgen');
-      expect(planned, contains('Reiter „Geplant“'));
+      expect(planned, contains('Reiter „Routines“'));
     });
 
     test('Agent-Prompt verbessern: Auftrag und Säubern der Antwort', () {

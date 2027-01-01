@@ -14,6 +14,7 @@ import '../state/app_scope.dart';
 import '../state/native_files.dart';
 import '../state/skill_import.dart';
 import '../state/skills.dart';
+import 'gallery_page.dart' show GalleryPage, createGadget;
 import 'nav.dart' show ShellNav, AppSection;
 import 'browser_panel.dart' show RecordPage;
 import 'quick_nav.dart';
@@ -71,17 +72,28 @@ const skillIcons = <String, IconData>{
 
 IconData skillIcon(String name) => skillIcons[name] ?? Icons.auto_awesome;
 
-class SkillsPage extends StatefulWidget {
-  const SkillsPage({super.key, this.filter = 'all'});
+Future<void> openSkillsManager(BuildContext context, {String filter = 'skill'}) =>
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => SkillsPage(filter: filter)));
 
-  /// Start-Tab: all | schedule | skill | flow | watch (problem → Alle mit Problemen oben)
+/// Skills: der Überbegriff. Darunter die klassischen Skills (auf Abruf), Routines (laufen nach Zeit oder Auslöser)
+/// und Interactives (eigene Oberfläche, wie eine Mini-App).
+class SkillsPage extends StatefulWidget {
+  const SkillsPage({super.key, this.filter = 'skill'});
+
+  /// Start-Reiter: skill | routine | interactive. Frühere Namen gehen weiter: schedule, watch → routine, flow, all → skill.
+  /// problem = nur Einträge mit Fehlern, ideas = Beispiele zum Ausprobieren
   final String filter;
+
+  static int tabOf(String filter) => switch (filter) { 'routine' || 'schedule' || 'watch' => 1, 'interactive' || 'gadget' => 2, _ => 0 };
 
   @override
   State<SkillsPage> createState() => _SkillsPageState();
 }
 
-/// Art eines Eintrags – bestimmt den Tab. Reihenfolge: geplant > beobachtet > Ablauf > Skill
+/// Läuft von selbst, nach Zeit oder Auslöser?
+bool isRoutine(String kind) => kind == 'schedule' || kind == 'watch';
+
+/// Art eines Eintrags. Reihenfolge: geplant > beobachtet > Ablauf > Skill
 String skillKind(AppController app, Skill s) {
   final wf = s.flowId == null ? null : app.flows.flows.where((f) => f.id == s.flowId).firstOrNull;
   final mode = wf?.trigger?.str('mode', 'manual');
@@ -112,168 +124,156 @@ String whenLabel(DateTime d) {
   return '${d.day}.${d.month}. $t';
 }
 
-class _SkillsPageState extends State<SkillsPage> {
-  // nicht zwischenspeichern: die Sprache kann sich zur Laufzeit ändern
-  static List<(String, String, IconData)> get _tabs => [
-    ('all', tr('Alle'), Icons.dashboard_outlined),
-    ('schedule', tr('Geplant'), Icons.schedule),
-    ('skill', 'Skills', Icons.auto_awesome),
-    ('flow', tr('Abläufe'), Icons.account_tree_outlined),
-    ('watch', tr('Beobachtet'), Icons.radar),
-    ('ideas', tr('Ideen'), Icons.lightbulb_outline),
-  ];
-  bool _showBasis = false;
-  bool _onlyProblems = false;
+class _SkillsPageState extends State<SkillsPage> with SingleTickerProviderStateMixin {
+  late final TabController _tabs = TabController(length: 3, vsync: this, initialIndex: SkillsPage.tabOf(widget.filter));
+  bool? _showBasis; // null: offen, solange es wenige eigene gibt
+  late bool _onlyProblems = widget.filter == 'problem';
+  final _search = TextEditingController();
+  String _q = '';
+
+  static const _kinds = ['skill', 'schedule', 'interactive'];
 
   @override
-  void initState() {
-    super.initState();
-    _onlyProblems = widget.filter == 'problem';
+  void dispose() {
+    _tabs.dispose();
+    _search.dispose();
+    super.dispose();
   }
 
-  int get _initialTab {
-    final i = _tabs.indexWhere((t) => t.$1 == widget.filter);
-    return i < 0 ? 0 : i;
-  }
+  bool _hit(String s) => _q.isEmpty || s.toLowerCase().contains(_q.toLowerCase());
+  bool _skillHit(Skill s) => _hit('${s.name} ${s.when} /${s.command}');
 
   @override
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
     final lib = app.skills;
+    if (widget.filter == 'ideas') {
+      return Scaffold(appBar: JAppBar(title: Text(tr('Ideen zum Ausprobieren'))), body: WelcomeView(app: app, ideas: true, onlyIdeas: true));
+    }
     return ListenableBuilder(
-      listenable: lib,
+      listenable: Listenable.merge([lib, app.miniApps]),
       builder: (context, _) {
-        final own = lib.own;
-        int count(String k) => k == 'ideas' ? 0 : k == 'all' ? own.length : own.where((s) => skillKind(app, s) == k).length;
         final legacyPlans = [
           for (final p in app.prompts)
-            if (p.schedule != ScheduleKind.off && lib.forPrompt(p.id) == null) p
+            if (p.schedule != ScheduleKind.off && lib.forPrompt(p.id) == null && _hit(p.title)) p
         ];
-        return DefaultTabController(
-          length: _tabs.length,
-          initialIndex: _initialTab,
-          child: Scaffold(
-            appBar: JAppBar(
-              title: Text(tr('Skills')),
-              actions: [
-                IconButton(tooltip: tr('Modelle & Wissen zuweisen'), icon: const Icon(Icons.alt_route), onPressed: () => openModelAssign(context)),
-                PopupMenuButton<String>(
-                  tooltip: tr('Mehr'),
-                  onSelected: (v) async {
-                    switch (v) {
-                      case 'import':
-                        await showSkillImport(context);
-                      case 'export':
-                        final list = [...lib.own, ...lib.basis.where((b) => b.edited)];
-                        if (list.isEmpty) {
-                          ScaffoldMessenger.of(context)
-                              .showSnackBar(SnackBar(content: Text(tr('Noch keine eigenen oder angepassten Skills'))));
-                          return;
-                        }
-                        await shareSkillZip(list, 'junels-skills', flows: app.flows.flows);
-                      case 'team':
-                        await showSkillImport(context, team: true);
-                      case 'monitor':
-                        await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MonitorPage(source: 'flow')));
-                      case 'results':
-                        app.openFeed();
-                        goHome(context);
-                    }
-                  },
-                  itemBuilder: (_) => [
-                    PopupMenuItem(value: 'results', child: ListTile(leading: Icon(Icons.inbox_outlined), title: Text(tr('Ergebnisse ansehen')))),
-                    PopupMenuItem(value: 'monitor', child: ListTile(leading: Icon(Icons.insights_outlined), title: Text(tr('Überwachung')))),
-                    PopupMenuItem(value: 'import', child: ListTile(leading: Icon(Icons.download_outlined), title: Text(tr('Importieren')))),
-                    PopupMenuItem(value: 'export', child: ListTile(leading: Icon(Icons.ios_share), title: Text(tr('Exportieren (ZIP)')))),
-                    PopupMenuItem(value: 'team', child: ListTile(leading: Icon(Icons.groups_outlined), title: Text(tr('Team-Bibliothek')))),
-                  ],
-                ),
-              ],
-              bottom: TabBar(
-                isScrollable: true,
-                tabAlignment: TabAlignment.start,
-                tabs: [
-                  for (final t in _tabs)
-                    Tab(
-                      child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        Icon(t.$3, size: 18),
-                        const SizedBox(width: 6),
-                        Text(t.$2),
-                        if (count(t.$1) + (t.$1 == 'schedule' ? legacyPlans.length : 0) > 0) ...[
-                          const SizedBox(width: 6),
-                          Text('${count(t.$1) + (t.$1 == 'schedule' || t.$1 == 'all' ? legacyPlans.length : 0)}',
-                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w400)),
-                        ],
-                      ]),
-                    ),
+        final own = [for (final s in lib.own) if (_skillHit(s)) s];
+        final routines = [for (final s in own) if (isRoutine(skillKind(app, s))) s];
+        final watches = [for (final w in app.watchlist.items) if (w.flowId == null && _hit(w.title)) w];
+        final apps = app.miniApps.apps.where((a) => _hit(a.title)).length;
+        final c = AppColors.of(context);
+        final tabs = [
+          (Icons.extension_outlined, 'Skills', own.length - routines.length, c.amber),
+          (Icons.autorenew, 'Routines', routines.length + legacyPlans.length + (watches.isEmpty ? 0 : watches.length), c.violet),
+          (Icons.widgets_outlined, 'Interactives', apps, c.blue),
+        ];
+        return Scaffold(
+          appBar: JAppBar(
+            title: Text(tr('Skills')),
+            actions: [
+              IconButton(tooltip: tr('Modelle & Wissen zuweisen'), icon: const Icon(Icons.alt_route), onPressed: () => openModelAssign(context)),
+              PopupMenuButton<String>(
+                tooltip: tr('Mehr'),
+                onSelected: (v) async {
+                  switch (v) {
+                    case 'import':
+                      await showSkillImport(context);
+                    case 'export':
+                      final list = [...lib.own, ...lib.basis.where((b) => b.edited)];
+                      if (list.isEmpty) {
+                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Noch keine eigenen oder angepassten Skills'))));
+                        return;
+                      }
+                      await shareSkillZip(list, 'junels-skills', flows: app.flows.flows);
+                    case 'team':
+                      await showSkillImport(context, team: true);
+                    case 'monitor':
+                      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MonitorPage(source: 'flow')));
+                    case 'results':
+                      app.openFeed();
+                      goHome(context);
+                  }
+                },
+                itemBuilder: (_) => [
+                  PopupMenuItem(value: 'results', child: ListTile(leading: Icon(Icons.inbox_outlined), title: Text(tr('Ergebnisse ansehen')))),
+                  PopupMenuItem(value: 'monitor', child: ListTile(leading: Icon(Icons.insights_outlined), title: Text(tr('Überwachung')))),
+                  PopupMenuItem(value: 'import', child: ListTile(leading: Icon(Icons.download_outlined), title: Text(tr('Importieren')))),
+                  PopupMenuItem(value: 'export', child: ListTile(leading: Icon(Icons.ios_share), title: Text(tr('Exportieren (ZIP)')))),
+                  PopupMenuItem(value: 'team', child: ListTile(leading: Icon(Icons.groups_outlined), title: Text(tr('Team-Bibliothek')))),
                 ],
               ),
+            ],
+            bottom: TabBar(
+              controller: _tabs,
+              labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+              tabs: [
+                for (final (icon, label, n, color) in tabs)
+                  Tab(
+                    child: FittedBox(
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        Icon(icon, size: 19, color: color),
+                        const SizedBox(width: 6),
+                        Text(n > 0 ? '$label $n' : label),
+                      ]),
+                    ),
+                  ),
+              ],
             ),
-            floatingActionButtonLocation: FloatingActionButtonLocation.startFloat,
-            floatingActionButton: Builder(
-              builder: (context) => PageFab(
-                icon: Icons.add,
-                label: tr('Neu'),
-                onPressed: () {
-                  final k = _tabs[DefaultTabController.of(context).index].$1;
-                  showCreateSheet(context, preferred: k == 'ideas' ? 'all' : k);
-                },
-              ),
-            ),
-            body: TabBarView(children: [
-              for (final t in _tabs)
-                // Ideen zum Ausprobieren gehören zu den Skills: ein Tipp setzt den Text ins Eingabefeld
-                t.$1 == 'ideas' ? WelcomeView(app: app, ideas: true, onlyIdeas: true) : _tabBody(context, app, t.$1, legacyPlans),
-            ]),
           ),
+          floatingActionButtonLocation: FloatingActionButtonLocation.startFloat,
+          floatingActionButton: PageFab(icon: Icons.add, label: tr('Neu'), onPressed: () => showCreateSheet(context, preferred: _kinds[_tabs.index])),
+          body: TabBarView(controller: _tabs, children: [
+            for (var i = 0; i < 3; i++) _tabBody(context, app, i, own, routines, legacyPlans),
+          ]),
         );
       },
     );
   }
 
-  Widget _tabBody(BuildContext context, AppController app, String tab, List<SavedPrompt> legacyPlans) {
+  Widget _tabBody(BuildContext context, AppController app, int tab, List<Skill> own, List<Skill> routines, List<SavedPrompt> legacyPlans) {
     final lib = app.skills;
-    final t = Theme.of(context).textTheme;
     final c = AppColors.of(context);
-    final own = lib.own;
-    final problems = own.where((s) => skillHasProblem(app, s)).toList();
+    final problems = [for (final s in own) if (skillHasProblem(app, s) && isRoutine(skillKind(app, s)) == (tab == 1)) s];
+    final only = _onlyProblems && problems.isNotEmpty;
     List<Skill> of(String k) => [
-          for (final s in own)
-            if (skillKind(app, s) == k && (!_onlyProblems || problems.contains(s))) s
+          for (final s in only ? problems : own)
+            if (skillKind(app, s) == k) s
         ];
-    final intro = switch (tab) {
-      'schedule' => tr('Laufen von selbst zur eingestellten Zeit. Die Ergebnisse findest du gesammelt unter „Ergebnisse“.'),
-      'skill' => tr('Anleitungen für wiederkehrende Aufgaben – im Chat mit /befehl aufrufen oder automatisch erkennen lassen.'),
-      'flow' => tr('Mehrere Schritte hintereinander (z. B. suchen → zusammenfassen → als Word speichern → Push).'),
-      'watch' => tr('Belvin meldet sich, wenn sich auf einer Webseite oder zu einem Thema etwas ändert.'),
-      _ => tr('Alles, was Belvin für dich kann und von selbst erledigt – an einem Ort.'),
-    };
-    Widget section(String title, List<Widget> children, {Widget? trailing}) => children.isEmpty
+    Widget section(String title, List<Widget> children) => children.isEmpty
         ? const SizedBox.shrink()
         : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            SectionLabel(title, padding: const EdgeInsets.fromLTRB(4, 18, 4, 8), trailing: trailing),
+            SectionLabel(title, padding: const EdgeInsets.fromLTRB(4, 18, 4, 8)),
             ...children,
           ]);
     List<Widget> cards(List<Skill> list) => [for (final s in list) SkillCard(skill: s)];
-    final legacyWatch = [for (final w in app.watchlist.items) if (w.flowId == null) w];
-    Widget legacyWatchCard() => Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: Panel(
-            padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const WatchlistPage())),
-            child: Row(children: [
-              const Icon(Icons.radar),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text('${legacyWatch.length} ${tr(legacyWatch.length == 1 ? 'ältere Beobachtung' : 'ältere Beobachtungen')}: '
-                    '${legacyWatch.map((w) => w.title).take(3).join(' · ')}', maxLines: 2, overflow: TextOverflow.ellipsis),
-              ),
-              const Icon(Icons.chevron_right),
-            ]),
-          ),
+    Widget empty(IconData icon, String title, String text, String action, VoidCallback go) => Padding(
+          padding: const EdgeInsets.only(top: 14),
+          child: Panel(child: EmptyHint(icon: icon, title: title, text: text, action: FilledButton.icon(icon: const Icon(Icons.add), label: Text(action), onPressed: go))),
         );
+
     final children = <Widget>[
-      Text(intro, style: t.bodySmall?.copyWith(color: c.muted)),
+      TextField(
+        controller: _search,
+        decoration: InputDecoration(
+          prefixIcon: const Icon(Icons.search),
+          hintText: tr('In allen Skills suchen'),
+          isDense: true,
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(24)),
+        ),
+        onChanged: (v) => setState(() => _q = v.trim()),
+      ),
+      const SizedBox(height: 12),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: Text(
+          switch (tab) {
+            0 => tr('Rufst du auf: im Chat mit /befehl, oder Belvin erkennt sie von selbst.'),
+            1 => tr('Laufen von selbst, nach Zeit oder wenn etwas passiert. Ergebnisse stehen im Zeitlauf.'),
+            _ => tr('Haben eine eigene Oberfläche, wie eine kleine App. Du bedienst sie selbst.'),
+          },
+          style: const TextStyle(fontSize: 15, height: 1.4),
+        ),
+      ),
       if (problems.isNotEmpty)
         Padding(
           padding: const EdgeInsets.only(top: 12),
@@ -286,113 +286,90 @@ class _SkillsPageState extends State<SkillsPage> {
               Icon(Icons.error_outline, color: c.red),
               const SizedBox(width: 10),
               Expanded(
-                child: Text(_onlyProblems
+                child: Text(only
                     ? tr('Nur Einträge mit Problemen – tippen für alle')
-                    : '${problems.length} ${problems.length == 1 ? 'braucht' : 'brauchen'} Aufmerksamkeit (Fehler oder unterbrochen)'),
+                    : '${problems.length} ${tr(problems.length == 1 ? 'braucht Aufmerksamkeit (Fehler oder unterbrochen)' : 'brauchen Aufmerksamkeit (Fehler oder unterbrochen)')}'),
               ),
-              Icon(_onlyProblems ? Icons.close : Icons.filter_list, size: 20),
+              Icon(only ? Icons.close : Icons.filter_list, size: 20),
             ]),
           ),
         ),
     ];
     switch (tab) {
-      case 'all':
-        final groups = [('schedule', tr('Geplant')), ('watch', tr('Beobachtet')), ('flow', tr('Abläufe')), ('skill', 'Skills')];
-        final any = own.isNotEmpty || legacyPlans.isNotEmpty;
-        if (!any) children.add(_welcome(context));
-        for (final g in groups) {
-          children.add(section(g.$2, [
-            ...cards(of(g.$1)),
-            if (g.$1 == 'schedule' && !_onlyProblems) for (final p in legacyPlans) _PlanPromptCard(prompt: p),
-            if (g.$1 == 'watch' && legacyWatch.isNotEmpty && !_onlyProblems) legacyWatchCard(),
-          ]));
-          if (g.$1 == 'watch' && !_onlyProblems && app.screenWatch.watches.isNotEmpty) children.add(const ScreenWatchSection());
+      case 0:
+        final mine = of('skill'), flows = of('flow');
+        if (mine.isEmpty && flows.isEmpty && _q.isEmpty && !only) {
+          children.add(empty(Icons.extension_outlined, tr('Noch keine eigenen Skills'), tr('Beschreib einmal, wie eine Aufgabe geht – danach reicht /befehl im Chat.'),
+              tr('Skill entwerfen'), () => createSkillQuick(context)));
         }
-      case 'schedule':
-        final list = of('schedule');
-        if (list.isEmpty && legacyPlans.isEmpty) {
-          children.add(Padding(
-            padding: const EdgeInsets.only(top: 14),
-            child: Panel(
-              child: EmptyHint(
-                icon: Icons.alarm_add_outlined,
-                title: tr('Noch nichts geplant'),
-                text: tr('Eine geplante Aufgabe ist ein Skill mit Uhrzeit – z. B. jeden Morgen die wichtigsten News als Tabelle.'),
-                action: FilledButton.icon(
-                  icon: const Icon(Icons.add),
-                  label: Text(tr('Geplante Aufgabe anlegen')),
-                  onPressed: () => openPlanEditor(context),
-                ),
-              ),
-            ),
+        children.add(section(tr('Meine Skills'), cards(mine)));
+        children.add(section(tr('Mit mehreren Schritten'), cards(flows)));
+        final basis = [for (final s in lib.basis) if (_skillHit(s)) s];
+        final open = _q.isNotEmpty || (_showBasis ?? mine.length + flows.length < 4);
+        if (basis.isNotEmpty && !only) {
+          children.add(InkWell(
+            onTap: () => setState(() => _showBasis = !open),
+            child: SectionLabel('${tr('Basis-Skills')} (${basis.length})',
+                padding: const EdgeInsets.fromLTRB(4, 18, 4, 8), trailing: Icon(open ? Icons.expand_less : Icons.expand_more, size: 20, color: c.muted)),
           ));
+          if (open) children.addAll(cards(basis));
         }
-        children.add(section(tr('Geplant'), [
-          ...cards(list),
-          if (!_onlyProblems) for (final p in legacyPlans) _PlanPromptCard(prompt: p),
+      case 1:
+        final legacyWatch = [for (final w in app.watchlist.items) if (w.flowId == null && _hit(w.title)) w];
+        if (routines.isEmpty && legacyPlans.isEmpty && legacyWatch.isEmpty && _q.isEmpty) {
+          children.add(empty(Icons.autorenew, tr('Noch keine Routines'), tr('Eine Routine ist ein Skill mit Uhrzeit oder Auslöser, zum Beispiel jeden Morgen die wichtigsten News.'),
+              tr('Routine anlegen'), () => showCreateSheet(context, preferred: 'schedule')));
+        }
+        children.add(section(tr('Nach Zeit'), [
+          ...cards(of('schedule')),
+          if (!only) for (final p in legacyPlans) _PlanPromptCard(prompt: p),
         ]));
-        children.add(_quickSetup(context, app));
-      case 'skill':
-        final list = of('skill');
-        if (list.isEmpty) {
-          children.add(Padding(
-            padding: const EdgeInsets.only(top: 14),
-            child: Panel(
-              child: EmptyHint(
-                icon: Icons.auto_awesome,
-                title: tr('Noch keine eigenen Skills'),
-                text: tr('Beschreib einmal, wie eine Aufgabe geht – danach reicht /befehl im Chat.'),
-                action: FilledButton.icon(
-                    icon: const Icon(Icons.add), label: Text(tr('Skill entwerfen')), onPressed: () => openSkillEditor(context, null)),
+        children.add(section(tr('Bei einem Auslöser'), [
+          ...cards(of('watch')),
+          if (legacyWatch.isNotEmpty && !only)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Panel(
+                padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const WatchlistPage())),
+                child: Row(children: [
+                  const Icon(Icons.radar),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text('${legacyWatch.length} ${tr(legacyWatch.length == 1 ? 'ältere Beobachtung' : 'ältere Beobachtungen')}: '
+                        '${legacyWatch.map((w) => w.title).take(3).join(' · ')}', maxLines: 2, overflow: TextOverflow.ellipsis),
+                  ),
+                  const Icon(Icons.chevron_right),
+                ]),
               ),
             ),
-          ));
+        ]));
+        if (_q.isEmpty && !only) {
+          children.add(const ScreenWatchSection());
+          children.add(_quickSetup(context, app));
         }
-        children.add(section(tr('Meine Skills'), cards(list)));
-        children.add(InkWell(
-          onTap: () => setState(() => _showBasis = !_showBasis),
-          child: SectionLabel('Basis-Skills (${lib.basis.length})',
-              padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
-              trailing: Icon(_showBasis ? Icons.expand_less : Icons.expand_more, size: 20, color: c.muted)),
+      default:
+        children.add(const SizedBox(height: 14));
+        children.add(Align(
+          alignment: Alignment.centerLeft,
+          child: FilledButton.icon(onPressed: () => createGadget(context), icon: const Icon(Icons.add), label: Text(tr('Neues Interactive'))),
         ));
-        if (_showBasis) children.addAll([for (final s in lib.basis) SkillCard(skill: s)]);
-      case 'flow':
-        final list = of('flow');
-        if (list.isEmpty) {
-          children.add(Padding(
-            padding: const EdgeInsets.only(top: 14),
-            child: Panel(
-              child: EmptyHint(
-                icon: Icons.account_tree_outlined,
-                title: tr('Noch keine Abläufe'),
-                text: tr('Beschreib in einem Satz, was nacheinander passieren soll – Belvin baut die Schritte.'),
-                action: FilledButton.icon(
-                    icon: const Icon(Icons.auto_fix_high),
-                    label: Text(tr('Ablauf beschreiben')),
-                    onPressed: () => describeNewFlow(context)),
-              ),
-            ),
-          ));
-        }
-        children.add(section(tr('Abläufe'), cards(list)));
-      case 'watch':
-        final list = of('watch');
-        if (list.isEmpty && legacyWatch.isEmpty) {
-          children.add(Padding(
-            padding: const EdgeInsets.only(top: 14),
-            child: Panel(
-              child: EmptyHint(
-                icon: Icons.radar,
-                title: tr('Noch keine Beobachtungen'),
-                text: tr('Preis, Termin, Webseite oder Thema – Belvin schaut regelmäßig nach und meldet sich bei Änderungen.'),
-                action: FilledButton.icon(
-                    icon: const Icon(Icons.add), label: Text(tr('Etwas beobachten')), onPressed: () => showWatchDialog(context)),
-              ),
-            ),
-          ));
-        }
-        children.add(section(tr('Beobachtet'), [...cards(list), if (legacyWatch.isNotEmpty) legacyWatchCard()]));
-        children.add(const ScreenWatchSection());
+        children.add(GalleryPage(embedded: true, query: _q));
+    }
+    // Treffer in den anderen Reitern
+    if (_q.isNotEmpty) {
+      final n = [own.length - routines.length, routines.length + legacyPlans.length, app.miniApps.apps.where((a) => _hit(a.title)).length];
+      for (final (i, label) in const ['Skills', 'Routines', 'Interactives'].indexed) {
+        if (i == tab || n[i] == 0) continue;
+        children.add(Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+            style: TextButton.styleFrom(minimumSize: const Size(0, 48)),
+            onPressed: () => _tabs.animateTo(i),
+            child: Text('${n[i]} ${tr('Treffer bei')} $label'),
+          ),
+        ));
+      }
     }
     return ListView(
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 96),
@@ -404,42 +381,6 @@ class _SkillsPageState extends State<SkillsPage> {
           ),
         ),
       ],
-    );
-  }
-
-  Widget _welcome(BuildContext context) {
-    final t = Theme.of(context).textTheme;
-    Widget option(IconData icon, String title, String text, VoidCallback onTap) => Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: Panel(
-            onTap: onTap,
-            padding: const EdgeInsets.all(14),
-            child: Row(children: [
-              Icon(icon, size: 26),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(title, style: t.titleSmall),
-                  const SizedBox(height: 2),
-                  Text(text, style: t.bodySmall),
-                ]),
-              ),
-              const Icon(Icons.chevron_right),
-            ]),
-          ),
-        );
-    return Padding(
-      padding: const EdgeInsets.only(top: 16),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(tr('Womit fangen wir an?'), style: t.titleMedium),
-        const SizedBox(height: 10),
-        option(Icons.schedule, tr('Etwas regelmäßig erledigen'), tr('z. B. jeden Morgen News, Wetter und Termine'), () => openPlanEditor(context)),
-        option(Icons.auto_awesome, tr('Eine Aufgabe beibringen'), tr('Anweisung einmal einfügen – beim Start fragt der Skill nach Webseite, Text …'),
-            () => createSkillQuick(context)),
-        option(Icons.radar, tr('Etwas beobachten'), tr('Melden, wenn sich Preis, Seite oder Thema ändert'), () => showWatchDialog(context)),
-        option(Icons.account_tree_outlined, tr('Mehrere Schritte verbinden'), tr('Ablauf beschreiben – Belvin baut ihn'),
-            () => describeNewFlow(context)),
-      ]),
     );
   }
 
@@ -521,20 +462,28 @@ Future<void> showCreateSheet(BuildContext context, {String preferred = 'all'}) a
             leading: Icon(icon),
             title: Text(title),
             subtitle: Text(text, style: t.bodySmall),
-            selected: v == preferred || (preferred == 'all' && v == 'schedule'),
+            selected: v == preferred,
             onTap: () => Navigator.pop(ctx, v),
+          );
+      Widget head(String t) => Align(
+            alignment: Alignment.centerLeft,
+            child: Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 2), child: Text(t, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600))),
           );
       return Padding(
         padding: const EdgeInsets.fromLTRB(8, 0, 8, 16),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          option('job', Icons.explore_outlined, tr('Einmal im Web erledigen'),
-              tr('Auftrag in einem Satz – Belvin macht es jetzt selbst im Browser (ohne Skill anzulegen)')),
-          option('schedule', Icons.schedule, tr('Geplante Aufgabe'), tr('Läuft von selbst zu einer Uhrzeit – Ergebnis unter „Ergebnisse“')),
-          option('skill', Icons.auto_awesome, 'Skill', tr('Anleitung für eine wiederkehrende Aufgabe, Aufruf per /befehl')),
-          option('flow', Icons.account_tree_outlined, tr('Ablauf'), tr('Mehrere Schritte – beschreiben, Belvin baut ihn')),
-          option('watch', Icons.radar, tr('Beobachtung'), tr('Melden, wenn sich etwas ändert')),
-          option('empty', Icons.add_box_outlined, tr('Leerer Ablauf'), tr('Selbst aus Bausteinen bauen')),
+          head('Skills'),
+          option('skill', Icons.extension_outlined, tr('Skill'), tr('Anleitung, die du mit /befehl aufrufst')),
+          option('flow', Icons.account_tree_outlined, tr('Skill mit mehreren Schritten'), tr('Beschreiben, Belvin baut den Ablauf')),
+          head('Routines'),
+          option('schedule', Icons.schedule, tr('Nach Zeit'), tr('Läuft von selbst, zum Beispiel jeden Morgen')),
+          option('watch', Icons.radar, tr('Bei einem Auslöser'), tr('Meldet sich, wenn sich etwas ändert')),
+          head('Interactives'),
+          option('interactive', Icons.widgets_outlined, tr('Interactive'), tr('Eigene Oberfläche wie eine kleine App')),
+          head(tr('Sonst')),
           option('import', Icons.download_outlined, tr('Importieren'), tr('SKILL.md, ZIP oder Link')),
+          option('empty', Icons.add_box_outlined, tr('Leerer Ablauf'), tr('Selbst aus Bausteinen bauen')),
+          option('job', Icons.explore_outlined, tr('Einmal im Web erledigen'), tr('Sofort, ohne etwas anzulegen')),
         ]),
       );
     },
@@ -553,6 +502,8 @@ Future<void> showCreateSheet(BuildContext context, {String preferred = 'all'}) a
       showWatchDialog(context);
     case 'empty':
       newEmptyFlow(context);
+    case 'interactive':
+      await createGadget(context);
     case 'import':
       showSkillImport(context);
   }

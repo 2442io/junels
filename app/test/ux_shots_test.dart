@@ -1056,6 +1056,8 @@ void main() {
       'b32_team_handy': (const Size(412, 900), Scaffold(body: SingleChildScrollView(padding: const EdgeInsets.all(14), child: TeamMap(members: const [('Recherche', 'Suchen'), ('Zahlen', 'Rechnen'), ('Texte', 'Schreiben')])))),
       'b5_einstellungen': (const Size(412, 1100), const SettingsPage()),
       'b7_skills': (const Size(412, 1100), const SkillsPage()),
+      'b7b_routines': (const Size(412, 1100), const SkillsPage(filter: 'routine')),
+      'b7c_interactives': (const Size(412, 1100), const SkillsPage(filter: 'interactive')),
       if (busy != null) 'b6_arbeitet': (const Size(412, 900), home(chat: busy.id)),
       'b43_link': (const Size(412, 260), const Scaffold(body: SafeArea(child: Padding(padding: EdgeInsets.all(16), child: Column(children: [VoiceLinkRow(label: 'Pflanzen | BAUHAUS Österreich', url: 'https://www.bauhaus.at/pflanzen/c/10001095')]))))),
       'b22e_update': (const Size(412, 1000), const TimelinePage()),

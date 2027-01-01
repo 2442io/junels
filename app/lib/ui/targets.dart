@@ -1,5 +1,5 @@
 // Bereiche der App mit Namen – zum Hinspringen aus der Tour, aus der Hilfe („Öffnen“) und für Belvin selbst
-// („Zeig mir die Gadgets“). Ein Ziel öffnet immer von der Startseite aus, damit sich keine Seiten stapeln.
+// („Zeig mir die Interactives“). Ein Ziel öffnet immer von der Startseite aus, damit sich keine Seiten stapeln.
 
 import 'package:flutter/material.dart';
 
@@ -18,14 +18,13 @@ import 'team_page.dart' show openTeam;
 const appTargets = <String, (String, String)>{
   'start': ('Dashboard', 'Startseite/Übersicht: was wartet, läuft und neu ist, Wetter'),
   'inbox': ('Zeitlauf', 'alles nach Zeit: was wartet, was kommt, Ergebnisse, Meldungen, Benachrichtigungen, frühere Chats'),
-  'extensions': ('Extensions', 'alles an einem Ort: Skills, Automatisierung, Gadgets (Mini-Apps), Code scannen – suchen und filtern'),
-  'skills': ('Skills', 'Skills mit Eingaben, geplante Skills, Beobachtungen, Abläufe, „Im Blick“ (Mac)'),
-  'tasks': ('Geplante Aufgaben', 'regelmäßige Aufgaben wie die Morgen-Übersicht'),
+  'skills': ('Skills', 'Überblick über alle Skills: klassische Skills (/befehl), Routines und Interactives, neu anlegen, suchen'),
+  'tasks': ('Routines', 'was von selbst läuft: geplante Aufgaben wie die Morgen-Übersicht, Beobachtungen, Auslöser'),
   'knowledge': ('Wissen & Gedächtnis', 'Notizen, Gedächtnis, Vorlagen'),
   'graph': ('Wissensnetz', 'Projekte und Zusammenhänge'),
   'documents': ('Dokumente', 'alles, was in Chats entstanden ist, auch Mini-Apps und Bild-Fassungen'),
   'team': ('Team & Freigaben', 'was gerade läuft, was auf deine Freigabe wartet (mit Urteil der Kontrolle), was fertig ist; Fachrollen und Kontrolle an/aus'),
-  'gallery': ('Gadgets', 'Mini-Apps (Gadgets) und Skills von Belvin, vom Team, eigene – neues Gadget bauen'),
+  'gallery': ('Interactives', 'Skills mit eigener Oberfläche, wie Mini-Apps (früher Gadgets): öffnen, übernehmen, neu bauen'),
   'history': ('Alles durchsuchen', 'Verlauf: Suche über Chats, Gespräche, Ergebnisse'),
   'goals': ('Ziele', 'Ziele mit Coaching'),
   'recipes': ('Gelernte Wege', 'wie Belvin Aufgaben gelöst hat'),

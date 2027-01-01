@@ -393,7 +393,7 @@ class ChatEntry {
   /// Mini-Apps, die diese Antwort erstellt, geändert oder befüllt hat (ids) – Karte „Öffnen“
   List<String>? apps;
 
-  /// Anzeige statt [text] (z. B. Gadget-Aufruf: Name und Eingaben statt der ganzen Anweisung) – das Modell bekommt [text]
+  /// Anzeige statt [text] (z. B. Interactive-Aufruf: Name und Eingaben statt der ganzen Anweisung) – das Modell bekommt [text]
   String? shown;
 
   /// Hilfe bei einem Schritt der Anleitung: seine Nummer (0 = noch nicht gewählt)

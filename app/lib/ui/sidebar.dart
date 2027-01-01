@@ -282,15 +282,14 @@ class _SidebarState extends State<Sidebar> {
               ],
 
               if (q.isEmpty) ...[
-                // ---- Extensions: Skills, Automatisierung, Gadgets, Werkzeuge (Code scannen) an einem Ort
+                // ---- Skills: klassische, Routines und Interactives
                 _GroupHeader(
-                  label: tr('Extensions'),
+                  label: tr('Skills'),
                   open: _open.contains('auto'),
                   dot: app.watchlist.unseen > 0 ? c.amber : null,
                   onTap: () => _toggle('auto'),
                 ),
                 if (_open.contains('auto')) ...[
-                  item(AppSection.extensions),
                   item(AppSection.skills,
                       count: app.watchlist.unseen > 0 || app.skills.own.isEmpty ? null : '${app.skills.own.length}',
                       dot: app.watchlist.unseen > 0),

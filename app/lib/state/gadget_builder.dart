@@ -1,38 +1,38 @@
-// Gadget-Bauer: aus einem Satz ein Gadget mit eigener Oberfläche – Plan, Seite schreiben, unsichtbar testen, selbst
+// Interactive-Bauer: aus einem Satz ein Interactive mit eigener Oberfläche – Plan, Seite schreiben, unsichtbar testen, selbst
 // nachbessern (bis zu 3×). Ändern im Gespräch ersetzt nur die betroffenen Stellen; eine kaputte neue Fassung wird nie
 // gespeichert, die alte bleibt. Hier stehen nur Texte und reine Logik (testbar), der Ablauf steht im AppController.
 
 import 'mini_apps.dart' show looksLikeApp;
 
-/// Name des „Skills“ an Antworten des Gadget-Bauers (daran erkennt Belvin Folge-Änderungen im selben Chat)
-const gadgetBuilderName = 'Gadget-Bauer';
+/// Name des „Skills“ an Antworten des Interactive-Bauers (daran erkennt Belvin Folge-Änderungen im selben Chat)
+const gadgetBuilderName = 'Interactive-Bauer';
 
 /// Höchstzahl der Nachbesserungen nach einem fehlgeschlagenen Selbsttest
 const gadgetMaxFixes = 3;
 
-/// Soll ein Gadget mit eigener Oberfläche gebaut werden? Einfache Tracker/Listen übernimmt weiter das Werkzeug mini_app
+/// Soll ein Interactive mit eigener Oberfläche gebaut werden? Einfache Tracker/Listen übernimmt weiter das Werkzeug mini_app
 /// (Felder statt Code – klappt auch mit kleinen Modellen), außer es kommen Sonderwünsche wie Karte oder Datei dazu.
 bool wantsGadgetBuild(String s) {
   final t = s.toLowerCase();
-  if (t.contains('prompt')) return false; // „schreib mir einen Prompt für ein Gadget“ – Text, kein Bau
+  if (t.contains('prompt')) return false; // „schreib mir einen Prompt für ein Interactive“ – Text, kein Bau
   final verb = RegExp(r'\b(bau|baue|erstell|erstelle|mach|programmier|entwickle|entwirf)\w*\b').hasMatch(t);
-  final noun = RegExp(r'gadget|mini-?app|\bwerkzeug\b|\btool\b|kleine app|eigene app|web-?app|tracker|rechner|kalkulator|dashboard').hasMatch(t);
+  final noun = RegExp(r'gadget|interactive|mini-?app|\bwerkzeug\b|\btool\b|kleine app|eigene app|web-?app|tracker|rechner|kalkulator|dashboard').hasMatch(t);
   if (!verb || !noun) return false;
   final simple = RegExp(r'tracker|protokoll|tagebuch|haushaltsbuch|zähler|einkaufsliste|\bliste\b|\blog\b').hasMatch(t);
   if (!simple) return true;
   return looksLikeApp(t.replaceAll(RegExp(r'tracker|\bliste\b|mini-?app|gadget|werkzeug|tool'), ''));
 }
 
-/// „Ändere das Gadget „Touren-Karte“: Linie blau“ → (Name, Änderung)
+/// „Ändere das Interactive „Touren-Karte“: Linie blau“ → (Name, Änderung)
 (String, String)? gadgetChangeByName(String s) {
-  final m = RegExp(r'^\s*(?:ändere?|änder|pass)\w*\s+(?:das\s+|mein\s+)?(?:gadget|mini-?app)\s+[„"“]?([^“”":]{2,60})[“”"]?\s*[:,–-]\s*(.+)$',
+  final m = RegExp(r'^\s*(?:ändere?|änder|pass)\w*\s+(?:das\s+|mein\s+)?(?:gadget|interactive|mini-?app)\s+[„"“]?([^“”":]{2,60})[“”"]?\s*[:,–-]\s*(.+)$',
           caseSensitive: false, dotAll: true)
       .firstMatch(s);
   if (m == null) return null;
   return (m.group(1)!.trim(), m.group(2)!.trim());
 }
 
-/// Ist die Nachricht im Chat eines gerade gebauten Gadgets ein Änderungswunsch? Im Chat des Gadgets ist fast alles
+/// Ist die Nachricht im Chat eines gerade gebauten Interactives ein Änderungswunsch? Im Chat des Interactives ist fast alles
 /// eine Änderung („Nein, ich will eine Strichliste“, „größer“) – außer Fragen, Dank und kurzen Bestätigungen.
 /// Neue, andere Aufträge (Mail schreiben, suchen …) erkennt der AppController zusätzlich.
 bool looksLikeGadgetChange(String s) {
@@ -48,7 +48,7 @@ bool looksLikeGadgetChange(String s) {
   return true;
 }
 
-/// Frage nach Code/Bearbeiten/Fassungen eines Gadgets („wo kann ich den Code ansehen?“)
+/// Frage nach Code/Bearbeiten/Fassungen eines Interactives („wo kann ich den Code ansehen?“)
 bool isGadgetHowToQuestion(String s) {
   final t = s.toLowerCase();
   if (!RegExp(r'\b(wo|wie|kann ich|können|lässt sich)\b').hasMatch(t) && !t.trim().endsWith('?')) return false;
@@ -66,9 +66,9 @@ String gadgetHowToAnswer(String title, {bool en = false}) => en
         '- **Code** – die ganze Seite (HTML/CSS/JavaScript) ansehen und selbst bearbeiten; beim Speichern wird sie zuerst getestet\n'
         '- **Fassungen** – jede Fassung mit Datum und Notiz; ansehen oder zurückholen (es geht nichts verloren)';
 
-/// Was Gadget-Seiten können – für alle Prompts des Bauers gleich
+/// Was Interactive-Seiten können – für alle Prompts des Bauers gleich
 const gadgetRules = '''
-Ein Gadget ist EINE vollständige HTML-Seite (<!doctype html> … </html>) in einer abgeschotteten WebView der App Belvin.
+Ein Interactive ist EINE vollständige HTML-Seite (<!doctype html> … </html>) in einer abgeschotteten WebView der App Belvin.
 REGELN:
 - Nur eigenes HTML, CSS und JavaScript inline. KEINE externen Skripte, Stylesheets, Schriften oder CDNs (Leaflet, Chart.js … werden blockiert).
 - Kein localStorage, keine Cookies, kein fetch(), keine Formular-Sendungen. Daten speichern: const d = await Junels.load(); … Junels.save(objekt) (JSON, max. 1 MB). Junels.load() liefert null, wenn noch nichts gespeichert ist.
@@ -93,7 +93,7 @@ REGELN:
 - Nimm Wörter in ihrer üblichen Bedeutung und denk an Tippfehler (z. B. „wie mit Kreise“ = „wie mit Kreide“): eine Strichliste zeigt Striche, keine Kreise.''';
 
 /// Schritt 1: kurzer Plan
-String gadgetPlanPrompt(String request) => '''Du planst ein Gadget für die App Belvin.
+String gadgetPlanPrompt(String request) => '''Du planst ein Interactive für die App Belvin.
 $gadgetRules
 
 WUNSCH: $request
@@ -108,7 +108,7 @@ SPEICHERT: …
 INTERNET: (Hosts, nur wenn nötig – die Karte braucht tile.openstreetmap.org – sonst „keins“)''';
 
 /// Schritt 2: Seite schreiben
-String gadgetWritePrompt(String request, String plan) => '''Du schreibst ein Gadget für die App Belvin.
+String gadgetWritePrompt(String request, String plan) => '''Du schreibst ein Interactive für die App Belvin.
 $gadgetRules
 
 WUNSCH: $request
@@ -119,7 +119,7 @@ $plan
 Antworte NUR mit der vollständigen Seite in einem Block ```html … ```. Danach genau eine Zeile „INTERNET: host1, host2“ oder „INTERNET: keins“.''';
 
 /// Schritt 3: nach fehlgeschlagenem Selbsttest nachbessern
-String gadgetFixPrompt(String request, String html, List<String> errors) => '''Du hast ein Gadget für die App Belvin geschrieben. Der Selbsttest hat Fehler gefunden.
+String gadgetFixPrompt(String request, String html, List<String> errors) => '''Du hast ein Interactive für die App Belvin geschrieben. Der Selbsttest hat Fehler gefunden.
 $gadgetRules
 
 WUNSCH: $request
@@ -135,11 +135,11 @@ $html
 Behebe die Fehler. Antworte NUR mit der vollständigen korrigierten Seite in ```html … ```, danach „INTERNET: …“.''';
 
 /// Ändern: nur die betroffenen Stellen (Blöcke SUCHEN/ERSETZEN), bei großen Änderungen die ganze Seite
-String gadgetChangePrompt(String title, String html, String change, {String request = ''}) => '''Ändere das Gadget „$title“ der App Belvin.
+String gadgetChangePrompt(String title, String html, String change, {String request = ''}) => '''Ändere das Interactive „$title“ der App Belvin.
 $gadgetRules
 ${request.isEmpty ? '' : '\nURSPRÜNGLICHER WUNSCH: $request\n'}
 ÄNDERUNG: $change
-(Ist die Änderung eine Ablehnung wie „Nein, ich will …“ oder passt das Gadget gar nicht zum Wunsch, schreib die ganze Seite neu.)
+(Ist die Änderung eine Ablehnung wie „Nein, ich will …“ oder passt das Interactive gar nicht zum Wunsch, schreib die ganze Seite neu.)
 
 AKTUELLE SEITE:
 ```html
@@ -188,9 +188,9 @@ String gadgetTitleFromPlan(String plan, String fallback) {
   final m = RegExp(r'^\s*TITEL\s*:\s*(.+)$', caseSensitive: false, multiLine: true).firstMatch(plan);
   final t = (m?.group(1) ?? '').replaceAll(RegExp(r'''[*"„“”]'''), '').trim();
   if (t.isNotEmpty && t.length <= 40) return t;
-  final f = fallback.replaceAll(RegExp(r'^\s*(bau|baue|erstell|erstelle|mach)\w*\s+(mir\s+)?(ein(e|en)?\s+)?(gadget|mini-?app|tool|werkzeug)\s*(für|zum|zur|das|,|:)?\s*', caseSensitive: false), '').trim();
+  final f = fallback.replaceAll(RegExp(r'^\s*(bau|baue|erstell|erstelle|mach)\w*\s+(mir\s+)?(ein(e|en)?\s+)?(gadget|interactive|mini-?app|tool|werkzeug)\s*(für|zum|zur|das|,|:)?\s*', caseSensitive: false), '').trim();
   final w = f.split(RegExp(r'\s+')).take(4).join(' ');
-  return w.isEmpty ? 'Gadget' : '${w[0].toUpperCase()}${w.substring(1)}';
+  return w.isEmpty ? 'Interactive' : '${w[0].toUpperCase()}${w.substring(1)}';
 }
 
 /// Blöcke SUCHEN/ERSETZEN anwenden. Liefert null, wenn ein Block nicht (eindeutig) passt oder keiner da ist.
@@ -244,7 +244,7 @@ String cleanGadgetPlan(String plan) {
   return lines.isEmpty ? p.trim() : lines.join('\n');
 }
 
-/// Kurze Beschreibung für den Chat aus dem Plan (was das Gadget zeigt und wie man es bedient)
+/// Kurze Beschreibung für den Chat aus dem Plan (was das Interactive zeigt und wie man es bedient)
 String gadgetPlanSummary(String plan) {
   String? v(String k) => RegExp('^\\s*$k\\s*:\\s*(.+)\$', caseSensitive: false, multiLine: true).firstMatch(plan)?.group(1)?.trim();
   final zeigt = v('ZEIGT'), ein = v('EINGABEN');

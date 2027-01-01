@@ -1,5 +1,5 @@
-// Gadgets (früher „Galerie“): Mini-Apps und Skills an einem Ort – „Von Belvin“ (mitgeliefert), „Vom Team“ (Team-Bibliothek
-// auf eurem Server, SSO) und „Meine“ (selbst gebaut, zum Teilen). Nicht öffentlich – nur euer Team.
+// Interactives (früher „Gadgets“): Skills mit eigener Oberfläche. Eigene und mitgelieferte stehen im Reiter der Skills-Seite,
+// „Vom Team“ (Team-Bibliothek auf eurem Server, SSO) ist eine eigene Seite. Nicht öffentlich – nur euer Team.
 
 import 'dart:async';
 import 'dart:convert';
@@ -11,15 +11,18 @@ import '../state/app_controller.dart';
 import '../state/app_scope.dart';
 import '../state/mini_apps.dart';
 import 'mini_app_page.dart';
+import 'quick_nav.dart';
 import 'nav.dart' show ShellNav, AppSection;
 import 'skill_run_page.dart' show createSkillQuick;
-import 'skills_page.dart' show showSkillImport;
+import 'skills_page.dart' show openSkillsManager, showSkillImport;
 import 'theme.dart';
 
-Future<void> openGallery(BuildContext context, {String tab = 'junels'}) =>
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => GalleryPage(tab: tab)));
+/// Interactives: Skills mit eigener Oberfläche. „team“ öffnet die Sammlung des Teams.
+Future<void> openGallery(BuildContext context, {String tab = 'mine'}) => tab == 'team'
+    ? Navigator.of(context).push(MaterialPageRoute(builder: (_) => const GalleryPage()))
+    : openSkillsManager(context, filter: 'interactive');
 
-/// Neues Gadget: ein Werkzeug mit eigener Oberfläche (Felder, Liste, Auswertung) – Belvin baut es im Chat.
+/// Neues Interactive: ein Werkzeug mit eigener Oberfläche (Felder, Liste, Auswertung) – Belvin baut es im Chat.
 /// Eine Anweisung, die beim Start nach Webseite, Text … fragt, ist ein Skill mit Eingaben (→ createSkillQuick).
 Future<void> createGadget(BuildContext context) async {
   final ctl = TextEditingController();
@@ -27,7 +30,7 @@ Future<void> createGadget(BuildContext context) async {
     context: context,
     builder: (ctx) => AlertDialog(
       icon: const Icon(Icons.widgets_outlined),
-      title: Text(tr('Neues Gadget')),
+      title: Text(tr('Neues Interactive')),
       content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         TextField(
           controller: ctl,
@@ -63,17 +66,18 @@ Future<void> createGadget(BuildContext context) async {
 }
 
 class GalleryPage extends StatefulWidget {
-  const GalleryPage({super.key, this.tab = 'junels'});
+  const GalleryPage({super.key, this.embedded = false, this.query = ''});
 
-  /// Start-Reiter: junels | team | mine
-  final String tab;
+  /// Eingebettet im Reiter „Interactives“: eigene und fertige; sonst eigene Seite mit der Sammlung des Teams
+  final bool embedded;
+  final String query;
   @override
   State<GalleryPage> createState() => _GalleryPageState();
 }
 
 class _GalleryPageState extends State<GalleryPage> {
-  late String _tab = widget.tab;
-  String _q = '';
+  String _own = '';
+  String get _q => widget.embedded ? widget.query : _own;
   String? _kind; // null = alle (nur „Vom Team“)
   List<Map<String, dynamic>>? _team;
   String? _teamErr;
@@ -86,7 +90,7 @@ class _GalleryPageState extends State<GalleryPage> {
 
   Future<void> _loadTeam([Map<String, dynamic>? body]) async {
     if (!_app.sync.canShare) {
-      setState(() => _teamErr = tr('Die Team-Gadgets brauchen die Anmeldung mit SSO (Einstellungen → Konto, Daten & Abgleich).'));
+      setState(() => _teamErr = tr('Die Team-Interactives brauchen die Anmeldung mit SSO (Einstellungen → Konto, Daten & Abgleich).'));
       return;
     }
     try {
@@ -195,7 +199,7 @@ class _GalleryPageState extends State<GalleryPage> {
     try {
       final zip = MiniAppPackage.of(a, description: desc).toZip();
       await _app.sync.libraryApi({'op': 'publish', 'name': a.title, 'description': desc, 'kind': 'app', 'zip': base64Encode(zip)});
-      m.showSnackBar(SnackBar(content: Text('„${a.title}“ ${tr('ist jetzt bei den Team-Gadgets')}')));
+      m.showSnackBar(SnackBar(content: Text('„${a.title}“ ${tr('ist jetzt bei den Team-Interactives')}')));
       setState(() {
         _team = null;
         _teamRequested = false;
@@ -229,20 +233,13 @@ class _GalleryPageState extends State<GalleryPage> {
   List<Widget> _junels() {
     final store = AppScope.of(context).miniApps;
     return [
-      Padding(
-        padding: const EdgeInsets.only(bottom: 10),
-        child: Text(tr('Fertige Gadgets zum Sofort-Loslegen. Belvin trägt auch auf Zuruf ein („trag 5 km ein“) und baut weitere nach deinem Satz.'),
-            style: TextStyle(color: AppColors.of(context).muted)),
-      ),
       for (final e in builtinMiniApps.entries)
-        if (_hit('${e.value.title} ${e.value.description}'))
+        if (store.bySource('junels:${e.key}') == null && _hit('${tr(e.value.title)} ${tr(e.value.description)}'))
           _tile(
             icon: Icons.widgets_outlined,
             title: tr(e.value.title),
             sub: tr(e.value.description),
-            action: store.bySource('junels:${e.key}') != null
-                ? OutlinedButton(onPressed: () => _installBuiltin(e.key, e.value), child: Text(tr('Öffnen')))
-                : FilledButton.tonal(onPressed: () => _installBuiltin(e.key, e.value), child: Text(tr('Übernehmen'))),
+            action: FilledButton.tonal(onPressed: () => _installBuiltin(e.key, e.value), child: Text(tr('Übernehmen'))),
           ),
     ];
   }
@@ -312,18 +309,6 @@ class _GalleryPageState extends State<GalleryPage> {
   List<Widget> _mine() {
     final apps = AppScope.of(context).miniApps.apps.where((a) => _hit(a.title)).toList();
     return [
-      Padding(
-        padding: const EdgeInsets.only(bottom: 10),
-        child: Align(
-          alignment: Alignment.centerLeft,
-          child: FilledButton.icon(onPressed: () => createGadget(context), icon: const Icon(Icons.add), label: Text(tr('Neues Gadget'))),
-        ),
-      ),
-      if (apps.isEmpty)
-        Padding(
-          padding: const EdgeInsets.all(24),
-          child: Text(tr('Noch keine eigenen Gadgets. Tipp auf „Neues Gadget“ oder sag Belvin z. B. „Bau mir einen Tracker für mein Training“.'), textAlign: TextAlign.center),
-        ),
       for (final a in apps)
         _tile(
           icon: Icons.widgets_outlined,
@@ -345,21 +330,27 @@ class _GalleryPageState extends State<GalleryPage> {
   @override
   Widget build(BuildContext context) {
     AppScope.of(context); // neu zeichnen bei Änderungen
-    final body = switch (_tab) { 'team' => _teamList(), 'mine' => _mine(), _ => _junels() };
-    final list = ListView(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
-      children: [
-        SegmentedButton<String>(
-          segments: [
-            ButtonSegment(value: 'junels', label: Text(tr('Von Belvin')), icon: const Icon(Icons.auto_awesome_outlined)),
-            ButtonSegment(value: 'team', label: Text(tr('Vom Team')), icon: const Icon(Icons.groups_outlined)),
-            ButtonSegment(value: 'mine', label: Text(tr('Meine')), icon: const Icon(Icons.person_outline)),
-          ],
-          selected: {_tab},
-          showSelectedIcon: false,
-          onSelectionChanged: (s) => setState(() => _tab = s.first),
-        ),
-        const SizedBox(height: 10),
+    if (widget.embedded) {
+      final mine = _mine(), ready = _junels();
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (mine.isNotEmpty) ...[SectionLabel(tr('Meine Interactives'), padding: const EdgeInsets.fromLTRB(4, 18, 4, 8)), ...mine],
+        if (ready.isNotEmpty) ...[SectionLabel(tr('Fertig zum Übernehmen'), padding: const EdgeInsets.fromLTRB(4, 18, 4, 8)), ...ready],
+        if (mine.isEmpty && ready.isEmpty) Padding(padding: const EdgeInsets.all(24), child: Text(tr('Nichts gefunden.'), textAlign: TextAlign.center)),
+        if (_q.isEmpty) ...[
+          const SizedBox(height: 10),
+          _tile(
+            icon: Icons.groups_outlined,
+            title: tr('Vom Team'),
+            sub: tr('Was dein Team geteilt hat (mit SSO)'),
+            action: const Icon(Icons.chevron_right),
+            onTap: () => openGallery(context, tab: 'team'),
+          ),
+        ],
+      ]);
+    }
+    return Scaffold(
+      appBar: JAppBar(title: Text(tr('Vom Team'))),
+      body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 96), children: [
         TextField(
           decoration: InputDecoration(
             prefixIcon: const Icon(Icons.search),
@@ -367,19 +358,11 @@ class _GalleryPageState extends State<GalleryPage> {
             isDense: true,
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(24)),
           ),
-          onChanged: (v) => setState(() => _q = v),
+          onChanged: (v) => setState(() => _own = v),
         ),
         const SizedBox(height: 12),
-        ...body,
-      ],
-    );
-    return Scaffold(
-      appBar: AppBar(title: Text(tr('Gadgets'))),
-      floatingActionButton: _tab == 'mine'
-          ? null
-          : FloatingActionButton.extended(
-              heroTag: null, onPressed: () => createGadget(context), icon: const Icon(Icons.add), label: Text(tr('Neues Gadget'))),
-      body: list,
+        ..._teamList(),
+      ]),
     );
   }
 }

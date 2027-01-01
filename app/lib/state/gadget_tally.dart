@@ -1,6 +1,6 @@
-// Mitgeliefertes Gadget „Strichliste“: Striche wie mit Kreide auf der Tafel – 4 senkrecht, der 5. quer durch.
+// Mitgeliefertes Interactive „Strichliste“: Striche wie mit Kreide auf der Tafel – 4 senkrecht, der 5. quer durch.
 // Ab dem 3. Fünferblock wandern je zwei volle Blöcke als Zähler nach oben neben das Thema.
-// Daten: {thema, striche} – passt auch zu Strichlisten, die der Gadget-Bauer früher gebaut hat.
+// Daten: {thema, striche} – passt auch zu Strichlisten, die der Interactive-Bauer früher gebaut hat.
 
 const tallyGadgetHtml = r'''<!doctype html>
 <html lang="de"><head><meta charset="utf-8"><title>Strichliste</title>

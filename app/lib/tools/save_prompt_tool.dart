@@ -3,7 +3,7 @@ import 'package:agent_engine/agent_engine.dart';
 import '../data/models.dart';
 
 /// Legt aus dem Chat heraus einen gespeicherten Prompt an. In der App heißt alles Wiederverwendbare „Skill“:
-/// ohne Zeitplan entsteht ein Skill (Skills → Skills), mit Zeitplan eine geplante Aufgabe (Skills → Geplant).
+/// ohne Zeitplan entsteht ein Skill (Skills → Skills), mit Zeitplan eine geplante Aufgabe (Skills → Routines).
 class SavePromptTool extends AgentTool {
   SavePromptTool(this.save, this.existing, {this.asSkill});
   final Future<void> Function(SavedPrompt p) save;
@@ -16,7 +16,7 @@ class SavePromptTool extends AgentTool {
   static String savedNote({required String title, required String text, String? command, bool isNew = true, String schedule = '', bool internet = false}) {
     final where = command != null
         ? 'als Skill – zu finden unter Skills (Menü: Agent → Skills, Reiter „Skills“), im Chat starten mit /$command'
-        : 'als geplante Aufgabe ($schedule) – zu finden unter Skills (Menü: Agent → Skills, Reiter „Geplant“)';
+        : 'als Routine ($schedule) – zu finden unter Skills (Menü: Agent → Skills, Reiter „Routines“)';
     return '${isNew ? 'Gespeichert' : 'Aktualisiert'}: „$title“ $where${internet ? ', Internet erlaubt' : ''}. '
         'Nenne dem Nutzer genau diesen Ort (einen Bereich „Meine Prompts“ gibt es nicht) und zeig ihm den gespeicherten Text:\n$text';
   }

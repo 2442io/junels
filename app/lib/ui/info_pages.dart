@@ -14,6 +14,13 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.270.0', [
+    'Skills aufgeräumt: ein Menüpunkt, drei Reiter. „Skills“ rufst du auf, „Routines“ laufen von selbst, „Interactives“ haben eine eigene Oberfläche',
+    'Routines sammeln alles mit Uhrzeit oder Auslöser: geplante Aufgaben, Beobachtungen und Abläufe, die von selbst starten',
+    'Interactives hießen bisher Gadgets. Deine eigenen sind alle noch da, samt Einträgen',
+    'Gibst du einem Skill eine Uhrzeit, steht er danach bei den Routines',
+    'Die Suche auf der Seite geht über alle drei Reiter',
+  ]),
   ('1.269.0', [
     'Neu: Belvin am ganzen Gerät. Auf Android schwebt er als Symbol am Bildschirmrand, egal was offen ist, am Mac über allen Fenstern und in der Menüleiste',
     'Antippen und fragen, was du gerade siehst: zusammenfassen, einen Termin daraus machen, etwas in einer anderen App erledigen. Schreiben oder sprechen',

@@ -355,7 +355,7 @@ class _WelcomeViewState extends State<WelcomeView> {
       (Icons.graphic_eq, tr('Gespräch'), tr('Einfach losreden'), c.mint, c.mintSoft, () => openConversation(context)),
       (Icons.phone_forwarded_outlined, tr('Anrufen lassen'), tr('Belvin telefoniert für dich'), c.blue, c.blueSoft, () => openCallAssistant(context)),
       (Icons.travel_explore, tr('Recherche'), tr('Gründlich im Web suchen'), c.amber, c.amberSoft, () => _insert('/recherche ')),
-      (Icons.extension_outlined, tr('Extensions'), tr('Skills, Automatisierung, Gadgets'), c.violet, c.violetSoft, () => openSection(context, AppSection.extensions)),
+      (Icons.extension_outlined, tr('Skills'), tr('Skills, Routines und Interactives'), c.violet, c.violetSoft, () => openSection(context, AppSection.skills)),
     ];
     return LayoutBuilder(builder: (context, box) {
       final cols = box.maxWidth >= 640 ? 4 : 2;

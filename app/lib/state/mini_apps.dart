@@ -142,11 +142,11 @@ class MiniApp {
   /// Angefragte, noch nicht freigegebene Adressen – die App fragt beim Öffnen
   List<String> wantedHosts;
 
-  /// Auftrags-Gadget: gespeicherte Anweisung; [fields] sind dann die Eingaben, die beim Aufruf abgefragt werden
+  /// Auftrags-Interactive: gespeicherte Anweisung; [fields] sind dann die Eingaben, die beim Aufruf abgefragt werden
   /// (z. B. Webseite). null = klassische Mini-App mit Liste und Auswertung.
   String? prompt;
 
-  /// Ursprünglicher Wunsch beim Bauen (Gadget-Bauer) – hilft beim späteren Ändern
+  /// Ursprünglicher Wunsch beim Bauen (Interactive-Bauer) – hilft beim späteren Ändern
   String? request;
 
   /// Nummer der aktuellen Fassung (läuft immer weiter, auch beim Zurückholen) und wie sie entstand
@@ -302,7 +302,7 @@ class MiniAppStore extends ChangeNotifier {
     return a;
   }
 
-  /// Höchstzahl gespeicherter früherer Fassungen je Gadget
+  /// Höchstzahl gespeicherter früherer Fassungen je Interactive
   static const maxVersions = 30;
 
   void _pushVersion(MiniApp a) {
@@ -428,7 +428,7 @@ class MiniAppStore extends ChangeNotifier {
 class MiniAppPackage {
   const MiniAppPackage({required this.title, this.description = '', this.fields = const [], this.chart, this.html, this.hosts = const [], this.prompt});
 
-  /// Auftrags-Gadget: gespeicherte Anweisung, Eingaben = [fields]
+  /// Auftrags-Interactive: gespeicherte Anweisung, Eingaben = [fields]
   final String? prompt;
 
   /// Internet-Adressen, die die App braucht (werden beim Übernehmen angefragt, nicht freigegeben)
@@ -494,7 +494,7 @@ class MiniAppPackage {
 
   /// Was die App darf – vor dem ersten Öffnen gezeigt
   String get permissions => prompt != null
-      ? 'Auftrags-Gadget: eine gespeicherte Anweisung für Belvin. Beim Aufruf fragt es nach ${fields.map((f) => f.name).join(', ')} und startet einen Chat.'
+      ? 'Auftrags-Interactive: eine gespeicherte Anweisung für Belvin. Beim Aufruf fragt es nach ${fields.map((f) => f.name).join(', ')} und startet einen Chat.'
       : html == null
       ? 'Aus der Belvin-Vorlage: Eingabe, Liste und Auswertung. Kein Netz, keine Daten außerhalb der App.'
       : hosts.isEmpty
@@ -757,7 +757,7 @@ window.Junels = {
   }
 };
 // alert/confirm/prompt gibt es in der App-Ansicht nicht: Hinweis statt alert, confirm fragt nicht (immer „ja“) –
-// Gadgets sollen await Junels.confirm(...) verwenden.
+// Interactives sollen await Junels.confirm(...) verwenden.
 window.alert = t => Junels.toast(t);
 window.confirm = () => true;
 window.prompt = () => null;
@@ -767,7 +767,7 @@ try { Object.defineProperty(window, 'localStorage', {get() { throw new Error('Sp
 /// Seite für die Ansicht: Abschottung + Brücke vorne einfügen (auch bei vom Modell geschriebenem HTML).
 String miniAppDocument(MiniApp a, {String testHook = ''}) => miniAppDocumentFor(a.html, miniAppCspFor(a), testHook: testHook);
 
-/// Wie [miniAppDocument], für eine Seite, die (noch) nicht gespeichert ist – z. B. im Selbsttest des Gadget-Bauers.
+/// Wie [miniAppDocument], für eine Seite, die (noch) nicht gespeichert ist – z. B. im Selbsttest des Interactive-Bauers.
 String miniAppDocumentFor(String page, String csp, {String testHook = ''}) {
   final head = '<meta http-equiv="Content-Security-Policy" content="$csp">'
       '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">'
@@ -973,7 +973,7 @@ class MiniAppTool extends AgentTool {
       'Eigene Seiten (html) haben außerdem: await Junels.pickFile(["gpx"]) → {name, text} zum Einlesen einer Datei, '
       'Junels.open(url) für Links nach außen (Google Maps, Webseite) und Junels.map(element, {lines:[[[lat,lon],…]], markers:[{lat,lon,label}]}) '
       'für eine OpenStreetMap-Karte (internet="tile.openstreetmap.org"). Keine externen Skripte/CDNs (Leaflet & Co. laden nicht), '
-      'kein localStorage. Für GPX-Touren gibt es das fertige Gadget „Touren-Karte (GPX)“.';
+      'kein localStorage. Für GPX-Touren gibt es das fertige Interactive „Touren-Karte (GPX)“.';
   @override
   List<ToolParam> get params => const [
         ToolParam('aktion', ParamType.enumeration, 'was tun', values: ['erstellen', 'ändern', 'eintragen', 'lesen', 'liste']),
@@ -1148,7 +1148,7 @@ Future<Map<String, Object?>> miniAppFetch(MiniApp a, Map<String, dynamic> req, {
   }
 }
 
-// ------------------------------------------------------------------------------------------ Auftrags-Gadgets
+// ------------------------------------------------------------------------------------------ Auftrags-Interactives
 // Gespeicherte Anweisung + Eingaben, die erst beim Aufruf abgefragt werden (Webseite, Text, Thema …).
 
 /// Eingaben aus der Anweisung ableiten: Platzhalter {{Name}} / [NAME] zuerst, sonst typische Begriffe.
@@ -1197,7 +1197,7 @@ String promptTitle(String prompt) {
       .firstMatch(prompt);
   if (role != null) return role.group(1)!;
   final first = prompt.trim().split(RegExp(r'[.\n:]')).first.trim();
-  return first.length > 40 ? '${first.substring(0, 40).trim()} …' : (first.isEmpty ? 'Gadget' : first);
+  return first.length > 40 ? '${first.substring(0, 40).trim()} …' : (first.isEmpty ? 'Interactive' : first);
 }
 
 /// Nachricht an Belvin: Anweisung mit eingesetzten Eingaben (fehlende Platzhalter → Liste darunter).
@@ -1219,7 +1219,7 @@ String composeGadget(String prompt, List<MiniField> inputs, Map<String, String> 
   return text;
 }
 
-/// Was im Chat als „Dein Auftrag“ steht: Gadget-Name und die Eingaben – nicht die ganze Anweisung.
+/// Was im Chat als „Dein Auftrag“ steht: Interactive-Name und die Eingaben – nicht die ganze Anweisung.
 String gadgetShown(String title, List<MiniField> inputs, Map<String, String> values) {
   final b = StringBuffer('🧩 $title');
   for (final f in inputs) {
@@ -1256,7 +1256,7 @@ List<MiniField> parseGadgetInputs(String list, String prompt) {
   return out.isEmpty ? promptInputs(prompt) : out;
 }
 
-/// Beschreibt der Text ein Werkzeug mit eigener Oberfläche (Datei einlesen, Karte, Knöpfe …)? Dann ist es ein Gadget,
+/// Beschreibt der Text ein Werkzeug mit eigener Oberfläche (Datei einlesen, Karte, Knöpfe …)? Dann ist es ein Interactive,
 /// kein Skill – auch wenn es wie eine Anweisung („Du bist Entwickler … baue …“) formuliert ist.
 bool looksLikeApp(String s) => RegExp(
         r'\bhtml\b|oberfläche|\bbutton|knopf|drag ?(&|und) ?drop|datei[^.]{0,40}(einles|auslesen|lesen|hochlad|wählen)|einlesen|auslesen|'
@@ -1265,7 +1265,7 @@ bool looksLikeApp(String s) => RegExp(
         caseSensitive: false)
     .hasMatch(s);
 
-/// Wünscht sich der Text eine GPX-/Touren-Karte? Dafür gibt es das fertige Gadget „Touren-Karte (GPX)“.
+/// Wünscht sich der Text eine GPX-/Touren-Karte? Dafür gibt es das fertige Interactive „Touren-Karte (GPX)“.
 bool wantsGpxGadget(String s) =>
     RegExp(r'\bgp[xu]\b|\.gp[xu]\b|gpx-|wanderroute|wandertour|tourdaten', caseSensitive: false).hasMatch(s) &&
     RegExp(r'karte|map|openstreetmap|\bosm\b|anzeig|darstell|km|höhenmeter|\bhm\b', caseSensitive: false).hasMatch(s);

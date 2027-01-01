@@ -214,9 +214,9 @@ Future<void> showQuickNav(BuildContext context) async {
 String _short(AppSection s) => switch (s) {
       AppSection.inbox => tr('Zeitlauf'),
       AppSection.flows => tr('Prozesse'),
-      AppSection.tasks => tr('Geplant'),
+      AppSection.tasks => tr('Routines'),
       AppSection.prompts => tr('Vorlagen'),
-      AppSection.extensions => tr('Extensions'),
+      AppSection.extensions => tr('Skills'),
       AppSection.skills => tr('Skills'),
       AppSection.knowledge => tr('Wissen'),
       AppSection.activity => tr('Aktivität'),

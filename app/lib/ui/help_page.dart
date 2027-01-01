@@ -56,7 +56,7 @@ const helpArticles = <HelpArticle>[
 
 - **Chat**: Neuer Chat, Wissen, Dokumente, Vorlagen, Code scannen, Assistent wählen.
 - **Voice**: Gespräch, Mitschrift, Anrufen lassen, Steuern per Stimme.
-- **Agent**: Mac oder Apps steuern, im Web arbeiten, Agent-Team, Skills, Automatisch, Gadgets, Ziele, Freigaben.
+- **Agent**: Mac oder Apps steuern, im Web arbeiten, Agent-Team, Skills (mit Routines und Interactives), Ziele, Freigaben.
 
 **Am Mac** stehen die Bereiche links in der Leiste. Jeder öffnet eine eigene Seite mit den wichtigsten Wegen oben und deinen letzten Sachen darunter.
 
@@ -95,7 +95,7 @@ Kontrolle und Fachrollen lassen sich dort oder unter Einstellungen → KI → Ag
     id: 'mini-apps',
     category: 'Wissen',
     icon: Icons.widgets_outlined,
-    title: 'Gadgets (Mini-Apps): kleine Werkzeuge bauen lassen',
+    title: 'Interactives (Mini-Apps): kleine Werkzeuge bauen lassen',
     summary: 'Tracker, Protokolle und Listen, die du selbst bedienst – Belvin baut sie auf Zuruf.',
     keywords: 'gadget gadgets neues app apps mini-app miniapp erstellen bauen neu anlegen tracker werkzeug tool trainings haushaltsbuch protokoll eintragen eintrag liste',
     open: 'gallery',
@@ -103,46 +103,50 @@ Kontrolle und Fachrollen lassen sich dort oder unter Einstellungen → KI → Ag
 
 **Fertig dabei:** **Touren-Karte (GPX)** – GPX-Datei wählen, Tour auf OpenStreetMap mit Kilometern, Höhenmetern, Dauer und Höhenprofil; Start und Ziel in Google Maps. Beim ersten Öffnen die Kartenkacheln (tile.openstreetmap.org) freigeben.
 
-**Gadget per Satz bauen:** „Bau mir ein Gadget, das …“ – Belvin plant kurz, schreibt die Seite, testet sie unsichtbar und bessert bis zu 3× selbst nach; du bekommst es erst nach bestandenem Selbsttest. Ändern: im selben Chat einfach schreiben („Mach die Linie blau“, auch „Nein, ich wollte …“) oder im Gadget oben ✏️ **Bearbeiten**. Belvin ändert nur die betroffenen Stellen; klappt es nicht, bleibt die alte Fassung. Gebaut wird mit einem Design-Kit (Kopfzeile, Karten, große Knöpfe, hell/dunkel) – ein Design-Check bessert eigene Farben und fehlende Kopfzeilen einmal nach. Am besten mit einem großen Modell am Mac oder in der Cloud – am Handy klappen eher einfache Gadgets.
+**Interactive per Satz bauen:** „Bau mir ein Interactive, das …“ – Belvin plant kurz, schreibt die Seite, testet sie unsichtbar und bessert bis zu 3× selbst nach; du bekommst es erst nach bestandenem Selbsttest. Ändern: im selben Chat einfach schreiben („Mach die Linie blau“, auch „Nein, ich wollte …“) oder im Interactive oben ✏️ **Bearbeiten**. Belvin ändert nur die betroffenen Stellen; klappt es nicht, bleibt die alte Fassung. Gebaut wird mit einem Design-Kit (Kopfzeile, Karten, große Knöpfe, hell/dunkel) – ein Design-Check bessert eigene Farben und fehlende Kopfzeilen einmal nach. Am besten mit einem großen Modell am Mac oder in der Cloud – am Handy klappen eher einfache Interactives.
 
-**Was Gadgets können:** eigene Eingaben und Listen speichern, Dateien einlesen, Links nach außen öffnen (mit Rückfrage), Karten zeigen und – nach deiner Freigabe – bestimmte Adressen im Internet abfragen. Fremde Skripte (CDNs) laden sie nicht.
+**Was Interactives können:** eigene Eingaben und Listen speichern, Dateien einlesen, Links nach außen öffnen (mit Rückfrage), Karten zeigen und – nach deiner Freigabe – bestimmte Adressen im Internet abfragen. Fremde Skripte (CDNs) laden sie nicht.
 
-Eine Anweisung, die beim Start nach Webseite, Text … fragt, ist ein **Skill mit Eingaben** (siehe Hilfe „Skills“) – Gadgets sind Werkzeuge mit eigener Oberfläche.
+Eine Anweisung, die beim Start nach Webseite, Text … fragt, ist ein **Skill mit Eingaben** (siehe Hilfe „Skills“) – Interactives sind Werkzeuge mit eigener Oberfläche.
 
-**So erstellst du eine Mini-App (ein Gadget)**
-1. **Mit dem Knopf:** **Agent** → **Gadgets** → *Meine* → **Neues Gadget**. Beschreib in einem Satz, was es können soll – Belvin baut es im Chat.
+**So erstellst du eine Mini-App (ein Interactive)**
+1. **Mit dem Knopf:** **Agent** → **Skills** → *Interactives* → **Neues Interactive**. Beschreib in einem Satz, was es können soll – Belvin baut es im Chat.
 2. **Per Satz im Chat:** „Bau mir einen Tracker für mein Training mit Distanz in km, Dauer in Minuten und Gefühl gut/mittel/schwer.“ Belvin legt sie an; unter der Antwort erscheint die Karte **Öffnen**.
-3. **Fertig übernehmen:** **Agent** → **Gadgets** → *Von Belvin* → z. B. Strichliste, Trainings-Tracker, Haushaltsbuch, Gewicht, Leseliste, Einkaufsliste → **Übernehmen**.
-4. **Aus dem Team:** Gadgets → *Vom Team* (mit SSO-Anmeldung und Agent-API v25).
+3. **Fertig übernehmen:** **Agent** → **Skills** → *Interactives* → *Fertig zum Übernehmen* → z. B. Strichliste, Trainings-Tracker, Haushaltsbuch, Gewicht, Leseliste, Einkaufsliste → **Übernehmen**.
+4. **Aus dem Team:** *Interactives* → *Vom Team* (mit SSO-Anmeldung und Agent-API v25).
 
 **Benutzen**
-- Öffnen über die Karte im Chat, **Dokumente → Apps** oder Agent → Gadgets → *Meine*.
+- Öffnen über die Karte im Chat, **Dokumente → Apps** oder Agent → Skills → *Interactives*.
 - Eintragen direkt in der App – oder Belvin sagen: „Trag 5,5 km und 30 Minuten ein.“ Fragen gehen auch: „Wie viel bin ich diese Woche gelaufen?“
-- **Bearbeiten:** im Gadget oben ✏️ (oder ✏️ an der Karte im Chat) – drei Bereiche:
+- **Bearbeiten:** im Interactive oben ✏️ (oder ✏️ an der Karte im Chat) – drei Bereiche:
   - **Ändern:** Änderung in einem Satz („Füg Gewicht in kg hinzu“, „Zahlen größer“), dazu Vorschläge zum Antippen; außerdem umbenennen.
   - **Code:** die ganze Seite (HTML/CSS/JavaScript) ansehen, kopieren und selbst bearbeiten – **Vorschau** zeigt sie mit deinen Daten, ohne etwas zu speichern; **Testen & speichern** prüft sie zuerst (Fehler, leere Seite, jeder Knopf einmal angetippt).
   - **Fassungen:** jede Fassung mit Nummer, Datum und wie sie entstand („Erstellt“, „Zahlen größer“, „Code von Hand bearbeitet“). Antippen = ansehen; ⋮ → **Zurückholen** oder Code in den Editor laden. Zurückholen legt eine neue Fassung an – es geht nichts verloren (die letzten 30 bleiben). Deine Einträge bleiben immer.
-- **Teilen:** Gadgets → *Meine* → Teilen-Symbol. Geteilt wird nur der Bauplan, nie deine Einträge.
+- **Teilen:** *Interactives* → Teilen-Symbol. Geteilt wird nur der Bauplan, nie deine Einträge.
 
 **Sicherheit:** Mini-Apps laufen abgeschottet und offline – kein Internet, keine Seiten von außen, kein Zugriff auf andere Belvin-Daten.''',
   ),
   HelpArticle(
     id: 'gallery',
-    category: 'Wissen',
-    icon: Icons.widgets_outlined,
-    title: 'Extensions und Gadgets',
-    summary: 'Skills, Automatisierung, Gadgets (Mini-Apps) und Code scannen an einem Ort – durchsuchen und filtern.',
-    keywords: 'extensions erweiterungen gadgets gadget galerie code scannen skills automatisierung automatik store appstore app-store teilen team bibliothek übernehmen installieren update fassung',
-    open: 'gallery',
-    body: '''**Extensions** (im Menü unter **Mehr**) sammeln alles, was Belvin zusätzlich kann: **Skills**, **Automatisierung** (geplant, beobachtet, Abläufe), **Gadgets** und **Werkzeuge** wie *Code scannen*, *Ziele* oder *Vorlagen*. Oben legst du Neues an, darunter suchst du über alles und filterst nach Art. „Verwalten ›“ führt in die ausführliche Seite.
+    category: 'Chat',
+    icon: Icons.extension_outlined,
+    title: 'Skills, Routines und Interactives',
+    summary: 'Drei Arten von Skills an einem Ort: aufrufen, von selbst laufen lassen oder mit eigener Oberfläche bedienen.',
+    keywords: 'skills routines routine interactives interactive gadgets gadget extensions erweiterungen galerie automatisch automatisierung geplant zeitplan beobachten auslöser team bibliothek übernehmen unterschied',
+    open: 'skills',
+    body: '''**Agent** → **Skills** hat drei Reiter:
 
-Die **Gadgets** (früher „Galerie“) öffnest du über Agent → Gadgets oder **Dokumente → Gadgets**:
+- **Skills** rufst du auf, im Chat mit /befehl, oder Belvin erkennt sie von selbst. Auch Skills mit mehreren Schritten stehen hier.
+- **Routines** laufen von selbst: **nach Zeit** (die Morgen-Übersicht jeden Tag um 7) oder **bei einem Auslöser** (ein Preis ändert sich, auf einer Seite steht etwas Neues).
+- **Interactives** haben eine eigene Oberfläche, wie eine kleine App. Du bedienst sie selbst, zum Beispiel einen Trainings-Tracker. Früher hießen sie Gadgets.
 
-- **Von Belvin:** mitgelieferte Mini-Apps zum Sofort-Loslegen.
-- **Vom Team:** was Kolleginnen und Kollegen auf eurem Server geteilt haben – Mini-Apps, Skills und Plugins. Braucht die SSO-Anmeldung (Einstellungen → Konto & Daten) und Agent-API v25. Vor dem Übernehmen zeigt Belvin, was eine App darf. Gibt es eine neue Fassung, steht „Neue Fassung verfügbar“ – **Aktualisieren** behält deine Einträge.
-- **Meine:** deine Mini-Apps, mit Teilen ins Team.
+**Aus einem Skill wird eine Routine:** Skill öffnen, unter „Wann“ **Automatisch ausführen** einschalten und die Uhrzeit wählen. Danach steht er bei den Routines. Schaltest du das wieder aus, wandert er zurück.
 
-Die Team-Gadgets sind nicht öffentlich – nur euer Team sieht, was geteilt wurde.''',
+**Neu anlegen:** Knopf **Neu**, dann die Art wählen. Oder sag es im Chat: „Bau mir einen Skill, der jeden Montag …“, „Bau mir ein Interactive, das …“.
+
+**Suchen:** Das Suchfeld oben geht über alle drei Reiter.
+
+**Vom Team:** Unter Interactives ganz unten steht, was Kolleginnen und Kollegen auf eurem Server geteilt haben: Interactives, Skills und Plugins. Das braucht die SSO-Anmeldung (Einstellungen → Konto & Daten) und Agent-API v25. Vor dem Übernehmen zeigt Belvin, was etwas darf. Gibt es eine neue Fassung, behält **Aktualisieren** deine Einträge. Nur euer Team sieht, was geteilt wurde.''',
   ),
   HelpArticle(
     id: 'im-blick',
@@ -196,7 +200,7 @@ Das Ergebnis kommt über den Abgleich auf alle Geräte und in die Benachrichtigu
     keywords: 'tour führung rundgang neuigkeiten neu version was ist neu zeigen',
     body: '''**Mehr** → **Geführte Tour**: die ganze Tour, nur die Neuigkeiten der letzten Version oder alles seit deiner letzten Tour. Belvin öffnet dabei die echten Bereiche – du kannst dich dort umsehen, scrollen und antippen, die Sprechblase bleibt stehen. **Weiter** springt zum nächsten Bereich, **Beenden** bringt dich zur Startseite zurück.
 
-Du kannst Belvin auch einfach fragen: „Zeig mir die Gadgets“ oder „Wo finde ich die Dokumente?“ – dann öffnet Belvin den Bereich.''',
+Du kannst Belvin auch einfach fragen: „Zeig mir die Interactives“ oder „Wo finde ich die Dokumente?“ – dann öffnet Belvin den Bereich.''',
   ),
   // ------------------------------------------------------------ Erste Schritte
   HelpArticle(
@@ -353,7 +357,7 @@ Auf großen Bildschirmen blendest du den Bereich mit dem Symbol oben rechts ein 
 
 **Nutzen:** Im Chat „/“ tippen – passende Skills erscheinen über dem Eingabefeld (oder das Puzzle-Symbol im Feld). Beispiel: „/praesentation Peru-Reise, 8 Folien“. Eigene Skills mit „Automatisch erkennen“ nutzt Belvin von selbst, wenn deine Nachricht zur Beschreibung passt. Unter der Antwort steht dann „Skill: …“.
 
-**Ein Skill für alles:** Skills, geplante Aufgaben, Beobachtungen und Abläufe sind dasselbe – ein Skill. Er kann **Eingaben** haben (beim Start abgefragt), einen **Zeitplan**, etwas **beobachten** oder ein **Ablauf** sein. In Agent → Skills filterst du danach.
+**Ein Skill für alles:** Skills, geplante Aufgaben, Beobachtungen und Abläufe sind dasselbe – ein Skill. Er kann **Eingaben** haben (beim Start abgefragt), einen **Zeitplan**, etwas **beobachten** oder ein **Ablauf** sein. Läuft er von selbst, steht er in Agent → Skills unter *Routines*, sonst unter *Skills*.
 
 **Skill mit Eingaben:** Agent → **Skills** → **Neuer Skill** → Anweisung einfügen (z. B. „Du bist UX-Experte, analysiere die Webseite {{Webseite}} …“). Name und Eingaben schlägt Belvin vor. Beim Start (▶) fragt der Skill nach Webseite, Text … – **Los**, und Belvin arbeitet im neuen Chat. Im Chat steht dann nur Skill-Name und deine Eingaben. Auch per Satz: „Bau mir einen Skill: <Anweisung>“. Fertig dabei: **Webseiten-Check (UX)** und **Text verbessern**.
 
@@ -543,7 +547,7 @@ Schreibst du in der Sammlung, startet ein eigener Chat mit dem zuletzt gezeigten
 - **Geplante Aufgaben** sind Skills mit Zeitplan: im Skill unter „Wann“ „Automatisch ausführen“ einschalten, Uhrzeit wählen – fertig. Die Darstellung (Karten, Tabelle, Word …) wählst du unter „Darstellung“. Ergebnisse landen in „Ergebnisse“.
 - **Beobachtungen** sind Abläufe mit dem Auslöser „Beobachten“.
 
-Die Liste hat Filter: Anleitung, Mit Ablauf, Zeitplan, Beobachtet, Probleme (Fehler oder unterbrochen). Überwachung, Fortsetzen nach Unterbrechung und alle Bausteine bleiben wie gewohnt.
+Was von selbst läuft, steht im Reiter **Routines**, alles andere unter **Skills**. Fehler oder Unterbrochenes meldet ein Hinweis oben. Überwachung, Fortsetzen nach Unterbrechung und alle Bausteine bleiben wie gewohnt.
 
 **Teilen**: Ein Skill-Paket enthält den Ablauf als assets/junels-flow.json. Beim Import baut Belvin ihn wieder auf – pausiert, bis du ihn einschaltest. Andere Agents lesen die Schrittliste als Anleitung.''',
   ),
@@ -833,7 +837,7 @@ Belvin selbst bleibt in Apples Sandbox. Klicken und Tippen übernimmt ein kleine
     shot: 'tasks',
     open: 'tasks',
     keywords: 'zeitplan täglich morgen-übersicht morning briefing termine vorbereiten folgemail push automatisch',
-    body: '''Unter **Geplante Aufgaben** stehen alle Aufträge mit Zeitplan – mit Schalter, „Jetzt ausführen“ und nächstem Lauf.
+    body: '''Unter **Agent → Skills → Routines** stehen alle Aufträge mit Zeitplan – mit Schalter, „Jetzt ausführen“ und nächstem Lauf.
 
 **Vorlagen**
 - **Morgen-Übersicht** – Termine, Wetter und Nachrichten jeden Morgen als Push-Nachricht.

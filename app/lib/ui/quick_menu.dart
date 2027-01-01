@@ -19,8 +19,7 @@ import '../state/computer_use.dart' show ComputerHelper;
 import 'goals_page.dart';
 import 'first_task.dart' show openFirstTask;
 import 'documents_page.dart' show openDocuments;
-import 'extensions_page.dart' show openSkillsManager;
-import 'gallery_page.dart' show openGallery;
+import 'skills_page.dart' show openSkillsManager;
 import 'team_page.dart' show openTeam;
 import 'team_results_page.dart' show openTeamResults;
 import '../state/agent_teams.dart' show TeamPhase;
@@ -137,15 +136,13 @@ List<MenuGroup> menuGroups(AppController app) {
       MenuTarget(Icons.public, tr('Im Web arbeiten'), (c) => _newChat(c, app, text: '/begleiten '),
           sub: tr('Formulare, Buchungen, Recherche. Vor dem Absenden fragt Belvin.'), state: app.activeGuides.isNotEmpty ? tr('offen') : '', action: tr('Auftrag geben')),
       agentTeamTarget(app),
-      MenuTarget(Icons.extension_outlined, tr('Skills'), (c) => openSkillsManager(c), sub: tr('Wiederkehrende Aufgaben mit einem Befehl'), state: '${app.skills.enabled.length}'),
-      MenuTarget(Icons.schedule, tr('Automatisch'), (c) => openSkillsManager(c, filter: 'schedule'), sub: tr('Geplant, beobachtet, Abläufe'), state: auto == 0 ? '' : '$auto ${tr('geplant')}'),
-      MenuTarget(Icons.widgets_outlined, tr('Gadgets'), openGallery, sub: tr('Kleine eigene Apps')),
+      MenuTarget(Icons.extension_outlined, tr('Skills'), (c) => openSkillsManager(c), sub: tr('Skills, Routines und Interactives'), state: auto == 0 ? '' : '$auto ${tr('geplant')}'),
       MenuTarget(Icons.flag_outlined, tr('Ziele'), openGoals, sub: tr('Schritt für Schritt dranbleiben'),
           badge: late > 0 ? '$late' : null, hint: switch (late) { 0 => null, 1 => tr('1 Schritt überfällig'), final n => '$n ${tr('Schritte überfällig')}' }),
       MenuTarget(Icons.fact_check_outlined, tr('Team & Freigaben'), openTeam, sub: tr('Was läuft und was auf dein OK wartet'), badge: app.pendingApprovals.isEmpty ? null : '${app.pendingApprovals.length}'),
       MenuTarget(Icons.route_outlined, tr('Gelernte Wege'), openRecipes, sub: tr('Webseiten, die Belvin schon kennt')),
     ]),
-    MenuGroup(Icons.more_horiz, tr('Mehr'), tr('Einstellungen, Auswertung und Hilfe'), key: 'mehr', parts: [(tr('Einstellungen'), 6), (tr('Nachsehen'), 3), (tr('Kennenlernen'), 6)], [
+    MenuGroup(Icons.more_horiz, tr('Mehr'), tr('Einstellungen, Auswertung und Hilfe'), key: 'mehr', parts: [(tr('Einstellungen'), 6), (tr('Nachsehen'), 3), (tr('Kennenlernen'), 5)], [
       MenuTarget(Icons.settings_outlined, tr('Alle Einstellungen'), (c) => openSettings(c), sub: tr('Mit Suche über jede einzelne')),
       MenuTarget(Icons.memory, tr('KI: Chat, Voice & Agent'), (c) => openSettings(c, section: 'ki'), sub: app.loadedModel?.displayName ?? tr('Kein Modell geladen')),
       MenuTarget(Icons.cable, tr('Verbindungen & Web'), (c) => openSettings(c, section: 'ext'), sub: tr('Internet, Apps, E-Mail, Kalender')),
@@ -163,7 +160,6 @@ List<MenuGroup> menuGroups(AppController app) {
       MenuTarget(Icons.tour_outlined, tr('Geführte Tour'), (c) => chooseTour(c, app), sub: tr('Belvin zeigt dir alles')),
       MenuTarget(Icons.flag_circle_outlined, tr('Geführter Auftrag'), openFirstTask, sub: tr('Einmal Schritt für Schritt mitgehen')),
       MenuTarget(Icons.lightbulb_outline, tr('Ideen zum Ausprobieren'), openIdeas, sub: tr('Beispiele zum Antippen')),
-      MenuTarget(Icons.travel_explore, tr('Alle Extensions'), (c) => openSection(c, AppSection.extensions), sub: tr('Skills und Gadgets durchsuchen')),
       MenuTarget(Icons.school_outlined, tr('Heute gelernt'), (c) {
         openSection(c, AppSection.chat);
         app.newConversation();

@@ -1,4 +1,4 @@
-// Fertiges Gadget „Touren-Karte (GPX)“: GPX-Datei einlesen, Tour auf OpenStreetMap zeigen, Kilometer, Höhenmeter
+// Fertiges Interactive „Touren-Karte (GPX)“: GPX-Datei einlesen, Tour auf OpenStreetMap zeigen, Kilometer, Höhenmeter
 // und Dauer berechnen, Start und Ziel in Google Maps öffnen. Touren bleiben gespeichert (vereinfacht, ohne Zeitstempel).
 
 const gpxTourHtml = r'''<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Touren-Karte</title>

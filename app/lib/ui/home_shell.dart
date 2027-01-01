@@ -294,7 +294,7 @@ class _HomeShellState extends State<HomeShell> {
       }
       return true;
     };
-    // Gadget-Bauer: Selbsttest unsichtbar im Overlay
+    // Interactive-Bauer: Selbsttest unsichtbar im Overlay
     app.gadgetTester = (html, hosts) async {
       if (!mounted) return null;
       return testGadgetPage(Overlay.of(context, rootOverlay: true), html, hosts);

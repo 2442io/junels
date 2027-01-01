@@ -10055,7 +10055,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   /// „Öffne die Einstellungen“: Bereich der App öffnen (setzt die Hauptseite); false = geht gerade nicht.
   bool Function(String section)? openPage;
 
-  /// Selbsttest des Gadget-Bauers (von der Oberfläche gesetzt): Fehlerliste, leer = bestanden, null = kein Test möglich
+  /// Selbsttest des Interactive-Bauers (von der Oberfläche gesetzt): Fehlerliste, leer = bestanden, null = kein Test möglich
   Future<List<String>?> Function(String html, List<String> hosts)? gadgetTester;
 
   /// Einfache Textantwort für Hintergrund-Aufgaben (Zusammenfassen, Prozesse erzeugen).
@@ -11306,7 +11306,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   Timer? _costumeTimer;
 
   /// Skill aus einer Anweisung (Prompt) – Eingaben werden beim Aufruf abgefragt (Webseite, Text …).
-  /// So entstehen auch „Bau mir ein Gadget: <Anweisung>“ und das Schnell-Anlegen in Extensions.
+  /// So entstehen auch „Bau mir ein Interactive: <Anweisung>“ und das Schnell-Anlegen bei den Skills.
   Skill skillFromPrompt(String prompt, {String? title, List<MiniField>? inputs}) {
     final p = prompt.trim();
     final name = (title ?? '').trim().isEmpty ? promptTitle(p) : title!.trim();
@@ -11326,7 +11326,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     return s;
   }
 
-  /// Frühere Auftrags-Gadgets (Mini-Apps mit Anweisung) sind jetzt Skills mit Eingaben – einmalig umziehen.
+  /// Frühere Auftrags-Interactives (Mini-Apps mit Anweisung) sind jetzt Skills mit Eingaben – einmalig umziehen.
   Future<void> _migratePromptGadgets() async {
     final old = [for (final a in miniApps.apps) if (a.isPrompt) a];
     for (final a in old) {
@@ -11337,7 +11337,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     if (old.isNotEmpty) appLog('Skills', '${old.length} Auftrags-Gadget(s) in Skills mit Eingaben umgewandelt');
   }
 
-  /// Anzeige für den nächsten Auftrag (Gadget-Aufruf): (Text an das Modell, was im Chat steht)
+  /// Anzeige für den nächsten Auftrag (Interactive-Aufruf): (Text an das Modell, was im Chat steht)
   (String, String)? _shown;
   /// Korrigierte Eingabe → was wirklich getippt wurde
   final _understood = <String, String>{};
@@ -11702,17 +11702,17 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           true);
       return;
     }
-    // „Bau mir eine Mini-App / ein Gadget / einen Skill: <Anweisung>“ – ist das eine fertige Anweisung (Prompt), wird daraus
+    // „Bau mir eine Mini-App / ein Interactive / einen Skill: <Anweisung>“ – ist das eine fertige Anweisung (Prompt), wird daraus
     // sofort ein Skill mit Eingaben. Er fragt erst beim Aufruf nach Webseite, Text …, statt jetzt danach zu fragen.
     if (help == null && !voice && !headless && conv.id != feedId) {
-      final m = RegExp(r'^\s*(?:bau|erstell|mach|leg)\w*\s+(?:mir\s+)?(?:(?:eine?n?|ein)\s+)?(?:neue[sn]?\s+)?(mini-?app|gadget|skill)\s*[:\-–]\s*(.+)$',
+      final m = RegExp(r'^\s*(?:bau|erstell|mach|leg)\w*\s+(?:mir\s+)?(?:(?:eine?n?|ein)\s+)?(?:neue[sn]?\s+)?(mini-?app|gadget|interactive|skill)\s*[:\-–]\s*(.+)$',
               caseSensitive: false, dotAll: true)
           .firstMatch(input);
       final kind = m?.group(1)?.toLowerCase() ?? '';
       final body = m?.group(2)?.trim().replaceAll(RegExp(r'''^["'„“]+|["'“”]+$'''), '').trim();
-      // GPX-/Touren-Karte: fertiges Gadget statt das Modell eine Seite schreiben zu lassen
+      // GPX-/Touren-Karte: fertiges Interactive statt das Modell eine Seite schreiben zu lassen
       final gpxWanted = wantsGpxGadget(m == null ? input : body!) &&
-          (m != null && kind != 'skill' || RegExp(r'gadget|mini-?app|tool|werkzeug', caseSensitive: false).hasMatch(input));
+          (m != null && kind != 'skill' || RegExp(r'gadget|interactive|mini-?app|tool|werkzeug', caseSensitive: false).hasMatch(input));
       if (gpxWanted) {
         final a = await miniApps.install(builtinMiniApps['gpx-tour']!, source: 'junels:gpx-tour', version: 1);
         conv.entries
@@ -11723,7 +11723,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
                   ? '🗺 Here is the gadget **${a.title}**: choose a GPX file – it shows the tour on OpenStreetMap with kilometres, '
                       'elevation gain, duration and an elevation profile; start and finish open in Google Maps. '
                       'The first time, allow the map tiles (tile.openstreetmap.org).'
-                  : '🗺 Dafür gibt es das Gadget **${a.title}**: GPX-Datei wählen – es zeigt die Tour auf OpenStreetMap mit Kilometern, '
+                  : '🗺 Dafür gibt es das Interactive **${a.title}**: GPX-Datei wählen – es zeigt die Tour auf OpenStreetMap mit Kilometern, '
                       'Höhenmetern, Dauer und Höhenprofil; Start und Ziel öffnest du in Google Maps. '
                       'Beim ersten Öffnen die Kartenkacheln (tile.openstreetmap.org) freigeben.')
             ..apps = [a.id]);
@@ -11735,7 +11735,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         onAnswer?.call('', true);
         return;
       }
-      // Eine Anweisung (Prompt) wird ein Skill – beschreibt sie aber ein Werkzeug mit Oberfläche, baut Belvin ein Gadget
+      // Eine Anweisung (Prompt) wird ein Skill – beschreibt sie aber ein Werkzeug mit Oberfläche, baut Belvin ein Interactive
       if (body != null && looksLikePrompt(body) && (kind == 'skill' || !looksLikeApp(body))) {
         final sk = skillFromPrompt(body);
         final names = sk.inputNames;
@@ -11832,7 +11832,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       final probe = isAffirmation(input) ? '${lastA.substring(math.max(0, lastA.length - 400))} $input' : input;
       if (requiredToolFor(probe)?.contains('create_') ?? false) forceStrong = true;
     }
-    // Gadget-Bauer: neues Gadget mit Oberfläche – oder Änderung am Gadget dieses Chats bzw. per Name
+    // Interactive-Bauer: neues Interactive mit Oberfläche – oder Änderung am Interactive dieses Chats bzw. per Name
     MiniApp? gadgetTarget;
     String gadgetChange = '';
     var gadgetNew = false;
@@ -11846,7 +11846,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         gadgetNew = true;
       } else {
         final lastA = conv.entries.lastWhere((e) => e.role == 'assistant', orElse: () => ChatEntry(role: 'assistant'));
-        final id = lastA.skill == gadgetBuilderName ? lastA.apps?.firstOrNull : null;
+        final id = (lastA.skill == gadgetBuilderName || lastA.skill == 'Gadget-Bauer') ? lastA.apps?.firstOrNull : null;
         final last = id == null ? null : miniApps.byId(id);
         if (last != null && last.custom && isGadgetHowToQuestion(input)) {
           // „Wo kann ich den Code ansehen?“ – feste Antwort statt einer erfundenen
@@ -11859,7 +11859,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           onAnswer?.call('', true);
           return;
         }
-        // Im Chat des Gadgets ist fast alles eine Änderung – außer ein ganz anderer Auftrag (Mail, Suche, Datei …)
+        // Im Chat des Interactives ist fast alles eine Änderung – außer ein ganz anderer Auftrag (Mail, Suche, Datei …)
         if (last != null && last.custom && looksLikeGadgetChange(input) && requiredToolFor(input) == null) {
           gadgetTarget = last;
           gadgetChange = input.trim();
@@ -13109,14 +13109,14 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   final _pilotNotes = <String>[];
 
   /// Eine Entscheidung des Modells holen (kurz, ohne Werkzeuge).
-  /// Gadget bauen oder ändern: Plan → Seite → Selbsttest → bis zu 3× nachbessern. Gespeichert wird nur, was den
+  /// Interactive bauen oder ändern: Plan → Seite → Selbsttest → bis zu 3× nachbessern. Gespeichert wird nur, was den
   /// Selbsttest besteht; beim Ändern bleibt sonst die alte Fassung.
   Future<void> _gadgetTurn(Conversation conv, String input, AgentBackend eng, String via,
       {MiniApp? target, String change = '', void Function(String, bool)? onAnswer}) async {
     final user = ChatEntry(role: 'user', text: input.trim(), shown: _shownFor(input));
     final answer = ChatEntry(role: 'assistant', via: via, skill: gadgetBuilderName);
     conv.entries..add(user)..add(answer);
-    if (conv.title == 'Neuer Chat') conv.title = target == null ? '🧩 Gadget bauen' : '🧩 ${target.title} ändern';
+    if (conv.title == 'Neuer Chat') conv.title = target == null ? '🧩 Interactive bauen' : '🧩 ${target.title} ändern';
     runningConvId = conv.id;
     running = true;
     final sw = Stopwatch()..start();
@@ -13155,7 +13155,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       if (target == null) {
         // 1. Plan
         final t1 = Stopwatch()..start();
-        final s1 = step(isEnglish ? 'Planning the gadget' : 'Gadget planen');
+        final s1 = step(isEnglish ? 'Planning the gadget' : 'Interactive planen');
         plan = cleanGadgetPlan(await ask(gadgetPlanPrompt(input), 320));
         title = gadgetTitleFromPlan(plan, input);
         done(s1, plan, t: t1);
@@ -13226,8 +13226,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
             ? '⚠️ ${target == null ? 'The gadget' : 'The change'} did not pass the self-test after $gadgetMaxFixes fixes – '
                 '${target == null ? 'so I did not save it' : 'your gadget stays as it was'}.\n\nLast errors:\n${errors.map((e) => '- $e').join('\n')}\n\n'
                 'Try again with a stronger model (e.g. cloud) or describe it more simply.'
-            : '⚠️ ${target == null ? 'Das Gadget' : 'Die Änderung'} hat den Selbsttest auch nach $gadgetMaxFixes Nachbesserungen nicht bestanden – '
-                '${target == null ? 'ich habe es deshalb nicht gespeichert' : 'dein Gadget bleibt, wie es war'}.\n\nLetzte Fehler:\n${errors.map((e) => '- $e').join('\n')}\n\n'
+            : '⚠️ ${target == null ? 'Das Interactive' : 'Die Änderung'} hat den Selbsttest auch nach $gadgetMaxFixes Nachbesserungen nicht bestanden – '
+                '${target == null ? 'ich habe es deshalb nicht gespeichert' : 'dein Interactive bleibt, wie es war'}.\n\nLetzte Fehler:\n${errors.map((e) => '- $e').join('\n')}\n\n'
                 'Versuch es mit einem stärkeren Modell (z. B. Cloud) oder beschreib es einfacher.';
         if (target != null) answer.apps = [target.id];
         return;
@@ -13255,18 +13255,18 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
               ? '🧩 **${a.title}** is ready – $check ($secs s).\n\n${gadgetPlanSummary(plan)}\n\nWant changes? Just write them here, e.g. “bigger numbers” or “add a reset button”. '
                   'Code and versions: open the gadget → ✏️ Edit.'
               : '🧩 **${a.title}** ist fertig – $check ($secs s).\n\n${gadgetPlanSummary(plan)}\n\nÄnderungen? Schreib sie einfach hier, z. B. „Zahlen größer“ oder „Füg einen Zurück-Knopf hinzu“. '
-                  'Code und Fassungen: Gadget öffnen → ✏️ Bearbeiten.')
+                  'Code und Fassungen: Interactive öffnen → ✏️ Bearbeiten.')
           : (isEnglish
               ? '🧩 **${a.title}** changed – version ${a.version}, $check ($secs s). Earlier versions: open the gadget → ✏️ Edit → Versions.'
-              : '🧩 **${a.title}** geändert – Fassung ${a.version}, $check ($secs s). Frühere Fassungen: Gadget öffnen → ✏️ Bearbeiten → Fassungen.');
+              : '🧩 **${a.title}** geändert – Fassung ${a.version}, $check ($secs s). Frühere Fassungen: Interactive öffnen → ✏️ Bearbeiten → Fassungen.');
       if (hosts.isNotEmpty && target == null) {
         answer.text += isEnglish
             ? '\n\nWhen you open it, it asks to allow: ${hosts.join(', ')}.'
             : '\n\nBeim Öffnen fragt es nach der Freigabe für: ${hosts.join(', ')}.';
       }
-      if (target == null && (conv.title == '🧩 Gadget bauen')) conv.title = '🧩 ${a.title}';
+      if (target == null && (conv.title == '🧩 Interactive bauen')) conv.title = '🧩 ${a.title}';
     } catch (e) {
-      answer.error = '${isEnglish ? 'Gadget builder' : 'Gadget-Bauer'}: ${e is StateError ? e.message : e}';
+      answer.error = '${isEnglish ? 'Interactive builder' : 'Interactive-Bauer'}: ${e is StateError ? e.message : e}';
       if (target != null) answer.apps = [target.id];
     } finally {
       answer.durationMs = sw.elapsedMilliseconds;

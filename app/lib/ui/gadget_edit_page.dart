@@ -1,4 +1,4 @@
-// Gadget bearbeiten: Ändern per Satz, Code selbst bearbeiten (mit Test vor dem Speichern), Fassungen ansehen und
+// Interactive bearbeiten: Ändern per Satz, Code selbst bearbeiten (mit Test vor dem Speichern), Fassungen ansehen und
 // zurückholen. Jede Änderung legt eine neue Fassung an – der Verlauf geht nie verloren.
 
 import 'dart:async';
@@ -17,7 +17,7 @@ import 'theme.dart';
 Future<void> openGadgetEdit(BuildContext context, String id, {int tab = 0}) =>
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => GadgetEditPage(appId: id, initialTab: tab)));
 
-/// Änderung per Satz: Belvin baut die neue Fassung in einem eigenen Chat (Gadget-Bauer bzw. Werkzeug mini_app)
+/// Änderung per Satz: Belvin baut die neue Fassung in einem eigenen Chat (Interactive-Bauer bzw. Werkzeug mini_app)
 void requestGadgetChange(BuildContext context, MiniApp a, String text) {
   final app = AppScope.read(context);
   final nav = Navigator.of(context);
@@ -25,7 +25,7 @@ void requestGadgetChange(BuildContext context, MiniApp a, String text) {
   nav.popUntil((r) => r.isFirst);
   app.showChatRequest.value++;
   if (a.custom) {
-    unawaited(app.send('Ändere das Gadget „${a.title}“: $text', shown: '🧩 ${a.title}: $text'));
+    unawaited(app.send('Ändere das Interactive „${a.title}“: $text', shown: '🧩 ${a.title}: $text'));
     return;
   }
   final fields = a.fields.map((f) => '${f.name}:${f.type}${f.type == 'auswahl' ? ':${f.options.join('|')}' : (f.unit.isEmpty ? '' : ':${f.unit}')}').join(', ');
@@ -123,7 +123,7 @@ class _GadgetEditPageState extends State<GadgetEditPage> with SingleTickerProvid
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('${tr('Fassung')} $n ${tr('zurückholen?')}'),
-        content: Text(tr('Die aktuelle Fassung bleibt im Verlauf – du kannst jederzeit wieder zurück. Deine Daten im Gadget bleiben erhalten.')),
+        content: Text(tr('Die aktuelle Fassung bleibt im Verlauf – du kannst jederzeit wieder zurück. Deine Daten im Interactive bleiben erhalten.')),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Abbrechen'))),
           FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Zurückholen'))),
@@ -202,7 +202,7 @@ class _GadgetEditPageState extends State<GadgetEditPage> with SingleTickerProvid
       return Center(
           child: Padding(
               padding: const EdgeInsets.all(24),
-              child: Text(tr('Dieses Gadget entsteht aus der Belvin-Vorlage (Felder und Liste) – ändern per Satz unter „Ändern“.'),
+              child: Text(tr('Dieses Interactive entsteht aus der Belvin-Vorlage (Felder und Liste) – ändern per Satz unter „Ändern“.'),
                   textAlign: TextAlign.center, style: TextStyle(color: c.muted))));
     }
     return Column(children: [

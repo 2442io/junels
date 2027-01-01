@@ -1,4 +1,4 @@
-// Selbsttest für den Gadget-Bauer: die Seite unsichtbar in einer WebView öffnen, JavaScript-Fehler und leere Seiten
+// Selbsttest für den Interactive-Bauer: die Seite unsichtbar in einer WebView öffnen, JavaScript-Fehler und leere Seiten
 // einsammeln. Die WebView hängt kurz außerhalb des Bildschirms im Overlay (so läuft sie auf Android und macOS sicher).
 
 import 'dart:async';
