@@ -25,6 +25,7 @@ import 'package:offline_agent/ui/browser_panel.dart' show SoftBrowserBar;
 import 'package:offline_agent/ui/quick_menu.dart' show menuGroups;
 import 'package:offline_agent/ui/quick_nav.dart' show QuickFabLayer;
 import 'package:offline_agent/ui/quick_sheet.dart' show QuickSheet, nextThings;
+import 'package:offline_agent/ui/next_card.dart' show showUpdateNotice;
 import 'package:offline_agent/ui/nav.dart' show ShellControls, ShellObserver;
 import 'package:offline_agent/data/models.dart';
 import 'package:offline_agent/state/app_controller.dart';
@@ -1306,6 +1307,9 @@ void main() {
       for (final k in ['b100_tablet_start', 'b100f_wechsel']) k: (const Size(1480, 924), home()),
       'b100b_tablet_chat': (const Size(1480, 924), home(chat: 'c5')),
       'b100c_tablet_dokumente': (const Size(1480, 924), const DocumentsPage()),
+      for (final k in ['b101_hinweis', 'b101b_hinweis_spaeter']) k: (const Size(412, 900), Stack(fit: StackFit.expand, children: [home(), const TopNoticeLayer()])),
+      'b101c_wartung': (const Size(412, 500), const SettingsPage(initial: 'maint')),
+      'b101d_mac_wartung': (const Size(1440, 800), const SettingsPage(initial: 'maint')),
       'b100d_tablet_skills': (const Size(1480, 924), const SkillsPage()),
       'b100e_tablet_einstellungen': (const Size(1480, 924), const SettingsPage()),
       'b100g_tablet_hoch': (const Size(924, 1480), home()),
@@ -1555,6 +1559,22 @@ void main() {
         app.settings.firstTask = 'ent';
         app.refreshUi();
         await tester.pump();
+      },
+      for (final k in ['b101_hinweis', 'b101b_hinweis_spaeter'])
+        k: () async {
+          app.updates.available.value = UpdateInfo('1.300.0', 999, '1.300.0: Mac im neuen Design, Benachrichtigungen zeigen Updates', '2027-01-02 10:00', '', '', 0);
+          showUpdateNotice(app);
+          for (var i = 0; i < 10; i++) {
+            await tester.pump(const Duration(milliseconds: 60));
+          }
+          final card = find.descendant(of: find.byType(TopNoticeLayer), matching: find.text('Zum Update')).evaluate().length == 1;
+          // ignore: avoid_print
+          print('Bild-Hinweis: gelbe Karte ${card ? 'ok' : 'FEHLT error'}');
+          if (k == 'b101b_hinweis_spaeter') await tester.tap(find.descendant(of: find.byType(TopNoticeLayer), matching: find.text('Später')));
+        },
+      'b101c_wartung': () async {
+        TopNotice.hide();
+        app.refreshUi();
       },
       'b22e_update': () async {
         app.updates.available.value = UpdateInfo('1.300.0', 999, '1.300.0: Mac im neuen Design, Benachrichtigungen zeigen Updates', '2027-01-02 10:00', '', '', 0);

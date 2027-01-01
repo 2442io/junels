@@ -15,6 +15,10 @@ import 'quick_nav.dart';
 import 'ask_delete.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.276.1', [
+    'Neue Version: Der Hinweis oben ist jetzt dieselbe gelbe Karte wie im Schnellmenü, mit „Zum Update“ und „Später“ (5 Minuten bis 1 Woche)',
+    'Gelber Punkt bei Wartung und bei „Updates & Neuigkeiten“, wenn eine neue Version bereitsteht',
+  ]),
   ('1.276.0', [
     'Tablet und Mac: Alle Seiten nutzen die volle Breite, mit demselben Rand links und rechts – Startseite, Chat, Voice, Agent, Zeitlauf, Dokumente, Skills und Einstellungen',
     'Beim Wechsel zwischen Start, Chat, Voice und Agent bleibt das Menü links stehen, die Seite wechselt sofort',

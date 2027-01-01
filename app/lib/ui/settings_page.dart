@@ -98,6 +98,14 @@ String aiTabFor(String? id) => switch (id) {
       _ => 'chat',
     };
 
+/// Gelber Punkt an dem Weg, der zum Update führt (Wartung → Updates & Neuigkeiten).
+bool settingsDot(AppController app, String id) => (id == 'maint' || id == 'updates') && app.updates.available.value != null;
+
+Widget _dot() => Semantics(
+      label: tr('Update verfügbar'),
+      child: Container(width: 10, height: 10, decoration: const BoxDecoration(color: AppColors.call, shape: BoxShape.circle)),
+    );
+
 /// Alle Einstellungen, geordnet nach dem, was man erledigen will.
 List<SettingsEntry> settingsEntries(AppController app) {
   final old = {for (final e in settingsParts(app)) e.id: e};
@@ -314,7 +322,7 @@ class _SettingsPageState extends State<SettingsPage> {
                           leading: _SectionIcon(e.icon),
                           title: Text(e.title),
                           subtitle: Text(kw == null ? e.subtitle : 'enthält „$kw“', maxLines: 2, overflow: TextOverflow.ellipsis),
-                          trailing: const Icon(Icons.chevron_right),
+                          trailing: Row(mainAxisSize: MainAxisSize.min, children: [if (settingsDot(app, e.id)) ...[_dot(), const SizedBox(width: 8)], const Icon(Icons.chevron_right)]),
                           onTap: () => _activate(context, e, wide: false),
                         ),
                     ]),
@@ -345,7 +353,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       leading: Icon(e.icon, size: 20, color: e.id == current.id ? c.mint : null),
                       title: Text(e.title, style: const TextStyle(fontWeight: FontWeight.w500)),
                       subtitle: kw == null ? null : Text('enthält „$kw“', style: TextStyle(fontSize: 11, color: c.faint)),
-                      trailing: e.open == null ? null : Icon(Icons.open_in_new, size: 14, color: c.faint),
+                      trailing: settingsDot(app, e.id) ? _dot() : (e.open == null ? null : Icon(Icons.open_in_new, size: 14, color: c.faint)),
                       onTap: () => _activate(context, e, wide: true),
                     ),
                 ],
@@ -435,7 +443,7 @@ class SettingsBody extends StatelessWidget {
     for (final p in parts) {
       final e = old[p]!;
       if (e.open != null) {
-        tiles.add(_NavTile(icon: e.icon, title: e.title, subtitle: e.subtitle, onTap: () => e.open!(context)));
+        tiles.add(_NavTile(icon: e.icon, title: e.title, subtitle: e.subtitle, dot: settingsDot(app, e.id), onTap: () => e.open!(context)));
       } else {
         flush();
         out.add(SectionLabel(e.title, padding: const EdgeInsets.fromLTRB(4, 0, 4, 10)));
@@ -641,7 +649,8 @@ class SettingsBody extends StatelessWidget {
 }
 
 class _NavTile extends StatelessWidget {
-  const _NavTile({required this.icon, required this.title, required this.subtitle, required this.onTap});
+  const _NavTile({required this.icon, required this.title, required this.subtitle, required this.onTap, this.dot = false});
+  final bool dot;
   final IconData icon;
   final String title;
   final String subtitle;
@@ -652,7 +661,7 @@ class _NavTile extends StatelessWidget {
         leading: Icon(icon),
         title: Text(title),
         subtitle: Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis),
-        trailing: const Icon(Icons.chevron_right),
+        trailing: Row(mainAxisSize: MainAxisSize.min, children: [if (dot) ...[_dot(), const SizedBox(width: 8)], const Icon(Icons.chevron_right)]),
         onTap: onTap,
       );
 }

@@ -6,7 +6,10 @@ import 'theme.dart';
 
 /// Eine kurze Meldung („Danke für die Bewertung.“) – steht oben im Kopf und verschwindet von selbst.
 class NoticeData {
-  NoticeData(this.id, this.content, this.action);
+  NoticeData(this.id, this.content, this.action, {this.card = false});
+
+  /// Der Inhalt ist selbst eine ganze Karte mit eigenen Knöpfen.
+  final bool card;
   final int id;
   final Widget content;
   final SnackBarAction? action;
@@ -27,6 +30,19 @@ class TopNotice {
     _timer?.cancel();
     current.value = NoticeData(++_count, content, action);
     _timer = Timer(stay(duration, action: action != null), hide);
+  }
+
+  /// Eine fertige Karte zeigen. Sie bleibt länger stehen, weil man sich entscheiden soll.
+  static void card(Widget content, {Duration duration = const Duration(seconds: 15)}) {
+    _timer?.cancel();
+    current.value = NoticeData(++_count, content, null, card: true);
+    _timer = Timer(duration, hide);
+  }
+
+  /// Stehen lassen, bis jemand antwortet.
+  static void hold() {
+    _timer?.cancel();
+    _timer = null;
   }
 
   static void hide() {
@@ -114,11 +130,11 @@ class TopNoticeLayer extends StatelessWidget {
                       liveRegion: true,
                       container: true,
                       child: GestureDetector(
-                        onTap: TopNotice.hide,
+                        onTap: n.card ? null : TopNotice.hide,
                         onVerticalDragEnd: (d) {
                           if ((d.primaryVelocity ?? 0) < 0) TopNotice.hide();
                         },
-                        child: Material(
+                        child: n.card ? Material(color: Colors.transparent, elevation: 8, shadowColor: Colors.black54, borderRadius: BorderRadius.circular(28), child: n.content) : Material(
                           color: theme.snackBarTheme.backgroundColor ?? const Color(0xFF3A404C),
                           elevation: 8,
                           shadowColor: Colors.black54,

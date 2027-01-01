@@ -12,14 +12,13 @@ import '../version.dart';
 import 'junels_figure.dart';
 import 'menu_hint.dart';
 import 'nav.dart';
+import 'next_card.dart';
 import 'quick_menu.dart';
 import 'scan.dart';
 import 'settings_page.dart' show openSettings;
 import 'team_page.dart' show TeamPage;
 import 'theme.dart';
-import 'update_page.dart' show openUpdates;
 
-const _ink = AppColors.onCall;
 const _yellow = AppColors.call;
 
 /// Eine Sache, die auf dich wartet, mit dem einen Knopf dazu.
@@ -80,8 +79,7 @@ List<NextThing> nextThings(AppController app, AppColors c) {
           : NextThing('note:${i.id}', tr('Zu tun'), i.title, tr('Ansehen'), open: (ctx) => openSection(ctx, AppSection.inbox), item: i),
     for (final n in app.memory.pending)
       NextThing('mem:${n.text}', tr('Soll ich mir das merken?'), n.text, tr('Merken'), run: () => app.confirmMemory(n), drop: (tr('Nicht merken'), () => app.removeMemory(n), null)),
-    if (app.updateId != null)
-      NextThing(app.updateId!, tr('Update verfügbar'), 'Belvin ${app.updates.available.value!.version}', tr('Zum Update'), open: openUpdates),
+    if (updateThing(app) case final t?) t,
     // was schiefging, danach was nur neu ist
     for (final r in reasons.where((r) => !urgent(r))) reason(r),
   ];
@@ -294,101 +292,36 @@ class _QuickSheetState extends State<QuickSheet> {
         opacity: a,
         child: SlideTransition(position: Tween(begin: const Offset(0.06, 0), end: Offset.zero).animate(a), child: child),
       ),
-      child: Container(
+      child: NextCard(
         key: ValueKey('quick-${t.id}${_asking == t.id ? '-wann' : ''}'),
-        padding: const EdgeInsets.fromLTRB(20, 16, 18, 16),
-        decoration: BoxDecoration(color: _yellow, borderRadius: BorderRadius.circular(28)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-          Row(children: [
-            Expanded(child: Text(t.kind, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: _ink))),
-            if (left.length > 1)
-              Padding(
-                padding: const EdgeInsets.only(left: 10),
-                child: Text('${tr('noch')} ${left.length}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: _ink)),
-              ),
-          ]),
-          const SizedBox(height: 4),
-          Text(t.title, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 19, height: 1.3, fontWeight: FontWeight.w600, color: _ink)),
-          const SizedBox(height: 14),
-          if (_asking == t.id) ...[
-            Text(tr('Wann soll ich dich erinnern?'), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: _ink)),
-            const SizedBox(height: 10),
-            for (var row = 0; row < 2; row++)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Row(children: [
-                  for (var k = 0; k < 3; k++) ...[
-                    if (k > 0) const SizedBox(width: 8),
-                    Expanded(child: _when(tr(snoozeChoices[row * 3 + k].$1), () => _snooze(t, snoozeChoices[row * 3 + k].$2))),
-                  ],
-                ]),
-              ),
-            Row(children: [
-              TextButton(
-                style: TextButton.styleFrom(foregroundColor: _ink, minimumSize: const Size(0, 44)),
-                onPressed: () => setState(() => _asking = null),
-                child: Text(tr('Zurück')),
-              ),
-              const Spacer(),
-              // nur weiterblättern, ohne Termin: beim nächsten Öffnen steht es wieder da
-              if (left.length > 1)
-                TextButton(
-                  style: TextButton.styleFrom(foregroundColor: _ink, minimumSize: const Size(0, 44)),
-                  onPressed: () => setState(() {
-                    _asking = null;
-                    _later.add(t.id);
-                  }),
-                  child: Text(tr('Nur überspringen')),
-                ),
-            ]),
-          ] else Row(children: [
-            Expanded(
-              child: FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: _ink, foregroundColor: Colors.white, minimumSize: const Size.fromHeight(48), shape: const StadiumBorder()),
-                onPressed: () {
-                  final run = t.run;
-                  if (run == null) return _pick(t);
-                  run();
-                  setState(() => _later.add(t.id));
-                },
-                child: Text(t.action, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
-              ),
-            ),
-            const SizedBox(width: 8),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                  backgroundColor: _ink.withValues(alpha: 0.12), foregroundColor: _ink, elevation: 0, minimumSize: const Size(92, 48), shape: const StadiumBorder()),
-              onPressed: () => setState(() {
-                _asking = t.id;
-                _moved = null;
-              }),
-              child: Text(tr('Später'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
-            ),
-          ]),
-          if (_asking != t.id && t.drop != null)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton(
-                style: TextButton.styleFrom(foregroundColor: _ink, minimumSize: const Size(0, 44), padding: const EdgeInsets.only(right: 12)),
-                onPressed: () {
-                  final (label, act, undo) = t.drop!;
-                  act();
-                  setState(() => _moved = ('$label ✓', undo));
-                },
-                child: Text(t.drop!.$1, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600)),
-              ),
-            ),
-        ]),
+        thing: t,
+        count: left.length,
+        asking: _asking == t.id,
+        onAction: () {
+          final run = t.run;
+          if (run == null) return _pick(t);
+          run();
+          setState(() => _later.add(t.id));
+        },
+        onLater: () => setState(() {
+          _asking = t.id;
+          _moved = null;
+        }),
+        onBack: () => setState(() => _asking = null),
+        onSnooze: (d) => _snooze(t, d),
+        // nur weiterblättern, ohne Termin: beim nächsten Öffnen steht es wieder da
+        onSkip: () => setState(() {
+          _asking = null;
+          _later.add(t.id);
+        }),
+        onDrop: () {
+          final (label, act, undo) = t.drop!;
+          act();
+          setState(() => _moved = ('$label ✓', undo));
+        },
       ),
     );
   }
-
-  Widget _when(String label, VoidCallback onTap) => FilledButton(
-        style: FilledButton.styleFrom(
-            backgroundColor: _ink.withValues(alpha: 0.12), foregroundColor: _ink, elevation: 0, padding: EdgeInsets.zero, minimumSize: const Size(0, 48), shape: const StadiumBorder()),
-        onPressed: onTap,
-        child: Text(label, maxLines: 1, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
-      );
 
   /// Immer da, egal welcher Bereich offen ist – fest unten in Daumennähe
   Widget _foot(BuildContext context, List<MenuGroup> groups) => Padding(

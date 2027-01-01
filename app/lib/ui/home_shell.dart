@@ -18,6 +18,7 @@ import 'prompt_editor.dart';
 import 'conversation_page.dart';
 import 'sidebar.dart';
 import 'system_check.dart';
+import 'next_card.dart' show showUpdateNotice;
 import 'nav.dart';
 import 'self_test_page.dart';
 import 'watchlist_page.dart';
@@ -222,12 +223,7 @@ class _HomeShellState extends State<HomeShell> {
         final info = app.updates.available.value;
         if (info == null || told == info.version || !mounted) return;
         told = info.version;
-        TopNotice.show(Text('${tr('Neue Version')} ${info.version} ${tr('ist da')}'),
-            duration: const Duration(seconds: 8),
-            action: SnackBarAction(label: tr('Ansehen'), onPressed: () {
-              final ctx = ShellControls.navigatorKey.currentState?.overlay?.context;
-              if (ctx != null) openUpdates(ctx);
-            }));
+        showUpdateNotice(app);
       }
       app.updates.available.addListener(update);
       update();
