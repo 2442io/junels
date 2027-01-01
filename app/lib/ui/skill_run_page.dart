@@ -93,11 +93,11 @@ class _SkillRunPageState extends State<SkillRunPage> {
             ],
           ),
           body: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+            padding: Ui.page(context, 8, 32),
             children: [
               Center(
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 680),
+                  constraints: Ui.fill,
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     if (s.when.isNotEmpty) Text(s.when, style: t.bodyMedium?.copyWith(color: c.muted)),
                     const SizedBox(height: 4),

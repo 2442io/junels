@@ -56,11 +56,11 @@ class TasksPage extends StatelessWidget {
         ),
       ]),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 20, 16, 48),
+        padding: Ui.page(context, 20, 48),
         children: [
           Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 860),
+              constraints: Ui.fill,
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 PageHeader(
                   icon: Icons.schedule,
@@ -268,11 +268,11 @@ class PromptsPage extends StatelessWidget {
         ),
       ]),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 20, 16, 48),
+        padding: Ui.page(context, 20, 48),
         children: [
           Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 860),
+              constraints: Ui.fill,
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 PageHeader(
                   icon: Icons.bolt_outlined,
@@ -407,7 +407,7 @@ class ActivityPage extends StatelessWidget {
           ),
       ]),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
+        padding: Ui.page(context, 4, 24, narrow: 12),
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 8, 4, 10),
@@ -486,7 +486,7 @@ class _VaultPageState extends State<VaultPage> {
     return Scaffold(
       appBar: JAppBar(title: Text(tr('Tresor & Mail-Konto'))),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: Ui.page(context, 16, 16),
         children: [
           Card(
             child: Padding(

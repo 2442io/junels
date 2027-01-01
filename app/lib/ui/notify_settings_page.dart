@@ -58,7 +58,7 @@ class _NotifySettingsPageState extends State<NotifySettingsPage> {
     final c = AppColors.of(context);
     return Scaffold(
       appBar: JAppBar(title: const Text('Benachrichtigungen')),
-      body: ListView(padding: const EdgeInsets.fromLTRB(12, 8, 12, 24), children: [
+      body: ListView(padding: Ui.page(context, 8, 24, narrow: 12), children: [
         Text('Jede Meldung hat eine Art mit eigener Farbe und eigenem Symbol. Ausgeschaltete Arten kommen nicht als Push, '
             'stehen aber weiter unter Mitteilungen (Glocke).',
             style: t.bodySmall?.copyWith(color: c.muted)),

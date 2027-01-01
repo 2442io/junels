@@ -58,11 +58,11 @@ class SetupsPage extends StatelessWidget {
     return Scaffold(
       appBar: JAppBar(title: const Text('Geräte-Setups')),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 48),
+        padding: Ui.page(context, 16, 48),
         children: [
           Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 680),
+              constraints: Ui.fill,
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Text(
                   'Ein Setup merkt sich, was zum Gerät gehört: Sprachmodell, Modellwahl, Stimme und Spracherkennung, '

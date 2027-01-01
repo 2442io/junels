@@ -3015,11 +3015,11 @@ Bewerte, welche Funktionen wegkönnen.
     });
 
     test('Chat-Spalte nutzt breite Fenster (1.233.1)', () {
-      expect(Ui.chatWidthFor(390), 820); // Handy: begrenzt ohnehin der Bildschirm
-      expect(Ui.chatWidthFor(999), 820);
-      expect(Ui.chatWidthFor(1232), closeTo(933, 1));
-      expect(Ui.chatWidthFor(1600), closeTo(1286, 1));
-      expect(Ui.chatWidthFor(2560), 1400); // sehr breit: Zeilen bleiben lesbar
+      // Ein Rand für alle Seiten, der Inhalt füllt die ganze Breite
+      expect(Ui.edgeFor(390), 16);
+      expect(Ui.edgeFor(390, 12), 12); // Handy: der schmale Rand der Seite
+      expect(Ui.edgeFor(1232), 24);
+      expect(Ui.edgeFor(2560, 12), 24); // breit: überall gleich
     });
 
     test('Antwort im eigenen JSON-Format ist eine Antwort, kein Tool-Aufruf (1.233.2)', () {

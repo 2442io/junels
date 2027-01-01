@@ -63,9 +63,9 @@ class _FloatingJunelsState extends State<FloatingJunels> with SingleTickerProvid
   Rect? _measureSeat() {
     // Unterseite: das Eingabefeld ist verdeckt – außer die Bereichsseite mit ihrem eigenen Feld liegt oben
     final pages = ShellControls.pages.value;
-    final onPage = pages == JunelsSeat.pageDepth && JunelsSeat.page.currentContext != null;
+    final onPage = pages == JunelsSeat.pageDepth && JunelsSeat.page?.currentContext != null;
     if (pages > 1 && !onPage) return null;
-    final seat = (onPage ? JunelsSeat.page : JunelsSeat.bar).currentContext?.findRenderObject();
+    final seat = (onPage ? JunelsSeat.page! : JunelsSeat.bar).currentContext?.findRenderObject();
     final me = context.findRenderObject();
     if (seat is! RenderBox || !seat.attached || !seat.hasSize || me is! RenderBox || !me.hasSize) return null;
     final o = seat.localToGlobal(Offset.zero, ancestor: me);

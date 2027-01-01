@@ -9,6 +9,7 @@ import '../state/app_controller.dart';
 import '../state/app_scope.dart';
 import '../state/native_files.dart';
 import 'quick_nav.dart';
+import 'theme.dart' show Ui;
 
 Future<void> openMcpStore(BuildContext context) =>
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const McpStorePage()));
@@ -68,9 +69,9 @@ class _McpStorePageState extends State<McpStorePage> {
       appBar: JAppBar(title: const Text('MCP-Store')),
       body: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 820),
+          constraints: Ui.fill,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+            padding: Ui.page(context, 8, 32),
             children: [
               Text('Werkzeuge für den Agenten aus anderen Diensten. „Vom Anbieter“ = vom Unternehmen selbst betrieben. '
                   'Server mit „Anmeldung im Browser“ verbindest du mit deinem Konto beim Anbieter.',

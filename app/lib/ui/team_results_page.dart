@@ -109,7 +109,7 @@ class _TeamResultsPageState extends State<TeamResultsPage> {
           return LayoutBuilder(builder: (context, box) {
             final wide = box.maxWidth >= 1000;
             final picked = topics.where((x) => x.rootId == _picked).firstOrNull ?? topics.firstOrNull;
-            final list = ListView(padding: EdgeInsets.fromLTRB(wide ? 20 : 16, 8, wide ? 12 : 16, 96), children: [
+            final list = ListView(padding: EdgeInsets.fromLTRB(Ui.edge(context), 8, wide ? 12 : Ui.edge(context), 96), children: [
               // ---- Teams
               if (teams.isEmpty)
                 Panel(
@@ -202,7 +202,7 @@ class _TeamResultsPageState extends State<TeamResultsPage> {
                   child: Text(tr('Noch keine Ergebnisse. Öffne ein Team und gib ihm einen Auftrag.'), style: t.bodyMedium),
                 ),
             ]);
-            if (!wide || picked == null) return Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 820), child: list));
+            if (!wide || picked == null) return Center(child: ConstrainedBox(constraints: Ui.fill, child: list));
             return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               SizedBox(width: (box.maxWidth * 0.36).clamp(360, 520), child: list),
               Expanded(child: TeamTopicView(key: ValueKey(picked.rootId), teamId: picked.team.id, rootId: picked.rootId)),
@@ -321,8 +321,8 @@ class _TeamTopicViewState extends State<TeamTopicView> {
         final reports = (run['seats'] as List? ?? const []).any((s) => (s as Map)['s'] == 'fertig');
         return Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 920),
-            child: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 110), children: [
+            constraints: Ui.fill,
+            child: ListView(padding: Ui.page(context, 12, 110), children: [
               Text(TeamTopic(team, widget.rootId, runs).task, maxLines: 4, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, height: 1.3)),
               const SizedBox(height: 14),
               // ---- Versionen auf der Zeitachse

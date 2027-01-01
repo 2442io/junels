@@ -120,7 +120,7 @@ class _TranscribePageState extends State<TranscribePage> {
             ),
             body: Column(children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                padding: Ui.page(context, 8, 8),
                 child: TextField(
                   controller: _title,
                   decoration: InputDecoration(labelText: tr('Titel (optional)'), hintText: tr('z. B. Teammeeting Projekt X'), isDense: true),
@@ -128,7 +128,7 @@ class _TranscribePageState extends State<TranscribePage> {
               ),
               // Status: Zeit, Pegel, Wörter
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
+                padding: EdgeInsets.symmetric(horizontal: Ui.edge(context)),
                 child: Row(children: [
                   Icon(Icons.fiber_manual_record, size: 14, color: trn.active && !trn.paused ? Colors.red.shade600 : c.faint),
                   const SizedBox(width: 8),
@@ -141,7 +141,7 @@ class _TranscribePageState extends State<TranscribePage> {
               ),
               // Tonwelle: bewegt sich mit der Lautstärke, ruhig in der Pause
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                padding: Ui.page(context, 10, 0),
                 child: ValueListenableBuilder<double>(
                   valueListenable: app.voice.mic.level,
                   builder: (context, lvl, _) => LevelWave(level: trn.active && !trn.paused ? lvl.clamp(0, 1).toDouble() : 0, live: trn.active && !trn.paused),
@@ -150,7 +150,7 @@ class _TranscribePageState extends State<TranscribePage> {
               if (trn.error != null)
                 Padding(padding: const EdgeInsets.all(16), child: Text(trn.error!, style: t.bodyMedium?.copyWith(color: scheme.error))),
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+                padding: Ui.page(context, 6, 0),
                 child: Text(
                     trn.paused
                         ? tr('Pausiert – es wird nichts aufgenommen.')
@@ -185,7 +185,7 @@ class _TranscribePageState extends State<TranscribePage> {
               SafeArea(
                 top: false,
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                  padding: Ui.page(context, 8, 12),
                   child: Row(children: [
                     Expanded(
                       child: OutlinedButton.icon(
@@ -228,7 +228,7 @@ class _ModelsCard extends StatelessWidget {
     final c = AppColors.of(context);
     final p = trn.downloadProgress;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+      padding: Ui.page(context, 10, 0),
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(color: c.blueSoft, borderRadius: BorderRadius.circular(Ui.r)),

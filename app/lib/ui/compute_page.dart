@@ -149,7 +149,7 @@ class _ComputePageState extends State<ComputePage> {
     final mine = app.providers.where((p) => p.kind == ProviderKind.junels).toList();
     return Scaffold(
       appBar: JAppBar(title: Text(tr('Belvin-Rechner'))),
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 40), children: [
+      body: ListView(padding: Ui.page(context, 8, 40), children: [
         Text(
             tr('Ein zweiter Rechner (z. B. ein Mac mini) rechnet für deine Geräte – mit seinem größeren Modell. Die Verbindung läuft in deinem eigenen Netz, '
                 'jede Nachricht ist verschlüsselt. Nichts geht über fremde Dienste.'),

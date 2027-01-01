@@ -734,11 +734,11 @@ class WatchlistPage extends StatelessWidget {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 20, 16, 48),
+        padding: Ui.page(context, 20, 48),
         children: [
           Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 860),
+              constraints: Ui.fill,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -947,13 +947,13 @@ class WatchDetailPageState extends State<WatchDetailPage> {
       ),
       body: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 820),
+          constraints: Ui.fill,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               // Thema bleibt oben stehen
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                padding: Ui.page(context, 12, 0),
                 child: Panel(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -1002,7 +1002,7 @@ class WatchDetailPageState extends State<WatchDetailPage> {
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                padding: Ui.page(context, 12, 4),
                 child: Row(
                   children: [
                     Expanded(child: SectionLabel(tr('Verlauf'), padding: const EdgeInsets.fromLTRB(4, 0, 4, 0))),
@@ -1031,7 +1031,7 @@ class WatchDetailPageState extends State<WatchDetailPage> {
                     ];
                     return shown.isEmpty && item.events.isNotEmpty
                         ? ListView(
-                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                            padding: Ui.page(context, 0, 24),
                             children: [
                               Panel(
                                 child: EmptyHint(
@@ -1044,7 +1044,7 @@ class WatchDetailPageState extends State<WatchDetailPage> {
                           )
                         : item.events.isEmpty
                         ? ListView(
-                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                            padding: Ui.page(context, 0, 24),
                             children: [
                               Panel(
                                 child: EmptyHint(
@@ -1059,7 +1059,7 @@ class WatchDetailPageState extends State<WatchDetailPage> {
                           )
                         // neueste Meldung oben (wie bei Benachrichtigungen)
                         : ListView.builder(
-                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                            padding: Ui.page(context, 8, 24),
                             itemCount: shown.length,
                             itemBuilder: (context, i) {
                               final e = shown[i];

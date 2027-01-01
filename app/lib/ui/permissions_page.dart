@@ -50,7 +50,7 @@ class _PermissionsPageState extends State<PermissionsPage> {
     return Scaffold(
       appBar: AppBar(title: Text(tr('Was Belvin darf'))),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+        padding: Ui.page(context, 8, 32),
         children: [
           Text(
             tr('Je Fähigkeit eine Regel: Darf (einfach machen), Fragt (vorher bestätigen) oder Nie. '

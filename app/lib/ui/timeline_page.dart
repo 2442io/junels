@@ -111,7 +111,7 @@ List<TimelineItem> collectTimeline(AppController app) {
     out.add(TimelineItem(
       id: 'chat:${x.id}',
       kind: x.icon == 'post' || x.title.startsWith('Mitschrift') ? 'mitschrift' : (voice ? 'gespräch' : 'chat'),
-      title: locked ? tr('Privater Chat') : tr(x.title),
+      title: locked ? tr('Privater Chat') : tr(x.title).replaceAll('**', ''),
       text: locked ? '' : (last.error ?? _snip(switch (last.meeting?['summary']) { final String t when t.isNotEmpty => t, _ => last.text })),
       time: x.updated,
       fresh: hint == ChatHint.answer || hint == ChatHint.question || hint == ChatHint.error,
@@ -278,7 +278,7 @@ class _TimelineBodyState extends State<TimelineBody> {
     ];
     return LayoutBuilder(builder: (context, box) {
       final wide = box.maxWidth >= 900;
-      final side = wide ? 16.0 : (box.maxWidth > 760 ? (box.maxWidth - 720) / 2 : 16.0);
+      final side = Ui.edge(context);
       final list = Column(children: [
         _bar(context, app, all, side),
         Expanded(child: _searching && _text.text.trim().isNotEmpty ? _hits(context, app, all, side, wide) : _thread(context, app, all, now, side, wide)),
@@ -442,7 +442,7 @@ class _TimelineBodyState extends State<TimelineBody> {
       for (final b in today) _rail(from: white, to: white, dot: _dot(b.fresh > 0 ? white : c.faint), child: _card(context, app, b, now, wide)),
       for (final (n, g) in earlier.indexed) ..._group(context, app, g, now, wide, _past(n, earlier.length, white), _past(n + 1, earlier.length, white)),
     ];
-    return ListView(padding: EdgeInsets.fromLTRB(side, 4, side, 120), children: rows);
+    return ListView(padding: EdgeInsets.fromLTRB(side, 4, wide ? 16 : side, 120), children: rows);
   }
 
   /// Der Faden verblasst, je weiter es zurückgeht.
@@ -766,7 +766,7 @@ class _TimelineBodyState extends State<TimelineBody> {
     if (found.isEmpty) return Center(child: Text(tr('Nichts gefunden.'), style: TextStyle(fontSize: 15, color: c.muted)));
     final now = DateTime.now();
     String? last;
-    return ListView(padding: EdgeInsets.fromLTRB(side, 4, side, 120), children: [
+    return ListView(padding: EdgeInsets.fromLTRB(side, 4, wide ? 16 : side, 120), children: [
       for (final i in found.take(_limit)) ...[
         if ('${dayMonth(i.time)}${i.time.year == now.year ? '' : ' ${i.time.year}'}' case final d when d != last)
           Padding(padding: const EdgeInsets.fromLTRB(4, 12, 4, 8), child: Text(last = d, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.muted))),
@@ -784,7 +784,7 @@ class _TimelineBodyState extends State<TimelineBody> {
     if (i == null) {
       return Center(child: Text(tr('Hier liest du Ergebnisse, ohne die Liste zu verlassen.'), style: TextStyle(fontSize: 15, color: AppColors.of(context).muted)));
     }
-    return ListView(padding: const EdgeInsets.fromLTRB(4, 8, 20, 120), children: [_RunView(id: i.id, onPick: (id) => setState(() => _shown = id))]);
+    return ListView(padding: EdgeInsets.fromLTRB(4, 8, Ui.edge(context), 120), children: [_RunView(id: i.id, onPick: (id) => setState(() => _shown = id))]);
   }
 }
 
@@ -843,6 +843,6 @@ class _RunPageState extends State<_RunPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: JAppBar(title: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis)),
-        body: ListView(padding: EdgeInsets.fromLTRB(Ui.sidePad(context), 8, Ui.sidePad(context), 120), children: [_RunView(id: _id, onPick: (id) => setState(() => _id = id))]),
+        body: ListView(padding: Ui.page(context, 8, 120, narrow: 12), children: [_RunView(id: _id, onPick: (id) => setState(() => _id = id))]),
       );
 }

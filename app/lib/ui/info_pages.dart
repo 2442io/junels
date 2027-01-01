@@ -15,6 +15,11 @@ import 'quick_nav.dart';
 import 'ask_delete.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.276.0', [
+    'Tablet und Mac: Alle Seiten nutzen die volle Breite, mit demselben Rand links und rechts – Startseite, Chat, Voice, Agent, Zeitlauf, Dokumente, Skills und Einstellungen',
+    'Beim Wechsel zwischen Start, Chat, Voice und Agent bleibt das Menü links stehen, die Seite wechselt sofort',
+    'Belvin bleibt beim Wechsel im Eingabefeld sitzen und springt nicht mehr in die Ecke',
+  ]),
   ('1.275.0', [
     'Agent oder Skill auf einen Blick: Agents haben überall einen gelben Kreis mit Figur, Skills ein violettes Quadrat mit Puzzleteil. Die Auswahl im Team sagt dazu, was du gerade wählst',
     'Agents duplizieren: im Team mit einem Tipp, mit Anleitung, Aufgabe und Rechten. Auch bei „Agent für diesen Chat“',

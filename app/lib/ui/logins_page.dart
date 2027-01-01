@@ -80,7 +80,7 @@ class _LoginsPageState extends State<LoginsPage> {
     return Scaffold(
       appBar: JAppBar(title: Text(tr('Anmeldungen'))),
       floatingActionButton: FloatingActionButton.extended(onPressed: () => _edit(), icon: const Icon(Icons.add), label: Text(tr('Anmeldung'))),
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 100), children: [
+      body: ListView(padding: Ui.page(context, 8, 100), children: [
         Text(
             tr('Beim Begleiten meldet Belvin dich auf diesen Websites selbst an. Vorher bestätigst du mit Fingerabdruck, Gesicht oder Gerätecode. '
                 'Die Zugangsdaten liegen verschlüsselt im Tresor des Geräts und gehen direkt in die Felder – die KI sieht sie nie, auch nicht in der Cloud. '

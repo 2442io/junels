@@ -39,6 +39,7 @@ import 'package:offline_agent/state/update_service.dart';
 import 'package:offline_agent/state/meeting_notes.dart';
 import 'package:offline_agent/ui/timeline_page.dart';
 import 'package:offline_agent/ui/sidebar.dart';
+import 'package:offline_agent/ui/documents_page.dart';
 import 'package:offline_agent/ui/skills_page.dart';
 import 'package:offline_agent/ui/chat_view.dart' show ChatView, runReportExpanded;
 import 'package:offline_agent/state/skills.dart';
@@ -1301,6 +1302,13 @@ void main() {
       'b99_team_mitglied': (const Size(412, 1900), const AgentTeamPage(teamId: 'shot-team')),
       'b99b_mac_mitglied': (const Size(1440, 1300), const AgentTeamPage(teamId: 'shot-team')),
       'b99c_skill_wahl': (const Size(1440, 1300), const AgentTeamPage(teamId: 'shot-team')),
+      // Tablet quer: überall derselbe Rand und die volle Breite
+      for (final k in ['b100_tablet_start', 'b100f_wechsel']) k: (const Size(1480, 924), home()),
+      'b100b_tablet_chat': (const Size(1480, 924), home(chat: 'c5')),
+      'b100c_tablet_dokumente': (const Size(1480, 924), const DocumentsPage()),
+      'b100d_tablet_skills': (const Size(1480, 924), const SkillsPage()),
+      'b100e_tablet_einstellungen': (const Size(1480, 924), const SettingsPage()),
+      'b100g_tablet_hoch': (const Size(924, 1480), home()),
     };
     final today = DateTime.now();
     DateTime at(int h, int m) => DateTime(today.year, today.month, today.day, h, m);
@@ -1397,6 +1405,8 @@ void main() {
         app.pendingDecision.value = ChatDecision('internet', 'Websuche nach „besten fernseher helles wohnzimmer“', why: tr('Dafür ist mein eingebautes Wissen zu alt. Mit dem Internet bekommst du den heutigen Stand.'));
       },
       for (final k in ['b40_angehalten', 'b40c_mac_angehalten']) k: () => app.pendingDecision.value = null,
+      for (final k in ['b100_tablet_start', 'b100g_tablet_hoch', 'b100f_wechsel']) k: () => TodayPanel.threadOnWide = true,
+      'b100b_tablet_chat': () => TodayPanel.threadOnWide = false,
       for (final k in ['b99_team_mitglied', 'b99b_mac_mitglied', 'b99c_skill_wahl'])
         k: () {
           final team = app.teams.byId('shot-team')!;
@@ -1873,6 +1883,21 @@ void main() {
         },
       'b91c_mac_zusatz': () async {
         await tester.tap(find.text(tr('Stand prüfen')).first);
+      },
+      'b100f_wechsel': () async {
+        // schnell zwischen den Bereichen wechseln: Belvin bleibt im Eingabefeld
+        for (final t in ['Voice', 'Agent', 'Chat', 'Voice', 'Chat']) {
+          await tester.tap(find.descendant(of: find.byType(MacSidebar), matching: find.text(t)));
+          await tester.pump(const Duration(milliseconds: 16));
+          app.refreshUi();
+          for (var i = 0; i < 8; i++) {
+            await tester.pump(const Duration(milliseconds: 40));
+          }
+        }
+        final seat = JunelsSeat.page?.currentContext != null && JunelsSeat.pageDepth == ShellControls.pages.value;
+        final one = find.byType(AreaPage).evaluate().length == 1;
+        // ignore: avoid_print
+        print('Bild-Wechsel: Sitz $seat, eine Seite $one ${seat && one ? 'ok' : 'FEHLT error'}');
       },
       'b93_mac_klick': () async {
         Finder rail(String t) => find.descendant(of: find.byType(MacSidebar), matching: find.text(t));

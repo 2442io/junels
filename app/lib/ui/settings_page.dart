@@ -295,7 +295,7 @@ class _SettingsPageState extends State<SettingsPage> {
         return Scaffold(
           appBar: JAppBar(title: Text(tr('Einstellungen'))),
           body: ListView(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 32),
+            padding: Ui.page(context, 8, 32, narrow: 12),
             children: [
               _searchField(c),
               if (hits.isEmpty)
@@ -360,7 +360,7 @@ class _SettingsPageState extends State<SettingsPage> {
               children: [
                 Center(
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 760),
+                    constraints: Ui.fill,
                     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                       PageHeader(title: current.title, subtitle: current.subtitle, icon: current.icon),
                       SettingsBody(id: current.id, tab: aiTabFor(widget.initial)),
@@ -400,7 +400,7 @@ class _SectionPage extends StatelessWidget {
     final s = settingsEntries(AppScope.read(context)).firstWhere((x) => x.id == id);
     return Scaffold(
       appBar: JAppBar(title: Text(s.title)),
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 48), children: [SettingsBody(id: id, tab: tab)]),
+      body: ListView(padding: Ui.page(context, 16, 48), children: [SettingsBody(id: id, tab: tab)]),
     );
   }
 }

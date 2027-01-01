@@ -274,9 +274,9 @@ class TeamPage extends StatelessWidget {
     return Scaffold(
       appBar: JAppBar(title: Text(tr('Team'))),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+        padding: Ui.page(context, 8, 32),
         children: [
-          Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 820), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: body))),
+          Center(child: ConstrainedBox(constraints: Ui.fill, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: body))),
         ],
       ),
     );

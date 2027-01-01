@@ -10,6 +10,7 @@ import '../state/app_scope.dart';
 import '../state/native_files.dart';
 import '../state/sync_service.dart';
 import 'quick_nav.dart';
+import 'theme.dart' show Ui;
 
 Future<void> openSync(BuildContext context) =>
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SyncPage()));
@@ -262,7 +263,7 @@ class _SyncPageState extends State<SyncPage> {
     return Scaffold(
       appBar: JAppBar(title: const Text('Konto, Datenschutz & Abgleich')),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: Ui.page(context, 16, 16),
         children: [
           Card(
             color: scheme.secondaryContainer.withValues(alpha: 0.5),

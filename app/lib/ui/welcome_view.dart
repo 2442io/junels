@@ -192,8 +192,8 @@ class _WelcomeViewState extends State<WelcomeView> {
         return Align(
           alignment: Alignment.topCenter,
           child: SingleChildScrollView(
-            padding: wide ? const EdgeInsets.fromLTRB(40, 28, 40, 16) : EdgeInsets.fromLTRB(16, desk ? 28 : 14, 16, 16),
-            child: ConstrainedBox(constraints: BoxConstraints(maxWidth: wide ? 1120 : 640), child: TodayPanel(app: app, greet: greet, wide: wide)),
+            padding: Ui.page(context, desk ? 28 : 14, 16),
+            child: ConstrainedBox(constraints: Ui.fill, child: TodayPanel(app: app, greet: greet, wide: wide)),
           ),
         );
       });
@@ -202,10 +202,10 @@ class _WelcomeViewState extends State<WelcomeView> {
       return LayoutBuilder(builder: (context, box) {
         final wide = box.maxWidth >= 640;
         return SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(wide ? 24 : 16, 16, wide ? 24 : 16, 90),
+          padding: Ui.page(context, 16, 90),
           child: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 900),
+              constraints: Ui.fill,
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Row(children: [
                   const JunelsFigure(mood: JunelsMood.done, size: 64, greet: true, playful: true),
@@ -227,9 +227,9 @@ class _WelcomeViewState extends State<WelcomeView> {
       final ready = !noModel && app.canChat;
       return Center(
         child: SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(wide ? 28 : 16, split ? 20 : (wide ? 32 : 20), wide ? 28 : 16, 16),
+          padding: Ui.page(context, split ? 20 : (wide ? 32 : 20), 16),
           child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: split ? 1120 : 860),
+            constraints: Ui.fill,
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               split ? _heroRow(context, greet, noModel) : _hero(context, greet, noModel, wide),
               SizedBox(height: split ? 16 : 22),

@@ -123,11 +123,11 @@ class _AppsPageState extends State<AppsPage> {
       floatingActionButtonLocation: FloatingActionButtonLocation.startFloat,
       floatingActionButton: PageFab(onPressed: _add, icon: Icons.add, label: tr('App freigeben')),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+        padding: Ui.page(context, 16, 96),
         children: [
           Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 680),
+              constraints: Ui.fill,
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Text(
                   'Belvin darf nur Apps aus dieser Liste öffnen. Möglich sind: App öffnen, Wiedergabe steuern '

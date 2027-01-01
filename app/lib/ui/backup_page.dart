@@ -111,11 +111,11 @@ class _BackupPageState extends State<BackupPage> {
     return Scaffold(
       appBar: JAppBar(title: const Text('Sicherung')),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 48),
+        padding: Ui.page(context, 16, 48),
         children: [
           Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 640),
+              constraints: Ui.fill,
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Text(
                   'Eine ZIP-Datei mit allen Chats, Prozessen, Beobachtungen, Prompt-Vorlagen, Einstellungen, Gedächtnis, Wissensbasis '

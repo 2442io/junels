@@ -97,10 +97,10 @@ class _DeviceControlPageState extends State<DeviceControlPage> with WidgetsBindi
           final ready = p?.$1 ?? app.float.ready;
           final step = p != null ? (p.$2 ? DeviceControlPage.previewStep : null) : (_step ?? (app.float.restricted ? 0 : null));
           final list = app.allowedApps;
-          return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 110), children: [
+          return ListView(padding: Ui.page(context, 8, 110), children: [
             Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 680),
+                constraints: Ui.fill,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   Text(tr('Belvin am ganzen Gerät'), style: const TextStyle(fontSize: 26, height: 1.2, fontWeight: FontWeight.w600)),
                   const SizedBox(height: 8),

@@ -13,6 +13,7 @@ import 'quick_nav.dart';
 import 'setups_page.dart';
 import '../l10n.dart';
 import 'ask_delete.dart';
+import 'theme.dart' show Ui;
 
 Future<void> openSystemCheck(BuildContext context) async {
   final app = AppScope.read(context);
@@ -31,9 +32,9 @@ class SystemCheckPage extends StatelessWidget {
       appBar: JAppBar(title: Text(tr('Systemcheck & Modelle'))),
       body: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 860),
+          constraints: Ui.fill,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+            padding: Ui.page(context, 8, 32),
             children: [
               _DeviceCard(app: app),
               const SizedBox(height: 12),

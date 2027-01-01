@@ -43,7 +43,7 @@ class _RecipesPageState extends State<RecipesPage> {
             if (archived > 0 || _archive)
               TextButton(onPressed: () => setState(() => _archive = !_archive), child: Text(_archive ? tr('Aktive') : '${tr('Archiv')} ($archived)')),
           ]),
-          body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 40), children: [
+          body: ListView(padding: Ui.page(context, 8, 40), children: [
             Text(
                 tr('Hat Belvin etwas auf einer Website geschafft, merkt er sich den Weg – nur die Klicks, keine persönlichen Angaben. '
                     'Beim nächsten ähnlichen Auftrag geht er ihn zuerst so. Wege, die 90 Tage nicht genutzt wurden oder öfter scheitern, räumt er ins Archiv.'),

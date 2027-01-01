@@ -353,7 +353,7 @@ class _GalleryPageState extends State<GalleryPage> {
     }
     return Scaffold(
       appBar: JAppBar(title: Text(tr('Vom Team'))),
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 96), children: [
+      body: ListView(padding: Ui.page(context, 8, 96), children: [
         TextField(
           decoration: InputDecoration(
             prefixIcon: const Icon(Icons.search),

@@ -10,6 +10,7 @@ import '../state/app_scope.dart';
 import 'notify_style.dart';
 import 'quick_nav.dart';
 import 'ask_delete.dart';
+import 'theme.dart' show Ui;
 
 Future<void> editPrompt(BuildContext context, {SavedPrompt? prompt, String? initialText, bool scheduled = false}) =>
     Navigator.of(context).push(MaterialPageRoute<void>(
@@ -97,9 +98,9 @@ class _PromptEditorState extends State<PromptEditor> {
       ),
       body: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 720),
+          constraints: Ui.fill,
           child: ListView(
-            padding: const EdgeInsets.all(16),
+            padding: Ui.page(context, 16, 16),
             children: [
               TextField(
                 controller: _title,

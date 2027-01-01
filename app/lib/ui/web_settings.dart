@@ -165,7 +165,7 @@ class _MyDataPageState extends State<MyDataPage> {
     final isDefault = p.id == app.defaultDataProfile?.id;
     return Scaffold(
       appBar: JAppBar(title: const Text('Meine Daten')),
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 60), children: [
+      body: ListView(padding: Ui.page(context, 12, 60), children: [
         Panel(
           color: c.mintSoft,
           child: Text(
@@ -365,7 +365,7 @@ class _SitePolicyPageState extends State<SitePolicyPage> {
         );
     return Scaffold(
       appBar: JAppBar(title: const Text('Websites & Freigaben')),
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 60), children: [
+      body: ListView(padding: Ui.page(context, 12, 60), children: [
         Text('So frei darf Belvin im Browser handeln. Fragt Belvin nach, kannst du mit „Hier immer“ eine Website freigeben.',
             style: t.bodySmall?.copyWith(color: c.muted)),
         const SizedBox(height: 14),

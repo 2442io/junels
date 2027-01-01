@@ -674,18 +674,18 @@ class _AgentTeamPageState extends State<AgentTeamPage> {
             if (box.maxWidth >= 1100) {
               return Center(
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 1680),
+                  constraints: Ui.fill,
                   child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Expanded(flex: 11, child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 10, 32), children: mapPart)),
-                    Expanded(flex: 8, child: ListView(padding: const EdgeInsets.fromLTRB(10, 12, 20, 32), children: [...workPart, ...setupPart])),
+                    Expanded(flex: 11, child: ListView(padding: EdgeInsets.fromLTRB(Ui.edge(context), 12, 10, 32), children: mapPart)),
+                    Expanded(flex: 8, child: ListView(padding: EdgeInsets.fromLTRB(10, 12, Ui.edge(context), 32), children: [...workPart, ...setupPart])),
                   ]),
                 ),
               );
             }
             return Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 900),
-                child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), // Schmal (Handy): erst der Auftrag und das Ergebnis, dann die Karte mit dem Fortschritt, dann Verlauf und Einrichtung
+                constraints: Ui.fill,
+                child: ListView(padding: Ui.page(context, 8, 32), // Schmal (Handy): erst der Auftrag und das Ergebnis, dann die Karte mit dem Fortschritt, dann Verlauf und Einrichtung
                     children: [...workPart, const SizedBox(height: 12), ...mapPart, ...setupPart]),
               ),
             );

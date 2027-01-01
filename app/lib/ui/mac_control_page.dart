@@ -196,10 +196,10 @@ class _MacControlPageState extends State<MacControlPage> with WidgetsBindingObse
       body: LayoutBuilder(builder: (context, box) {
         final wide = box.maxWidth >= 900;
         final tests = _tests(context, app), programs = _programs(context, app);
-        return ListView(padding: EdgeInsets.fromLTRB(wide ? 40 : 16, 8, wide ? 40 : 16, 110), children: [
+        return ListView(padding: Ui.page(context, 8, 110), children: [
           Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1120),
+              constraints: Ui.fill,
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Text(tr('Belvin klickt und tippt in den Programmen, die du erlaubst.'), style: const TextStyle(fontSize: 17, height: 1.4)),
                 const SizedBox(height: 20),

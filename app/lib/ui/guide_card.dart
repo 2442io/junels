@@ -105,7 +105,7 @@ class _GuideCardState extends State<GuideCard> {
                   ? tr('Du bist dran')
                   : tr(app.guideResting(conv) ? 'Begleitung ruht' : 'Begleitung läuft');
       return Container(
-        margin: EdgeInsets.fromLTRB(Ui.sidePad(context, column: Ui.chatWidth(context)), 6, Ui.sidePad(context, column: Ui.chatWidth(context)), 6),
+        margin: Ui.page(context, 6, 6, narrow: 12),
         padding: const EdgeInsets.fromLTRB(20, 12, 8, 12),
         decoration: BoxDecoration(color: scheme.surface, borderRadius: BorderRadius.circular(26)),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [

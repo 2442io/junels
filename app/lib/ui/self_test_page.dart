@@ -76,7 +76,7 @@ class _SelfTestPageState extends State<SelfTestPage> {
                 },
         ),
       ]),
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 32), children: [
+      body: ListView(padding: Ui.page(context, 12, 32), children: [
         Panel(
           child: Row(children: [
             _running

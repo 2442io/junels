@@ -35,7 +35,7 @@ class AnalyticsPage extends StatelessWidget {
     final local = s.local + s.cloud == 0 ? 0 : (s.local * 100 / (s.local + s.cloud)).round();
     return Scaffold(
       appBar: AppBar(title: Text(tr('Auswertung'))),
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
+      body: ListView(padding: Ui.page(context, 8, 32), children: [
         Text('Berechnet auf diesem Gerät aus deinen Chats${s.first != null ? ' seit ${s.first!.day}.${s.first!.month}.${s.first!.year}' : ''}.',
             style: t.bodySmall?.copyWith(color: c.muted)),
         const SizedBox(height: 12),

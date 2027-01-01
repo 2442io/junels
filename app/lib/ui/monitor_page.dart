@@ -100,8 +100,8 @@ class _MonitorPageState extends State<MonitorPage> {
           ]),
           body: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 900),
-              child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 40), children: [
+              constraints: Ui.fill,
+              child: ListView(padding: Ui.page(context, 8, 40), children: [
                 Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
                   SegmentedButton<int>(
                     segments: const [
@@ -310,8 +310,8 @@ class _RunDetailPage extends StatelessWidget {
           appBar: JAppBar(title: Text(name, overflow: TextOverflow.ellipsis)),
           body: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 900),
-              child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 40), children: [
+              constraints: Ui.fill,
+              child: ListView(padding: Ui.page(context, 8, 40), children: [
                 Text('Letzte $days ${days == 1 ? 'Tag' : 'Tage'}${models.isEmpty ? '' : ' · Modelle: ${models.join(', ')}'}', style: t.bodySmall),
                 const SizedBox(height: 8),
                 _Tiles(sum: s),

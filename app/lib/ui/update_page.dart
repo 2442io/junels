@@ -75,7 +75,7 @@ class _UpdatePageState extends State<UpdatePage> {
     return Scaffold(
       appBar: JAppBar(title: const Text('Updates & Neuigkeiten')),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: Ui.page(context, 16, 16),
         children: [
           Text('Installiert: Belvin $appVersion (Build $appBuild)', style: t.titleMedium),
           const SizedBox(height: 8),

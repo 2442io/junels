@@ -11,6 +11,7 @@ import '../state/app_scope.dart';
 import '../state/device_bridge.dart';
 import 'quick_nav.dart';
 import 'ask_delete.dart';
+import 'theme.dart' show Ui;
 
 Future<void> openDevicePage(BuildContext context) =>
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const DevicePage()));
@@ -155,7 +156,7 @@ class _DevicePageState extends State<DevicePage> {
     return Scaffold(
       appBar: JAppBar(title: const Text('Kalender, Gerät & Ordner')),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: Ui.page(context, 16, 16),
         children: [
           card('Über dich', Icons.place_outlined, [
             TextField(

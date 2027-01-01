@@ -3754,7 +3754,10 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     c.entries
       ..add(ChatEntry(role: 'user', text: shown ?? '/${team.command} $task'))
       ..add(answer);
-    if (c.title == 'Neuer Chat') c.title = 'Team ${team.name}: ${task.length > 40 ? '${task.substring(0, 40)}…' : task}';
+    if (c.title == 'Neuer Chat') {
+      final plain = task.replaceAll(RegExp(r'[*_#`]{2,}|^#+\s*'), '').replaceAll(RegExp(r'\s+'), ' ').trim();
+      c.title = 'Team ${team.name}: ${plain.length > 40 ? '${plain.substring(0, 40)}…' : plain}';
+    }
     Future<void> finish(String text) async {
       answer.text = text;
       if (!_teamStop && answer.error == null) {

@@ -61,7 +61,7 @@ class _AgentEvalPageState extends State<AgentEvalPage> {
                 },
               ),
           ]),
-          body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 40), children: [
+          body: ListView(padding: Ui.page(context, 8, 40), children: [
             Text(
                 '${casesForLevel(level).length} typische Aufträge – Wetter, Kalender, Mail, Spotify, Präsentation, Rechnen … '
                 'Belvin löst sie mit deinem eingestellten Modell. Die Werkzeuge sind Attrappen: Es wird nichts gesendet, '

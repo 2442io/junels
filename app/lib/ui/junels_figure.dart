@@ -1011,7 +1011,17 @@ class JunelsSeat {
   }
 
   /// Sitz im Feld einer Bereichsseite (Chat, Voice, Agent) – sie liegt über der Startseite, darum ein eigener Platz.
-  static final page = GlobalKey(debugLabel: 'junels-seite');
+  /// Beim Wechsel sind kurz zwei Bereichsseiten offen; es zählt immer die zuletzt geöffnete.
+  static final _areas = <GlobalKey>[];
+  static GlobalKey? get page => _areas.lastOrNull;
+  static void enter(GlobalKey k) => _areas.add(k);
+  static void leave(GlobalKey k) => _areas.remove(k);
+
+  /// Steht Belvin frei rechts unten, wo sonst die Knöpfe der Eingabe sitzen?
+  static bool bottomRight(AppSettings s) {
+    final p = s.junelsDock.split(',');
+    return p.length == 2 && (double.tryParse(p[0]) ?? 0) >= 0.5 && (double.tryParse(p[1]) ?? 0) > 0.8;
+  }
 
   /// So viele Seiten waren offen, als die Bereichsseite aufging; liegt mehr darüber, ist ihr Sitz verdeckt.
   static int pageDepth = 0;
@@ -1191,10 +1201,10 @@ JunelsLook todayLook(AppController app) {
 
 /// Die Figur als Knopf – immer links in der Eingabe; Antippen öffnet das Schnellmenü.
 class JunelsButton extends StatelessWidget {
-  const JunelsButton({super.key, required this.app, required this.onTap, this.size = 48, this.tooltip, this.seat = false, this.onPage = false, this.pointing = false});
+  const JunelsButton({super.key, required this.app, required this.onTap, this.size = 48, this.tooltip, this.seat = false, this.pageSeat, this.pointing = false});
 
-  /// Der Sitz gehört zu einer Bereichsseite.
-  final bool onPage;
+  /// Eigener Sitz einer Bereichsseite; null = Sitz im Feld der Startseite und des Chats.
+  final GlobalKey? pageSeat;
 
   /// Zeigt gerade auf das Schnellmenü (siehe menu_hint.dart).
   final bool pointing;
@@ -1213,7 +1223,7 @@ class JunelsButton extends StatelessWidget {
       return ValueListenableBuilder<bool>(
         valueListenable: junelsFloating,
         builder: (context, floating, _) => floating
-            ? SizedBox(key: onPage ? JunelsSeat.page : JunelsSeat.bar, width: JunelsSeat.docked(app.settings) ? size : 0, height: size)
+            ? SizedBox(key: pageSeat ?? JunelsSeat.bar, width: JunelsSeat.docked(app.settings) ? size : 0, height: size)
             : _button(context),
       );
     }
@@ -1226,7 +1236,7 @@ class JunelsButton extends StatelessWidget {
           onTap: onTap,
           radius: size * 0.6,
           child: SizedBox(
-            key: seat ? (onPage ? JunelsSeat.page : JunelsSeat.bar) : null,
+            key: seat ? (pageSeat ?? JunelsSeat.bar) : null,
             width: size,
             height: size,
             // Der Sitz zeichnet die Figur selbst; nur wenn sie unterwegs ist, bleibt er leer

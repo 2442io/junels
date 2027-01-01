@@ -1,7 +1,6 @@
 // Design-System von Belvin: Graphit-Flächen, Mint als Akzent, feine Ränder,
 // Inter für Text, JetBrains Mono für Kennungen und Zahlen.
 
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -219,16 +218,17 @@ abstract final class Ui {
   static const mono = 'JetBrainsMono';
   static const font = 'Inter';
 
-  /// Seitlicher Rand, damit Listen in breiten Fenstern nicht über die ganze Breite laufen.
-  static double sidePad(BuildContext context, {double min = 12, double column = 860}) => math.max(min, (MediaQuery.sizeOf(context).width - column) / 2);
+  /// EIN Seitenrand für alle Seiten: Der Inhalt füllt am Tablet und Mac immer die ganze Breite, links und rechts
+  /// bleibt überall derselbe Rand. Am Handy gilt der schmale Rand der Seite ([narrow]).
+  static double edge(BuildContext context, [double narrow = 16]) => edgeFor(MediaQuery.sizeOf(context).width, narrow);
+  static double edgeFor(double window, [double narrow = 16]) => window >= 900 ? 24 : narrow;
 
-  /// Breite der Chat-Spalte (Verlauf und Eingabe): am Handy und in schmalen Fenstern wie bisher 820,
-  /// in breiten Fenstern wächst sie mit – links und rechts bleibt nur ein schmaler Rand (Seitenleiste abgezogen).
-  static double chatWidth(BuildContext context) => chatWidthFor(MediaQuery.sizeOf(context).width);
-  static double chatWidthFor(double window) {
-    if (window < 1000) return 820;
-    return ((window - 260) * 0.96).clamp(820.0, 1400.0);
-  }
+  /// Rand einer ganzen Seite: seitlich [edge], oben und unten wie angegeben.
+  static EdgeInsets page(BuildContext context, double top, double bottom, {double narrow = 16}) =>
+      EdgeInsets.fromLTRB(edge(context, narrow), top, edge(context, narrow), bottom);
+
+  /// Seiteninhalt über die ganze verfügbare Breite (statt einer eigenen Höchstbreite je Seite).
+  static const fill = BoxConstraints(minWidth: double.infinity);
 }
 
 /// Startbild und Chat am Handy ohne Umrandungen. Schrift und Größen kommen aus dem laufenden Thema.
@@ -321,7 +321,7 @@ ThemeData buildTheme(Brightness b, {bool warm = false, bool slate = false, bool 
     visualDensity: VisualDensity.standard,
     // Mac/Desktop: Seiten blenden ruhig ein, statt seitlich hereinzuschieben (das schob die alte Seite sichtbar unter die Leiste)
     pageTransitionsTheme: const PageTransitionsTheme(builders: {
-      TargetPlatform.android: ZoomPageTransitionsBuilder(),
+      TargetPlatform.android: _AndroidPageTransitionsBuilder(),
       TargetPlatform.macOS: _FadePageTransitionsBuilder(),
       TargetPlatform.windows: _FadePageTransitionsBuilder(),
       TargetPlatform.linux: _FadePageTransitionsBuilder(),
@@ -858,6 +858,17 @@ Future<T?> showSheet<T>({
       ]),
     );
 
+
+/// Android: am Handy der gewohnte Zoom. Am Tablet steht links die feste Leiste – der Zoom vergrößert die alte Seite
+/// und malt dabei über sie hinweg. Dort deshalb nur einblenden.
+class _AndroidPageTransitionsBuilder extends PageTransitionsBuilder {
+  const _AndroidPageTransitionsBuilder();
+
+  @override
+  Widget buildTransitions<T>(PageRoute<T> route, BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation, Widget child) =>
+      (MediaQuery.sizeOf(context).width >= 900 ? const _FadePageTransitionsBuilder() : const ZoomPageTransitionsBuilder())
+          .buildTransitions(route, context, animation, secondaryAnimation, child);
+}
 
 /// Kurzes Einblenden ohne Verschieben (Desktop).
 class _FadePageTransitionsBuilder extends PageTransitionsBuilder {

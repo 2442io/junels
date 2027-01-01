@@ -94,8 +94,8 @@ class _TeamReportViewState extends State<TeamReportView> {
     };
     return Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 900),
-        child: ListView(controller: _scroll, padding: const EdgeInsets.fromLTRB(16, 10, 16, 96), children: [
+        constraints: Ui.fill,
+        child: ListView(controller: _scroll, padding: Ui.page(context, 10, 96), children: [
           Text(run.task, maxLines: 2, overflow: TextOverflow.ellipsis, style: t.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
           const SizedBox(height: 4),
           Text('${ready.length} ${tr('von')} ${seats.where((x) => x.state != 'frei').length} ${tr('Berichten liegen vor')}${running ? ' · ${tr('das Team arbeitet noch')}' : ''}',

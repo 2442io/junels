@@ -373,11 +373,11 @@ class _SkillsPageState extends State<SkillsPage> with SingleTickerProviderStateM
       }
     }
     return ListView(
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 96),
+      padding: Ui.page(context, 12, 96, narrow: 12),
       children: [
         Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 860),
+            constraints: Ui.fill,
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
           ),
         ),
@@ -1300,7 +1300,7 @@ class _SkillEditorState extends State<SkillEditor> {
           ),
         ],
       ),
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 120), children: [
+      body: ListView(padding: Ui.page(context, 12, 120), children: [
         Row(children: [
           PopupMenuButton<String>(
             tooltip: tr('Symbol'),
@@ -1693,7 +1693,7 @@ class _MacroReviewPageState extends State<MacroReviewPage> {
           ),
         ],
       ),
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 60), children: [
+      body: ListView(padding: Ui.page(context, 12, 60), children: [
         Text(
             isEnglish
                 ? 'This is how Belvin replays the flow. Inputs in {curly braces} are placeholders – you fill them when calling it, '

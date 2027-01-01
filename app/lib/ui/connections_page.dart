@@ -28,10 +28,10 @@ class ConnectionsPage extends StatelessWidget {
           ),
         ),
       ]),
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 20, 16, 48), children: [
+      body: ListView(padding: Ui.page(context, 20, 48), children: [
         Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 820),
+            constraints: Ui.fill,
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               const PageHeader(
                 icon: Icons.key_outlined,

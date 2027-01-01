@@ -214,7 +214,7 @@ class _ConversationPageState extends State<ConversationPage> {
                       }
                     }
 
-                    return Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 860), child: Column(children: [
+                    return Center(child: ConstrainedBox(constraints: Ui.fill, child: Column(children: [
                       // 1 – Status: wer gerade dran ist. Ohne Verlauf groß, danach kompakt oben.
                       // Handy: Das Gesagte steht oben, Belvin und die Knöpfe unten beim Daumen.
                       if (!soft) _StatusHeader(state: st, conv: conv, large: empty, onTapFigure: tapFigure),
@@ -465,7 +465,7 @@ class _Dialog extends StatelessWidget {
             live != lastUser.text;
         return ListView(
           controller: controller,
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+          padding: Ui.page(context, 4, 16),
           children: [
             for (var i = 0; i < turns.length; i++) ...[
               if (i == firstNew && firstNew > 0)

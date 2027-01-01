@@ -62,7 +62,7 @@ class _GuardrailsPageState extends State<GuardrailsPage> {
         };
     return Scaffold(
       appBar: AppBar(title: const Text('Guardrails')),
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
+      body: ListView(padding: Ui.page(context, 8, 32), children: [
         Text(tr('Leitplanken für den Agenten: was er prüft, was er fragen muss und was er nie tut. Alles läuft auf dem Gerät.'),
             style: t.bodyMedium?.copyWith(color: c.muted)),
         const SizedBox(height: 14),

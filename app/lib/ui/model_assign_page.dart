@@ -9,6 +9,7 @@ import '../state/app_scope.dart';
 import '../state/skills.dart';
 import 'quick_nav.dart';
 import 'skills_page.dart' show skillIcon;
+import 'theme.dart' show Ui;
 
 Future<void> openModelAssign(BuildContext context) =>
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ModelAssignPage()));
@@ -174,8 +175,8 @@ class _ModelAssignPageState extends State<ModelAssignPage> {
       appBar: JAppBar(title: Text(tr('Modelle & Wissen zuweisen'))),
       body: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 860),
-          child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
+          constraints: Ui.fill,
+          child: ListView(padding: Ui.page(context, 8, 32), children: [
             Text(
               tr('Leg fest, welches Modell welche Arbeit macht und welches Wissen dabei durchsucht wird. „Wie eingestellt“ folgt dem KI-Modus des Chats. '
                   'Ein bestimmtes Modell auf dem Gerät wird bei Bedarf geladen und danach wieder gegen das gewohnte getauscht.'),

@@ -212,13 +212,13 @@ class _ChatViewState extends State<ChatView> {
                       child: SelectionArea(
                         child: ListView.builder(
                           controller: _scroll,
-                          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                          padding: Ui.page(context, 16, 24),
                           itemCount: entries.length + 1,
                           itemBuilder: (context, i) {
                             if (i == entries.length) {
                               return Center(
                                 child: ConstrainedBox(
-                                    constraints: BoxConstraints(maxWidth: Ui.chatWidth(context)),
+                                    constraints: Ui.fill,
                                     child: const Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [_DecisionSlot(), _LiveStatus()])),
                               );
                             }
@@ -240,7 +240,7 @@ class _ChatViewState extends State<ChatView> {
                                   return Center(
                                     key: ObjectKey(e),
                                     child: ConstrainedBox(
-                                      constraints: BoxConstraints(maxWidth: Ui.chatWidth(context)),
+                                      constraints: Ui.fill,
                                       child: _RoundRow(no: no, first: e, last: entries[end], onTap: () => setState(() => _openRounds.add(r))),
                                     ),
                                   );
@@ -251,7 +251,7 @@ class _ChatViewState extends State<ChatView> {
                             return Center(
                               key: ObjectKey(e),
                               child: ConstrainedBox(
-                                constraints: BoxConstraints(maxWidth: Ui.chatWidth(context)),
+                                constraints: Ui.fill,
                                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                                   if (oldRound > 0)
                                     Align(
@@ -297,7 +297,7 @@ class _ChatViewState extends State<ChatView> {
         ),
         // bleibt über der Eingabe stehen, damit man es beim Lesen immer sieht (beim Tippen macht es Platz)
         if (MediaQuery.viewInsetsOf(context).bottom < 40)
-          Center(heightFactor: 1, child: ConstrainedBox(constraints: BoxConstraints(maxWidth: Ui.chatWidth(context)), child: const FirstTaskGuide())),
+          Center(heightFactor: 1, child: ConstrainedBox(constraints: Ui.fill, child: const FirstTaskGuide())),
         _InputBar(key: _inputKey, onSent: () => _scrollToBottom(force: true)),
       ],
     );
@@ -2031,6 +2031,8 @@ class _InputBar extends StatefulWidget {
 class _InputBarState extends State<_InputBar> {
   final _ctrl = TextEditingController();
   late final _focus = FocusNode(onKeyEvent: _onKey);
+  // Jede Bereichsseite hat ihren eigenen Sitz: Beim Wechsel sind alte und neue Seite kurz zugleich da
+  late final GlobalKey? _areaSeat = widget.area == null ? null : GlobalKey(debugLabel: 'junels-seite-${widget.area}');
   ValueNotifier<String?>? _pending;
   String _lastHint = '';
 
@@ -2355,6 +2357,7 @@ class _InputBarState extends State<_InputBar> {
   void initState() {
     super.initState();
     if (widget.area == null) ShellControls.openInput = _expand;
+    if (_areaSeat case final k?) JunelsSeat.enter(k);
     // Komplexe Eingabe → passendes Modell schon beim Tippen vorbereiten
     _ctrl.addListener(() {
       if (_ctrl.text == _lastHint) return;
@@ -2468,6 +2471,7 @@ class _InputBarState extends State<_InputBar> {
 
   @override
   void dispose() {
+    if (_areaSeat case final k?) JunelsSeat.leave(k);
     _hintCheck?.cancel();
     _hintStep?.cancel();
     ShellControls.popup.removeListener(_hintOff);
@@ -2619,12 +2623,12 @@ class _InputBarState extends State<_InputBar> {
       child: SafeArea(
         top: false,
         child: Padding(
-          // Startseite und Bereiche: so breit wie der Inhalt darüber. Hast du Belvin an den Rand gezogen, bleibt ihm dort Platz
-          padding: _roomy ? EdgeInsets.fromLTRB(JunelsSeat.docked(app.settings) ? 40 : 76, 6, 40, 20) : const EdgeInsets.fromLTRB(14, 6, 14, 14),
+          // So breit wie der Inhalt darüber. Hast du Belvin nach rechts unten gezogen, bleibt ihm dort Platz
+          padding: EdgeInsets.fromLTRB(Ui.edge(context, 14), 6, JunelsSeat.bottomRight(app.settings) ? 84 : Ui.edge(context, 14), _roomy ? 20 : 14),
           child: Center(
             heightFactor: 1,
             child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: _roomy ? 1120 : Ui.chatWidth(context)),
+              constraints: Ui.fill,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2821,7 +2825,7 @@ class _InputBarState extends State<_InputBar> {
                             child: Row(crossAxisAlignment: flat ? CrossAxisAlignment.end : CrossAxisAlignment.center, children: [
                               // Belvin sitzt immer links im Feld; Antippen öffnet das Schnellmenü
                               if (app.settings.uiStyle == 'begleiter')
-                                JunelsButton(app: app, size: 44, seat: true, onPage: widget.area != null, tooltip: tr('Schnellmenü'), onTap: () => showQuickMenu(context))
+                                JunelsButton(app: app, size: 44, seat: true, pageSeat: _areaSeat, tooltip: tr('Schnellmenü'), onTap: () => showQuickMenu(context))
                               else
                                 IconButton(tooltip: tr('Schnellmenü'), icon: const Icon(Icons.apps_rounded), onPressed: () => showQuickNav(context)),
                               Expanded(

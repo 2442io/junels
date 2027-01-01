@@ -9,6 +9,7 @@ import '../state/app_scope.dart';
 import '../version.dart';
 import 'chat_view.dart' show AreaInput;
 import 'junels_figure.dart' show JunelsSeat;
+import 'mac_sidebar.dart' show MacSidebar;
 import 'nav.dart';
 import 'quick_menu.dart';
 import 'quick_nav.dart';
@@ -16,7 +17,17 @@ import 'system_check.dart';
 import 'theme.dart';
 import 'timeline_page.dart';
 
-Future<void> openArea(BuildContext context, String key) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AreaPage(area: key)));
+Future<void> openArea(BuildContext context, String key) => Navigator.of(context).push(_AreaRoute(builder: (_) => AreaPage(area: key)));
+
+/// Neben der festen Leiste wechselt ein Bereich wie ein Reiter: sofort. Sonst blitzt dazwischen die Startseite auf.
+class _AreaRoute extends MaterialPageRoute<void> {
+  _AreaRoute({required super.builder});
+
+  @override
+  Duration get transitionDuration => MacSidebar.shown ? Duration.zero : super.transitionDuration;
+  @override
+  Duration get reverseTransitionDuration => MacSidebar.shown ? Duration.zero : super.reverseTransitionDuration;
+}
 
 class AreaPage extends StatefulWidget {
   const AreaPage({super.key, required this.area});
@@ -50,10 +61,10 @@ class _AreaPageState extends State<AreaPage> {
       appBar: JAppBar(automaticallyImplyLeading: false, title: const SizedBox.shrink()),
       body: Column(children: [
         Expanded(
-          child: ListView(padding: const EdgeInsets.fromLTRB(40, 0, 40, 28), children: [
+          child: ListView(padding: Ui.page(context, 0, 28, narrow: 24), children: [
             Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1120),
+                constraints: Ui.fill,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   Text(g.title, style: const TextStyle(fontSize: 32, height: 1.2, fontWeight: FontWeight.w600)),
                   const SizedBox(height: 6),

@@ -343,11 +343,11 @@ class _FlowsPageState extends State<FlowsPage> {
         const SizedBox(width: 4),
       ]),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 20, 16, 48),
+        padding: Ui.page(context, 20, 48),
         children: [
           Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 900),
+              constraints: Ui.fill,
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 const PageHeader(
                   icon: Icons.account_tree_outlined,

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../state/app_scope.dart';
 import 'monitor_page.dart';
 import 'quick_nav.dart';
+import 'theme.dart' show Ui;
 
 /// Belvin als MCP-Server für andere Programme auf diesem Gerät.
 class McpServePage extends StatefulWidget {
@@ -61,8 +62,8 @@ class _McpServePageState extends State<McpServePage> {
       appBar: JAppBar(title: const Text('Belvin für andere Programme')),
       body: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 820),
-          child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 40), children: [
+          constraints: Ui.fill,
+          child: ListView(padding: Ui.page(context, 8, 40), children: [
             Text(
                 'Andere Programme auf diesem Gerät – z. B. Claude Desktop, Cursor, n8n, Dify oder LangGraph – können deine Skills '
                 'und Prozesse als Werkzeuge nutzen. Erreichbar nur auf diesem Gerät (127.0.0.1) und nur mit dem Schlüssel. '

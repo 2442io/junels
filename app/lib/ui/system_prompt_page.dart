@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../l10n.dart';
 import '../state/app_controller.dart';
 import '../state/app_scope.dart';
+import 'theme.dart' show Ui;
 
 void openSystemPrompt(BuildContext context) =>
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SystemPromptPage()));
@@ -93,7 +94,7 @@ class _SystemPromptPageState extends State<SystemPromptPage> {
           ],
         ),
         body: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+          padding: Ui.page(context, 8, 32),
           children: [
             Row(children: [
               Chip(

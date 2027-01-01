@@ -244,7 +244,7 @@ class QuickFabLayer extends StatelessWidget {
     if (side) {
       body = Row(children: [
         const MacSidebar(),
-        Expanded(child: MediaQuery(data: mq.copyWith(size: Size(mq.size.width - MacSidebar.width, mq.size.height)), child: child)),
+        Expanded(child: ClipRect(child: MediaQuery(data: mq.copyWith(size: Size(mq.size.width - MacSidebar.width, mq.size.height)), child: child))),
       ]);
     }
     // Eigene Overlay-Ebene: Diese Ebene liegt über dem Navigator, Hinweise (Tooltips) der Figur und der

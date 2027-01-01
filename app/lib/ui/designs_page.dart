@@ -104,7 +104,7 @@ class DesignsPage extends StatelessWidget {
         label: tr('Neues Design'),
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+        padding: Ui.page(context, 16, 96),
         children: [
           Text(
             'Lege dein Firmen-CI oder einen Lieblingsstil einmal an. Als Standard nutzt der Agent es für alle Präsentationen und PDFs – '
@@ -306,11 +306,11 @@ class _DesignEditorState extends State<DesignEditor> {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 48),
+        padding: Ui.page(context, 16, 48),
         children: [
           Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 600),
+              constraints: Ui.fill,
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 TextField(controller: _name, decoration: const InputDecoration(labelText: 'Name', hintText: 'z. B. Firmen-CI')),
                 const SizedBox(height: 16),

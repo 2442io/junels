@@ -262,7 +262,7 @@ class _GoalsPageState extends State<GoalsPage> {
               TextButton(onPressed: () => setState(() => _showDone = !_showDone), child: Text(_showDone ? tr('Nur offene') : '${tr('Erreichte')} ($doneCount)')),
           ]),
           floatingActionButton: FloatingActionButton.extended(onPressed: _busy ? null : _add, icon: const Icon(Icons.flag_outlined), label: Text(tr('Neues Ziel'))),
-          body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 100), children: [
+          body: ListView(padding: Ui.page(context, 8, 100), children: [
             if (_busy) const Padding(padding: EdgeInsets.only(bottom: 12), child: LinearProgressIndicator()),
             if (list.isEmpty)
               Padding(

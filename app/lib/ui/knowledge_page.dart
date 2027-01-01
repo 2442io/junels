@@ -10,6 +10,7 @@ import 'knowledge_clusters_view.dart';
 import 'quick_nav.dart';
 import '../l10n.dart';
 import 'ask_delete.dart';
+import 'theme.dart' show Ui;
 
 Future<void> openKnowledge(BuildContext context) =>
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const KnowledgePage()));
@@ -70,9 +71,9 @@ class _KnowledgePageState extends State<KnowledgePage> {
       appBar: JAppBar(title: Text(tr('Wissen & Wissensnetz'))),
       body: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 820),
+          constraints: Ui.fill,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+            padding: Ui.page(context, 8, 32),
             children: [
               // Wissensnetz gehört hierher: oben als eigene Karte mit Stand
               Card(

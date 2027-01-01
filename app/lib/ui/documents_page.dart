@@ -311,7 +311,7 @@ class _DocumentsPageState extends State<DocumentsPage> {
       ]),
       body: Column(children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+          padding: Ui.page(context, 4, 8),
           child: TextField(
             decoration: InputDecoration(
               prefixIcon: const Icon(Icons.search),
@@ -324,7 +324,7 @@ class _DocumentsPageState extends State<DocumentsPage> {
         ),
         SizedBox(
           height: 40,
-          child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12), children: [
+          child: ListView(scrollDirection: Axis.horizontal, padding: EdgeInsets.symmetric(horizontal: Ui.edge(context) - 4), children: [
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4),
               child: ChoiceChip(label: Text('${tr('Alle')} ${all.length}'), selected: _group == null, onSelected: (_) => setState(() => _group = null)),
@@ -358,7 +358,7 @@ class _DocumentsPageState extends State<DocumentsPage> {
                   ),
                 )
               : ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
+                  padding: Ui.page(context, 0, 24),
                   itemCount: items.length,
                   separatorBuilder: (_, __) => const SizedBox(height: 6),
                   itemBuilder: (context, i) {

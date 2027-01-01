@@ -11,6 +11,7 @@ import 'mcp_serve_page.dart';
 import 'mcp_store_page.dart';
 import 'quick_nav.dart';
 import 'ask_delete.dart';
+import 'theme.dart' show Ui;
 
 Future<void> openMcp(BuildContext context) =>
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const McpPage()));
@@ -34,9 +35,9 @@ class McpPage extends StatelessWidget {
       ),
       body: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 820),
+          constraints: Ui.fill,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+            padding: Ui.page(context, 8, 96),
             children: [
               Text(
                 'Über MCP (Model Context Protocol) bekommt der Agent zusätzliche Werkzeuge von anderen '

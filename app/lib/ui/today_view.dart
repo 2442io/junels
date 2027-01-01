@@ -255,9 +255,7 @@ class TodayPanel extends StatelessWidget {
           sub: line.isEmpty || (thread && (items.isNotEmpty || done > 0)) ? '' : '$line.',
           weather: _weather(context)),
       SizedBox(height: wide ? 22 : 14),
-      if (wide && thread)
-        Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 760), child: left))
-      else if (wide)
+      if (wide && !thread)
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(child: left),
           const SizedBox(width: 20),

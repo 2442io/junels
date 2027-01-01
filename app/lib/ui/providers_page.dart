@@ -380,11 +380,11 @@ class _ProviderEditorState extends State<_ProviderEditor> {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 48),
+        padding: Ui.page(context, 16, 48),
         children: [
           Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 680),
+              constraints: Ui.fill,
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 const SectionLabel('Anbieter', padding: EdgeInsets.fromLTRB(4, 0, 4, 8)),
                 Wrap(spacing: 8, runSpacing: 8, children: [

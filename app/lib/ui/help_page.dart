@@ -1431,11 +1431,11 @@ class HelpArticleView extends StatelessWidget {
     final a = article;
     final related = helpArticles.where((x) => x.category == a.category && x.id != a.id).toList();
     return ListView(
-      padding: const EdgeInsets.fromLTRB(28, 24, 28, 48),
+      padding: Ui.page(context, 24, 48, narrow: 28),
       children: [
         Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 760),
+            constraints: Ui.fill,
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Row(children: [
                 StatusChip(a.category, color: c.mint, soft: c.mintSoft),

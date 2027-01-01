@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n.dart';
 import '../state/app_scope.dart';
+import 'theme.dart' show Ui;
 
 void openBrowserSettings(BuildContext context) =>
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const BrowserSettingsPage()));
@@ -41,7 +42,7 @@ class _BrowserSettingsPageState extends State<BrowserSettingsPage> {
     final t = Theme.of(context).textTheme;
     return Scaffold(
       appBar: AppBar(title: Text(tr('Browser & Recherche'))),
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
+      body: ListView(padding: Ui.page(context, 8, 32), children: [
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           title: Text(tr('Cookie-Banner automatisch ablehnen')),
