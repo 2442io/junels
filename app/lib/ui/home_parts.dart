@@ -175,6 +175,34 @@ class HomeLanes extends StatelessWidget {
   }
 }
 
+/// Antworten, verschieben, beenden: die ganze Karte in einem Blatt
+void showBoardSheet(BuildContext context, AppController app, String id) {
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    constraints: const BoxConstraints(maxWidth: 620),
+    builder: (ctx) => ListenableBuilder(
+      listenable: app,
+      builder: (ctx, _) {
+        final now = boardItems(app).where((x) => x.id == id).firstOrNull;
+        if (now == null) {
+          // erledigt oder verschoben: Blatt schließt sich
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (ctx.mounted && (ModalRoute.of(ctx)?.isCurrent ?? false)) Navigator.of(ctx).pop();
+          });
+          return const SizedBox(height: 40);
+        }
+        return SafeArea(
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.viewInsetsOf(ctx).bottom),
+            child: BoardCard(app: app, item: now),
+          ),
+        );
+      },
+    ),
+  );
+}
+
 class _Lane extends StatelessWidget {
   const _Lane({required this.app, required this.group, required this.wide, required this.title, required this.sub, required this.action, required this.open, this.item, this.trail = ''});
   final AppController app;
@@ -192,35 +220,6 @@ class _Lane extends StatelessWidget {
     return g == null || g.steps.length < 2 || g.steps.length > 8 ? null : (g.done, g.steps.length);
   }
 
-  /// Antworten, verschieben, beenden: die ganze Karte in einem Blatt
-  void _more(BuildContext context) {
-    final id = item!.id;
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      constraints: const BoxConstraints(maxWidth: 620),
-      builder: (ctx) => ListenableBuilder(
-        listenable: app,
-        builder: (ctx, _) {
-          final now = boardItems(app).where((x) => x.id == id).firstOrNull;
-          if (now == null) {
-            // erledigt oder verschoben: Blatt schließt sich
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (ctx.mounted && (ModalRoute.of(ctx)?.isCurrent ?? false)) Navigator.of(ctx).pop();
-            });
-            return const SizedBox(height: 40);
-          }
-          return SafeArea(
-            child: SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.viewInsetsOf(ctx).bottom),
-              child: BoardCard(app: app, item: now),
-            ),
-          );
-        },
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -228,7 +227,7 @@ class _Lane extends StatelessWidget {
     final c = AppColors.of(context);
     final dots = item == null
         ? null
-        : IconButton(tooltip: tr('Antworten, später, beenden'), constraints: const BoxConstraints(minWidth: 44, minHeight: 44), icon: const Icon(Icons.more_horiz, size: 22), onPressed: () => _more(context));
+        : IconButton(tooltip: tr('Antworten, später, beenden'), constraints: const BoxConstraints(minWidth: 44, minHeight: 44), icon: const Icon(Icons.more_horiz, size: 22), onPressed: () => showBoardSheet(context, app, item!.id));
     final problem = item?.error ?? false;
     if (!wide) {
       return Material(

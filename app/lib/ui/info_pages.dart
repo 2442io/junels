@@ -14,6 +14,13 @@ import '../version.dart';
 import 'quick_nav.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.271.0', [
+    'Neues Dashboard auf Android: ein Faden durch den Tag. Oben, was war, in der Mitte „Jetzt“, darunter, was kommt',
+    'Jede Sache steht nur noch einmal da. Die Morgen-Übersicht zum Beispiel war vorher dreimal zu sehen',
+    'Farbe und Symbol zeigen, woher etwas stammt: Chat blau, Voice grün, Agent gelb, Routine violett. Tipp oben auf eine Kategorie, dann siehst du nur sie',
+    'Gelesene Routines rücken in eine Zeile zusammen, Gestern auch. Antippen klappt sie auf',
+    'Der Knopf „Neu“ an einer Sache öffnet Antworten, Gelesen und Später',
+  ]),
   ('1.270.0', [
     'Skills aufgeräumt: ein Menüpunkt, drei Reiter. „Skills“ rufst du auf, „Routines“ laufen von selbst, „Interactives“ haben eine eigene Oberfläche',
     'Routines sammeln alles mit Uhrzeit oder Auslöser: geplante Aufgaben, Beobachtungen und Abläufe, die von selbst starten',

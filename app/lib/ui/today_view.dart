@@ -3,8 +3,10 @@
 // Suche, Themen als Reiter (Alle, Angeheftet, Ordner) und die Liste – früher zwei Seiten, jetzt eine.
 
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:agent_engine/agent_engine.dart' show ModelKind;
+
 import 'package:flutter/material.dart';
 
 import '../data/models.dart';
@@ -16,6 +18,8 @@ import 'board_view.dart';
 import 'chat_style.dart';
 import 'guardrails_page.dart';
 import 'first_task.dart' show openFirstTask;
+import '../state/timeline.dart' show dayMonth, dayName;
+import 'day_thread.dart';
 import 'home_parts.dart';
 import 'junels_figure.dart';
 import 'nav.dart';
@@ -36,6 +40,9 @@ class TodayPanel extends StatelessWidget {
 
   /// Mac: drei Karten nebeneinander und „Dein Tag“ als Spalte rechts.
   final bool wide;
+
+  /// Handy und Android-Tablet zeigen den Tagesfaden, am Mac bleiben die drei Karten mit „Dein Tag“.
+  static bool threadOnWide = Platform.isAndroid;
 
   /// Die Uhr des Startbilds (in Tests stellbar).
   static DateTime Function() clock = DateTime.now;
@@ -116,6 +123,7 @@ class TodayPanel extends StatelessWidget {
     // Hinweise von Belvin selbst (Morgen, Tagesrückblick, Vorschlag)
     final cards = <Widget>[];
     final now = clock();
+    final thread = !compact && (!wide || threadOnWide);
     final feedConv = app.conversations.where((x) => x.id == AppController.feedId).firstOrNull;
     ChatEntry? briefing;
     var suggested = false;
@@ -124,7 +132,8 @@ class TodayPanel extends StatelessWidget {
       final p = app.prompts.where((p) => p.title == 'Morgen-Übersicht').firstOrNull;
       if (p != null) {
         briefing = feedConv?.entries.where((e) => e.role == 'assistant' && e.originId == 'prompt:${p.id}' && e.error == null && _sameDay(e.time, now)).lastOrNull;
-        if (briefing != null) {
+        // im Tagesfaden steht sie schon
+        if (briefing != null && !thread) {
           void show() {
             app.openFeed();
             context.getInheritedWidgetOfExactType<ShellNav>()?.go(AppSection.chat);
@@ -162,7 +171,7 @@ class TodayPanel extends StatelessWidget {
       }
     }
     // höchstens ein Vorschlag auf einmal; die Morgen-Übersicht steht nicht doppelt da
-    final tip = suggested ? null : _tip(context, skip: briefing);
+    final tip = suggested ? null : _tip(context, skip: briefing, results: !thread);
     if (tip != null) cards.add(tip);
     // Sehr knappes Werkzeug-Budget: sagen, warum Aufträge abbrechen
     final tight = app.tightBudget;
@@ -210,22 +219,44 @@ class TodayPanel extends StatelessWidget {
           onTap: () => openGuardrails(context),
         )),
       // Ohne Modell geht nichts: dann stehen die ersten Schritte ganz oben
-      if (first.isNotEmpty && (needsModel || need.isEmpty)) gap(FirstStepsCard(app: app, steps: first)),
+      if (first.isNotEmpty && (needsModel || (need.isEmpty && !thread))) gap(FirstStepsCard(app: app, steps: first)),
       // Das eine, das dich als Nächstes braucht; der Rest klappt auf
-      if (need.isNotEmpty) BoardSection(key: const ValueKey('need'), title: tr('Wartet auf dich'), items: need, card: card, first: 1, bare: true),
-      if (first.isNotEmpty && !needsModel && need.isNotEmpty) gap(FirstStepsCard(app: app, steps: first)),
-      HomeLanes(app: app, items: lanes, timeline: timeline, wide: wide, skip: {for (final i in need) if (i.conv != null) i.conv!.id}),
-      if (rest.isNotEmpty) BoardSection(key: const ValueKey('rest'), title: tr('Außerdem neu oder in Arbeit'), items: rest, card: card, first: 0, bare: true),
+      if (need.isNotEmpty && !thread) BoardSection(key: const ValueKey('need'), title: tr('Wartet auf dich'), items: need, card: card, first: 1, bare: true),
+      if (first.isNotEmpty && !needsModel && need.isNotEmpty && !thread) gap(FirstStepsCard(app: app, steps: first)),
+      if (thread) DayThread(
+          app: app,
+          items: items,
+          timeline: timeline,
+          now: now,
+          lead: (l) => l.isEmpty ? null : BoardSection(key: const ValueKey('need'), title: tr('Wartet auf dich'), items: l, card: card, first: 1, bare: true),
+        )
+      else HomeLanes(app: app, items: lanes, timeline: timeline, wide: wide, skip: {for (final i in need) if (i.conv != null) i.conv!.id}),
+      if (rest.isNotEmpty && !thread) BoardSection(key: const ValueKey('rest'), title: tr('Außerdem neu oder in Arbeit'), items: rest, card: card, first: 0, bare: true),
       const SizedBox(height: 12),
+      if (first.isNotEmpty && !needsModel && thread) gap(FirstStepsCard(app: app, steps: first)),
       for (final (i, w) in cards.indexed) Padding(padding: const EdgeInsets.only(bottom: 10), child: Appear(delay: i * 70, child: w)),
-      if (!wide) ...[rail, const SizedBox(height: 14)],
+      if (!wide && !thread) ...[rail, const SizedBox(height: 14)],
       // Alle Sachen auf derselben Seite: Ordner, Suche, Liste
-      if (app.conversations.isNotEmpty) SachenBrowser(app: app, shown: {for (final i in items) if (i.conv != null) i.conv!.id}, row: _row),
+      if (app.conversations.isNotEmpty) SachenBrowser(app: app, shown: {
+          for (final i in items) if (i.conv != null) i.conv!.id,
+          // Was im Faden steht, kommt in der Liste darunter nicht noch einmal
+          if (thread) AppController.feedId,
+          if (thread)
+            for (final t in timeline)
+              if (t.data case final Conversation c when DateUtils.isSameDay(t.time, now)) c.id,
+        }, row: _row),
     ]);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      HomeHead(app: app, wide: wide, greet: wide && name.isNotEmpty ? '$greet, $name' : greet, sub: line.isEmpty ? '' : '$line.', weather: _weather(context)),
+      HomeHead(
+          app: app,
+          wide: wide,
+          greet: thread ? '${dayName(now.weekday)}, ${dayMonth(now)}' : (wide && name.isNotEmpty ? '$greet, $name' : greet),
+          sub: line.isEmpty || (thread && (items.isNotEmpty || done > 0)) ? '' : '$line.',
+          weather: _weather(context)),
       SizedBox(height: wide ? 22 : 14),
-      if (wide)
+      if (wide && thread)
+        Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 760), child: left))
+      else if (wide)
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(child: left),
           const SizedBox(width: 20),
@@ -321,11 +352,11 @@ class TodayPanel extends StatelessWidget {
 
   /// Belvin meldet sich von selbst – höchstens ein Vorschlag, aus echten Daten:
   /// ein neues Ergebnis aus Beobachtungen/geplanten Aufgaben oder ein Auftrag, den du immer wieder gibst.
-  Widget? _tip(BuildContext context, {ChatEntry? skip}) {
+  Widget? _tip(BuildContext context, {ChatEntry? skip, bool results = true}) {
     if (!app.settings.tips) return null;
     final c = AppColors.of(context);
     final gone = app.settings.tipsDismissed.split(',').toSet();
-    if (app.feedUnread > 0) {
+    if (results && app.feedUnread > 0) {
       final e = app.feed.entries.lastWhere(app.feedIsNew);
       final line = e.text.replaceAll(RegExp(r'[*_#>`|]'), '').split('\n').map((l) => l.trim()).firstWhere((l) => l.isNotEmpty, orElse: () => '');
       if (identical(e, skip) && app.feedUnread == 1) return null;

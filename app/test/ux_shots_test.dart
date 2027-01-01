@@ -4,6 +4,7 @@
 // ignore_for_file: depend_on_referenced_packages
 
 import 'package:offline_agent/l10n.dart';
+import 'package:offline_agent/ui/day_thread.dart';
 import 'package:offline_agent/ui/agent_team_page.dart';
 import 'package:offline_agent/ui/team_report_page.dart';
 import 'package:offline_agent/state/agent_teams.dart';
@@ -1001,6 +1002,7 @@ void main() {
         });
     final shots = <String, (Size, Widget)>{
       'b1_start': (const Size(412, 900), home()),
+      'b1b_faden': (const Size(412, 1700), home()),
       for (final k in ['b94_mac_zu', 'b94b_mac_plus', 'b94c_mac_wahl', 'b94d_mac_mehr', 'b94e_mac_bereich', 'b94f_mac_suche']) k: (const Size(1440, 900), home()),
       for (final k in ['b95_tag_zu', 'b95b_plus', 'b95c_wahl']) k: (const Size(412, 900), home()),
       'b95d_klein': (const Size(320, 640), home()),
@@ -1745,7 +1747,12 @@ void main() {
           await go();
           var ok = true;
           switch (k) {
-            case 'b94_mac_zu' || 'b95_tag_zu':
+            case 'b95_tag_zu':
+              // Tagesfaden: nur Agent zeigen, dann „Neu“ antippen
+              await go(find.descendant(of: find.byType(DayThread), matching: find.text('Agent')));
+              ok = DayThread.only == ThreadCat.agent && find.text(tr('Jetzt')).evaluate().length == 1;
+              addTearDown(() => DayThread.only = null);
+            case 'b94_mac_zu':
               await go(find.byTooltip(tr('Dein Tag einklappen')));
               ok = app.settings.dayClosed && find.byTooltip(tr('Dein Tag aufklappen')).evaluate().isNotEmpty;
             case 'b94b_mac_plus':

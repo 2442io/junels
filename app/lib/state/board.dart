@@ -5,7 +5,8 @@ import '../data/models.dart';
 
 enum BoardFrom { chat, agent, skill, team, auto, flow, watch, web, voice, extern, guide, reminder, memory, update }
 
-BoardFrom? _byId(String? id) {
+/// Herkunft aus einer Kennung wie „prompt:…“ oder „flow:…“
+BoardFrom? boardFromId(String? id) {
   if (id == null || id.isEmpty) return null;
   bool s(String p) => id.startsWith(p);
   if (s('prompt:') || s('plan-') || s('routine-') || s('live-')) return BoardFrom.auto;
@@ -24,7 +25,7 @@ String _plain(String s) => s.replaceFirst(RegExp(r'^[^\p{L}\d]+', unicode: true)
 (BoardFrom, String) boardFrom(Conversation c, {ChatEntry? entry}) {
   if (entry == null && c.guide?['state'] == 'aktiv') return (BoardFrom.guide, '');
   final e = entry ?? c.entries.where((e) => e.role == 'assistant').lastOrNull;
-  final id = _byId(e?.originId) ?? _byId(c.id);
+  final id = boardFromId(e?.originId) ?? boardFromId(c.id);
   if (id != null) return (id, _plain(e?.origin ?? ''));
   final skill = (e?.skill ?? '').trim();
   if (skill.startsWith('Team ') || skill == 'Team') return (BoardFrom.team, skill == 'Team' ? '' : skill.substring(5).trim());

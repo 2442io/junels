@@ -11,6 +11,7 @@ import 'package:offline_agent/state/menu_hint.dart';
 import 'package:offline_agent/state/app_control.dart';
 import 'package:offline_agent/state/step_help.dart';
 import 'package:offline_agent/state/changes.dart';
+import 'package:offline_agent/ui/day_thread.dart';
 import 'package:offline_agent/ui/first_task.dart';
 import 'package:offline_agent/state/follow_ups.dart';
 import 'package:offline_agent/state/answer_suggestions.dart';
@@ -93,6 +94,53 @@ class _TestPaths extends PathProviderPlatform with MockPlatformInterfaceMixin {
 }
 
 void main() {
+  group('Tagesfaden', () {
+    final now = DateTime(2027, 1, 1, 12, 30);
+    TimelineItem run(String origin, DateTime t, {bool fresh = false, String? title}) =>
+        TimelineItem(id: '$origin$t', kind: 'ergebnis', title: title ?? origin, time: t, series: origin, fresh: fresh);
+    TimelineItem talk(String title, DateTime t) => TimelineItem(id: title, kind: 'gespräch', title: title, time: t);
+
+    test('jede Sache einmal, von früher nach später, „Jetzt“ dazwischen', () {
+      final n = threadNodes(now: now, timeline: [
+        run('prompt:morgen', DateTime(2027, 1, 1, 7), fresh: true),
+        run('prompt:morgen', DateTime(2027, 1, 1, 6), fresh: true),
+        talk('Skitour', DateTime(2027, 1, 1, 9)),
+        talk('Alt', DateTime(2026, 12, 31, 9)),
+      ], next: [
+        TimelineNext('prompt:abend', 'Abend', DateTime(2027, 1, 1, 18)),
+        TimelineNext('event', 'Zahnarzt', DateTime(2027, 1, 2, 9)),
+      ]);
+      expect([for (final x in n) x.kind], [ThreadKind.older, ThreadKind.past, ThreadKind.past, ThreadKind.now, ThreadKind.plan, ThreadKind.plan]);
+      expect(n.where((x) => x.title == 'prompt:morgen').length, 1);
+      expect(n[1].cat, ThreadCat.routine);
+      expect(n[2].cat, ThreadCat.voice);
+      expect(n[4].when, '18:00');
+      expect(n[5].when, 'Morgen');
+    });
+
+    test('gelesene Routines rücken zusammen und klappen auf', () {
+      final t = [for (var i = 0; i < 3; i++) run('flow:$i', DateTime(2027, 1, 1, 8 + i)), talk('Skitour', DateTime(2027, 1, 1, 9, 30))];
+      final zu = threadNodes(now: now, timeline: t, next: const []);
+      expect(zu.where((x) => x.item != null).length, 1);
+      expect(zu.singleWhere((x) => x.folds).title, startsWith('3 '));
+      expect(threadNodes(now: now, timeline: t, next: const [], open: {'fold:calm'}).where((x) => x.item != null).length, 4);
+    });
+
+    test('Filter zeigt nur eine Kategorie, auch von früher', () {
+      final t = [run('flow:a', DateTime(2027, 1, 1, 8)), talk('Skitour', DateTime(2026, 12, 29, 9))];
+      final n = threadNodes(now: now, timeline: t, next: [TimelineNext('flow:a', 'A', DateTime(2027, 1, 1, 18))], only: ThreadCat.voice);
+      expect([for (final x in n) x.title], ['Skitour', 'Jetzt']);
+      expect(n.first.when, '29.12.');
+    });
+
+    test('Ungelesenes von gestern bleibt sichtbar', () {
+      final n = threadNodes(now: now, timeline: [run('job:x', DateTime(2026, 12, 31, 20), fresh: true)], next: const []);
+      expect(n.first.fresh, isTrue);
+      expect(n.first.when, 'Gestern');
+      expect(n.first.cat, ThreadCat.agent);
+    });
+  });
+
   test('Frühere Antworten: Anzeigen und Google-Eigenwerbung verschwinden, echte Treffer bleiben', () {
     final e = ChatEntry.fromJson({
       'role': 'assistant', 'text': 'x', 'time': '2026-12-28T15:49:08',
