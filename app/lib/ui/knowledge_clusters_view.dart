@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import '../data/models.dart' show newId;
 import '../l10n.dart';
 import '../state/app_scope.dart';
+import 'ask_delete.dart';
 
 class KnowledgeClustersView extends StatefulWidget {
   const KnowledgeClustersView({super.key});
@@ -78,7 +79,9 @@ class _KnowledgeClustersViewState extends State<KnowledgeClustersView> {
               trailing: IconButton(
                 tooltip: tr('Löschen'),
                 icon: const Icon(Icons.delete_outline),
-                onPressed: () => app.deleteCluster(c.id),
+                onPressed: () async {
+                  if (await askDelete(context, c.name, detail: 'Die Quellen darin bleiben erhalten.')) app.deleteCluster(c.id);
+                },
               ),
             ),
           );

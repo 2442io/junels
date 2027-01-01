@@ -18,6 +18,7 @@ import 'markdown_lite.dart';
 import 'profile_editor.dart';
 import 'quick_nav.dart';
 import 'agent_maker_sheet.dart';
+import 'kind_mark.dart';
 import 'team_report_page.dart';
 import 'team_results_page.dart';
 import '../state/team_check.dart' show scoreOf;
@@ -521,7 +522,8 @@ class _AgentTeamPageState extends State<AgentTeamPage> {
                           ]),
                         ),
                         if (free.isNotEmpty) const PopupMenuDivider(),
-                        for (final p in free) PopupMenuItem(value: p.id, child: Text(p.name)),
+                        if (free.isNotEmpty) kindHeader(context, agent: true, title: tr('Agents'), sub: tr('Arbeiten selbst mit. Skills gibst du ihnen danach.')),
+                        for (final p in free) kindItem(value: p.id, name: tr(p.name), agent: true),
                       ],
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
@@ -576,7 +578,8 @@ class _AgentTeamPageState extends State<AgentTeamPage> {
                         itemBuilder: (_) => [
                           CheckedPopupMenuItem(value: '__junels__', checked: team.leadId.isEmpty, child: Text(tr('Belvin selbst (Standard)'))),
                           const PopupMenuDivider(),
-                          for (final p in app.profiles) CheckedPopupMenuItem(value: p.id, checked: team.leadId == p.id, child: Text(p.name)),
+                          kindHeader(context, agent: true, title: tr('Agent als Leitung'), sub: tr('Verteilt den Auftrag und fügt zusammen')),
+                          for (final p in app.profiles) kindItem(value: p.id, name: tr(p.name), agent: true, checked: team.leadId == p.id),
                         ],
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -613,10 +616,20 @@ class _AgentTeamPageState extends State<AgentTeamPage> {
                       if (p != null) editProfile(context, p, makeDefault: false);
                     },
                     onChanged: () => app.saveTeam(team),
-                    onRemove: () {
-                      team.members.removeAt(i);
-                      app.saveTeam(team);
+                    full: full,
+                    onCopy: () async {
+                      final p = app.profiles.where((p) => p.id == team.members[i].profileId).firstOrNull;
+                      if (p == null) return;
+                      final copy = await app.duplicateProfile(p, team: team);
+                      if (!context.mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                        content: Text('${tr('Dupliziert')}: ${copy.name}'),
+                        action: SnackBarAction(label: tr('Bearbeiten'), onPressed: () {
+                          if (context.mounted) editProfile(context, copy, makeDefault: false);
+                        }),
+                      ));
                     },
+                    onRemove: () => _removeMember(context, app, team, team.members[i]),
                   ),
                 ],
                 const SizedBox(height: 8),
@@ -683,6 +696,35 @@ class _AgentTeamPageState extends State<AgentTeamPage> {
   }
 }
 
+/// Nur aus dem Team nehmen oder den Agent ganz löschen – beides erst nach Rückfrage.
+Future<void> _removeMember(BuildContext context, AppController app, AgentTeam team, TeamMember m) async {
+  final p = app.profiles.where((p) => p.id == m.profileId).firstOrNull;
+  final others = [for (final t in app.teams.teams) if (t.id != team.id && t.members.any((x) => x.profileId == m.profileId)) t.name];
+  final r = await showDialog<String>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text('„${teamShownName(tr(p?.name ?? '(Profil gelöscht)'))}“ ${tr('entfernen?')}'),
+      content: Text(
+          [
+            tr('Aus dem Team nehmen: Der Agent bleibt erhalten, seine Aufgabe und Rechte in diesem Team gehen verloren.'),
+            if (p != null && !p.builtin) tr('Ganz löschen: Der Agent ist weg, das lässt sich nicht rückgängig machen.'),
+            if (p != null && !p.builtin && others.isNotEmpty) '${tr('Er arbeitet auch in')}: ${others.join(', ')}.',
+          ].join('\n\n'),
+          style: const TextStyle(fontSize: 15.5, height: 1.45)),
+      actionsOverflowButtonSpacing: 8,
+      actions: [
+        TextButton(autofocus: true, onPressed: () => Navigator.pop(ctx), child: Text(tr('Abbrechen'))),
+        if (p != null && !p.builtin) TextButton(style: TextButton.styleFrom(foregroundColor: AppColors.of(ctx).red), onPressed: () => Navigator.pop(ctx, 'all'), child: Text(tr('Ganz löschen'))),
+        FilledButton(onPressed: () => Navigator.pop(ctx, 'team'), child: Text(tr('Aus dem Team nehmen'))),
+      ],
+    ),
+  );
+  if (r == null) return;
+  team.members.remove(m);
+  app.saveTeam(team);
+  if (r == 'all' && p != null) await app.deleteProfile(p);
+}
+
 class _MemberRow extends StatefulWidget {
   const _MemberRow(
       {super.key,
@@ -692,7 +734,9 @@ class _MemberRow extends StatefulWidget {
       required this.locked,
       required this.onChanged,
       required this.onRemove,
+      required this.onCopy,
       required this.onEdit,
+      this.full = false,
       this.way = TeamWay.agents,
       this.skills = const [],
       this.onSaveAsSkill,
@@ -713,6 +757,10 @@ class _MemberRow extends StatefulWidget {
   final bool locked;
   final VoidCallback onChanged;
   final VoidCallback onRemove;
+  final VoidCallback onCopy;
+
+  /// Schon acht im Team: keine Kopie mehr
+  final bool full;
 
   @override
   State<_MemberRow> createState() => _MemberRowState();
@@ -771,7 +819,11 @@ class _MemberRowState extends State<_MemberRow> {
           const SizedBox(width: 8),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(widget.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
+              Row(children: [
+                KindMark(agent: widget.way != TeamWay.skills && !(widget.way == TeamWay.mixed && m.asSkill), size: 22),
+                const SizedBox(width: 8),
+                Expanded(child: Text(widget.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15.5, height: 1.25, fontWeight: FontWeight.w600))),
+              ]),
               TextField(
                 controller: _duty,
                 enabled: !widget.locked,
@@ -808,7 +860,7 @@ class _MemberRowState extends State<_MemberRow> {
                                 m.asSkill = !m.asSkill;
                                 widget.onChanged();
                               },
-                        child: _RoleChip(icon: m.asSkill ? Icons.auto_awesome : Icons.smart_toy_outlined, text: '${tr('Als')} ${m.asSkill ? tr('Skill') : tr('Agent')}', on: true),
+                        child: KindTag(agent: !m.asSkill, text: m.asSkill ? tr('Skill der Leitung') : tr('Eigener Agent')),
                       ),
                     ),
                   PopupMenuButton<String>(
@@ -819,15 +871,16 @@ class _MemberRowState extends State<_MemberRow> {
                       widget.onChanged();
                     },
                     itemBuilder: (_) => [
+                      kindHeader(context, agent: false, title: '${tr('Skill für')} ${widget.name}', sub: tr('Eine Anleitung, nach der dieser Agent arbeitet')),
                       CheckedPopupMenuItem(value: '-', checked: m.skillId.isEmpty, child: Text(tr('Belvin wählt passende selbst'))),
                       const PopupMenuDivider(),
-                      for (final s in widget.skills) CheckedPopupMenuItem(value: s.id, checked: m.skillId == s.id, child: Text(tr(s.name))),
+                      for (final s in widget.skills) kindItem(value: s.id, name: tr(s.name), agent: false, checked: m.skillId == s.id),
                     ],
                     child: _RoleChip(
-                      icon: Icons.description_outlined,
+                      icon: Icons.extension_outlined,
                       text: switch (widget.skills.where((s) => s.id == m.skillId).firstOrNull) {
-                        final s? => '${tr('Anleitung')}: ${tr(s.name)}',
-                        _ => tr('Anleitung'),
+                        final s? => '${tr('Skill')}: ${tr(s.name)}',
+                        _ => tr('Skill zuteilen'),
                       },
                       on: m.skillId.isNotEmpty,
                     ),
@@ -841,7 +894,7 @@ class _MemberRowState extends State<_MemberRow> {
                     InkWell(
                       borderRadius: BorderRadius.circular(8),
                       onTap: widget.locked ? null : widget.onSaveAsSkill,
-                      child: Tooltip(message: tr('Als Skill speichern'), child: _RoleChip(icon: Icons.bookmark_add_outlined, text: tr('Speichern'))),
+                      child: Tooltip(message: tr('Als Skill speichern'), child: _RoleChip(icon: Icons.bookmark_add_outlined, text: tr('Als Skill speichern'))),
                     ),
                 ]),
               ),
@@ -864,16 +917,35 @@ class _MemberRowState extends State<_MemberRow> {
               ]),
             ]),
           ),
-          IconButton(
-            tooltip: tr('Agent bearbeiten (Prompt, Werkzeuge, Modell)'),
-            icon: const Icon(Icons.edit_outlined, size: 18),
-            onPressed: widget.locked ? null : widget.onEdit,
-          ),
-          IconButton(
-            tooltip: tr('Aus dem Team nehmen'),
-            icon: const Icon(Icons.close, size: 18),
-            onPressed: widget.locked ? null : widget.onRemove,
-          ),
+          if (MediaQuery.sizeOf(context).width < 600)
+            PopupMenuButton<VoidCallback>(
+              enabled: !widget.locked,
+              tooltip: tr('Bearbeiten, duplizieren, löschen'),
+              icon: const Icon(Icons.more_vert, size: 22),
+              onSelected: (f) => f(),
+              itemBuilder: (_) => [
+                PopupMenuItem(value: widget.onEdit, child: Text(tr('Bearbeiten'))),
+                PopupMenuItem(value: widget.onCopy, enabled: !widget.full, child: Text(widget.full ? '${tr('Duplizieren')} (${tr('Team ist voll')})' : tr('Duplizieren'))),
+                PopupMenuItem(value: widget.onRemove, child: Text(tr('Löschen'))),
+              ],
+            )
+          else ...[
+            IconButton(
+              tooltip: tr('Agent bearbeiten (Prompt, Werkzeuge, Modell)'),
+              icon: const Icon(Icons.edit_outlined, size: 20),
+              onPressed: widget.locked ? null : widget.onEdit,
+            ),
+            IconButton(
+              tooltip: widget.full ? tr('Team ist voll') : tr('Duplizieren'),
+              icon: const Icon(Icons.copy_all_outlined, size: 20),
+              onPressed: widget.locked || widget.full ? null : widget.onCopy,
+            ),
+            IconButton(
+              tooltip: tr('Löschen'),
+              icon: const Icon(Icons.delete_outline, size: 20),
+              onPressed: widget.locked ? null : widget.onRemove,
+            ),
+          ],
         ]),
       ),
     );
@@ -894,9 +966,9 @@ class _RoleChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), color: on ? c.violetSoft : null, border: Border.all(color: on ? c.violet : c.border)),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(icon, size: 14, color: on ? c.violet : c.muted),
+        Icon(icon, size: 16, color: on ? c.violet : c.muted),
         const SizedBox(width: 5),
-        Flexible(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, color: on ? c.violet : c.muted))),
+        Flexible(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: on ? c.violet : c.muted))),
       ]),
     );
   }

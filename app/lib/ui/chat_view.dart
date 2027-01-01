@@ -61,6 +61,7 @@ import 'prompt_editor.dart';
 import 'system_check.dart';
 import '../l10n.dart';
 import '../state/spell.dart';
+import 'ask_delete.dart';
 
 class ChatView extends StatefulWidget {
   const ChatView({super.key});
@@ -538,6 +539,7 @@ class FeedRunCard extends StatelessWidget {
                     await Clipboard.setData(ClipboardData(
                         text: item.entries.map((e) => cleanModelText(e.text)).where((x) => x.trim().isNotEmpty).join('\n\n')));
                   case 'remove':
+                    if (!await askDelete(context, item.origin)) return;
                     for (final e in item.entries) {
                       app.feed.entries.remove(e);
                     }
@@ -3188,6 +3190,7 @@ Future<void> showMailAccountDialog(BuildContext context) async {
           if (st.smtpReady)
             TextButton(
               onPressed: () async {
+                if (!await askDelete(ctx, tr('E-Mail-Versand'), verb: 'Entfernen', detail: 'Auch das gespeicherte Passwort wird gelöscht.')) return;
                 await app.removeSmtp();
                 if (ctx.mounted) Navigator.pop(ctx);
               },

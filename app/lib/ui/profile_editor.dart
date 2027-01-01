@@ -5,6 +5,7 @@ import '../l10n.dart';
 
 import '../data/models.dart';
 import '../state/app_scope.dart';
+import 'ask_delete.dart';
 
 /// [makeDefault]: nach dem Speichern als Standard-Profil setzen (Einstellungen); aus dem Chat heraus nicht.
 Future<void> editProfile(BuildContext context, AgentProfile profile, {bool makeDefault = true}) async {
@@ -252,8 +253,10 @@ class _ProfileDialogState extends State<_ProfileDialog> {
       actions: [
         if (!p.builtin)
           TextButton(
-            onPressed: () => Navigator.pop(
-                context, AgentProfile(id: '__delete__', name: '', systemPrompt: '')),
+            onPressed: () async {
+              if (!await askDelete(context, p.name, detail: 'Der Agent verschwindet auch aus allen Teams.') || !context.mounted) return;
+              Navigator.pop(context, AgentProfile(id: '__delete__', name: '', systemPrompt: ''));
+            },
             child: const Text('Löschen'),
           ),
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('Abbrechen')),

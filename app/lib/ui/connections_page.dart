@@ -7,6 +7,7 @@ import '../state/app_scope.dart';
 import '../state/connections.dart';
 import 'theme.dart';
 import 'quick_nav.dart';
+import 'ask_delete.dart';
 
 class ConnectionsPage extends StatelessWidget {
   const ConnectionsPage({super.key});
@@ -278,6 +279,7 @@ Future<String?> editConnection(BuildContext context, {ApiConnection? existing}) 
           if (existing != null)
             TextButton(
               onPressed: () async {
+                if (!await askDelete(ctx, conn.name, detail: 'Auch die gespeicherte Anmeldung wird gelöscht.')) return;
                 await app.connections.remove(conn);
                 if (ctx.mounted) Navigator.pop(ctx, '__deleted__');
               },

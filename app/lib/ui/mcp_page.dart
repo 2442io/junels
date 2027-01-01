@@ -10,6 +10,7 @@ import '../state/app_scope.dart';
 import 'mcp_serve_page.dart';
 import 'mcp_store_page.dart';
 import 'quick_nav.dart';
+import 'ask_delete.dart';
 
 Future<void> openMcp(BuildContext context) =>
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const McpPage()));
@@ -162,7 +163,7 @@ class _ServerCardState extends State<_ServerCard> {
             PopupMenuButton<String>(
               onSelected: (v) async {
                 if (v == 'edit') await _editServer(context, app, s);
-                if (v == 'delete') await app.removeMcpServer(s);
+                if (v == 'delete' && await askDelete(context, s.name, verb: 'Entfernen', detail: 'Belvin kann die Werkzeuge dieses Servers dann nicht mehr nutzen.')) await app.removeMcpServer(s);
                 if (v == 'logout') await app.logoutMcpServer(s);
                 if (v == 'login') await _login();
               },

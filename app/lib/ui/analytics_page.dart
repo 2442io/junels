@@ -10,6 +10,7 @@ import '../state/sync_service.dart';
 import '../state/usage_stats.dart';
 import 'theme.dart';
 import '../l10n.dart';
+import 'ask_delete.dart';
 
 class AnalyticsPage extends StatelessWidget {
   const AnalyticsPage({super.key});
@@ -558,7 +559,9 @@ class _QualityState extends State<_Quality> {
             IconButton(
               tooltip: tr('Vergessen'),
               icon: const Icon(Icons.delete_outline, size: 18),
-              onPressed: () => app.removeLesson(l),
+              onPressed: () async {
+                if (await askDelete(context, l.text, verb: 'Vergessen')) app.removeLesson(l);
+              },
             ),
           ]),
     ]);

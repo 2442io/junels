@@ -22,6 +22,7 @@ import '../state/voice_service.dart' show appLog;
 import 'markdown_lite.dart';
 import 'quick_nav.dart';
 import 'theme.dart' show KeepLook;
+import 'ask_delete.dart';
 
 Future<void> openGraph(BuildContext context) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const GraphPage()));
 
@@ -468,6 +469,7 @@ class _GraphPageState extends State<GraphPage> with SingleTickerProviderStateMix
                   icon: const Icon(Icons.delete_outline, size: 18),
                   label: Text(tr('Löschen')),
                   onPressed: () async {
+                    if (!await askDelete(context, n.name, detail: 'Auch seine Verbindungen im Wissensnetz werden gelöscht.')) return;
                     g.remove(n.id);
                     _select(null);
                     await app.saveGraph();
@@ -658,6 +660,7 @@ class _GraphPageState extends State<GraphPage> with SingleTickerProviderStateMix
                         tooltip: tr('Entfernen'),
                         icon: const Icon(Icons.link_off),
                         onPressed: () async {
+                          if (!await askDelete(context, '', verb: 'Entfernen', detail: 'Diese Quelle wird nicht mehr ausgelesen. Was schon im Netz steht, bleibt.')) return;
                           await app.removeGraphSource(s);
                           set(() {});
                         },

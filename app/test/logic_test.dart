@@ -114,6 +114,16 @@ void main() {
     expect(isLooseSearch('/begleiten https://shop.at finde den besten TV'), isFalse);
     expect(isLooseSearch('finde die besten tv'), isFalse);
   });
+  test('Duplikat: Name ist immer frei, Aufgaben und Rechte kommen mit', () {
+    expect(agentCopyName('Texter', ['Texter']), 'Texter Kopie');
+    expect(agentCopyName('Texter', ['Texter', 'Texter Kopie']), 'Texter Kopie 2');
+    expect(agentCopyName('Texter Kopie', ['Texter', 'texter kopie', 'Texter Kopie 2']), 'Texter Kopie 3');
+    final m = TeamMember(profileId: 'a', duty: 'Zahlen prüfen', can: ['mail'], checklist: 'Quelle da');
+    final c = m.cloneFor('b');
+    c.can.add('files');
+    expect((c.profileId, c.duty, c.checklist, m.can.length), ('b', 'Zahlen prüfen', 'Quelle da', 1));
+  });
+
   group('Agents anlegen lassen', () {
     test('Wunsch im Chat erkannt', () {
       for (final t in ['Erstell mir einen Agent, der Förderungen sucht', 'Leg mir bitte drei neue Agents für den Launch an', 'Bau einen Marketing-Agenten', 'Create an agent that checks contracts']) {

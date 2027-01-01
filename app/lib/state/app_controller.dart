@@ -5259,6 +5259,21 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
+  /// Eigenständige Kopie eines Agents: gleiche Anleitung, Werkzeuge und Grenzen, neuer Name.
+  /// Mit [team] steht sie dort gleich hinter dem Original, mit denselben Aufgaben und Rechten.
+  Future<AgentProfile> duplicateProfile(AgentProfile p, {AgentTeam? team}) async {
+    final copy = AgentProfile.fromJson({...(jsonDecode(jsonEncode(p.toJson())) as Map).cast<String, dynamic>(), 'id': newId(), 'builtin': false,
+        'name': agentCopyName(tr(p.name), [for (final x in profiles) tr(x.name)], word: isEnglish ? 'copy' : 'Kopie')});
+    await saveProfile(copy);
+    if (team != null && team.members.length < AgentTeam.maxMembers) {
+      final i = team.members.indexWhere((m) => m.profileId == p.id);
+      final m = i < 0 ? TeamMember(profileId: copy.id) : team.members[i].cloneFor(copy.id);
+      team.members.insert(i < 0 ? team.members.length : i + 1, m);
+      saveTeam(team);
+    }
+    return copy;
+  }
+
   Future<void> deleteProfile(AgentProfile p) async {
     if (p.builtin) return;
     profiles.removeWhere((x) => x.id == p.id);

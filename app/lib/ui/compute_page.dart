@@ -13,6 +13,7 @@ import 'qr_view.dart';
 import 'quick_nav.dart';
 import 'scan.dart' show canScanCodes;
 import 'theme.dart';
+import 'ask_delete.dart';
 
 Future<void> openComputePage(BuildContext context) =>
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ComputePage()));
@@ -273,6 +274,7 @@ class _ComputePageState extends State<ComputePage> {
                   tooltip: tr('Entkoppeln'),
                   icon: const Icon(Icons.link_off),
                   onPressed: () async {
+                    if (!await askDelete(context, p.name, verb: 'Entkoppeln')) return;
                     await app.removeProvider(p.id);
                     if (app.settings.routing == 'onprem' && app.onPremProvider == null) await app.setRouting(routing: 'local');
                   },

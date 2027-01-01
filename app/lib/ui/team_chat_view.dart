@@ -262,7 +262,7 @@ class _TeamRunViewState extends State<TeamRunView> {
               Text(s.task, maxLines: 3, overflow: TextOverflow.ellipsis, style: t.bodySmall?.copyWith(color: c.muted)),
               const SizedBox(height: 6),
               Wrap(spacing: 5, runSpacing: 5, children: [
-                chip(s.skill ? Icons.auto_awesome : Icons.smart_toy_outlined, s.skill ? tr('Skill der Leitung') : tr('Eigener Agent'), strong: true),
+                chip(s.skill ? Icons.extension_outlined : Icons.smart_toy_outlined, s.skill ? tr('Skill der Leitung') : tr('Eigener Agent'), strong: true),
                 for (final u in s.used) chip(Icons.description_outlined, '${tr('Anleitung')}: ${tr(u)}'),
                 for (final e in s.tools.entries) chip(Icons.build_outlined, '${tr(e.key)}${e.value > 1 ? ' ${e.value}×' : ''}'),
                 if (s.ms > 0) chip(Icons.timer_outlined, formatDuration(s.ms)),

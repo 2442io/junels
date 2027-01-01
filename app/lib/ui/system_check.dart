@@ -12,6 +12,7 @@ import 'model_import.dart';
 import 'quick_nav.dart';
 import 'setups_page.dart';
 import '../l10n.dart';
+import 'ask_delete.dart';
 
 Future<void> openSystemCheck(BuildContext context) async {
   final app = AppScope.read(context);
@@ -350,7 +351,9 @@ class HaruModelCard extends StatelessWidget {
               IconButton(tooltip: tr('Abbrechen'), icon: const Icon(Icons.close), onPressed: dl!.cancel.cancel),
             ] else if (installed) ...[
               Switch(value: app.settings.voiceDuplex, onChanged: (v) => app.setVoiceOptions(duplex: v)),
-              IconButton(tooltip: tr('Haru-4B löschen'), icon: const Icon(Icons.delete_outline), onPressed: app.removeHaru),
+              IconButton(tooltip: tr('Haru-4B löschen'), icon: const Icon(Icons.delete_outline), onPressed: () async {
+                if (await askDelete(context, 'Haru-4B', detail: 'Die Modelldatei wird vom Gerät gelöscht. Du kannst sie später neu laden.')) await app.removeHaru();
+              }),
             ] else
               FilledButton.tonalIcon(
                 onPressed: app.downloadHaru,
@@ -537,7 +540,9 @@ class _EntryTile extends StatelessWidget {
           IconButton(
             tooltip: tr('Löschen'),
             icon: const Icon(Icons.delete_outline),
-            onPressed: () => app.removeVoiceModel(e),
+            onPressed: () async {
+              if (await askDelete(context, e.name, detail: 'Die Modelldatei wird vom Gerät gelöscht. Du kannst sie später neu laden.')) await app.removeVoiceModel(e);
+            },
           ),
         ]);
     }
@@ -575,7 +580,9 @@ class _VisionRow extends StatelessWidget {
         IconButton(icon: const Icon(Icons.close, size: 18), onPressed: () => dl.cancel.cancel()),
       ]);
     } else if (has) {
-      trailing = TextButton(onPressed: () => app.removeVision(model), child: Text(tr('Entfernen')));
+      trailing = TextButton(onPressed: () async {
+        if (await askDelete(context, tr('Bildverständnis'), verb: 'Entfernen', detail: 'Die Modelldatei wird vom Gerät gelöscht. Du kannst sie später neu laden.')) await app.removeVision(model);
+      }, child: Text(tr('Entfernen')));
     } else {
       trailing = TextButton.icon(
         onPressed: () => app.downloadVision(model),

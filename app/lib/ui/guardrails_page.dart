@@ -6,6 +6,7 @@ import '../l10n.dart';
 import '../state/app_scope.dart';
 import '../state/guardrails.dart';
 import 'theme.dart';
+import 'ask_delete.dart';
 
 void openGuardrails(BuildContext context) =>
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const GuardrailsPage()));
@@ -262,7 +263,8 @@ class _GuardrailsPageState extends State<GuardrailsPage> {
                     title: Text(r),
                     trailing: IconButton(
                       icon: const Icon(Icons.close),
-                      onPressed: () {
+                      onPressed: () async {
+                        if (!await askDelete(context, r, verb: 'Entfernen')) return;
                         g.rules.remove(r);
                         save();
                       },

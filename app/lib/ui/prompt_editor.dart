@@ -9,6 +9,7 @@ import '../state/app_controller.dart';
 import '../state/app_scope.dart';
 import 'notify_style.dart';
 import 'quick_nav.dart';
+import 'ask_delete.dart';
 
 Future<void> editPrompt(BuildContext context, {SavedPrompt? prompt, String? initialText, bool scheduled = false}) =>
     Navigator.of(context).push(MaterialPageRoute<void>(
@@ -86,6 +87,7 @@ class _PromptEditorState extends State<PromptEditor> {
               icon: const Icon(Icons.delete_outline),
               onPressed: () async {
                 final nav = Navigator.of(context);
+                if (!await askDelete(context, widget.prompt!.title)) return;
                 await app.deletePrompt(widget.prompt!);
                 nav.pop();
               },

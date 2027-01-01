@@ -24,6 +24,7 @@ import 'call_page.dart';
 import 'system_check.dart';
 import '../l10n.dart';
 import 'model_assign_page.dart';
+import 'ask_delete.dart';
 
 /// [inChat]: im offenen Chat als Gespräch weitermachen (Wechsel Text → Sprache)
 Future<void> openConversation(BuildContext context, {bool inChat = false}) async {
@@ -1225,7 +1226,9 @@ class _HaruTile extends StatelessWidget {
           label: Text('${tr('Haru-4B laden')} (${haruEntry.sizeLabel})'),
         )
       else
-        TextButton.icon(onPressed: app.removeHaru, icon: const Icon(Icons.delete_outline), label: Text(tr('Haru-4B löschen'))),
+        TextButton.icon(onPressed: () async {
+          if (await askDelete(context, 'Haru-4B', detail: 'Die Modelldatei wird vom Gerät gelöscht. Du kannst sie später neu laden.')) await app.removeHaru();
+        }, icon: const Icon(Icons.delete_outline), label: Text(tr('Haru-4B löschen'))),
       if (dl?.error != null) Text('${dl!.error}', style: t.bodySmall),
       Text('Haru-4B © higurashi (Apache 2.0) · speech.cpp © Sakasegawa (MIT)', style: t.bodySmall),
       ValueListenableBuilder<String?>(

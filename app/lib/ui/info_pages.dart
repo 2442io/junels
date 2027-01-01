@@ -12,8 +12,15 @@ import '../state/native_files.dart';
 import '../state/voice_service.dart';
 import '../version.dart';
 import 'quick_nav.dart';
+import 'ask_delete.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.275.0', [
+    'Agent oder Skill auf einen Blick: Agents haben überall einen gelben Kreis mit Figur, Skills ein violettes Quadrat mit Puzzleteil. Die Auswahl im Team sagt dazu, was du gerade wählst',
+    'Agents duplizieren: im Team mit einem Tipp, mit Anleitung, Aufgabe und Rechten. Auch bei „Agent für diesen Chat“',
+    'Vor dem Löschen fragt Belvin jetzt überall nach: bei Agents, Chats, Notizen, Quellen, Zugängen, Modellen, Beobachtungen und mehr',
+    'Im Team wählst du dabei, ob der Agent nur das Team verlässt oder ganz gelöscht wird',
+  ]),
   ('1.274.0', [
     'Dashboard auf Android umgedreht: oben „Kommt noch“ mit Anzahl, darunter groß „Jetzt“ mit allem, was offen oder neu ist, unten „Vergangen“. Antippen klappt auf',
     'Agents anlegen lassen: Beschreib, was er können soll, Belvin schreibt Anleitung und wählt Werkzeuge. Unter Agent, im Team beim Hinzufügen und bei „Agent für diesen Chat“. Im Chat geht es auch: „Erstell mir einen Agent, der …“',
@@ -2133,7 +2140,8 @@ class _LogPageState extends State<LogPage> {
           IconButton(
             tooltip: 'Leeren',
             icon: const Icon(Icons.delete_outline),
-            onPressed: () {
+            onPressed: () async {
+              if (!await askDelete(context, 'Protokoll', verb: 'Leeren') || !mounted) return;
               try {
                 voiceLogFile?.writeAsStringSync('');
               } catch (_) {}

@@ -1298,6 +1298,9 @@ void main() {
       'b76_beleg': (const Size(412, 900), home(chat: 'c8')),
       'b76b_nicht_bestaetigt': (const Size(412, 900), home(chat: 'c8')),
       'b76c_mac_beleg': (const Size(1440, 900), home(chat: 'c8')),
+      'b99_team_mitglied': (const Size(412, 1900), const AgentTeamPage(teamId: 'shot-team')),
+      'b99b_mac_mitglied': (const Size(1440, 1300), const AgentTeamPage(teamId: 'shot-team')),
+      'b99c_skill_wahl': (const Size(1440, 1300), const AgentTeamPage(teamId: 'shot-team')),
     };
     final today = DateTime.now();
     DateTime at(int h, int m) => DateTime(today.year, today.month, today.day, h, m);
@@ -1392,8 +1395,18 @@ void main() {
       for (final k in ['b85_mitschrift', 'b85b_original', 'b85c_alt', 'b85d_dialog', 'b85e_klein', 'b85f_mac']) k: _meetingDemo,
       'b97_internet': () {
         app.pendingDecision.value = ChatDecision('internet', 'Websuche nach „besten fernseher helles wohnzimmer“', why: tr('Dafür ist mein eingebautes Wissen zu alt. Mit dem Internet bekommst du den heutigen Stand.'));
-        addTearDown(() => app.pendingDecision.value = null);
       },
+      for (final k in ['b40_angehalten', 'b40c_mac_angehalten']) k: () => app.pendingDecision.value = null,
+      for (final k in ['b99_team_mitglied', 'b99b_mac_mitglied', 'b99c_skill_wahl'])
+        k: () {
+          final team = app.teams.byId('shot-team')!;
+          team.way = TeamWay.mixed;
+          for (final (id, name, duty) in [('shot-a', 'Recherche', 'Sucht Quellen und Zahlen'), ('shot-b', 'Red Team', 'Sucht Schwächen im Vorschlag'), ('shot-c', 'Texter', 'Schreibt das Ergebnis')]) {
+            if (!app.profiles.any((p) => p.id == id)) app.profiles.add(AgentProfile(id: id, name: name, systemPrompt: 'Du bist $name.'));
+            team.add(id, duty: duty);
+          }
+          team.members[1].asSkill = true;
+        },
       for (final k in ['b96_geraet', 'b96b_einrichten', 'b96c_gesperrt', 'b96d_freigeben', 'b96e_ein'])
         k: () {
           DeviceControlPage.preview = (k == 'b96_geraet', k != 'b96b_einrichten' && k != 'b96_geraet');
@@ -1743,6 +1756,59 @@ void main() {
           print('Bild-Dashboard: $what → $then, Karten $before→$after ${find.text(then).evaluate().isNotEmpty ? 'ok' : 'FEHLT error'}');
           if (k == 'b54_erledigt') await tester.tap(find.text('Rückgängig'));
           if (k == 'b54_erledigt') q.seen = DateTime.now();
+        },
+      for (final k in ['b99_team_mitglied', 'b99b_mac_mitglied', 'b99c_skill_wahl'])
+        k: () async {
+          // die Seite baut erst, was zu sehen ist: hinunterrollen, bis es da ist
+          Future<void> seek(Finder f) async {
+            final page = find.descendant(of: find.byType(AgentTeamPage), matching: find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down));
+            for (var n = 0; n < page.evaluate().length && f.evaluate().isEmpty; n++) {
+              for (var i = 0; i < 14 && f.evaluate().isEmpty; i++) {
+                await tester.drag(page.at(n), const Offset(0, -300), warnIfMissed: false);
+                await tester.pump(const Duration(milliseconds: 60));
+              }
+            }
+            if (f.evaluate().isEmpty) throw StateError('nicht gefunden: $f in ${[for (final t in find.byType(Text).evaluate().take(60)) (t.widget as Text).data].whereType<String>().join(' | ')}');
+          }
+
+          Future<void> go(Finder f) async {
+            await tester.ensureVisible(f);
+            await tester.pump(const Duration(milliseconds: 100));
+            await tester.tap(f);
+            for (var i = 0; i < 8; i++) {
+              await tester.pump(const Duration(milliseconds: 100));
+            }
+          }
+
+          final team = app.teams.byId('shot-team')!;
+          final before = team.members.length, profiles = app.profiles.length;
+          await seek(find.textContaining(RegExp('[▸▾] ')));
+          final closed = find.textContaining('▸');
+          if (closed.evaluate().isNotEmpty) await go(closed.first);
+          if (k == 'b99c_skill_wahl') {
+            await go(find.byTooltip(tr('Skill mit Anleitung und Vorlage fest zuteilen')).first);
+            return;
+          }
+          await seek(find.byTooltip(tr(k == 'b99_team_mitglied' ? 'Bearbeiten, duplizieren, löschen' : 'Duplizieren')));
+          if (k == 'b99b_mac_mitglied') {
+            await tester.ensureVisible(find.byTooltip(tr('Duplizieren')).first);
+            await tester.pump(const Duration(milliseconds: 100));
+            // gespeichert wird wirklich auf die Platte – dafür echte Zeit
+            await tester.runAsync(() async {
+              await tester.tap(find.byTooltip(tr('Duplizieren')).first);
+              await Future<void>.delayed(const Duration(milliseconds: 600));
+            });
+            for (var i = 0; i < 4; i++) {
+              await tester.pump(const Duration(milliseconds: 100));
+            }
+            final added = team.members.length == before + 1 && app.profiles.length == profiles + 1 && team.members[1].duty == team.members[0].duty;
+            await go(find.byTooltip(tr('Löschen')).first);
+            final asked = find.text(tr('Aus dem Team nehmen')).evaluate().isNotEmpty && team.members.length == before + 1;
+            // ignore: avoid_print
+            print('Bild-Mitglied: dupliziert $added, gefragt $asked ${added && asked ? 'ok' : 'FEHLT error'}');
+          } else {
+            await go(find.byTooltip(tr('Bearbeiten, duplizieren, löschen')).first);
+          }
         },
       'b1b_faden': () async {
         for (final t in ['Kommt noch', 'Vergangen']) {

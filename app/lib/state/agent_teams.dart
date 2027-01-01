@@ -71,7 +71,8 @@ class TeamMember {
           if (l.replaceFirst(RegExp(r'^\s*(?:[-*•]\s*)?(?:\[[ xX]?\]\s*)?'), '').trim() case final t when t.isNotEmpty) t,
       ];
 
-  TeamMember clone() => TeamMember(profileId: profileId, duty: duty, costume: costume, can: [...can], asSkill: asSkill, skillId: skillId, checklist: checklist);
+  TeamMember clone() => cloneFor(profileId);
+  TeamMember cloneFor(String profileId) => TeamMember(profileId: profileId, duty: duty, costume: costume, can: [...can], asSkill: asSkill, skillId: skillId, checklist: checklist);
   final String profileId;
 
   /// Freigeschaltete Rechte (TeamRight.id): mail, whatsapp, calendar, files. Leer = nur nachschlagen.
@@ -666,6 +667,17 @@ String teamPriorContext(List<(String name, String part)> prior, {int each = 1200
 String teamShownName(String name) {
   final t = name.trim().replaceFirst(RegExp(r'^[#*\s]+'), '').trim();
   return t.isEmpty ? name.trim() : t;
+}
+
+/// Name für ein Duplikat: „Texter Kopie“, „Texter Kopie 2“ … – nie einer, den es schon gibt.
+String agentCopyName(String name, Iterable<String> taken, {String word = 'Kopie'}) {
+  final base = name.trim().replaceFirst(RegExp(' $word( \\d+)?\$'), '');
+  final used = {for (final t in taken) t.trim().toLowerCase()};
+  var out = '$base $word';
+  for (var n = 2; used.contains(out.toLowerCase()); n++) {
+    out = '$base $word $n';
+  }
+  return out;
 }
 
 /// Heutiges Datum für alle im Team – das Modell kennt von sich aus nur den Stand seines Trainings.

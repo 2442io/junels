@@ -10,6 +10,7 @@ import '../state/app_controller.dart';
 import '../state/app_scope.dart';
 import '../state/device_bridge.dart';
 import 'quick_nav.dart';
+import 'ask_delete.dart';
 
 Future<void> openDevicePage(BuildContext context) =>
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const DevicePage()));
@@ -214,7 +215,9 @@ class _DevicePageState extends State<DevicePage> {
                 trailing: IconButton(
                   tooltip: 'Nicht mehr überwachen',
                   icon: const Icon(Icons.close),
-                  onPressed: () => app.removeWatchFolder(f),
+                  onPressed: () async {
+                    if (await askDelete(context, f['name'] ?? '', verb: 'Entfernen', detail: 'Belvin überwacht den Ordner nicht mehr. Deine Dateien bleiben.')) app.removeWatchFolder(f);
+                  },
                 ),
               ),
             const SizedBox(height: 6),
@@ -242,7 +245,9 @@ class _DevicePageState extends State<DevicePage> {
                   trailing: IconButton(
                     tooltip: 'Freigabe entfernen',
                     icon: const Icon(Icons.close),
-                    onPressed: () => app.removeGrantedFolder(f),
+                    onPressed: () async {
+                      if (await askDelete(context, f['name'] ?? '', verb: 'Entfernen', detail: 'Belvin sieht den Ordner nicht mehr. Deine Dateien bleiben.')) app.removeGrantedFolder(f);
+                    },
                   ),
                 ),
               const SizedBox(height: 6),

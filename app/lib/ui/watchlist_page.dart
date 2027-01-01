@@ -15,6 +15,7 @@ import 'theme.dart';
 import 'quick_nav.dart';
 import 'screen_watch_section.dart';
 import 'answer_views.dart' show OutputViewField;
+import 'ask_delete.dart';
 
 String _two(int v) => v.toString().padLeft(2, '0');
 
@@ -925,6 +926,7 @@ class WatchDetailPageState extends State<WatchDetailPage> {
                   await showWatchDialog(context, prefill: item, openCanvas: false);
                 case 'delete':
                   final nav = Navigator.of(context);
+                  if (!await askDelete(context, item.title, verb: 'Entfernen')) return;
                   if (flow != null) {
                     await app.flows.remove(flow);
                   } else {

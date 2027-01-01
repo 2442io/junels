@@ -18,6 +18,7 @@ import 'theme.dart';
 import 'update_page.dart';
 import 'settings_page.dart' show openSettings;
 import '../l10n.dart';
+import 'ask_delete.dart';
 
 class Sidebar extends StatefulWidget {
   const Sidebar({super.key, this.inDrawer = false});
@@ -590,6 +591,7 @@ Future<void> showChatMenu(BuildContext context, Conversation conv, {VoidCallback
         final t = await _askText(context, tr('Chat umbenennen'), conv.title);
         if (t != null) await app.renameConversation(conv, t);
       case 'delete':
+        if (!context.mounted || !await askDelete(context, conv.title, detail: 'Der ganze Chat wird gelöscht, auf allen abgeglichenen Geräten.')) return;
         (onDelete ?? () => app.deleteConversation(conv))();
     }
 }
@@ -1247,6 +1249,7 @@ Future<void> showWebShares(BuildContext context, AppController app) async {
                             tooltip: tr('Link löschen'),
                             icon: const Icon(Icons.delete_outline),
                             onPressed: () async {
+                              if (!await askDelete(ctx, '${w['title'] ?? ''}', detail: 'Der Link funktioniert dann für niemanden mehr.')) return;
                               try {
                                 await app.deleteWebShare('${w['id']}');
                               } catch (e) {

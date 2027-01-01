@@ -13,6 +13,7 @@ import 'file_views.dart';
 import 'markdown_lite.dart';
 import 'theme.dart';
 import 'transcript_view.dart' show TranscriptViewerPage;
+import 'ask_delete.dart';
 
 /// Ist diese Antwort eine Mitschrift (mit Original)?
 bool isMeeting(ChatEntry e) => e.skill == 'Mitschrift' && e.role == 'assistant' && (e.meeting != null || e.files.any((f) => f.endsWith('.mitschrift.json')));
@@ -56,6 +57,7 @@ class _MeetingCardState extends State<MeetingCard> {
     final r = await showDialog<Object>(context: context, builder: (_) => _TodoDialog(todo: t, fresh: fresh));
     if (r == null) return;
     if (r is! MeetingTodo) {
+      if (!mounted || !await askDelete(context, t.text)) return;
       app.notifier.removeTodo(t.id);
       await app.editMeeting(conv, widget.entry, (n) => n.todos.removeWhere((x) => x.id == t.id));
       return;

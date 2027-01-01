@@ -13,6 +13,7 @@ import '../state/app_scope.dart';
 import '../state/cloud_budget.dart';
 import 'theme.dart';
 import 'quick_nav.dart';
+import 'ask_delete.dart';
 
 class ProvidersSettings extends StatelessWidget {
   const ProvidersSettings({super.key});
@@ -367,6 +368,7 @@ class _ProviderEditorState extends State<_ProviderEditor> {
               icon: const Icon(Icons.delete_outline),
               onPressed: () async {
                 final nav = Navigator.of(context);
+                if (!await askDelete(context, widget.existing!.name, verb: 'Entfernen', detail: 'Auch der gespeicherte Schlüssel wird gelöscht.')) return;
                 await app.removeProvider(widget.existing!.id);
                 nav.pop();
               },

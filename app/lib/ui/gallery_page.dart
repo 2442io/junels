@@ -16,6 +16,7 @@ import 'nav.dart' show ShellNav, AppSection;
 import 'skill_run_page.dart' show createSkillQuick;
 import 'skills_page.dart' show openSkillsManager, showSkillImport;
 import 'theme.dart';
+import 'ask_delete.dart';
 
 /// Interactives: Skills mit eigener Oberfläche. „team“ öffnet die Sammlung des Teams.
 Future<void> openGallery(BuildContext context, {String tab = 'mine'}) => tab == 'team'
@@ -292,7 +293,9 @@ class _GalleryPageState extends State<GalleryPage> {
                 IconButton(
                   tooltip: tr('Aus der Bibliothek entfernen'),
                   icon: const Icon(Icons.delete_outline),
-                  onPressed: () => _loadTeam({'op': 'remove', 'id': id}),
+                  onPressed: () async {
+                    if (await askDelete(context, '${it['title'] ?? it['name'] ?? ''}', verb: 'Entfernen', detail: 'Andere können es dann nicht mehr übernehmen.')) await _loadTeam({'op': 'remove', 'id': id});
+                  },
                 ),
               _busy == id
                   ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))

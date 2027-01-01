@@ -6,6 +6,7 @@ import '../l10n.dart';
 import '../state/logins.dart';
 import 'quick_nav.dart';
 import 'theme.dart';
+import 'ask_delete.dart';
 
 Future<void> openLogins(BuildContext context) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const LoginsPage()));
 
@@ -103,6 +104,7 @@ class _LoginsPageState extends State<LoginsPage> {
                   tooltip: tr('Löschen'),
                   icon: const Icon(Icons.delete_outline),
                   onPressed: () async {
+                    if (!await askDelete(context, x.host, detail: 'Die gespeicherte Anmeldung wird gelöscht.')) return;
                     await Logins.remove(x.host);
                     await _load();
                   },

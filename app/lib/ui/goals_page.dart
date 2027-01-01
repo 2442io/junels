@@ -9,6 +9,7 @@ import 'junels_figure.dart';
 import 'nav.dart';
 import 'quick_nav.dart';
 import 'theme.dart';
+import 'ask_delete.dart';
 
 Future<void> openGoals(BuildContext context) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const GoalsPage()));
 
@@ -88,6 +89,7 @@ class _GoalsPageState extends State<GoalsPage> {
       ),
     );
     if (r == 'delete' && s != null) {
+      if (!mounted || !await askDelete(context, s.text)) return;
       g.steps.remove(s);
     } else if (r == 'ok' && text.text.trim().isNotEmpty) {
       if (s == null) {

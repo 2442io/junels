@@ -29,6 +29,7 @@ import 'h_scroll.dart';
 import 'theme.dart';
 import 'weather_card.dart';
 import 'web_settings.dart';
+import 'ask_delete.dart';
 
 class TodayPanel extends StatelessWidget {
   const TodayPanel({super.key, required this.app, required this.greet, this.compact = false, this.wide = false});
@@ -498,6 +499,7 @@ class TodayPanel extends StatelessWidget {
         case 'archive':
           archive();
         case 'delete':
+          if (!context.mounted || !await askDelete(context, tr(x.title), detail: 'Der ganze Chat wird gelöscht.')) return false;
           delete();
       }
       return false;

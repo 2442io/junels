@@ -8,8 +8,10 @@ import '../state/app_scope.dart';
 import '../state/agent_teams.dart' show AgentTeam;
 import 'agent_team_page.dart';
 import 'agent_maker_sheet.dart';
+import 'kind_mark.dart';
 import 'profile_editor.dart';
 import 'theme.dart';
+import 'ask_delete.dart';
 
 Future<void> openProfilePicker(BuildContext context) => showModalBottomSheet<void>(
       context: context,
@@ -214,22 +216,29 @@ class _ProfilePicker extends StatelessWidget {
         if (context.mounted) Navigator.pop(context);
       },
       child: Row(children: [
-        Icon(on ? Icons.check_circle : Icons.circle_outlined, size: 18, color: on ? c.violet : c.faint),
-        const SizedBox(width: 10),
+        const KindMark.agent(size: 28),
+        const SizedBox(width: 12),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(tr(p.name), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
             const SizedBox(height: 2),
             Text(duty != null && duty.isNotEmpty ? duty : _summary(context, p),
-                maxLines: 1, overflow: TextOverflow.ellipsis, style: t.bodySmall?.copyWith(color: c.muted, fontSize: 11.5)),
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: t.bodySmall?.copyWith(color: c.muted, fontSize: 13)),
           ]),
         ),
+        if (on) Padding(padding: const EdgeInsets.only(left: 6), child: Icon(Icons.check_circle, size: 20, color: c.violet)),
         PopupMenuButton<String>(
           tooltip: tr('Bearbeiten, zu Team hinzufügen'),
           icon: const Icon(Icons.more_horiz, size: 20),
           onSelected: (v) {
             if (v == 'edit') {
               editProfile(context, p, makeDefault: false);
+            } else if (v == 'copy') {
+              app.duplicateProfile(p);
+            } else if (v == 'delete') {
+              askDelete(context, tr(p.name), detail: 'Der Agent verschwindet auch aus allen Teams.').then((ok) {
+                if (ok) app.deleteProfile(p);
+              });
             } else if (v == 'newteam') {
               final nav = Navigator.of(context);
               nav.pop();
@@ -241,6 +250,8 @@ class _ProfilePicker extends StatelessWidget {
           },
           itemBuilder: (_) => [
             PopupMenuItem(value: 'edit', child: Text(tr('Bearbeiten'))),
+            PopupMenuItem(value: 'copy', child: Text(tr('Duplizieren'))),
+            if (!p.builtin) PopupMenuItem(value: 'delete', child: Text(tr('Löschen'))),
             const PopupMenuDivider(),
             for (final team in app.teams.teams)
               PopupMenuItem(

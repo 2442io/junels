@@ -9,6 +9,7 @@ import '../state/recipes.dart';
 import 'junels_figure.dart';
 import 'quick_nav.dart';
 import 'theme.dart';
+import 'ask_delete.dart';
 
 Future<void> openRecipes(BuildContext context) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const RecipesPage()));
 
@@ -141,7 +142,9 @@ class _RecipesPageState extends State<RecipesPage> {
               TextButton.icon(
                 icon: const Icon(Icons.delete_outline, size: 18),
                 label: Text(tr('Löschen')),
-                onPressed: () => store.remove(r),
+                onPressed: () async {
+                  if (await askDelete(context, r.name)) store.remove(r);
+                },
               ),
             ]),
           ),

@@ -9,6 +9,7 @@ import 'graph_page.dart' show openGraph;
 import 'knowledge_clusters_view.dart';
 import 'quick_nav.dart';
 import '../l10n.dart';
+import 'ask_delete.dart';
 
 Future<void> openKnowledge(BuildContext context) =>
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const KnowledgePage()));
@@ -193,7 +194,11 @@ class _KnowledgePageState extends State<KnowledgePage> {
                       IconButton(
                         tooltip: tr('Entfernen'),
                         icon: const Icon(Icons.delete_outline),
-                        onPressed: busy ? null : () => app.removeSource(s),
+                        onPressed: busy
+                            ? null
+                            : () async {
+                                if (await askDelete(context, s.name.isEmpty ? s.origin : s.name, verb: 'Entfernen', detail: 'Belvin vergisst den Inhalt dieser Quelle. Das Original bleibt.')) await app.removeSource(s);
+                              },
                       ),
                     ]),
                   ),
@@ -301,7 +306,9 @@ class _KnowledgePageState extends State<KnowledgePage> {
                           IconButton(
                             tooltip: tr('Vergessen'),
                             icon: const Icon(Icons.close, size: 18),
-                            onPressed: () => app.removeMemory(n),
+                            onPressed: () async {
+                              if (await askDelete(context, n.text, verb: 'Vergessen')) await app.removeMemory(n);
+                            },
                           ),
                         ]),
                       ),

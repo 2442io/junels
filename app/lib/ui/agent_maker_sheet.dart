@@ -9,6 +9,7 @@ import '../state/agent_teams.dart';
 import '../state/app_controller.dart';
 import '../state/app_scope.dart';
 import '../state/voice_service.dart' show appLog;
+import 'kind_mark.dart';
 import 'profile_editor.dart';
 import 'theme.dart';
 
@@ -138,6 +139,8 @@ class _AgentMakerSheetState extends State<AgentMakerSheet> {
                       padding: const EdgeInsets.fromLTRB(18, 14, 10, 16),
                       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                         Row(children: [
+                          const KindMark.agent(size: 28),
+                          const SizedBox(width: 10),
                           Expanded(child: Text(d.name, style: const TextStyle(fontSize: 17, height: 1.3, fontWeight: FontWeight.w600))),
                           if (_drafts.length > 1) Checkbox(value: d.keep, onChanged: (v) => setState(() => d.keep = v ?? false)) else Icon(_open.contains(d) ? Icons.expand_less : Icons.expand_more, size: 22),
                         ]),

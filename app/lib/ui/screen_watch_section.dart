@@ -9,6 +9,7 @@ import '../state/app_scope.dart';
 import '../state/native_files.dart';
 import '../state/screen_watch.dart';
 import 'theme.dart';
+import 'ask_delete.dart';
 
 class ScreenWatchSection extends StatelessWidget {
   const ScreenWatchSection({super.key});
@@ -107,7 +108,9 @@ class ScreenWatchSection extends StatelessWidget {
                 IconButton(tooltip: tr('Foto ansehen'), icon: const Icon(Icons.image_outlined), onPressed: () => NativeFiles.open(w.hitImage!)),
               w.active
                   ? TextButton(onPressed: () => app.screenWatch.stop(w), child: Text(tr('Stopp')))
-                  : IconButton(tooltip: tr('Entfernen'), icon: const Icon(Icons.close), onPressed: () => app.screenWatch.remove(w)),
+                  : IconButton(tooltip: tr('Entfernen'), icon: const Icon(Icons.close), onPressed: () async {
+                      if (await askDelete(context, '', verb: 'Entfernen')) app.screenWatch.remove(w);
+                    }),
             ]),
           ),
         ),

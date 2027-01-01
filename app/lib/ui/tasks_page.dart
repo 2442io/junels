@@ -14,6 +14,7 @@ import 'theme.dart';
 import 'quick_nav.dart';
 import 'skills_page.dart' show SkillsPage;
 import '../l10n.dart';
+import 'ask_delete.dart';
 
 /// Geplante Aufgaben sind Skills mit Zeitplan → Skills & Abläufe, Tab „Geplant“
 Future<void> openTasks(BuildContext context) =>
@@ -399,6 +400,7 @@ class ActivityPage extends StatelessWidget {
             tooltip: tr('Verlauf leeren'),
             icon: const Icon(Icons.delete_outline),
             onPressed: () async {
+              if (!await askDelete(context, tr('Verlauf'), verb: 'Leeren')) return;
               await app.activity.clear();
               app.refreshUi();
             },

@@ -33,6 +33,7 @@ import 'device_page.dart' show setupMorningBriefing;
 import 'watchlist_page.dart' show showWatchDialog, WatchlistPage;
 import '../l10n.dart';
 import 'model_assign_page.dart';
+import 'ask_delete.dart';
 
 const skillIcons = <String, IconData>{
   'auto_awesome': Icons.auto_awesome,
@@ -1086,10 +1087,13 @@ class _SkillEditorState extends State<SkillEditor> {
               },
             ),
             TextButton(
-              onPressed: () => setState(() {
-                s.macro = [];
-                s.macroParams = {};
-              }),
+              onPressed: () async {
+                if (!await askDelete(context, tr('Aufgezeichnete Schritte'), verb: 'Entfernen') || !mounted) return;
+                setState(() {
+                  s.macro = [];
+                  s.macroParams = {};
+                });
+              },
               child: Text(tr('Entfernen')),
             ),
           ],
@@ -1519,6 +1523,7 @@ class _SkillEditorState extends State<SkillEditor> {
                 icon: const Icon(Icons.link_off, size: 18),
                 label: Text(tr('Ablauf entfernen')),
                 onPressed: () async {
+                  if (!await askDelete(context, wf.name, verb: 'Entfernen')) return;
                   await app.flows.remove(wf);
                   if (mounted) setState(() => s.flowId = null);
                 },
@@ -1569,7 +1574,9 @@ class _SkillEditorState extends State<SkillEditor> {
                 trailing: IconButton(
                   tooltip: tr('Entfernen'),
                   icon: const Icon(Icons.delete_outline),
-                  onPressed: () => setState(() => s.files.remove(f)),
+                  onPressed: () async {
+                    if (await askDelete(context, f, verb: 'Entfernen') && mounted) setState(() => s.files.remove(f));
+                  },
                 ),
               ),
             Align(
@@ -1954,7 +1961,9 @@ class _TeamLibraryState extends State<_TeamLibrary> {
                                 IconButton(
                                   tooltip: tr('Aus der Bibliothek entfernen'),
                                   icon: const Icon(Icons.delete_outline),
-                                  onPressed: () => _load({'op': 'remove', 'id': it['id']}),
+                                  onPressed: () async {
+                                    if (await askDelete(context, '${it['name'] ?? ''}', verb: 'Entfernen', detail: 'Andere können es dann nicht mehr übernehmen.')) await _load({'op': 'remove', 'id': it['id']});
+                                  },
                                 ),
                               _busy == '${it['id']}'
                                   ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))

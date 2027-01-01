@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../state/app_scope.dart';
 import 'theme.dart';
 import 'quick_nav.dart';
+import 'ask_delete.dart';
 
 Future<void> openSetups(BuildContext context) =>
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SetupsPage()));
@@ -143,6 +144,7 @@ class SetupsPage extends StatelessWidget {
                               case 'update':
                                 await app.saveSetup(e.key);
                               case 'delete':
+                                if (!context.mounted || !await askDelete(context, e.key)) return;
                                 await app.deleteSetup(e.key);
                             }
                           },

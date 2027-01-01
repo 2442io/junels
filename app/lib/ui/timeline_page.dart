@@ -19,6 +19,7 @@ import 'quick_nav.dart';
 import 'quick_sheet.dart' show NextThing, nextThings, snoozeChoices, snoozeTime;
 import 'sidebar.dart' show showChatMenu;
 import 'theme.dart';
+import 'ask_delete.dart';
 
 /// Über alles suchen: der Zeitlauf mit offenem Suchfeld.
 Future<void> openHistory(BuildContext context) =>
@@ -646,7 +647,9 @@ class _TimelineBodyState extends State<TimelineBody> {
         ),
       if (!i.archived) TextButton(style: style(), onPressed: () => n.toggleRead(i), child: Text(tr(i.read ? 'Als ungelesen markieren' : 'Als gelesen markieren'))),
       TextButton(style: style(), onPressed: () => i.archived ? n.restore(i) : n.archive(i), child: Text(tr(i.archived ? 'Wiederherstellen' : 'Archivieren'))),
-      TextButton(style: style(), onPressed: () => n.remove(i), child: Text(tr('Löschen'))),
+      TextButton(style: style(), onPressed: () async {
+            if (await askDelete(context, i.title)) n.remove(i);
+          }, child: Text(tr('Löschen'))),
     ]);
   }
 

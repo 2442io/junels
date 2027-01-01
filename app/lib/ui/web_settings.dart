@@ -11,6 +11,7 @@ import '../data/models.dart';
 import '../state/app_scope.dart';
 import 'quick_nav.dart';
 import 'theme.dart';
+import 'ask_delete.dart';
 
 Future<void> openMyData(BuildContext context) =>
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MyDataPage()));
@@ -266,7 +267,8 @@ class _MyDataPageState extends State<MyDataPage> {
             subtitle: Text(data[k] ?? ''),
             trailing: IconButton(
               icon: const Icon(Icons.delete_outline),
-              onPressed: () {
+              onPressed: () async {
+                if (!await askDelete(context, k.substring(6)) || !mounted) return;
                 setState(() => data.remove(k));
                 _saveNow();
               },
@@ -399,7 +401,8 @@ class _SitePolicyPageState extends State<SitePolicyPage> {
                   IconButton(
                     tooltip: 'Regel entfernen',
                     icon: const Icon(Icons.delete_outline),
-                    onPressed: () {
+                    onPressed: () async {
+                      if (!await askDelete(context, h, verb: 'Entfernen', detail: 'Für diese Seite gelten dann wieder die allgemeinen Regeln.') || !mounted) return;
                       setState(() => pol.sites.remove(h));
                       _save();
                     },

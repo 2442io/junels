@@ -25,6 +25,7 @@ import 'monitor_page.dart';
 import 'quick_nav.dart';
 import 'screen_watch_section.dart';
 import 'answer_views.dart' show OutputViewField;
+import 'ask_delete.dart';
 
 String _two(int v) => v.toString().padLeft(2, '0');
 
@@ -945,7 +946,8 @@ class _FlowEditorState extends State<FlowEditor> with SingleTickerProviderStateM
                   onRepair: () => _repair(app, wf, sel),
                   onRunFrom: () => startFlow(context, wf, startAt: sel.id),
                   onClose: () => setState(() => _selected = null),
-                  onDelete: () {
+                  onDelete: () async {
+                    if (!await askDelete(context, '', detail: 'Der Baustein und seine Verbindungen werden gelöscht.') || !mounted) return;
                     wf.remove(sel.id);
                     _save(app, wf);
                     setState(() => _selected = null);
@@ -2474,10 +2476,13 @@ class _NodeInspectorState extends State<_NodeInspector> {
                   ),
                   IconButton(
                     tooltip: 'Entfernen',
-                    onPressed: () => setState(() {
-                      list.removeAt(i);
-                      widget.onChanged();
-                    }),
+                    onPressed: () async {
+                      if (!await askDelete(context, '${list[i]['name'] ?? ''}', verb: 'Entfernen') || !mounted) return;
+                      setState(() {
+                        list.removeAt(i);
+                        widget.onChanged();
+                      });
+                    },
                     icon: const Icon(Icons.close, size: 18),
                   ),
                 ]),

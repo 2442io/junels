@@ -11,6 +11,7 @@ import '../state/app_scope.dart';
 import '../state/native_files.dart';
 import 'theme.dart';
 import 'quick_nav.dart';
+import 'ask_delete.dart';
 
 Future<void> openAppsPage(BuildContext context) =>
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AppsPage()));
@@ -174,7 +175,9 @@ class _AppsPageState extends State<AppsPage> {
                           IconButton(
                             tooltip: 'Entfernen',
                             icon: const Icon(Icons.delete_outline),
-                            onPressed: () => app.saveAllowedApps([for (final x in list) if (x.id != a.id) x]),
+                            onPressed: () async {
+                              if (await askDelete(context, a.name, verb: 'Entfernen', detail: 'Belvin darf diese App dann nicht mehr öffnen oder bedienen.')) app.saveAllowedApps([for (final x in list) if (x.id != a.id) x]);
+                            },
                           ),
                         ]),
                         SwitchListTile(

@@ -10,6 +10,7 @@ import '../l10n.dart';
 import '../state/app_scope.dart';
 import 'theme.dart';
 import 'quick_nav.dart';
+import 'ask_delete.dart';
 
 Future<void> openDesigns(BuildContext context) =>
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DesignsPage()));
@@ -150,6 +151,7 @@ class DesignsPage extends StatelessWidget {
                             await Navigator.of(context).push(MaterialPageRoute(builder: (_) => DesignEditor(existing: u)));
                           }
                         case 'delete':
+                          if (!context.mounted || !await askDelete(context, u.name)) return;
                           await app.removeDesign(u.id);
                       }
                     },
