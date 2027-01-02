@@ -15,6 +15,10 @@ import 'quick_nav.dart';
 import 'ask_delete.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.278.1', [
+    'Abläufe und Routinen arbeiten nicht mehr mit einem fremden Agent: Ohne eigenen Agent übernahmen sie den Standard oder den des offenen Chats. So fragte ein Behörden-Agent bei den Tech-News nach dem Bescheid',
+    'Ein Schritt ohne Auftrag nimmt seinen Titel als Auftrag. Kommen nur Rückfragen statt eines Ergebnisses, versucht es Belvin einmal neu',
+  ]),
   ('1.278.0', [
     'Leitung und Mitglieder sind gleich: Jeder lässt sich austauschen, bearbeiten und klonen, über „⋮“ in der Zeile oder oben auf seiner Seite. Klonen geht auch, wenn das Team voll ist',
     'Auch Belvin als Leitung lässt sich einstellen: Schreib dazu, wie er dieses Team leiten soll. Ein Klon von ihm wird ein eigener Agent',

@@ -1382,7 +1382,9 @@ class FlowService {
         // Ohne Eingabe bleibt {{vorher}} leer (sonst würde „Gestartet …“ z. B. zur Suchanfrage)
         return input;
       case FlowNodeType.agent:
+        // Schritt ohne Auftrag (nur ein Titel wie „Tech-News suchen“): der Titel ist der Auftrag
         var prompt = Workflow.fill(n.str('prompt'), vars);
+        if (n.str('prompt').trim().isEmpty) prompt = flowStepTask(wf.name, n.title);
         if (!n.str('prompt').contains('{{') && prevText.trim().isNotEmpty) prompt = '$prompt\n\nErgebnis des vorigen Schritts:\n$prevText';
         final quiet = n.config['quiet'] == true && n.config['job'] != true;
         if (quiet) prompt = quietPrompt(prompt, n.config);
@@ -1720,6 +1722,9 @@ String textStepFallback(String prev, {bool english = false}) =>
 bool asksForInput(String answer, String task) {
   final a = answer.trim();
   if (a.isEmpty || a.length > 1500) return false;
+  // Nichts als Rückfragen: Jede Zeile endet mit „?“, und der Auftrag wollte keine Fragen
+  final lines = [for (final l in a.split('\n')) if (l.trim().isNotEmpty) l.trim()];
+  if (lines.length >= 2 && lines.every((l) => l.endsWith('?') || l.endsWith(':')) && !RegExp(r'\b(fragen|quiz|questions?|interview)\b', caseSensitive: false).hasMatch(task)) return true;
   // Der Auftrag will selbst so einen Text (Brief, Mail)
   if (RegExp(r'\b(schreib|verfass|formulier|entwirf|entwurf|write|draft)', caseSensitive: false).hasMatch(task)) return false;
   final wants = RegExp(
@@ -1729,6 +1734,13 @@ bool asksForInput(String answer, String task) {
       caseSensitive: false);
   final waits = RegExp(r'\bsobald (du|ich|sie|das|die|der|es)\b|\b(lege|fange|starte|beginne) ich (sofort |gleich )?(los|an)?\b|\bwerde ich (sofort|dann|es|ihn|das)\b|\bich bin [^.!?\n]{0,40}bereit\b|\bonce you\b|\bi.m ready\b|\bi will then\b', caseSensitive: false);
   return wants.hasMatch(a) && waits.hasMatch(a);
+}
+
+/// Auftrag für einen Schritt, in den niemand einen geschrieben hat.
+String flowStepTask(String flow, String title) {
+  final t = title.trim();
+  final what = t.isEmpty || RegExp(r'^(agent|ki-agent|schritt|neuer schritt)\b', caseSensitive: false).hasMatch(t) ? flow.trim() : t;
+  return isEnglish ? 'Do this now: $what. It is part of “${flow.trim()}”. Deliver the result directly.' : 'Erledige jetzt: $what. Das gehört zu „${flow.trim()}“. Liefere direkt das Ergebnis.';
 }
 
 /// Geht es um Neuigkeiten, für die es eine Quelle geben muss?

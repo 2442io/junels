@@ -9,6 +9,7 @@ import 'dart:math' as math;
 
 import 'package:agent_engine/agent_engine.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show FilteringTextInputFormatter;
 
 import '../l10n.dart';
 import '../data/models.dart';
@@ -1547,7 +1548,14 @@ class _NameFieldState extends State<_NameField> {
   @override
   Widget build(BuildContext context) => TextField(
         controller: _c,
-        style: Theme.of(context).textTheme.titleMedium,
+        // langer Name: zweite Zeile statt abgeschnitten
+        minLines: 1,
+        maxLines: MediaQuery.sizeOf(context).width < 700 ? 2 : 1,
+        textInputAction: TextInputAction.done,
+        inputFormatters: [FilteringTextInputFormatter.singleLineFormatter],
+        style: MediaQuery.sizeOf(context).width < 700
+            ? Theme.of(context).textTheme.titleSmall?.copyWith(height: 1.2)
+            : Theme.of(context).textTheme.titleMedium,
         decoration: const InputDecoration(
           filled: false,
           isDense: true,
@@ -3090,11 +3098,18 @@ class _StepList extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
                 Flexible(child: Text(n.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.titleSmall)),
-                const SizedBox(width: 6),
-                Text(tr(n.type.label), style: t.labelSmall?.copyWith(color: c.faint)),
+                // steht die Art schon im Titel („Push-Benachrichtigung“), nicht noch einmal
+                if (!n.title.toLowerCase().contains(tr(n.type.label).toLowerCase())) ...[
+                  const SizedBox(width: 6),
+                  Text(tr(n.type.label), maxLines: 1, style: t.labelSmall?.copyWith(color: c.faint)),
+                ],
+                const SizedBox(width: 8),
               ]),
               const SizedBox(height: 2),
-              Text(n.summary.isEmpty ? _nodeHint(n.type) : flowSummary(n),
+              Text(
+                  n.type == FlowNodeType.agent && n.str('prompt').trim().isEmpty
+                      ? tr('Noch kein Auftrag. Belvin nimmt den Titel als Auftrag.')
+                      : (n.summary.isEmpty ? _nodeHint(n.type) : flowSummary(n)),
                   maxLines: 2, overflow: TextOverflow.ellipsis, style: t.bodySmall?.copyWith(color: c.muted)),
               if (err != null)
                 Padding(
