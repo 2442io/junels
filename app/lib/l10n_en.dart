@@ -2191,7 +2191,6 @@ const enStrings = <String, String>{
   'Diesmal gibt es nichts zu tun.': 'Nothing to do this time.',
   'Im Teambereich nachlesen': 'Read it in the team area',
   '1 Auftrag starten': 'Start 1 task',
-  'Aufträge starten': 'tasks: start',
   'Todos übernehmen': 'Add to-dos',
   'gestartet': 'started',
   'Auswählen, was startet': 'Choose what starts',

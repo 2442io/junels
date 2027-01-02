@@ -535,11 +535,11 @@ class _StandupPageState extends State<StandupPage> {
     final n = t.speaker;
     final (head, sub) = switch (t.phase) {
       TalkPhase.goal => ('$n ${tr('fragt dich')}', t.hears ? tr('Sag das Ziel in einem Satz') : tr('Tippe das Ziel ein')),
-      TalkPhase.goalCheck => ('$n ${tr('wartet auf dich')}', tr('Sag „ja“ oder „noch einmal“')),
+      TalkPhase.goalCheck => (isEnglish ? '$n is waiting for you' : '$n wartet auf dich', tr('Sag „ja“ oder „noch einmal“')),
       TalkPhase.wait => (tr('Einen Moment'), t.app.standupParallel ? tr('Alle bereiten sich gleichzeitig vor') : tr('Am Gerät bereitet sich einer nach dem anderen vor')),
       TalkPhase.speak => ('$n ${tr('spricht')}', t.hears ? tr('Sag einen Namen, um dazwischenzureden') : tr('Tippe auf Unterbrechen, um etwas zu sagen')),
       TalkPhase.listen => ('$n ${tr('hört zu')}', t.hears ? tr('Sprich, oder sag „weiter“') : tr('Tippe, oder geh weiter')),
-      TalkPhase.decide => ('$n ${tr('wartet auf dich')}', (t.report?.options ?? const []).isEmpty ? tr('Sag, wie du entscheidest') : t.hears ? tr('Sag deine Wahl oder tippe eine an') : tr('Tippe eine an')),
+      TalkPhase.decide => (isEnglish ? '$n is waiting for you' : '$n wartet auf dich', (t.report?.options ?? const []).isEmpty ? tr('Sag, wie du entscheidest') : t.hears ? tr('Sag deine Wahl oder tippe eine an') : tr('Tippe eine an')),
       TalkPhase.think => ('$n ${tr('denkt nach')}', t.app.standupParallel ? '' : tr('Antwortet, sobald das Modell frei ist')),
       TalkPhase.noted => (tr('Notiert'), t.hears ? tr('Sag „weiter“, dann geht es weiter') : ''),
       _ => ('$n ${tr('fasst zusammen')}', ''),
@@ -767,7 +767,7 @@ class _StandupTakeawayState extends State<StandupTakeaway> {
                       child: FilledButton(
                         style: standupButton(go > 0 ? AppColors.call : c.mint, AppColors.onCall),
                         onPressed: _busy || (go > 0 && app.running) ? null : (go + mine == 0 ? () => Navigator.of(context).pop() : start),
-                        child: _fit(go == 1 ? tr('1 Auftrag starten') : go > 1 ? '$go ${tr('Aufträge starten')}' : mine > 0 ? tr('Todos übernehmen') : tr('Fertig')),
+                        child: _fit(go == 1 ? tr('1 Auftrag starten') : go > 1 ? (isEnglish ? 'Start $go tasks' : '$go Aufträge starten') : mine > 0 ? tr('Todos übernehmen') : tr('Fertig')),
                       ),
                     ),
                   ]),
