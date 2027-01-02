@@ -15,6 +15,11 @@ import 'quick_nav.dart';
 import 'ask_delete.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.279.0', [
+    'Standup mit deinem Team: Jeder berichtet mit eigener Stimme, du redest dazwischen, entscheidest und vergibst Aufträge. Danach steht alles im Teambereich, mit dem Zeichen Voice',
+    'Ziel des Teams: einmal unter Regeln festlegen, dann berichtet jeder, was dafür zählt. Vor jedem Standup wählst du das Thema für heute',
+    'Auf Wunsch läuft das Standup zu fester Zeit still als Bericht. Jeden Team-Bericht kannst du auch mit Stimme durchgehen',
+  ]),
   ('1.278.1', [
     'Abläufe und Routinen arbeiten nicht mehr mit einem fremden Agent: Ohne eigenen Agent übernahmen sie den Standard oder den des offenen Chats. So fragte ein Behörden-Agent bei den Tech-News nach dem Bescheid',
     'Ein Schritt ohne Auftrag nimmt seinen Titel als Auftrag. Kommen nur Rückfragen statt eines Ergebnisses, versucht es Belvin einmal neu',

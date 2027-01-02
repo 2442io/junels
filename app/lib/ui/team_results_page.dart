@@ -10,12 +10,15 @@ import '../state/agent_teams.dart';
 import '../state/app_controller.dart';
 import '../state/app_scope.dart';
 import '../state/changes.dart' show DiffKind;
+import '../state/standup.dart';
 import '../state/step_help.dart';
 import '../state/team_check.dart';
 import '../state/team_reports.dart';
 import 'agent_team_page.dart' show TeamAreaPage, openTeamOrder;
 import 'markdown_lite.dart';
+import 'quick_menu.dart' show areaVoice, onArea;
 import 'quick_nav.dart';
+import 'standup_page.dart';
 import 'step_help_sheet.dart';
 import 'team_report_page.dart';
 import 'team_wheel.dart';
@@ -152,16 +155,25 @@ class TeamTopicRow extends StatelessWidget {
     final before = n < 2 ? null : scoreOf(topic.runs[n - 2]);
     final now = topic.score;
     final change = before == null || now == null ? null : now - before;
+    final standup = Standup.fromJson(topic.latest['standup']);
     return Panel(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
       color: selected ? c.mint.withValues(alpha: 0.18) : null,
       onTap: onTap,
       child: Row(children: [
-        ScoreRing(now),
+        if (standup == null)
+          ScoreRing(now)
+        else
+          Container(
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(shape: BoxShape.circle, color: standup.voice ? areaVoice : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.16)),
+            child: Icon(standup.voice ? Icons.graphic_eq : Icons.article_outlined, size: 23, color: standup.voice ? onArea : null),
+          ),
         const SizedBox(width: 14),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(topic.task, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, height: 1.3)),
+            Text(standup == null ? topic.task : standupTitle(standup), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, height: 1.3)),
             const SizedBox(height: 3),
             Text(
               [
@@ -169,6 +181,11 @@ class TeamTopicRow extends StatelessWidget {
                 runWhen(topic.at),
                 if (n > 1) '$n ${tr('Versionen')}',
                 if (change != null && change != 0) '${change > 0 ? '+' : ''}$change ${tr('Punkte')}',
+                if (standup != null && end == TeamEnd.ok)
+                  if (standup.voice && (standup.orders.isNotEmpty || standup.decided.isNotEmpty))
+                    [if (standup.orders.isNotEmpty) standup.orders.length == 1 ? tr('1 Auftrag') : '${standup.orders.length} ${tr('Aufträge')}', if (standup.decided.isNotEmpty) standup.decided.length == 1 ? tr('1 Entscheidung') : '${standup.decided.length} ${tr('Entscheidungen')}'].join(', ')
+                  else
+                    standupSummary(standup),
                 if (end != TeamEnd.ok) end == TeamEnd.stopped ? tr('gestoppt') : tr('abgebrochen'),
               ].join(' · '),
               maxLines: 2,
@@ -177,6 +194,7 @@ class TeamTopicRow extends StatelessWidget {
             ),
           ]),
         ),
+        if (standup?.voice ?? false) const Padding(padding: EdgeInsets.only(left: 8), child: VoiceBadge()),
       ]),
     );
   }
@@ -251,6 +269,7 @@ class _TeamTopicViewState extends State<TeamTopicView> {
           final chat = app.conversations.where((x) => x.id == run.chatId).firstOrNull;
           if (chat != null) fillTeamReports(run, chat.entries);
         }
+        if (live == null && run.standup != null && run.end == TeamEnd.ok) return StandupReadView(key: ValueKey('standup-${run.id}'), team: team, run: run, embedded: widget.embedded);
         final seats = seatsOfRun(app, run);
         final at = (_seat ?? [for (var i = 0; i < run.seats.length; i++) if (run.seats[i].state == 'arbeitet') i].firstOrNull ?? [for (var i = 0; i < run.seats.length; i++) if (run.seats[i].hasReport) i].firstOrNull ?? 0)
             .clamp(0, run.seats.isEmpty ? 0 : run.seats.length - 1);
@@ -407,6 +426,12 @@ class _TeamTopicViewState extends State<TeamTopicView> {
             onPressed: app.running ? null : () => openTeamOrder(context, team.id, basedOnId: run.id),
             icon: const Icon(Icons.replay, size: 19),
             label: Text(tr('Neue Version')),
+          ),
+        if (!live && run.end == TeamEnd.ok && run.seats.any((s) => s.hasReport))
+          OutlinedButton.icon(
+            onPressed: app.running ? null : () => openStandupVoice(context, team.id, run.id),
+            icon: const Icon(Icons.graphic_eq, size: 19),
+            label: Text(tr('Mit Stimme durchgehen')),
           ),
         if (widget.embedded && !live)
           OutlinedButton.icon(

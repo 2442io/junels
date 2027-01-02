@@ -2,6 +2,7 @@
 // Geprüft wird das Verhalten, das im Alltag schon einmal kaputt war.
 
 import 'dart:async';
+import 'package:offline_agent/state/standup.dart';
 import 'package:offline_agent/state/smtp.dart';
 import 'package:offline_agent/state/meeting_notes.dart';
 import 'package:offline_agent/state/timeline.dart';
@@ -347,6 +348,85 @@ void main() {
       expect(actionWaits({'status': 'sent'}), isFalse);
       final c = Conversation(id: 'x', title: 'Mail')..entries.add(ChatEntry(role: 'assistant')..actions.add({'type': 'email', 'status': 'unklar'}));
       expect(chatHint(c), ChatHint.action);
+    });
+  });
+
+  group('Standup', () {
+    test('Bericht lesen', () {
+      final r = parseStandupReport('SAGT: Ich habe drei Rezept-Apps verglichen. Nur eine kann Listen teilen.\n**ERLEDIGT:** Vergleich von drei Apps\nHEUTE: Preise vergleichen\nFRAGE: Welche Fassung nehmen wir? | Kurz und direkt | Mit Geschichte\nBRAUCHT: keine');
+      expect(r.say, 'Ich habe drei Rezept-Apps verglichen. Nur eine kann Listen teilen.');
+      expect(r.done, ['Vergleich von drei Apps']);
+      expect(r.today, ['Preise vergleichen']);
+      expect(r.question, 'Welche Fassung nehmen wir?');
+      expect(r.options, ['Kurz und direkt', 'Mit Geschichte']);
+      expect(r.need, '');
+      // ohne die verlangten Zeilen zählt der Text
+      expect(parseStandupReport('## Bericht\nIch habe nichts Neues. Als Nächstes sehe ich mir die Preise an.').say, 'Ich habe nichts Neues. Als Nächstes sehe ich mir die Preise an.');
+    });
+    test('Abschluss der Leitung', () {
+      final c = parseStandupClose('STAND: Die App ist halb fertig. Es fehlen die Preise.\nAUFTRAG Anna: Nutzung ohne Internet prüfen\n- AUFTRAG Paul: Startseite fertigstellen\nFÜR DICH: Link zur Preisliste schicken');
+      expect(c.stand, 'Die App ist halb fertig. Es fehlen die Preise.');
+      expect(c.orders, [('Anna', 'Nutzung ohne Internet prüfen'), ('Paul', 'Startseite fertigstellen')]);
+      expect(c.todos, ['Link zur Preisliste schicken']);
+    });
+    test('Was du sagst', () {
+      const n = ['Anna', 'Paul', 'Vera'];
+      var h = standupHeard('Anna, schau auch, ob man die Apps ohne Internet nutzen kann.', n, speaker: 1);
+      expect((h.kind, h.who), (HeardKind.order, 0));
+      expect(h.text, startsWith('schau auch'));
+      h = standupHeard('Paul, wie lange brauchst du noch?', n);
+      expect((h.kind, h.who), (HeardKind.question, 1));
+      expect(standupHeard('Okay, weiter.', n).kind, HeardKind.next);
+      expect(standupHeard('Standup beenden', n).kind, HeardKind.finish);
+      expect(standupHeard('Vera!', n).kind, HeardKind.name);
+      expect(standupHeard('Ja, genau', n).kind, HeardKind.yes);
+      const o = ['Kurz und direkt', 'Mit Geschichte'];
+      h = standupHeard('Die kurze, bitte.', n, speaker: 1, deciding: true, options: o);
+      expect((h.kind, h.option), (HeardKind.pick, 0));
+      expect(standupHeard('Die zweite', n, deciding: true, options: o).option, 1);
+    });
+    test('Starte das Standup', () {
+      expect(standupWish('Starte das Standup zum Thema Preise.'), (topic: 'Preise', team: ''));
+      expect(standupWish('Belvin, starte das Standup vom Produkt-Team'), (topic: '', team: 'Produkt-Team'));
+      expect(standupWish('standup'), (topic: '', team: ''));
+      expect(standupWish('standup zum Thema Preise'), (topic: 'Preise', team: ''));
+      expect(standupWish('Start the standup about prices'), (topic: 'prices', team: ''));
+      expect(standupWish('Was ist ein Standup?'), isNull);
+      expect(standupWish('Schreib mir eine Einladung zum Standup am Montag'), isNull);
+      expect(standupWish('Standup Meeting Tools vergleichen'), isNull);
+    });
+    test('Speichern, abgleichen und was offen bleibt', () {
+      final t = AgentTeam(id: 't', name: 'Produkt')..goal = TeamGoal(what: 'App im Store', done: '100 Familien', until: DateTime(2027, 2, 28), ask: [true, true, false, true]);
+      final s = Standup(goal: 'App im Store', voice: true)
+        ..reports['a'] = StandupReport(say: 'Fertig.', question: 'Welche?', options: ['A', 'B'])
+        ..talk.addAll([StandupLine('a', 'Fertig.'), StandupLine('du', 'Die erste', mark: 'Entschieden: A')])
+        ..decided.add(('Welche?', 'A', 'a'))
+        ..orders.add(StandupItem('Preise prüfen', who: 'a'))
+        ..todos.add(StandupItem('Link schicken', on: false));
+      t.addRun((TeamRun('t', 'Standup', [TeamSeat('a', 'Recherche')..state = 'fertig'], id: 'r1')
+            ..standup = s
+            ..phase = TeamPhase.done)
+          .toJson());
+      final back = AgentTeam.fromJson((jsonDecode(jsonEncode(t.toJson())) as Map).cast());
+      expect(back.goal.questions, hasLength(3));
+      expect(back.goal.brief, contains('28.2.2027'));
+      final x = lastStandup(back)!;
+      expect((x.voice, x.talk.last.mark, x.decided.single.$2, x.todos.single.on), (true, 'Entschieden: A', 'A', false));
+      expect(x.waiting, isEmpty);
+      expect(x.open, ['Preise prüfen', 'Link schicken']);
+      final before = standupBefore(back, 'a', nameOf: (_) => 'Anna');
+      expect(before, contains('Anna, du'));
+      expect(before, contains('Welche? → A'));
+      // ein späterer Auftrag steht beim nächsten Mal dabei, mit dem eigenen Beitrag
+      back.addRun((TeamRun('t', 'Preise vergleichen', [TeamSeat('a', 'Recherche')..state = 'fertig'..result = 'Drei Preise gefunden.'], id: 'r2')
+            ..result = 'Alle kosten unter 5 Euro.'
+            ..phase = TeamPhase.done)
+          .toJson());
+      expect(standupBefore(back, 'a'), allOf(contains('Preise vergleichen'), contains('Dein Beitrag: Drei Preise gefunden.')));
+    });
+    test('Auftrag verlangt die vier Fragen und verbietet Erfundenes', () {
+      final p = standupTask(TeamGoal(what: 'App im Store'), topic: 'Preise');
+      expect(p, allOf(contains('ZIEL DES TEAMS: App im Store'), contains('THEMA HEUTE: Preise'), contains('Was steht im Weg?'), contains('Erfinde keinen Fortschritt')));
     });
   });
 

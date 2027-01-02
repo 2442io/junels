@@ -14,7 +14,9 @@ import '../state/timeline.dart' show dayMonth;
 import 'agent_maker_sheet.dart';
 import 'kind_mark.dart';
 import 'profile_editor.dart';
+import 'quick_menu.dart' show areaVoice, onArea;
 import 'quick_nav.dart';
+import 'standup_page.dart';
 import 'team_results_page.dart';
 import 'team_wheel.dart';
 import 'theme.dart';
@@ -97,6 +99,9 @@ class _TeamAreaPageState extends State<TeamAreaPage> {
   late int _tab = widget.tab;
   String _q = '';
   bool _best = false, _all = false;
+
+  /// Berichte: 0 alle, 1 Voice, 2 Aufträge
+  int _kind = 0;
   (String, String)? _picked; // gewählter Bericht am Mac: Team, Wurzel
 
   void _open(AgentTeam t, {int? tab}) => setState(() {
@@ -210,6 +215,7 @@ class _TeamAreaPageState extends State<TeamAreaPage> {
     final q = _q.trim().toLowerCase();
     final out = [
       for (final x in teamTopics(_all ? app.teams.teams : [team]))
+        if (_kind == 0 || (_kind == 1 ? x.latest['standup'] is Map && (x.latest['standup'] as Map)['voice'] == true : x.latest['standup'] is! Map))
         if (q.isEmpty || x.task.toLowerCase().contains(q) || x.team.name.toLowerCase().contains(q) || '${x.latest['result']}'.toLowerCase().contains(q)) x
     ];
     if (_best) out.sort((a, b) => (b.score ?? -1).compareTo(a.score ?? -1));
@@ -274,14 +280,27 @@ class _TeamAreaPageState extends State<TeamAreaPage> {
           ]);
         }),
       const SizedBox(height: 10),
-      SizedBox(
-        height: 54,
-        child: FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: AppColors.call, foregroundColor: AppColors.onCall, shape: const StadiumBorder(), textStyle: const TextStyle(fontFamily: Ui.font, fontSize: 16, fontWeight: FontWeight.w600)),
-          onPressed: seats.isEmpty || app.running ? null : () => openTeamOrder(context, team.id),
-          child: Text(seats.isEmpty ? tr('Füge zuerst Mitglieder hinzu') : tr('Auftrag geben')),
-        ),
-      ),
+      // Ein Team, zwei Wege: besprechen oder beauftragen
+      if (seats.isEmpty)
+        FilledButton(style: standupButton(AppColors.call, AppColors.onCall), onPressed: null, child: Text(tr('Füge zuerst Mitglieder hinzu')))
+      else
+        Row(children: [
+          Expanded(
+            child: FilledButton(
+              style: standupButton(areaVoice, onArea),
+              onPressed: live != null ? null : () => openStandupStart(context, team.id),
+              child: FittedBox(fit: BoxFit.scaleDown, child: Text(tr('Standup starten'), maxLines: 1)),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: FilledButton(
+              style: standupButton(AppColors.call, AppColors.onCall),
+              onPressed: app.running ? null : () => openTeamOrder(context, team.id),
+              child: FittedBox(fit: BoxFit.scaleDown, child: Text(tr('Auftrag geben'), maxLines: 1)),
+            ),
+          ),
+        ]),
       const SizedBox(height: 12),
       PillTabs(names: [tr('Berichte'), tr('Mitglieder'), tr('Regeln')], at: _tab, onPick: (i) => setState(() => _tab = i)),
       const SizedBox(height: 14),
@@ -324,6 +343,12 @@ class _TeamAreaPageState extends State<TeamAreaPage> {
             ]),
           ),
         ),
+      if (every.any((x) => x.latest['standup'] is Map)) ...[
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final (i, n) in [tr('Alle'), 'Voice', tr('Aufträge')].indexed) ChoiceChip(label: Text(n), selected: _kind == i, showCheckmark: false, onSelected: (_) => setState(() => _kind = i)),
+        ]),
+        const SizedBox(height: 10),
+      ],
       if (every.length > 5 || others || _all || _q.isNotEmpty) ...[
         if (every.length > 5 || _q.isNotEmpty) ...[
           TextField(
@@ -353,7 +378,7 @@ class _TeamAreaPageState extends State<TeamAreaPage> {
       if (topics.isEmpty && live == null)
         Padding(
           padding: const EdgeInsets.all(8),
-          child: Text(_q.isNotEmpty ? tr('Nichts gefunden.') : tr('Noch keine Berichte. Gib dem Team einen Auftrag, das Ergebnis steht dann hier.'), style: t.bodyMedium),
+          child: Text(_q.isNotEmpty || _kind != 0 ? tr('Nichts gefunden.') : tr('Noch keine Berichte. Gib dem Team einen Auftrag, das Ergebnis steht dann hier.'), style: t.bodyMedium),
         ),
     ];
   }
@@ -477,7 +502,28 @@ class _TeamAreaPageState extends State<TeamAreaPage> {
     Widget title(String s) => Padding(padding: const EdgeInsets.fromLTRB(4, 16, 4, 8), child: Text(s, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)));
     Widget line(IconData icon, String s, VoidCallback onTap, {Color? color}) =>
         ListTile(minTileHeight: 54, leading: Icon(icon, size: 21, color: color), title: Text(s, style: TextStyle(fontSize: 16, color: color)), onTap: onTap);
+    final plan = app.standupPlan(team);
     return [
+      Panel(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Column(children: [
+          ListTile(
+            minTileHeight: 62,
+            title: Text(tr('Ziel des Teams'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+            subtitle: Text(team.goal.isSet ? goalLine(team.goal) : tr('Noch keines. Dazu berichtet jeder im Standup.'), maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, height: 1.4)),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => TeamGoalPage(teamId: team.id))),
+          ),
+          ListTile(
+            minTileHeight: 62,
+            title: const Text('Standup', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+            subtitle: Text('${tr('Auf Zuruf')}${plan == null ? '' : ', ${tr('und')} ${plan.scheduleLabel}'}', style: const TextStyle(fontSize: 15, height: 1.4)),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => StandupPlanPage(teamId: team.id))),
+          ),
+        ]),
+      ),
+      const SizedBox(height: 14),
       _WayPicker(
         way: team.way,
         locked: locked,

@@ -8,7 +8,7 @@ from PIL import Image
 src, dst = sys.argv[1], sys.argv[2]
 # nur die Bilder, die die Webseite zeigt (Site.php: home)
 NAMES = ['m_start', 'm_way', 'm_quick', 'm_pilot_report', 'm_weather', 'm_chat', 'm_cards', 'm_results',
-         'm_tasks', 'm_flow', 'm_watch', 'm_skills', 'm_talk', 'm_guide', 'm_team', 'm_desktop_start', 'm_desktop_guide', 'm_desktop_agent']
+         'm_tasks', 'm_flow', 'm_watch', 'm_skills', 'm_talk', 'm_guide', 'm_team', 'm_standup', 'm_desktop_start', 'm_desktop_guide', 'm_desktop_agent']
 for f in os.listdir(dst):
     if f.startswith('m_') and f.endswith('.webp') and not f.startswith('m_over'):  # m_over kommt aus dem Hände-Test (Emulator)
         os.remove(os.path.join(dst, f))

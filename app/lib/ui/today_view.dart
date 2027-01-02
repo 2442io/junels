@@ -30,6 +30,7 @@ import 'theme.dart';
 import 'weather_card.dart';
 import 'web_settings.dart';
 import 'ask_delete.dart';
+import 'standup_page.dart' show StandupCard;
 
 class TodayPanel extends StatelessWidget {
   const TodayPanel({super.key, required this.app, required this.greet, this.compact = false, this.wide = false});
@@ -224,6 +225,7 @@ class TodayPanel extends StatelessWidget {
       // Das eine, das dich als Nächstes braucht; der Rest klappt auf
       if (need.isNotEmpty && !thread) BoardSection(key: const ValueKey('need'), title: tr('Wartet auf dich'), items: need, card: card, first: 1, bare: true),
       if (first.isNotEmpty && !needsModel && need.isNotEmpty && !thread) gap(FirstStepsCard(app: app, steps: first)),
+      if (!thread) StandupCard(app: app),
       if (thread) DayThread(
           app: app,
           items: items,

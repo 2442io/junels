@@ -263,6 +263,9 @@ class SpeechOutput {
     }
   }
 
+  /// Meldet jeden Satz, sobald er an der Reihe ist (Text zum Mitlesen).
+  void Function(String sentence)? onSentence;
+
   /// Zuletzt gesprochene Sätze (für die Echo-Erkennung: das Mikrofon hört den Lautsprecher mit).
   final _spoken = <(DateTime, String)>[];
   List<String> recentSpoken([Duration within = const Duration(seconds: 40)]) {
@@ -605,6 +608,7 @@ class SpeechOutput {
       final item = _queue.removeAt(0);
       _current = item.text;
       _skipCurrent = false;
+      onSentence?.call(item.text);
       final clipF = item.clip ??= _synth(item.text, part: item.part);
       // nächste Sätze schon erzeugen, während dieser spielt
       _prefetch();
