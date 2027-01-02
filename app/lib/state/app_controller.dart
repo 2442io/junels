@@ -54,6 +54,7 @@ import 'skills.dart';
 import 'step_help.dart';
 import 'agent_maker.dart';
 import 'agent_teams.dart';
+import 'standup.dart';
 import 'team_reports.dart';
 import 'team_check.dart';
 import 'transcriber.dart';

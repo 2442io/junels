@@ -15,6 +15,7 @@ import 'package:offline_agent/data/agent_face.dart';
 import 'package:offline_agent/ui/team_wheel.dart';
 import 'package:offline_agent/ui/markdown_lite.dart';
 import 'package:offline_agent/state/agent_teams.dart';
+import 'dart:async';
 import 'dart:io';
 
 import 'package:agent_engine/agent_engine.dart';
