@@ -2120,6 +2120,21 @@ void main() {
           draft: Skill(id: 'u-new', name: 'News: KI', instructions: 'Die wichtigsten KI-News in 5 Punkten', auto: false, output: 'cards'),
           plan: (kind: ScheduleKind.weekdays, hour: 7, minute: 30, weekday: 1))),
       'flows': (const Size(412, 1700), const FlowsPage()),
+      'flow_lang': (const Size(412, 800), Builder(builder: (_) {
+        if (!app.flows.flows.any((f) => f.id == 'f9')) {
+          final w = Workflow(id: 'f9', name: 'Tägliche Tech-News Zusammenfassung');
+          w.nodes.addAll([
+            FlowNode(id: 'a', type: FlowNodeType.trigger, title: 'Tägliche Zeitplanung', config: {'mode': 'schedule', 'hour': 7, 'minute': 0, 'days': 'daily'}),
+            FlowNode(id: 'b', type: FlowNodeType.agent, title: 'Tech-News Suchen'),
+            FlowNode(id: 'c', type: FlowNodeType.notify, title: 'Push-Benachrichtigung', config: {'title': 'News', 'text': '{{vorher}}'}),
+          ]);
+          w.connect('a', 'b');
+          w.connect('b', 'c');
+          app.flows.flows.add(w);
+          app.flows.state['f9'] = {'a': 'done', 'b': 'done', 'c': 'done'};
+        }
+        return const FlowEditor(id: 'f9');
+      })),
       'flow_editor': (const Size(412, 1700), const FlowEditor(id: 'f1')),
       'watch': (const Size(412, 1700), const WatchlistPage()),
       'watch_detail': (const Size(412, 1700), const WatchDetailPage(id: 'w1')),

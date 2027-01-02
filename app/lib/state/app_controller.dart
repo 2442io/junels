@@ -3947,7 +3947,9 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     // [hub]: Die Rolle läuft als Skill der Leitung – gleiches Gespräch, gleiche Leitung, dazu die Anleitung und nur die
     // Werkzeuge dieser Rolle. [m] null = die Leitung arbeitet ganz ohne Rolle.
     Future<String> memberWork(AgentBackend eng, TeamMember? m, String sub, {List<ChatMessage>? hub, TeamSeat? seat}) async {
-      final p = m == null ? (leadProfile ?? activeProfile) : profileOf(m);
+      final p = m == null
+          ? (leadProfile ?? profiles.where((x) => x.id == 'assistant').firstOrNull ?? activeProfile) // Belvin selbst, nicht der Agent des offenen Chats
+          : profileOf(m);
       final can = m?.can ?? const <String>[];
       final duty = m == null ? '' : teamDuty(m);
       final ctx = ctxFor(p.internet == true);

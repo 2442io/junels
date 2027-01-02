@@ -2116,6 +2116,7 @@ const enStrings = <String, String>{
   'Team-Ergebnisse gehen beim Abgleich nicht mehr verloren. Fehlende holt Belvin aus dem Chat in den Verlauf zurück': 'Team results no longer get lost during sync. Belvin restores missing ones from the chat into the history',
   'Abläufe und Routinen arbeiten nicht mehr mit einem fremden Agent: Ohne eigenen Agent übernahmen sie den Standard oder den des offenen Chats. So fragte ein Behörden-Agent bei den Tech-News nach dem Bescheid': 'Workflows and routines no longer run with the wrong agent: without one of their own they took the default or the one of the open chat. That is how an authorities agent asked for a letter when it should report tech news',
   'Ein Schritt ohne Auftrag nimmt seinen Titel als Auftrag. Kommen nur Rückfragen statt eines Ergebnisses, versucht es Belvin einmal neu': 'A step without a task uses its title as the task. If only questions come back instead of a result, Belvin tries once more',
+  'Noch kein Auftrag. Belvin nimmt den Titel als Auftrag.': 'No task yet. Belvin uses the title as the task.',
   'Mac steuern': 'Control Mac',
   'Klickt und tippt in deinen Programmen': 'Clicks and types in your programs',
   'einrichten': 'set up',
