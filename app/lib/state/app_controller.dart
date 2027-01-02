@@ -1308,6 +1308,12 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Profil des Chats, der gerade bearbeitet wird (beim Senden) bzw. angezeigt wird.
   AgentProfile get activeProfile {
+    // Abläufe und Routinen ohne eigenen Agent: immer der allgemeine – nie der Spezialist, der gerade Standard oder im
+    // offenen Chat eingestellt ist (sonst fragt der Behörden-Agent bei den Tech-News nach dem Bescheid).
+    if (Zone.current[#agentProfile] case final String id) {
+      final p = profiles.where((p) => p.id == id).firstOrNull;
+      if (p != null) return p;
+    }
     if (running && _sendConv != null && (runningConvId == null || runningConvId == _sendConv!.id)) return profileFor(_sendConv);
     final id = running ? (runningConvId ?? current?.id) : current?.id;
     final c = id == null ? null : conversations.where((x) => x.id == id).firstOrNull;
@@ -10343,6 +10349,9 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     });
   }
 
+  /// Was ohne dich läuft, arbeitet als allgemeiner Assistent (gilt für alles, was [job] anstößt).
+  Future<T> asGeneral<T>(Future<T> Function() job) => runZoned(job, zoneValues: {#agentProfile: 'assistant'});
+
   /// Agenten-Auftrag aus einem Prozess (mit Werkzeugen).
   Future<String> automationAgent(String prompt,
       {required bool allowInternet,
@@ -10359,7 +10368,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       bool noTools = false,
       bool withBrowser = false,
       List<String> knowledge = const []}) async {
-    Future<String> go(String prompt) => _automationRun(prompt,
+    Future<String> go(String prompt) => asGeneral(() => _automationRun(prompt,
         allowInternet: allowInternet,
         conv: conv,
         entry: entry,
@@ -10373,7 +10382,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         budget: budget,
         noTools: noTools,
         withBrowser: withBrowser,
-        knowledge: knowledge);
+        knowledge: knowledge));
     var out = await go(prompt);
     // Niemand sitzt davor: Bittet das Modell um ein Dokument oder eine Angabe, hat es den Auftrag nicht verstanden
     if (!withBrowser && asksForInput(out, prompt)) {
@@ -11080,8 +11089,6 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       appLog('Prompts', '„${p.title}“ wartet, bis die laufende Antwort fertig ist');
       return null;
     }
-    final previousProfile = settings.activeProfileId;
-    if (p.profileId != null && profiles.any((x) => x.id == p.profileId)) settings.activeProfileId = p.profileId!;
     final now = DateTime.now();
     final stamp = '${now.day}.${now.month}. ${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
     // Routine (mit Zeitplan): immer derselbe Chat, nur die Ergebnisse. Vorlage ohne Zeitplan: neuer Chat.
@@ -11094,6 +11101,9 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       conv = _ensureConversation();
       conv.title = '${p.title} · $stamp';
     }
+    // Der Agent dieser Aufgabe gilt nur hier. Früher wurde dafür der Standard umgestellt – brach die App dabei ab, blieb er so.
+    final own = profiles.any((x) => x.id == p.profileId) ? p.profileId : null;
+    if (own != null || routine) conv.profileId = own ?? 'assistant';
     if (p.allowInternet) conv.internetAllowed = true;
     // von Hand gestartet: den Routinen-Chat zeigen
     if (routine && !automated) {
@@ -11101,11 +11111,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       notifyListeners();
     }
     final before = conv.entries.length;
-    try {
-      await send(runText, target: routine ? conv : null, noHistory: routine);
-    } finally {
-      settings.activeProfileId = previousProfile;
-    }
+    await send(runText, target: routine ? conv : null, noHistory: routine);
     if (routine) _keepOnlyOutput(conv, before, 'Ergebnis $stamp', origin: '⏱ $title', originId: 'prompt:${p.id}');
     // Ergebnis immer in die Benachrichtigungen (von dort als Chat zu öffnen); „Benachrichtigen“ aus = ohne Push
     if (automated) {

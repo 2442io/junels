@@ -355,6 +355,11 @@ void main() {
       const wrong = 'Hallo! Ich bin Belvin, bereit, behördliche Schreiben zu zerlegen und präzise Unterlagen-Checklisten für dich zu erstellen.\n\n'
           'Bitte füge das Dokument (Bescheid, Mahnung oder Mängelbescheid) hier bei. Sobald ich es habe, werde ich sofort:\n1. Die Inhalte gliedern.\n\nSobald du das Dokument hochgeladen hast, lege ich los.';
       expect(asksForInput(wrong, 'Fasse die 5 wichtigsten Tech-News zusammen'), isTrue);
+      // nur Rückfragen statt Nachrichten (aus einem echten Lauf)
+      expect(asksForInput('1. ? Hast du das behördliche Schreiben hier hochgeladen?\n2. ? Wie lautet das genaue Datum des Schreibens?\n3. ? Für welche Person ist das Schreiben?', 'Fasse die folgenden Tech-News in 5 Punkten zusammen'), isTrue);
+      expect(asksForInput('1. Was ist ein Chip?\n2. Wer baut ihn?', 'Erstelle ein Quiz mit 2 Fragen'), isFalse);
+      expect(flowStepTask('Tägliche Tech-News Zusammenfassung', 'Tech-News Suchen'), contains('Tech-News Suchen'));
+      expect(flowStepTask('Tech-News', 'Agent'), startsWith('Erledige jetzt: Tech-News'));
       expect(asksForInput('Apple stellt neue Chips vor. Sobald sie verfügbar sind, folgen Tests.', 'Tech-News'), isFalse);
       expect(asksForInput('Bitte schick mir die Unterlagen, sobald du sie hast.', 'Schreib eine Mail an Maier'), isFalse);
       expect(asksForInput('Nvidia teilt Details zum neuen Chip mit. Die Aktie fällt um 3 %.', 'nvidia Aktien'), isFalse);
