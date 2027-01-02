@@ -9,6 +9,7 @@ import 'dart:math' as math;
 
 import 'package:agent_engine/agent_engine.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show FilteringTextInputFormatter;
 
 import '../l10n.dart';
 import '../data/models.dart';
