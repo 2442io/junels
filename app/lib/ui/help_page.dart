@@ -998,7 +998,6 @@ Unter jeder Antwort steht, welches Modell geantwortet hat. Einstellen und Modell
     icon: Icons.graphic_eq,
     title: 'Standup mit dem Team',
     summary: 'Jeder berichtet mit eigener Stimme, du entscheidest und vergibst Aufträge.',
-    open: 'team',
     keywords: 'standup daily besprechung meeting team ziel stimme voice berichten auftrag entscheiden',
     body: '''**Ziel festlegen:** Agent-Team → *Regeln* → *Ziel des Teams*. Was soll das Team erreichen, woran merkst du es, bis wann? Darunter wählst du, was jeder im Standup beantwortet.
 
