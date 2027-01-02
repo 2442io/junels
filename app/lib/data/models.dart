@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:agent_engine/agent_engine.dart' show isEngineChrome;
 
 import '../l10n.dart';
+import 'agent_face.dart';
 
 String newId() {
   final r = Random();
@@ -83,11 +84,19 @@ class AgentProfile {
     this.modelId,
     this.internet,
     this.guard,
+    this.face,
+    this.faceOk = false,
   });
 
   final String id;
   String name;
   String systemPrompt;
+
+  /// Name, Stimme und Aussehen der Figur; null = noch niemand (Belvin schlägt beim ersten Anzeigen jemanden vor).
+  AgentFace? face;
+
+  /// Von dir bestätigt oder geändert
+  bool faceOk;
   double temperature;
   int maxSteps;
 
@@ -127,6 +136,8 @@ class AgentProfile {
         if (modelId != null) 'modelId': modelId!,
         if (internet != null) 'internet': internet!,
         if (guard != null) 'guard': guard!,
+        if (face != null) 'face': face!.toJson(),
+        if (faceOk) 'faceOk': true,
       };
 
   factory AgentProfile.fromJson(Map<String, dynamic> j) => AgentProfile(
@@ -144,6 +155,8 @@ class AgentProfile {
         modelId: j['modelId'] as String?,
         internet: j['internet'] as bool?,
         guard: const {'off', 'standard', 'strict'}.contains(j['guard']) ? j['guard'] as String : null,
+        face: AgentFace.fromJson(j['face']),
+        faceOk: j['faceOk'] == true,
       );
 
   static List<AgentProfile> defaults() => [

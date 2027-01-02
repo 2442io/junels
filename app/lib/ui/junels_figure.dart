@@ -11,12 +11,14 @@ import 'package:flutter/material.dart';
 
 import 'package:flutter/scheduler.dart';
 
+import '../data/agent_face.dart';
 import '../data/models.dart';
 import '../state/app_controller.dart';
 import '../state/app_scope.dart';
 import '../l10n.dart';
 import '../state/voice_service.dart' show VoicePhase;
 import 'floating_junels.dart' show junelsFloating;
+import 'agent_head.dart';
 import 'theme.dart';
 
 /// Was Belvin gerade tut bzw. von dir braucht.
@@ -214,8 +216,18 @@ enum JunelsGesture {
   static const idle = [look, blinkDot, orbit, wave, spin, look, orbit, nod];
 }
 
+/// Farbe zum Zustand: Agents bleiben in ihrer Farbe, nur „braucht dich“ und „Fehler“ färben auch sie um.
+Color agentTone(JunelsMood m, AppColors c, AgentFace? face) =>
+    face == null || m == JunelsMood.ask || m == JunelsMood.warn ? JunelsFigure.colorOf(m, c) : Color(face.color);
+
 class JunelsFigure extends StatefulWidget {
-  const JunelsFigure({super.key, required this.mood, this.size = 44, this.look = const JunelsLook(), this.playful = false, this.greet = false});
+  const JunelsFigure({super.key, required this.mood, this.size = 44, this.look = const JunelsLook(), this.playful = false, this.greet = false, this.face, this.calm = false});
+
+  /// Ein Agent statt Belvin: eigene Farbe, Kopfform und Haare, sonst alles wie bei Belvin.
+  final AgentFace? face;
+
+  /// Für Listen mit vielen Figuren: In Ruhe wird nicht ständig neu gezeichnet, sie blinzelt und rührt sich nur ab und zu.
+  final bool calm;
   final JunelsMood mood;
   final double size;
   final JunelsLook look;
@@ -242,7 +254,7 @@ class _JunelsFigureState extends State<JunelsFigure> with TickerProviderStateMix
   late final _t = AnimationController(vsync: this, duration: const Duration(seconds: 12));
   late final _g = AnimationController(vsync: this);
   JunelsGesture? _gesture;
-  Timer? _fidget;
+  Timer? _fidget, _blink;
   int _next = 0;
 
   bool get _still => WidgetsBinding.instance.runtimeType.toString().contains('Test');
@@ -262,6 +274,11 @@ class _JunelsFigureState extends State<JunelsFigure> with TickerProviderStateMix
   @override
   void didUpdateWidget(JunelsFigure old) {
     super.didUpdateWidget(old);
+    if (old.mood != widget.mood || old.calm != widget.calm) {
+      _blink?.cancel();
+      if (!_still) _t.stop();
+      _sync();
+    }
     final g = JunelsGesture.onEnter(old.mood, widget.mood);
     if (g != null) play(g);
   }
@@ -290,9 +307,20 @@ class _JunelsFigureState extends State<JunelsFigure> with TickerProviderStateMix
   }
 
   /// In Tests und bei „Bewegung reduzieren“ steht die Figur still.
+  bool get _rests => widget.calm && (widget.mood == JunelsMood.idle || widget.mood == JunelsMood.done);
+
   void _sync() {
     if (_still) {
       _t.value = 0.1;
+    } else if (_rests) {
+      _t.stop();
+      _blink?.cancel();
+      _blink = Timer.periodic(Duration(milliseconds: 4200 + identityHashCode(this) % 2600), (_) {
+        if (!mounted || (MediaQuery.maybeOf(context)?.disableAnimations ?? false)) return;
+        // einmal durch das Blinzeln (siehe Maler: kurz vor 4,2 s)
+        _t.value = 3.9 / 12;
+        _t.animateTo(4.4 / 12, duration: const Duration(milliseconds: 500));
+      });
     } else if (!_t.isAnimating) {
       _t.repeat();
     }
@@ -301,6 +329,7 @@ class _JunelsFigureState extends State<JunelsFigure> with TickerProviderStateMix
   @override
   void dispose() {
     _fidget?.cancel();
+    _blink?.cancel();
     _g.dispose();
     _t.dispose();
     super.dispose();
@@ -312,7 +341,7 @@ class _JunelsFigureState extends State<JunelsFigure> with TickerProviderStateMix
     final reduce = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
     if (reduce && _t.isAnimating) _t.stop();
     final figure = TweenAnimationBuilder<Color?>(
-      tween: ColorTween(end: JunelsFigure.colorOf(widget.mood, c)),
+      tween: ColorTween(end: agentTone(widget.mood, c, widget.face)),
       duration: const Duration(milliseconds: 400),
       builder: (context, color, _) => AnimatedBuilder(
         animation: Listenable.merge([_t, _g]),
@@ -324,6 +353,7 @@ class _JunelsFigureState extends State<JunelsFigure> with TickerProviderStateMix
             t: _t.value * 12,
             eye: const Color(0xFF16261F),
             look: widget.look,
+            face: widget.face,
             gesture: _gesture,
             g: _gesture == null ? 0 : _g.value,
           ),
@@ -341,7 +371,8 @@ class _JunelsFigureState extends State<JunelsFigure> with TickerProviderStateMix
 
 /// Die Figur in einer festen Haltung (ein Standbild einer Geste) – für Übersichten und Tests.
 class JunelsPose extends StatelessWidget {
-  const JunelsPose({super.key, this.mood = JunelsMood.idle, this.gesture, this.g = 0, this.t = 0.1, this.size = 60, this.look = const JunelsLook()});
+  const JunelsPose({super.key, this.mood = JunelsMood.idle, this.gesture, this.g = 0, this.t = 0.1, this.size = 60, this.look = const JunelsLook(), this.face});
+  final AgentFace? face;
   final JunelsMood mood;
   final JunelsGesture? gesture;
   final double g, t, size;
@@ -350,7 +381,7 @@ class JunelsPose extends StatelessWidget {
   @override
   Widget build(BuildContext context) => CustomPaint(
         size: Size.square(size),
-        painter: _FigurePainter(mood: mood, color: JunelsFigure.colorOf(mood, AppColors.of(context)), t: t, eye: const Color(0xFF16261F), look: look, gesture: gesture, g: g),
+        painter: _FigurePainter(mood: mood, color: agentTone(mood, AppColors.of(context), face), t: t, eye: const Color(0xFF16261F), look: look, face: face, gesture: gesture, g: g),
       );
 }
 
@@ -388,15 +419,17 @@ Future<Uint8List?> figurePng(JunelsLook look, AppColors colors, {int size = 256}
 }
 
 class _FigurePainter extends CustomPainter {
-  _FigurePainter({required this.mood, required this.color, required this.t, required this.eye, this.look = const JunelsLook(), this.gesture, this.g = 0});
+  _FigurePainter({required this.mood, required this.color, required this.t, required this.eye, this.look = const JunelsLook(), this.face, this.gesture, this.g = 0});
   final JunelsMood mood;
   final JunelsLook look;
+  final AgentFace? face;
 
   /// Laufende Geste und ihr Fortschritt 0…1.
   final JunelsGesture? gesture;
   final double g;
   // Vorschau mit festem Kostüm > passend zur Anfrage > Regenschirm > gewähltes Kostüm > Jahreszeit
-  JunelsWear get wear => look.wear.index >= JunelsWear.inventor.index
+  // Agents tragen nie ein Kostüm: an ihren Haaren erkennst du sie
+  JunelsWear get wear => face != null ? JunelsWear.none : look.wear.index >= JunelsWear.inventor.index
       ? look.wear
       : junelsTaskCostume.value ?? (look.wear == JunelsWear.umbrella ? look.wear : (junelsCostume.value ?? look.wear));
   final Color color, eye;
@@ -489,6 +522,8 @@ class _FigurePainter extends CustomPainter {
     canvas.rotate(rot);
     canvas.scale(sx, sy);
     canvas.translate(-30, -55);
+    final head = face == null ? null : AgentHead.of(face!);
+    head?.behind(canvas);
     // Haken links unten – beim Winken hebt er sich und schwingt
     canvas.save();
     if (armUp > 0) {
@@ -509,8 +544,10 @@ class _FigurePainter extends CustomPainter {
     );
     canvas.restore();
     // Kissen
-    canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(9, 19, 42, 36), const Radius.circular(15)), fill);
+    canvas.drawRRect(head?.body ?? RRect.fromRectAndRadius(const Rect.fromLTWH(9, 19, 42, 36), const Radius.circular(15)), fill);
+    head?.front(canvas);
     // Augen
+    final eyeAt = head?.eyeY ?? 36.0;
     final e = Paint()..color = eye;
     var ex = 0.0, ey = 0.0, ry = 5.0;
     final blink = (t % 4.2) > 4.05; // kurzes Blinzeln
@@ -529,18 +566,20 @@ class _FigurePainter extends CustomPainter {
         break;
     }
     if (blink && mood != JunelsMood.listening && mood != JunelsMood.warn) ry = 0.8;
+    if (face?.glasses ?? false) ry *= 0.74; // passt ins Glas
     ex += lookX;
     if (gesture == JunelsGesture.wave || gesture == JunelsGesture.hop) ry = math.min(ry, 3.4); // freut sich
     if (mood == JunelsMood.warn) {
       for (final x in [22.5, 37.5]) {
-        canvas.drawCircle(Offset(x, 36), 5, e);
-        canvas.drawCircle(Offset(x + 1.5, 34.5), 1.6, Paint()..color = Colors.white);
+        canvas.drawCircle(Offset(x, eyeAt), 5, e);
+        canvas.drawCircle(Offset(x + 1.5, eyeAt - 1.5), 1.6, Paint()..color = Colors.white);
       }
     } else {
       for (final x in [22.5, 37.5]) {
-        canvas.drawOval(Rect.fromCenter(center: Offset(x + ex, 36 + ey), width: 6.4, height: ry * 2), e);
+        canvas.drawOval(Rect.fromCenter(center: Offset(x + ex, eyeAt + ey), width: 6.4, height: ry * 2), e);
       }
     }
+    head?.over(canvas, e.color);
     // Was sie trägt – bewegt sich mit dem Körper; der Punkt wird zum Knauf bzw. zur Bommel
     if (look.shades) {
       for (final x in [15.5, 31.5]) {
@@ -994,7 +1033,7 @@ class _FigurePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_FigurePainter old) => old.t != t || old.g != g || old.gesture != gesture || old.mood != mood || old.color != color || old.look.wear != look.wear || old.look.shades != look.shades || old.look.windy != look.windy || old.look.pointing != look.pointing;
+  bool shouldRepaint(_FigurePainter old) => old.t != t || old.g != g || old.gesture != gesture || old.mood != mood || old.color != color || old.face != face || old.look.wear != look.wear || old.look.shades != look.shades || old.look.windy != look.windy || old.look.pointing != look.pointing;
 }
 
 /// Die Plätze der Figur: ihr Sitz in der Eingabe und – solange sie arbeitet – der aktuelle Schritt auf der Karte.

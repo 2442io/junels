@@ -280,6 +280,8 @@ class _ProfileDialogState extends State<_ProfileDialog> {
                 modelId: _model,
                 internet: _internet,
                 guard: _guard,
+                face: p.face,
+                faceOk: p.faceOk,
                 tools: _toolSet?.toList(),
               ),
             );

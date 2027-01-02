@@ -590,9 +590,19 @@ Map<String, String> parseTeamPlan(String reply, List<String> names) {
   final sep = RegExp(r'[:：]|\s[–—-]\s');
   // Kleine Modelle schreiben die Vorlage wörtlich mit: „Name: 2. Makro-Agent“ und darunter „Teilauftrag: …“
   final label = RegExp(r'^(?:name|mitglied|agent|member|teilauftrag|auftrag|aufgabe|task|assignment)\s*[:：]\s*', caseSensitive: false);
-  for (final raw in reply.split('\n')) {
+  for (final raw in _planLines(reply)) {
     final line = raw.trim().replaceAll('**', '').replaceAll('__', '').replaceFirst(lead, '').replaceFirst(label, '').replaceFirst(lead, '').trim();
     if (line.isEmpty) continue;
+    // Beginnt die Zeile mit dem ganzen Namen, gilt er auch dann, wenn er selbst Doppelpunkt oder Strich enthält
+    // („Trend-Scout – Technik: …“) – sonst endete der Name am ersten Trenner und niemand wäre gemeint.
+    final whole = known.map((k) => (k.$1, _afterName(line, k.$2))).where((x) => x.$2 != null).firstOrNull;
+    if (whole != null) {
+      cur = whole.$1;
+      final rest = whole.$2!;
+      inline = rest.isNotEmpty;
+      if (rest.isNotEmpty) out[cur] = out.containsKey(cur) ? '${out[cur]} $rest' : rest;
+      continue;
+    }
     final m = sep.firstMatch(line);
     final head = norm((m == null ? line : line.substring(0, m.start)).replaceAll(RegExp(r'\s*\(.*$'), ''));
     final rest = m == null ? '' : line.substring(m.end).trim();
@@ -644,6 +654,176 @@ Map<String, String> parseTeamPlan(String reply, List<String> names) {
   if (byNo.length >= 2) return {for (final e in byNo.entries) names[e.key]: e.value};
   return out;
 }
+
+/// Antwort der Leitung als Zeilen „Name: Auftrag“ – auch wenn sie eine Tabelle oder JSON geschrieben hat.
+List<String> _planLines(String reply) {
+  final cut = reply.indexOf(RegExp(r'[\[{]')), end = reply.lastIndexOf(RegExp(r'[\]}]'));
+  if (cut >= 0 && end > cut && reply.contains('"')) {
+    try {
+      final out = <String>[];
+      void walk(Object? j) {
+        if (j is List) return j.forEach(walk);
+        if (j is! Map) return;
+        final text = [for (final v in j.values) if (v is String) v];
+        final named = j.entries.where((e) => e.value is String && RegExp(r'^(name|mitglied|agent|member|rolle|role)$', caseSensitive: false).hasMatch('${e.key}')).firstOrNull;
+        if (named != null) {
+          out.add('${named.value}: ${text.where((t) => t != named.value).join(' ')}');
+          return;
+        }
+        for (final e in j.entries) {
+          e.value is String ? out.add('${e.key}: ${'${e.value}'.replaceAll('\n', ' ')}') : walk(e.value);
+        }
+      }
+
+      walk(jsonDecode(reply.substring(cut, end + 1)));
+      if (out.isNotEmpty) return out;
+    } catch (_) {}
+  }
+  String row(String l) {
+    if (!l.trimLeft().startsWith('|')) return l;
+    if (RegExp(r'^[\s|:-]+$').hasMatch(l)) return '';
+    final cells = [for (final x in l.trim().split('|')) if (x.trim().isNotEmpty && !RegExp(r'^\d+\.?$').hasMatch(x.trim())) x.trim()];
+    return cells.length < 2 ? '' : '${cells.first}: ${cells.skip(1).join(' ')}';
+  }
+
+  return [for (final l in reply.split('\n')) row(l)];
+}
+
+/// Rest der Zeile, wenn sie mit dem Namen [key] (kleingeschrieben, ohne Sonderzeichen) und einem Trenner beginnt – sonst null.
+String? _afterName(String line, String key) {
+  var k = 0;
+  final low = line.toLowerCase();
+  for (var i = 0; i < low.length; i++) {
+    final ch = low[i];
+    final letter = RegExp(r'[a-z0-9äöüß]').hasMatch(ch);
+    if (k == key.length) {
+      if (letter) return null;
+      final m = RegExp(r'^[\s")\]“”„»«]*(?:[:：]|\s?[–—-]\s)\s*').firstMatch(line.substring(i));
+      return m == null ? null : line.substring(i + m.end).trim();
+    }
+    if (letter) {
+      if (ch != key[k]) return null;
+      k++;
+    } else {
+      if (k == 0) continue;
+      // Sonderzeichen im Namen stehen im Schlüssel als ein Leerzeichen
+      if (key[k] == ' ') k++;
+    }
+  }
+  return null;
+}
+
+/// Zweiter Anlauf, wenn die Leitung jemanden ausgelassen hat oder seine Zeile nicht lesbar war: nur die Fehlenden,
+/// durchnummeriert – Nummern verwechselt kein Modell.
+String teamPlanAgainPrompt(List<(String name, String duty)> missing, String task, Map<String, String> given) => [
+      'Du leitest ein Team. Diese Mitglieder haben noch keinen Teilauftrag:',
+      for (var i = 0; i < missing.length; i++) '${i + 1}. ${missing[i].$1}${missing[i].$2.trim().isEmpty ? '' : ' – zuständig für: ${missing[i].$2.trim()}'}',
+      '',
+      'AUFTRAG AN DAS TEAM: ${task.trim()}',
+      if (given.isNotEmpty) ...['', 'SCHON VERTEILT (nicht noch einmal vergeben):', for (final e in given.entries) '- ${e.key}: ${TeamRun.cut(e.value.replaceAll('\n', ' '), 160)}'],
+      '',
+      'Gib jedem einen eigenen, kleinen Teil des Auftrags, der zu seiner Zuständigkeit passt – nie den ganzen Auftrag. Ein bis zwei Sätze, für sich verständlich.',
+      'Antworte NUR mit ${missing.length} nummerierten Zeile${missing.length == 1 ? '' : 'n'}, in dieser Reihenfolge, ohne Namen:',
+      for (var i = 0; i < missing.length; i++) '${i + 1}. <Teilauftrag>',
+    ].join('\n');
+
+/// Antwort auf [teamPlanAgainPrompt]: je Nummer ein Teilauftrag. Stehen Namen davor, gelten die.
+Map<String, String> parseTeamPlanAgain(String reply, List<String> missing) {
+  final named = parseTeamPlan(reply, missing);
+  final out = <String, String>{};
+  int? at;
+  for (final raw in reply.split('\n')) {
+    final t = raw.trim().replaceAll('**', '');
+    final m = RegExp(r'^(?:#+\s*)?(\d{1,2})\s*[.):]\s*(.*)$').firstMatch(t);
+    final n = m == null ? null : int.parse(m.group(1)!);
+    if (n != null && n >= 1 && n <= missing.length) {
+      at = n - 1;
+      out[missing[at]] = m!.group(2)!.trim();
+    } else if (at != null && t.isNotEmpty) {
+      out[missing[at]] = '${out[missing[at]]} $t'.trim();
+    }
+  }
+  out.removeWhere((_, v) => v.length < 12);
+  if (out.isEmpty && named.isEmpty && missing.length == 1 && reply.trim().length >= 20 && !reply.trim().contains('\n\n')) return {missing.first: reply.trim()};
+  return {...out, ...named};
+}
+
+// ------------------------------------------------------------------- Widersprüche im fertigen Ergebnis
+
+final _praise = RegExp(r'top[\s-]*\d|\bfavorit|\bempfehl|\bgewinner|\bsieger|\bbeste[nrs]?\b|\bvielversprechend|\bfavou?rite|\brecommend|\bwinner|\bbest\b', caseSensitive: false);
+final _reject = RegExp(r'enttäuschung|\bflops?\b|\bverlierer|\babraten|\babzuraten|nicht\s+(?:zu\s+)?empf|\büberschätzt|finger\s+weg|\bstreichen\b|disappoint|\bloser|not\s+recommend|overrated|overhyped', caseSensitive: false);
+
+/// Steht dasselbe unter den Empfehlungen und zugleich unter den Enttäuschungen? Das lässt sich ohne Modell finden, und
+/// der Prüfer übersieht es leicht. Liefert je Fund (Name, Überschrift oben, Überschrift unten).
+List<(String name, String good, String bad)> teamContradictions(String result) {
+  String plain(String s) => s.replaceAll(RegExp(r'[*_`#|]'), ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
+  String key(String s) => plain(s).toLowerCase().replaceAll(RegExp(r'\([^)]*\)'), '').replaceAll(RegExp(r'[^a-z0-9äöüß]+'), ' ').trim();
+  bool isHead(String l) =>
+      l.startsWith('#') || RegExp(r'^\*\*[^*]+\*\*:?$').hasMatch(l) || (l.endsWith(':') && l.length < 80 && !l.startsWith(RegExp(r'[-*•|]\s')));
+  // Namen in einer Zeile: „1. **Kernfusion** – …“, „| Kernfusion | 6 |“, „Kernfusion: …“
+  String? item(String l) {
+    var t = l.trim();
+    if (RegExp(r'^[\s|:-]+$').hasMatch(t)) return null;
+    final listed = RegExp(r'^(?:\||[-*•]\s|\d+[.)]\s)').hasMatch(t);
+    if (!listed) return null;
+    if (t.startsWith('|')) {
+      final cells = [for (final x in t.split('|')) if (x.trim().isNotEmpty) x.trim()];
+      t = cells.where((x) => RegExp(r'[A-Za-zÄÖÜäöü]{3}').hasMatch(x)).firstOrNull ?? '';
+    }
+    t = t.replaceFirst(RegExp(r'^(?:[-*•]\s+|\*\*(?=\d)|\d+[.)]\s*|\*\*)+'), '');
+    final name = plain(t.split(RegExp(r'\*\*|[:：]|\s[–—-]\s|\s\(')).first).replaceFirst(RegExp(r'^\d+[.)]\s*'), '');
+    return name.length >= 4 && name.split(' ').length <= 6 ? name : null;
+  }
+
+  final good = <String, (String, String)>{}; // Schlüssel → (Name, Überschrift)
+  final bad = <(String, String)>[]; // (Text, in dem der Name stehen müsste; Überschrift)
+  var head = '', mode = 0, since = 0;
+  for (final raw in result.split('\n')) {
+    final l = raw.trim();
+    if (l.isEmpty) continue;
+    final r = _reject.firstMatch(l);
+    if (isHead(l)) {
+      head = plain(l).replaceFirst(RegExp(r':$'), '');
+      mode = r != null ? -1 : _praise.hasMatch(l) ? 1 : 0;
+      since = 0;
+      // „Größte Enttäuschung: Kernfusion“ steht ganz in der Überschrift
+      if (mode == -1) bad.add((l, head));
+      continue;
+    }
+    since++;
+    if (mode == 1) {
+      // „Top 3 und größte Enttäuschung: …“ in einer Zeile der Empfehlungen
+      if (r != null) {
+        bad.add((l.substring(r.start), plain(l.substring(0, r.end)).split(RegExp(r'[.:]')).last.trim()));
+        continue;
+      }
+      final n = item(l);
+      if (n != null && !_notAName.hasMatch(n)) good.putIfAbsent(key(n), () => (n, head));
+    } else if (mode == -1 && since <= 2) {
+      // im Fließtext zählt nur, womit er beginnt – „Der Resteplaner reicht dafür“ ist eine Erwähnung
+      bad.add((item(l) ?? key(l).split(' ').take(4).join(' '), head));
+    } else if (mode == 0 && r != null && l.length < 220) {
+      final m = RegExp(r'[:：]').firstMatch(l.substring(r.start));
+      if (m != null) bad.add((l.substring(r.start + m.end), plain(l.substring(0, r.start + m.start))));
+    }
+  }
+  final out = <(String, String, String)>[];
+  for (final e in good.entries) {
+    if (e.key.length < 4) continue;
+    final hit = bad.where((b) => ' ${key(b.$1)} '.contains(' ${e.key} ')).firstOrNull;
+    if (hit != null) out.add((e.value.$1, TeamRun.cut(e.value.$2, 60), TeamRun.cut(hit.$2, 60)));
+  }
+  return out;
+}
+
+/// Spaltentitel und Merkmale, die keine Sache benennen
+final _notAName = RegExp(r'^(technologie|technology|name|titel|thema|nr|platz|rang|rank|produkt|option|vorschlag|begründung|reife|risiko|urteil|fazit|grund|warum|quelle|kosten|preis|stand|hinweis|nächste schritte)\b', caseSensitive: false);
+
+/// Als Mangel für die Leitung
+List<String> contradictionIssues(String result) => [
+      for (final (name, good, bad) in teamContradictions(result))
+        '„$name“ steht unter „$good“ und zugleich unter „$bad“. Beides kann nicht stimmen: Entscheide dich nach den Beiträgen für eines und begründe es in einem Satz.',
+    ];
 
 /// Geht es im Auftrag um die eigenen Projekte? Nur dann hilft das Wissensnetz.
 bool teamNeedsGraph(String text) => RegExp(

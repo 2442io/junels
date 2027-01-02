@@ -8,7 +8,9 @@ import 'package:offline_agent/state/agent_maker.dart';
 import 'package:offline_agent/ui/agent_maker_sheet.dart';
 import 'package:offline_agent/ui/day_thread.dart';
 import 'package:offline_agent/ui/agent_team_page.dart';
-import 'package:offline_agent/ui/team_report_page.dart';
+import 'package:offline_agent/data/agent_face.dart';
+import 'package:offline_agent/ui/team_wheel.dart';
+import 'package:offline_agent/ui/markdown_lite.dart';
 import 'package:offline_agent/state/agent_teams.dart';
 import 'dart:io';
 
@@ -135,6 +137,59 @@ String _img(String n) => '${Directory.current.path}/test/assets/demo/$n.jpg';
 ChatEntry _a(String text, {List<StepLog>? steps, String? via, int ms = 4200, List<Map<String, String>>? cards}) =>
     ChatEntry(role: 'assistant', text: text, steps: steps, via: via, durationMs: ms, tokensPerSecond: 38.4, cards: cards);
 
+const _demoAgents = [
+  ('shot-a', 'Recherche', 'Sucht Quellen und vergleicht'),
+  ('shot-b', 'Markt', 'Prüft, wofür Familien zahlen'),
+  ('shot-c', 'Technik', 'Schätzt Aufwand und Risiken'),
+  ('shot-d', 'Texte', 'Schreibt das Ergebnis verständlich'),
+  ('shot-e', 'Alltag', 'Denkt aus Sicht einer Familie'),
+  ('shot-f', 'Gegenprobe', 'Sucht Schwächen im Vorschlag'),
+  ('shot-g', 'Delphi-Methode', 'Sammelt Einschätzungen, bis sie sich annähern'),
+];
+
+/// Auftrag wie im echten Leben: acht Mitglieder, eine Tabelle und ein Widerspruch
+void _futureDemo({bool running = false}) {
+  const who = [('fu-1', 'Technik-Scout', 'Bewertet den technologischen Reifegrad'), ('fu-2', 'Markt', 'Prüft Zahlungsbereitschaft und Kostenkurven'), ('fu-3', 'Regulierung', 'Findet rechtliche Hürden'),
+    ('fu-4', 'Wettbewerb', 'Schaut, wer weltweit daran forscht'), ('fu-5', 'Zweitrundeneffekte', 'Denkt 10 bis 15 Jahre voraus'), ('fu-6', 'Red Team', 'Sucht Hype-Signale und gescheiterte Vorläufer'),
+    ('fu-7', 'Delphi-Methode', 'Sammelt Einschätzungen, bis sie sich annähern'), ('fu-8', 'Zukunftsrad', 'Leitet Folgen aus Folgen ab')];
+  final t = AgentTeam(id: 'future', name: '2442_Future_Team')..way = TeamWay.mixed;
+  for (final (id, name, duty) in who) {
+    if (!app.profiles.any((p) => p.id == id)) app.profiles.add(AgentProfile(id: id, name: name, systemPrompt: 'Du bist $name.'));
+    t.add(id, duty: duty);
+  }
+  t.members[6].asSkill = t.members[7].asSkill = true;
+  TeamRun run(String id) {
+    final r = TeamRun('future', 'Nenne mir deine Top 3 Favoriten der Zukunftstechnologien und die größte Enttäuschung', [for (final (id, name, _) in who) TeamSeat(id, name, skill: id == 'fu-7' || id == 'fu-8')], id: id)..way = TeamWay.mixed;
+    for (var i = 0; i < 8; i++) {
+      final done = !running || i < 2;
+      r.seats[i]
+        ..task = '${who[i].$3} der genannten Technologien.'
+        ..state = done ? 'fertig' : (i == 2 ? 'arbeitet' : 'wartet')
+        ..order = i + 1
+        ..ms = done ? 480000 : 0
+        ..result = done ? 'Mein Beitrag zu den drei Technologien.\n\n- Punkt eins\n- Punkt zwei' : '';
+    }
+    return r..started = DateTime.now().subtract(const Duration(minutes: 81));
+  }
+
+  if (running) {
+    app.teamBoard.run = run('fu-live')..phase = TeamPhase.work;
+  } else {
+    t.addRun((run('fu-run')
+          ..finished = DateTime.now()
+          ..phase = TeamPhase.done
+          ..fixed = true
+          ..understood = 'Drei Technologien mit Reife und Markt, dazu eine Enttäuschung.'
+          ..issues = ['Reifegrad ohne Quelle', 'Markt für Kernfusion nur geschätzt']
+          ..result = '### Top 3 Favoriten\n\n| | Technologie | Reifegrad (TRL 1–9) | Markt (1–10) |\n|---|---|---|---|\n| 1 | **Künstliche Intelligenz** | 8 bis 9 | 9 |\n| 2 | **Kernfusion** | 6 bis 7 | 7 |\n| 3 | **Krebsforschung** | 7 bis 8 | 8 |\n\n'
+              '**Künstliche Intelligenz**\nBereits weit verbreitet, in Forschung und Industrie im Einsatz.\n\n### Größte Enttäuschung: Kernfusion\nSeit Jahrzehnten angekündigt, noch kein Kraftwerk am Netz.')
+        .toJson());
+  }
+  app.teams.teams
+    ..removeWhere((x) => x.id == 'future')
+    ..add(t);
+}
+
 /// Ergebnisse eines Teams: zwei Versionen mit Punkten und ein ungeprüfter Auftrag
 void _teamDemo({List<String> why = const [
   'Alle drei Vorschläge gehen auf Familien ein.',
@@ -149,12 +204,20 @@ void _teamDemo({List<String> why = const [
       exists: [for (final x in ex ?? const <String>[]) _t(x)], learn: [for (final x in le ?? const <String>[]) _t(x)], issues: [for (final x in iss ?? const <String>[]) _t(x)], looked: ['https://example.com/a', 'https://example.com/b', 'https://example.org/c'], claims: 12, proven: 9);
   Map<String, dynamic> r(String id, String root, int v, int day, String task, String res, [TeamCheck? c]) => {
         'id': id, 'root': root, 'v': v, 'task': _t(task), 'result': _t(res), 'started': DateTime(2026, 12, day, 18).toIso8601String(), 'finished': DateTime(2026, 12, day, 18, 9).toIso8601String(),
-        'seats': [{'p': 'x', 'n': _t('Recherche'), 's': 'fertig', 't': _t('Suchen'), 'r': _t('Bericht')}],
+        'seats': [
+          for (final (i, (id, name, task)) in _demoAgents.indexed)
+            {'p': id, 'n': _t(name), 's': 'fertig', if (id == 'shot-g') 'k': true, 't': _t(task), 'r': _t('Bericht'), 'o': i + 1, 'ms': 41000 + 9000 * i},
+        ],
         'sources': [['example.com', 'https://example.com/a']],
         if (c != null) 'checks': [c.toJson()],
       };
   const task = 'Welche neuen Funktionen braucht unser Rezept-Planer, damit Familien ihn täglich nutzen?';
-  final t = AgentTeam(id: 'shot-team', name: _t('Produkt'));
+  final t = AgentTeam(id: 'shot-team', name: _t('Produkt'))..way = TeamWay.mixed;
+  for (final (id, name, duty) in _demoAgents) {
+    if (!app.profiles.any((p) => p.id == id)) app.profiles.add(AgentProfile(id: id, name: _t(name), systemPrompt: 'Du bist $name.'));
+    t.add(id, duty: _t(duty));
+  }
+  t.members.last.asSkill = true;
   t
     ..addRun(r('s1', 's1', 1, 27, task, '## Empfehlung\n1. Einkaufsliste aus Rezepten\n2. Wochenplan mit Vorschlägen\n3. Bewertung nach jedem Essen', k(27, [6, 5, 2, 7, 8], ex: ['Einkaufsliste aus Rezepten – schon auf example.com/a'], iss: ['Preise der Mitbewerber fehlen'])))
     ..addRun(r('s3', 's3', 1, 28, 'Name und Slogan für die Rezept-App', '## Vorschlag\nDrei Namen mit Begründung.'))
@@ -1065,7 +1128,7 @@ void main() {
       'b29_updates': (const Size(412, 1000), const UpdatePage()),
       'b30_hilfe': (const Size(412, 1000), const HelpPage()),
       'b31_tresor': (const Size(412, 1000), const VaultPage()),
-      'b32_team_handy': (const Size(412, 900), Scaffold(body: SingleChildScrollView(padding: const EdgeInsets.all(14), child: TeamMap(members: const [('Recherche', 'Suchen'), ('Zahlen', 'Rechnen'), ('Texte', 'Schreiben')])))),
+      'b32_team_handy': (const Size(412, 900), Scaffold(body: SingleChildScrollView(padding: const EdgeInsets.all(14), child: TeamWheel(selected: 0, seats: [for (final p in agentPeople.take(3)) WheelSeat(name: p.name, face: p)])))),
       'b5_einstellungen': (const Size(412, 1100), const SettingsPage()),
       'b7_skills': (const Size(412, 1100), const SkillsPage()),
       'b7b_routines': (const Size(412, 1100), const SkillsPage(filter: 'routine')),
@@ -1102,10 +1165,10 @@ void main() {
       'b9f_mac_skills': (const Size(1440, 900), const SkillsPage()),
       'b9g_mac_gespraech': (const Size(1440, 900), const ConversationPage(preview: true)),
       'b9h_mac_begleiten': (const Size(1440, 900), home(chat: 'c8')),
-      'b60_team': (const Size(412, 1000), const TeamResultsPage()),
+      'b60_team': (const Size(412, 1000), const TeamAreaPage()),
       'b61_team_ergebnis': (const Size(412, 1500), const TeamTopicPage(teamId: 'shot-team', rootId: 's1')),
       'b62_team_vergleich': (const Size(412, 1300), const TeamTopicPage(teamId: 'shot-team', rootId: 's1', compare: true)),
-      'b63_mac_team': (const Size(1440, 1000), const TeamResultsPage()),
+      'b63_mac_team': (const Size(1440, 1000), const TeamAreaPage()),
       'b64_mac_leiste': (const Size(1440, 900), home()),
       'b21c_begleiten_seite': (const Size(412, 900), home(chat: 'c8')),
       'b21d_begleiten_du': (const Size(412, 900), home(chat: 'c8')),
@@ -1154,83 +1217,38 @@ void main() {
           ),
         ),
       ),
-      // Team-Karte am Mac (im Lauf) und am Handy (fertig, mit Urteil des Prüfers)
-      'b18_team': (
-        const Size(1460, 900),
+      // Jede Stimme hat ihre Figur; darunter dieselben Figuren in allen Zuständen
+      'b102_agents': (
+        const Size(1100, 760),
         Scaffold(
-          body: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            for (final done in [false, true])
-              SizedBox(
-                width: done ? 380 : 800,
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(14),
-                  child: TeamMap(
-                    onReport: (_) {},
-                    command: 'finanzen',
-                    members: [
-                      for (final (n, d) in [
-                        ('Recherche', 'Aktuelle Zinssätze und Angebote suchen, mit Quellen'),
-                        ('Zahlen', 'Ersparnis und Kosten durchrechnen'),
-                        ('Recht', 'Vertrag, Fristen und Gebühren prüfen'),
-                        ('Texte', 'Ergebnis verständlich zusammenschreiben'),
-                        ('Kritiker', 'Schwachstellen und Gegenargumente suchen'),
-                        if (!done) ...[('Büro', 'Termine und Unterlagen'), ('Technik', 'Rechner und Tabellen'), ('Übersetzung', 'Englische Quellen')],
-                      ])
-                        (n, d)
-                    ],
-                    run: () {
-                      final names = done
-                          ? ['Recherche', 'Zahlen', 'Recht', 'Texte', 'Kritiker']
-                          : ['Recherche', 'Zahlen', 'Recht', 'Texte', 'Kritiker', 'Büro', 'Technik', 'Übersetzung'];
-                      final r = TeamRun('t', 'Soll ich meinen Kredit umschulden? Bitte mit Zahlen, Fristen und Quellen.', [for (final n in names) TeamSeat(n, n)]);
-                      final states = done ? ['fertig', 'fertig', 'fertig', 'fertig', 'fertig'] : ['fertig', 'arbeitet', 'wartet', 'wartet', 'wartet', 'frei', 'frei', 'frei'];
-                      const tasks = [
-                        'Suche aktuelle Zinssätze für Umschuldungen in Österreich.',
-                        'Rechne die Ersparnis bei 3,2 % statt 4,1 % über die Restlaufzeit.',
-                        'Prüfe Vorfälligkeitsentschädigung und Kündigungsfristen.',
-                        'Schreib die Empfehlung in fünf Sätzen.',
-                        'Nenne die drei größten Risiken.',
-                      ];
-                      for (var i = 0; i < states.length; i++) {
-                        r.seats[i]
-                          ..state = states[i]
-                          ..task = i < tasks.length && states[i] != 'frei' ? tasks[i] : ''
-                          ..result = states[i] == 'fertig' ? 'Bericht' : '';
-                      }
-                      r.phase = done ? TeamPhase.done : TeamPhase.work;
-                      if (done) {
-                        r
-                          ..finished = r.started.add(const Duration(seconds: 194))
-                          ..understood = 'Umschulden lohnt sich, wenn der neue Zins mindestens 0,5 Punkte niedriger ist und die Gebühren unter 1 200 € bleiben.'
-                          ..issues = ['Die Kosten für das zweite Jahr fehlen.']
-                          ..fixed = true;
-                      }
-                      return r;
-                    }(),
-                  ),
-                ),
-              ),
-          ]),
+          body: Center(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Wrap(alignment: WrapAlignment.center, spacing: 18, runSpacing: 14, children: [
+                for (final p in agentPeople) SizedBox(width: 92, child: Column(children: [JunelsPose(face: p, size: 78), Text(p.name, style: const TextStyle(fontSize: 13))])),
+              ]),
+              const SizedBox(height: 20),
+              Wrap(spacing: 14, children: [
+                for (final (m, g, k) in [(JunelsMood.listening, null, 0.0), (JunelsMood.working, null, 0.0), (JunelsMood.ask, null, 0.0), (JunelsMood.warn, null, 0.0), (JunelsMood.idle, JunelsGesture.wave, 0.5), (JunelsMood.idle, JunelsGesture.spin, 0.3)])
+                  for (final p in [agentPeople[0], agentPeople[5]]) JunelsPose(face: p, mood: m, gesture: g, g: k, size: 70),
+              ]),
+            ]),
+          ),
         ),
       ),
-      // Zwischenbericht eines Mitglieds, während die übrigen noch arbeiten
-      'b19_zwischenbericht': (
-        const Size(412, 900),
-        Scaffold(
-          appBar: AppBar(title: const Text('Zwischenberichte')),
-          body: TeamReportView(run: () {
-            const names = ['Recherche', 'Zahlen', 'Recht', 'Texte', 'Kritiker', 'Büro', 'Technik', 'Übersetzung'];
-            final r = TeamRun('t', 'Soll ich meinen Kredit umschulden? Bitte mit Zahlen, Fristen und Quellen.', [for (final n in names) TeamSeat(n, n)])..phase = TeamPhase.work;
-            for (var i = 0; i < names.length; i++) {
-              r.seats[i]
-                ..task = 'Rechne die Ersparnis bei 3,2 % statt 4,1 % über die Restlaufzeit.'
-                ..state = i < 6 ? 'fertig' : (i == 6 ? 'arbeitet' : 'wartet')
-                ..result = i < 6 ? '**Empfehlung: umschulden.** Bei 3,2 % statt 4,1 % sparst du rund 6.900 € über 12 Jahre.\n\n| | jetzt | neu |\n|---|---|---|\n| Zins | 4,1 % | 3,2 % |\n| Rate | 1.056 € | 1.004 € |\n\n- Annahme: 120.000 € Restschuld\n- Gebühren von 1.200 € sind schon abgezogen' : '';
-            }
-            return r;
-          }(), initial: 1),
-        ),
-      ),
+      for (final (k, size, page) in [
+        ('b102b_mac_ergebnis', const Size(1440, 900), const TeamTopicPage(teamId: 'future', rootId: 'fu-run')),
+        ('b102c_ergebnis', const Size(412, 1500), const TeamTopicPage(teamId: 'future', rootId: 'fu-run')),
+        ('b102d_mac_laeuft', const Size(1440, 900), const TeamTopicPage(teamId: 'future', rootId: 'fu-live', tab: 3)),
+        ('b102e_mac_bereich', const Size(1440, 900), const TeamAreaPage(teamId: 'shot-team')),
+        ('b102f_bereich', const Size(412, 1000), const TeamAreaPage(teamId: 'shot-team')),
+        ('b102g_mitglieder', const Size(412, 1400), const TeamAreaPage(teamId: 'shot-team', tab: 1)),
+        ('b102h_regeln', const Size(412, 1700), const TeamAreaPage(teamId: 'shot-team', tab: 2)),
+        ('b102i_auftrag', const Size(412, 900), const TeamOrderPage(teamId: 'shot-team', basedOnId: 's2')),
+        ('b102j_bericht', const Size(412, 1300), const TeamTopicPage(teamId: 'future', rootId: 'fu-run', tab: 1)),
+        ('b102k_tablet', const Size(1280, 800), const TeamTopicPage(teamId: 'future', rootId: 'fu-run', tab: 2)),
+        ('b102l_laeuft', const Size(412, 1100), const TeamTopicPage(teamId: 'future', rootId: 'fu-live')),
+      ])
+        k: (size, page),
       // alle Aufmachungen der Figur nebeneinander
       'b15_figuren': (
         const Size(900, 300),
@@ -1300,9 +1318,9 @@ void main() {
       'b76_beleg': (const Size(412, 900), home(chat: 'c8')),
       'b76b_nicht_bestaetigt': (const Size(412, 900), home(chat: 'c8')),
       'b76c_mac_beleg': (const Size(1440, 900), home(chat: 'c8')),
-      'b99_team_mitglied': (const Size(412, 1900), const AgentTeamPage(teamId: 'shot-team')),
-      'b99b_mac_mitglied': (const Size(1440, 1300), const AgentTeamPage(teamId: 'shot-team')),
-      'b99c_skill_wahl': (const Size(1440, 1300), const AgentTeamPage(teamId: 'shot-team')),
+      'b99_team_mitglied': (const Size(412, 1900), const TeamMemberPage(teamId: 'shot-team', profileId: 'shot-a')),
+      'b99b_mac_mitglied': (const Size(1440, 1000), const TeamMemberPage(teamId: 'shot-team', profileId: 'shot-a')),
+      'b99c_skill_wahl': (const Size(1440, 1000), const TeamMemberPage(teamId: 'shot-team', profileId: 'shot-a')),
       // Tablet quer: überall derselbe Rand und die volle Breite
       for (final k in ['b100_tablet_start', 'b100f_wechsel']) k: (const Size(1480, 924), home()),
       'b100b_tablet_chat': (const Size(1480, 924), home(chat: 'c5')),
@@ -1411,16 +1429,9 @@ void main() {
       for (final k in ['b40_angehalten', 'b40c_mac_angehalten']) k: () => app.pendingDecision.value = null,
       for (final k in ['b100_tablet_start', 'b100g_tablet_hoch', 'b100f_wechsel']) k: () => TodayPanel.threadOnWide = true,
       'b100b_tablet_chat': () => TodayPanel.threadOnWide = false,
-      for (final k in ['b99_team_mitglied', 'b99b_mac_mitglied', 'b99c_skill_wahl'])
-        k: () {
-          final team = app.teams.byId('shot-team')!;
-          team.way = TeamWay.mixed;
-          for (final (id, name, duty) in [('shot-a', 'Recherche', 'Sucht Quellen und Zahlen'), ('shot-b', 'Red Team', 'Sucht Schwächen im Vorschlag'), ('shot-c', 'Texter', 'Schreibt das Ergebnis')]) {
-            if (!app.profiles.any((p) => p.id == id)) app.profiles.add(AgentProfile(id: id, name: name, systemPrompt: 'Du bist $name.'));
-            team.add(id, duty: duty);
-          }
-          team.members[1].asSkill = true;
-        },
+      for (final k in ['b102b_mac_ergebnis', 'b102c_ergebnis', 'b102j_bericht', 'b102k_tablet']) k: () => _futureDemo(),
+      for (final k in ['b102d_mac_laeuft', 'b102l_laeuft']) k: () => _futureDemo(running: true),
+      for (final k in ['b102e_mac_bereich', 'b102f_bereich', 'b102g_mitglieder']) k: () => app.teamBoard.run = null,
       for (final k in ['b96_geraet', 'b96b_einrichten', 'b96c_gesperrt', 'b96d_freigeben', 'b96e_ein'])
         k: () {
           DeviceControlPage.preview = (k == 'b96_geraet', k != 'b96b_einrichten' && k != 'b96_geraet');
@@ -1787,20 +1798,8 @@ void main() {
           if (k == 'b54_erledigt') await tester.tap(find.text('Rückgängig'));
           if (k == 'b54_erledigt') q.seen = DateTime.now();
         },
-      for (final k in ['b99_team_mitglied', 'b99b_mac_mitglied', 'b99c_skill_wahl'])
+      for (final k in ['b99b_mac_mitglied', 'b99c_skill_wahl'])
         k: () async {
-          // die Seite baut erst, was zu sehen ist: hinunterrollen, bis es da ist
-          Future<void> seek(Finder f) async {
-            final page = find.descendant(of: find.byType(AgentTeamPage), matching: find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down));
-            for (var n = 0; n < page.evaluate().length && f.evaluate().isEmpty; n++) {
-              for (var i = 0; i < 14 && f.evaluate().isEmpty; i++) {
-                await tester.drag(page.at(n), const Offset(0, -300), warnIfMissed: false);
-                await tester.pump(const Duration(milliseconds: 60));
-              }
-            }
-            if (f.evaluate().isEmpty) throw StateError('nicht gefunden: $f in ${[for (final t in find.byType(Text).evaluate().take(60)) (t.widget as Text).data].whereType<String>().join(' | ')}');
-          }
-
           Future<void> go(Finder f) async {
             await tester.ensureVisible(f);
             await tester.pump(const Duration(milliseconds: 100));
@@ -1810,35 +1809,23 @@ void main() {
             }
           }
 
+          if (k == 'b99c_skill_wahl') return go(find.byTooltip(tr('Skill mit Anleitung und Vorlage fest zuteilen')).first);
           final team = app.teams.byId('shot-team')!;
           final before = team.members.length, profiles = app.profiles.length;
-          await seek(find.textContaining(RegExp('[▸▾] ')));
-          final closed = find.textContaining('▸');
-          if (closed.evaluate().isNotEmpty) await go(closed.first);
-          if (k == 'b99c_skill_wahl') {
-            await go(find.byTooltip(tr('Skill mit Anleitung und Vorlage fest zuteilen')).first);
-            return;
-          }
-          await seek(find.byTooltip(tr(k == 'b99_team_mitglied' ? 'Bearbeiten, duplizieren, löschen' : 'Duplizieren')));
-          if (k == 'b99b_mac_mitglied') {
-            await tester.ensureVisible(find.byTooltip(tr('Duplizieren')).first);
+          // gespeichert wird wirklich auf die Platte – dafür echte Zeit
+          await tester.runAsync(() async {
+            await tester.tap(find.byTooltip(tr('Duplizieren')).first);
+            await Future<void>.delayed(const Duration(milliseconds: 600));
+          });
+          for (var i = 0; i < 4; i++) {
             await tester.pump(const Duration(milliseconds: 100));
-            // gespeichert wird wirklich auf die Platte – dafür echte Zeit
-            await tester.runAsync(() async {
-              await tester.tap(find.byTooltip(tr('Duplizieren')).first);
-              await Future<void>.delayed(const Duration(milliseconds: 600));
-            });
-            for (var i = 0; i < 4; i++) {
-              await tester.pump(const Duration(milliseconds: 100));
-            }
-            final added = team.members.length == before + 1 && app.profiles.length == profiles + 1 && team.members[1].duty == team.members[0].duty;
-            await go(find.byTooltip(tr('Löschen')).first);
-            final asked = find.text(tr('Aus dem Team nehmen')).evaluate().isNotEmpty && team.members.length == before + 1;
-            // ignore: avoid_print
-            print('Bild-Mitglied: dupliziert $added, gefragt $asked ${added && asked ? 'ok' : 'FEHLT error'}');
-          } else {
-            await go(find.byTooltip(tr('Bearbeiten, duplizieren, löschen')).first);
           }
+          final names = {for (final m in team.members) app.agentFaces[m.profileId]!.name};
+          final added = team.members.length == before + 1 && app.profiles.length == profiles + 1 && team.members[1].duty == team.members[0].duty && names.length == before + 1;
+          await go(find.byTooltip(tr('Löschen')).first);
+          final asked = find.text(tr('Aus dem Team nehmen')).evaluate().isNotEmpty && team.members.length == before + 1;
+          // ignore: avoid_print
+          print('Bild-Mitglied: dupliziert $added, gefragt $asked ${added && asked ? 'ok' : 'FEHLT error'}');
         },
       'b1b_faden': () async {
         for (final t in ['Kommt noch', 'Vergangen']) {
@@ -1948,7 +1935,7 @@ void main() {
         for (var i = 0; i < 10; i++) {
           await tester.pump(const Duration(milliseconds: 100));
         }
-        final open = find.byType(TeamResultsPage).evaluate().isNotEmpty;
+        final open = find.byType(TeamAreaPage).evaluate().isNotEmpty;
         // ignore: avoid_print
         print('Bild-Team: Punkt in der Leiste öffnet Ergebnisse ${open ? 'ok' : 'FEHLT error'}');
       },

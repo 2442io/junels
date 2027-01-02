@@ -46,6 +46,7 @@ import 'agent_team_page.dart';
 import '../state/agent_teams.dart' show AgentTeam;
 import 'scan.dart';
 import 'team_page.dart' show openTeam;
+import 'team_wheel.dart' show AgentFigure;
 import 'theme.dart';
 import 'web_settings.dart';
 import 'update_page.dart';
@@ -974,9 +975,7 @@ class _ProfileSection extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
               onTap: () => openAgentTeam(context, team.id),
               child: Row(children: [
-                // Mitglieder als Punkte in ihrer Teamfarbe
-                for (var i = 0; i < team.members.length; i++)
-                  Container(width: 8, height: 8, margin: const EdgeInsets.only(right: 3), decoration: BoxDecoration(color: teamColor(context, i), shape: BoxShape.circle)),
+                for (final s in seatsOfTeam(app, team).take(4)) AgentFigure(face: s.face, skill: s.skill, size: 30),
                 if (team.members.isNotEmpty) const SizedBox(width: 8),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

@@ -8,9 +8,10 @@ import '../l10n.dart';
 import '../state/agent_teams.dart';
 import '../state/app_controller.dart';
 import '../state/team_reports.dart';
-import 'agent_team_page.dart' show AgentTeamPage, teamColor, teamSeatLabel;
+import 'agent_team_page.dart' show openAgentTeam;
 import 'team_report_page.dart';
-import 'team_results_page.dart' show openTeamTopic;
+import 'team_results_page.dart' show openTeamTopic, seatsOfRun;
+import 'team_wheel.dart';
 import '../state/team_check.dart' show scoreOf;
 import 'theme.dart';
 
@@ -111,7 +112,10 @@ class TeamTabs extends StatelessWidget {
 }
 
 class TeamRunView extends StatefulWidget {
-  const TeamRunView({super.key, required this.run, this.team});
+  const TeamRunView({super.key, required this.run, this.team, this.app});
+
+  /// für Namen und Gesichter der Mitglieder; ohne steht nur die Rolle da
+  final AppController? app;
   final TeamRun run;
   final AgentTeam? team;
 
@@ -165,7 +169,7 @@ class _TeamRunViewState extends State<TeamRunView> {
         ),
         // ---------------------------------------------------- Wer hat was gemacht
         if (used.isNotEmpty) head(tr('Wer hat was gemacht')),
-        for (var k = 0; k < used.length; k++) _seat(context, k, used[k]),
+        for (final i in used) _seat(context, i),
         if (!planning && free.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 6),
@@ -205,7 +209,7 @@ class _TeamRunViewState extends State<TeamRunView> {
               label: Text('${tr('Team-Verlauf')} (${team.history.length})'),
             ),
             OutlinedButton.icon(
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AgentTeamPage(teamId: team.id, viewId: run.phase == TeamPhase.done ? run.id : null))),
+              onPressed: () => run.phase == TeamPhase.done ? openAgentTeam(context, team.id) : openTeamTopic(context, teamId: team.id, rootId: run.rootId.isEmpty ? run.id : run.rootId, runId: run.id),
               icon: const Icon(Icons.hub_outlined, size: 17),
               label: Text(tr('Team öffnen')),
             ),
@@ -221,12 +225,14 @@ class _TeamRunViewState extends State<TeamRunView> {
     );
   }
 
-  Widget _seat(BuildContext context, int k, int i) {
+  Widget _seat(BuildContext context, int i) {
     final c = AppColors.of(context);
     final t = Theme.of(context).textTheme;
     final run = widget.run, s = run.seats[i];
     final (label, tone) = teamSeatLabel(s.state, c);
-    final color = teamColor(context, i);
+    final app = widget.app;
+    final who = app == null ? WheelSeat(name: s.name, role: s.name, skill: s.skill, state: s.state) : seatsOfRun(app, run)[i];
+    final color = wheelColor(who, c);
     final open = s.hasReport || s.state == 'fehler' ? () => openTeamReport(context, teamId: run.teamId, runId: run.id, seat: i) : null;
     Widget chip(IconData icon, String text, {bool strong = false}) => Container(
           padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
@@ -245,18 +251,12 @@ class _TeamRunViewState extends State<TeamRunView> {
         padding: const EdgeInsets.fromLTRB(10, 9, 8, 9),
         decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: s.state == 'arbeitet' ? color : c.border)),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Container(
-            width: 22,
-            height: 22,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: color, width: 1.4)),
-            child: Text('${k + 1}', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: color)),
-          ),
+          AgentFigure(face: who.face, skill: who.skill, state: s.state, size: 36),
           const SizedBox(width: 10),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                Expanded(child: Text(s.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600))),
+                Expanded(child: Text(who.skill || who.name == s.name ? s.name : '${who.name}, ${s.name}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600))),
                 Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: tone)),
               ]),
               Text(s.task, maxLines: 3, overflow: TextOverflow.ellipsis, style: t.bodySmall?.copyWith(color: c.muted)),
@@ -283,7 +283,7 @@ class _TeamRunViewState extends State<TeamRunView> {
     final here = h['id'] == widget.run.id;
     return InkWell(
       borderRadius: BorderRadius.circular(10),
-      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AgentTeamPage(teamId: team.id, viewId: '${h['id']}'))),
+      onTap: () => openTeamTopic(context, teamId: team.id, rootId: '${h['root'] ?? h['id']}', runId: '${h['id']}'),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
         child: Row(children: [

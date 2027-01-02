@@ -28,7 +28,9 @@ import 'package:offline_agent/state/voice_flow.dart';
 import 'package:offline_agent/state/agent_teams.dart';
 import 'package:offline_agent/state/team_reports.dart';
 import 'package:offline_agent/ui/team_report_page.dart';
-import 'package:offline_agent/ui/agent_team_page.dart';
+import 'package:offline_agent/data/agent_face.dart';
+import 'package:offline_agent/ui/team_wheel.dart';
+import 'package:offline_agent/ui/markdown_lite.dart';
 import 'package:offline_agent/ui/skills_page.dart' show SkillsPage, isRoutine;
 import 'package:offline_agent/ui/theme.dart' show AppColors, Ui, buildTheme;
 import 'package:offline_agent/tools/save_prompt_tool.dart';
@@ -2790,24 +2792,25 @@ Wetter am Zielort abfragen und kurz empfehlen.''';
       run.seats[2]
         ..state = 'arbeitet'
         ..task = 'Termine.';
-      int? opened;
-      Widget wrap(Widget w) => MaterialApp(theme: buildTheme(Brightness.dark), home: Scaffold(body: w));
-      await tester.pumpWidget(wrap(SingleChildScrollView(
-          // Team seit dem Auftrag umgestellt: die Zuordnung läuft über das Profil
-          child: TeamMap(members: const [('Büro', ''), ('Zahlen', '')], ids: const ['p3', 'p1'], run: run, onReport: (i) => opened = i))));
-      expect(find.text('Zwischenbericht lesen'), findsOneWidget);
-      await tester.ensureVisible(find.text('Zwischenbericht lesen'));
-      await tester.tap(find.text('Zwischenbericht lesen'));
-      expect(opened, 0);
-      await tester.pumpWidget(wrap(TeamReportView(run: run)));
-      expect(find.textContaining('1 von 3', findRichText: true), findsOneWidget);
+      var at = 0;
+      final seats = [for (final x in run.seats) WheelSeat(name: 'Figur ${x.name}', role: x.name, face: agentPeople.first, state: x.state)];
+      Widget wrap() => MaterialApp(
+          theme: buildTheme(Brightness.dark),
+          home: Scaffold(body: SingleChildScrollView(child: StatefulBuilder(builder: (_, set) => TeamReportCard(run: run, seats: seats, at: at, onShow: (i) => set(() => at = i))))));
+      await tester.pumpWidget(wrap());
       expect(find.textContaining('Ersparnis 1.200', findRichText: true), findsWidgets);
-      await tester.tap(find.text('2 Recht'));
-      await tester.pump();
+      at = 1;
+      await tester.pumpWidget(Container());
+      await tester.pumpWidget(wrap());
       expect(find.textContaining('Zeitüberschreitung'), findsOneWidget);
-      await tester.tap(find.text('3 Büro'));
-      await tester.pump();
+      at = 2;
+      await tester.pumpWidget(Container());
+      await tester.pumpWidget(wrap());
       expect(find.textContaining('Arbeitet gerade'), findsOneWidget);
+      // ein Bericht liegt vor: der Weg dorthin führt zurück zum ersten
+      await tester.tap(find.text('Figur Zahlen'));
+      await tester.pump();
+      expect(at, 0);
     });
 
     test('Letzter Lauf reist mit dem Team zu den anderen Geräten', () {
@@ -3073,45 +3076,103 @@ Bewerte, welche Funktionen wegkönnen.
       expect(teamMergePrompt('A', [('Zahlen', 'x'), ('Recht', '')]), contains('(kein Beitrag)'));
     });
 
-    testWidgets('Team-Karte zeichnet 0 bis 8 Mitglieder ohne Überlauf – schmal und breit', (tester) async {
-      for (final width in [340.0, 760.0]) {
+    testWidgets('Team-Rad zeichnet 0 bis 8 Mitglieder, jedes ist antippbar', (tester) async {
+      for (final width in [320.0, 520.0]) {
         for (final n in [0, 1, 5, 8]) {
-          final run = TeamRun('t', 'Soll ich den Kredit umschulden? Bitte mit Zahlen und Quellen.', [for (var i = 0; i < n; i++) TeamSeat('p$i', 'Agent $i')])
-            ..phase = TeamPhase.done
-            ..understood = 'Umschulden lohnt sich ab einem halben Prozentpunkt.'
-            ..issues = ['Die Kosten der Umschuldung fehlen.']
-            ..fixed = true;
-          for (var i = 0; i < n; i++) {
-            run.seats[i]
-              ..state = const ['arbeitet', 'fertig', 'wartet', 'frei', 'fehler'][i % 5]
-              ..task = i % 5 == 3 ? '' : 'Teilauftrag $i mit einer längeren Beschreibung, die umbrechen muss';
-          }
-          tester.view.physicalSize = Size(width, 1600);
+          int? picked;
+          tester.view.physicalSize = Size(width, 900);
           tester.view.devicePixelRatio = 1;
           await tester.pumpWidget(MaterialApp(
             theme: buildTheme(Brightness.dark),
             home: Scaffold(
-              body: SingleChildScrollView(
-                padding: const EdgeInsets.all(12),
-                child: TeamMap(members: [for (var i = 0; i < n; i++) ('Agent $i', 'zuständig für Sache $i')], run: run, command: 'finanzen'),
+              body: TeamWheel(
+                phase: TeamPhase.work,
+                selected: 0,
+                onSelect: (i) => picked = i,
+                seats: [for (var i = 0; i < n; i++) WheelSeat(name: agentPeople[i].name, role: 'Rolle $i', face: agentPeople[i], skill: i == 4, state: const ['arbeitet', 'fertig', 'wartet', 'frei', 'fehler'][i % 5])],
               ),
             ),
           ));
           expect(tester.takeException(), isNull);
-          expect(find.text('PROTOKOLL'), findsOneWidget);
-          expect(find.text('Unabhängiger Prüfer'), findsWidgets);
-          if (n > 0) expect(find.text('AGENT 0'), findsOneWidget);
+          if (n > 1) {
+            final last = TeamWheel.node(n - 1, n) * width;
+            await tester.tapAt(last);
+            expect(picked, n - 1);
+          }
         }
       }
       tester.view.resetPhysicalSize();
       tester.view.resetDevicePixelRatio();
-      // Knoten liegen auf dem Ring und nicht aufeinander
-      final nodes = [for (var i = 0; i < 8; i++) TeamMap.node(i, 8)];
+      final nodes = [for (var i = 0; i < 8; i++) TeamWheel.node(i, 8)];
       for (var a = 0; a < 8; a++) {
         for (var b = a + 1; b < 8; b++) {
-          expect((nodes[a] - nodes[b]).distance, greaterThan(0.15));
+          expect((nodes[a] - nodes[b]).distance, greaterThan(0.19)); // so breit ist ein Platz
         }
       }
+    });
+
+    test('Jeder Agent ist jemand: Namen passen zur Stimme, im Team nie doppelt', () {
+      expect({for (final p in agentPeople) p.name}.length, agentPeople.length);
+      expect({for (final p in agentPeople) p.voice}, {for (final v in AppController.pocketVoices) if (v != 'juergen') v});
+      expect({for (final p in agentPeople) (p.hair, p.color, p.hairColor)}.length, agentPeople.length);
+      final f = suggestFaces([('a', 'Technik'), ('b', 'Vera Recht'), ('c', 'Markt')], {}, taken: 'paul');
+      expect(f['b']!.name, 'Vera');
+      expect({f['a']!.name, f['c']!.name}.contains('Paul'), isFalse);
+      // Bestätigte bleiben, auch wenn vorne jemand dazukommt
+      final g = suggestFaces([('neu', 'Neu'), ('a', 'Technik')], {'a': f['a']!});
+      expect(g['a'], f['a']);
+      expect(g['neu']!.name == f['a']!.name, isFalse);
+      // mehr Agents als Namen: im selben Team trotzdem verschieden
+      final many = suggestFaces([for (var i = 0; i < 60; i++) ('p$i', 'Rolle')], {}, teams: [[for (var i = 40; i < 48; i++) 'p$i']]);
+      expect({for (var i = 40; i < 48; i++) many['p$i']!.name}.length, 8);
+      final p = AgentProfile(id: 'x', name: 'X', systemPrompt: 'Du bist X.')..face = f['b']!.copyWith(name: 'Vera Maria', glasses: true)
+        ..faceOk = true;
+      expect(AgentProfile.fromJson((jsonDecode(jsonEncode(p.toJson())) as Map).cast()).face, p.face);
+      expect(AgentProfile.fromJson((jsonDecode(jsonEncode(p.toJson())) as Map).cast()).faceOk, isTrue);
+    });
+
+    test('Verteilung: Namen mit Doppelpunkt oder Strich, Tabelle, JSON, Nachfordern', () {
+      final names = ['Trend-Scout – Technik', 'Agent 2: Markt', 'Red Team'];
+      final plan = parseTeamPlan('Trend-Scout – Technik: Bewerte die Reife.\n**Agent 2: Markt**: Schätze den Markt.\nRed Team: Suche Gegenargumente.', names);
+      expect(plan, {names[0]: 'Bewerte die Reife.', names[1]: 'Schätze den Markt.', names[2]: 'Suche Gegenargumente.'});
+      final table = parseTeamPlan('| Mitglied | Auftrag |\n|---|---|\n| Trend-Scout – Technik | Bewerte die Reife. |\n| Red Team | Suche Gegenargumente. |', names);
+      expect(table[names[0]], 'Bewerte die Reife.');
+      expect(table[names[2]], 'Suche Gegenargumente.');
+      final json = parseTeamPlan('```json\n[{"name": "Red Team", "auftrag": "Suche Gegenargumente."}, {"name": "Agent 2: Markt", "auftrag": "Schätze den Markt."}]\n```', names);
+      expect(json[names[2]], 'Suche Gegenargumente.');
+      expect(json[names[1]], 'Schätze den Markt.');
+      expect(teamPlanAgainPrompt([(names[1], 'Kosten')], 'Vergleiche', {names[0]: 'Reife'}), allOf(contains('1. Agent 2: Markt – zuständig für: Kosten'), contains('nie den ganzen Auftrag')));
+      expect(parseTeamPlanAgain('1. Schätze den Markt für drei Technologien.\n2. Suche gescheiterte Vorläufer.', [names[1], names[2]]),
+          {names[1]: 'Schätze den Markt für drei Technologien.', names[2]: 'Suche gescheiterte Vorläufer.'});
+      expect(parseTeamPlanAgain('Schätze den Markt für drei Technologien.', [names[1]]), {names[1]: 'Schätze den Markt für drei Technologien.'});
+    });
+
+    test('Widerspruch im Ergebnis: Favorit und Enttäuschung zugleich', () {
+      const table = '### Top 3 Favoriten\n| | Technologie | Reife |\n|---|---|---|\n| 1 | **Künstliche Intelligenz** | 9 |\n| 2 | **Kernfusion** | 6 |\n\n### Größte Enttäuschung\n**Kernfusion** – kein Kraftwerk am Netz.';
+      final c = teamContradictions(table);
+      expect(c.length, 1);
+      expect(c.single.$1, 'Kernfusion');
+      expect(c.single.$3, 'Größte Enttäuschung');
+      expect(teamContradictions('**Meine Top 3:**\n1. **Kernfusion** – sauber\n2. KI\n\n**Größte Enttäuschung: Kernfusion (Fusion)**\nZu langsam.').length, 1);
+      expect(contradictionIssues(table).single, contains('Entscheide dich'));
+      // kein Widerspruch: anderes enttäuscht, oder es wird nur erwähnt
+      expect(teamContradictions(table.replaceFirst('**Kernfusion** – kein', '**Metaverse** – kein')), isEmpty);
+      expect(teamContradictions('## Empfehlung\n1. Resteplaner\n2. Wochenplan\n\n## Nicht empfohlen\nEin eigener Lieferdienst. Der Resteplaner reicht dafür.'), isEmpty);
+      expect(teamContradictions('## Empfehlung\nKauf den ETF.\n\n## Risiken\nDer ETF kann fallen.'), isEmpty);
+    });
+
+    testWidgets('Tabelle im Ergebnis: ohne Sternchen, mit Umbruch', (tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1;
+      await tester.pumpWidget(MaterialApp(
+          theme: buildTheme(Brightness.dark),
+          home: const Scaffold(body: SingleChildScrollView(child: MarkdownLite('| Technologie | Reife |\n|---|---:|\n| **Kernfusion** | 6 bis 7 |\n| Ein sehr langer Name, der umbrechen muss, statt abgeschnitten zu werden | 9 |')))));
+      expect(tester.takeException(), isNull);
+      expect(find.byType(Table), findsOneWidget);
+      expect(find.textContaining('**', findRichText: true), findsNothing);
+      expect(find.text('Kernfusion', findRichText: true), findsOneWidget);
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
     });
   });
 

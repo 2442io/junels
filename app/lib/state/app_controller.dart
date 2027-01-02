@@ -20,6 +20,7 @@ import 'package:flutter/widgets.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import '../data/agent_face.dart';
 import '../data/models.dart';
 import '../data/private_crypt.dart';
 import '../version.dart';
@@ -53,6 +54,7 @@ import 'skills.dart';
 import 'step_help.dart';
 import 'agent_maker.dart';
 import 'agent_teams.dart';
+import 'team_reports.dart';
 import 'team_check.dart';
 import 'transcriber.dart';
 import 'web_jobs.dart';
@@ -778,7 +780,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         }
         return null;
       };
-      voice.output.voiceName = () => (settings.ttsVoiceId ?? '').startsWith('pocket') ? settings.pocketVoice : '';
+      voice.output.voiceName = () => (settings.ttsVoiceId ?? '').startsWith('pocket') ? (_asVoice ?? settings.pocketVoice) : '';
       voice.output.englishDir = () => englishVoiceDir;
       voice.output.onSpeed = (m) {
         settings.voiceSpeed
@@ -4054,8 +4056,18 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
               leadSystem,
               teamPlanPrompt(team.name, [for (final m in members) (teamShownName(profileOf(m).name), teamDuty(m))], '$leadTask$frame',
                   rights: {for (final m in members) if (profileOf(m).useTools) teamShownName(profileOf(m).name): TeamRight.describe(m.can)}),
-              maxTokens: 1400, temperature: 0.2);
+              maxTokens: math.max(1400, 300 + 260 * members.length), temperature: 0.2);
           plan = parseTeamPlan(reply, [for (final s in run.seats) s.name]);
+          // Wen die Leitung ausgelassen hat (oder dessen Zeile nicht lesbar war): einmal gezielt nachfordern. Sonst
+          // bekäme jeder davon den ganzen Auftrag, und alle arbeiteten an demselben.
+          for (var again = 0; again < 2; again++) {
+            final open = [for (var i = 0; i < members.length; i++) if ((plan[run.seats[i].name] ?? '').trim().isEmpty) i];
+            if (open.isEmpty) break;
+            appLog('Team', '${team.name}: ${open.length} von ${members.length} ohne lesbaren Teilauftrag – Leitung verteilt nach. Antwort: ${TeamRun.cut(reply.replaceAll('\n', ' ⏎ '), 500)}');
+            final more = await _teamAsk(eng, '', teamPlanAgainPrompt([for (final i in open) (run.seats[i].name, teamDuty(members[i]))], task, plan), maxTokens: 200 + 120 * open.length, temperature: 0.1);
+            plan.addAll(parseTeamPlanAgain(more, [for (final i in open) run.seats[i].name]));
+            await gate();
+          }
           if (plan.isEmpty) {
             // Verteilung nicht lesbar: jedes Mitglied nimmt den Auftrag aus Sicht seiner Zuständigkeit
             appLog('Team', '${team.name}: Verteilung der Leitung nicht lesbar – jedes Mitglied arbeitet aus seiner Sicht. Antwort der Leitung: ${TeamRun.cut(reply.replaceAll('\n', ' ⏎ '), 700)}', error: true);
@@ -4192,7 +4204,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           final (found, look) = await _teamProbe(eng, task, result, said, ground, maySearch, room, gate);
           final first = await _teamJudge(eng, task, result, found: found, look: look, wanted: team.outcome, evidence: proof.join('\n'), said: said);
           await gate();
-          final verdict = (understood: seen.understood, issues: {...ruled.open, ...issuesFrom(first.exists), ...seen.issues, ...first.issues}.take(8).toList());
+          final verdict = (understood: seen.understood, issues: {...contradictionIssues(result), ...ruled.open, ...issuesFrom(first.exists), ...seen.issues, ...first.issues}.take(8).toList());
           run
             ..understood = verdict.understood
             ..issues = verdict.issues;
@@ -4206,6 +4218,13 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
             if (better.length > 40) {
               result = better;
               run.fixed = true;
+              // Widerspruch noch da? Dann bekommt die Leitung nur diesen einen Mangel – unter vielen geht er leicht unter
+              final clash = contradictionIssues(result);
+              if (clash.isNotEmpty) {
+                final clear = stripReviseTalk(await _teamAsk(eng, leadSystem, teamRevisePrompt(task, short ? TeamRun.cut(result, 1700) : result, clash, short ? const [] : fitTeamParts(parts, partsMax ~/ 2)), maxTokens: 2200));
+                await gate();
+                if (clear.length > result.length ~/ 2 && contradictionIssues(clear).length < clash.length) result = clear;
+              }
               // Punkte gelten für das, was du bekommst – also nach dem Nachbessern noch einmal bewerten
               phase(TeamPhase.review, isEnglish ? 'Team ${team.name}: scoring …' : 'Team ${team.name}: Prüfer bewertet …');
               check = await _teamJudge(eng, task, result, found: found, look: look, wanted: team.outcome, evidence: '${proof.join('\n')}\n$found', said: said);
@@ -4468,6 +4487,104 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       return e is StateError ? e.message : '$e';
     } finally {
       teamBusy.value = null;
+    }
+  }
+
+  /// Widerspruch im Ergebnis klären: Die Leitung entscheidet nach den vorhandenen Berichten, ohne dass das ganze Team
+  /// noch einmal arbeitet. Das Ergebnis kommt als neue Version dazu, die alte bleibt. Liefert (Kennung, Fehler).
+  Future<(String?, String?)> clarifyTeamRun(AgentTeam team, String runId) async {
+    final h = team.history.where((h) => h['id'] == runId).firstOrNull;
+    if (h == null || teamBusy.value != null) return (null, null);
+    final conv = conversations.where((x) => x.id == h['chat']).firstOrNull;
+    final result = teamResultText(h), issues = contradictionIssues(result);
+    if (issues.isEmpty) return (null, null);
+    final old = TeamRun.fromJson(team.id, h)!;
+    if (conv != null) fillTeamReports(old, conv.entries);
+    teamBusy.value = (runId, 'clear');
+    try {
+      final lead = profiles.where((p) => p.id == team.leadId).firstOrNull;
+      final text = await _withTeamModel('team-klaeren', conv, (eng, _) async {
+        final small = eng is RemoteBackend && _shortAsk(eng.config);
+        return stripReviseTalk(await _teamAsk(
+            eng,
+            '${lead == null ? '' : '${lead.systemPrompt.trim()}\n\n'}${teamToday(DateTime.now(), english: isEnglish)}',
+            teamRevisePrompt('${h['task'] ?? ''}', small ? TeamRun.cut(result, 1700) : result, issues,
+                small ? const [] : fitTeamParts([for (final s in old.seats) if (s.hasReport) (s.name, s.result)], (eng.contextSize * 0.8).round().clamp(3000, 30000))),
+            maxTokens: 2200));
+      });
+      if (_teamStop) return (null, isEnglish ? 'Stopped.' : 'Gestoppt.');
+      if (text.length < math.max(80, result.length ~/ 3)) return (null, isEnglish ? 'The lead gave no usable answer. Please try again.' : 'Die Leitung hat keine brauchbare Antwort geliefert. Versuch es noch einmal.');
+      if (contradictionIssues(text).length >= issues.length) return (null, isEnglish ? 'The contradiction is still there. Commission the task as a new version instead.' : 'Der Widerspruch ist noch da. Beauftrage den Auftrag besser als neue Version.');
+      final root = '${h['root'] ?? h['id']}', now = DateTime.now().toIso8601String();
+      final id = 'r${DateTime.now().microsecondsSinceEpoch}';
+      final v = (team.versionsOf(root).lastOrNull?['v'] as num?)?.toInt() ?? 1;
+      team.addRun({...h, 'id': id, 'root': root, 'parent': runId, 'v': v + 1, 'result': TeamRun.cut(text, 16000), 'started': now, 'finished': now, 'cleared': true}
+        ..remove('checks')
+        ..remove('cmp'));
+      teams.upsert(team);
+      _syncInboxSoon();
+      appLog('Team', '${team.name}: Widerspruch geklärt, v${v + 1}');
+      return (id, null);
+    } catch (e) {
+      appLog('Team', 'Klären: $e', error: true);
+      return (null, e is StateError ? e.message : '$e');
+    } finally {
+      teamBusy.value = null;
+    }
+  }
+
+  /// „So lassen“: Der Hinweis auf den Widerspruch kommt für dieses Ergebnis nicht mehr.
+  void keepContradiction(AgentTeam team, String runId) {
+    final h = team.history.where((h) => h['id'] == runId).firstOrNull;
+    if (h != null) _saveTeamRun(team, {...h, 'clashOk': true});
+  }
+
+  // ------------------------------------------------------- Figuren der Agents
+
+  /// Name, Stimme und Aussehen aller Agents. Wer noch niemand ist, bekommt hier einen Vorschlag (zuerst die in Teams), und
+  /// der wird gleich gemerkt: Sonst hießen alle anders, sobald ein Agent dazukommt oder geht.
+  Map<String, AgentFace> get agentFaces {
+    if (profiles.every((p) => p.face != null)) return {for (final p in profiles) p.id: p.face!};
+    final order = <String>{for (final t in teams.teams) ...[for (final m in t.members) m.profileId, if (t.leadId.isNotEmpty) t.leadId], for (final p in profiles) p.id};
+    final all = suggestFaces(
+      [for (final id in order) if (profiles.where((p) => p.id == id).firstOrNull case final p?) (p.id, p.name)],
+      {for (final p in profiles) if (p.face != null) p.id: p.face!},
+      teams: [for (final t in teams.teams) [for (final m in t.members) m.profileId, if (t.leadId.isNotEmpty) t.leadId]],
+      taken: settings.pocketVoice.isEmpty ? 'juergen' : settings.pocketVoice,
+    );
+    for (final p in profiles) {
+      p.face ??= all[p.id];
+    }
+    unawaited(storage.saveProfiles(profiles));
+    return all;
+  }
+
+  Future<void> setFace(AgentProfile p, AgentFace f) async {
+    p
+      ..face = f
+      ..faceOk = true;
+    await saveProfile(p);
+  }
+
+  /// Vorschlag übernehmen: Alle im Team heißen ab jetzt so – auch wenn neue Agents dazukommen.
+  Future<void> acceptFaces(AgentTeam team) async {
+    for (final p in profiles) {
+      if (p.id == team.leadId || team.members.any((m) => m.profileId == p.id)) p.faceOk = true;
+    }
+    await storage.saveProfiles(profiles);
+    notifyListeners();
+  }
+
+  String? _asVoice;
+
+  /// Hören, wie ein Agent klingt. false = dafür fehlen die Stimmen von Pocket TTS (dann spricht Belvins Stimme).
+  Future<bool> hearFace(AgentFace f) async {
+    _asVoice = f.voice;
+    try {
+      await speakText(isEnglish ? 'Hi, I am ${f.name}. This is how I sound.' : 'Hallo, ich bin ${f.name}. So klinge ich.');
+      return (settings.ttsVoiceId ?? '').startsWith('pocket');
+    } finally {
+      _asVoice = null;
     }
   }
 
@@ -5267,6 +5384,9 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   Future<AgentProfile> duplicateProfile(AgentProfile p, {AgentTeam? team}) async {
     final copy = AgentProfile.fromJson({...(jsonDecode(jsonEncode(p.toJson())) as Map).cast<String, dynamic>(), 'id': newId(), 'builtin': false,
         'name': agentCopyName(tr(p.name), [for (final x in profiles) tr(x.name)], word: isEnglish ? 'copy' : 'Kopie')});
+    copy
+      ..face = null
+      ..faceOk = false; // eine Kopie ist jemand anderer: eigener Name, eigenes Gesicht
     await saveProfile(copy);
     if (team != null && team.members.length < AgentTeam.maxMembers) {
       final i = team.members.indexWhere((m) => m.profileId == p.id);

@@ -1211,7 +1211,7 @@ class _AssistantMessage extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 8),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           TeamTabs(entry: entry, run: team.run, live: live),
-          TeamRunView(run: team.run, team: team.team),
+          TeamRunView(run: team.run, team: team.team, app: AppScope.of(context)),
         ]),
       );
     }
@@ -1502,7 +1502,7 @@ class _AssistantMessage extends StatelessWidget {
           ),
         if (team != null) TeamTabs(entry: entry, run: team.run, live: live),
         // das Team-Rad behält sein gewohntes Aussehen
-        if (onTeam) KeepLook(child: TeamRunView(run: team.run, team: team.team)),
+        if (onTeam) KeepLook(child: TeamRunView(run: team.run, team: team.team, app: AppScope.of(context))),
         if (hasWay && live && team == null)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),

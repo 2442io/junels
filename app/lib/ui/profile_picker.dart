@@ -7,6 +7,7 @@ import '../l10n.dart';
 import '../state/app_scope.dart';
 import '../state/agent_teams.dart' show AgentTeam;
 import 'agent_team_page.dart';
+import 'team_wheel.dart' show AgentFigure, wheelColor;
 import 'agent_maker_sheet.dart';
 import 'kind_mark.dart';
 import 'profile_editor.dart';
@@ -90,8 +91,8 @@ class _ProfilePicker extends StatelessWidget {
                       Text(team.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
                       const SizedBox(height: 3),
                       Row(children: [
-                        for (var i = 0; i < team.members.length; i++)
-                          Container(width: 7, height: 7, margin: const EdgeInsets.only(right: 3), decoration: BoxDecoration(color: teamColor(context, i), shape: BoxShape.circle)),
+                        for (final s in seatsOfTeam(app, team))
+                          Container(width: 7, height: 7, margin: const EdgeInsets.only(right: 3), decoration: BoxDecoration(color: wheelColor(s, c), shape: BoxShape.circle)),
                         if (team.members.isNotEmpty) const SizedBox(width: 5),
                         Flexible(
                           child: Text('${team.members.length}/${AgentTeam.maxMembers} · /${team.command}',
@@ -216,7 +217,7 @@ class _ProfilePicker extends StatelessWidget {
         if (context.mounted) Navigator.pop(context);
       },
       child: Row(children: [
-        const KindMark.agent(size: 28),
+        AgentFigure(face: p.id == 'assistant' && p.face == null ? null : app.agentFaces[p.id], size: 36),
         const SizedBox(width: 12),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

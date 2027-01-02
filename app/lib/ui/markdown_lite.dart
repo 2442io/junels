@@ -1,5 +1,5 @@
 // Kleiner Markdown-Renderer ohne Abhängigkeiten: Überschriften, Listen,
-// fett/kursiv, Inline-Code, Codeblöcke und Tabellen (als Monospace-Block).
+// fett/kursiv, Inline-Code, Codeblöcke und Tabellen.
 
 import 'dart:io';
 
@@ -148,7 +148,7 @@ class MarkdownLite extends StatelessWidget {
           child: _text(context, b.text, t.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
         );
       case _Kind.table:
-        return CodeBlock(code: b.text, language: 'Tabelle', compact: true);
+        return _MdTable(rows: b.rows, selectable: selectable);
       case _Kind.paragraph:
         return _text(context, b.text, t.bodyMedium?.copyWith(height: 1.45));
     }
@@ -232,7 +232,7 @@ class MarkdownLite extends StatelessWidget {
           rows.add(lines[i].trim());
           i++;
         }
-        out.add(_Block(_Kind.table, _alignTable(rows)));
+        out.add(_Block(_Kind.table, '', rows: _cells(rows)));
         continue;
       }
       final h = RegExp(r'^(#{1,6})\s+(.*)$').firstMatch(trimmed);
@@ -269,37 +269,102 @@ class MarkdownLite extends StatelessWidget {
     return out;
   }
 
-  /// Richtet Markdown-Tabellen spaltenweise aus.
-  static String _alignTable(List<String> rows) {
-    final cells = [
+  /// Zellen einer Markdown-Tabelle; die Trennzeile („|---|“) fällt weg, jede Zeile bekommt gleich viele Spalten.
+  static List<List<String>> _cells(List<String> rows) {
+    final out = [
       for (final r in rows)
-        if (!RegExp(r'^\|?\s*:?-{2,}').hasMatch(r))
-          r.replaceAll(RegExp(r'^\||\|$'), '').split('|').map((c) => c.trim()).toList()
+        if (!RegExp(r'^[\s|:-]+$').hasMatch(r)) r.replaceAll(RegExp(r'^\||\|$'), '').split(RegExp(r'(?<!\\)\|')).map((c) => c.replaceAll(r'\|', '|').replaceAll(RegExp(r'<br\s*/?>'), '\n').trim()).toList()
     ];
-    if (cells.isEmpty) return rows.join('\n');
-    final cols = cells.map((r) => r.length).reduce((a, b) => a > b ? a : b);
-    final widths = List.filled(cols, 0);
-    for (final r in cells) {
-      for (var c = 0; c < r.length; c++) {
-        if (r[c].length > widths[c]) widths[c] = r[c].length;
-      }
+    final cols = out.fold<int>(0, (n, r) => r.length > n ? r.length : n);
+    return [for (final r in out) [...r, for (var i = r.length; i < cols; i++) '']];
+  }
+}
+
+/// Tabelle mit umbrechendem Text, fetter erster Spalte und Zahlen rechts. Schmale Fenster rollen seitlich, sobald es
+/// mehr als drei Spalten sind.
+class _MdTable extends StatelessWidget {
+  const _MdTable({required this.rows, required this.selectable});
+  final List<List<String>> rows;
+  final bool selectable;
+
+  static String _plain(String s) => s.replaceAll(RegExp(r'\*\*|`'), '').replaceAllMapped(RegExp(r'\[([^\]]+)\]\([^)]*\)'), (m) => m[1]!);
+
+  /// Spalten mit Text; schmale (laufende Nummern) zählen nicht mit
+  int get _full => [for (var c = 0; c < rows.first.length; c++) if (rows.any((r) => _plain(r[c]).length > 3)) c].length;
+  bool _scrolls(BuildContext context) => _full > 3 && MediaQuery.sizeOf(context).width < 150.0 * _full;
+
+  @override
+  Widget build(BuildContext context) {
+    if (rows.isEmpty || rows.first.isEmpty) return const SizedBox.shrink();
+    final scheme = Theme.of(context).colorScheme;
+    final t = Theme.of(context).textTheme;
+    final cols = rows.first.length;
+    final body = rows.length > 1 ? rows.skip(1) : rows;
+    final right = [
+      for (var c = 0; c < cols; c++)
+        c > 0 && body.every((r) => r[c].isEmpty || RegExp(r'^[\d\s.,%€$+~≈–/-]+(?:bis|to|von|of|Mio|Mrd|Jahre?|[\d\s.,%€$–/-])*$').hasMatch(_plain(r[c])))
+    ];
+    final width = {
+      for (var c = 0; c < cols; c++)
+        // das längste Wort muss hineinpassen, darüber hinaus zählt Länge nur halb – der Text bricht ja um
+        c: FlexColumnWidth([
+          for (final r in rows)
+            if (_plain(r[c]) case final x) () {
+              final word = x.split(RegExp(r'\s')).fold<int>(0, (n, w) => w.length > n ? w.length : n);
+              return word.clamp(1, 18) * 1.3 + (x.length - word).clamp(0, 40) * 0.5;
+            }()
+        ].fold<double>(3, (a, b) => b > a ? b : a) + (c == cols - 1 ? 5 : 2))
+    };
+    Widget cell(String s, int c, {bool head = false}) {
+      final style = head
+          ? t.bodySmall?.copyWith(fontSize: 14, fontWeight: FontWeight.w600)
+          : t.bodyMedium?.copyWith(height: 1.35, fontWeight: c == 0 ? FontWeight.w600 : null);
+      // die erste Spalte ist schon fett
+      final span = TextSpan(style: style, children: MarkdownLite.inlineSpans(context, c == 0 || head ? s.replaceAll('**', '') : s));
+      final align = right[c] ? TextAlign.right : TextAlign.left;
+      return Padding(
+        padding: EdgeInsets.fromLTRB(c == 0 ? 14 : 8, 10, c == cols - 1 ? (head && !_scrolls(context) ? 40 : 14) : 8, 10),
+        child: selectable ? SelectableText.rich(span, textAlign: align) : Text.rich(span, textAlign: align),
+      );
     }
-    final b = StringBuffer();
-    for (var ri = 0; ri < cells.length; ri++) {
-      final r = cells[ri];
-      b.writeln([for (var c = 0; c < cols; c++) (c < r.length ? r[c] : '').padRight(widths[c])].join('  '));
-      if (ri == 0 && cells.length > 1) {
-        b.writeln([for (var c = 0; c < cols; c++) '─' * widths[c]].join('  '));
-      }
-    }
-    return b.toString().trimRight();
+
+    final table = Table(
+      columnWidths: width,
+      defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+      border: TableBorder(horizontalInside: BorderSide(color: scheme.onSurface.withValues(alpha: 0.16))),
+      children: [
+        for (var i = 0; i < rows.length; i++) TableRow(children: [for (var c = 0; c < cols; c++) cell(rows[i][c], c, head: i == 0 && rows.length > 1)]),
+      ],
+    );
+    final full = _full, wide = _scrolls(context);
+    final copy = IconButton(
+      tooltip: 'Kopieren',
+      visualDensity: VisualDensity.compact,
+      iconSize: 16,
+      icon: const Icon(Icons.copy),
+      onPressed: () {
+        Clipboard.setData(ClipboardData(text: [for (final r in rows) r.map(_plain).join('\t')].join('\n')));
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Kopiert'), duration: Duration(seconds: 1)));
+      },
+    );
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(color: scheme.onSurface.withValues(alpha: 0.07), borderRadius: BorderRadius.circular(18)),
+      child: wide
+          ? Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              copy,
+              SingleChildScrollView(scrollDirection: Axis.horizontal, child: SizedBox(width: 150.0 * full, child: table)),
+            ])
+          : Stack(children: [table, Positioned(top: 0, right: 0, child: copy)]),
+    );
   }
 }
 
 enum _Kind { paragraph, heading, bullet, quote, code, table }
 
 class _Block {
-  _Block(this.kind, this.text, {this.level = 0, this.lang});
+  _Block(this.kind, this.text, {this.level = 0, this.lang, this.rows = const []});
+  final List<List<String>> rows;
   final _Kind kind;
   final String text;
   final int level;

@@ -15,6 +15,14 @@ import 'quick_nav.dart';
 import 'ask_delete.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.277.0', [
+    'Jeder Agent hat jetzt ein Gesicht: eine eigene Figur mit Belvins Form, dazu Name und Stimme, die zusammenpassen. Belvin schlägt sie vor, unter Agent › Mitglieder übernimmst oder änderst du sie',
+    'Teambereich neu: oben deine Agents, darunter Berichte, Mitglieder und Regeln. Am Mac stehen Teams, Liste und Bericht nebeneinander',
+    'Ergebnis eines Teams neu: das Team-Rad mit den Figuren, eine Karte für das gewählte Mitglied, daneben Ergebnis, Berichte, Prüfung und Ablauf. Auch während das Team arbeitet',
+    'Bessere Aufteilung: Lässt die Leitung jemanden aus, fordert Belvin den Teilauftrag nach. Bisher bekam dann jeder den ganzen Auftrag, das dauerte lange',
+    'Widersprüche im Ergebnis werden erkannt, etwa wenn ein Favorit zugleich als Enttäuschung genannt wird. „Klären lassen“ macht daraus eine neue Version, ohne dass das ganze Team noch einmal arbeitet',
+    'Tabellen sind jetzt echte Tabellen: Text bricht um, keine Sternchen mehr, Zahlen stehen rechts',
+  ]),
   ('1.276.1', [
     'Neue Version: Der Hinweis oben ist jetzt dieselbe gelbe Karte wie im Schnellmenü, mit „Zum Update“ und „Später“ (5 Minuten bis 1 Woche)',
     'Gelber Punkt bei Wartung und bei „Updates & Neuigkeiten“, wenn eine neue Version bereitsteht',
