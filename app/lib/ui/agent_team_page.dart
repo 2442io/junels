@@ -215,7 +215,7 @@ class _TeamAreaPageState extends State<TeamAreaPage> {
     final q = _q.trim().toLowerCase();
     final out = [
       for (final x in teamTopics(_all ? app.teams.teams : [team]))
-        if (_kind == 0 || (_kind == 1 ? (x.latest['standup'] as Map?)?['voice'] == true : x.latest['standup'] is! Map))
+        if (_kind == 0 || (_kind == 1 ? '${x.latest['standup']}'.contains('voice: true') : x.latest['standup'] is! Map))
         if (q.isEmpty || x.task.toLowerCase().contains(q) || x.team.name.toLowerCase().contains(q) || '${x.latest['result']}'.toLowerCase().contains(q)) x
     ];
     if (_best) out.sort((a, b) => (b.score ?? -1).compareTo(a.score ?? -1));
