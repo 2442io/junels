@@ -993,6 +993,28 @@ Die Einschätzung braucht kein zusätzliches Modell und kostet praktisch nichts.
 Unter jeder Antwort steht, welches Modell geantwortet hat. Einstellen und Modelle selbst festlegen: Einstellungen → Lokale Modelle → Automatische Modellwahl.''',
   ),
   HelpArticle(
+    id: 'standup',
+    category: 'Modelle & Anbieter',
+    icon: Icons.graphic_eq,
+    title: 'Standup mit dem Team',
+    summary: 'Jeder berichtet mit eigener Stimme, du entscheidest und vergibst Aufträge.',
+    open: 'team',
+    keywords: 'standup daily besprechung meeting team ziel stimme voice berichten auftrag entscheiden',
+    body: '''**Ziel festlegen:** Agent-Team → *Regeln* → *Ziel des Teams*. Was soll das Team erreichen, woran merkst du es, bis wann? Darunter wählst du, was jeder im Standup beantwortet.
+
+**Starten:** im Team auf *Standup starten* tippen oder im Gespräch sagen: „Starte das Standup“, auch mit Thema: „Starte das Standup zum Thema Preise“. Vorher fragt Belvin, worum es heute geht: Stand zum Ziel, Offenes vom letzten Mal oder etwas anderes.
+
+**Mitreden:** Sag einen Namen („Anna, schau auch …“), dann hört Anna dir zu. Fragen beantwortet sie, Aufträge notiert sie. „Weiter“ ruft den Nächsten auf, „Standup beenden“ hört auf. Ohne Spracherkennung tippst du.
+
+**Danach:** Du siehst, was entschieden ist, welche Aufträge offen sind und was bei dir liegt. Aufträge starten erst, wenn du sie startest. Nachlesen und nochmal hören kannst du alles unter *Berichte*, mit dem Zeichen *Voice*.
+
+**Feste Zeit:** *Regeln* → *Standup*. Dann läuft es still als Bericht, und du kannst ihn später mit Stimme durchgehen.
+
+**Cloud:** In der Cloud oder am eigenen Server bereiten sich alle gleichzeitig vor, am Gerät einer nach dem anderen. Stimmen und Spracherkennung bleiben am Gerät.
+
+**Skills:** Hat ein Mitglied einen Skill, berichtet es selbst. Arbeitet eine Rolle als Skill der Leitung, trägt die Leitung vor. Eigene Stimmen für jeden brauchen Pocket TTS (Einstellungen → Voice).''',
+  ),
+  HelpArticle(
     id: 'agent',
     category: 'Modelle & Anbieter',
     icon: Icons.smart_toy_outlined,

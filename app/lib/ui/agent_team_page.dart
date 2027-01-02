@@ -215,7 +215,7 @@ class _TeamAreaPageState extends State<TeamAreaPage> {
     final q = _q.trim().toLowerCase();
     final out = [
       for (final x in teamTopics(_all ? app.teams.teams : [team]))
-        if (_kind == 0 || (_kind == 1 ? '${x.latest['standup']}'.contains('voice: true') : x.latest['standup'] is! Map))
+        if (_kind == 0 || (_kind == 1 ? x.latest['standup'] is Map && (x.latest['standup'] as Map)['voice'] == true : x.latest['standup'] is! Map))
         if (q.isEmpty || x.task.toLowerCase().contains(q) || x.team.name.toLowerCase().contains(q) || '${x.latest['result']}'.toLowerCase().contains(q)) x
     ];
     if (_best) out.sort((a, b) => (b.score ?? -1).compareTo(a.score ?? -1));
@@ -510,7 +510,7 @@ class _TeamAreaPageState extends State<TeamAreaPage> {
           ListTile(
             minTileHeight: 62,
             title: Text(tr('Ziel des Teams'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-            subtitle: Text(team.goal.isSet ? '${team.goal.what}${team.goal.until == null ? '' : ', ${tr('bis')} ${goalDate(team.goal.until!)}'}' : tr('Noch keines. Dazu berichtet jeder im Standup.'), maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, height: 1.4)),
+            subtitle: Text(team.goal.isSet ? goalLine(team.goal) : tr('Noch keines. Dazu berichtet jeder im Standup.'), maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, height: 1.4)),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => TeamGoalPage(teamId: team.id))),
           ),

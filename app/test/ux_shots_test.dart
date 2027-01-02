@@ -1026,6 +1026,7 @@ void main() {
           ..title = 'talbahn.example';
         return chat('c8g');
       })),
+      'm_standup': (const Size(400, 860), Builder(builder: (_) => StandupPage(teamId: 'su', talk: _suAt('wahl')))),
       'm_team': (const Size(400, 860), Builder(builder: (_) {
         if (!app.teams.teams.any((t) => t.id == 'shot-team')) _teamDemo();
         return const TeamTopicPage(teamId: 'shot-team', rootId: 's1');

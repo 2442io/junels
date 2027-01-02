@@ -14,6 +14,7 @@ import '../state/standup.dart';
 import '../state/standup_talk.dart';
 import '../state/team_reports.dart';
 import '../state/timeline.dart' show dayMonth;
+import 'floating_junels.dart' show immersiveLeadingWidth;
 import 'junels_figure.dart';
 import 'nav.dart' show ShellControls;
 import 'quick_menu.dart' show areaVoice, onArea;
@@ -38,6 +39,8 @@ ButtonStyle standupButton(Color bg, Color fg) => FilledButton.styleFrom(
     textStyle: const TextStyle(fontFamily: Ui.font, fontSize: 16, fontWeight: FontWeight.w600));
 
 Widget _fit(String s) => FittedBox(fit: BoxFit.scaleDown, child: Text(s, maxLines: 1));
+/// „Ziel, bis 28. Februar“ ohne Punkt vor dem Beistrich
+String goalLine(TeamGoal g) => g.until == null ? g.what : '${g.what.replaceFirst(RegExp(r'[.\s]+$'), '')}, ${tr('bis')} ${goalDate(g.until!)}';
 String _hm(DateTime d) => '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 String goalDate(DateTime d) => '${dayMonth(d)}${d.year == DateTime.now().year ? '' : ' ${d.year}'}';
 String _minutes(int ms) => ms < 60000 ? (isEnglish ? 'under a minute' : 'unter einer Minute') : '${(ms / 60000).round()} ${(ms / 60000).round() == 1 ? tr('Minute') : tr('Minuten')}';
@@ -279,6 +282,8 @@ class _StandupPageState extends State<StandupPage> {
   Widget _stage(BuildContext context, StandupTalk t) {
     final c = AppColors.of(context);
     final wide = MediaQuery.sizeOf(context).width >= 900;
+    // kleines Handy: lieber Platz für Text und Auswahl
+    final low = !wide && MediaQuery.sizeOf(context).height < 740;
     return Scaffold(
       backgroundColor: c.well,
       body: SafeArea(
@@ -286,7 +291,8 @@ class _StandupPageState extends State<StandupPage> {
           padding: EdgeInsets.fromLTRB(wide ? 28 : 16, 12, wide ? 28 : 16, 16),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
-              const SizedBox(width: 4),
+              // dort sitzt Belvins Symbol
+              SizedBox(width: immersiveLeadingWidth(context) == null ? 4 : immersiveLeadingWidth(context)! - 12),
               Expanded(child: Text(wide ? 'Standup, ${t.team.name}' : 'Standup', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: wide ? 24 : 20, fontWeight: FontWeight.w600))),
               if (!wide)
                 Container(
@@ -324,7 +330,7 @@ class _StandupPageState extends State<StandupPage> {
                     const SizedBox(width: 32),
                     SizedBox(width: 390, child: _buttons(context, t)),
                   ])
-                : Column(children: [_figure(t, 88), const SizedBox(height: 8), _status(context, t, true), const SizedBox(height: 8), _wave(t), const SizedBox(height: 14), _buttons(context, t)]),
+                : Column(children: [if (!low) ...[_figure(t, 88), const SizedBox(height: 8)], _status(context, t, true), if (!low) ...[const SizedBox(height: 8), _wave(t)], const SizedBox(height: 14), _buttons(context, t)]),
           ]),
         ),
       ),
@@ -533,7 +539,7 @@ class _StandupPageState extends State<StandupPage> {
       TalkPhase.wait => (tr('Einen Moment'), t.app.standupParallel ? tr('Alle bereiten sich gleichzeitig vor') : tr('Am Gerät bereitet sich einer nach dem anderen vor')),
       TalkPhase.speak => ('$n ${tr('spricht')}', t.hears ? tr('Sag einen Namen, um dazwischenzureden') : tr('Tippe auf Unterbrechen, um etwas zu sagen')),
       TalkPhase.listen => ('$n ${tr('hört zu')}', t.hears ? tr('Sprich, oder sag „weiter“') : tr('Tippe, oder geh weiter')),
-      TalkPhase.decide => ('$n ${tr('wartet auf dich')}', (t.report?.options ?? const []).isEmpty ? tr('Sag, wie du entscheidest') : tr('Sag deine Wahl oder tippe eine an')),
+      TalkPhase.decide => ('$n ${tr('wartet auf dich')}', (t.report?.options ?? const []).isEmpty ? tr('Sag, wie du entscheidest') : t.hears ? tr('Sag deine Wahl oder tippe eine an') : tr('Tippe eine an')),
       TalkPhase.think => ('$n ${tr('denkt nach')}', t.app.standupParallel ? '' : tr('Antwortet, sobald das Modell frei ist')),
       TalkPhase.noted => (tr('Notiert'), t.hears ? tr('Sag „weiter“, dann geht es weiter') : ''),
       _ => ('$n ${tr('fasst zusammen')}', ''),
@@ -707,8 +713,7 @@ class _StandupTakeawayState extends State<StandupTakeaway> {
               Expanded(
                 child: ListView(padding: EdgeInsets.fromLTRB(Ui.edge(context), 18, Ui.edge(context), 12), children: [
                   Row(children: [
-                    AgentFigure(face: t.faceOf('lead'), size: 60),
-                    const SizedBox(width: 14),
+                    if (immersiveLeadingWidth(context) case final w?) SizedBox(width: w - 8) else ...[AgentFigure(face: t.faceOf('lead'), size: 60), const SizedBox(width: 14)],
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text(tr('Das nehmen wir mit'), style: const TextStyle(fontSize: 24, height: 1.25, fontWeight: FontWeight.w600)),
@@ -880,7 +885,7 @@ class _StandupReadViewState extends State<StandupReadView> {
             ]),
           ),
       for (final (title, list) in [
-        (tr('Entschieden'), [for (final d in s.decided) '${d.$1}: ${d.$2}']),
+        (tr('Entschieden'), [for (final d in s.decided) '${d.$1} ${d.$2}']),
         (tr('Aufträge'), [for (final o in s.orders) '${face(o.who)?.name ?? ''}: ${o.text}${o.started ? ' (${tr('gestartet')})' : ''}']),
         (tr('Für dich'), [for (final o in s.todos) o.text]),
       ])

@@ -127,7 +127,7 @@ class Standup {
       ? talk
       : [
           for (final r in reports.entries)
-            StandupLine(r.key, [r.value.say, if (r.value.question.isNotEmpty) r.value.question, if (r.value.need.isNotEmpty && !r.value.say.contains(r.value.need)) r.value.need].join('\n')),
+            StandupLine(r.key, [r.value.say, if (r.value.question.isNotEmpty) r.value.question, if (r.value.need.isNotEmpty && !r.value.say.contains(r.value.need)) '${isEnglish ? 'I need from you' : 'Von dir brauche ich'}: ${r.value.need}'].join('\n')),
           if (stand.isNotEmpty) StandupLine('lead', stand),
         ];
 
@@ -276,7 +276,7 @@ String standupClosePrompt(TeamGoal goal, List<(String name, String report)> repo
   for (final line in raw.split('\n')) {
     final l = _plain(line.replaceFirst(RegExp(r'^\s*([-•]|\d+[.)])\s+'), ''));
     if (l.isEmpty) continue;
-    final a = RegExp(r'^(?:AUFTRAG|TASK|ORDER)\s*(?:FÜR|AN|FOR)?\s*[:]?\s*([^:]{2,60}):\s*(.+)$', caseSensitive: false).firstMatch(l);
+    final a = RegExp(r'^(?:AUFTRAG|TASK|ORDER)\s*:?\s*(?:(?:FÜR|AN|FOR)\s+)?([^:]{2,60}):\s*(.+)$', caseSensitive: false).firstMatch(l);
     final d = RegExp(r'^(?:FÜR DICH|FOR YOU)\s*:\s*(.*)$', caseSensitive: false).firstMatch(l);
     final s = RegExp(r'^(?:STAND|STATUS)\s*:\s*(.*)$', caseSensitive: false).firstMatch(l);
     if (a != null) {
@@ -419,7 +419,7 @@ String standupText(Standup s, String Function(String id) nameOf) => [
       if (s.topic.isNotEmpty) '**${isEnglish ? 'Topic' : 'Thema'}:** ${s.topic}\n',
       for (final r in s.reports.entries) '**${nameOf(r.key)}:** ${r.value.text}\n',
       if (s.stand.isNotEmpty) '**${isEnglish ? 'Where we stand' : 'Stand'}:** ${s.stand}\n',
-      if (s.decided.isNotEmpty) '**${isEnglish ? 'Decided' : 'Entschieden'}**\n${[for (final d in s.decided) '- ${d.$1}: ${d.$2}'].join('\n')}\n',
+      if (s.decided.isNotEmpty) '**${isEnglish ? 'Decided' : 'Entschieden'}**\n${[for (final d in s.decided) '- ${d.$1} ${d.$2}'].join('\n')}\n',
       if (s.orders.isNotEmpty) '**${isEnglish ? 'Orders' : 'Aufträge'}**\n${[for (final o in s.orders) '- ${nameOf(o.who)}: ${o.text}'].join('\n')}\n',
       if (s.todos.isNotEmpty) '**${isEnglish ? 'For you' : 'Für dich'}**\n${[for (final t in s.todos) '- ${t.text}'].join('\n')}\n',
     ].join('\n').trim();
