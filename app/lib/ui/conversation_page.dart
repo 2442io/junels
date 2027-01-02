@@ -24,6 +24,7 @@ import 'call_page.dart';
 import 'system_check.dart';
 import '../l10n.dart';
 import 'model_assign_page.dart';
+import 'standup_page.dart';
 import 'ask_delete.dart';
 
 /// [inChat]: im offenen Chat als Gespräch weitermachen (Wechsel Text → Sprache)
@@ -63,6 +64,8 @@ class _ConversationPageState extends State<ConversationPage> {
     super.initState();
     ShellControls.immersive.value++;
     conv.turns.addListener(_onTurns);
+    _standup.value = null;
+    _standup.addListener(_onStandup);
     if (widget.preview) return;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       try {
@@ -77,9 +80,22 @@ class _ConversationPageState extends State<ConversationPage> {
   void dispose() {
     WidgetsBinding.instance.addPostFrameCallback((_) => ShellControls.immersive.value = (ShellControls.immersive.value - 1).clamp(0, 9));
     conv.turns.removeListener(_onTurns);
+    _standup.removeListener(_onStandup);
     _scroll.dispose();
     conv.stop();
     super.dispose();
+  }
+
+  late final _standup = AppScope.read(context).standupRequest;
+
+  /// Du hast „Starte das Standup“ gesagt: hier aufhören, dort weiter
+  Future<void> _onStandup() async {
+    final w = _standup.value;
+    if (w == null) return;
+    _standup.value = null;
+    final nav = Navigator.of(context);
+    await conv.stop();
+    if (mounted) await nav.pushReplacement(MaterialPageRoute<void>(fullscreenDialog: true, builder: (_) => StandupPage(teamId: w.$1, topic: w.$2)));
   }
 
   Future<void> _toText() async {

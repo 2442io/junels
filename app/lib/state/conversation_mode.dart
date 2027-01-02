@@ -18,6 +18,7 @@ import 'package:flutter/foundation.dart';
 import '../data/models.dart' show Conversation, ChatEntry, newId;
 import 'app_controller.dart';
 import 'duplex_voice.dart';
+import 'standup.dart';
 import 'voice_flow.dart';
 import 'voice_service.dart';
 
@@ -1060,6 +1061,15 @@ class ConversationMode {
       app.voice.output.stop();
       if (app.running) app.stop(isEnglish ? 'stop command "$text"' : 'Halt-Befehl „$text“');
       _startListening();
+      return;
+    }
+    // „Starte das Standup zum Thema Preise“: das Gespräch übergibt ans Team
+    final wish = standupWish(text);
+    final team = wish == null ? null : app.standupTeam(wish.team);
+    if (wish != null && team != null) {
+      voiceLog('Standup gewünscht: ${team.name}');
+      userText.value = text;
+      app.standupRequest.value = (team.id, wish.topic);
       return;
     }
     error.value = null;

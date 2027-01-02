@@ -5,6 +5,9 @@
 
 import 'package:offline_agent/l10n.dart';
 import 'package:offline_agent/state/agent_maker.dart';
+import 'package:offline_agent/state/standup.dart';
+import 'package:offline_agent/state/standup_talk.dart';
+import 'package:offline_agent/ui/standup_page.dart';
 import 'package:offline_agent/ui/agent_maker_sheet.dart';
 import 'package:offline_agent/ui/day_thread.dart';
 import 'package:offline_agent/ui/agent_team_page.dart';
@@ -188,6 +191,102 @@ void _futureDemo({bool running = false}) {
   app.teams.teams
     ..removeWhere((x) => x.id == 'future')
     ..add(t);
+}
+
+/// Ein Team mit Ziel und zwei Standups: eines mit Stimme, eines still (von heute früh)
+AgentTeam _standupDemo() {
+  const who = [('su-1', 'Recherche', 'Sucht und vergleicht'), ('su-2', 'Texte', 'Schreibt, was Kunden lesen'), ('su-3', 'Technik', 'Baut die App'), ('su-4', 'Prüfung', 'Prüft ohne Vorwissen')];
+  final faces = [for (final v in ['anna', 'paul', 'vera', 'george']) agentPeople.firstWhere((p) => p.voice == v, orElse: () => agentPeople.first)];
+  final t = AgentTeam(id: 'su', name: _t('Produkt-Team'))..goal = TeamGoal(what: _t('Die Rezept-App ist fertig und in beiden Stores veröffentlicht.'), done: _t('100 Familien nutzen sie jede Woche.'), until: DateTime(DateTime.now().year, 12, 28));
+  for (final (i, (id, name, duty)) in who.indexed) {
+    app.profiles
+      ..removeWhere((p) => p.id == id)
+      ..add(AgentProfile(id: id, name: _t(name), systemPrompt: 'Du bist $name.')
+        ..face = faces[i]
+        ..faceOk = true);
+    t.add(id, duty: _t(duty));
+  }
+  final now = DateTime.now();
+  TeamRun run(String id, Standup s, DateTime at) => TeamRun('su', 'Standup', [for (final (id, name, _) in who) TeamSeat(id, _t(name))..state = 'fertig'..result = 'x'], id: id)
+    ..standup = s
+    ..started = at
+    ..finished = at
+    ..phase = TeamPhase.done;
+  Map<String, StandupReport> reports() => {
+        'su-1': StandupReport(say: _t('Ich habe drei Rezept-Apps verglichen. Nur eine kann Einkaufslisten teilen. Heute sehe ich mir die Preise an.'), done: [_t('Vergleich von drei Rezept-Apps')], today: [_t('Preise vergleichen')]),
+        'su-2': StandupReport(say: _t('Der Text für die Startseite ist fertig, in zwei Fassungen. Ich mache weiter, sobald du eine auswählst.'), question: _t('Welche Fassung nehmen wir?'), options: [_t('Kurz und direkt'), _t('Mit Geschichte')]),
+        'su-3': StandupReport(say: _t('Seit gestern gab es für mich keinen Auftrag.')),
+        'su-4': StandupReport(say: _t('Beim Vergleich fehlte für einen Preis die Quelle.'), need: _t('Link zur Preisliste')),
+      };
+  final voice = Standup(voice: true, goal: t.goal.what)
+    ..ms = 184000
+    ..seen = true
+    ..reports.addAll(reports())
+    ..stand = _t('Die App ist zur Hälfte fertig. Es fehlen noch die Preise und die Startseite.')
+    ..decided.add((_t('Welche Fassung nehmen wir?'), _t('Kurz und direkt'), 'su-2'))
+    ..orders.addAll([StandupItem(_t('Nutzung ohne Internet prüfen'), who: 'su-1'), StandupItem(_t('Startseite fertigstellen'), who: 'su-2')])
+    ..todos.add(StandupItem(_t('Link zur Preisliste'), who: 'su-4'));
+  final r = reports();
+  voice.talk.addAll([
+    StandupLine('su-1', r['su-1']!.say),
+    StandupLine('du', _t('Anna, schau auch, ob man die Apps ohne Internet nutzen kann.'), mark: _t('Auftrag für Anna notiert')),
+    StandupLine('su-1', _t('Mach ich. Ist notiert.')),
+    StandupLine('su-2', r['su-2']!.say),
+    StandupLine('du', _t('Die kurze, bitte.'), mark: _t('Entschieden: Kurz und direkt')),
+    StandupLine('su-3', r['su-3']!.say),
+    StandupLine('su-4', '${r['su-4']!.say} ${_t('Schick mir bitte den Link zur Preisliste.')}'),
+    StandupLine('lead', voice.stand),
+  ]);
+  t
+    ..addRun(run('su-voice', voice, now.subtract(const Duration(days: 1, hours: 1))).toJson())
+    ..addRun(run('su-still', Standup(goal: t.goal.what)..reports.addAll(reports())..stand = voice.stand, DateTime(now.year, now.month, now.day, 0, 1)).toJson());
+  app.teams.teams
+    ..removeWhere((x) => x.id == 'su')
+    ..add(t);
+  app.teamBoard.run = null;
+  return t;
+}
+
+StandupTalk? _suTalk;
+
+/// Gespräch ohne Ton, an einer bestimmten Stelle
+StandupTalk _suAt(String where) {
+  final t = _standupDemo();
+  final h = t.history.firstWhere((h) => h['id'] == (where == 'fertig' ? 'su-voice' : 'su-still'));
+  final k = StandupTalk(app, t, run: TeamRun.fromJson('su', h), sound: false);
+  final r = k.run!.standup!.reports;
+  switch (where) {
+    case 'spricht':
+      k
+        ..phase = TalkPhase.speak
+        ..cur = 0
+        ..text = r['su-1']!.say
+        ..spoken = 88;
+    case 'notiert':
+      k
+        ..phase = TalkPhase.noted
+        ..cur = 0
+        ..notes = 1
+        ..you = _t('Schau auch, ob man die Apps ohne Internet nutzen kann.')
+        ..text = _t('Mach ich. Ist notiert.')
+        ..note = _t('Auftrag für Anna notiert');
+      k.standup.orders.add(StandupItem(_t('Nutzung ohne Internet prüfen'), who: 'su-1'));
+    case 'wahl':
+      k
+        ..phase = TalkPhase.decide
+        ..cur = 1
+        ..notes = 1
+        ..heard.add(0)
+        ..text = r['su-2']!.say;
+    case 'ziel':
+      k
+        ..phase = TalkPhase.goalCheck
+        ..draft = TeamGoal(what: _t('Die Rezept-App ist bis Ende Februar im Store.'))
+        ..text = _t('Ich habe verstanden: Die Rezept-App ist bis Ende Februar im Store. Soll ich das als Ziel speichern?');
+    default:
+      k.phase = TalkPhase.done;
+  }
+  return _suTalk = k;
 }
 
 /// Ergebnisse eines Teams: zwei Versionen mit Punkten und ein ungeprüfter Auftrag
@@ -1332,6 +1431,28 @@ void main() {
       'b100c_tablet_dokumente': (const Size(1480, 924), const DocumentsPage()),
       for (final k in ['b101_hinweis', 'b101b_hinweis_spaeter']) k: (const Size(412, 900), Stack(fit: StackFit.expand, children: [home(), const TopNoticeLayer()])),
       'b101c_wartung': (const Size(412, 500), const SettingsPage(initial: 'maint')),
+      for (final (k, w, size) in const [
+        ('b105_spricht', 'spricht', Size(412, 860)),
+        ('b105b_notiert', 'notiert', Size(412, 860)),
+        ('b105c_wahl', 'wahl', Size(412, 860)),
+        ('b105d_fertig', 'fertig', Size(412, 860)),
+        ('b105e_ziel_frage', 'ziel', Size(412, 860)),
+        ('b105f_mac_spricht', 'spricht', Size(1440, 900)),
+        ('b105g_mac_wahl', 'wahl', Size(1440, 900)),
+        ('b105s_klein', 'wahl', Size(360, 660)),
+      ])
+        k: (size, Builder(builder: (_) => StandupPage(teamId: 'su', talk: _suTalk))),
+      'b105h_start': (const Size(412, 900), const StandupStartPage(teamId: 'su')),
+      'b105i_start_thema': (const Size(412, 900), const StandupStartPage(teamId: 'su', pick: 2)),
+      'b105j_ziel': (const Size(412, 1000), const TeamGoalPage(teamId: 'su')),
+      'b105k_zeit': (const Size(412, 860), const StandupPlanPage(teamId: 'su')),
+      'b105l_team': (const Size(412, 1000), const TeamAreaPage(teamId: 'su')),
+      'b105m_regeln': (const Size(412, 1000), const TeamAreaPage(teamId: 'su', tab: 2)),
+      'b105n_lesen': (const Size(412, 1400), const TeamTopicPage(teamId: 'su', rootId: 'su-voice')),
+      'b105o_still': (const Size(412, 1100), const TeamTopicPage(teamId: 'su', rootId: 'su-still')),
+      'b105p_mac_team': (const Size(1440, 900), const TeamAreaPage(teamId: 'su')),
+      'b105q_start_handy': (const Size(412, 1000), home()),
+      'b105r_ablauf': (const Size(412, 860), Builder(builder: (_) => StandupPage(teamId: 'su', talk: _suTalk))),
       'b104_ablauf': (const Size(412, 800), Builder(builder: (_) {
         if (!app.flows.flows.any((f) => f.id == 'f9')) {
           final w = Workflow(id: 'f9', name: 'Tägliche Tech-News Zusammenfassung');
@@ -1449,6 +1570,13 @@ void main() {
       for (final k in ['b40_angehalten', 'b40c_mac_angehalten']) k: () => app.pendingDecision.value = null,
       for (final k in ['b100_tablet_start', 'b100g_tablet_hoch', 'b100f_wechsel']) k: () => TodayPanel.threadOnWide = true,
       'b100b_tablet_chat': () => TodayPanel.threadOnWide = false,
+      for (final (k, w) in const [('b105_spricht', 'spricht'), ('b105b_notiert', 'notiert'), ('b105c_wahl', 'wahl'), ('b105d_fertig', 'fertig'), ('b105e_ziel_frage', 'ziel'), ('b105f_mac_spricht', 'spricht'), ('b105g_mac_wahl', 'wahl'), ('b105s_klein', 'wahl')])
+        k: () => _suAt(w),
+      for (final k in ['b105h_start', 'b105i_start_thema', 'b105j_ziel', 'b105k_zeit', 'b105l_team', 'b105m_regeln', 'b105n_lesen', 'b105o_still', 'b105p_mac_team', 'b105q_start_handy']) k: () => _standupDemo(),
+      'b105r_ablauf': () {
+        final t = _standupDemo();
+        _suTalk = StandupTalk(app, t, run: TeamRun.fromJson('su', t.history.firstWhere((h) => h['id'] == 'su-still')), sound: false);
+      },
       for (final k in ['b102b_mac_ergebnis', 'b102c_ergebnis', 'b102j_bericht', 'b102k_tablet']) k: () => _futureDemo(),
       for (final k in ['b102d_mac_laeuft', 'b102l_laeuft']) k: () => _futureDemo(running: true),
       for (final k in ['b102e_mac_bereich', 'b102f_bereich', 'b102g_mitglieder', 'b103_leitung', 'b103c_menue', 'b103d_tauschen', 'b103e_mac_tauschen']) k: () => app.teamBoard.run = null,
@@ -1607,6 +1735,27 @@ void main() {
           print('Bild-Hinweis: gelbe Karte ${card ? 'ok' : 'FEHLT error'}');
           if (k == 'b101b_hinweis_spaeter') await tester.tap(find.descendant(of: find.byType(TopNoticeLayer), matching: find.text('Später')));
         },
+      // ganzes Standup ohne Ton durchspielen: Auftrag, Entscheidung, Abschluss, gespeichert mit Voice
+      'b105r_ablauf': () async {
+        final k = _suTalk!;
+        unawaited(k.start());
+        await tester.pump(const Duration(milliseconds: 50));
+        k.say('Anna, schau auch, ob man die Apps ohne Internet nutzen kann.', typed: true);
+        await tester.pump(const Duration(milliseconds: 50));
+        k.next();
+        await tester.pump(const Duration(milliseconds: 50));
+        final paul = k.cur == 1 && k.phase == TalkPhase.decide;
+        k.say('Die kurze, bitte.', typed: true);
+        await tester.pump(const Duration(milliseconds: 50));
+        for (var i = 0; i < 4; i++) {
+          k.next();
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        final s = k.standup;
+        final saved = app.teams.byId('su')!.history.firstWhere((h) => h['id'] == 'su-still')['standup'] as Map;
+        final ok = paul && k.phase == TalkPhase.done && s.orders.length == 1 && s.orders.single.who == 'su-1' && s.decided.length == 1 && saved['voice'] == true && (saved['talk'] as List).length >= 7;
+        print('Bild-Standup: Paul fragt $paul, Ende ${k.phase.name}, Aufträge ${s.orders.length}, entschieden ${s.decided.map((d) => d.$2).join()}, Zeilen ${(saved['talk'] as List?)?.length} ${ok ? 'ok' : 'FEHLT error'}');
+      },
       'b101c_wartung': () async {
         TopNotice.hide();
         app.refreshUi();

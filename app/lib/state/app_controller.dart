@@ -3633,9 +3633,21 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   void saveTeam(AgentTeam t) {
     t.slug = teams.uniqueSlug(t.name, exceptId: t.id, taken: (s) => skills.all.any((k) => k.command == s));
     teams.upsert(t);
+    // Umbenannt: Das geplante Standup ruft das Team beim Namen
+    final plan = standupPlan(t);
+    if (plan != null && plan.text != '/${t.command} standup') {
+      plan
+        ..text = '/${t.command} standup'
+        ..title = 'Standup ${t.name}';
+      unawaited(storage.savePrompts(prompts));
+    }
   }
 
-  void deleteTeam(AgentTeam t) => teams.remove(t.id);
+  void deleteTeam(AgentTeam t) {
+    final plan = standupPlan(t);
+    if (plan != null) unawaited(deletePrompt(plan));
+    teams.remove(t.id);
+  }
 
   /// Laufendes Team anhalten: Wer gerade arbeitet, macht seinen Teil fertig – der nächste Schritt wartet auf „Weiter“.
   void pauseTeam() {
@@ -3764,12 +3776,171 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<bool> _quickTeam(Conversation conv, String input, void Function(String, bool)? onAnswer) async {
     final c = teamCommandOf(input);
-    if (c == null) return false;
-    final team = teams.byCommand(c.$1);
+    // „Starte das Standup“ geht auch ohne Befehl
+    final wish = standupWish(c == null ? input : c.$2);
+    final team = c != null ? teams.byCommand(c.$1) : (wish == null ? null : standupTeam(wish.team));
     if (team == null) return false;
+    if (wish != null && team.members.isNotEmpty) {
+      await runStandup(team, topic: wish.topic, conv: conv, shown: input.trim(), onAnswer: onAnswer);
+      return true;
+    }
+    if (c == null) return false;
     await runTeam(team, c.$2, conv: conv, shown: input.trim(), onAnswer: onAnswer);
     return true;
   }
+
+  // ------------------------------------------------------------------- Standup
+
+  /// Welches Team gemeint ist: beim Namen genannt, sonst das mit Ziel, sonst das zuletzt beschäftigte.
+  AgentTeam? standupTeam([String name = '']) {
+    final all = [for (final t in teams.teams) if (t.members.isNotEmpty) t];
+    final q = name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9äöüß]+'), ' ').trim();
+    if (q.isNotEmpty) {
+      final hit = all.where((t) {
+        final n = t.name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9äöüß]+'), ' ').trim();
+        return n == q || n.contains(q) || q.contains(n);
+      }).firstOrNull;
+      if (hit != null) return hit;
+    }
+    DateTime at(AgentTeam t) => t.lastRun ?? DateTime(2000);
+    all.sort((a, b) => a.goal.isSet != b.goal.isSet ? (a.goal.isSet ? -1 : 1) : at(b).compareTo(at(a)));
+    return all.firstOrNull;
+  }
+
+  /// Berichte vorbereiten: ohne Stimme als Bericht, mit Stimme hört das Gespräch auf [onRun].
+  Future<void> runStandup(AgentTeam team, {String topic = '', bool voice = false, Conversation? conv, String? shown, void Function(String, bool)? onAnswer, void Function(TeamRun run)? onRun}) {
+    final now = DateTime.now();
+    final s = Standup(topic: topic.trim(), goal: team.goal.what.trim(), voice: voice);
+    return runTeam(team, standupTitle(s, fallback: 'Standup ${now.day}.${now.month}.'), conv: conv, shown: shown ?? '/${team.command} standup${topic.trim().isEmpty ? '' : ' ${isEnglish ? 'about' : 'zum Thema'} ${topic.trim()}'}', onAnswer: onAnswer, standup: s, onRun: onRun);
+  }
+
+  /// Stand eines Standups festhalten (Mitschrift, Beschlüsse, gelesen) und abgleichen.
+  void keepStandup(AgentTeam team, TeamRun run) {
+    final s = run.standup;
+    // während noch vorbereitet wird, speichert der Lauf am Ende selbst
+    if (s == null || run.phase != TeamPhase.done) return;
+    run.result = standupText(s, (id) => agentFaces[id]?.name ?? '');
+    final i = team.history.indexWhere((h) => h['id'] == run.id);
+    i < 0 ? team.addRun(run.toJson()) : team.history[i] = run.toJson();
+    teams.upsert(team);
+    _syncInboxSoon();
+    notifyListeners();
+  }
+
+  /// Zwischenfrage an ein Mitglied. In der Cloud sofort; am Gerät, sobald das Modell frei ist.
+  Future<String> askStandup(AgentTeam team, TeamRun run, String profileId, String question) async {
+    final p = profiles.where((x) => x.id == profileId).firstOrNull;
+    final rep = run.standup?.reports[profileId];
+    final system = '${p?.systemPrompt.trim() ?? ''}\n\n${teamToday(DateTime.now(), english: isEnglish)}'.trim();
+    final user = standupAskPrompt(question, report: rep?.text ?? '', goal: team.goal.brief, before: standupBefore(team, profileId, max: 1800));
+    final chat = conversations.where((c) => c.id == run.chatId).firstOrNull;
+    final remote = _standupProvider(chat);
+    if (remote != null) {
+      final b = await remoteBackend(remote);
+      try {
+        return shortSpoken(await _teamAskOnce(b, system, user, maxTokens: 300));
+      } finally {
+        b.close();
+      }
+    }
+    return _exclusive('standup-${run.id}', () async {
+      if (!await _ensureEngine()) throw StateError(isEnglish ? 'No model loaded.' : 'Kein Modell geladen.');
+      return shortSpoken(await _teamAskOnce(engine!, system, user, maxTokens: 300));
+    });
+  }
+
+  /// Wo das Team rechnet (wie in [runTeam]); null = am Gerät
+  ProviderConfig? _standupProvider(Conversation? c) {
+    final sm = settings.subtaskModel;
+    if (sm.startsWith('p:')) return providerById(sm.substring(2)) ?? cloudProvider;
+    final mode = sm.isEmpty ? (c?.routing ?? settings.routing) : sm;
+    return switch (mode) {
+      'cloud' => cloudProvider,
+      'onprem' => onPremProvider,
+      _ => c != null && mode.startsWith('hybrid') && deviceOnline && !c.private ? _teamTarget(escalationProvider(c)) : null,
+    };
+  }
+
+  /// Rechnet das Team woanders, bereiten alle gleichzeitig vor
+  bool get standupParallel => _standupProvider(null) != null || settings.routing.startsWith('hybrid');
+
+  /// Was du mitnimmst: Aufträge laufen als ein Team-Lauf mit fester Aufteilung, deine Todos kommen in den Zeitlauf.
+  Future<void> startStandupItems(AgentTeam team, TeamRun run, {void Function(TeamRun run)? onRun}) async {
+    final s = run.standup;
+    if (s == null) return;
+    for (final (i, t) in s.todos.indexed) {
+      if (!t.on || t.started) continue;
+      t.started = true;
+      await notifier.addTodo('standup-${run.id}-$i', t.text, '${tr('aus')} „${team.name}“', target: run.chatId);
+    }
+    final go = [for (final o in s.orders) if (o.on && !o.started && team.members.any((m) => m.profileId == o.who)) o];
+    for (final o in go) {
+      o.started = true;
+    }
+    keepStandup(team, run);
+    if (go.isEmpty) return;
+    final given = <String, String>{};
+    for (final o in go) {
+      given[o.who] = [if (given[o.who] != null) given[o.who]!, o.text].join('\n');
+    }
+    final task = [if (team.goal.isSet) '${isEnglish ? 'Goal' : 'Ziel'}: ${team.goal.what.trim()}', '${isEnglish ? 'From the standup' : 'Aus dem Standup'}:', for (final o in go) '- ${o.text}'].join('\n');
+    await runTeam(team, task, given: given, onRun: onRun);
+  }
+
+  static String _standupPlan(String teamId) => 'standup-$teamId';
+  SavedPrompt? standupPlan(AgentTeam team) => prompts.where((p) => p.id == _standupPlan(team.id)).firstOrNull;
+
+  /// Feste Zeit, als stiller Bericht. kind off = nur auf Zuruf.
+  Future<void> setStandupPlan(AgentTeam team, {required ScheduleKind kind, int hour = 8, int minute = 30, int weekday = DateTime.monday}) async {
+    final old = standupPlan(team);
+    if (kind == ScheduleKind.off) {
+      if (old != null) await deletePrompt(old);
+      return;
+    }
+    await savePrompt(SavedPrompt(
+      id: _standupPlan(team.id),
+      title: 'Standup ${team.name}',
+      text: '/${team.command} standup',
+      schedule: kind,
+      hour: hour,
+      minute: minute,
+      weekday: weekday,
+      allowInternet: true,
+      // das Team meldet sich selbst, wenn die Berichte da sind
+      notify: false,
+    ));
+  }
+
+  /// Auf der Startseite: das letzte stille Standup von heute, solange du es nicht gelesen hast
+  (AgentTeam, TeamRun)? get openStandup {
+    final now = DateTime.now();
+    for (final t in teams.teams) {
+      final h = t.history.where((h) => h['standup'] is Map).firstOrNull;
+      if (h == null) continue;
+      final r = TeamRun.fromJson(t.id, h)!;
+      final at = r.finished ?? r.started;
+      if (r.end == TeamEnd.ok && !r.standup!.seen && !r.standup!.voice && at.year == now.year && at.month == now.month && at.day == now.day) return (t, r);
+    }
+    return null;
+  }
+
+  /// Mit Stimme: „Starte das Standup“ im Gespräch öffnet das Standup (Team, Thema)
+  final standupRequest = ValueNotifier<(String teamId, String topic)?>(null);
+
+  /// Für ein Gespräch: einen Satz in der Stimme dieses Agents sprechen. [onSentence] = welcher Teil gerade zu hören ist.
+  Future<void> sayAs(AgentFace? f, String text, {void Function(String sentence)? onSentence}) async {
+    _asVoice = f?.voice;
+    voice.output.onSentence = onSentence;
+    try {
+      await speakText(text);
+    } finally {
+      _asVoice = null;
+      voice.output.onSentence = null;
+    }
+  }
+
+  /// Hat jeder Agent eine eigene Stimme? (nur mit Pocket TTS)
+  bool get agentVoices => (settings.ttsVoiceId ?? '').startsWith('pocket') && ttsVoicePath != null;
 
   /// Ein Team erledigt einen Auftrag: Leitung verteilt → Mitglieder arbeiten (jedes mit seinem Profil) →
   /// Leitung fügt zusammen → Prüfer ohne Vorwissen liest → ggf. einmal nachbessern.
@@ -3777,7 +3948,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   /// [basedOn]: ein früherer Lauf aus dem Verlauf – der Auftrag läuft dann als neue, damit verknüpfte Version;
   /// die Leitung bekommt das Ergebnis der vorigen Version mit.
   Future<void> runTeam(AgentTeam team, String task,
-      {Conversation? conv, String? shown, void Function(String, bool)? onAnswer, Map<String, dynamic>? basedOn}) async {
+      {Conversation? conv, String? shown, void Function(String, bool)? onAnswer, Map<String, dynamic>? basedOn, Standup? standup, Map<String, String>? given, void Function(TeamRun run)? onRun}) async {
     if (conv == null) {
       newConversation();
       conv = current!;
@@ -3797,7 +3968,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     }
     Future<void> finish(String text) async {
       answer.text = text;
-      if (!_teamStop && answer.error == null) {
+      if (!_teamStop && answer.error == null && standup == null) {
         final claims = openClaims(text, proof.join('\n'), said: '$task\n${team.briefing}', now: DateTime.now());
         final loose = [for (final f in claims) if (!f.confirmed) f.text];
         if (claims.isNotEmpty) {
@@ -3826,7 +3997,11 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         TeamEnd.stopped => isEnglish ? 'Team ${team.name} was stopped$what' : 'Team ${team.name} wurde gestoppt$what',
         TeamEnd.failed => isEnglish ? 'Team ${team.name} aborted$what' : 'Team ${team.name} hat abgebrochen$what',
       };
-      final body = run.end == TeamEnd.ok
+      // mit Stimme bist du dabei – kein Hinweis auf das, was du gerade hörst
+      if (standup != null && standup.voice && run.end == TeamEnd.ok) return;
+      final body = run.end == TeamEnd.ok && standup != null
+          ? standupSummary(standup)
+          : run.end == TeamEnd.ok
           ? (run.task.length > 120 ? '${run.task.substring(0, 120)}…' : run.task)
           : '${isEnglish ? 'Why' : 'Warum'}: ${run.reason}';
       await notifyUser(run.end == TeamEnd.ok ? NotifyKind.ergebnis : NotifyKind.warnung, title, body, target: c.id, source: 'team:${team.id}');
@@ -3853,8 +4028,10 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       ..chatId = c.id
       ..way = team.way
       ..land = isOfficialTopic('$task ${team.briefing}') ? countryRule(countryFor(task, homeCountry)) : ''
+      ..standup = standup
       ..lead = leadProfile == null ? '' : teamShownName(leadProfile.name);
     running0 = run;
+    onRun?.call(run);
     answer.team = {'id': team.id, 'run': run.id};
     // Neue Version eines früheren Auftrags: gleiche Wurzel, Nummer zählt hoch
     var leadTask = task;
@@ -4043,7 +4220,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         final plainFrame = frame; // ohne Bestandsaufnahme (für Anfragen, in die sie nicht mehr passt)
         _teamLinks.clear();
         var ground = const <TeamSource>[];
-        if (maySearch) {
+        if (maySearch && standup == null && given == null) {
           phase(TeamPhase.look, isEnglish ? 'Team ${team.name}: checking what already exists …' : 'Team ${team.name}: sieht nach, was es schon gibt …');
           final sites = namedSites(said);
           final queries = parseLook(await _teamAsk(eng, '', teamLookPrompt(task, team.briefing, DateTime.now()), maxTokens: 160, temperature: 0.1));
@@ -4059,14 +4236,24 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           }
         }
         // 1. Leitung verteilt (ein Mitglied: der ganze Auftrag geht an es)
-        final onDemand = team.way != TeamWay.agents; // Rollen nur, wenn der Auftrag sie braucht
+        final onDemand = team.way != TeamWay.agents && standup == null && given == null; // Rollen nur, wenn der Auftrag sie braucht
         appLog('Team', '${team.name}: Arbeitsweise „${team.way.label}“${team.way == TeamWay.mixed ? ' (${run.seats.where((s) => s.skill).length} Skills, ${run.seats.where((s) => !s.skill).length} Agenten)' : ''}');
         phase(TeamPhase.plan, onDemand
             ? (isEnglish ? 'Team ${team.name}: choosing roles …' : 'Team ${team.name}: Leitung wählt die Rollen …')
             : (isEnglish ? 'Team ${team.name}: assigning …' : 'Team ${team.name}: Leitung verteilt …'));
         var plan = <String, String>{};
         final fullTask = <String, String>{}; // was das Mitglied wirklich bekommt, wenn die Anzeige nur eine Kurzform ist
-        if (members.length == 1) {
+        if (standup != null) {
+          // Standup: niemand wird verteilt, jeder berichtet aus seiner Rolle
+          for (var i = 0; i < members.length; i++) {
+            final s = run.seats[i];
+            plan[s.name] = isEnglish ? 'Report for the standup' : 'Bericht fürs Standup';
+            fullTask[s.name] = standupTask(team.goal, topic: standup.topic, role: teamRoleName(s.name), before: standupBefore(team, s.profileId, nameOf: (id) => agentFaces[id]?.name ?? ''));
+          }
+        } else if (given != null) {
+          // schon im Standup vergeben: wer was macht, steht fest
+          plan = {for (final s in run.seats) if (given[s.profileId] case final t?) s.name: t};
+        } else if (members.length == 1) {
           plan = {run.seats.first.name: task};
         } else if (onDemand) {
           final rights = {for (final m in members) if (profileOf(m).useTools) teamShownName(profileOf(m).name): TeamRight.describe(m.can)};
@@ -4118,7 +4305,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         // Wen die Leitung nicht bedacht hat (oder wessen Zeile nicht lesbar war), arbeitet aus Sicht seiner Zuständigkeit mit –
         // du hast das Team so zusammengestellt, also soll auch jeder beitragen.
         // Bei Skills und gemischten Teams gilt das nicht: dort holt die Leitung nur, wen sie braucht.
-        final left = [if (!onDemand) for (var i = 0; i < members.length; i++) if ((plan[run.seats[i].name] ?? '').trim().isEmpty) i];
+        final left = [if (!onDemand && given == null) for (var i = 0; i < members.length; i++) if ((plan[run.seats[i].name] ?? '').trim().isEmpty) i];
         if (left.isNotEmpty && left.length < members.length) {
           appLog('Team', '${team.name}: Leitung hat ${members.length - left.length} von ${members.length} Mitgliedern etwas zugeteilt – die übrigen arbeiten aus ihrer Sicht mit');
         }
@@ -4166,13 +4353,18 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
               : (isEnglish ? 'Team ${team.name}: ${seat.name} is working …' : 'Team ${team.name}: ${seat.name} arbeitet …'));
           try {
             // Aufeinander aufbauen: Das Mitglied sieht, was die davor schon erarbeitet haben
-            final prior = team.chain && !seat.skill ? teamPriorContext([for (final s in finished) (s.name, s.result)]) : '';
+            final prior = team.chain && !seat.skill && standup == null ? teamPriorContext([for (final s in finished) (s.name, s.result)]) : '';
             final sub = fullTask[seat.name] ?? seat.task;
             // Als Skill sieht die Leitung ihr ganzes bisheriges Gespräch; beim ersten Teil steht der Gesamtauftrag dabei
-            final hub = seat.skill ? hubSoFar() : null;
+            final hub = seat.skill && onDemand ? hubSoFar() : null;
             seat.result = await memberWork(b, members[i],
                 hub == null ? '$sub$prior${teamGroundText(ground, maxChars: short ? 900 : room)}' : (hub.isEmpty && sub != task ? 'AUFTRAG (gesamt): $leadTask$frame\n\nDein nächster Teil als „${seat.name}“: $sub' : sub),
                 hub: hub, seat: seat);
+            if (standup != null && seat.result.isNotEmpty) {
+              final rep = parseStandupReport(seat.result);
+              standup.reports[seat.profileId] = rep;
+              seat.result = rep.text;
+            }
             if (seat.result.isNotEmpty) finished.add(seat);
             seat.state = seat.result.isEmpty ? 'fehler' : 'fertig';
             if (seat.result.isEmpty) seat.note = isEnglish ? 'The model returned an empty answer.' : 'Das Modell hat eine leere Antwort geliefert.';
@@ -4188,7 +4380,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           notifyListeners();
         }
 
-        final parallel = remote != null && !(team.chain && busy.length > 1) ? [for (final i in busy) if (!run.seats[i].skill) i] : const <int>[];
+        final parallel = remote != null && (standup != null || !(team.chain && busy.length > 1)) ? [for (final i in busy) if (standup != null || !run.seats[i].skill) i] : const <int>[];
         if (parallel.isNotEmpty) {
           await Future.wait([
             for (final i in parallel)
@@ -4217,12 +4409,26 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         if (parts.isEmpty) throw StateError(isEnglish ? 'No member delivered a contribution.' : 'Kein Mitglied hat einen Beitrag geliefert.');
         // 3. Leitung fügt zusammen (ein einziger Beitrag ist schon die Antwort)
         phase(TeamPhase.merge, onDemand ? (isEnglish ? 'Team ${team.name}: writing the result …' : 'Team ${team.name}: Leitung schreibt das Ergebnis …') : isEnglish ? 'Team ${team.name}: putting it together …' : 'Team ${team.name}: Leitung fügt zusammen …');
-        var result = parts.length == 1 ? parts.first.$2 : await _teamAsk(eng, leadSystem, teamMergePrompt('$leadTask${short ? plainFrame : frame}', fitTeamParts(parts, partsMax)), maxTokens: 1800);
+        var result = '';
+        if (standup != null) {
+          final close = parseStandupClose(await _teamAsk(eng, leadSystem, standupClosePrompt(team.goal, fitTeamParts(parts, partsMax), topic: standup.topic), maxTokens: 700));
+          standup.stand = close.stand;
+          for (final o in close.orders) {
+            final who = run.seats.where((s) => parseTeamPlan('${o.$1}: x', [s.name]).isNotEmpty || (agentFaces[s.profileId]?.name ?? '').toLowerCase() == o.$1.toLowerCase()).firstOrNull;
+            if (who != null) standup.orders.add(StandupItem(o.$2, who: who.profileId));
+          }
+          for (final t in {...close.todos, for (final r in standup.reports.values) if (r.need.isNotEmpty) r.need}) {
+            standup.todos.add(StandupItem(t, who: standup.reports.entries.where((r) => r.value.need == t).firstOrNull?.key ?? ''));
+          }
+          result = standupText(standup, (id) => agentFaces[id]?.name ?? '');
+        } else {
+          result = parts.length == 1 ? parts.first.$2 : await _teamAsk(eng, leadSystem, teamMergePrompt('$leadTask${short ? plainFrame : frame}', fitTeamParts(parts, partsMax)), maxTokens: 1800);
+        }
         await gate();
         if (result.isEmpty) result = [for (final p in parts) '**${p.$1}**\n${p.$2}'].join('\n\n');
         final corrected = <String>[];
         // 4. Prüfer ohne Vorwissen: sieht nur Auftrag und Ergebnis
-        if (team.review) {
+        if (team.review && standup == null) {
           phase(TeamPhase.review, isEnglish ? 'Team ${team.name}: fresh-eyes review …' : 'Team ${team.name}: Prüfer ohne Vorwissen liest …');
           // Der Prüfer liest auch, was auf deine Freigabe wartet – bevor du es siehst
           final drafts = [

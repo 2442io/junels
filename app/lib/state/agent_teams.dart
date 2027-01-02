@@ -7,6 +7,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'standup.dart';
 
 import 'package:flutter/foundation.dart';
 
@@ -121,6 +122,7 @@ class AgentTeam {
         ..chain = chain
         ..leadNote = leadNote
         ..briefing = briefing
+        ..goal = goal.copy()
         ..outcome = outcome;
 
   static const maxMembers = 8;
@@ -147,6 +149,9 @@ class AgentTeam {
 
   /// Briefing: deine Eckdaten, die jeder im Team kennen soll (Horizont, Budget, Land, Vorlieben) – niemand muss nachfragen.
   String briefing = '';
+
+  /// Ziel des Teams: dazu berichtet jeder im Standup
+  TeamGoal goal = TeamGoal();
 
   /// Gewünschtes Ergebnis: was am Ende herauskommen soll („fünf Titel mit ISIN, Begründung, Risiko, Kosten“).
   String outcome = '';
@@ -230,6 +235,7 @@ class AgentTeam {
         'chain': chain,
         if (way != TeamWay.agents) 'way': way.name,
         if (briefing.trim().isNotEmpty) 'briefing': briefing.trim(),
+        if (goal.isSet || goal.ask.contains(false)) 'goal': goal.toJson(),
         if (outcome.trim().isNotEmpty) 'outcome': outcome.trim(),
         if (leadId.isNotEmpty) 'lead': leadId,
         if (leadNote.trim().isNotEmpty) 'leadNote': leadNote.trim(),
@@ -269,6 +275,7 @@ class AgentTeam {
         ..chain = j['chain'] != false
         ..briefing = '${j['briefing'] ?? ''}'
         ..outcome = '${j['outcome'] ?? ''}'
+        ..goal = TeamGoal.fromJson(j['goal'])
         ..leadNote = '${j['leadNote'] ?? ''}'
         ..history.addAll([
           if (j['history'] is List)
@@ -430,6 +437,9 @@ class TeamRun {
   final List<TeamSeat> seats;
   TeamPhase phase = TeamPhase.plan;
 
+  /// Ist dieser Lauf ein Standup? Dann mit Berichten, Mitschrift und Beschlüssen
+  Standup? standup;
+
   /// Urteil des Prüfers ohne Vorwissen
   String understood = '';
   List<String> issues = const [];
@@ -449,7 +459,9 @@ class TeamRun {
   String lead = '', place = '', why = '';
 
   /// Für die Antwort im Chat: ohne lange Texte (Berichte stehen in den Schritten der Antwort)
-  Map<String, dynamic> toChatJson() => AgentTeam._withReports(toJson(), 0)..remove('result');
+  Map<String, dynamic> toChatJson() => AgentTeam._withReports(toJson(), 0)
+    ..remove('result')
+    ..remove('standup');
 
   /// Wo der Lauf stattfand (Gerätename) und in welchem Chat das Ergebnis steht
   String device = '';
@@ -485,6 +497,7 @@ class TeamRun {
         if (lead.isNotEmpty) 'lead': lead,
         if (place.isNotEmpty) 'place': place,
         if (why.isNotEmpty) 'why': _cut(why, 600),
+        if (standup != null) 'standup': standup!.toJson(),
       };
 
   static TeamRun? fromJson(String teamId, Map<String, dynamic>? j) {
@@ -522,7 +535,8 @@ class TeamRun {
       ..way = TeamWay.of(j['way'])
       ..lead = '${j['lead'] ?? ''}'
       ..place = '${j['place'] ?? ''}'
-      ..why = '${j['why'] ?? ''}';
+      ..why = '${j['why'] ?? ''}'
+      ..standup = Standup.fromJson(j['standup']);
     r.started = DateTime.tryParse('${j['started']}') ?? r.started;
     r.finished = DateTime.tryParse('${j['finished']}') ?? r.started;
     return r;

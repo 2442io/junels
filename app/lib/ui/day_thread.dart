@@ -14,6 +14,7 @@ import 'board_view.dart';
 import 'home_parts.dart';
 import 'nav.dart';
 import 'quick_menu.dart' show areaAgent, areaChat, areaVoice, onArea;
+import 'standup_page.dart' show StandupCard;
 import 'theme.dart';
 import 'timeline_page.dart';
 
@@ -232,6 +233,7 @@ class _DayThreadState extends State<DayThread> {
       const SizedBox(height: 12),
       for (final (i, n) in list.indexed) ...[
         if (n.kind == ThreadKind.fold) _fold(context, n) else _row(context, n, first: i == at || list[i - 1].kind == ThreadKind.fold, last: i == list.length - 1 || list[i + 1].kind == ThreadKind.fold && i != at - 1, future: i < at),
+        if (i == at && (only == null || only == ThreadCat.agent)) StandupCard(app: app),
         if (i == at && lead != null) lead,
         if (i == at && lead == null && (i == list.length - 1 || list[i + 1].kind == ThreadKind.fold))
           Padding(
