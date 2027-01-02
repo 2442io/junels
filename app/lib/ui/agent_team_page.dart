@@ -65,7 +65,7 @@ List<WheelSeat> seatsOfTeam(AppController app, AgentTeam team, {TeamRun? live}) 
     for (final m in team.members)
       if (app.profiles.where((p) => p.id == m.profileId).firstOrNull case final p?)
         () {
-          final role = teamShownName(tr(p.name)), skill = team.usesAsSkill(m);
+          final role = teamRoleName(tr(p.name)), skill = team.usesAsSkill(m);
           return WheelSeat(
               name: skill ? role : faces[p.id]?.name ?? role,
               role: skill ? tr('Skill') : role,
@@ -409,34 +409,38 @@ class _TeamAreaPageState extends State<TeamAreaPage> {
       // Leitung: wer verteilt, zusammenfügt und nachbessert
       row(
         figure: AgentFigure(face: lead == null ? null : faces[lead.id], size: 52),
-        title: lead == null ? 'Belvin' : '${faces[lead.id]?.name ?? ''}, ${teamShownName(tr(lead.name))}',
+        title: lead == null ? 'Belvin' : '${faces[lead.id]?.name ?? ''}, ${teamRoleName(tr(lead.name))}',
         text: tr('Leitet, verteilt und fasst zusammen'),
-        end: PopupMenuButton<String>(
-          enabled: !locked,
-          tooltip: tr('Leitung wählen'),
-          onSelected: (id) {
-            team.leadId = id == '__junels__' ? '' : id;
-            app.saveTeam(team);
-          },
-          itemBuilder: (_) => [
-            CheckedPopupMenuItem(value: '__junels__', checked: team.leadId.isEmpty, child: Text(tr('Belvin selbst (Standard)'))),
-            const PopupMenuDivider(),
-            kindHeader(context, agent: true, title: tr('Agent als Leitung'), sub: tr('Verteilt den Auftrag und fügt zusammen')),
-            for (final p in app.profiles) kindItem(value: p.id, name: tr(p.name), agent: true, checked: team.leadId == p.id),
-          ],
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
-            child: Text(tr('Ändern'), style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.of(context).mint)),
-          ),
+        onTap: () => openTeamLead(context, team.id),
+        end: _AgentMenu(
+          locked: locked,
+          onSwap: () => swapLead(context, app, team),
+          onEdit: () => openTeamLead(context, team.id),
+          onClone: () => cloneLead(context, app, team),
+          onRemove: lead == null
+              ? null
+              : () {
+                  team.leadId = '';
+                  app.saveTeam(team);
+                },
+          removeText: tr('Belvin leiten lassen'),
         ),
       ),
       for (var i = 0; i < seats.length; i++)
-        row(
-          figure: AgentFigure(face: seats[i].face, skill: seats[i].skill, state: seats[i].state, size: 52),
-          title: seats[i].skill ? seats[i].name : '${seats[i].name}, ${seats[i].role}',
-          text: app.teamDuty(team.members.firstWhere((m) => m.profileId == ids[i])),
-          onTap: () => openTeamMember(context, team.id, ids[i]),
-        ),
+        if (team.members.firstWhere((m) => m.profileId == ids[i]) case final m)
+          row(
+            figure: AgentFigure(face: seats[i].face, skill: seats[i].skill, state: seats[i].state, size: 52),
+            title: seats[i].skill ? seats[i].name : '${seats[i].name}, ${seats[i].role}',
+            text: app.teamDuty(m),
+            onTap: () => openTeamMember(context, team.id, ids[i]),
+            end: _AgentMenu(
+              locked: locked,
+              onSwap: () => swapMember(context, app, team, m),
+              onEdit: () => openTeamMember(context, team.id, ids[i]),
+              onClone: () => cloneMember(context, app, team, m),
+              onRemove: () => _removeMember(context, app, team, m),
+            ),
+          ),
       if (seats.isEmpty)
         Padding(
           padding: const EdgeInsets.fromLTRB(4, 4, 4, 12),
@@ -449,17 +453,17 @@ class _TeamAreaPageState extends State<TeamAreaPage> {
         SizedBox(height: 52, child: FilledButton(onPressed: locked ? null : () => makeAgents(context, team: team), child: Text(tr('Neues Mitglied anlegen lassen')))),
         if (free.isNotEmpty) ...[
           const SizedBox(height: 8),
-          PopupMenuButton<String>(
-            enabled: !locked,
-            tooltip: tr('Agent-Profil hinzufügen'),
-            onSelected: (id) {
-              if (team.add(id)) app.saveTeam(team);
-            },
-            itemBuilder: (_) => [
-              kindHeader(context, agent: true, title: tr('Agents'), sub: tr('Arbeiten selbst mit. Skills gibst du ihnen danach.')),
-              for (final p in free) kindItem(value: p.id, name: tr(p.name), agent: true),
-            ],
-            child: SizedBox(height: 48, child: Center(child: Text(tr('Vorhandenen Agent hinzufügen'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: AppColors.of(context).mint)))),
+          SizedBox(
+            height: 48,
+            child: TextButton(
+              onPressed: locked
+                  ? null
+                  : () async {
+                      final id = await pickAgent(context, app, title: tr('Agent hinzufügen'), not: {for (final m in team.members) m.profileId}, make: false);
+                      if (id != null && team.add(id)) app.saveTeam(team);
+                    },
+              child: Text(tr('Vorhandenen Agent hinzufügen'), style: const TextStyle(fontSize: 16)),
+            ),
           ),
         ],
       ],
@@ -723,6 +727,200 @@ class _TeamOrderPageState extends State<TeamOrderPage> {
   }
 }
 
+// --------------------------------------------------------------------- Austauschen, bearbeiten, klonen: für alle gleich
+
+/// Dieselben vier Dinge an jedem Mitglied und an der Leitung.
+class _AgentMenu extends StatelessWidget {
+  const _AgentMenu({required this.locked, required this.onSwap, required this.onEdit, required this.onClone, this.onRemove, this.removeText});
+  final bool locked;
+  final VoidCallback onSwap, onEdit, onClone;
+  final VoidCallback? onRemove;
+  final String? removeText;
+
+  @override
+  Widget build(BuildContext context) => PopupMenuButton<VoidCallback>(
+        enabled: !locked,
+        tooltip: tr('Austauschen, bearbeiten, klonen'),
+        icon: const Icon(Icons.more_vert, size: 22),
+        onSelected: (f) => f(),
+        itemBuilder: (_) => [
+          for (final (icon, text, f) in [
+            (Icons.swap_horiz, tr('Austauschen'), onSwap),
+            (Icons.edit_outlined, tr('Bearbeiten'), onEdit),
+            (Icons.copy_all_outlined, tr('Klonen'), onClone),
+            if (onRemove != null) (removeText == null ? Icons.delete_outline : Icons.undo, removeText ?? tr('Löschen'), onRemove!),
+          ])
+            PopupMenuItem(value: f, child: Row(children: [Icon(icon, size: 21), const SizedBox(width: 14), Flexible(child: Text(text))])),
+        ],
+      );
+}
+
+/// Agent auswählen: alle mit Figur, Rolle und Aufgabe, dazu suchen. Liefert die Kennung, '' = Belvin, null = abgebrochen.
+Future<String?> pickAgent(BuildContext context, AppController app, {required String title, Set<String> not = const {}, bool belvin = false, bool make = true}) =>
+    showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      constraints: const BoxConstraints(maxWidth: 640),
+      builder: (_) => AgentPicker(app: app, title: title, not: not, belvin: belvin, make: make),
+    );
+
+class AgentPicker extends StatefulWidget {
+  const AgentPicker({super.key, required this.app, required this.title, this.not = const {}, this.belvin = false, this.make = true});
+  final AppController app;
+  final String title;
+
+  /// diese nicht anbieten (schon im Team)
+  final Set<String> not;
+  final bool belvin, make;
+
+  @override
+  State<AgentPicker> createState() => _AgentPickerState();
+}
+
+class _AgentPickerState extends State<AgentPicker> {
+  String _q = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final app = widget.app;
+    final t = Theme.of(context).textTheme;
+    final faces = app.agentFaces, q = _q.trim().toLowerCase();
+    final list = [
+      for (final p in app.profiles)
+        if (!widget.not.contains(p.id) && (q.isEmpty || '${faces[p.id]?.name} ${tr(p.name)} ${p.systemPrompt}'.toLowerCase().contains(q))) p
+    ];
+    Widget row(Widget figure, String title, String text, String id) => ListTile(
+          minTileHeight: 68,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+          leading: figure,
+          title: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+          subtitle: text.isEmpty ? null : Text(text, maxLines: 2, overflow: TextOverflow.ellipsis, style: t.bodyMedium?.copyWith(fontSize: 14.5)),
+          onTap: () => Navigator.pop(context, id),
+        );
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.82),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Padding(padding: const EdgeInsets.fromLTRB(20, 22, 20, 12), child: Text(widget.title, style: const TextStyle(fontSize: 20, height: 1.3, fontWeight: FontWeight.w600))),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+            child: TextField(
+              onChanged: (v) => setState(() => _q = v),
+              decoration: InputDecoration(isDense: true, prefixIcon: const Icon(Icons.search, size: 20), hintText: tr('Name oder Aufgabe suchen')),
+            ),
+          ),
+          Flexible(
+            child: ListView(shrinkWrap: true, padding: const EdgeInsets.only(bottom: 20), children: [
+              if (widget.make && q.isEmpty)
+                ListTile(
+                  minTileHeight: 60,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+                  leading: SizedBox(width: 46, child: Icon(Icons.auto_awesome, color: AppColors.of(context).amber)),
+                  title: Text(tr('Neuen Agent anlegen lassen'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                  onTap: () async {
+                    final made = await makeAgents(context);
+                    if (made.isNotEmpty && context.mounted) Navigator.pop(context, made.first.id);
+                  },
+                ),
+              if (widget.belvin && q.isEmpty) row(const AgentFigure(size: 46), 'Belvin', tr('Leitet, verteilt und fasst zusammen'), ''),
+              for (final p in list) row(AgentFigure(face: faces[p.id], size: 46), '${faces[p.id]?.name ?? ''}, ${teamRoleName(tr(p.name))}', dutyFromPrompt(p.systemPrompt), p.id),
+              if (list.isEmpty) Padding(padding: const EdgeInsets.all(20), child: Text(tr('Kein passender Agent gefunden.'), style: t.bodyMedium)),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+String _call(AppController app, String id) => app.agentFaces[id]?.name ?? 'Belvin';
+
+/// Mitglied austauschen. [page] = gerade auf seiner Seite: dort geht es mit dem neuen weiter.
+Future<void> swapMember(BuildContext context, AppController app, AgentTeam team, TeamMember m, {bool page = false}) async {
+  final bar = ScaffoldMessenger.of(context);
+  final was = _call(app, m.profileId);
+  final id = await pickAgent(context, app, title: '$was ${tr('austauschen gegen')}', not: {for (final x in team.members) x.profileId});
+  if (id == null || id.isEmpty) return;
+  final now = team.swap(m, id);
+  if (now == null) return;
+  app.saveTeam(team);
+  bar.showSnackBar(SnackBar(
+    content: Text('${_call(app, id)} ${tr('ersetzt')} $was. $was ${tr('bleibt als Agent erhalten.')}'),
+    action: SnackBarAction(
+      label: tr('Rückgängig'),
+      onPressed: () {
+        final t = app.teams.byId(team.id), i = t?.members.indexWhere((x) => x.profileId == id) ?? -1;
+        if (t == null || i < 0) return;
+        t.members[i] = m;
+        app.saveTeam(t);
+      },
+    ),
+  ));
+  if (page && context.mounted) await Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => TeamMemberPage(teamId: team.id, profileId: id)));
+}
+
+/// Mitglied klonen – auch im vollen Team: Dann liegt die Kopie bei deinen Agents und kann das Original ersetzen.
+Future<void> cloneMember(BuildContext context, AppController app, AgentTeam team, TeamMember m) async {
+  final bar = ScaffoldMessenger.of(context);
+  final p = app.profiles.where((p) => p.id == m.profileId).firstOrNull;
+  if (p == null) return;
+  final full = team.members.length >= AgentTeam.maxMembers;
+  final copy = await app.duplicateProfile(p, team: full ? null : team);
+  final name = _call(app, copy.id);
+  bar.showSnackBar(SnackBar(
+    duration: Duration(seconds: full ? 9 : 5),
+    content: Text(full
+        ? '$name ${tr('ist die Kopie von')} ${_call(app, p.id)}. ${tr('Das Team ist voll, deshalb liegt sie bei deinen Agents.')}'
+        : '$name ${tr('ist die Kopie von')} ${_call(app, p.id)} ${tr('und jetzt im Team.')}'),
+    action: full
+        ? SnackBarAction(
+            label: '${tr('Statt')} ${_call(app, p.id)} ${tr('einsetzen')}',
+            onPressed: () {
+              final t = app.teams.byId(team.id), i = t?.members.indexWhere((x) => x.profileId == p.id) ?? -1;
+              if (t == null || i < 0) return;
+              t.members[i] = t.members[i].cloneFor(copy.id);
+              app.saveTeam(t);
+            })
+        : SnackBarAction(label: tr('Bearbeiten'), onPressed: () {
+            if (context.mounted) openTeamMember(context, team.id, copy.id);
+          }),
+  ));
+}
+
+Future<void> swapLead(BuildContext context, AppController app, AgentTeam team, {bool page = false}) async {
+  final was = team.leadId;
+  final id = await pickAgent(context, app, title: tr('Wer soll leiten?'), not: {if (was.isNotEmpty) was}, belvin: was.isNotEmpty);
+  if (id == null || !context.mounted) return;
+  team.leadId = id;
+  app.saveTeam(team);
+  if (page) await Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => TeamMemberPage(teamId: team.id, profileId: id, lead: true)));
+}
+
+Future<void> cloneLead(BuildContext context, AppController app, AgentTeam team, {bool page = false}) async {
+  final bar = ScaffoldMessenger.of(context), nav = Navigator.of(context);
+  final was = team.leadId;
+  final copy = await app.cloneLead(team);
+  bar.showSnackBar(SnackBar(
+    content: Text('${_call(app, copy.id)} ${tr('ist die Kopie von')} ${was.isEmpty ? 'Belvin' : _call(app, was)} ${tr('und leitet jetzt.')}'),
+    action: SnackBarAction(
+      label: tr('Rückgängig'),
+      onPressed: () {
+        final t = app.teams.byId(team.id);
+        if (t == null) return;
+        t.leadId = was;
+        app.saveTeam(t);
+      },
+    ),
+  ));
+  final next = MaterialPageRoute<void>(builder: (_) => TeamMemberPage(teamId: team.id, profileId: copy.id, lead: true));
+  if (page && context.mounted) await nav.pushReplacement(next);
+}
+
+Future<void> openTeamLead(BuildContext context, String teamId) => Navigator.of(context)
+    .push(MaterialPageRoute(builder: (_) => TeamMemberPage(teamId: teamId, profileId: AppScope.read(context).teams.byId(teamId)?.leadId ?? '', lead: true)));
+
 // --------------------------------------------------------------------- Mitglied
 
 Future<void> openTeamMember(BuildContext context, String teamId, String profileId) =>
@@ -761,8 +959,11 @@ Future<bool> _removeMember(BuildContext context, AppController app, AgentTeam te
 
 /// Ein Mitglied: wer es ist (Name, Farbe, Aussehen, Stimme), was es im Team tut und darf.
 class TeamMemberPage extends StatefulWidget {
-  const TeamMemberPage({super.key, required this.teamId, required this.profileId});
+  const TeamMemberPage({super.key, required this.teamId, required this.profileId, this.lead = false});
+
+  /// [profileId] leer = Belvin selbst (nur als Leitung)
   final String teamId, profileId;
+  final bool lead;
 
   @override
   State<TeamMemberPage> createState() => _TeamMemberPageState();
@@ -770,8 +971,11 @@ class TeamMemberPage extends StatefulWidget {
 
 class _TeamMemberPageState extends State<TeamMemberPage> {
   late final _app = AppScope.read(context);
-  late final _team = _app.teams.byId(widget.teamId);
-  late final TeamMember _m = _team?.members.where((m) => m.profileId == widget.profileId).firstOrNull ?? TeamMember(profileId: widget.profileId);
+  // immer frisch: der Abgleich kann das Team inzwischen ersetzt haben
+  AgentTeam? get _team => _app.teams.byId(widget.teamId);
+  TeamMember get _m => _team?.members.where((m) => m.profileId == widget.profileId).firstOrNull ?? _gone;
+  late final _gone = TeamMember(profileId: widget.profileId);
+  late final _leadNote = TextEditingController(text: _team?.leadNote ?? '');
   late final _name = TextEditingController(text: _face.name);
   late final _duty = TextEditingController(text: _m.duty);
 
@@ -779,7 +983,8 @@ class _TeamMemberPageState extends State<TeamMemberPage> {
   AgentFace get _face => _app.agentFaces[widget.profileId] ?? agentPeople.first;
 
   void _save() {
-    if (_team != null) _app.saveTeam(_team);
+    final t = _team;
+    if (t != null) _app.saveTeam(t);
     if (mounted) setState(() {});
   }
 
@@ -828,26 +1033,19 @@ class _TeamMemberPageState extends State<TeamMemberPage> {
   void dispose() {
     _name.dispose();
     _duty.dispose();
+    _leadNote.dispose();
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final app = AppScope.of(context);
+  bool _locked(AppController app, AgentTeam team) => app.teamBoard.run?.teamId == team.id && app.teamBoard.run?.phase != TeamPhase.done && app.running;
+
+  Widget title(String s) => Padding(padding: const EdgeInsets.fromLTRB(4, 18, 4, 8), child: Text(s, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)));
+
+  List<Widget> _who(BuildContext context, AppController app, AgentFace f, String role, bool skill) {
     final t = Theme.of(context).textTheme;
     final c = AppColors.of(context);
-    final team = _team, p = _p;
-    if (team == null || p == null || !team.members.contains(_m)) {
-      return Scaffold(appBar: JAppBar(title: Text(tr('Mitglied'))), body: Center(child: Text(tr('Dieses Mitglied ist nicht mehr im Team.'))));
-    }
-    final skill = team.usesAsSkill(_m);
-    final locked = app.teamBoard.run?.teamId == team.id && app.teamBoard.run?.phase != TeamPhase.done && app.running;
-    final full = team.members.length >= AgentTeam.maxMembers;
-    final f = _face, role = teamShownName(tr(p.name));
     final pocket = (app.settings.ttsVoiceId ?? '').startsWith('pocket');
-    Widget title(String s) => Padding(padding: const EdgeInsets.fromLTRB(4, 18, 4, 8), child: Text(s, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)));
-
-    final who = <Widget>[
+    return <Widget>[
       Center(child: AgentFigure(face: f, skill: skill, size: 132, playful: true)),
       const SizedBox(height: 10),
       Text(skill ? role : f.name, textAlign: TextAlign.center, style: const TextStyle(fontSize: 26, height: 1.2, fontWeight: FontWeight.w600)),
@@ -947,6 +1145,92 @@ class _TeamMemberPageState extends State<TeamMemberPage> {
         ),
       ],
     ];
+  }
+
+  Widget _page(BuildContext context, AgentTeam team, List<Widget> actions, List<Widget> who, List<Widget> work) => Scaffold(
+        appBar: JAppBar(title: Text(team.name), actions: actions),
+        body: LayoutBuilder(builder: (context, box) {
+          final edge = Ui.edge(context);
+          if (box.maxWidth >= 900) {
+            return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(flex: 5, child: ListView(padding: EdgeInsets.fromLTRB(edge, 8, 16, 96), children: who)),
+              Expanded(flex: 7, child: ListView(padding: EdgeInsets.fromLTRB(16, 0, edge, 96), children: work)),
+            ]);
+          }
+          return ListView(padding: EdgeInsets.fromLTRB(edge, 0, edge, 110), children: [...who, ...work]);
+        }),
+      );
+
+  /// Die Leitung: dieselbe Seite wie bei einem Mitglied. Auch Belvin selbst lässt sich hier für dieses Team einstellen.
+  Widget _leadPage(BuildContext context, AppController app, AgentTeam team, AgentProfile? p) {
+    final t = Theme.of(context).textTheme;
+    final locked = _locked(app, team);
+    final who = p != null
+        ? _who(context, app, _face, teamRoleName(tr(p.name)), false)
+        : <Widget>[
+            const Center(child: AgentFigure(size: 132, playful: true)),
+            const SizedBox(height: 10),
+            const Text('Belvin', textAlign: TextAlign.center, style: TextStyle(fontSize: 26, height: 1.2, fontWeight: FontWeight.w600)),
+            Text(tr('Leitung'), textAlign: TextAlign.center, style: t.bodyLarge),
+            const SizedBox(height: 14),
+            Panel(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(tr('Belvins Name, Aussehen und Stimme gelten in der ganzen App. Für eine Leitung mit eigenem Gesicht klone ihn: Die Kopie übernimmt das Team und gehört nur dir.'), style: t.bodyMedium),
+                const SizedBox(height: 12),
+                FilledButton(onPressed: locked ? null : () => cloneLead(context, app, team, page: true), child: Text(tr('Klonen'))),
+              ]),
+            ),
+          ];
+    final work = <Widget>[
+      title(tr('So soll dieses Team geleitet werden')),
+      TextField(
+        controller: _leadNote,
+        enabled: !locked,
+        minLines: 4,
+        maxLines: 12,
+        decoration: InputDecoration(hintText: tr('z. B. Zuerst die Zahlen prüfen lassen. Höchstens drei Empfehlungen. Bei Widersprüchen entscheidet das Red Team.'), hintMaxLines: 4),
+        onChanged: (v) {
+          team.leadNote = v;
+          _save();
+        },
+      ),
+      const SizedBox(height: 6),
+      Text(tr('Gilt beim Verteilen, Zusammenfügen und Nachbessern, nur in diesem Team.'), style: t.bodySmall),
+      if (p != null) ...[
+        const SizedBox(height: 16),
+        Panel(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: ListTile(
+            leading: const Icon(Icons.tune),
+            title: Text(tr('Anleitung, Werkzeuge und Modell')),
+            enabled: !locked,
+            onTap: () async {
+              await editProfile(context, p, makeDefault: false);
+              if (mounted) setState(() {});
+            },
+          ),
+        ),
+      ],
+    ];
+    return _page(context, team, [
+      IconButton(tooltip: tr('Austauschen'), icon: const Icon(Icons.swap_horiz), onPressed: locked ? null : () => swapLead(context, app, team, page: true)),
+      IconButton(tooltip: tr('Klonen'), icon: const Icon(Icons.copy_all_outlined), onPressed: locked ? null : () => cloneLead(context, app, team, page: true)),
+    ], who, work);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context);
+    final t = Theme.of(context).textTheme;
+    final team = _team, p = _p;
+    if (team != null && widget.lead) return _leadPage(context, app, team, p);
+    if (team == null || p == null || !team.members.contains(_m)) {
+      return Scaffold(appBar: JAppBar(title: Text(tr('Mitglied'))), body: Center(child: Text(tr('Dieses Mitglied ist nicht mehr im Team.'))));
+    }
+    final skill = team.usesAsSkill(_m);
+    final locked = _locked(app, team);
+    final f = _face, role = teamRoleName(tr(p.name));
+    final who = _who(context, app, f, role, skill);
 
     final work = <Widget>[
       title(tr('Aufgabe im Team')),
@@ -1053,45 +1337,19 @@ class _TeamMemberPageState extends State<TeamMemberPage> {
       ),
     ];
 
-    return Scaffold(
-      appBar: JAppBar(title: Text(team.name), actions: [
-        IconButton(
-          tooltip: full ? tr('Team ist voll') : tr('Duplizieren'),
-          icon: const Icon(Icons.copy_all_outlined),
-          onPressed: locked || full
-              ? null
-              : () async {
-                  final copy = await app.duplicateProfile(p, team: team);
-                  if (!context.mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                    content: Text('${tr('Dupliziert')}: ${app.agentFaces[copy.id]?.name ?? ''}, ${copy.name}'),
-                    action: SnackBarAction(label: tr('Öffnen'), onPressed: () {
-                      if (context.mounted) openTeamMember(context, team.id, copy.id);
-                    }),
-                  ));
-                },
-        ),
-        IconButton(
-          tooltip: tr('Löschen'),
-          icon: const Icon(Icons.delete_outline),
-          onPressed: locked
-              ? null
-              : () async {
-                  if (await _removeMember(context, app, team, _m) && context.mounted) Navigator.of(context).pop();
-                },
-        ),
-      ]),
-      body: LayoutBuilder(builder: (context, box) {
-        final edge = Ui.edge(context);
-        if (box.maxWidth >= 900) {
-          return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(flex: 5, child: ListView(padding: EdgeInsets.fromLTRB(edge, 8, 16, 96), children: who)),
-            Expanded(flex: 7, child: ListView(padding: EdgeInsets.fromLTRB(16, 0, edge, 96), children: work)),
-          ]);
-        }
-        return ListView(padding: EdgeInsets.fromLTRB(edge, 0, edge, 110), children: [...who, ...work]);
-      }),
-    );
+    return _page(context, team, [
+      IconButton(tooltip: tr('Austauschen'), icon: const Icon(Icons.swap_horiz), onPressed: locked ? null : () => swapMember(context, app, team, _m, page: true)),
+      IconButton(tooltip: tr('Klonen'), icon: const Icon(Icons.copy_all_outlined), onPressed: locked ? null : () => cloneMember(context, app, team, _m)),
+      IconButton(
+        tooltip: tr('Löschen'),
+        icon: const Icon(Icons.delete_outline),
+        onPressed: locked
+            ? null
+            : () async {
+                if (await _removeMember(context, app, team, _m) && context.mounted) Navigator.of(context).pop();
+              },
+      ),
+    ], who, work);
   }
 }
 

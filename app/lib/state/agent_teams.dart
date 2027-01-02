@@ -106,6 +106,9 @@ class AgentTeam {
   /// Leer = Belvin selbst (ohne eigenes Profil).
   String leadId;
 
+  /// Wie dieses Team geleitet werden soll – gilt zusätzlich zur Anleitung des leitenden Agents und auch für Belvin.
+  String leadNote = '';
+
   /// Kopie mit neuem Namen: gleiche Mitglieder, Zuständigkeiten, Rechte und Leitung – ohne den letzten Lauf.
   AgentTeam clone(String id, String name) => AgentTeam(
         id: id,
@@ -116,6 +119,7 @@ class AgentTeam {
       )
         ..way = way
         ..chain = chain
+        ..leadNote = leadNote
         ..briefing = briefing
         ..outcome = outcome;
 
@@ -172,6 +176,30 @@ class AgentTeam {
     if (history.length > maxHistory) history.removeRange(maxHistory, history.length);
   }
 
+  static String _runKey(Map<String, dynamic> h) => '${h['id'] ?? h['finished'] ?? h['started'] ?? h['task']}';
+
+  /// Aufträge eines anderen Stands dazunehmen: Keiner geht verloren, von demselben gilt die ausführlichere Fassung.
+  void mergeRuns(Iterable<Map<String, dynamic>> more) {
+    final all = {for (final h in history) _runKey(h): h};
+    for (final h in more) {
+      final own = all[_runKey(h)];
+      if (own == null || jsonEncode(h).length > jsonEncode(own).length) all[_runKey(h)] = h;
+    }
+    String at(Map<String, dynamic> h) => '${h['finished'] ?? h['started'] ?? ''}';
+    final list = all.values.toList()..sort((a, b) => at(b).compareTo(at(a)));
+    history
+      ..clear()
+      ..addAll(list.take(maxHistory));
+  }
+
+  /// Mitglied an derselben Stelle gegen einen anderen Agent tauschen. Aufgabe, Skill, Checkliste und Rechte gehörten zum
+  /// bisherigen und gehen mit ihm; der neue bringt seine eigene Aufgabe mit. null = nicht möglich (schon im Team).
+  TeamMember? swap(TeamMember old, String profileId) {
+    final i = members.indexOf(old);
+    if (i < 0 || members.any((m) => m.profileId == profileId)) return null;
+    return members[i] = TeamMember(profileId: profileId, asSkill: old.asSkill);
+  }
+
   /// Alle Versionen eines Auftrags (gleiche Wurzel), älteste zuerst.
   List<Map<String, dynamic>> versionsOf(String rootId) =>
       [for (final h in history) if ('${h['root'] ?? h['id'] ?? ''}' == rootId && rootId.isNotEmpty) h]..sort((a, b) => ((a['v'] ?? 1) as num).compareTo((b['v'] ?? 1) as num));
@@ -204,6 +232,7 @@ class AgentTeam {
         if (briefing.trim().isNotEmpty) 'briefing': briefing.trim(),
         if (outcome.trim().isNotEmpty) 'outcome': outcome.trim(),
         if (leadId.isNotEmpty) 'lead': leadId,
+        if (leadNote.trim().isNotEmpty) 'leadNote': leadNote.trim(),
         // ältere Fassungen der App lesen nur „last“
         if (history.isNotEmpty) 'last': _withReports(history.first, 0),
         if (history.isNotEmpty)
@@ -240,6 +269,7 @@ class AgentTeam {
         ..chain = j['chain'] != false
         ..briefing = '${j['briefing'] ?? ''}'
         ..outcome = '${j['outcome'] ?? ''}'
+        ..leadNote = '${j['leadNote'] ?? ''}'
         ..history.addAll([
           if (j['history'] is List)
             for (final h in (j['history'] as List).take(maxHistory)) (h as Map).cast<String, dynamic>()
@@ -297,6 +327,8 @@ class TeamLibrary extends ChangeNotifier {
   void upsert(AgentTeam t) {
     final i = teams.indexWhere((x) => x.id == t.id);
     if (i >= 0) {
+      // anderer Stand desselben Teams (Abgleich): fertige Aufträge bleiben erhalten
+      if (!identical(teams[i], t)) t.mergeRuns(teams[i].history);
       teams[i] = t;
     } else {
       teams.add(t);
@@ -698,7 +730,8 @@ String? _afterName(String line, String key) {
     final letter = RegExp(r'[a-z0-9äöüß]').hasMatch(ch);
     if (k == key.length) {
       if (letter) return null;
-      final m = RegExp(r'^[\s")\]“”„»«]*(?:[:：]|\s?[–—-]\s)\s*').firstMatch(line.substring(i));
+      // „(Systems Thinker)“ hinter dem Namen gehört dazu
+      final m = RegExp(r'^(?:\s*\([^)]*\))?[\s")\]“”„»«]*(?:[:：]|\s?[–—-]\s)\s*').firstMatch(line.substring(i));
       return m == null ? null : line.substring(i + m.end).trim();
     }
     if (letter) {
@@ -847,6 +880,13 @@ String teamPriorContext(List<(String name, String part)> prior, {int each = 1200
 String teamShownName(String name) {
   final t = name.trim().replaceFirst(RegExp(r'^[#*\s]+'), '').trim();
   return t.isEmpty ? name.trim() : t;
+}
+
+/// Rolle neben einem Namen: ohne Nummerierung („Agent 4 – Wettbewerb“ und „3. UX/UI“ → „Wettbewerb“, „UX/UI“).
+String teamRoleName(String name) {
+  final t = teamShownName(name);
+  final r = t.replaceFirst(RegExp(r'^(?:(?:agent|skill)\s+)?\d{1,2}\s*[.:)–—-]\s*|^skill\s+', caseSensitive: false), '').trim();
+  return r.length < 3 ? t : r;
 }
 
 /// Name für ein Duplikat: „Texter Kopie“, „Texter Kopie 2“ … – nie einer, den es schon gibt.

@@ -107,14 +107,17 @@ abstract class SyncParts implements SyncSource {
 }
 
 class SyncResult {
-  SyncResult(this.sent, this.received, {this.needsFull = false});
+  SyncResult(this.sent, this.received, {this.needsFull = false, this.skipped = const []});
+
+  /// Einträge, die sich hier nicht übernehmen ließen („state:acts: …“) – der Rest ist trotzdem angekommen.
+  final List<String> skipped;
 
   /// Beim kleinen Abgleich: Das Gegenüber hat noch anderes Neues – jetzt lohnt der ganze.
   final bool needsFull;
   final int sent;
   final int received;
   @override
-  String toString() => '$sent gesendet, $received empfangen';
+  String toString() => '$sent gesendet, $received empfangen${skipped.isEmpty ? '' : ', ${skipped.length} übersprungen'}';
 }
 
 class _Endpoint {
@@ -256,6 +259,7 @@ class SyncEngine {
     final src = source;
     final parts = src is SyncParts ? src : null;
     var received = 0, more = false;
+    final skipped = <String>[];
     for (final raw in (resp['items'] as List? ?? const [])) {
       final it = SyncItem.fromJson((raw as Map).cast());
       final e = _entries[it.k];
@@ -273,7 +277,14 @@ class SyncEngine {
           throw SyncException('Daten nicht lesbar: ${err.message}');
         }
       }
-      await source.apply(it.k, json);
+      try {
+        await source.apply(it.k, json);
+      } catch (err) {
+        // Ein Eintrag, den diese Fassung nicht versteht, darf den Abgleich nicht für alle anderen anhalten
+        skipped.add('${it.k}: $err');
+        if (e != null) ep.known[it.k] = e.t; // den eigenen Stand nicht jedes Mal wieder anbieten
+        continue;
+      }
       received++;
       // tatsächlichen Stand nach dem Übernehmen merken (sonst gilt er beim nächsten Mal als geändert)
       final after = it.d ? null : (parts != null ? await parts.exportSome((k) => k == it.k) : await source.exportAll())[it.k];
@@ -284,7 +295,7 @@ class SyncEngine {
     }
     if (!more) ep.since = (resp['seq'] as num?)?.toInt() ?? ep.since;
     await _save();
-    return SyncResult(out.length, received, needsFull: more);
+    return SyncResult(out.length, received, needsFull: more, skipped: skipped);
   }
 
   /// Zustand vergessen (z. B. nach Passwortwechsel).

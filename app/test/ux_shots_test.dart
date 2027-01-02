@@ -1246,6 +1246,11 @@ void main() {
         ('b102i_auftrag', const Size(412, 900), const TeamOrderPage(teamId: 'shot-team', basedOnId: 's2')),
         ('b102j_bericht', const Size(412, 1300), const TeamTopicPage(teamId: 'future', rootId: 'fu-run', tab: 1)),
         ('b102k_tablet', const Size(1280, 800), const TeamTopicPage(teamId: 'future', rootId: 'fu-run', tab: 2)),
+        ('b103_leitung', const Size(412, 1000), const TeamMemberPage(teamId: 'shot-team', profileId: '', lead: true)),
+        ('b103b_mac_leitung', const Size(1440, 1000), const TeamMemberPage(teamId: 'future', profileId: 'shot-b', lead: true)),
+        ('b103c_menue', const Size(412, 1000), const TeamAreaPage(teamId: 'shot-team', tab: 1)),
+        ('b103d_tauschen', const Size(412, 1000), const TeamAreaPage(teamId: 'shot-team', tab: 1)),
+        ('b103e_mac_tauschen', const Size(1440, 900), const TeamAreaPage(teamId: 'shot-team', tab: 1)),
         ('b102l_laeuft', const Size(412, 1100), const TeamTopicPage(teamId: 'future', rootId: 'fu-live')),
       ])
         k: (size, page),
@@ -1431,7 +1436,11 @@ void main() {
       'b100b_tablet_chat': () => TodayPanel.threadOnWide = false,
       for (final k in ['b102b_mac_ergebnis', 'b102c_ergebnis', 'b102j_bericht', 'b102k_tablet']) k: () => _futureDemo(),
       for (final k in ['b102d_mac_laeuft', 'b102l_laeuft']) k: () => _futureDemo(running: true),
-      for (final k in ['b102e_mac_bereich', 'b102f_bereich', 'b102g_mitglieder']) k: () => app.teamBoard.run = null,
+      for (final k in ['b102e_mac_bereich', 'b102f_bereich', 'b102g_mitglieder', 'b103_leitung', 'b103c_menue', 'b103d_tauschen', 'b103e_mac_tauschen']) k: () => app.teamBoard.run = null,
+      'b103b_mac_leitung': () {
+        _futureDemo();
+        app.teams.byId('future')!.leadId = 'shot-b';
+      },
       for (final k in ['b96_geraet', 'b96b_einrichten', 'b96c_gesperrt', 'b96d_freigeben', 'b96e_ein'])
         k: () {
           DeviceControlPage.preview = (k == 'b96_geraet', k != 'b96b_einrichten' && k != 'b96_geraet');
@@ -1798,6 +1807,26 @@ void main() {
           if (k == 'b54_erledigt') await tester.tap(find.text('Rückgängig'));
           if (k == 'b54_erledigt') q.seen = DateTime.now();
         },
+      for (final k in ['b103c_menue', 'b103d_tauschen', 'b103e_mac_tauschen'])
+        k: () async {
+          Future<void> go(Finder f) async {
+            await tester.ensureVisible(f);
+            await tester.pump(const Duration(milliseconds: 100));
+            await tester.tap(f);
+            for (var i = 0; i < 8; i++) {
+              await tester.pump(const Duration(milliseconds: 100));
+            }
+          }
+
+          final menus = find.byTooltip(tr('Austauschen, bearbeiten, klonen'));
+          // Leitung und Mitglieder haben dasselbe Menü
+          await go(menus.at(k == 'b103e_mac_tauschen' ? 0 : 1));
+          if (k == 'b103c_menue') return;
+          await go(find.text(tr('Austauschen')).last);
+          final ok = find.byType(AgentPicker).evaluate().length == 1;
+          // ignore: avoid_print
+          print('Bild-Tauschen: Auswahl offen ${ok ? 'ok' : 'FEHLT error'}');
+        },
       for (final k in ['b99b_mac_mitglied', 'b99c_skill_wahl'])
         k: () async {
           Future<void> go(Finder f) async {
@@ -1814,7 +1843,7 @@ void main() {
           final before = team.members.length, profiles = app.profiles.length;
           // gespeichert wird wirklich auf die Platte – dafür echte Zeit
           await tester.runAsync(() async {
-            await tester.tap(find.byTooltip(tr('Duplizieren')).first);
+            await tester.tap(find.byTooltip(tr('Klonen')).first);
             await Future<void>.delayed(const Duration(milliseconds: 600));
           });
           for (var i = 0; i < 4; i++) {

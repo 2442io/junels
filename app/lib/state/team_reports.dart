@@ -26,3 +26,12 @@ void fillTeamReports(TeamRun run, Iterable<ChatEntry> entries) {
     s.result = stepOf(hits.single, s)!.observation!.trim();
   }
 }
+
+/// Aufträge, die im Chat stehen, im Verlauf ihres Teams aber fehlen (ein Abgleich hatte den Stand des Teams ersetzt).
+List<Map<String, dynamic>> lostRuns(AgentTeam team, Iterable<Conversation> chats) => [
+      for (final c in chats)
+        for (final e in c.entries)
+          if (e.team?['id'] == team.id && e.text.trim().isNotEmpty)
+            if (e.team?['data'] case final Map data when data['id'] != null && data['finished'] != null)
+              if (!team.history.any((h) => h['id'] == data['id'])) {...data.cast<String, dynamic>(), 'result': TeamRun.cut(e.text, 16000)},
+    ];

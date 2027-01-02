@@ -3131,6 +3131,55 @@ Bewerte, welche Funktionen wegkönnen.
       expect(AgentProfile.fromJson((jsonDecode(jsonEncode(p.toJson())) as Map).cast()).faceOk, isTrue);
     });
 
+    test('Alle austauschbar: Mitglied an derselben Stelle, Aufträge überleben den Abgleich', () {
+      final t = AgentTeam(id: 't1', name: 'Zukunft')
+        ..add('a', duty: 'Sucht')
+        ..add('b', duty: 'Rechnet');
+      t.members[0].can.add('mail');
+      final old = t.members[0];
+      expect(t.swap(old, 'b'), isNull); // schon im Team
+      final now = t.swap(old, 'c')!;
+      expect([for (final m in t.members) m.profileId], ['c', 'b']);
+      expect((now.duty, now.can.isEmpty), ('', true)); // Rechte gehen nicht still auf jemand anderen über
+      t.leadNote = 'Zuerst die Zahlen.';
+      expect(AgentTeam.fromJson((jsonDecode(jsonEncode(t.toJson())) as Map).cast()).leadNote, 'Zuerst die Zahlen.');
+      expect(t.clone('t2', 'Kopie').leadNote, 'Zuerst die Zahlen.');
+
+      Map<String, dynamic> run(String id, int day, [String res = 'Kurz']) => {'id': id, 'root': id, 'task': 'X', 'result': res, 'finished': '2027-01-0${day}T10:00:00'};
+      final lib = TeamLibrary(File('${Directory.systemTemp.createTempSync().path}/teams.json'));
+      lib.upsert(AgentTeam(id: 't1', name: 'Zukunft')
+        ..addRun(run('r1', 1, 'Langes Ergebnis mit Begründung'))
+        ..addRun(run('r2', 2)));
+      // der Stand des anderen Geräts kennt r2 nicht, dafür r3
+      final theirs = AgentTeam(id: 't1', name: 'Zukunft neu')
+        ..addRun(run('r1', 1))
+        ..addRun(run('r3', 3));
+      lib.upsert(theirs);
+      expect(lib.teams.single.name, 'Zukunft neu');
+      expect([for (final h in lib.teams.single.history) h['id']], ['r3', 'r2', 'r1']);
+      expect(lib.teams.single.history.last['result'], startsWith('Langes'));
+
+      // im Chat vorhanden, im Verlauf nicht: kommt zurück
+      final chat = Conversation(id: 'c1', title: 'Team')
+        ..entries.add(ChatEntry(role: 'assistant', text: 'Das volle Ergebnis')..team = {'id': 't1', 'run': 'r9', 'data': {...run('r9', 4)}..remove('result')});
+      final lost = lostRuns(lib.teams.single, [chat]);
+      expect(lost.single['result'], 'Das volle Ergebnis');
+      lib.teams.single.mergeRuns(lost);
+      expect(lib.teams.single.history.first['id'], 'r9');
+      expect(lostRuns(lib.teams.single, [chat]), isEmpty);
+    });
+
+    test('Rolle ohne Nummer, Verteilung mit den Namen aus dem echten Team', () {
+      expect(teamRoleName('Agent 4 – Wettbewerb & Ökosystem'), 'Wettbewerb & Ökosystem');
+      expect(teamRoleName('3. UX/UI & Industrial Design Agent'), 'UX/UI & Industrial Design Agent');
+      expect(teamRoleName('4: Digital-ID- & Portal-Lotse'), 'Digital-ID- & Portal-Lotse');
+      expect(teamRoleName('SKILL Delphi'), 'Delphi');
+      expect(teamRoleName('Zukunftsrad'), 'Zukunftsrad');
+      const names = ['Agent 1 – Tech-Scouting & Machbarkeit (TRL-Analyst)', 'Agent 3 – Regulierung & Ethik', 'Agent 6 – Red Team (Skeptiker / Advokat des Teufels)', 'SKILL Delphi'];
+      final plan = parseTeamPlan('Agent 1 – Tech-Scouting & Machbarkeit (TRL-Analyst): Bewerte die Reife.\n**Agent 3 – Regulierung & Ethik:** Finde Hürden.\nAgent 6 – Red Team: Suche Hype.\nSKILL Delphi: Hole Schätzungen ein.', names);
+      expect(plan, {names[0]: 'Bewerte die Reife.', names[1]: 'Finde Hürden.', names[2]: 'Suche Hype.', names[3]: 'Hole Schätzungen ein.'});
+    });
+
     test('Verteilung: Namen mit Doppelpunkt oder Strich, Tabelle, JSON, Nachfordern', () {
       final names = ['Trend-Scout – Technik', 'Agent 2: Markt', 'Red Team'];
       final plan = parseTeamPlan('Trend-Scout – Technik: Bewerte die Reife.\n**Agent 2: Markt**: Schätze den Markt.\nRed Team: Suche Gegenargumente.', names);

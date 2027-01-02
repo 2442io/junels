@@ -32,7 +32,7 @@ List<WheelSeat> seatsOfRun(AppController app, TeamRun run) {
   final faces = suggestFaces([for (final s in run.seats) (s.profileId, s.name)], app.agentFaces, teams: [[for (final s in run.seats) s.profileId]]);
   return [
     for (final s in run.seats)
-      WheelSeat(name: s.skill ? s.name : (faces[s.profileId]?.name ?? s.name), role: s.skill ? tr('Skill') : s.name, face: s.skill ? null : faces[s.profileId], skill: s.skill, state: s.state),
+      WheelSeat(name: s.skill ? teamRoleName(s.name) : (faces[s.profileId]?.name ?? s.name), role: s.skill ? tr('Skill') : teamRoleName(s.name), face: s.skill ? null : faces[s.profileId], skill: s.skill, state: s.state),
   ];
 }
 

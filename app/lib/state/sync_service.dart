@@ -283,6 +283,7 @@ class SyncService implements SyncParts {
       lastSync = DateTime.now();
       status.value = '$label: $r (${(sw.elapsedMilliseconds / 1000).toStringAsFixed(1)} s)';
       appLog('Sync', status.value);
+      _logSkipped(r);
       app.refreshUi();
     } catch (e) {
       lastError.value = '$label fehlgeschlagen: $e';
@@ -332,10 +333,17 @@ class SyncService implements SyncParts {
       final base = _serverUri();
       final token = await Vault.read('sso:token');
       final r = await eng.syncWith('server:${base.host}${base.path}', (q) => _post(_legacyServer ? base : _api('sync'), q, token), only: isState);
+      _logSkipped(r);
       if (r.received > 0) app.refreshUi();
       if (r.needsFull) await syncServer(quiet: true);
     } catch (e) {
       appLog('Sync', 'Kurzabgleich: $e – wird nachgeholt');
+    }
+  }
+
+  void _logSkipped(SyncResult r) {
+    for (final s in r.skipped.take(5)) {
+      appLog('Sync', 'Nicht übernommen – $s', error: true);
     }
   }
 
@@ -784,7 +792,8 @@ class SyncService implements SyncParts {
     final i = key.indexOf(':');
     final kind = key.substring(0, i);
     final id = key.substring(i + 1);
-    final j = json == null ? null : (jsonDecode(json) as Map).cast<String, dynamic>();
+    // Stände („state:…“) können auch Listen sein und werden von applyState selbst gelesen
+    final j = json == null || kind == 'state' ? null : (jsonDecode(json) as Map).cast<String, dynamic>();
     switch (kind) {
       case 'chat':
         if (app.running && app.current?.id == id) return; // gerade aktiv – beim nächsten Mal
@@ -867,6 +876,12 @@ class SyncService implements SyncParts {
         } else {
           final p = AgentProfile.fromJson(j);
           if (idx >= 0) {
+            // Ein Gerät mit älterer App kennt Name und Gesicht noch nicht: hier bleiben sie
+            if (p.face == null) {
+              p
+                ..face = app.profiles[idx].face
+                ..faceOk = app.profiles[idx].faceOk;
+            }
             app.profiles[idx] = p;
           } else {
             app.profiles.add(p);
@@ -877,7 +892,11 @@ class SyncService implements SyncParts {
         if (j == null) {
           app.teams.remove(id);
         } else {
-          app.teams.upsert(AgentTeam.fromJson({...j, 'id': id}));
+          // Aufträge beider Geräte behalten: Der Stand des anderen kennt vielleicht nicht, was hier fertig wurde
+          final t = AgentTeam.fromJson({...j, 'id': id});
+          final n = t.history.length;
+          app.teams.upsert(t);
+          if (t.history.length > n) _merged.add(key);
         }
       case 'mcp':
         final idx = app.mcpServers.indexWhere((s) => s.id == id);

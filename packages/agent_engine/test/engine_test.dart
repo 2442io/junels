@@ -2699,6 +2699,29 @@ Die Treffer sieht der Nutzer bereits als Karten.''';
     check(r.sent == 0, 'danach wieder nur Änderungen');
   });
 
+  await group('Abgleich: ein unlesbarer Eintrag hält die anderen nicht auf', () async {
+    final keys = SyncKeys.fromPassphrase('test', iterations: 100);
+    var now = 1000;
+    final phone = _MapSource({'chat:1': '{"t":"Hallo"}', 'state:acts': '[["c",1]]', 'team:z': '{"n":"Zukunft"}'});
+    final mac = _PickySource({'state:acts': '[]'});
+    final hub = SyncHub();
+    final ePhone = SyncEngine(keys: keys, source: phone, clock: () => now);
+    final eMac = SyncEngine(keys: keys, source: mac, clock: () => now);
+    Future<Map<String, dynamic>> via(Map<String, dynamic> r) async => jsonDecode(jsonEncode(hub.handle(r, account: keys.account))) as Map<String, dynamic>;
+    await eMac.syncWith('hub', via);
+    now += 10;
+    await ePhone.syncWith('hub', (q) async => via({...q, 'since': 99}));
+    now += 10;
+    phone.data['state:acts'] = '[["c",2]]';
+    await ePhone.syncWith('hub', via);
+    now += 10;
+    var r = await eMac.syncWith('hub', via);
+    check(mac.data['chat:1'] == '{"t":"Hallo"}' && mac.data['team:z'] != null, 'die übrigen Einträge kommen an ($r)');
+    check(r.skipped.length == 1 && r.skipped.single.startsWith('state:acts'), 'der unlesbare wird genannt ($r)');
+    r = await eMac.syncWith('hub', via);
+    check(r.sent == 0 && r.received == 0 && r.skipped.isEmpty, 'und kommt nicht jedes Mal wieder ($r)');
+  });
+
   await group('Abgleich: zwei Geräte über Hub und WLAN', () async {
     final keys = SyncKeys.fromPassphrase('test', iterations: 100);
     var now = 1000;
@@ -4295,6 +4318,16 @@ class ScriptedBackend implements AgentBackend {
   }
   @override
   void stop() {}
+}
+
+/// Quelle, die einen Eintrag nicht versteht
+class _PickySource extends _MapSource {
+  _PickySource(super.init);
+  @override
+  Future<void> apply(String key, String? json) async {
+    if (key == 'state:acts') throw StateError('unlesbar');
+    return super.apply(key, json);
+  }
 }
 
 class _MapSource implements SyncSource {

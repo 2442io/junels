@@ -1057,6 +1057,13 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       mcpServers = await storage.loadMcpServers();
       await _loadMcpSecrets();
       conversations = await storage.loadConversations();
+      for (final t in teams.teams) {
+        final lost = lostRuns(t, conversations);
+        if (lost.isEmpty) continue;
+        t.mergeRuns(lost);
+        teams.upsert(t);
+        appLog('Team', '${t.name}: ${lost.length} Auftrag/Aufträge aus dem Chat in den Verlauf zurückgeholt');
+      }
       await _settleSending();
       await _mergeRoutineChats();
       await adoptScheduledPrompts();
@@ -3688,6 +3695,28 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
+  /// Leitung klonen: Eine eigene Kopie übernimmt, das Original bleibt, wie es ist. Aus Belvin wird ein eigener Agent mit
+  /// einer Anleitung zum Leiten, den du ganz nach Wunsch ändern kannst.
+  Future<AgentProfile> cloneLead(AgentTeam team) async {
+    final p = profiles.where((p) => p.id == team.leadId).firstOrNull;
+    final AgentProfile copy;
+    if (p != null) {
+      copy = await duplicateProfile(p);
+    } else {
+      copy = AgentProfile(
+        id: newId(),
+        name: isEnglish ? 'Lead ${team.name}' : 'Leitung ${team.name}',
+        systemPrompt: isEnglish
+            ? 'You lead a team. Give every member a small part of the task that fits their role, never the whole task. Combine the contributions into one answer with the recommendation first. If contributions contradict each other, decide and give the reason.'
+            : 'Du leitest ein Team. Gib jedem Mitglied einen kleinen Teil des Auftrags, der zu seiner Rolle passt, nie den ganzen. Füge die Beiträge zu einer Antwort zusammen, die Empfehlung zuerst. Widersprechen sich Beiträge, entscheide dich und nenne den Grund.',
+      );
+      await saveProfile(copy);
+    }
+    team.leadId = copy.id;
+    saveTeam(team);
+    return copy;
+  }
+
   /// Team klonen: gleiche Mitglieder, Zuständigkeiten, Rechte und Leitung unter neuem Namen.
   AgentTeam cloneTeam(AgentTeam t) {
     var name = '${t.name} (${isEnglish ? 'copy' : 'Kopie'})';
@@ -3812,7 +3841,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     // Leitung: ein gewähltes Agent-Profil (sein System-Prompt gilt beim Verteilen, Zusammenfügen, Nachbessern) – sonst Belvin
     final leadProfile = profiles.where((p) => p.id == team.leadId).firstOrNull;
     // Alle im Team kennen das heutige Datum – sonst gilt dem Modell der Stand seines Trainings als „aktuell“
-    final leadSystem = '${leadProfile == null ? '' : '${leadProfile.systemPrompt.trim()}\n\n'}${teamToday(DateTime.now(), english: isEnglish)}';
+    final leadSystem = '${leadProfile == null ? '' : '${leadProfile.systemPrompt.trim()}\n\n'}${team.leadNote.trim().isEmpty ? '' : 'SO LEITEST DU DIESES TEAM:\n${team.leadNote.trim()}\n\n'}${teamToday(DateTime.now(), english: isEnglish)}';
     final run = TeamRun(team.id, task, [for (final m in members) TeamSeat(m.profileId, teamShownName(profileOf(m).name), skill: team.usesAsSkill(m))])
       ..device = sync.config.deviceName
       ..chatId = c.id
@@ -4507,7 +4536,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         final small = eng is RemoteBackend && _shortAsk(eng.config);
         return stripReviseTalk(await _teamAsk(
             eng,
-            '${lead == null ? '' : '${lead.systemPrompt.trim()}\n\n'}${teamToday(DateTime.now(), english: isEnglish)}',
+            '${lead == null ? '' : '${lead.systemPrompt.trim()}\n\n'}${team.leadNote.trim().isEmpty ? '' : 'SO LEITEST DU DIESES TEAM:\n${team.leadNote.trim()}\n\n'}${teamToday(DateTime.now(), english: isEnglish)}',
             teamRevisePrompt('${h['task'] ?? ''}', small ? TeamRun.cut(result, 1700) : result, issues,
                 small ? const [] : fitTeamParts([for (final s in old.seats) if (s.hasReport) (s.name, s.result)], (eng.contextSize * 0.8).round().clamp(3000, 30000))),
             maxTokens: 2200));

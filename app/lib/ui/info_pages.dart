@@ -15,6 +15,13 @@ import 'quick_nav.dart';
 import 'ask_delete.dart';
 
 const changelog = <(String, List<String>)>[
+  ('1.278.0', [
+    'Leitung und Mitglieder sind gleich: Jeder lässt sich austauschen, bearbeiten und klonen, über „⋮“ in der Zeile oder oben auf seiner Seite. Klonen geht auch, wenn das Team voll ist',
+    'Auch Belvin als Leitung lässt sich einstellen: Schreib dazu, wie er dieses Team leiten soll. Ein Klon von ihm wird ein eigener Agent',
+    'Agent austauschen mit neuer Auswahl: alle Agents mit Figur und Aufgabe, mit Suche, und mit „Rückgängig“',
+    'Abgleich zwischen Mac und Android läuft wieder: Ein einzelner Eintrag zu erledigten Freigaben konnte ihn ganz anhalten',
+    'Team-Ergebnisse gehen beim Abgleich nicht mehr verloren. Fehlende holt Belvin aus dem Chat in den Verlauf zurück',
+  ]),
   ('1.277.0', [
     'Jeder Agent hat jetzt ein Gesicht: eine eigene Figur mit Belvins Form, dazu Name und Stimme, die zusammenpassen. Belvin schlägt sie vor, unter Agent › Mitglieder übernimmst oder änderst du sie',
     'Teambereich neu: oben deine Agents, darunter Berichte, Mitglieder und Regeln. Am Mac stehen Teams, Liste und Bericht nebeneinander',
